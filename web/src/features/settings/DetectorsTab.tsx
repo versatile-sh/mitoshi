@@ -156,25 +156,33 @@ const asideOf = (d: DetectorRow, on: boolean, effect: Effect | undefined, waitin
 
 const ResetAll = ({ disabled, onReset }: { disabled: boolean; onReset: () => void }) => {
   const [asking, setAsking] = useState(false)
-  return asking ? (
-    <>
-      <span>Every detector on, every number to its default?</span>
-      <Button
-        onClick={() => {
-          setAsking(false)
-          onReset()
-        }}
-      >
-        Reset all
-      </Button>
-      <Button variant="ghost" onClick={() => setAsking(false)}>
-        Keep
-      </Button>
-    </>
-  ) : (
-    <Button variant="ghost" disabled={disabled} onClick={() => setAsking(true)}>
-      Reset all to defaults
-    </Button>
+  return (
+    <Setting
+      id="reset-detectors"
+      label="Every detector at once"
+      help="Switches all of them on and puts every number back to its default."
+      aside={disabled ? 'They all are as they came.' : asking ? 'What you changed is lost.' : ''}
+    >
+      {asking ? (
+        <>
+          <Button
+            onClick={() => {
+              setAsking(false)
+              onReset()
+            }}
+          >
+            Reset all
+          </Button>
+          <Button variant="ghost" onClick={() => setAsking(false)}>
+            Keep
+          </Button>
+        </>
+      ) : (
+        <Button disabled={disabled} onClick={() => setAsking(true)}>
+          Reset to defaults
+        </Button>
+      )}
+    </Setting>
   )
 }
 
@@ -243,30 +251,20 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
       tab="detectors"
       locked={locked}
       onSave={() => void save()}
-      {...(locked
-        ? {}
-        : {
-            foot: (
-              <SaveBar
-                changes={changes}
-                wrong={wrong}
-                saving={saver.saving && flip === null}
-                saved={saver.notice}
-                rest="A switch applies at once, a number waits for Save"
-                {...(saver.problem ? { problem: saver.problem.detail || saver.problem.title } : {})}
-                onDiscard={() => {
-                  saver.clear()
-                  drafts.clear()
-                }}
-                more={
-                  <ResetAll
-                    disabled={disabled || Object.keys(resetPatch(doc.detectors)).length === 0}
-                    onReset={() => void reset()}
-                  />
-                }
-              />
-            ),
-          })}
+      foot={
+        <SaveBar
+          changes={changes}
+          wrong={wrong}
+          saving={saver.saving && flip === null}
+          saved={saver.notice}
+          rest="A switch applies at once, a number waits for Save"
+          {...(saver.problem ? { problem: saver.problem.detail || saver.problem.title } : {})}
+          onDiscard={() => {
+            saver.clear()
+            drafts.clear()
+          }}
+        />
+      }
     >
       {detectorGroups(doc.detectors).map((g) => (
         <Group key={g.title} title={g.title}>
@@ -316,6 +314,12 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
           })}
         </Group>
       ))}
+      <Group title="Start over">
+        <ResetAll
+          disabled={Object.keys(resetPatch(doc.detectors)).length === 0}
+          onReset={() => void reset()}
+        />
+      </Group>
     </Sheet>
   )
 }

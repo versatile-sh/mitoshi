@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { describe, expect, it } from 'vite-plus/test'
+import { ConfigProvider } from '../../app/config'
 import { createStore } from '../../app/store'
 import { OrgScopePromptView } from '../overview/OrgScopePrompt'
 import { OrgsBody } from './OrgsTab'
@@ -26,7 +27,9 @@ const doc = (over: Record<string, unknown> = {}): OrgsDoc => {
 const html = (d: OrgsDoc): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
-      <OrgsBody doc={d} saver={{ saving: false, saved: false, error: undefined, save: () => {} }} />
+      <ConfigProvider value={{ mode: 'local', repos: [] }}>
+        <OrgsBody doc={d} saver={{ saving: false, saved: false, error: undefined, save: () => {} }} />
+      </ConfigProvider>
     </Provider>,
   )
 

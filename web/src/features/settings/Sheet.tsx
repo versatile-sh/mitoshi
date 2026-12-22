@@ -27,7 +27,7 @@ export type SheetProps = {
   tab: SettingsTab
   /** Why nothing here can be changed. */
   locked?: string
-  /** The bar under the panel that saves or says what is saved. */
+  /** The bar under the panel that saves or says what is saved; a locked section has none. */
   foot?: ReactNode
   onSave?: () => void
   children: ReactNode
@@ -41,7 +41,7 @@ export const Sheet = ({ tab, locked = '', foot, onSave, children }: SheetProps) 
       <Cell size="fill" title={label} meta={<Lead text={lead} locked={locked} />} actions={<Finder />}>
         {children}
       </Cell>
-      {foot}
+      {locked ? null : foot}
     </Locked.Provider>
   )
   return onSave ? (

@@ -7,11 +7,13 @@ import { useNow } from '../../lib/now'
 import { toProblem } from '../../lib/problem'
 import type { AppConfig } from '../../model/types'
 import { Badge, Button, CopyButton, RelativeTime } from '../../ui'
+import { useGithubActionsQuery } from '../actions/api'
 import { useClearServerCacheMutation, useRawConfigQuery } from './api'
 import { draftStore } from './drafts'
 import { parseNumber, type SettingsDoc, type SettingsPatch } from './model'
 import { readFeatures, readPanelRows } from './read'
 import { SaveBar } from './SaveBar'
+import { settingHref } from './settingIndex'
 import { Fact, NumberBox, Setting, Standing } from './Setting'
 import { Group, Sheet } from './Sheet'
 import { useSave, type Saver } from './useSave'
@@ -238,6 +240,7 @@ const Caches = ({ doc }: { doc: SettingsDoc }) => {
       </Setting>
       <Setting
         id="browser-cache"
+        mine
         label="Answers kept by this browser"
         help="Every page reads its data again. Your settings stay."
       >
@@ -387,19 +390,74 @@ const FromFile = () => {
   )
 }
 
-const modeText: Record<AppConfig['mode'], string> = {
-  local: 'Local, for the person who started it',
-  server: 'Team, with accounts',
-  demo: 'Demo, with sample data',
+const modeText: Record<AppConfig['mode'], { name: string; start: string }> = {
+  local: { name: 'Local, for the person who started it', start: 'Started with mitoshi serve.' },
+  server: { name: 'Team, with accounts', start: 'Started with mitoshi server.' },
+  demo: { name: 'Demo', start: 'Sample data. Nothing is saved.' },
+}
+
+const hostName = (): string => (typeof location === 'undefined' ? 'localhost' : location.hostname)
+
+const thisMachine = (host: string): boolean =>
+  host === 'localhost' || host === '[::1]' || host.startsWith('127.')
+
+const NO_ACCOUNT = 'On your own machine there is no account and no password.'
+
+/** What a local server asks of a browser: nothing, or one link the first time when it may act on GitHub or answers other machines. */
+export const LocalSignIn = ({ byLink }: { byLink: boolean }) => (
+  <Fact
+    id="sign-in"
+    label="Sign-in"
+    help={NO_ACCOUNT}
+    note={
+      byLink
+        ? 'Only a team server with a provider, such as GitHub or Okta, has a page to sign in.'
+        : 'With actions switched on, each browser opens the link of mitoshi serve once and stays in for 30 days. Only a team server with a provider has a page to sign in.'
+    }
+  >
+    {byLink ? (
+      <>
+        Once in each browser, with the link that <code>mitoshi serve</code> prints. It lasts 30 days.
+      </>
+    ) : (
+      'None'
+    )}
+  </Fact>
+)
+
+const Local = () => {
+  const repo = useConfig().repos[0] ?? ''
+  const { data: actions } = useGithubActionsQuery({ repo }, { skip: repo === '' })
+  return <LocalSignIn byLink={actions?.enabled === true || !thisMachine(hostName())} />
+}
+
+const SignIn = () => {
+  const { mode } = useConfig()
+  if (mode === 'local') return <Local />
+  return (
+    <Fact id="sign-in" label="Sign-in" help={NO_ACCOUNT}>
+      {mode === 'demo' ? (
+        'None'
+      ) : (
+        <>
+          With an account.{' '}
+          <a className="goes" href={settingHref({ tab: 'access', id: 'providers' })}>
+            Ways to sign in
+          </a>
+        </>
+      )}
+    </Fact>
+  )
 }
 
 const Running = () => {
   const c = useConfig()
   return (
     <Group title="This server">
-      <Fact id="session" label="Mode">
-        {modeText[c.mode]}
+      <Fact id="session" label="Mode" help={modeText[c.mode].start}>
+        {modeText[c.mode].name}
       </Fact>
+      <SignIn />
       {c.version ? (
         <Fact label="Version">
           <span className="mono">{c.version}</span>
@@ -427,23 +485,19 @@ export const ServerTab = ({ doc }: { doc: SettingsDoc }) => {
       tab="data"
       locked={doc.writable ? '' : doc.readOnlyReason || 'This server is read only.'}
       onSave={() => void save()}
-      {...(doc.writable
-        ? {
-            foot: (
-              <SaveBar
-                changes={changes}
-                wrong={wrong}
-                saving={saver.saving}
-                saved={saver.notice}
-                {...(saver.problem ? { problem: saver.problem.detail || saver.problem.title } : {})}
-                onDiscard={() => {
-                  saver.clear()
-                  drafts.clear()
-                }}
-              />
-            ),
-          }
-        : {})}
+      foot={
+        <SaveBar
+          changes={changes}
+          wrong={wrong}
+          saving={saver.saving}
+          saved={saver.notice}
+          {...(saver.problem ? { problem: saver.problem.detail || saver.problem.title } : {})}
+          onDiscard={() => {
+            saver.clear()
+            drafts.clear()
+          }}
+        />
+      }
     >
       <Reading doc={doc} edited={edited} saver={saver} />
       <Kept doc={doc} />

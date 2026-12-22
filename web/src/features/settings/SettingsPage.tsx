@@ -4,7 +4,7 @@ import { go } from '../../app/navigate'
 import { AccessPage, AuditPage, CompliancePage, IntegrationsPage, PolicyPage } from '../../app/pages'
 import { href, type SettingsTab } from '../../app/route'
 import { sessionOf } from '../../shell/session'
-import { Cell, NestedPages, Page, SectionTabs, sectionOf, Skeleton, tabIds } from '../../ui'
+import { Cell, NestedPages, Page, PageBars, SectionTabs, sectionOf, Skeleton, tabIds } from '../../ui'
 import { useSettingsQuery } from './api'
 import { DetectorsTab } from './DetectorsTab'
 import { DisplayTab } from './DisplayTab'
@@ -78,7 +78,7 @@ const Closed = ({ tab, who }: { tab: SettingsTab; who: SettingsReader }) => (
       tab === 'ai'
         ? 'The person who runs the server turns it on in its configuration file, under ai. Then an administrator of the organization finds its settings here.'
         : who.isLocal
-          ? 'It belongs to a server with accounts. This one runs for the person who started it.'
+          ? 'It belongs to a team server, where people sign in with an account. On your own machine nobody signs in.'
           : 'Ask an administrator of this server for the admin role, or for the change you need.'
     }
   />
@@ -108,15 +108,17 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
       subtitle="What this server follows, how it detects, who may use it, and how this browser shows it."
       width="wide"
     >
-      <SectionTabs
-        label="Settings sections"
-        base="settings"
-        value={tab}
-        sections={sections}
-        onChange={(t) => {
-          go(href({ name: 'settings', tab: t }))
-        }}
-      />
+      <PageBars>
+        <SectionTabs
+          label="Settings sections"
+          base="settings"
+          value={tab}
+          sections={sections}
+          onChange={(t) => {
+            go(href({ name: 'settings', tab: t }))
+          }}
+        />
+      </PageBars>
       {Old ? (
         <div className="st-panel fill-host" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
           <NestedPages value>

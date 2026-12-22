@@ -63,9 +63,9 @@ const FollowRow = ({
           ) : gone ? (
             <>
               <span role="status">Stopped following {gone.repo}.</span>
-              <button type="button" className="st-back" onClick={gone.undo}>
+              <Button variant="ghost" className="st-back" onClick={gone.undo}>
                 Undo
-              </button>
+              </Button>
             </>
           ) : null
         }
@@ -111,7 +111,7 @@ const RepoRow = ({
   return (
     <li>
       <div className="st-row">
-        <ClipLink className="mono st-repo" to={href({ name: 'repo', repo, tab: 'overview' })} tip={repo}>
+        <ClipLink className="mono st-repo goes" to={href({ name: 'repo', repo, tab: 'overview' })} tip={repo}>
           {repo}
         </ClipLink>
         <div className="st-control">

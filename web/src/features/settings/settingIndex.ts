@@ -37,12 +37,14 @@ export const knownSettings: Partial<Record<SettingsTab, readonly Known[]>> = {
     ['features', 'Features', 'flags on off prs logs diagnosis graph'],
     ['panels', 'Panels of the home page', 'dashboard widgets'],
     ['session', 'This server', 'version mode user sampler'],
+    ['sign-in', 'Sign-in', 'login log in password account link browser 30 days local user'],
   ],
   cost: [
     ['prices', 'Price of a runner minute', 'rate dollars usd multiplier linux windows macos cost billing'],
     ['self-hosted', 'Price of a self-hosted minute', 'own runner rate dollars usd'],
-    ['price-source', 'Where the prices come from', 'list prices github date versions history'],
+    ['price-source', 'GitHub list prices', 'source date versions history reset default'],
   ],
+  detectors: [['reset-detectors', 'Reset every detector', 'default start over all numbers']],
   tokens: [
     ['github-token', 'GitHub token', 'pat scopes rate limit requests left app'],
     ['ingest-token', 'Sampler token', 'ingest rotate file mcp sampler secret'],

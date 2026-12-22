@@ -2,7 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactNode } from 'react'
 import { Provider } from 'react-redux'
 import { describe, expect, it } from 'vite-plus/test'
+import { ConfigProvider } from '../../app/config'
 import { createStore } from '../../app/store'
+import { useLock } from './lock'
 import { SaveBar } from './SaveBar'
 import { Setting, Standing } from './Setting'
 import { Sheet } from './Sheet'
@@ -10,11 +12,28 @@ import { Sheet } from './Sheet'
 const inSheet = (locked: string, row: ReactNode): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
-      <Sheet tab="display" locked={locked}>
-        {row}
-      </Sheet>
+      <ConfigProvider value={{ mode: 'local', repos: [] }}>
+        <Sheet tab="display" locked={locked}>
+          {row}
+        </Sheet>
+      </ConfigProvider>
     </Provider>,
   )
+
+const inDemo = (row: ReactNode): string =>
+  renderToStaticMarkup(
+    <Provider store={createStore()}>
+      <ConfigProvider value={{ mode: 'demo', repos: [] }}>
+        <DemoSheet>{row}</DemoSheet>
+      </ConfigProvider>
+    </Provider>,
+  )
+
+const DemoSheet = ({ children }: { children: ReactNode }) => (
+  <Sheet tab="orgs" locked={useLock()} foot={<SaveBar changes={0} saving={false} onDiscard={() => {}} />}>
+    {children}
+  </Sheet>
+)
 
 const zone = (
   <Setting id="timezone" label="Time zone" help="For every time of day." opens>
@@ -43,6 +62,24 @@ describe('Setting', () => {
       expect(out).not.toContain('<label id="set-timezone"')
       expect(out).toMatch(/<span class="st-lock">.*This server is read only\./)
       expect(out).not.toContain('st-aside')
+    })
+  })
+
+  describe('in the demo', () => {
+    it('says once that nothing is saved, and offers no Save', () => {
+      const out = inDemo(zone)
+      expect(out.match(/<span class="st-lock">/g)).toHaveLength(1)
+      expect(out).toContain('The demo is read only')
+      expect(out).not.toContain('Discard')
+    })
+
+    it('leaves a setting of this browser to the person', () => {
+      const out = inDemo(
+        <Setting id="browser-cache" label="Cache" mine>
+          <button type="button">Clear</button>
+        </Setting>,
+      )
+      expect(out).not.toContain('<fieldset')
     })
   })
 
@@ -75,7 +112,9 @@ describe('Standing', () => {
   })
 
   it('puts what is wrong before everything else', () => {
-    expect(show({ error: 'Only whole numbers.', was: '10' })).not.toContain('Not saved')
+    const out = show({ error: 'Only whole numbers.', was: '10' })
+    expect(out).not.toContain('Not saved')
+    expect(out).toContain('Undo')
   })
 })
 

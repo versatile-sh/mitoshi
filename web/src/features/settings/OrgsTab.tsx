@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { isNotFound, toProblem } from '../../lib/problem'
 import { Avatar, SearchField, Segmented } from '../../ui'
 import { draftStore } from './drafts'
+import { useLock } from './lock'
 import { Notice } from './Notice'
 import {
   changedOwners,
@@ -30,9 +31,9 @@ export const OrgsBody = ({ doc, saver }: { doc: OrgsDoc; saver: Saver }) => {
   const all = chosen.length === 0
   const changes = changedOwners(doc.selected, chosen)
   const problem = saver.error ? toProblem(saver.error) : null
-  const locked = doc.pinned
-    ? `Fixed by ${doc.pinnedReason || 'the configuration of the server'}. Change it there.`
-    : ''
+  const locked = useLock(
+    doc.pinned ? `Fixed by ${doc.pinnedReason || 'the configuration of the server'}. Change it there.` : '',
+  )
   const shown = doc.owners.filter((o) => o.login.toLowerCase().includes(query.trim().toLowerCase()))
   const put = (owners: string[]) => drafts.edit(() => owners)
   return (
@@ -42,20 +43,16 @@ export const OrgsBody = ({ doc, saver }: { doc: OrgsDoc; saver: Saver }) => {
       onSave={() => {
         if (changes > 0) saver.save({ version: doc.version, owners: chosen })
       }}
-      {...(locked
-        ? {}
-        : {
-            foot: (
-              <SaveBar
-                changes={changes}
-                saving={saver.saving}
-                {...(saver.saved ? { saved: 'Saved. The server reads these organizations now.' } : {})}
-                {...(problem ? { problem: problem.detail || problem.title } : {})}
-                {...(doc.persisted ? {} : { rest: 'Kept in memory: lost when the server restarts' })}
-                onDiscard={drafts.clear}
-              />
-            ),
-          })}
+      foot={
+        <SaveBar
+          changes={changes}
+          saving={saver.saving}
+          {...(saver.saved ? { saved: 'Saved. The server reads these organizations now.' } : {})}
+          {...(problem ? { problem: problem.detail || problem.title } : {})}
+          {...(doc.persisted ? {} : { rest: 'Kept in memory: lost when the server restarts' })}
+          onDiscard={drafts.clear}
+        />
+      }
     >
       <Group title="Follow">
         <Setting

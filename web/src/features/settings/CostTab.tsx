@@ -1,9 +1,11 @@
 import { dateTime } from '../../lib/format'
 import { isNotFound, toProblem } from '../../lib/problem'
+import { safeHref } from '../../lib/safeHref'
 import { Button, Input } from '../../ui'
 import { useCostPricesQuery, useSaveCostPricesMutation } from './costApi'
 import { changedPrices, dollarsOf, draftOf, isStale, toPut, type CostDoc, type CostDraft } from './costModel'
 import { draftStore } from './drafts'
+import { useLock } from './lock'
 import { fieldErrors } from './model'
 import { Notice } from './Notice'
 import { SaveBar } from './SaveBar'
@@ -55,10 +57,11 @@ const Prices = ({
     })
   return (
     <Group
+      id="prices"
       title="GitHub runners"
       note="The multiplier counts minutes against the free ones of your plan; the price is what a minute costs after them."
     >
-      <div className="st-row st-heads" id="set-prices" aria-hidden>
+      <div className="st-row is-dense st-heads" aria-hidden>
         <span>Runner</span>
         <span className="st-price">
           <span>Multiplier</span>
@@ -79,11 +82,19 @@ const Prices = ({
             key={k}
             id={`price-${k}`}
             label={name}
+            dense
             aside={
               <Standing
                 error={error}
                 was={moved ? `${was.multiplier} × $${was.rate}` : undefined}
-                {...(list ? { facts: `${list.multiplier} × $${list.rate}` } : {})}
+                facts={
+                  list ? (
+                    <>
+                      <span className="st-word">List price </span>
+                      {list.multiplier} × ${list.rate}
+                    </>
+                  ) : null
+                }
                 backLabel="Use the list price"
                 custom={list !== undefined && (list.multiplier !== row.multiplier || list.rate !== row.rate)}
                 disabled={disabled}
@@ -168,42 +179,61 @@ const Own = ({
   )
 }
 
-const Source = ({ doc }: { doc: CostDoc }) => (
-  <Group title="Where they come from">
-    <Fact
-      id="price-source"
-      label="GitHub list prices"
-      help="The discount for public repositories is not applied."
-      note={`Taken on ${doc.defaultsAsOf}`}
-    >
-      {doc.defaultsSource}
-    </Fact>
-    <Fact
-      label="Saved tables"
-      help={
-        doc.persisted
-          ? 'Who changed the prices, the latest first.'
-          : 'This server keeps the table in memory only.'
-      }
-      note={doc.persisted ? '' : 'It goes back to the list prices when the server restarts.'}
-    >
-      {doc.versions.length === 0 ? (
-        'None yet. The list prices are in use.'
-      ) : (
-        <ul className="st-lines">
-          {doc.versions.slice(0, SAVED_ROWS).map((v) => (
-            <li key={v.version}>
-              {v.actor}, {dateTime(Date.parse(v.createdAt))}
-            </li>
-          ))}
-          {doc.versions.length > SAVED_ROWS ? (
-            <li className="muted">{doc.versions.length - SAVED_ROWS} older</li>
-          ) : null}
-        </ul>
-      )}
-    </Fact>
-  </Group>
-)
+const PriceSource = ({ source }: { source: string }) =>
+  source.startsWith('https://') ? (
+    <a className="goes" href={safeHref(source)} target="_blank" rel="noreferrer noopener">
+      From the price page of GitHub
+    </a>
+  ) : (
+    source
+  )
+
+const Source = ({ doc, draft, disabled }: { doc: CostDoc; draft: CostDraft; disabled: boolean }) => {
+  const same = changedPrices(doc.defaults, draft) === 0
+  return (
+    <Group title="Where they come from">
+      <Setting
+        id="price-source"
+        label="GitHub list prices"
+        help={
+          <>
+            <PriceSource source={doc.defaultsSource} />, taken on {doc.defaultsAsOf}. The discount for public
+            repositories is not applied.
+          </>
+        }
+        aside={same ? 'The table above has them.' : 'They replace the table above; then Save.'}
+      >
+        <Button disabled={disabled || same} onClick={() => drafts.edit(() => draftOf(doc.defaults))}>
+          Use the list prices
+        </Button>
+      </Setting>
+      <Fact
+        label="Saved tables"
+        help={
+          doc.persisted
+            ? 'Who changed the prices, the latest first.'
+            : 'This server keeps the table in memory only.'
+        }
+        note={doc.persisted ? '' : 'It goes back to the list prices when the server restarts.'}
+      >
+        {doc.versions.length === 0 ? (
+          'None yet. The list prices are in use.'
+        ) : (
+          <ul className="st-lines">
+            {doc.versions.slice(0, SAVED_ROWS).map((v) => (
+              <li key={v.version}>
+                {v.actor}, {dateTime(Date.parse(v.createdAt))}
+              </li>
+            ))}
+            {doc.versions.length > SAVED_ROWS ? (
+              <li className="muted">{doc.versions.length - SAVED_ROWS} older</li>
+            ) : null}
+          </ul>
+        )}
+      </Fact>
+    </Group>
+  )
+}
 
 /** The price table of one loaded document; what is typed waits for Save. */
 export const CostTable = ({
@@ -215,6 +245,7 @@ export const CostTable = ({
   saver: Saver
   onSave: (put: NonNullable<ReturnType<typeof toPut>['put']>) => void
 }) => {
+  const locked = useLock()
   const draft = drafts.use() ?? draftOf(doc.prices)
   const built = toPut(doc.version, doc.prices.currency, draft)
   const server = saver.error ? fieldErrors(saver.error) : {}
@@ -222,10 +253,12 @@ export const CostTable = ({
   const stale = problem !== null && isStale(problem.status, problem.detail)
   const wrong = Object.keys(built.errors).length
   const changes = changedPrices(doc.prices, draft)
+  const disabled = locked !== '' || saver.saving
   const said = problem ? problem.detail || problem.title : (server['prices'] ?? '')
   return (
     <Sheet
       tab="cost"
+      locked={locked}
       onSave={() => {
         if (built.put !== null && changes > 0) onSave(built.put)
       }}
@@ -237,25 +270,13 @@ export const CostTable = ({
           {...(saver.saved ? { saved: 'Saved. The cost pages use it from now on.' } : {})}
           {...(said ? { problem: said } : {})}
           onDiscard={drafts.clear}
-          more={
-            stale ? (
-              <Button onClick={saver.reload}>Load the saved table</Button>
-            ) : (
-              <Button
-                variant="ghost"
-                disabled={saver.saving || changedPrices(doc.defaults, draft) === 0}
-                onClick={() => drafts.edit(() => draftOf(doc.defaults))}
-              >
-                Use the GitHub list prices
-              </Button>
-            )
-          }
+          {...(stale ? { more: <Button onClick={saver.reload}>Load the saved table</Button> } : {})}
         />
       }
     >
-      <Prices doc={doc} draft={draft} errors={built.errors} disabled={saver.saving} />
-      <Own doc={doc} draft={draft} error={built.errors['self']} disabled={saver.saving} />
-      <Source doc={doc} />
+      <Prices doc={doc} draft={draft} errors={built.errors} disabled={disabled} />
+      <Own doc={doc} draft={draft} error={built.errors['self']} disabled={disabled} />
+      <Source doc={doc} draft={draft} disabled={disabled} />
     </Sheet>
   )
 }

@@ -86,14 +86,14 @@ export const ApiTokens = () => {
   const { data, isLoading, isError, error, refetch } = useTokensQuery()
   if (isError && unavailable(error))
     return (
-      <Group title="Your API tokens">
+      <Group title="API tokens">
         <Fact id="api-tokens" label="API tokens" help="For scripts and the command line.">
           This server gives out none.
         </Fact>
       </Group>
     )
   return (
-    <Group title="Your API tokens" {...(data ? { note: plural(data.tokens.length, 'token') } : {})}>
+    <Group title="API tokens" {...(data ? { note: plural(data.tokens.length, 'token') } : {})}>
       {data ? (
         <Own {...data} />
       ) : (

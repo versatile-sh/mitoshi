@@ -6,6 +6,7 @@ import settingsBody from '../../../public/demo/settings.json'
 import costBody from '../../../public/demo/settings/cost.json'
 import orgsBody from '../../../public/demo/settings/orgs.json'
 import { parseRoute, type SettingsTab } from '../../app/route'
+import { ConfigProvider } from '../../app/config'
 import { createStore } from '../../app/store'
 import { AiForm } from './AiTab'
 import { readAiDoc } from './aiModel'
@@ -51,7 +52,11 @@ const sections: [SettingsTab, ReactElement][] = [
 ]
 
 const html = (section: ReactElement): string =>
-  renderToStaticMarkup(<Provider store={createStore()}>{section}</Provider>)
+  renderToStaticMarkup(
+    <Provider store={createStore()}>
+      <ConfigProvider value={{ mode: 'local', repos: [] }}>{section}</ConfigProvider>
+    </Provider>,
+  )
 
 const everyone = { isAdmin: true, adminAi: true, isLocal: true }
 

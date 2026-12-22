@@ -24,6 +24,7 @@ import {
 } from './aiModel'
 import { Choice } from './Choice'
 import { draftStore } from './drafts'
+import { useLock } from './lock'
 import { fieldErrors } from './model'
 import { Notice } from './Notice'
 import { SaveBar } from './SaveBar'
@@ -288,7 +289,7 @@ export const AiForm = ({ doc, saver }: { doc: AiDoc; saver: Saver }) => {
   const refused = saver.error ? fieldErrors(saver.error) : {}
   const problem = saver.error && Object.keys(refused).length === 0 ? toProblem(saver.error) : null
   const stale = problem !== null && isStale(problem.status, problem.detail)
-  const locked = doc.operator.enabled ? '' : OPERATOR_OFF
+  const locked = useLock(doc.operator.enabled ? '' : OPERATOR_OFF)
   const part: PartProps = {
     doc,
     draft,
@@ -310,21 +311,17 @@ export const AiForm = ({ doc, saver }: { doc: AiDoc; saver: Saver }) => {
         const put = toPut(doc.version, draft)
         if (put && moved.length > 0 && Object.keys(wrong).length === 0) saver.save(put)
       }}
-      {...(locked
-        ? {}
-        : {
-            foot: (
-              <SaveBar
-                changes={moved.length}
-                wrong={moved.length > 0 ? Object.keys(wrong).length : 0}
-                saving={saver.saving}
-                {...(saver.saved ? { saved: 'Saved. The next question uses it.' } : {})}
-                {...(problem ? { problem: problem.detail || problem.title } : {})}
-                onDiscard={() => dropDraft(doc.tenant)}
-                {...(stale ? { more: <Button onClick={saver.reload}>Load the saved setting</Button> } : {})}
-              />
-            ),
-          })}
+      foot={
+        <SaveBar
+          changes={moved.length}
+          wrong={moved.length > 0 ? Object.keys(wrong).length : 0}
+          saving={saver.saving}
+          {...(saver.saved ? { saved: 'Saved. The next question uses it.' } : {})}
+          {...(problem ? { problem: problem.detail || problem.title } : {})}
+          onDiscard={() => dropDraft(doc.tenant)}
+          {...(stale ? { more: <Button onClick={saver.reload}>Load the saved setting</Button> } : {})}
+        />
+      }
     >
       <Use {...part} />
       <Sees {...part} />

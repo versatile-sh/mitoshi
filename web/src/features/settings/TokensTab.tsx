@@ -174,9 +174,13 @@ export const TokensTab = ({ doc }: { doc: SettingsDoc }) => {
       {mode === 'server' ? (
         <ApiTokens />
       ) : (
-        <Group title="Your API tokens">
-          <Fact id="api-tokens" label="API tokens" help="They let a script read this server as you.">
-            None. Your own machine has no accounts; a server for a team gives them out.
+        <Group title="API tokens">
+          <Fact
+            id="api-tokens"
+            label="Tokens for scripts"
+            help="They let a script read a team server as you."
+          >
+            None needed. On your own machine there is no account and no password.
           </Fact>
         </Group>
       )}

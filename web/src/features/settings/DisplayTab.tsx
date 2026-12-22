@@ -2,7 +2,7 @@ import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { DEFAULT_RANGE, ranges, rangeLabel } from '../../app/range'
 import { refreshIntervals, refreshLabel } from '../../app/refresh'
 import { setThemePreference, type ThemePreference } from '../../app/uiSlice'
-import { clock, duration, usd } from '../../lib/format'
+import { clock, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import {
   DURATION_FORMATS,
@@ -19,7 +19,6 @@ import { Setting } from './Setting'
 import { Group, Sheet } from './Sheet'
 
 const MINUTE_MS = 60_000
-const SAMPLE_SECONDS = 3725
 const SAMPLE_USD = 1234.5
 
 const zones = (): string[] => {
@@ -117,12 +116,7 @@ const Formats = () => {
           onSelect={(v) => setPref('numberLocale', v)}
         />
       </Setting>
-      <Setting
-        id="durations"
-        label="Durations"
-        help="How an hour, two minutes and five seconds reads."
-        aside={<span className="mono">{duration(SAMPLE_SECONDS)}</span>}
-      >
+      <Setting id="durations" label="Durations" help="How an hour, two minutes and five seconds reads.">
         <Segmented<DurationFormat>
           label="Duration format"
           value={prefs.durationFormat}

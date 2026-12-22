@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Input, Tip } from '../../ui'
+import { Button, Input, Tip } from '../../ui'
 import { settingId, useShownSetting } from './settingAnchor'
 import { useLocked } from './Sheet'
 
@@ -33,10 +33,14 @@ export type SettingProps = {
   opens?: boolean
   /** A row whose control is one switch: on a phone it stays beside the name. */
   toggle?: boolean
+  /** A row of a long list: on a small screen what stands beside the control goes under the name. */
+  dense?: boolean
   /** What stands beside the control: what it is worth now, the usual values, an error. */
   aside?: ReactNode
   /** Why this one cannot be changed; the section says it when nothing can. */
   off?: string
+  /** True for a setting of this browser, which works when the ones of the server are locked. */
+  mine?: boolean
   children: ReactNode
 }
 
@@ -56,15 +60,19 @@ export const Setting = ({
   htmlFor,
   opens,
   toggle,
+  dense,
   aside,
   off = '',
+  mine = false,
   children,
 }: SettingProps) => {
   const row = useShownSetting(id)
-  const why = useLocked() || off
+  const locked = useLocked()
+  const why = (mine ? '' : locked) || off
   const Row = opens && !why ? 'label' : 'div'
+  const kind = toggle ? 'st-row is-switch' : dense ? 'st-row is-dense' : 'st-row'
   return (
-    <Row ref={row} id={settingId(id)} className={toggle ? 'st-row is-switch' : 'st-row'}>
+    <Row ref={row} id={settingId(id)} className={kind}>
       <Text label={label} help={help} htmlFor={why ? undefined : htmlFor} helpId={`${settingId(id)}-help`} />
       <div className="st-control">{why ? <Off why={why}>{children}</Off> : children}</div>
       {aside || off ? <div className="st-aside">{off || aside}</div> : null}
@@ -138,7 +146,7 @@ export type StandingProps = {
   /** The value in force, when the box holds another one. */
   was?: string | undefined
   /** What a person can compare the value with: the default, the usual values or the limits. */
-  facts?: string
+  facts?: ReactNode
   /** True when the saved value is not the default one. */
   custom?: boolean
   /** The words of the button that goes back to the default. */
@@ -157,18 +165,21 @@ export const Standing = ({
   disabled,
   onReset,
 }: StandingProps) => {
-  if (error)
-    return (
-      <span className="field-error" role="alert">
-        {error}
-      </span>
-    )
   const back =
     onReset && !disabled ? (
-      <button type="button" className="st-back" onClick={onReset}>
+      <Button variant="ghost" className="st-back" onClick={onReset}>
         {was === undefined ? backLabel : 'Undo'}
-      </button>
+      </Button>
     ) : null
+  if (error)
+    return (
+      <>
+        <span className="field-error" role="alert">
+          {error}
+        </span>
+        {was === undefined ? null : back}
+      </>
+    )
   if (was !== undefined)
     return (
       <>
