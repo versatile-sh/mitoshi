@@ -921,3 +921,124 @@
 .e2e-flag.is-warn {
   color: var(--warn);
 }
+
+.mch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+.mch.is-absent {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.mch-text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+.mch > .btn {
+  flex: none;
+}
+.mch-all {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+}
+.mch-all > .dt-wrap {
+  margin-block-end: var(--space-2);
+}
+.mch-more {
+  margin: 0;
+}
+.mch-how {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+.mch-number {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+.mch-note,
+.mch-change {
+  color: var(--muted);
+  font-size: var(--text-micro);
+}
+.dt .mch-plot {
+  inline-size: 50%;
+}
+.mch-track {
+  position: relative;
+  display: block;
+  block-size: 0.625rem;
+}
+.mch-bar {
+  display: block;
+  block-size: 100%;
+  border-radius: 0 var(--radius-bar) var(--radius-bar) 0;
+  background: var(--line-strong);
+}
+.mch-bar.is-cut {
+  mask-image: linear-gradient(to right, black 85%, transparent);
+}
+.is-best .mch-bar {
+  background: var(--accent);
+}
+.is-ran .mch-bar {
+  background: var(--fg);
+}
+.mch-mark {
+  position: absolute;
+  inset-block: calc(var(--space-3) * -1);
+  border-inline-start: 1px dashed var(--muted);
+}
+.is-ran .mch-mark {
+  display: none;
+}
+.mch-figure {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.mch-change {
+  min-inline-size: 4rem;
+}
+@media (max-width: 37.5rem) {
+  .mch-figure {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+  }
+  .mch-change {
+    min-inline-size: 0;
+  }
+  .dt .mch-plot {
+    position: absolute;
+    inset-inline: var(--pad-card);
+    inset-block-end: 0;
+    inline-size: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .mch-track {
+    block-size: 0.25rem;
+  }
+  .mch-mark {
+    inset-block: calc(var(--space-1) * -1) 0;
+    border-inline-start-style: solid;
+  }
+}
+@container page (max-width: 48rem) {
+  .mch {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

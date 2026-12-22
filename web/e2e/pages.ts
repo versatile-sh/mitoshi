@@ -102,6 +102,33 @@ const patched = (path: string, over: Record<string, unknown>) => async (page: Pa
   })
 }
 
+const MACHINES = { hash: `${RUN_TESTS}&view=timeline`, query: 'e2e=machines' }
+
+const compareMachines = async (page: Page) => {
+  await page.getByRole('button', { name: /^Compare 1 to/ }).click()
+  await page.getByRole('dialog').waitFor()
+}
+
+const manyMachines = {
+  framework: 'playwright',
+  forecast: {
+    machines: 40,
+    workers: 4,
+    others: 1,
+    duration_ms: 1_260_000,
+    machine_ms: 46_800_000,
+    overhead_ms: 154_000,
+    model_ms: 1_241_000,
+    best: 26,
+    limit: { machines: 26, duration_ms: 1_198_000, job: 'Install, build and test the packaged application' },
+    choices: Array.from({ length: 80 }, (_, i) => ({
+      machines: i + 1,
+      duration_ms: Math.max(1_198_000, 154_000 + 27_000_000 / (i + 1)),
+      machine_ms: 40_640_000 + 154_000 * (i + 1),
+    })),
+  },
+}
+
 const noErrors = { errors: [], total: 0, failures: 0 }
 
 type SampleErrors = { can_read_text?: boolean; error?: { message?: string }; errors?: { message?: string }[] }
@@ -161,6 +188,14 @@ const runTests: PageCase[] = [
   { id: 'run-tests-filtered', hash: `${RUN_TESTS}&view=tests&outcome=failed&outcome=flaky&project=chromium` },
   { id: 'run-tests-no-match', hash: `${RUN_TESTS}&view=tests&q=zzzz` },
   { id: 'run-tests-timeline-filtered', hash: `${RUN_TESTS}&view=timeline&project=firefox` },
+  { id: 'run-tests-machines', ...MACHINES },
+  { id: 'run-tests-machines-open', ...MACHINES, prepare: compareMachines },
+  {
+    id: 'run-tests-machines-many',
+    ...MACHINES,
+    mock: patched('run/e2e/timeline-machines', { machines: [manyMachines] }),
+    prepare: compareMachines,
+  },
   ...['cypress', 'junit'].flatMap((tool) =>
     ['causes', 'timeline'].map((view) => ({
       id: `run-tests-${tool}-${view}`,

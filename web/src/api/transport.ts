@@ -17,7 +17,7 @@ const demoVariant = (): string =>
 
 const e2eVariant = (): string => {
   const tool = new URLSearchParams(location.search).get('e2e')
-  return tool === 'cypress' || tool === 'junit' || tool === 'names' ? `-${tool}` : ''
+  return tool === 'cypress' || tool === 'junit' || tool === 'names' || tool === 'machines' ? `-${tool}` : ''
 }
 
 const demoPath = ({ path, params }: Route): string => {
