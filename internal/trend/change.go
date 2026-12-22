@@ -20,7 +20,8 @@ const (
 	minLasts      = 24 * time.Hour
 	splitPenalty  = 3
 	maxDependence = 0.6
-	exactSide     = 20
+	rhoMargin     = 0.5
+	exactPairs    = 600
 	fewRuns       = 20
 )
 
@@ -292,8 +293,8 @@ func above(before, after []float64) (u float64) {
 
 func score(before, after []float64, u float64) float64 {
 	n, m := len(before), len(after)
-	if n <= exactSide && m <= exactSide {
-		return math.Sqrt2 * math.Erfinv(1-math.Max(1e-15, exactP(n, m, u)))
+	if n*m <= exactPairs {
+		return math.Sqrt2 * math.Erfinv(1-math.Max(1e-15, exactP(min(n, m), max(n, m), u)))
 	}
 	all := append(slices.Clone(before), after...)
 	slices.Sort(all)
@@ -362,6 +363,6 @@ func dependence(before, after []float64) float64 {
 		return 1
 	}
 	n := float64(len(before) + len(after))
-	rho := math.Max(0, math.Min(maxDependence, pairs/square*n/(n+fewRuns)))
+	rho := math.Max(0, math.Min(maxDependence, pairs/square*n/(n+fewRuns)+rhoMargin/math.Sqrt(n)))
 	return (1 + rho) / (1 - rho)
 }

@@ -100,6 +100,24 @@ func TestAFleetOfSteadyWorkflowsStaysQuiet(t *testing.T) {
 	}
 }
 
+func TestAStepIsFoundSoonAfterItAmongOtherWorkflows(t *testing.T) {
+	t.Parallel()
+	n := noise{rng: rand.New(rand.NewPCG(17, 19)), spread: 0.04}
+	hits := 0
+	for range 100 {
+		fleet := runsOf("slower", 6*time.Hour, drawn(&n, levels([2]float64{60, 300}, [2]float64{6, 390})))
+		for w := range 19 {
+			fleet = append(fleet, runsOf(string(rune('a'+w)), 6*time.Hour, drawn(&n, levels([2]float64{40, 300})))...)
+		}
+		if got := Changes(fleet, model.Config{}); len(got) == 1 && got[0].Workflow == "slower" {
+			hits++
+		}
+	}
+	if hits < 85 {
+		t.Errorf("a step six runs old was found in %d of 100 fleets, want at least 85", hits)
+	}
+}
+
 func TestARealStepIsFoundWhereItHappened(t *testing.T) {
 	t.Parallel()
 	const trials = 300
