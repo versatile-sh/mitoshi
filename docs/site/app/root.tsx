@@ -2,7 +2,7 @@ import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration }
 import { RootProvider } from 'fumadocs-ui/provider/react-router';
 import type { Route } from './+types/root';
 import './app.css';
-import displayLatin from '@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2?url';
+import displayLatin from '@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2?url';
 import bodyLatin from '@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff2?url';
 import bodyBoldLatin from '@fontsource/noto-sans/files/noto-sans-latin-600-normal.woff2?url';
 import { PrefetchLink } from '@/components/prefetch-link';
@@ -32,8 +32,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
-        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f2" />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#010101" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
         <Meta />
         <Links />
       </head>

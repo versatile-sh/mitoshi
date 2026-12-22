@@ -3,7 +3,7 @@ article:has(> .prose) {
   overflow-wrap: break-word;
 }
 article > .prose {
-  color: var(--ink-soft);
+  color: var(--fg-soft);
   line-height: 1.75;
 }
 .prose :is(h2, h3, h4) {
@@ -11,7 +11,7 @@ article > .prose {
   font-weight: 700;
   letter-spacing: var(--tracking-tight);
   line-height: 1.25;
-  color: var(--ink);
+  color: var(--fg);
   text-wrap: pretty;
 }
 .prose :is(h2, h3, h4) > a {
@@ -27,10 +27,10 @@ article > .prose {
   text-decoration-color: currentColor;
 }
 .prose :not(pre) > code {
-  background: var(--accent-soft);
-  color: var(--ink);
+  background: var(--brand-soft);
+  color: var(--fg);
   border: none;
-  border-radius: var(--radius-chip);
+  border-radius: var(--radius-key);
   padding: var(--inset-xs) var(--space-1);
   overflow-wrap: break-word;
   word-break: normal;
@@ -53,7 +53,7 @@ article > .prose {
   background: color-mix(in srgb, var(--callout-color, var(--brand)) 6%, var(--raised));
   border: var(--hairline) solid color-mix(in srgb, var(--callout-color, var(--brand)) 28%, transparent);
   border-radius: var(--radius-panel);
-  color: var(--ink-soft);
+  color: var(--fg-soft);
   font-style: normal;
 }
 .prose blockquote {
@@ -71,7 +71,7 @@ article > .prose {
 }
 .prose table th {
   background: var(--sunken);
-  color: var(--ink);
+  color: var(--fg);
   font-weight: 600;
 }
 .prose table tr {

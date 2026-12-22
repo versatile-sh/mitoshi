@@ -1,54 +1,32 @@
-import { ArrowRight } from '@/components/icons';
-import { GitHubMark } from '@/components/logo';
-import { Link } from '@/components/site-link';
-import { LiveRun } from '@/components/screens/live';
-import { button } from '@/lib/skin';
-import { repoUrl } from '@/lib/shared';
-import { docRoutes } from '../../src/nav';
+import { LiveRun } from '@/components/live-run';
+import { CopyCommand } from '@/components/ui';
+import { aloneFor, clock } from '../../src/run';
+import { installCommand, released } from '@/lib/shared';
 
-/** The two installation paths shared by the introduction and the closing section. */
-export function StartLinks() {
-  return (
-    <div className="start-links">
-      <Link className={button()} to={docRoutes.quickStart}>
-        Quick start <ArrowRight />
-      </Link>
-      <Link className={button({ variant: 'secondary' })} to={docRoutes.deploy}>
-        Deploy for a team
-      </Link>
-    </div>
-  );
-}
-
-/** A family of signal traces behind the run. */
-export function Signal() {
-  return (
-    <svg className="signal" viewBox="0 0 1440 600" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="currentColor">
-      {Array.from({ length: 28 }, (_, i) => (
-        <path key={i} d={`M-10 ${470 + i * 6} C360 ${660 - i * 6} 510 ${590 - i * 9} 785 ${380 + i * 6} S1210 ${100 + i * 16} 1450 ${40 + i * 8}`} />
-      ))}
-    </svg>
-  );
-}
-
-/** The problem and the live workflow side by side. */
+/** What Mitoshi is, the one command, and one real run of our own that shows it. */
 export function Hero() {
   return (
     <section className="hero" aria-labelledby="hero-title">
-      <Signal />
-      <div className="frame hero-grid">
-        <div>
-          <a href={repoUrl} className="open-source">
-            <GitHubMark /> Open source on GitHub
-          </a>
-          <h1 id="hero-title">
-            See inside <span>GitHub <em>Actions.</em></span>
-          </h1>
-          <p className="lead">What’s holding up your pull request? Mitoshi shows live runs, slow steps, and the log lines behind failed checks.</p>
-          <StartLinks />
+      <div className="hero-say">
+        <div className="hero-words">
+          <h1 id="hero-title">See what your pipeline is doing.</h1>
+          <p className="lead">
+            An open source dashboard for GitHub Actions, on your own machine or server. See where the time goes, what broke and what to change first.
+          </p>
         </div>
-        <LiveRun />
+        <div className="hero-start">
+          <CopyCommand command={installCommand} />
+          <p>
+            {released ? 'For Linux and macOS. ' : 'For Linux and macOS. Until the first release it builds with Go and leaves out the browser dashboard. '}
+            <a href="#start">{released ? 'Then open the dashboard' : 'Build the dashboard'}</a>
+          </p>
+        </div>
       </div>
+      <LiveRun>
+        <p>
+          <strong>One shard ran alone for {clock(aloneFor)}.</strong> It took 2.16 times the average of its group, hit its 30 minute limit and took two checks down with it.
+        </p>
+      </LiveRun>
     </section>
   );
 }

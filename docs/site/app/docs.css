@@ -13,7 +13,7 @@
   height: 100%;
   padding: var(--space-5);
   min-width: 0;
-  color: var(--ink);
+  color: var(--fg);
   text-decoration: none;
   background: var(--raised);
   border: var(--hairline) solid var(--line);
@@ -21,8 +21,8 @@
 }
 .start-card:hover,
 .start-card:focus-visible {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--brand);
+  background: var(--brand-soft);
 }
 .start-card-title {
   display: flex;
@@ -36,7 +36,7 @@
   width: var(--icon-glyph);
   height: var(--icon-glyph);
   flex: none;
-  color: var(--accent);
+  color: var(--brand);
   transition: transform var(--duration-fast) var(--ease-settle);
 }
 .start-card:hover .start-card-title > svg,
@@ -94,15 +94,15 @@
 }
 :is(#nd-sidebar, #nd-sidebar-mobile) :is(a, button)[data-active] {
   font-size: var(--text-label);
-  border-radius: var(--radius-chip);
+  border-radius: var(--radius-key);
 }
 :is(#nd-sidebar, #nd-sidebar-mobile) [aria-current='page'] {
-  background: var(--accent-soft);
+  background: var(--brand-soft);
   color: var(--brand);
   font-weight: 600;
 }
 #toc-title {
-  color: var(--ink-soft);
+  color: var(--fg-soft);
   font: 600 var(--text-meta) / 1.5 var(--font-mono);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -116,5 +116,5 @@
   color: var(--brand);
 }
 [data-toc-popover] > header {
-  background: var(--paper);
+  background: var(--canvas);
 }

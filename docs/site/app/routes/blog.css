@@ -43,7 +43,7 @@
   grid-column: 1 / -1;
 }
 .blog-list h2 {
-  color: var(--ink);
+  color: var(--fg);
   font: 700 clamp(1.375rem, 2.2vw, 1.875rem) / 1.2 var(--font-serif);
   letter-spacing: var(--tracking-tight);
   margin-bottom: var(--space-2);

@@ -1,10 +1,9 @@
-import type { ReactNode } from 'react';
 import { Check, Copy } from '@/components/icons';
 import { button } from '@/lib/skin';
 import { useCopy } from '@/lib/use-copy';
 
 /** A command in a monospace box with one copy button that confirms in place. */
-export function CopyCommand({ command, label = 'Copy', prompt = true }: { command: string; label?: string; prompt?: boolean }) {
+export function CopyCommand({ command, label = 'Copy', prompt = false }: { command: string; label?: string; prompt?: boolean }) {
   const { state, copy } = useCopy(command);
   const copied = state === 'copied';
   return (
@@ -17,12 +16,12 @@ export function CopyCommand({ command, label = 'Copy', prompt = true }: { comman
         ) : null}
         {command}
       </code>
-      <button type="button" className={`${button({ variant: 'primary', size: 'sm' })} copy-button`} onClick={copy} data-copied={copied || undefined}>
+      <button type="button" className={`${button({ variant: 'primary', size: 'sm' })} copy-button`} aria-label={label} onClick={copy} data-copied={copied || undefined}>
         <span className="idle">
-          <Copy aria-hidden="true" /> {label}
+          <Copy aria-hidden="true" /> <span>{label}</span>
         </span>
         <span className="done" aria-hidden="true">
-          <Check aria-hidden="true" /> Copied
+          <Check aria-hidden="true" /> <span>Copied</span>
         </span>
       </button>
       <span className="sr-only" role="status">
@@ -46,18 +45,5 @@ export function Inline({ text }: { text: string }) {
         ),
       )}
     </>
-  );
-}
-
-/** The head of a landing section: one headline and one supporting paragraph. */
-export function SectionHead({ id, title, lead, children }: { id: string; title: string; lead: string; children?: ReactNode }) {
-  return (
-    <header className="section-head">
-      <h2 id={id}>{title}</h2>
-      <div className="section-lead">
-        <p className="lead">{lead}</p>
-        {children}
-      </div>
-    </header>
   );
 }

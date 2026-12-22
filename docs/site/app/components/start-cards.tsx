@@ -18,7 +18,7 @@ const starts: readonly Start[] = [
     mark: Terminal,
     text: 'Record any command or workflow job on your machine with mitoshi run and read it in the same portal.',
   },
-  { to: '/#tour', title: 'Explore a live run', mark: Play, text: 'See parallel jobs, step timings and runner activity on a single timeline.' },
+  { to: '/', title: 'Play a real run', mark: Play, text: 'Move through 28 jobs and 31 minutes of one of our own runs.' },
   {
     to: docRoutes.sampler,
     title: 'Add the sampler',
@@ -31,7 +31,7 @@ const starts: readonly Start[] = [
     mark: RocketLaunch,
     text: 'Choose Docker Compose, Helm, systemd or the Render blueprint, then connect a repository.',
   },
-  { to: '/#agent', title: 'Connect an MCP client', mark: Robot, text: 'Use the read-only MCP server to investigate workflow runs with your coding agent.' },
+  { to: docRoutes.agents, title: 'Connect an MCP client', mark: Robot, text: 'Use the read-only MCP server to investigate workflow runs with your coding agent.' },
 ];
 
 /** The six starting points of the docs home: each is a direct path to a result you can check. */

@@ -7,50 +7,27 @@ import { Link } from '@/components/site-link';
 import { GitHubMark, Logo } from '@/components/logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { docRoutes } from '../../src/nav';
-import { button } from '@/lib/skin';
 import { repoUrl } from '@/lib/shared';
 
 const links = [
   { to: docRoutes.home, label: 'Docs', prefix: '/docs', not: ['/docs/deploy', '/docs/security'] },
-  { to: '/blog', label: 'Blog', prefix: '/blog', not: [] },
   { to: docRoutes.deploy, label: 'Deploy', prefix: '/docs/deploy', not: [] },
   { to: docRoutes.security, label: 'Security', prefix: '/docs/security', not: [] },
+  { to: '/blog', label: 'Blog', prefix: '/blog', not: [] },
 ] as const;
 
-const sections = [
-  ['insights', 'Insights'],
-  ['how', 'Sampler'],
-  ['agent', 'AI & MCP'],
-  ['enterprise', 'Enterprise'],
-  ['faq', 'FAQ'],
-] as const;
-
-function NavLinks({ home, onPick }: { home: boolean; onPick?: () => void }) {
+function NavLinks({ onPick }: { onPick?: () => void }) {
   const { pathname } = useLocation();
-  if (home) {
-    return sections.map(([id, label]) => (
-      <a key={id} className="site-nav-link" href={`#${id}`} onClick={onPick}>
-        {label}
-      </a>
-    ));
-  }
   const on = (prefix: string, not: readonly string[]) => (pathname.startsWith(prefix) && !not.some((n) => pathname.startsWith(n))) || undefined;
-  return (
-    <>
-      {links.map((link) => (
-        <Link key={link.to} className="site-nav-link" data-active={on(link.prefix, link.not)} to={link.to} onClick={onPick}>
-          {link.label}
-        </Link>
-      ))}
-      <a className="site-nav-link" href={repoUrl}>
-        Source
-      </a>
-    </>
-  );
+  return links.map((link) => (
+    <Link key={link.to} className="site-nav-link" data-active={on(link.prefix, link.not)} to={link.to} onClick={onPick}>
+      {link.label}
+    </Link>
+  ));
 }
 
-/** Shared navigation with section links on the landing page. */
-export function SiteHeader({ home = false, docs = false, leading, ...props }: ComponentProps<'header'> & { home?: boolean; docs?: boolean; leading?: ReactNode }) {
+/** The one header of the site: the brand, four links, search, the source and the theme. */
+export function SiteHeader({ docs = false, leading, ...props }: ComponentProps<'header'> & { docs?: boolean; leading?: ReactNode }) {
   const { setOpenSearch } = useSearchContext();
   const [menu, setMenu] = useState(false);
   return (
@@ -63,12 +40,9 @@ export function SiteHeader({ home = false, docs = false, leading, ...props }: Co
           </Link>
         </div>
         <nav className="site-nav" aria-label="Main">
-          <NavLinks home={home} />
+          <NavLinks />
         </nav>
         <div className="site-tools">
-          <Link className={`${button({ size: 'sm' })} site-cta`} to={docRoutes.home}>
-            Read the docs
-          </Link>
           <button
             type="button"
             className="icon-button"
@@ -94,14 +68,9 @@ export function SiteHeader({ home = false, docs = false, leading, ...props }: Co
           </button>
         </div>
       </div>
-      <div className="site-menu" hidden={!menu}>
-        {home && (
-          <Link className="site-nav-link" to={docRoutes.home} onClick={() => setMenu(false)}>
-            Read the docs
-          </Link>
-        )}
-        <NavLinks home={home} onPick={() => setMenu(false)} />
-      </div>
+      <nav className="site-menu" aria-label="Menu" hidden={!menu}>
+        <NavLinks onPick={() => setMenu(false)} />
+      </nav>
     </header>
   );
 }
