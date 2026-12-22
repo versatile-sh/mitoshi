@@ -396,12 +396,24 @@ button.e2e-row-name {
   display: none;
 }
 @container page (max-width: 30rem) {
-  .e2e-one-top {
+  .e2e-one-head {
+    display: flex;
     flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-1) var(--space-2);
+  }
+  .e2e-one-top {
+    display: contents;
+  }
+  .e2e-one-head > :not(.e2e-one-top) {
+    flex: 1 1 100%;
+    order: 1;
   }
   .e2e-one-tools {
     flex: 1 1 100%;
-    order: 1;
+    flex-wrap: wrap;
+    order: 2;
+    margin-block-start: var(--space-1);
   }
 }
 .e2e-drawer[data-slot='drawer-content'] {
@@ -434,6 +446,7 @@ button.e2e-row-name {
     order: 2;
   }
   .e2e-panels.has-steps > .e2e-side > #e2e-steps {
+    flex: none;
     order: 3;
   }
   .e2e-panels.has-steps > .e2e-side > #e2e-facts {
