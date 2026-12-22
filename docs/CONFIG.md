@@ -325,7 +325,7 @@ Every completed run of a repository that is read in the background is reported o
 | A sink with `failure` | The same 3 for a run that did not fail. 10 for a failed run, which is read in full: also the workflow file, the earlier green runs, the check runs, the newest attempt, and the log and the annotations of the failed job (2 per failed job, at most 12 jobs) |
 | A sink with `regression` or `finding:<severity>` that takes the run, or an export | 7 for a run that did not fail, 10 for a failed one |
 
-The first run read in full of a workflow and branch also reads the jobs of up to ten earlier green runs (`history_runs` of `thresholds.REG001`), which are kept from then on. `logs.index` of a team server adds the logs it stores.
+The first run read in full of a workflow and branch also reads the jobs of up to ten earlier green runs (`history_runs` of `thresholds.REG001`), which are kept from then on. It starts no other earlier run after 20 seconds, which only a workflow with hundreds of jobs reaches; the analysis then says how many it read. `logs.index` of a team server adds the logs it stores.
 
 These requests are background work and use the same share. Runs are read one at a time, and nothing is read for a run nobody opened while less than a quarter of the share is left, fewer than 100 requests remain, or the repository waits after an error. Its browser results are then stored when somebody opens the run.
 

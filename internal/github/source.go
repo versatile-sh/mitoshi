@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
+	"fmt"
 	"net/url"
 	"slices"
 	"strconv"
@@ -17,11 +17,11 @@ import (
 )
 
 const (
-	defaultLimit     = 30
-	maxLimit         = 100
-	maxHistory       = 20
-	jobsPerPage      = 100
-	fewerJobsPerPage = 30
+	defaultLimit    = 30
+	maxLimit        = 100
+	maxHistory      = 20
+	earlierAtOnce   = 4
+	historyPatience = 20 * time.Second
 )
 
 type source struct {
@@ -30,7 +30,7 @@ type source struct {
 	tmo     *timeoutCache
 	txt     textCache
 	runners runnerCache
-	heavy   sync.Map
+	pages   sync.Map
 }
 
 // NewSource returns the model.Source for GitHub backed by c.
@@ -159,88 +159,13 @@ func (s *source) CountRuns(ctx context.Context, repo string, since time.Time) (m
 	return model.RunCount{Total: counts[0], Failed: counts[1] + counts[2]}, nil
 }
 
-type jobsPage struct {
-	Total int               `json:"total_count"`
-	Jobs  []json.RawMessage `json:"jobs"`
-}
-
-// jobs returns every job of an attempt. GitHub gives up on a page that takes it 10 s, as 100 jobs with many steps can;
-// such a repository is asked for smaller pages, at once for the runs that follow.
-func (s *source) jobs(ctx context.Context, repo string, id int64, attempt int) ([]byte, error) {
-	base, err := repoPath(repo)
-	if err != nil {
-		return nil, err
-	}
-	path := base + "/actions/runs/" + strconv.FormatInt(id, 10) + "/attempts/" + strconv.Itoa(attempt) + "/jobs?per_page="
-	var all []json.RawMessage
-	_, heavy := s.heavy.Load(repo)
-	if !heavy {
-		all, err = s.jobPages(ctx, path+strconv.Itoa(jobsPerPage))
-	}
-	if heavy || gaveUp(err) {
-		if all, err = s.smallJobPages(ctx, path+strconv.Itoa(fewerJobsPerPage)); err == nil {
-			s.heavy.Store(repo, struct{}{})
-		}
-	}
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(struct {
-		Jobs []json.RawMessage `json:"jobs"`
-	}{all})
-}
-
-func gaveUp(err error) bool {
-	var api *APIError
-	return errors.As(err, &api) && (api.Status == http.StatusBadGateway || api.Status == http.StatusGatewayTimeout)
-}
-
-func (s *source) jobPages(ctx context.Context, path string) ([]json.RawMessage, error) {
-	var all []json.RawMessage
-	err := s.c.GetPages(ctx, path, func(body []byte) error {
-		var page jobsPage
-		if err := json.Unmarshal(body, &page); err != nil {
-			return errors.New("github: decoding jobs failed")
-		}
-		all = append(all, page.Jobs...)
-		return nil
-	})
-	return all, err
-}
-
-func (s *source) smallJobPages(ctx context.Context, path string) ([]json.RawMessage, error) {
-	var first jobsPage
-	if err := s.c.GetJSON(ctx, path, &first); err != nil {
-		return nil, err
-	}
-	ctx, stop := context.WithCancelCause(ctx)
-	defer stop(nil)
-	pages := make([][]json.RawMessage, 1+max(0, min((first.Total-1)/fewerJobsPerPage, maxPages)))
-	pages[0] = first.Jobs
-	var wg sync.WaitGroup
-	for i := 1; i < len(pages); i++ {
-		wg.Go(func() {
-			var page jobsPage
-			if err := s.c.GetJSON(ctx, path+"&page="+strconv.Itoa(i+1), &page); err != nil {
-				stop(err)
-			}
-			pages[i] = page.Jobs
-		})
-	}
-	wg.Wait()
-	if err := context.Cause(ctx); err != nil {
-		return nil, err
-	}
-	return slices.Concat(pages...), nil
-}
-
 func aborts(ctx context.Context, err error) bool {
 	var rl *RateLimitError
 	return errors.As(err, &rl) || ctx.Err() != nil
 }
 
 func (s *source) withJobs(ctx context.Context, run model.Run) (model.Run, error) {
-	raw, err := s.jobs(ctx, run.Repo, run.ID, run.Attempt)
+	raw, err := s.jobs(ctx, run.Repo, run.WorkflowPath, run.ID, run.Attempt)
 	if err != nil {
 		return model.Run{}, err
 	}
@@ -275,7 +200,7 @@ func (s *source) GetRun(ctx context.Context, repo string, id int64, attempt int)
 	if w.RunAttempt == 0 {
 		w.RunAttempt = 1
 	}
-	jobs, err := s.jobs(ctx, repo, id, w.RunAttempt)
+	jobs, err := s.jobs(ctx, repo, w.Path, id, w.RunAttempt)
 	if err != nil {
 		return model.Run{}, err
 	}
@@ -288,6 +213,8 @@ func (s *source) GetRun(ctx context.Context, repo string, id int64, attempt int)
 	return r, nil
 }
 
+// History reads the jobs of up to n earlier green runs of the workflow of run on its branch, a few runs at a time.
+// It starts no other run after historyPatience: a PartialError then says how many it read.
 func (s *source) History(ctx context.Context, run model.Run, n int) ([]model.Run, error) {
 	if n <= 0 {
 		return nil, nil
@@ -307,38 +234,58 @@ func (s *source) History(ctx context.Context, run model.Run, n int) ([]model.Run
 	if err != nil {
 		return nil, err
 	}
-	observed := s.now()
-	var out []model.Run
-	skipped := 0
-	for _, w := range raw {
-		if len(out) >= n {
-			break
+	raw = slices.DeleteFunc(raw, func(w wireRun) bool { return w.ID == run.ID || !w.CreatedAt.Before(run.CreatedAt) })
+	want, late := min(n, len(raw)), time.After(historyPatience)
+	out, skipped := make([]model.Run, 0, want), 0
+	for len(out) < n && len(raw) > 0 {
+		select {
+		case <-late:
+			return out, &model.PartialError{Reason: fmt.Sprintf("%d of %d earlier runs read in %d s", len(out), want, int(historyPatience.Seconds()))}
+		default:
 		}
-		if w.ID == run.ID || !w.CreatedAt.Before(run.CreatedAt) {
-			continue
-		}
-		attempt := w.RunAttempt
-		if attempt == 0 {
-			attempt = 1
-		}
-		jobs, err := s.jobs(ctx, run.Repo, w.ID, attempt)
-		if err != nil {
-			if aborts(ctx, err) {
+		batch := raw[:min(s.earlierAtOnce(run), n-len(out), len(raw))]
+		raw = raw[len(batch):]
+		runs, errs := s.earlierRuns(ctx, run, batch)
+		for i, err := range errs {
+			switch {
+			case err == nil:
+				out = append(out, runs[i])
+			case aborts(ctx, err):
 				return nil, err
+			default:
+				skipped++
 			}
-			skipped++
-			continue
 		}
-		r := convertRun(w, observed)
-		r.Repo = run.Repo
-		if err := attachJobs(&r, jobs); err != nil {
-			skipped++
-			continue
-		}
-		out = append(out, r)
 	}
 	if skipped > 0 {
 		return out, &model.PartialError{Reason: strconv.Itoa(skipped) + " earlier runs unavailable"}
 	}
 	return out, nil
+}
+
+func (s *source) earlierAtOnce(run model.Run) int {
+	if s.knownPages(workflowKey(run.Repo, run.WorkflowPath)) > 1 {
+		return 1
+	}
+	return earlierAtOnce
+}
+
+func (s *source) earlierRuns(ctx context.Context, run model.Run, raw []wireRun) ([]model.Run, []error) {
+	runs, errs := make([]model.Run, len(raw)), make([]error, len(raw))
+	observed := s.now()
+	var wg sync.WaitGroup
+	for i, w := range raw {
+		wg.Go(func() {
+			jobs, err := s.jobs(ctx, run.Repo, run.WorkflowPath, w.ID, max(w.RunAttempt, 1))
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			runs[i] = convertRun(w, observed)
+			runs[i].Repo = run.Repo
+			errs[i] = attachJobs(&runs[i], jobs)
+		})
+	}
+	wg.Wait()
+	return runs, errs
 }

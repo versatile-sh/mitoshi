@@ -129,7 +129,7 @@ func TestSourceAsksForSmallerPagesOfJobsWhenGitHubGivesUpOnAWholeOne(t *testing.
 		_, _ = fmt.Fprintf(w, `{"total_count":%d,"jobs":[%s]}`, jobs, strings.Join(list, ","))
 	}))
 	for read, asks := range [][]string{
-		{"per_page=100", "per_page=30", "per_page=30&page=2", "per_page=30&page=3"},
+		{"per_page=1", "per_page=100", "per_page=30", "per_page=30&page=2", "per_page=30&page=3"},
 		{"per_page=30", "per_page=30&page=2", "per_page=30&page=3"},
 	} {
 		rec.urls = nil
