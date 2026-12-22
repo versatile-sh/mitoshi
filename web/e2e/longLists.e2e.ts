@@ -22,7 +22,8 @@ const endless = async (page: Page, path: string, key: string) => {
     next: 'more',
     [key]: Array.from({ length: 50 }, () => {
       n += 1
-      return { ...body[key]?.[0], id: n.toString(16).padStart(16, '0'), run_id: n, path: `e2e/${n}.spec.ts` }
+      const own = { id: n.toString(16).padStart(16, '0'), run_id: n, path: `e2e/${n}.spec.ts` }
+      return { ...body[key]?.[0], ...own, ...(key === 'suites' ? { repo: `acme/service-${n}` } : {}) }
     }),
   }))
 }
@@ -63,11 +64,17 @@ test.describe('a list of thousands of rows', () => {
   })
 
   for (const [name, hash, path, key] of [
-    ['runs', '#/e2e', 'e2e', 'runs'],
-    ['spec files', '#/e2e?tab=specs', 'e2e/specs', 'specs'],
-    ['tests', '#/e2e?tab=tests', 'e2e/tests-failing', 'tests'],
-    ['errors', '#/e2e?tab=errors', 'e2e/errors', 'errors'],
-    ['tests of one error', `#/e2e/${REPO}?tab=errors&error=${ERROR}`, `e2e/errors/${ERROR}`, 'tests'],
+    ['suites', '#/tests?tab=suites', 'e2e/suites', 'suites'],
+    ['runs', '#/tests?tab=runs', 'e2e', 'runs'],
+    ['files', '#/tests?tab=specs', 'e2e/specs', 'specs'],
+    ['tests', '#/tests?tab=tests', 'e2e/tests-failing', 'tests'],
+    ['errors', '#/tests?tab=errors', 'e2e/errors', 'errors'],
+    [
+      'tests of one error',
+      `#/tests/results/${REPO}?tab=errors&error=${ERROR}`,
+      `e2e/errors/${ERROR}`,
+      'tests',
+    ],
   ] as const) {
     test(`over time never fills the page: ${name}`, async ({ page }) => {
       await endless(page, path, key)

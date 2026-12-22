@@ -163,7 +163,7 @@ Webhook body (`mitoshi/notify/1`):
 
 ```json
 "broken_tests":{"total":1,"tests":[{"id":"9f86d081884c7d659a2feaa0c55ad015","framework":"playwright","spec":"tests/pay.spec.ts",
-  "title":"checkout › pays by card","project":"chromium","url":"https://mitoshi.example.com/#/e2e/acme/app/test/9f86d081884c7d659a2feaa0c55ad015",
+  "title":"checkout › pays by card","project":"chromium","url":"https://mitoshi.example.com/#/tests/results/acme/app/test/9f86d081884c7d659a2feaa0c55ad015",
   "failing_since":{"run_id":6,"attempt":1,"sha":"0a1b2c3d4e5f60718293a4b5c6d7e8f901234567","at":"2026-12-18T10:00:00Z"}}]}
 "flaky_rate":{"percent":22,"above":20,"flaky_runs":11,"runs":50,"total":1,"tests":[{"id":"...","framework":"playwright","spec":"...","title":"...","flaky_runs":9}]}
 ```

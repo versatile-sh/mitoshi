@@ -64,7 +64,7 @@ test.describe('sticky table header', () => {
     test.skip(info.project.name !== '1280x720', 'one desktop size is enough for a scroll position check')
   })
 
-  for (const hash of ['#/runs', '#/e2e?tab=tests', '#/e2e?tab=errors']) {
+  for (const hash of ['#/runs', '#/tests?tab=tests', '#/tests?tab=errors']) {
     test(`hides the rows that go by under it on ${hash}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: HEIGHT })
       await page.goto(`/?demo${hash}`)

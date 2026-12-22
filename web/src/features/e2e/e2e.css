@@ -67,6 +67,9 @@
 .e2e-w-project {
   inline-size: 7rem;
 }
+.e2e-w-stack {
+  inline-size: 10rem;
+}
 .e2e-w-place {
   inline-size: 12rem;
 }

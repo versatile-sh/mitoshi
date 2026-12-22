@@ -8,7 +8,7 @@ import {
   sharedPage,
   type IssueFacts,
 } from './issueText'
-import { attempt, e2eTest } from './testData'
+import { attempt, e2eTest, testStat } from './testData'
 import type { E2EError, PastResult, TestStat } from './types'
 
 const sha = (letter: string): string => letter.repeat(40)
@@ -35,30 +35,17 @@ const first: PastResult = {
   retries: 0,
 }
 
-const stat = (over: Partial<TestStat> = {}): TestStat => ({
-  id: 'a',
-  repo: 'acme/shop',
-  framework: 'playwright',
-  spec: 'tests/checkout.spec.ts',
-  project: 'chromium',
-  title_path: ['Checkout', 'pays'],
-  runs: 40,
-  failed: 7,
-  skipped: 0,
-  flaky: 0,
-  failure_rate: 0.175,
-  flaky_rate: 0,
-  p50_ms: 10,
-  p95_ms: 10,
-  last_outcome: 'failed',
-  last_at: '',
-  last_run_id: 128,
-  last_run_attempt: 1,
-  quarantined: false,
-  mixed_commits: 0,
-  broken: true,
-  ...over,
-})
+const stat = (over: Partial<TestStat> = {}): TestStat =>
+  testStat({
+    repo: 'acme/shop',
+    spec: 'tests/checkout.spec.ts',
+    title_path: ['Checkout', 'pays'],
+    failed: 7,
+    failure_rate: 0.175,
+    last_outcome: 'failed',
+    broken: true,
+    ...over,
+  })
 
 const facts = (over: Partial<IssueFacts> = {}): IssueFacts => ({
   run: {

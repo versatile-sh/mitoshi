@@ -182,7 +182,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       'The ranking reads the JUnit reports of recent runs, so a repository that uploads none shows nothing. Quarantine hides a failure from alerts, it does not fix the test.',
   },
   profile: {
-    title: 'Test profile',
+    title: 'Test speed',
     summary:
       'Which tests take longest, vary most, got slower or fail, and how the test time splits across packages, for the organization or one repository.',
     panels: [
@@ -203,21 +203,29 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       'The profile reads the per-test results the sampler stored while jobs ran, so a repository whose jobs never give a test report to the sampler (go test -json, JUnit XML, TRX, Jest or Vitest JSON, TAP or libtest JSON) shows nothing.',
   },
   e2e: {
-    title: 'Browser tests',
+    title: 'Test results',
     summary:
-      'Browser tests of the followed repositories over the time range, read from the Playwright and Cypress reports their runs upload.',
+      'How the test suites of the followed repositories did over the time range, in every stack, read from the reports their runs upload. The filters hold for every section and are in the address.',
     panels: [
       {
-        name: 'Runs',
-        text: 'Each run with its results. Open one to see what broke, with the error, the steps and the screenshots. With one repository picked, Badge gives the Markdown that shows its newest result in a README.',
+        name: 'Overview',
+        text: 'Runs and tests by result, the duration of a run, how many fail or are flaky, and the size of the suite. A column opens its runs. The rankings under them show the first five of each list.',
       },
       {
-        name: 'Specs',
-        text: 'Spec files by their median time.',
+        name: 'Suites',
+        text: 'What one stack runs in one repository, the ones with most failing runs first. A suite opens its own overview.',
+      },
+      {
+        name: 'Runs',
+        text: 'Each run with its results. Open one to see what broke. With one repository picked, Badge gives the Markdown that shows its newest result in a README.',
+      },
+      {
+        name: 'Files',
+        text: 'Files by p95, or packages and classes when the chosen stack has those. A file opens its tests.',
       },
       {
         name: 'Tests',
-        text: 'Those that fail most, the flaky ones and the slowest. A flaky test has one of two signs, counted apart: passed on a retry of the same run, or failed and passed in separate runs of one commit. A test opens its history.',
+        text: 'Those that fail most, the flaky ones and the slowest. A flaky test has one of two signs, counted apart: passed on a retry of the same run, or failed and passed in separate runs of one commit. It is flaky often from 20% of its runs, sometimes from 5%, else rarely. A test opens its history.',
       },
       {
         name: 'Errors',

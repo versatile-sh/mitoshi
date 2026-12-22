@@ -375,11 +375,16 @@ A test is identified by its repository, tool, project, file and full title. Rena
 
 ## Over time
 
-**Tests** in the sidebar, on its **Browser** view, shows every followed repository, or the one you pick, over the time range of the page: the runs, the spec files, the tests and the errors. The tests have three orders: those that fail most, the flaky ones and the slowest.
+**Tests** in the sidebar, on its **Results** view, shows how the suites of every followed repository, or of the one you pick, did over the time range of the page, whatever they are written in.
 
-- **Tests in a run** says if the suite grows: the tests and the spec files of the middle run of each day, with the change since the first day of the range. Two tools of one run count together. A run that misses a shard, or whose report lists failures only, does not count, so a lost shard never looks like deleted tests. With several repositories on the page the middle run mixes their suites; pick one to read its growth.
+- **Overview** has the runs and the tests by result, the duration of a run, the share of failing and of flaky runs and the size of the suite, one point a day, or an hour for a range of up to two days. A click on a column opens the runs behind it. The rankings beside and under the charts show the first rows of each list and the way to all of them.
+- **Suites** has one row for what one stack runs in one repository: how many of its runs failed, how many were flaky, its time and its size. A row opens the overview of that suite.
+- **Runs**, **Files** (packages or classes, when the chosen stack has those), **Tests** and **Errors** are the lists. The tests have three orders: those that fail most, the flaky ones and the slowest. A flaky test is flaky **often** when it had one of its two signs in 20% of the runs it ran in or more, **sometimes** from 5%, else **rarely**.
+- **The filters** hold for every section: stack, branch, project, tag, system and author. One is there once the runs of the time range have two values of it. They stand in the address, so a link opens the same view. A run that was stored before the filters existed has no author, system or tag.
+
+- **Tests in a run** says if the suite grows: the tests of the middle run of each day, with the change since the first day of the range. Several stacks of one run count together. A run that misses a shard, or whose report lists failures only, does not count, so a lost shard never looks like deleted tests. With several repositories on the page the middle run mixes their suites; pick one to read its growth.
 - **Errors** says which error costs the most: how many attempts failed with it, retries included, in how many tests and runs, how much time those attempts took, and when it was first and last seen. A row opens the tests that had it, and each test opens in the newest run where it did. The errors of two repositories are never added up. The grouping, and what it cannot tell apart, is the one [above](#how-to-read-the-results).
-- **CSV** saves the list on the screen with every row of the time range, not only the ones shown (a list shows at most 300): runs, spec files, tests, flaky and slowest tests, errors, the tests with one error, the history of a test and, in a run, its tests. A fact that is not available is an empty cell. A cell that starts with `=`, `+`, `-`, `@`, a tab or a line break gets an apostrophe, so a spreadsheet does not run it as a formula. The text of an error is in the file only for a person who has `export`.
+- **CSV** saves the list on the screen with every row of the time range, not only the ones shown (a list shows at most 300): suites, runs, files, tests, flaky and slowest tests, errors, the tests with one error, the history of a test and, in a run, its tests. A fact that is not available is an empty cell. A cell that starts with `=`, `+`, `-`, `@`, a tab or a line break gets an apostrophe, so a spreadsheet does not run it as a formula. The text of an error is in the file only for a person who has `export`.
 
 ## How many machines
 
@@ -404,10 +409,10 @@ Over the Timeline of a finished run stands what another number of machines would
 
 ## A badge for a README
 
-A badge shows how the browser tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on the **Browser** view of **Tests** and press **Badge** over its runs: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
+A badge shows how the browser tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on the **Results** view of **Tests** and press **Badge** over its **Runs**: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
 
 ```md
-[![Browser tests](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/#/e2e/acme/shop)
+[![Browser tests](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/#/tests/results/acme/shop)
 ```
 
 | It says | When |
@@ -538,4 +543,4 @@ jobs:
 
 ## API and agents
 
-The routes are `GET /api/run/e2e`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/media`, `/api/e2e`, `/api/e2e/specs`, `/api/e2e/tests`, `/api/e2e/errors`, `/api/e2e/errors/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)); the lists take `format=csv`. Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history`, `list_e2e_errors` and `get_e2e_machines` ([agents](15-agents.md)).
+The routes are `GET /api/run/e2e`, `/api/run/e2e/tests`, `/api/run/e2e/causes`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/media`, `/api/e2e`, `/api/e2e/suites`, `/api/e2e/specs`, `/api/e2e/tests`, `/api/e2e/errors`, `/api/e2e/errors/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)); the lists take `format=csv`. Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history`, `list_e2e_errors` and `get_e2e_machines` ([agents](15-agents.md)).

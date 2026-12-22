@@ -88,7 +88,7 @@ describe('the head of an open test', () => {
     const out = draw(true)
     expect(out).toContain('>pays</h2>')
     expect(out).toContain('href="#/back"')
-    expect(out).toContain('href="#/e2e/o/r/test/f1"')
+    expect(out).toContain('href="#/tests/results/o/r/test/f1"')
   })
 
   it('offers a prompt for an AI agent only for a test that failed or is flaky', () => {

@@ -65,7 +65,7 @@ func (s *Service) page(repo string) string {
 	if s.cfg.PublicURL == "" {
 		return ""
 	}
-	return strings.TrimRight(s.cfg.PublicURL, "/") + "/#/e2e/" + repo
+	return strings.TrimRight(s.cfg.PublicURL, "/") + "/#/tests/results/" + repo
 }
 
 func (s *Service) quarantine(ctx context.Context, repo string) model.Quarantine {

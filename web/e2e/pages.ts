@@ -389,7 +389,8 @@ const runTests: PageCase[] = [
   },
 ]
 
-const ERROR = `#/e2e/${REPO}?tab=errors&error=bb8253d5d158fe64`
+const RESULTS = `#/tests/results/${REPO}`
+const ERROR = `${RESULTS}?tab=errors&error=bb8253d5d158fe64`
 
 const openBadge = async (page: Page) => {
   await page.locator('#e2e-list .cell-actions').getByRole('button', { name: 'Badge' }).click()
@@ -397,10 +398,15 @@ const openBadge = async (page: Page) => {
 }
 
 const e2ePages: PageCase[] = [
-  { id: 'fleet-e2e-specs', hash: '#/e2e?tab=specs' },
-  { id: 'fleet-e2e-errors', hash: '#/e2e?tab=errors' },
-  { id: 'fleet-e2e-errors-no-text', hash: '#/e2e?tab=errors', mock: withoutErrorText('e2e/errors') },
-  { id: 'fleet-e2e-errors-none', hash: '#/e2e?tab=errors', mock: patched('e2e/errors', noErrors) },
+  { id: 'fleet-e2e-narrowed', hash: '#/tests?framework=go&branch=feat/vtc-shards&actor=dev' },
+  { id: 'fleet-e2e-suites', hash: '#/tests?tab=suites' },
+  { id: 'fleet-e2e-runs', hash: '#/tests?tab=runs' },
+  { id: 'fleet-e2e-often-flaky', hash: '#/tests?tab=flaky&severity=often' },
+  { id: 'fleet-e2e-nothing-left', hash: '#/tests?tab=slowest&framework=cypress&q=no+such+test' },
+  { id: 'fleet-e2e-specs', hash: '#/tests?tab=specs' },
+  { id: 'fleet-e2e-errors', hash: '#/tests?tab=errors' },
+  { id: 'fleet-e2e-errors-no-text', hash: '#/tests?tab=errors', mock: withoutErrorText('e2e/errors') },
+  { id: 'fleet-e2e-errors-none', hash: '#/tests?tab=errors', mock: patched('e2e/errors', noErrors) },
   { id: 'repo-e2e-error', hash: ERROR },
   { id: 'repo-e2e-error-no-text', hash: ERROR, mock: withoutErrorText('e2e/errors/bb8253d5d158fe64') },
   {
@@ -408,21 +414,21 @@ const e2ePages: PageCase[] = [
     hash: ERROR,
     mock: patched('e2e/errors/bb8253d5d158fe64', { error: null, tests: [], total: 0 }),
   },
-  { id: 'fleet-e2e-none', hash: '#/e2e', mock: patched('e2e', noRuns) },
-  { id: 'repo-e2e', hash: `#/e2e/${REPO}` },
-  { id: 'repo-e2e-badge', hash: `#/e2e/${REPO}`, prepare: openBadge },
+  { id: 'fleet-e2e-none', hash: '#/tests', mock: patched('e2e', noRuns) },
+  { id: 'repo-e2e', hash: RESULTS },
+  { id: 'repo-e2e-badge', hash: `${RESULTS}?tab=runs`, prepare: openBadge },
   {
     id: 'repo-e2e-no-badge',
-    hash: `#/e2e/${REPO}`,
+    hash: `${RESULTS}?tab=runs`,
     mock: patched('config', { badges: [] }),
     prepare: openBadge,
   },
   ...['specs', 'tests', 'errors', 'flaky', 'slowest'].map((tab) => ({
     id: `repo-e2e-${tab}`,
-    hash: `#/e2e/${REPO}?tab=${tab}`,
+    hash: `${RESULTS}?tab=${tab}`,
   })),
-  { id: 'repo-e2e-one-spec', hash: `#/e2e/${REPO}?tab=tests&spec=tests/checkout.spec.ts` },
-  { id: 'e2e-test-history', hash: `#/e2e/${REPO}/test/${testIds.failed}` },
+  { id: 'repo-e2e-one-spec', hash: `${RESULTS}?tab=tests&spec=tests/checkout.spec.ts` },
+  { id: 'e2e-test-history', hash: `${RESULTS}/test/${testIds.failed}` },
 ]
 
 const repoTabs = ['overview', 'runs', 'workflows', 'prs', 'insights', 'failures', 'logs', 'trends']

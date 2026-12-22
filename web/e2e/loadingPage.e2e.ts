@@ -3,7 +3,7 @@ import { layoutChecks } from './layoutChecks'
 import { RUN } from './pages'
 
 const FIRST = [
-  { name: 'a page of a group', hash: '#/flaky', file: /\/assets\/FlakyPage-[^/]+\.js$/ },
+  { name: 'a page of a group', hash: '#/tests/flaky', file: /\/assets\/FlakyPage-[^/]+\.js$/ },
   {
     name: 'a tab of a run',
     hash: `#/run/${RUN}?tab=failures`,

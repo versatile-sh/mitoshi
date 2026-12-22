@@ -47,7 +47,7 @@ describe('a row of the most common errors', () => {
   it('opens the tests that had it, and the newest run from its last date', () => {
     const out = renderToStaticMarkup(<ErrorRows errors={[error()]} fleet={false} />)
     expect(hrefs(out)).toEqual([
-      '#/e2e/o/r?tab=errors&amp;error=0123456789abcdef',
+      '#/tests/results/o/r?tab=errors&amp;error=0123456789abcdef',
       '#/run/o/r/90/2?tab=tests&amp;tool=playwright',
     ])
     expect(out).toContain('expect(locator).toBeVisible() failed')
