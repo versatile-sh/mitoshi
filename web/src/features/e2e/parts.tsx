@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { parseAnsi } from '../../lib/ansi'
 import { plural } from '../../lib/format'
 import { ClipText } from '../fleet/ClipText'
+import { quarantineText } from '../flaky/quarantine'
+import type { Quarantine } from '../flaky/types'
 import { docsAction } from '../onboarding/empty'
 import {
   Badge,
@@ -18,7 +20,6 @@ import {
   type Tone,
 } from '../../ui'
 import {
-  frameworkLabel,
   ms,
   notableText,
   outcomeLabel,
@@ -28,16 +29,7 @@ import {
   totalsText,
   withCarried,
 } from './derive'
-import {
-  outcomes,
-  type E2ERun,
-  type E2ETest,
-  type FailureAge,
-  type FlakySign,
-  type Framework,
-  type Outcome,
-  type Totals,
-} from './types'
+import { outcomes, type E2ETest, type FailureAge, type FlakySign, type Outcome, type Totals } from './types'
 
 export const outcomeIcon: Record<Outcome, IconName> = {
   failed: 'x',
@@ -47,12 +39,14 @@ export const outcomeIcon: Record<Outcome, IconName> = {
   passed: 'check',
 }
 
-/** The result of a test as an icon with its name for a screen reader and in a tooltip. */
-export const OutcomeIcon = ({ outcome, size = 16 }: { outcome: Outcome; size?: number }) => (
+type OutcomeIconProps = { outcome: Outcome; size?: number; quiet?: boolean }
+
+/** The result of a test as an icon with its name for a screen reader and in a tooltip; `quiet` leaves out the colour, for a failure that counts for nothing. */
+export const OutcomeIcon = ({ outcome, size = 16, quiet = false }: OutcomeIconProps) => (
   <Tooltip title={outcomeLabel[outcome]}>
     {({ onPointerEnter, onPointerLeave }) => (
       <span
-        className={`status-icon tone-${outcomeTone[outcome]}`}
+        className={`status-icon tone-${quiet ? 'neutral' : outcomeTone[outcome]}`}
         role="img"
         aria-label={outcomeLabel[outcome]}
         onPointerEnter={onPointerEnter}
@@ -68,18 +62,19 @@ type RowNameProps = {
   to: string | null
   tip: ReactNode
   lead?: string
+  path?: boolean
   trail?: string
   repo?: string | undefined
   sub: string
   children: ReactNode
 }
 
-/** The name of a row, which opens it unless `to` is null: `lead`, the name and `trail` on one line, where the lead is cut before the name, and on a narrow page the name alone with `sub` under it, for all that does not fit there. A fleet row names its `repo` under it while the Repository column is hidden. */
-export const RowName = ({ to, tip, lead, trail, repo, sub, children }: RowNameProps) => {
+/** The name of a row, which opens it unless `to` is null: `lead`, the name and `trail` on one line, where the lead is cut before the name, and on a narrow page the name alone with `sub` under it, for all that does not fit there. With `path` the lead and the name are one path. A fleet row names its `repo` under it while the Repository column is hidden. */
+export const RowName = ({ to, tip, lead, path = false, trail, repo, sub, children }: RowNameProps) => {
   const name = (
     <>
-      {lead ? <span className="e2e-name-lead">{lead}</span> : null}
-      {lead ? <span className="e2e-name-sep"> › </span> : null}
+      {lead ? <span className={`e2e-name-lead${path ? ' is-path' : ''}`}>{lead}</span> : null}
+      {lead && !path ? <span className="e2e-name-sep"> › </span> : null}
       <span className="e2e-name-own">{children}</span>
       {trail ? <span className="e2e-name-trail ln-quiet"> {trail}</span> : null}
     </>
@@ -134,10 +129,17 @@ export const Waiting = ({
 
 type Named = Pick<E2ETest, 'title_path' | 'project'>
 
-type TestNameProps = { test: Named; to: string; meta: string; signs?: string; repo?: string | undefined }
+type TestNameProps = {
+  test: Named
+  to: string
+  meta: string
+  signs?: string
+  place?: string
+  repo?: string | undefined
+}
 
-/** The name of a test in a row, after the suites it is in; `meta` closes its tooltip and `signs` the line under it on a phone. */
-export const TestName = ({ test, to, meta, signs = '', repo }: TestNameProps) => {
+/** The name of a test in a row, after the suites it is in; `meta` closes its tooltip, and `signs` starts and `place` ends the line under it on a phone. */
+export const TestName = ({ test, to, meta, signs = '', place = test.project, repo }: TestNameProps) => {
   const suite = suiteOf(test)
   return (
     <RowName
@@ -150,7 +152,7 @@ export const TestName = ({ test, to, meta, signs = '', repo }: TestNameProps) =>
       }
       {...(suite ? { lead: suite } : {})}
       repo={repo}
-      sub={[signs, suite, test.project].filter(Boolean).join(' · ')}
+      sub={[signs, suite, place].filter(Boolean).join(' · ')}
     >
       {titleOf(test)}
     </RowName>
@@ -228,11 +230,25 @@ const signMark: Record<FlakySign, Mark> = {
 
 type Marked = Pick<
   E2ETest,
-  'broken' | 'failure' | 'flaky_reasons' | 'duplicate' | 'expected' | 'outcome' | 'from_attempt'
+  | 'broken'
+  | 'failure'
+  | 'flaky_reasons'
+  | 'duplicate'
+  | 'expected'
+  | 'outcome'
+  | 'from_attempt'
+  | 'quarantine'
 >
 
-/** The marks of a test beside its result, most urgent first: the age of a failure, broken, each flaky sign on its own, a run on several machines, an expected failure and a result from an earlier attempt of the run. */
+const asideMark = (q: Quarantine): Mark => ({
+  label: q.expired ? 'Quarantine ended' : 'Quarantined',
+  tone: q.expired ? 'warn' : 'neutral',
+  tip: quarantineText(q),
+})
+
+/** The marks of a test beside its result, most urgent first: a quarantine, the age of a failure, broken, each flaky sign on its own, a run on several machines, an expected failure and a result from an earlier attempt of the run. */
 export const marksOf = (t: Marked): Mark[] => [
+  ...(t.quarantine ? [asideMark(t.quarantine)] : []),
   ...(t.failure ? [ageMark[t.failure]] : []),
   ...(t.broken
     ? [
@@ -310,9 +326,9 @@ export const PicturesMark = ({ count }: { count: number }) =>
   ) : null
 
 /** A fact the report does not carry, with how to get it; it stands where a number would and is never a zero. */
-export const Missing = ({ how }: { how: string }) => (
+export const Missing = ({ how, what = 'n/a' }: { how: string; what?: string }) => (
   <Tip tip={how}>
-    <span className="e2e-na">n/a</span>
+    <span className="e2e-na">{what}</span>
   </Tip>
 )
 
@@ -320,18 +336,8 @@ export const Missing = ({ how }: { how: string }) => (
 export const Took = ({ value }: { value: number | null }) =>
   value === null ? <Missing how="No report has a time for this." /> : ms(value)
 
-/** The way to a report with every fact, by the tool that wrote it. */
-export const fullReport: Record<Framework, string> = {
-  playwright: 'Upload the Playwright blob report (reporter: blob) for the full detail.',
-  cypress: 'Add the result writer of the setup guide to cypress.config.js for the full detail.',
-}
-
 /** The page of the guide with the reporter, the configuration and the upload step of each tool. */
 export const setUpReports = docsAction('guide/27-end-to-end-tests.md', 'Read how to set it up')
-
-/** Why a fact of a run is absent and how to get it: a JUnit file never carries it, another report left it out. */
-export const fullReportFor = ({ framework, limited }: Pick<E2ERun, 'framework' | 'limited'>): string =>
-  `${limited ? `The JUnit file of ${frameworkLabel[framework]} does not carry this.` : `${frameworkLabel[framework]} did not report this.`} ${fullReport[framework]}`
 
 /** Text written by a test: colour codes become styled text nodes, and nothing in it can become markup. */
 export const TermText = ({ children }: { children: string }) => (

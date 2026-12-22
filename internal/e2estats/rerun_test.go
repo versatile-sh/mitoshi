@@ -10,7 +10,7 @@ func TestAnAttemptThatKeptResultsHasTheSizeOfTheWholeSuite(t *testing.T) {
 	t.Parallel()
 	again := sized(1, 0, 4, 10, false)
 	again.RunAttempt, again.Carried = 2, 96
-	if d := Fleet([]model.E2ERunSummary{again}).Trend[0]; d.Tests == nil || *d.Tests != 100 || *d.Specs != 10 {
+	if d := Fleet([]model.E2ERunSummary{again}, Daily).Trend[0]; d.Tests == nil || *d.Tests != 100 || *d.Specs != 10 {
 		t.Errorf("size = %+v", d)
 	}
 }

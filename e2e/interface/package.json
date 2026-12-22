@@ -1,0 +1,8 @@
+{
+  "name": "interface-proof",
+  "private": true,
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "cypress": "16.6.0"
+  }
+}

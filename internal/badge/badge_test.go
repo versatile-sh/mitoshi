@@ -88,7 +88,7 @@ func TestEachStateSaysItInWordsAndColour(t *testing.T) {
 		"12 failed": {true, 12, bad}, "40000 failed": {false, 40000, bad},
 	} {
 		d := parse(t, SVG(c.passed, c.failed))
-		if d.Label != "browser tests: "+want || d.Title != d.Label || d.Role != "img" || len(d.Texts) != 2 || d.Texts[1].Text != want {
+		if d.Label != "test results: "+want || d.Title != d.Label || d.Role != "img" || len(d.Texts) != 2 || d.Texts[1].Text != want {
 			t.Errorf("%s: %+v", want, d)
 			continue
 		}

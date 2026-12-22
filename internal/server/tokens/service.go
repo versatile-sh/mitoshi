@@ -42,9 +42,9 @@ const (
 	ReasonStoreFailed = "store_unavailable"
 )
 
-var validScopes = []string{model.ScopeRead, model.ScopeIngest, model.ScopeAdmin}
+var validScopes = []string{model.ScopeRead, model.ScopeIngest, model.ScopeMetrics, model.ScopeAdmin}
 
-const scopeHint = "scopes must be read, ingest or admin"
+const scopeHint = "scopes must be read, ingest, metrics or admin"
 
 // ErrNotFound reports a token or service account that does not exist for the caller.
 var ErrNotFound = errors.New("tokens: not found")

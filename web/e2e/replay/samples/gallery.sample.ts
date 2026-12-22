@@ -1,0 +1,25 @@
+import { expect, test } from '@playwright/test'
+import { serveSite } from '../serve'
+
+test('shows the hard parts of a page', async ({ page }, info) => {
+  test.skip(info.retry > 0, 'one attempt is enough')
+  const site = await serveSite()
+  await page.goto(`${site.url}/gallery`)
+  await page.locator('#row-40').click()
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await page.locator('#name').fill('second')
+  await page.locator('#secret').fill('hunter2-secret')
+  await page.locator('#story').fill('new </textarea> story')
+  await page.locator('#size').selectOption('Large')
+  await page.locator('#agree').check()
+  await page.frameLocator('#inner').getByRole('button').click()
+  await page.evaluate(() => (document.getElementById('dialog') as HTMLDialogElement).showModal())
+  await expect(page.locator('#yes')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.locator('#more').click()
+  await page.locator('#rename').click()
+  await page.locator('#end').click()
+  await info.attach('note', { body: 'a note', contentType: 'text/plain' })
+  site.close()
+  expect(1, 'the last word').toBe(2)
+})

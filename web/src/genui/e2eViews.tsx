@@ -7,7 +7,6 @@ import {
   attemptOutcome,
   carriedText,
   count,
-  frameworkLabel,
   missingText,
   ms,
   outcomeTone,
@@ -19,7 +18,7 @@ import { readCarried, readPast, readRunRow, readTestRow } from '../features/e2e/
 import { RunRows } from '../features/e2e/StatRows'
 import { PastResults, PastStrip } from '../features/e2e/TestHistory'
 import { TestRows } from '../features/e2e/TestRows'
-import type { E2ETest } from '../features/e2e/types'
+import type { E2ETest, Framework } from '../features/e2e/types'
 import { E2ELiveView } from './E2ELiveView'
 import { Fact } from './Fact'
 import type {
@@ -31,9 +30,11 @@ import type {
   E2ETestLine,
   E2ETestResult,
 } from './guards'
+import { stackName } from '../features/e2e/stacks'
 import './genui.css'
 
-const testOf = (line: E2ETestLine): E2ETest => readTestRow({ ...line, title_path: line.title.split(' › ') })
+const testOf = (line: E2ETestLine, framework: Framework): E2ETest =>
+  readTestRow({ ...line, title_path: line.title.split(' › ') }, framework)
 
 /** Says how many rows a tool left out, when it did. */
 export const Showing = ({ shown, of, noun }: { shown: number; of: number; noun: string }) =>
@@ -75,7 +76,7 @@ const ToolTests = ({ data, tool }: OneTool) => {
   return (
     <>
       <p className="genui-compare-head">
-        <RouteLink to={link()}>{frameworkLabel[tool.framework]} tests of this run</RouteLink>
+        <RouteLink to={link()}>{stackName(tool.framework)} tests of this run</RouteLink>
         <span className="mono muted">{ms(tool.duration_ms)}</span>
       </p>
       <dl className="genui-facts">
@@ -91,7 +92,11 @@ const ToolTests = ({ data, tool }: OneTool) => {
       ) : null}
       {carried ? <Note icon="info">{carried}</Note> : null}
       {tool.tests.length > 0 ? (
-        <TestRows tests={tool.tests.map(testOf)} to={(t) => link(t.id)} run={tool} />
+        <TestRows
+          tests={tool.tests.map((t) => testOf(t, tool.framework))}
+          to={(t) => link(t.id)}
+          tools={[tool]}
+        />
       ) : (
         <Empty title="No test to list">Every test {going ? 'so far ' : ''}passed or was skipped.</Empty>
       )}
@@ -155,12 +160,15 @@ const TestTitle = ({ title, sub }: { title: string; sub: string[] }) => (
 )
 
 export const E2ETestView = ({ data }: { data: E2ETestResult }) => {
-  const test = testOf(data.test)
+  const test = testOf(data.test, data.framework ?? '')
   return (
     <div className="genui-stack genui-e2e">
       <div className="genui-finding-head">
         <OutcomeIcon outcome={test.outcome} />
-        <TestTitle title={data.test.title} sub={[test.spec, test.project]} />
+        <TestTitle
+          title={data.test.title}
+          sub={[data.framework ? stackName(data.framework) : '', test.spec, test.project]}
+        />
         <TestMarks test={test} />
       </div>
       {data.attempts.length === 0 ? (

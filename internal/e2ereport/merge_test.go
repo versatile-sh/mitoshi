@@ -183,8 +183,8 @@ func TestJUnitNeverClaimsRetriesItDoesNotHave(t *testing.T) {
 		t.Error("JUnit and JSON must agree on the identity of a test")
 	}
 	other := `<testsuites><testsuite name="pkg" hostname="runner-7"><testcase name="TestA" classname="pkg"/></testsuite></testsuites>`
-	if _, err := decodeJUnit(strings.NewReader(other), newRoom()); err != ErrNotAReport {
-		t.Errorf("a unit test report is not a browser report: %v", err)
+	if r, err := decodeJUnit(strings.NewReader(other), newRoom()); err != nil || r.Framework != model.StackJUnit {
+		t.Errorf("a unit test report is not a browser report: %+v, %v", r, err)
 	}
 }
 
@@ -316,7 +316,7 @@ func TestArtifactSurvivesTheCache(t *testing.T) {
 
 func TestCasesFeedTheTestRanking(t *testing.T) {
 	t.Parallel()
-	got := Cases(collect(t, 1, "report", archive(t, map[string]string{"results.json": playwrightJSON})))
+	got := Cases(collect(t, 1, "report", archive(t, map[string]string{"results.json": playwrightJSON})), false)
 	want := model.TestCase{Suite: "a.spec.ts", Project: "chromium", Name: "cart › adds", Status: model.TestPassed, Flaky: true, DurationS: 2.1}
 	if len(got) != 3 || !slices.Contains(got, want) {
 		t.Errorf("cases = %+v", got)

@@ -1,0 +1,114 @@
+name: e2e-interface
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-interface-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: e2e/interface
+
+jobs:
+  cypress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            spec: cypress/e2e/list.cy.js
+          - shard: 2
+            spec: cypress/e2e/order.cy.js
+    env:
+      SHARD: ${{ matrix.shard }}
+      SHARDS: "2"
+      SPEC: ${{ matrix.spec }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install --no-audit --no-fund
+      - run: node extract.js
+      - name: Run the tests of this shard
+        run: |
+          node server.js &
+          npx cypress run --spec "$SPEC"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: interface-cypress-${{ matrix.shard }}
+          path: e2e/interface/mitoshi-interface
+          if-no-files-found: error
+          retention-days: 14
+
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      SHARD: ${{ matrix.shard }}
+      CYPRESS_INSTALL_BINARY: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node extract.js
+      - run: npx playwright test --shard="$SHARD/2"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: interface-playwright-${{ matrix.shard }}
+          path: e2e/interface/mitoshi-interface
+          if-no-files-found: error
+          retention-days: 14
+
+  check:
+    needs: [cypress, playwright]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: interface-*
+          path: ${{ runner.temp }}/proof
+      - name: Compare what both collectors wrote
+        env:
+          MITOSHI_INTERFACE_PROOF: ${{ runner.temp }}/proof
+        run: go test -count=1 -v .
+
+  cost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install --no-audit --no-fund
+      - run: node extract.js
+      - name: Time a short Cypress test without and with the collector
+        run: |
+          node server.js &
+          for _ in 1 2 3; do
+            PLAIN=1 npx cypress run --spec cypress/e2e/cost.cy.js
+            npx cypress run --spec cypress/e2e/cost.cy.js
+          done | tee "$RUNNER_TEMP/cost.txt"
+          grep 'the collector: median' "$RUNNER_TEMP/cost.txt" >> "$GITHUB_STEP_SUMMARY"

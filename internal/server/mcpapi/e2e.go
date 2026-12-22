@@ -6,34 +6,18 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
-func (b *mcpBackend) E2ERuns(_ context.Context, repo, workflow, since, until string, limit int) (model.E2EFleet, error) {
-	q := url.Values{"limit": {strconv.Itoa(limit)}}
-	if repo != "" {
-		if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
-			return model.E2EFleet{}, err
-		}
-		q.Set("repo", repo)
-	}
-	if workflow != "" {
-		q.Set("workflow", workflow)
-	}
-	windowQuery(q, since, until)
-	var rep model.E2EFleet
-	if err := b.dispatch(b.s.API.E2E, "/api/e2e", q, &rep); err != nil {
-		return model.E2EFleet{}, err
-	}
-	if repo == "" {
-		repos := make([]string, 0, len(rep.Runs))
+func (b *mcpBackend) E2ERuns(_ context.Context, f mcp.E2EFilter) (model.E2EFleet, error) {
+	return e2eList(b, f.Repo, b.s.API.E2E, "/api/e2e", e2eQuery(f, nil), func(rep model.E2EFleet) (repos []string) {
 		for _, r := range rep.Runs {
 			repos = append(repos, r.Repo)
 		}
-		b.noteReads(repos)
-	}
-	return rep, nil
+		return repos
+	})
 }
 
 func runQuery(repo string, id int64, attempt int) url.Values {
@@ -56,7 +40,9 @@ func e2eRead[T any](b *mcpBackend, repo string, h http.HandlerFunc, path string,
 }
 
 func (b *mcpBackend) E2ERun(_ context.Context, repo string, id int64, attempt int) (model.E2ERunReport, error) {
-	return e2eRead[model.E2ERunReport](b, repo, b.s.API.RunE2E, "/api/run/e2e", runQuery(repo, id, attempt), rbac.ActionReadRuns)
+	q := runQuery(repo, id, attempt)
+	q.Set("tests", "all")
+	return e2eRead[model.E2ERunReport](b, repo, b.s.API.RunE2E, "/api/run/e2e", q, rbac.ActionReadRuns)
 }
 
 func (b *mcpBackend) E2ETest(_ context.Context, repo string, id int64, attempt int, test string) (model.E2ETestDetail, error) {

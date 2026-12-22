@@ -102,10 +102,20 @@ func (c *cachedSessions) Delete(ctx context.Context, id string) (Session, bool, 
 
 func (c *cachedSessions) DeleteBy(ctx context.Context, sel Selector) ([]Session, error) {
 	out, err := c.Sessions.DeleteBy(ctx, sel)
-	ids := make([]string, len(out))
-	for i, s := range out {
+	c.dropped(out)
+	return out, err
+}
+
+func (c *cachedSessions) EndAtProvider(ctx context.Context, end ProviderEnd) ([]Session, error) {
+	out, err := c.Sessions.EndAtProvider(ctx, end)
+	c.dropped(out)
+	return out, err
+}
+
+func (c *cachedSessions) dropped(rows []Session) {
+	ids := make([]string, len(rows))
+	for i, s := range rows {
 		ids[i] = s.ID
 	}
 	c.changed(ids...)
-	return out, err
 }

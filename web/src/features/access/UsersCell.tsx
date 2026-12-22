@@ -6,6 +6,8 @@ import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const who = (u: UserRow): string => u.login || u.sub
 
+const account = (u: UserRow): string | null => (u.withoutGitHub ? 'No GitHub account' : null)
+
 const since = (iso: string): string => (iso ? iso.slice(0, 16).replace('T', ' ') : '–')
 
 /** People with a live session, the role their bindings resolved to and why; an admin can end a session. */
@@ -45,6 +47,7 @@ export const UsersCell = ({ users }: { users: UserRow[] }) => {
                 <td>
                   <span className="mono">{who(u)}</span>
                   {u.email ? <span className="muted ac-label"> {u.email}</span> : null}
+                  {account(u) ? <span className="muted ac-label"> · {account(u)}</span> : null}
                 </td>
                 <td className="mono">{u.provider}</td>
                 <td>

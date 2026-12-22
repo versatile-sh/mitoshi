@@ -14,7 +14,18 @@ export type NavId =
   | 'alerting'
   | 'settings'
 
-export type NavViewId = 'runs' | 'local' | 'e2e' | 'flaky' | 'profile' | 'trends' | 'queue' | 'cost'
+export type NavViewId =
+  | 'runs'
+  | 'local'
+  | 'e2e'
+  | 'flaky'
+  | 'profile'
+  | 'interface'
+  | 'trends'
+  | 'queue'
+  | 'cost'
+  | 'delivery'
+  | 'tuning'
 
 type NavPage = { label: string; description: string; icon: IconName }
 
@@ -97,16 +108,17 @@ export const navGroups: NavGroup[] = [
       {
         id: 'tests',
         label: 'Tests',
-        description: 'Browser tests, flaky tests and the slowest tests of every followed repository.',
+        description:
+          'Results, flaky tests and test speed of every followed repository, for every test stack.',
         icon: 'flask',
         views: [
           {
             id: 'e2e',
-            label: 'Browser tests',
-            short: 'Browser',
+            label: 'Test results',
+            short: 'Results',
             description:
-              'Browser tests of every followed repository, from Playwright and Cypress: runs, specs, flaky and slow tests, with their history.',
-            icon: 'browser',
+              'How the test suites of every followed repository are doing: runs, files, tests and errors of every stack over time.',
+            icon: 'flask',
           },
           {
             id: 'flaky',
@@ -118,11 +130,19 @@ export const navGroups: NavGroup[] = [
           },
           {
             id: 'profile',
-            label: 'Test profile',
-            short: 'Profile',
+            label: 'Test speed',
+            short: 'Speed',
             description:
               'Slowest, most variable, regressed and failing tests, and the time each package takes.',
             icon: 'cpu',
+          },
+          {
+            id: 'interface',
+            label: 'Interface',
+            short: 'Interface',
+            description:
+              'Which controls of the interface the browser tests use, and the accessibility problems of the pages they open.',
+            icon: 'pointer',
           },
         ],
       },
@@ -135,14 +155,16 @@ export const navGroups: NavGroup[] = [
       {
         id: 'performance',
         label: 'Performance',
-        description: 'Duration, queue time and cost of the runs over time.',
+        description:
+          'Duration, queue time, cost and delivery of the runs over time, and what to change next.',
         icon: 'trend',
         views: [
           {
             id: 'trends',
             label: 'Trends',
             short: 'Trends',
-            description: 'How duration and failure rate move over time, per repository and workflow.',
+            description:
+              'How long workflows take and how often they succeed over time, per repository and workflow, and since when.',
             icon: 'trend',
           },
           {
@@ -158,8 +180,24 @@ export const navGroups: NavGroup[] = [
             label: 'CI cost',
             short: 'Cost',
             description:
-              'Billable minutes and cost per repository, workflow and runner class, with the costliest jobs.',
+              'Cost per day by repository, workflow and runner class, the month against its budget and the money lost.',
             icon: 'dollar',
+          },
+          {
+            id: 'delivery',
+            label: 'Delivery',
+            short: 'Delivery',
+            description:
+              'How often you deploy, how long a change takes to get there, how often it fails and how long a repair takes.',
+            icon: 'merge',
+          },
+          {
+            id: 'tuning',
+            label: 'Tuning',
+            short: 'Tuning',
+            description:
+              'Where the time goes, what a change to a workflow would give, runner sizes, caches and waste.',
+            icon: 'grid',
           },
         ],
       },
@@ -172,7 +210,7 @@ export const navGroups: NavGroup[] = [
       {
         id: 'alerting',
         label: 'Alerting',
-        description: 'Detector rules, notification sinks and the thresholds that raise findings.',
+        description: 'Rules and detectors, notification sinks, and what both did lately.',
         icon: 'bell',
       },
     ],
@@ -244,19 +282,20 @@ export const navRoute = (id: NavId | NavViewId): Route => {
   switch (id) {
     case 'insights':
     case 'logs':
-    case 'trends':
       return { name: 'pick', tab: id }
     case 'tests':
       return { name: 'e2e' }
     case 'performance':
-      return { name: 'pick', tab: 'trends' }
+      return { name: 'trends' }
     default:
       return { name: id }
   }
 }
 
 const scopedView = (id: NavViewId, repo: string | undefined): Route =>
-  repo && (id === 'e2e' || id === 'flaky' || id === 'profile') ? { name: id, repo } : navRoute(id)
+  repo && (id === 'e2e' || id === 'flaky' || id === 'profile' || id === 'interface')
+    ? { name: id, repo }
+    : navRoute(id)
 
 export type NavSwitch = {
   title: string

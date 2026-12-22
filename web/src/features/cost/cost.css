@@ -1,161 +1,53 @@
-.page:has(> .cost-grid) {
-  display: flex;
-  flex-direction: column;
-  flex-wrap: nowrap;
-  flex-grow: 1;
+.cost-rows {
+  --dt-cols: minmax(14rem, 2.4fr) 4.5rem 6rem 6rem minmax(9rem, 1.2fr);
 }
-.cost-grid {
+.cost-rows.with-pulls {
+  --dt-cols: minmax(14rem, 2.4fr) 4.5rem 6rem 8rem 6rem minmax(9rem, 1.2fr);
+}
+.cost-part {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: repeat(4, auto) 1fr;
-  flex: 1 1 auto;
-  gap: var(--gutter-card);
-  align-content: stretch;
+  grid-template-columns: minmax(2rem, 1fr) 3.25rem;
+  align-items: center;
+  gap: var(--space-2);
 }
-@container page (min-width: 56rem) {
-  .cost-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto auto 1fr;
-  }
-  .cost-grid > .cell-full {
-    grid-column: 1 / -1;
-  }
+.cost-part .mono {
+  text-align: end;
 }
-.cost-slot {
-  container: costs / inline-size;
+.cost-list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--space-3);
-  min-inline-size: 0;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.cost-name {
-  min-inline-size: 8rem;
-  max-inline-size: 24rem;
-}
-.cost-line {
-  display: flex;
-  align-items: baseline;
+.cost-list li {
+  display: grid;
   gap: var(--space-2);
   min-inline-size: 0;
 }
-.cost-line .dt-name {
-  flex: 0 1 auto;
-  font-weight: 600;
+.cost-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
-.cost-line .cost-sub {
-  flex: 1 1 0;
-  color: var(--muted);
-  font-size: var(--text-meta);
+.cost-list-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  min-block-size: 1.5rem;
 }
-.cost-share {
-  min-inline-size: 5rem;
-  inline-size: 6rem;
+.budget-form {
+  display: grid;
+  gap: var(--space-4);
 }
-.cost-foot {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-body);
+.budget-form > .field {
+  max-inline-size: 24rem;
 }
-.dt-wrap + .cost-foot {
-  margin-block-start: var(--space-3);
-}
-.cost-grid .dt .col-num {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.cost-grid .dt thead th.col-num {
-  white-space: normal;
-}
-
-.dt.cost-breakdown {
-  --dt-pad: var(--space-2);
-  table-layout: fixed;
-  inline-size: 100%;
-}
-.cost-breakdown th:first-child {
-  inline-size: 36%;
-}
-.cost-breakdown th:nth-child(2) {
-  inline-size: 10%;
-}
-.cost-breakdown th:nth-child(3) {
-  inline-size: 20%;
-}
-.cost-breakdown th:nth-child(4) {
-  inline-size: 17%;
-}
-.cost-breakdown thead th {
-  white-space: normal;
-  overflow-wrap: normal;
-  line-height: var(--leading-tight);
-}
-.cost-breakdown .cost-name {
-  min-inline-size: auto;
-}
-.cost-breakdown .cost-line {
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-1);
-}
-.cost-breakdown .cost-line .cost-sub {
-  flex: 0 1 auto;
-}
-.cost-detail {
-  display: block;
-}
-.cost-note {
-  display: block;
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
-.cost-breakdown td:last-child .meter {
-  margin-block-start: var(--space-2);
-}
-
-.cost-slot > .dt-wrap {
-  margin-block: 0;
-}
-.cell-body:has(> .cost-slot > .dt-wrap:first-child) {
-  padding-block-start: 0;
-}
-.cost-list .cost-name {
-  inline-size: 40%;
-  max-inline-size: 0;
-}
-@container costs (max-width: 28rem) {
-  .cost-slot .dt {
-    --dt-pad: var(--space-1);
-    --dt-edge: var(--space-3);
-  }
-  .cost-slot .dt :is(th, td),
-  .cost-grid .dt thead th.col-num {
-    white-space: normal;
-  }
-  .cost-breakdown :is(th, td) {
-    overflow-wrap: anywhere;
-  }
-  .cost-breakdown td {
-    font-size: var(--text-meta);
-  }
-  .cost-slot .cost-list td:first-child {
-    white-space: nowrap;
-  }
-  .cost-grid .cost-list td.col-num:last-child {
-    white-space: normal;
-  }
-  .cost-breakdown th:nth-child(2) {
-    inline-size: 13%;
-  }
-  .cost-list .cost-name {
-    min-inline-size: 6rem;
-  }
-  .cost-list .cost-line {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-1);
-  }
-  .cost-list .cost-line .cost-sub {
-    flex: 0 1 auto;
-  }
+.budget-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }

@@ -12,7 +12,16 @@ type FlakyArg = TimeQuery & {
   ref?: string | undefined
 }
 type HistoryArg = TimeQuery & { repo: string; suite: string; name: string }
-export type QuarantineArg = { repo: string; suite: string; name: string; file?: string; reason?: string }
+/** A test to set aside; `until` is the first day on which its failures count again, null for no end. */
+export type QuarantineArg = {
+  repo: string
+  suite: string
+  name: string
+  file?: string
+  stack?: string
+  reason?: string
+  until: string | null
+}
 
 const flakyApi = api.injectEndpoints({
   endpoints: (b) => ({
@@ -35,12 +44,12 @@ const flakyApi = api.injectEndpoints({
     quarantine: b.mutation<null, QuarantineArg>({
       query: (body) => ({ path: 'flaky/quarantine', method: 'PUT', body }),
       transformResponse: () => null,
-      invalidatesTags: ['Flaky'],
+      invalidatesTags: ['Flaky', 'Live'],
     }),
     unquarantine: b.mutation<null, Pick<QuarantineArg, 'repo' | 'suite' | 'name'>>({
       query: (body) => ({ path: 'flaky/quarantine', method: 'DELETE', body }),
       transformResponse: () => null,
-      invalidatesTags: ['Flaky'],
+      invalidatesTags: ['Flaky', 'Live'],
     }),
   }),
 })

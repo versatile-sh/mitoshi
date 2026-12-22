@@ -1,5 +1,4 @@
 import { useState, type MouseEvent } from 'react'
-import { useConfig } from '../../app/config'
 import { timeQuery, useTimeRange } from '../../app/range'
 import { href, runHref } from '../../app/route'
 import { runIdLabel } from '../../lib/runName'
@@ -12,7 +11,6 @@ import {
   Button,
   Cell,
   ClipLink,
-  Dialog,
   Drawer,
   DrawerHead,
   Empty,
@@ -26,14 +24,15 @@ import {
   Tip,
   Table,
   Td,
-  TextField,
   Th,
 } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 import { FlakyShares } from './FlakyShares'
-import { useFlakyHistoryQuery, useFlaky, useQuarantineMutation, useUnquarantineMutation } from './api'
+import { useFlakyHistoryQuery, useFlaky, useUnquarantineMutation } from './api'
 import { flipPct, flipTone, historyPoints, impactOf, observationsOf, testKey } from './derive'
+import { endText, quarantineText } from './quarantine'
+import { QuarantineDialog, useQuarantining } from './Quarantining'
 import type { PanelSizing } from '../../ui'
 import type { FlakyCoverage, FlakyTest } from './types'
 import '../bounded.css'
@@ -67,24 +66,9 @@ const NoReports = ({ coverage: { globs, skipped } }: { coverage: FlakyCoverage }
     />
   )
 
-type Quarantining = { allowed: true } | { allowed: false; reason: string }
-
-const useQuarantining = (): Quarantining => {
-  const config = useConfig()
-  if (config.mode === 'local' || (config.mode === 'server' && (config.roles ?? []).includes('admin')))
-    return { allowed: true }
-  return {
-    allowed: false,
-    reason:
-      config.mode === 'server'
-        ? 'Only an admin of this workspace can quarantine or lift a test.'
-        : 'Quarantine is not available in the demo.',
-  }
-}
-
 type HistoryProps = {
   test: FlakyTest
-  quarantine: Quarantining
+  quarantine: ReturnType<typeof useQuarantining>
   lifting: boolean
   onClose: () => void
   onQuarantine: (t: FlakyTest) => void
@@ -157,7 +141,7 @@ const History = ({ test, onClose, ...actions }: HistoryProps) => {
           </div>
         </dl>
         <div className="drawer-body">
-          {test.quarantine?.reason ? <p className="muted">Quarantined: {test.quarantine.reason}</p> : null}
+          {test.quarantine ? <p className="muted">{quarantineText(test.quarantine)}</p> : null}
           {isLoading ? <Skeleton lines={6} /> : null}
           {isError && data === undefined ? <ErrorState error={error} onRetry={() => void refetch()} /> : null}
           {data ? (
@@ -222,52 +206,6 @@ const History = ({ test, onClose, ...actions }: HistoryProps) => {
   )
 }
 
-const QuarantineDialog = ({ test, onClose }: { test: FlakyTest; onClose: () => void }) => {
-  const [reason, setReason] = useState('')
-  const [quarantine, { isLoading, isError, error }] = useQuarantineMutation()
-  return (
-    <Dialog open onClose={onClose} title="Quarantine this test">
-      <form
-        className="fk-form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void quarantine({
-            repo: test.repo,
-            suite: test.suite,
-            name: test.name,
-            ...(test.file ? { file: test.file } : {}),
-            ...(reason.trim() ? { reason: reason.trim() } : {}),
-          })
-            .unwrap()
-            .then(onClose, () => undefined)
-        }}
-      >
-        <p>
-          <span className="mono">{test.name}</span> in <span className="mono">{test.repo}</span> will be
-          reported apart, and its failures stop counting as a regression in diagnosis and alerts. The change
-          is recorded in the audit log.
-        </p>
-        <TextField
-          label="Reason"
-          value={reason}
-          onChange={setReason}
-          maxLength={500}
-          placeholder="Issue or ticket that tracks the fix"
-        />
-        {isError ? <ErrorState error={error} /> : null}
-        <div className="fk-form-actions">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" type="submit" disabled={isLoading}>
-            Quarantine
-          </Button>
-        </div>
-      </form>
-    </Dialog>
-  )
-}
-
 type RowProps = {
   test: FlakyTest
   showRepo: boolean
@@ -302,6 +240,11 @@ const Row = ({ test: t, showRepo, now, onHistory }: RowProps) => (
           {showRepo ? <span className="fk-where">{nameOf(t.repo)}</span> : null}
         </span>
         {t.project ? <Badge tone="neutral">{t.project}</Badge> : null}
+        {t.quarantine ? (
+          <Badge tone={t.quarantine.expired ? 'warn' : 'neutral'} title={quarantineText(t.quarantine)}>
+            {endText(t.quarantine)}
+          </Badge>
+        ) : null}
       </span>
     </Td>
     {showRepo ? (
@@ -500,7 +443,17 @@ export function FlakySection({ repo = '' }: { repo?: string }) {
           }}
         />
       ) : null}
-      {quarantining ? <QuarantineDialog test={quarantining} onClose={() => setQuarantining(null)} /> : null}
+      {quarantining ? (
+        <QuarantineDialog
+          target={{
+            repo: quarantining.repo,
+            suite: quarantining.suite,
+            name: quarantining.name,
+            ...(quarantining.file ? { file: quarantining.file } : {}),
+          }}
+          onClose={() => setQuarantining(null)}
+        />
+      ) : null}
     </div>
   )
 }

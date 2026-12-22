@@ -1,3 +1,5 @@
+import { ExtensionLinks } from '../extensions/ExtensionLinks'
+import { runValues } from '../extensions/read'
 import { baselineOf, type Attempt } from './attempts'
 import { shortSha } from '../../lib/format'
 import { useMedia } from '../../lib/media'
@@ -74,6 +76,7 @@ export const RunHead = (props: RunHeadProps) => {
       </div>
       <div className="run-actions">
         <RunActions run={run} />
+        <ExtensionLinks on="run" values={runValues(run)} />
         <CopyForAI analysis={analysis} />
       </div>
     </div>

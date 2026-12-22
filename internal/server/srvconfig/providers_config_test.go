@@ -31,7 +31,7 @@ func TestParseConfigAuthSection(t *testing.T) {
 			"MITOSHI_SESSION_KEY": "0123456789abcdef0123456789abcdef",
 		}[name]
 	})
-	if err != nil || secrets.Providers["okta"] != "okta-secret" {
+	if err != nil || secrets.Providers["okta"].Get() != "okta-secret" {
 		t.Fatalf("secrets = %+v %v", secrets, err)
 	}
 	if _, err := c.Resolve(func(string) string { return "" }); err == nil {

@@ -8,13 +8,15 @@ import type {
   TestDelta,
   ToolComparison,
 } from './compareTypes'
+import type { Framework } from './types'
 
-const test = (o: Json): ComparedTest => {
-  const row = readTestRow(o)
+const test = (o: Json, framework: Framework): ComparedTest => {
+  const row = readTestRow(o, framework)
   const { id, spec, project, title_path, outcome, duration_ms, failure, broken, flaky_reasons } = row
   const before = readTestRow({ outcome: o['base_outcome'] })
   return {
     id,
+    framework,
     spec,
     project,
     title_path,
@@ -29,14 +31,21 @@ const test = (o: Json): ComparedTest => {
     spec_changed: o['spec_changed'] === true,
     from_attempt: row.from_attempt,
     error: str(o['error']),
+    quarantine: row.quarantine,
   }
 }
 
-const delta = (v: unknown): TestDelta | null => {
-  if (v === null || v === undefined) return null
-  const o = asRecord(v)
-  return { count: num(o['count']), partial: o['partial'] === true, tests: list(o['tests']).map(test) }
-}
+const deltaOf =
+  (framework: Framework) =>
+  (v: unknown): TestDelta | null => {
+    if (v === null || v === undefined) return null
+    const o = asRecord(v)
+    return {
+      count: num(o['count']),
+      partial: o['partial'] === true,
+      tests: list(o['tests']).map((t) => test(t, framework)),
+    }
+  }
 
 const base = (v: unknown): CompareBase | null => {
   if (v === null || v === undefined) return null
@@ -56,8 +65,10 @@ const base = (v: unknown): CompareBase | null => {
 const tool = (o: Json): ToolComparison => {
   const failed = asRecord(o['failed'])
   const flaky = asRecord(o['flaky'])
+  const framework = readFramework(o['framework'])
+  const delta = deltaOf(framework)
   return {
-    framework: readFramework(o['framework']),
+    framework,
     base: base(o['base']),
     no_base: str(o['no_base']),
     looked: num(o['looked']),
@@ -69,6 +80,7 @@ const tool = (o: Json): ToolComparison => {
       known: delta(failed['known']),
       unknown: delta(failed['unknown']),
       fixed: delta(failed['fixed']),
+      quarantined: delta(failed['quarantined']),
     },
     flaky: {
       new: delta(flaky['new']),
@@ -82,7 +94,7 @@ const tool = (o: Json): ToolComparison => {
   }
 }
 
-/** Reads what one run did to the browser tests; a list the server does not know stays null and is never empty. */
+/** Reads what one run did to its tests; a list the server does not know stays null and is never empty. */
 export const readComparison = (body: unknown): RunComparison => {
   const o = asRecord(body)
   const { repo, run_id, run_attempt, coverage, can_read_detail } = readReport({ ...o, runs: [] })
@@ -101,7 +113,7 @@ export const readComparison = (body: unknown): RunComparison => {
   }
 }
 
-/** Reads the browser tests of the runs on the head commit of a pull request. */
+/** Reads the tests of the runs on the head commit of a pull request. */
 export const readPullTests = (body: unknown): PullTests => {
   const o = asRecord(body)
   return {

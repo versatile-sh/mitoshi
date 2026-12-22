@@ -25,6 +25,10 @@ func TestSummaryPricesJobs(t *testing.T) {
 	if got == nil || *got != 0.02 {
 		t.Fatalf("cost = %v, want 0.02", got)
 	}
+	e.SetPrices(cost.New(map[string]float64{"ubuntu-latest": 0.05}))
+	if got := e.Summary(run).CostUSD; got == nil || *got != 0.1 {
+		t.Fatalf("cost with the new prices = %v, want 0.1", got)
+	}
 	if e.Summary(model.Run{RunRef: run.RunRef}).CostUSD != nil {
 		t.Fatal("a run without jobs must have unknown cost")
 	}

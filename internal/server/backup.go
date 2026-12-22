@@ -4,11 +4,11 @@ import (
 	"context"
 	"io"
 	"os"
-	"runtime/debug"
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/backup"
 	"github.com/versatile-sh/mitoshi/internal/cli"
+	"github.com/versatile-sh/mitoshi/internal/server/governance"
 	"github.com/versatile-sh/mitoshi/internal/server/srvconfig"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
@@ -58,7 +58,7 @@ func MainBackup(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if *blobs != "" {
 		t.blobs = *blobs
 	}
-	m, err := backup.Backup(ctx, backup.BackupOptions{DSN: t.dsn, Out: *out, BlobsDir: t.blobs, Version: moduleVersion(), Stdout: stdout, Stderr: stderr})
+	m, err := backup.Backup(ctx, backup.BackupOptions{DSN: t.dsn, Out: *out, BlobsDir: t.blobs, Version: governance.Version(), Stdout: stdout, Stderr: stderr})
 	if err != nil {
 		say(stderr, "mitoshi: backup:", err)
 		return 1
@@ -142,11 +142,4 @@ func shortHash(h string) string {
 		return h[:12]
 	}
 	return h
-}
-
-func moduleVersion() string {
-	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" {
-		return bi.Main.Version
-	}
-	return "unknown"
 }

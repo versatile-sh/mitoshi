@@ -22,12 +22,19 @@ func TestE2EDemoFilesFollowTheContract(t *testing.T) {
 		"run/e2e/timeline*.json": func() any { return new(E2ETimeline) },
 		"run/tests-live.json":    func() any { return new(RunLiveTests) },
 		"e2e.json":               func() any { return new(E2EFleet) },
+		"e2e/suites.json":        func() any { return new(E2ESuites) },
 		"e2e/specs.json":         func() any { return new(E2ESpecs) },
 		"e2e/tests*.json":        func() any { return new(E2ETests) },
 		"e2e/history.json":       func() any { return new(E2EHistory) },
 		"e2e/history/*.json":     func() any { return new(E2EHistory) },
 		"e2e/errors.json":        func() any { return new(E2EErrors) },
 		"e2e/errors/*.json":      func() any { return new(E2EErrorTests) },
+
+		"interface.json":            func() any { return new(UIFleet) },
+		"run/interface.json":        func() any { return new(UIRunCoverage) },
+		"run/interface/view/*.json": func() any { return new(UIViewMap) },
+		"run/a11y.json":             func() any { return new(A11yRun) },
+		"pr/interface-*.json":       func() any { return new(UIPull) },
 	}
 	for glob, value := range cases {
 		files, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(glob)))

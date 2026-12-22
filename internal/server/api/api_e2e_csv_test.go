@@ -35,10 +35,15 @@ func TestTheSampleCSVFilesAreTheSampleLists(t *testing.T) {
 	history := sampleOf[model.E2EHistory](t, root, "e2e/history.json")
 	top := sampleOf[model.E2EErrors](t, root, "e2e/errors.json").Errors
 	hit := sampleOf[model.E2EErrorTests](t, root, "e2e/errors/"+top[0].ID+".json")
+	screens, access := sampleOf[model.UIRunCoverage](t, root, "run/interface.json"), sampleOf[model.A11yRun](t, root, "run/a11y.json")
+	screensRun := model.RunRef{Repo: screens.Repo, ID: screens.RunID, Attempt: screens.RunAttempt}
 	for name, write := range map[string]func(http.ResponseWriter){
 		"cost.csv": func(w http.ResponseWriter) { writeCostCSV(w, sampleOf[cost.Report](t, root, "cost.json")) },
 		"e2e.csv": func(w http.ResponseWriter) {
 			writeCSV(w, "", e2eRunCSV, sampleOf[model.E2EFleet](t, root, "e2e.json").Runs)
+		},
+		"e2e/suites.csv": func(w http.ResponseWriter) {
+			writeCSV(w, "", e2eSuiteCSV, sampleOf[model.E2ESuites](t, root, "e2e/suites.json").Suites)
 		},
 		"e2e/specs.csv": func(w http.ResponseWriter) {
 			writeCSV(w, "", e2eSpecCSV, sampleOf[model.E2ESpecs](t, root, "e2e/specs.json").Specs)
@@ -51,6 +56,16 @@ func TestTheSampleCSVFilesAreTheSampleLists(t *testing.T) {
 		"e2e/history.csv":      func(w http.ResponseWriter) { writeCSV(w, "", e2eHistoryCSV(history.Test), history.Results) },
 		"run/e2e.csv": func(w http.ResponseWriter) {
 			writeCSV(w, "", e2eRunTestCSV(model.RunRef{Repo: run.Repo, ID: run.RunID, Attempt: run.RunAttempt}), e2eRunTests(run))
+		},
+		"interface/views.csv": func(w http.ResponseWriter) {
+			writeCSV(w, "", uiViewCSV, sampleOf[model.UIFleet](t, root, "interface.json").Views)
+		},
+		"interface/rules.csv": func(w http.ResponseWriter) {
+			writeCSV(w, "", uiRuleCSV, sampleOf[model.UIFleet](t, root, "interface.json").Rules)
+		},
+		"run/interface.csv": func(w http.ResponseWriter) { writeCSV(w, "", uiControlCSV(screensRun), screens.Controls) },
+		"run/a11y.csv": func(w http.ResponseWriter) {
+			writeCSV(w, "", uiProblemCSV(screensRun, access.Rules), uiProblemPlaces(access))
 		},
 	} {
 		rec := httptest.NewRecorder()

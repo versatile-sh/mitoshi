@@ -18,6 +18,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 )
 
 type bindingFixture struct {
@@ -158,7 +159,7 @@ func TestLoginWithoutAMatchingBindingIsDenied(t *testing.T) {
 		switch {
 		case accept == "" && rec.Code != http.StatusForbidden:
 			t.Fatalf("api client: %d", rec.Code)
-		case accept != "" && (rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/#/login?error=no_access"):
+		case accept != "" && (rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/#/login?error=no_access&request=")):
 			t.Fatalf("browser: %d %s", rec.Code, rec.Header().Get("Location"))
 		}
 		for _, ck := range rec.Result().Cookies() {
@@ -346,7 +347,7 @@ func TestProvidersEndpointListsButleaksNoSecret(t *testing.T) {
 		{ID: "github", Kind: "github", DisplayName: "GitHub", LoginURL: "/auth/login/github"},
 		{ID: "okta", Kind: "okta", DisplayName: "Okta", LoginURL: "/auth/login/okta"},
 	}
-	f.auth.IDPs = map[string]auth.IdentityProvider{"okta": &oidc.IDP{Issuer: "https://acme.okta.com", ClientID: "c", ClientSecret: "top-secret"}}
+	f.auth.IDPs = map[string]auth.IdentityProvider{"okta": &oidc.IDP{Issuer: "https://acme.okta.com", ClientID: "c", ClientSecret: secrets.Fixed("top-secret")}}
 	rec := do(f.h, http.MethodGet, "/api/auth/providers", nil)
 	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "top-secret") || strings.Contains(rec.Body.String(), "acme.okta.com") {
 		t.Fatalf("providers = %d %s", rec.Code, rec.Body.String())

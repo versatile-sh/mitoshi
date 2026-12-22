@@ -14,7 +14,7 @@ const limits: TokenLimits = {
   defaultDays: 90,
   maxDays: 365,
   maxTokens: 50,
-  scopes: ['read', 'ingest', 'admin'],
+  scopes: ['read', 'ingest', 'metrics', 'admin'],
 }
 
 const token = (over: Partial<ApiToken>): ApiToken => ({

@@ -102,7 +102,7 @@ test.describe('the refresh button', () => {
   test('reads the repositories in view from GitHub, on every page that shows them', async ({ page }) => {
     const github = await startGithubServer(page, { [ONE]: 'read', [TWO]: 'read' })
     await page.goto('/#/')
-    for (const hash of ['#/', '#/runs', '#/failures', '#/repos', '#/trends', '#/queue', '#/e2e']) {
+    for (const hash of ['#/', '#/runs', '#/failures', '#/repos', '#/trends', '#/queue', '#/tests']) {
       await page.goto(`/${hash}`)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       github.refreshed.length = 0

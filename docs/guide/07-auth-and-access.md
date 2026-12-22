@@ -7,12 +7,16 @@ This applies to `mitoshi server`. In local mode (`serve`, `watch`, `tui`) there 
 | Capability | How |
 |---|---|
 | Sign in with GitHub OAuth | `github.client_id`, `client_secret_env` and `session_key_env`; PKCE on the browser flow |
-| Several providers at once | `auth.providers`: `github`, any `oidc` issuer, or the presets `okta`, `keycloak`, `entra` and `google`. The login page lists one button each |
+| Several providers at once | `auth.providers`: `github`, any `oidc` issuer, or a preset (Okta, Keycloak, Entra ID, Google, Auth0, PingOne, OneLogin, JumpCloud, authentik, ZITADEL, GitLab, Amazon Cognito, AD FS). The login page lists one button each |
+| A check before anybody signs in | `mitoshi auth check --config <file>` tests each provider and says what to fix |
+| A second factor | `require` on a provider refuses a sign-in without the `acr` or `amr` that you name, or one that is too old |
+| Sign-out at the provider | `logout: provider` ends both sessions; a sign-out at the provider ends the session here ([AUTH.md](../AUTH.md#sign-out)) |
+| Keys and secrets from files | `session_key_file`, `client_secret_file` and the SCIM token file are read again when they change ([AUTH.md](../AUTH.md#keys-that-rotate)) |
 | Roles from bindings | `auth.bindings` maps an IdP group, a GitHub team, a GitHub organization or a verified email domain to `viewer`, `maintainer`, `admin` or `auditor`, optionally per repository glob. No match means no access |
 | Roles and rules from a policy file | `policy_file`; an allow and deny engine on top of the roles |
 | Access page | **Settings, Access** lists providers, bindings and signed-in people, edits bindings (with `auth.bindings_file` they survive a restart) and runs a dry run for any identity |
 | Terminal sign-in | `mitoshi login --server <url>` runs the GitHub device flow through the team server |
-| Audit log | Sign-ins, denials, reads and administrative actions; see [audit and governance](../GOVERNANCE.md) |
+| Audit log | Sign-ins, denials, reads and administrative actions; see [audit and governance](../GOVERNANCE.md). It can also [go to your SIEM](../GOVERNANCE.md#audit-stream) as it is written |
 | SCIM 2.0 provisioning | `scim_token_env`; Okta and Entra ID create, update, deactivate and delete users and groups; deactivation ends the sessions of the person; `scim_group_roles` maps a group to a role |
 | Shared sessions | `platform.mode: ha` keeps sessions in Postgres so a restart signs nobody out |
 
@@ -20,7 +24,7 @@ Provider fields, binding fields, session refresh and session lifetime are specif
 
 ## How access is decided
 
-A repository is served only when both checks pass on every request. GitHub must say the signed-in person can read it (checked with that person's own token, cached at most 60 s), and the policy must allow the action. The App installation token never answers a user request. The default answer is no.
+A repository is served only when both checks pass on every request. GitHub must say the signed-in person can read it (checked with that person's own token, cached at most 60 s), and the policy must allow the action. The App installation token does not answer for a person, except on the repositories that a binding opens to [people without a GitHub account](#people-without-a-github-account). The default answer is no.
 
 ## Providers
 
@@ -43,14 +47,7 @@ Any OpenID Connect issuer works. The single-provider form below uses the `identi
 
 To also give roles through SCIM groups, add `"scim_group_roles": [{"group": "Platform Admins", "role": "admin"}]` to the `identity` block; it needs `auth.bindings` or `auth.bindings_file`. The endpoint is `<public_url>/scim/v2`, see [AUTHZ.md](../AUTHZ.md#scim-provisioning-optional).
 
-| Provider | Issuer | Notes |
-|---|---|---|
-| Okta | `https://<org>.okta.com` | Add a `groups` claim to the ID token |
-| Keycloak | `https://<host>/realms/<realm>` | Add a groups mapper to the client |
-| Entra ID | `https://login.microsoftonline.com/<tenant>/v2.0` | Tenant-specific issuer, never `common`. It sends no `email_verified`, so write rules on groups |
-| Google Workspace | `https://accounts.google.com` | No groups claim; write rules on `logins` or verified `email_domains` |
-
-The issuer values are the providers' usual forms; confirm yours in the provider's console.
+The exact fields to fill at Okta, Keycloak, Entra ID, Google and ten more are in [AUTH-PROVIDERS.md](../AUTH-PROVIDERS.md). No provider is required: a team server works with GitHub alone, and `mitoshi serve` has no sign-in.
 
 Register two redirect URIs. The provider gets `<public_url>/auth/callback`. The GitHub OAuth App gets `<public_url>/auth/link/callback` with `oidc`, or `<public_url>/auth/callback` with `github`. With an IdP the person must also link one GitHub login before any repository answers; until then the answer is `403 account link required`.
 
@@ -95,6 +92,16 @@ A binding gives one role to everyone who matches one condition at one provider.
 ```
 
 A person gets the roles of every matching binding, and GitHub read access is still required for each repository. Bindings are re-evaluated at most every 5 minutes, so a removed team member loses the session on the next request after that. Fields and rules: [AUTH.md](../AUTH.md#bindings).
+
+### People without a GitHub account
+
+Testers and managers often have no GitHub seat. Add `"without_github": true` to a binding, or tick **Open without a GitHub account** on **Settings, Access**, and the people it matches read the runs of the repositories it names:
+
+```json
+{"provider": "okta", "group": "testers", "role": "viewer", "repos": ["acme/site"], "without_github": true}
+```
+
+It is off by default. It needs the GitHub App, a company provider, the role `viewer` and each repository by its full name. They read runs, timings, tests and diagnosis. They do not get source text, raw logs, exports, API tokens or any action, and each read is in the audit log with `via=github-app`. An administrator can open only a repository that their own GitHub account reads. Read what you accept before you turn it on: [AUTHZ.md](../AUTHZ.md#people-without-a-github-account).
 
 ## Terminal sign-in
 

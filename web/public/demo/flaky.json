@@ -48,7 +48,9 @@
         "name": "TestRetryBackoff",
         "reason": "Tracked in an issue; the timer is not injectable yet",
         "actor": "ana",
-        "at": "2026-11-28T10:00:00Z"
+        "at": "2026-11-28T10:00:00Z",
+        "stack": "go",
+        "until": "2027-01-15T00:00:00Z"
       }
     }
   ],
@@ -59,6 +61,9 @@
     "runs_without_reports": 0,
     "runs_failed": 0,
     "truncated": false,
-    "globs": ["*junit*", "*test-results*"]
+    "globs": [
+      "*junit*",
+      "*test-results*"
+    ]
   }
 }

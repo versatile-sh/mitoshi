@@ -1,0 +1,57 @@
+{
+ "error": {
+  "repo": "acme/api-gateway",
+  "id": "4f9be157cbfe8d3b",
+  "rule": 2,
+  "frameworks": [
+   "java"
+  ],
+  "message": "org.opentest4j.AssertionFailedError: expected: \u003c\u003ctime\u003e\u003e but was: \u003c\u003ctime\u003e\u003e",
+  "count": 2,
+  "tests": 1,
+  "runs": 2,
+  "duration_ms": 22,
+  "first_at": "2026-12-06T22:55:00Z",
+  "last_at": "2026-12-10T02:55:00Z",
+  "last_run": {
+   "run_id": 50322530099,
+   "run_attempt": 1,
+   "run_number": 306,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "30aea375ecf1277b6957a4295fd2bcded10436a0"
+  }
+ },
+ "tests": [
+  {
+   "id": "3b3c03fc4768d9fbd358be09b3bbee41",
+   "spec": "gateway.auth.TokenServiceTest",
+   "project": "",
+   "title_path": [
+    "keepsTheClockSkew()"
+   ],
+   "framework": "java",
+   "runs": 2,
+   "first_at": "2026-12-06T22:55:00Z",
+   "last_at": "2026-12-10T02:55:00Z",
+   "last_run": {
+    "run_id": 50322530099,
+    "run_attempt": 1,
+    "run_number": 306,
+    "workflow": "build",
+    "branch": "main",
+    "sha": "30aea375ecf1277b6957a4295fd2bcded10436a0"
+   }
+  }
+ ],
+ "total": 1,
+ "coverage": {
+  "repos": 1,
+  "runs": 9,
+  "runs_limited": 9,
+  "runs_missing_shards": 0,
+  "truncated": false,
+  "runs_per_repo": 5000,
+  "stored_history": true
+ }
+}

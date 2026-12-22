@@ -1,0 +1,19 @@
+{
+ "usage": [
+  {"repo":"versatile-sh/web-shop","count":27,"size_bytes":9590931456,"limit_bytes":10737418240,"used_pct":89.3},
+  {"repo":"versatile-sh/mobile-app","count":10,"size_bytes":7675052032,"limit_bytes":10737418240,"used_pct":71.5},
+  {"repo":"versatile-sh/orders-api","count":9,"size_bytes":5323620352,"limit_bytes":10737418240,"used_pct":49.6},
+  {"repo":"versatile-sh/mitoshi","count":13,"size_bytes":4365484032,"limit_bytes":10737418240,"used_pct":40.7},
+  {"repo":"versatile-sh/vxc","count":10,"size_bytes":4079484928,"limit_bytes":10737418240,"used_pct":38},
+  {"repo":"versatile-sh/vtc","count":11,"size_bytes":3215065088,"limit_bytes":10737418240,"used_pct":29.9},
+  {"repo":"versatile-sh/shinsoku","count":2,"size_bytes":442630144,"limit_bytes":10737418240,"used_pct":4.1},
+  {"repo":"versatile-sh/design-kit","count":3,"size_bytes":381026304,"limit_bytes":10737418240,"used_pct":3.5},
+  {"repo":"versatile-sh/docs-site","count":1,"size_bytes":77594624,"limit_bytes":10737418240,"used_pct":0.7}
+ ],
+ "usage_reads": {"repositories":9,"read":9,"pending":0,"unavailable":0,"skipped":0},
+ "caches": null,
+ "artifacts": null,
+ "pays": [],
+ "suggestions": [],
+ "pending": 0
+}

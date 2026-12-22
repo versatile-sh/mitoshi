@@ -97,6 +97,29 @@ func TestCompletedRunsAreReadInTheBackground(t *testing.T) {
 	t.Fatal("the completed run was never stored")
 }
 
+func TestTheCausesAreTheSameFromTheReportAndFromTheStore(t *testing.T) {
+	t.Parallel()
+	rec := func(run model.Run) (model.E2ERecord, error) {
+		broken, fine := model.E2ETest{ID: "a", Spec: "pkg", TitlePath: []string{"TestPay"}, Outcome: model.E2EFailed}, model.E2ETest{ID: "b", Outcome: model.E2EPassed}
+		return model.E2ERecord{Ref: run.RunRef, At: run.CreatedAt, Coverage: []model.CoverageNote{}, Runs: []model.E2ERunRecord{{
+			Run: model.E2ERun{
+				Framework: model.StackGo, Tests: []model.E2ETest{broken, fine},
+				FailureGroups: []model.E2EFailureGroup{{ID: "g", Message: "want N", Count: 1, Tests: []string{"a"}}},
+			},
+			Tests: []model.E2ETestRecord{{Test: broken, Attempts: []model.E2EAttempt{{
+				Status: model.E2EAttemptFailed, Fingerprint: "g", Errors: []model.E2EError{{Message: "want 3, got 4", File: "pay_test.go", Line: 9}},
+			}}}, {Test: fine}},
+		}}}, nil
+	}
+	s, _ := setup(t, &source{rec: rec}, nil)
+	for _, status := range []model.Status{model.StatusInProgress, model.StatusCompleted, model.StatusCompleted} {
+		got, err := s.Causes(t.Context(), run(status, time.Now()))
+		if err != nil || got.Total != 1 || got.Causes[0].Error != (model.E2EError{Message: "want 3, got 4", File: "pay_test.go", Line: 9}) || got.Causes[0].Tests[0].Failure != model.E2EFailureUnknown {
+			t.Errorf("%s: %+v, %v", status, got, err)
+		}
+	}
+}
+
 func TestAnOpenRunIsNeverStoredAndIsReadAgain(t *testing.T) {
 	t.Parallel()
 	now := time.Now()

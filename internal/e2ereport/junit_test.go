@@ -40,7 +40,7 @@ func TestAJUnitFileThatWasCutIsTold(t *testing.T) {
 	}{
 		"after a browser test":        {cut(playwrightJUnit, `<testsuite name="b.spec.ts"`), []model.CoverageNote{{Reason: model.SkipFailed, Count: 1}}},
 		"before its first test":       {cut(playwrightJUnit, `<testcase`), nil},
-		"a file of unit tests":        {other, nil},
+		"a file of unit tests":        {other, []model.CoverageNote{{Reason: model.SkipFailed, Count: 1}}},
 		"a page that is not a report": {"<html><body><p>open", nil},
 		"a whole browser report":      {playwrightJUnit, nil},
 	} {

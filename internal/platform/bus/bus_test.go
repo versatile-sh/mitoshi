@@ -71,10 +71,15 @@ func publishUntilHeard(t *testing.T, b Bus, ch <-chan Event, ev Event) Event {
 		if err := b.Publish(context.Background(), nil, ev); err != nil {
 			t.Fatal(err)
 		}
-		select {
-		case got := <-ch:
-			return got
-		case <-time.After(50 * time.Millisecond):
+		for wait := time.After(50 * time.Millisecond); wait != nil; {
+			select {
+			case got := <-ch:
+				if !got.Resync {
+					return got
+				}
+			case <-wait:
+				wait = nil
+			}
 		}
 	}
 	t.Fatal("event never heard")
@@ -156,7 +161,8 @@ func contractOverflow(t *testing.T, f fixture) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	ch := f.bus.Subscribe(ctx, "run")
-	for range bufferSize + 20 {
+	publishUntilHeard(t, f.bus, ch, Event{Kind: "run"})
+	for range 2 * bufferSize {
 		if err := f.bus.Publish(ctx, nil, Event{Kind: "run"}); err != nil {
 			t.Fatal(err)
 		}
@@ -243,6 +249,20 @@ func TestPostgresPublishInARolledBackTransactionIsNotDelivered(t *testing.T) {
 			t.Fatalf("heard %+v before the committed event", ev)
 		}
 		return
+	}
+}
+
+func TestPostgresTellsWhoWaitedToReadAgainOnceItListens(t *testing.T) {
+	f := postgresFixture(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ch := f.bus.Subscribe(ctx, "run")
+	if err := f.bus.Publish(ctx, nil, Event{Kind: "run", ID: "before anybody listens"}); err != nil {
+		t.Fatal(err)
+	}
+	runBus(t, f.bus)
+	if ev := receive(t, ch); !ev.Resync {
+		t.Fatalf("the first event is %+v", ev)
 	}
 }
 

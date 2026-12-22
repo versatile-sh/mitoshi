@@ -1,0 +1,53 @@
+{
+ "framework": "vitest",
+ "source": "jest-json",
+ "unavailable": [
+  "attempts",
+  "media",
+  "not_run",
+  "projects",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "a8009495c7b5caab95a69dd022fd88e0",
+  "spec": "web/src/report/totals.test.ts",
+  "project": "",
+  "title_path": [
+   "totals",
+   "counts a retried test once"
+  ],
+  "outcome": "failed",
+  "expected": "passed",
+  "duration_ms": 9,
+  "retries": null,
+  "media_count": 0,
+  "pictures": 0,
+  "failure": "new"
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": 9,
+   "worker": null,
+   "parallel": null,
+   "machine": "vitest-results",
+   "errors": [
+    {
+     "message": "AssertionError: expected 3 to be 2 // Object.is equality",
+     "stack": "    at /home/runner/work/vtc/vtc/web/src/report/totals.test.ts:19:21",
+     "file": "web/src/report/totals.test.ts",
+     "line": 19
+    }
+   ],
+   "steps": [],
+   "fingerprint": "7243b9e1dd437a2a",
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

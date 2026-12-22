@@ -35,8 +35,22 @@ describe('readAccess', () => {
       url: '/auth/login/github',
     })
     expect(got?.bindings).toEqual([
-      { provider: 'github', kind: 'github_team', value: 'acme/platform', role: 'admin', repos: [] },
-      { provider: 'okta', kind: 'group', value: 'eng', role: 'maintainer', repos: ['acme/*'] },
+      {
+        provider: 'github',
+        kind: 'github_team',
+        value: 'acme/platform',
+        role: 'admin',
+        repos: [],
+        withoutGitHub: false,
+      },
+      {
+        provider: 'okta',
+        kind: 'group',
+        value: 'eng',
+        role: 'maintainer',
+        repos: ['acme/*'],
+        withoutGitHub: false,
+      },
     ])
     expect(got?.users).toHaveLength(1)
     expect(got?.users[0]?.grants[0]?.source).toContain('github_team')
@@ -44,6 +58,19 @@ describe('readAccess', () => {
     expect(got?.persistent).toBe(false)
     expect(got?.version).toBe(3)
     expect(got?.policy).toBeNull()
+  })
+  it('reads who needs no GitHub account, and sends it back as it came', () => {
+    const open = { provider: 'okta', group: 'qa', role: 'viewer', repos: ['acme/site'], without_github: true }
+    const got = readAccess({
+      ...doc,
+      app_reads: true,
+      bindings: [open, { ...open, without_github: 'yes' }],
+      users: [{ sub: '00u1', provider: 'okta', without_github: true, grants: [{ ...open, source: 'b' }] }],
+    })
+    expect(got?.appReads).toBe(true)
+    expect(got?.bindings.map((b) => b.withoutGitHub)).toEqual([true, false])
+    expect(got?.users[0]).toMatchObject({ withoutGitHub: true, grants: [{ withoutGitHub: true }] })
+    expect(got?.bindings.map(bindingToWire)[0]).toEqual(open)
   })
   it.each([['text'], [null], [{ bindings: [] }]])('is null for %j', (body) => {
     expect(readAccess(body)).toBeNull()
@@ -58,6 +85,7 @@ describe('bindingToWire', () => {
       value: ' acme.com ',
       role: 'viewer',
       repos: [],
+      withoutGitHub: false,
     }
     expect(bindingToWire(row)).toEqual({ provider: 'okta', email_domain: 'acme.com', role: 'viewer' })
     expect(bindingToWire({ ...row, kind: 'group', value: 'eng', repos: ['acme/*'] })).toEqual({

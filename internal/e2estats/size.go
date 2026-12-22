@@ -19,13 +19,13 @@ func median(v []int) *int {
 	return ptr(v[(len(v)-1)/2])
 }
 
-func sizes(runs []model.E2ERunSummary) map[string]size {
+func sizes(runs []model.E2ERunSummary, step time.Duration) map[time.Time]size {
 	type attempt struct {
 		repo string
 		key  runKey
 	}
 	type whole struct {
-		day          string
+		at           time.Time
 		tests, specs int
 		partial      bool
 	}
@@ -34,19 +34,19 @@ func sizes(runs []model.E2ERunSummary) map[string]size {
 		k := attempt{r.Repo, runKey{r.RunID, r.RunAttempt}}
 		w := index[k]
 		if w == nil {
-			w = &whole{day: r.At.UTC().Format(time.DateOnly)}
+			w = &whole{at: r.At.UTC().Truncate(step)}
 			index[k] = w
 		}
 		w.tests, w.specs, w.partial = w.tests+r.Totals.Tests+r.Carried, w.specs+r.Specs, w.partial || r.Partial
 	}
-	out := map[string]size{}
+	out := map[time.Time]size{}
 	for _, w := range index {
 		if w.partial {
 			continue
 		}
-		s := out[w.day]
+		s := out[w.at]
 		s.tests, s.specs = append(s.tests, w.tests), append(s.specs, w.specs)
-		out[w.day] = s
+		out[w.at] = s
 	}
 	return out
 }

@@ -88,13 +88,23 @@ type rule struct {
 	needsSamples                bool
 }
 
+// FieldError is a mistake in the field of a rule that a person fills in; Msg says it on its own.
+type FieldError struct{ Field, Msg string }
+
+// Error returns the message without the name of the field.
+func (e *FieldError) Error() string { return e.Msg }
+
+func badField(field, format string, a ...any) error {
+	return &FieldError{Field: field, Msg: fmt.Sprintf(format, a...)}
+}
+
 func compilePattern(name, p string) (*regexp.Regexp, error) {
 	if len(p) > maxPattern {
-		return nil, fmt.Errorf("%s is longer than %d characters", name, maxPattern)
+		return nil, badField(name, "%s is longer than %d characters", name, maxPattern)
 	}
 	re, err := regexp.Compile(p)
 	if err != nil {
-		return nil, fmt.Errorf("%s is not a valid regular expression: %w", name, err)
+		return nil, badField(name, "%s is not a valid regular expression: %v", name, err)
 	}
 	return re, nil
 }
@@ -102,16 +112,16 @@ func compilePattern(name, p string) (*regexp.Regexp, error) {
 // CompileRule validates spec and returns the detector that evaluates it per step, or per job when no step field is used.
 func CompileRule(spec RuleSpec) (model.Detector, error) {
 	if !ruleID.MatchString(spec.ID) {
-		return nil, fmt.Errorf("id %q must match %s", spec.ID, ruleID)
+		return nil, badField("id", "id %q must be 2 to 32 letters, digits, - or _, and start with a capital letter", spec.ID)
 	}
 	if spec.Title == "" || len(spec.Title) > 120 {
-		return nil, fmt.Errorf("title must be 1 to 120 characters")
+		return nil, badField("title", "title must be 1 to 120 characters")
 	}
 	if model.SeverityRank(spec.Severity) == 0 {
-		return nil, fmt.Errorf("severity %q must be one of critical, high, medium, low, info", spec.Severity)
+		return nil, badField("severity", "severity %q must be one of critical, high, medium, low, info", spec.Severity)
 	}
 	if len(spec.Action) > 300 {
-		return nil, fmt.Errorf("action is longer than 300 characters")
+		return nil, badField("action", "action is longer than 300 characters")
 	}
 	r := &rule{id: spec.ID, title: spec.Title, severity: spec.Severity, action: spec.Action, conds: map[string]Cond{}}
 	if r.action == "" {
@@ -133,23 +143,23 @@ func CompileRule(spec RuleSpec) (model.Detector, error) {
 		case model.ConclusionSuccess, model.ConclusionFailure, model.ConclusionCancelled, model.ConclusionSkipped, model.ConclusionTimedOut, model.ConclusionNeutral:
 			r.conclusion = append(r.conclusion, model.Conclusion(c))
 		default:
-			return nil, fmt.Errorf("conclusion %q is not a known conclusion", c)
+			return nil, badField("conclusion", "conclusion %q is not a known conclusion", c)
 		}
 	}
 	for field, expr := range spec.Numeric {
 		if _, ok := ruleFieldUnit[field]; !ok {
-			return nil, fmt.Errorf("unknown field %q (allowed: %s)", field, strings.Join(RuleFields, ", "))
+			return nil, badField("when", "unknown field %q (allowed: %s)", field, strings.Join(RuleFields, ", "))
 		}
 		c, err := ParseCond(expr)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", field, err)
+			return nil, badField(field, "%s: %v", field, err)
 		}
 		r.conds[field] = c
 		r.fields = append(r.fields, field)
 	}
 	sort.Strings(r.fields)
 	if r.step == nil && r.job == nil && len(r.conclusion) == 0 && len(r.conds) == 0 {
-		return nil, fmt.Errorf("when must set at least one condition")
+		return nil, badField("when", "when must set at least one condition")
 	}
 	_, pct := r.conds["pct_of_job"]
 	r.stepScope = r.step != nil || pct

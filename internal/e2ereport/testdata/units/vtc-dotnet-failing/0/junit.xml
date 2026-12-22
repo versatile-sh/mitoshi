@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="strict" tests="5" failures="0" errors="0" skipped="1" time="0.011">
+  <testsuite name="Api.PingTest" tests="1" failures="0" errors="0" skipped="0" time="0.002">
+    <testcase name="Answers" classname="Api.PingTest" time="0.002"></testcase>
+  </testsuite>
+  <testsuite name="Shop.CartTest+Inner" tests="1" failures="0" errors="0" skipped="0" time="0.005">
+    <testcase name="Adds" classname="Shop.CartTest+Inner" time="0.005"></testcase>
+  </testsuite>
+  <testsuite name="Shop.LoginTest" tests="3" failures="0" errors="0" skipped="1" time="0.004">
+    <testcase name="SignsIn(name: &#34;bob&#34;)" classname="Shop.LoginTest" time="0.003"></testcase>
+    <testcase name="SignsIn(name: &#34;ann.lee&#34;)" classname="Shop.LoginTest" time="0.000"></testcase>
+    <testcase name="SignsOut" classname="Shop.LoginTest" time="0.001">
+      <skipped message=""></skipped>
+    </testcase>
+  </testsuite>
+</testsuites>

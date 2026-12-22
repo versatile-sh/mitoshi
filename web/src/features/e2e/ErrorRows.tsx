@@ -4,12 +4,12 @@ import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { RelativeTime, RouteLink, Table, Td, Th, Tooltip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { causeParts } from './causeText'
-import { frameworkLabel } from './derive'
 import type { ErrorRun, ErrorStat, ErrorTest } from './errorStats'
 import { RowName, TestName, Took } from './parts'
 import { RepoCell, RepoHead } from './StatRows'
 import { runName } from './TestHistory'
 import type { Framework } from './types'
+import { stackName } from './stacks'
 
 /** Why an error has no text for this reader. */
 export const HIDDEN_TEXT = 'The text of an error needs the export permission on its repository.'
@@ -81,7 +81,7 @@ export const ErrorRows = ({ errors, fleet }: { errors: readonly ErrorStat[]; fle
       <tbody>
         {errors.map((e) => {
           const { name, about } = causeParts(errorTitle(e))
-          const facts = [...e.frameworks.map((f) => frameworkLabel[f]), plural(e.tests, 'test')].join(' · ')
+          const facts = [...e.frameworks.map((f) => stackName(f)), plural(e.tests, 'test')].join(' · ')
           return (
             <tr key={`${e.repo}/${e.id}`}>
               <Td label="Error">

@@ -163,7 +163,7 @@ func TestExecuteSummaryNeedsPath(t *testing.T) {
 func TestCommentCreatesWhenAbsent(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{pulls: `[{"number":7}]`}
-	if err := upsertComments(context.Background(), api, "o/r", "abc123", "body", nil); err != nil {
+	if err := upsertComments(context.Background(), api, "o/r", model.Run{SHA: "abc123"}, "body", nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(api.calls) != 1 {
@@ -188,7 +188,7 @@ func TestCommentEditsExisting(t *testing.T) {
 			"/repos/o/r/issues/7/comments?per_page=100&page=1": fmt.Sprintf(`[{"id":1,"body":"hi"},{"id":42,"body":%q,"user":{"login":"github-actions[bot]","type":"Bot"}}]`, Marker+"\nold"),
 		},
 	}
-	if err := upsertComments(context.Background(), api, "o/r", "abc123", "new", nil); err != nil {
+	if err := upsertComments(context.Background(), api, "o/r", model.Run{SHA: "abc123"}, "new", nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(api.calls) != 1 || api.calls[0].method != "PATCH" || api.calls[0].path != "/repos/o/r/issues/comments/42" {
@@ -199,7 +199,7 @@ func TestCommentEditsExisting(t *testing.T) {
 func TestCommentNoPullRequests(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{pulls: `[]`}
-	if err := upsertComments(context.Background(), api, "o/r", "abc123", "x", nil); err != nil {
+	if err := upsertComments(context.Background(), api, "o/r", model.Run{SHA: "abc123"}, "x", nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(api.calls) != 0 {
@@ -258,7 +258,7 @@ func TestCommentIgnoresAMarkerFromAnotherAuthor(t *testing.T) {
 			"/repos/o/r/issues/7/comments?per_page=100&page=1": fmt.Sprintf(`[{"id":1,"body":%q,"user":{"login":"mallory","type":"User"}},{"id":2,"body":%q,"user":{"login":"mitoshi-bot","type":"Bot"}}]`, Marker+"\nspoof", Marker+"\nold"),
 		},
 	}
-	if err := upsertComments(context.Background(), api, "o/r", "abc123", "new", nil); err != nil {
+	if err := upsertComments(context.Background(), api, "o/r", model.Run{SHA: "abc123"}, "new", nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(api.calls) != 1 || api.calls[0].path != "/repos/o/r/issues/comments/2" {
@@ -274,7 +274,7 @@ func TestCommentPostsWhenOnlyAUserOwnsTheMarker(t *testing.T) {
 			"/repos/o/r/issues/7/comments?per_page=100&page=1": fmt.Sprintf(`[{"id":1,"body":%q,"user":{"login":"mallory","type":"User"}}]`, Marker+"\nspoof"),
 		},
 	}
-	if err := upsertComments(context.Background(), api, "o/r", "abc123", "new", nil); err != nil {
+	if err := upsertComments(context.Background(), api, "o/r", model.Run{SHA: "abc123"}, "new", nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(api.calls) != 1 || api.calls[0].method != "POST" {

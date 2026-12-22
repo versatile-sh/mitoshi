@@ -53,6 +53,14 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
         icon: 'workflow',
         ...(ctx.runState ? { state: ctx.runState } : {}),
       }
+      if (route.tests?.replay) {
+        const { repo, id, attempt } = route
+        return [
+          repoCrumb(repo),
+          { ...run, href: href({ name: 'run', repo, id, attempt }) },
+          { key: 'replay', label: 'Replay', icon: 'play' },
+        ]
+      }
       const job: Crumb[] = ctx.jobName ? [{ key: 'job', label: ctx.jobName, icon: 'cpu' }] : []
       const linked =
         job.length > 0
@@ -72,10 +80,14 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
         { key: 'pr', label: `#${route.number}`, icon: 'pr' },
       ]
     case 'queue':
+    case 'trends':
+    case 'delivery':
+    case 'tuning':
       return [...(route.only ? [repoCrumb(route.only)] : []), pageCrumb(route)]
     case 'runs':
     case 'flaky':
     case 'profile':
+    case 'interface':
     case 'prs':
       return [...(route.repo ? [repoCrumb(route.repo)] : []), pageCrumb(route)]
     case 'e2e': {

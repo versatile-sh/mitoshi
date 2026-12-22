@@ -121,7 +121,7 @@ func (p *postgres) JobLog(ctx context.Context, ref model.RunRef, jobID int64) (l
 
 // IndexedJobs returns which jobs of the given runs have their lines in the index.
 func (p *postgres) IndexedJobs(ctx context.Context, tenant string, repos []string, runIDs []int64) (map[logs.JobKey]bool, error) {
-	if err := guardTenant(ctx, tenant); err != nil {
+	if err := guardRepos(ctx, tenant, repos); err != nil {
 		return nil, err
 	}
 	out := map[logs.JobKey]bool{}
@@ -215,7 +215,7 @@ func buildLogSearch(q logs.Query) (string, []any) {
 
 // SearchLogs streams the lines of q, newest first, to fn until fn returns false or the cap is reached.
 func (p *postgres) SearchLogs(ctx context.Context, q logs.Query, fn func(model.LogLine) bool) error {
-	if err := guardTenant(ctx, q.Tenant); err != nil {
+	if err := guardRepos(ctx, q.Tenant, q.Repos); err != nil {
 		return err
 	}
 	if len(q.Repos) == 0 {

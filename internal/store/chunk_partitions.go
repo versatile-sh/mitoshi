@@ -67,6 +67,9 @@ func (p *postgres) dropChunksBefore(ctx context.Context, cutoff time.Time) (int,
 
 // MaintainLogs creates the log and sample-chunk partitions around now, then drops the log partitions that end at or before cutoff along with the job log records older than it; a zero cutoff drops nothing. It returns the chunk rows dropped.
 func (p *postgres) MaintainLogs(ctx context.Context, now, cutoff time.Time) (int, error) {
+	if err := requireMaintenance(ctx); err != nil {
+		return 0, err
+	}
 	if err := p.ensureChunkPartitions(ctx, now); err != nil {
 		return 0, err
 	}

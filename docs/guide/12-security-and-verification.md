@@ -8,6 +8,12 @@
 - The sampler reads counters, process names and memory. It never records process arguments or environment.
 - External detectors and `mitoshi.yaml` rules run with no token and no shell, and only from a file you pass with `--config`.
 
+## Pages of a replay
+
+A [replay](27-end-to-end-tests.md#replay-a-test) shows pages that a test, perhaps of a pull request from a fork, had on its screen. Mitoshi never opens such a page as it is. It writes it again with only what can be seen, puts its styles and pictures inside, and shows it in a frame that can run no script, load nothing, send nothing and see nothing of Mitoshi or your session. The [threats and their tests](../SECURITY-MODEL.md#pages-of-a-replay) are in the security model.
+
+A replay can show what was on the screen, so it needs the same permission as a screenshot. `tests.media: off` turns both off.
+
 ## The badge
 
 The [badge](27-end-to-end-tests.md#a-badge-for-a-readme) of a repository is the only result Mitoshi gives without a login. It is off until the operator [lists the repository](../CONFIG.md#badges), and a private repository in that list shows its result to everybody who can reach the server.
@@ -44,7 +50,11 @@ Use the full blocks of VERIFY.md for approval, since they also pin the source re
 
 ## SBOM and VEX
 
-Each release carries SBOMs for the Go binaries and the web dependency tree. `docs/vex.template.json` is the template for vulnerability exploitability statements. The generator is `tools/release/sbom`.
+Each release carries SBOMs for the Go binaries and the web dependency tree. When a vulnerability is known in something it ships, it also carries `mitoshi_$VERSION.openvex.json`, which says whether the release is affected and why ([docs/VERIFY.md](../VERIFY.md#vulnerability-statements)). `tools/release/sbom` and `tools/release/vex` write them.
+
+## Build it again
+
+`tools/release/reproduce.sh "$VERSION" checksums.txt` builds the tag on your machine and compares every digest with the release ([docs/VERIFY.md](../VERIFY.md#rebuild-the-release-yourself)).
 
 ## Report a vulnerability
 

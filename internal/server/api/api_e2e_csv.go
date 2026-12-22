@@ -75,6 +75,13 @@ func csvTime(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }
 
+func csvUntil(q *model.QuarantineEntry) string {
+	if q == nil || q.Until == nil {
+		return ""
+	}
+	return csvTime(*q.Until)
+}
+
 func csvList(v []string) string { return strings.Join(v, ", ") }
 
 func csvTitle(path []string) string { return strings.Join(path, " > ") }
@@ -117,6 +124,9 @@ var e2eRunCSV = []csvColumn[model.E2ERunSummary]{
 	{"flaky", func(r model.E2ERunSummary) string { return csvKnown(r.Totals.Flaky) }},
 	{"skipped", func(r model.E2ERunSummary) string { return strconv.Itoa(r.Totals.Skipped) }},
 	{"not_run", func(r model.E2ERunSummary) string { return csvKnown(r.Totals.NotRun) }},
+	{"actor", func(r model.E2ERunSummary) string { return r.Actor }},
+	{"os", func(r model.E2ERunSummary) string { return csvList(r.OS) }},
+	{"tags", func(r model.E2ERunSummary) string { return csvList(r.Tags) }},
 }
 
 var e2eSpecCSV = []csvColumn[model.E2ESpecStat]{
@@ -158,6 +168,8 @@ var e2eTestCSV = []csvColumn[model.E2ETestStat]{
 	{"last_at", func(t model.E2ETestStat) string { return csvTime(t.LastAt) }},
 	{"last_run_id", func(t model.E2ETestStat) string { return csvID(t.LastRunID) }},
 	{"last_run_attempt", func(t model.E2ETestStat) string { return strconv.Itoa(t.LastAttempt) }},
+	{"severity", func(t model.E2ETestStat) string { return t.Severity }},
+	{"quarantined_until", func(t model.E2ETestStat) string { return csvUntil(t.Quarantine) }},
 }
 
 var e2eTestCSVName = map[string]string{"failing": "e2e-tests", "flaky": "e2e-flaky", "slowest": "e2e-slowest"}

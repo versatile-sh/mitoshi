@@ -4,7 +4,6 @@ import (
 	"net/url"
 	"os"
 	"slices"
-	"strconv"
 
 	"github.com/versatile-sh/mitoshi/internal/notify"
 )
@@ -17,6 +16,7 @@ type sinkView struct {
 	Repos   []string `json:"repos"`
 	Hidden  int      `json:"repos_hidden,omitempty"`
 	Enabled bool     `json:"enabled"`
+	Problem string   `json:"problem,omitempty"`
 
 	Spec notify.Spec `json:"-"`
 }
@@ -41,15 +41,15 @@ func MaskSinks(specs []notify.Spec, readable func(repo string) bool) []sinkView 
 		if len(repos) == 0 && len(sp.Repos) > 0 {
 			continue
 		}
-		id := sp.Name
-		if id == "" {
-			id = sp.Type + "-" + strconv.Itoa(i+1)
-		}
 		on := sp.On
 		if on == nil {
 			on = []string{notify.EventFailure}
 		}
-		out = append(out, sinkView{ID: id, Kind: sp.Type, Target: hostOnly(sp.Endpoint(os.Getenv)), On: on, Repos: repos, Hidden: len(sp.Repos) - len(repos), Enabled: true, Spec: sp})
+		v := sinkView{ID: sp.Label(i), Kind: sp.Type, Target: hostOnly(sp.Endpoint(os.Getenv)), On: on, Repos: repos, Hidden: len(sp.Repos) - len(repos), Enabled: true, Spec: sp}
+		if err := sp.Ready(os.Getenv); err != nil {
+			v.Problem = err.Error()
+		}
+		out = append(out, v)
 	}
 	return out
 }

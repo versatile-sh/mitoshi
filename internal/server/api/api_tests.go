@@ -33,6 +33,8 @@ func (s *Handlers) testSource(repo string) (sources.TestReportSource, bool) {
 type runTests struct {
 	Run   model.Run
 	Tests model.RunTests
+
+	readers string
 }
 
 type testScan struct {
@@ -79,7 +81,7 @@ func (s *Handlers) scanRequest(w http.ResponseWriter, r *http.Request) (testScan
 	refs, truncated := s.statsTargets(repos, since, until, ref, workflow, false)
 	refs, cut := shareRefs(refs, testsRunsTotal)
 	truncated = truncated || len(cut) > 0
-	globs := s.opt.Actions.TestArtifactGlobs()
+	globs := s.actions().TestArtifactGlobs()
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	results, failed, pending := s.scanTestsLoaded(actx, refs)
@@ -99,35 +101,33 @@ func (s *Handlers) Tests(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Handlers) quarantinedTests(ctx context.Context, repos []string) func(model.TestStat) bool {
-	set := map[string]bool{}
-	for _, repo := range repos {
-		for _, e := range s.quarantineOf(ctx, repo) {
-			set[strings.ToLower(repo)+"\x00"+e.Key()] = true
-		}
-	}
-	if len(set) == 0 {
+	aside := s.quarantines(ctx, repos)
+	if len(aside) == 0 {
 		return nil
 	}
-	return func(t model.TestStat) bool { return set[strings.ToLower(t.Repo)+"\x00"+t.Suite+"\x00"+t.Name] }
+	return func(t model.TestStat) bool { return aside[strings.ToLower(t.Repo)].Find(t.Suite, t.Name).Holds() }
 }
 
 func (s *Handlers) scanOne(ctx context.Context, ref scanRef) (runTests, error) {
 	run := model.Run{RunRef: ref.rs.RunRef, Workflow: ref.rs.Workflow}
 	src, ok := s.testSource(ref.repo)
 	if !ok {
-		return runTests{Run: run, Tests: model.RunTests{Cases: []model.TestCase{}}}, nil
+		return runTests{Run: run, Tests: model.RunTests{Cases: []model.TestCase{}}, readers: s.extensions().Digest()}, nil
 	}
 	if got, err := s.loader.one(ctx, ref); err == nil {
 		run = got.Run
 	}
-	t, err := s.runTestsOf(ctx, src, ref, s.opt.Actions.TestArtifactGlobs())
+	readers := s.extensions().Digest()
+	t, err := s.runTestsOf(ctx, src, ref, s.actions().TestArtifactGlobs())
 	if err != nil {
 		return runTests{}, err
 	}
-	return runTests{Run: run, Tests: t}, nil
+	return runTests{Run: run, Tests: t, readers: readers}, nil
 }
 
 func (s *Handlers) scanTestsLoaded(ctx context.Context, refs []scanRef) (out []runTests, failed, pending int) {
+	readers := s.extensions().Digest()
+	s.testLoader.drop(func(t runTests) bool { return t.readers != readers })
 	return s.testLoader.gather(ctx, refs, s.lightWait)
 }
 
@@ -296,7 +296,7 @@ func topTests(all []model.TestStat, keep func(model.TestStat) bool, order func(a
 }
 
 func (s *Handlers) runTestsOf(ctx context.Context, src sources.TestReportSource, ref scanRef, globs []string) (model.RunTests, error) {
-	key := ref.repo + "#" + strconv.FormatInt(ref.rs.ID, 10) + "#" + strings.Join(globs, ",")
+	key := ref.repo + "#" + strconv.FormatInt(ref.rs.ID, 10) + "#" + strings.Join(globs, ",") + "#" + s.extensions().Digest()
 	if model.EveryJobTests(ctx) {
 		key += "#every#" + strconv.Itoa(ref.rs.Attempt)
 	}

@@ -22,7 +22,7 @@ import (
 const (
 	// MaxPayload is the largest encoded Event, far below the 8000 byte limit of NOTIFY.
 	MaxPayload = 2048
-	// KindResync is the Kind of the event delivered after the listener reconnects.
+	// KindResync is the Kind of the event delivered each time the listener begins to listen.
 	KindResync = "resync"
 	bufferSize = 64
 )
@@ -33,7 +33,7 @@ var ErrPayloadTooLarge = errors.New("bus: payload exceeds the cap; send ids only
 // ErrInvalidEvent reports an Event without a kind.
 var ErrInvalidEvent = errors.New("bus: event needs a kind")
 
-// Event is a hint made of ids; Resync marks the synthetic event that follows a lost listener.
+// Event is a hint made of ids; Resync marks the synthetic event that says hints may have been missed.
 type Event struct {
 	Kind   string `json:"k"`
 	Tenant string `json:"t,omitempty"`
@@ -168,7 +168,7 @@ func (h *hub) writeMetrics(w io.Writer) {
 	for i, k := range kinds {
 		fmt.Fprintf(w, "mitoshi_bus_notifications_total{kind=%q} %d\n", k, counts[i])
 	}
-	fmt.Fprintln(w, "# HELP mitoshi_bus_resyncs_total Resync events sent after the listener reconnected.")
+	fmt.Fprintln(w, "# HELP mitoshi_bus_resyncs_total Times the listener began to listen and told everybody to read again; 1 after a start, more after lost connections.")
 	fmt.Fprintln(w, "# TYPE mitoshi_bus_resyncs_total counter")
 	fmt.Fprintf(w, "mitoshi_bus_resyncs_total %d\n", h.resyncs.Load())
 }

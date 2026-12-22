@@ -2,6 +2,8 @@ import { href } from '../../app/route'
 import { useRoomForLists } from '../../lib/media'
 import type { RunView } from '../../model/types'
 import { Cell, LIST_ROWS, Note, capped } from '../../ui'
+import { ExtensionPanels } from '../extensions/ExtensionPanels'
+import { useExtensionParts } from '../extensions/parts'
 import { InsightBrief, rankInsights } from './Insights'
 import { JobsList } from './JobsList'
 import { RunStats } from './RunStats'
@@ -17,7 +19,9 @@ export type RunSummaryProps = {
 
 /** The figures of a run, then its jobs and what to fix first. With room under the figures the lists are whole and scroll in their panels; without it they show their first rows and only the page scrolls. */
 export const RunSummary = ({ view, route, drift, selected, onSelect }: RunSummaryProps) => {
-  const room = useRoomForLists()
+  const added = useExtensionParts().panels.some((p) => p.on.includes('run'))
+  const fits = useRoomForLists()
+  const room = fits && !added
   const { rows: top, hidden } = capped(rankInsights(view))
   const findings = view.analysis.findings ?? []
   const insights = href(withTab(route, 'insights'))
@@ -50,6 +54,7 @@ export const RunSummary = ({ view, route, drift, selected, onSelect }: RunSummar
           </Cell>
         ) : null}
       </div>
+      <ExtensionPanels on="run" repo={view.run.repo} id={view.run.id} attempt={view.run.attempt} />
     </div>
   )
 }

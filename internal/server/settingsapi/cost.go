@@ -107,6 +107,14 @@ func (s *Handlers) handleCostPut(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeJSON(w, r, maxCostBody, true, &body, "the body is not a valid price table update") {
 		return
 	}
+	if body.Prices.Budget == nil {
+		stored, _, err := s.CostPrices(r.Context())
+		if err != nil {
+			httpx.WriteProblem(w, r, http.StatusInternalServerError, "the price table could not be read")
+			return
+		}
+		body.Prices.Budget = stored.Budget
+	}
 	if err := body.Prices.Validate(); err != nil {
 		httpx.WriteValidation(w, r, "the price table is not valid", []httpx.FieldError{{Field: "prices", Message: err.Error()}})
 		return

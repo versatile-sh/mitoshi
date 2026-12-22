@@ -8,9 +8,11 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -22,6 +24,7 @@ type heldHub struct {
 	held  map[string]model.RunView
 	asked []string
 	gate  chan struct{}
+	with  string
 }
 
 func heldKey(repo string, id int64) string { return fmt.Sprintf("%s#%d", repo, id) }
@@ -44,7 +47,9 @@ func (h *heldHub) View(_ context.Context, repo string, id int64, _ int) (model.R
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.asked = append(h.asked, heldKey(repo, id))
-	return failedView(repo, id, "test", failure("FAIL001", "TestLate failed", "TestLate")), nil
+	v := failedView(repo, id, "test", failure("FAIL001", "TestLate failed", "TestLate"))
+	v.Analysis.Config = h.with
+	return v, nil
 }
 
 func (h *heldHub) add(repo string, id int64, conclusion model.Conclusion, view *model.RunView) {
@@ -319,6 +324,55 @@ func TestFindingsGroupAFailureThatRepeatsAndCountWhatNobodyAnalysed(t *testing.T
 	}
 	if len(hub.asked) != 0 {
 		t.Errorf("the report read %q, want nothing", hub.asked)
+	}
+}
+
+func TestInsightsCountWhatAnotherConfigurationAnalysedAsUnread(t *testing.T) {
+	t.Parallel()
+	hub := newHeldHub()
+	for id := int64(1); id <= 2; id++ {
+		v := failedView("o/a", id, "Run tests", failure("FAIL001", "TestRefund failed", "TestRefund"))
+		hub.add("o/a", id, model.ConclusionFailure, &v)
+	}
+	var file atomic.Pointer[config.Config]
+	file.Store(config.Default())
+	h := New(Deps{Hub: hub, UI: testUI, Now: func() time.Time { return failNow }}, Options{Repos: []string{"o/a"}, Current: file.Load}).Handler()
+	coverage := func() (c model.FindingsCoverage) {
+		for end := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+			var rep model.FindingsReport
+			if err := json.Unmarshal(do(h, http.MethodGet, "/api/findings", nil).Body.Bytes(), &rep); err != nil {
+				t.Fatal(err)
+			}
+			if c = rep.Coverage; c.Pending == 0 || time.Now().After(end) {
+				return c
+			}
+		}
+	}
+	if c := coverage(); c.RunsAnalysed != 2 || c.RunsUnread != 0 {
+		t.Fatalf("coverage = %+v, want 2 analysed", c)
+	}
+	next, err := config.Parse("mitoshi.yaml", []byte("disable: [PAR001]\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file.Store(next)
+	if c := coverage(); c.RunsAnalysed != 0 || c.RunsUnread != 2 {
+		t.Errorf("after a change of the configuration the coverage is %+v, want 2 unread", c)
+	}
+	if rep := failuresOf(t, h, ""); rep.Coverage.Read != 2 || len(rep.Causes) != 1 {
+		t.Errorf("a change of the configuration hid why the runs failed: %+v", rep)
+	}
+	if got := readRuns(t, h, "?failed=true"); got != (model.RunsRead{}) {
+		t.Errorf("the failed runs were read again for their causes: %+v", got)
+	}
+	hub.mu.Lock()
+	hub.with = next.AnalysisDigest()
+	hub.mu.Unlock()
+	if got := readRuns(t, h, ""); got != (model.RunsRead{Started: 2}) {
+		t.Fatalf("read = %+v, want both runs", got)
+	}
+	if c := coverage(); c.RunsAnalysed != 2 || c.RunsUnread != 0 {
+		t.Errorf("read again, the coverage is %+v, want 2 analysed", c)
 	}
 }
 

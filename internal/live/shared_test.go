@@ -176,6 +176,32 @@ func TestOnlyTheLeaderPollsAndTheFollowerSeesItsRuns(t *testing.T) {
 	}
 }
 
+func TestAFollowerReadsAgainWhenItBeginsToHear(t *testing.T) {
+	runs := newMemRuns()
+	d := &pod{src: newFakeSource()}
+	d.sh = NewShared(runs, bus.NewLocal(), d.leading.Load)
+	d.p = New(Options{Repos: []string{repo}, Source: d.sh.Source(d.src, store.NewSource(runs, "fake")), Fast: time.Hour, Slow: time.Hour, Shared: d.sh})
+	d.p.v = fakeViewer{}
+	d.p.reload(t.Context(), d.p.repo(repo))
+	run := mkRun(1, model.StatusCompleted, 1)
+	run.CreatedAt, run.UpdatedAt = time.Now(), time.Now()
+	if _, err := runs.UpsertRun(t.Context(), run); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(d.p.Runs(repo)); n != 0 {
+		t.Fatalf("%d runs before the hint", n)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		_ = d.sh.Run(ctx)
+		close(done)
+	}()
+	waitFor(t, func() bool { return len(d.p.Runs(repo)) == 1 })
+	cancel()
+	<-done
+}
+
 func TestWebhookOnTheFollowerReachesASubscriberOfTheLeader(t *testing.T) {
 	t.Parallel()
 	runs, local := newMemRuns(), bus.NewLocal()

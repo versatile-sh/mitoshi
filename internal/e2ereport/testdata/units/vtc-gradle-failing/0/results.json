@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "runner": "spec",
+  "shard": 0,
+  "of": 2,
+  "specs": [
+    {
+      "path": "shop.CartTest",
+      "ms": 15,
+      "tests": [
+        {
+          "name": "Inner › adds()",
+          "result": "pass",
+          "ms": 4
+        },
+        {
+          "name": "adds()",
+          "result": "pass",
+          "ms": 11
+        }
+      ]
+    },
+    {
+      "path": "shop.LoginTest",
+      "ms": 6,
+      "tests": [
+        {
+          "name": "signsOut()",
+          "result": "skip",
+          "ms": 0
+        },
+        {
+          "name": "[1] \"ann\"",
+          "result": "pass",
+          "ms": 5
+        },
+        {
+          "name": "[2] \"bob\"",
+          "result": "pass",
+          "ms": 1
+        }
+      ]
+    }
+  ]
+}

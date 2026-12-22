@@ -9,6 +9,7 @@ import { RequestMeter } from './RequestMeter'
 import { sessionOf, type ModeLabel } from './session'
 
 const SETTINGS = href({ name: 'settings' })
+const LINK = '/auth/link'
 
 const MODE: Record<ModeLabel, string> = { local: 'Local', team: 'Team', demo: 'Demo data' }
 
@@ -35,7 +36,7 @@ export const SidebarFooter = ({ expanded }: { expanded: boolean }) => {
           triggerClassName="side-user"
           trigger={
             <>
-              <Avatar name={session.name} github={session.signedIn} />
+              <Avatar name={session.name} github={session.onGitHub} />
               <span className="side-user-text">
                 <span className="side-user-name">{session.name}</span>
                 <span className={session.mode === 'demo' ? 'side-user-sub is-demo' : 'side-user-sub'}>
@@ -73,6 +74,11 @@ export const SidebarFooter = ({ expanded }: { expanded: boolean }) => {
                 >
                   Documentation
                 </MenuItem>
+                {session.mayLink ? (
+                  <MenuItem icon="link" onSelect={() => location.assign(LINK)}>
+                    Link GitHub account
+                  </MenuItem>
+                ) : null}
                 {leaves ? (
                   <MenuItem
                     icon="logout"

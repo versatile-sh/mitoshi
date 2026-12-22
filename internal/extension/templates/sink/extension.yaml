@@ -1,0 +1,9 @@
+schema: mitoshi.extension/1
+name: my-extension
+version: 0.1.0
+description: Tells our chat about failed runs and high findings.
+sinks:
+  - id: chat
+    url_env: MITOSHI_EXT_MY_EXTENSION_URL
+    on: [failure, "finding:high"]
+    body_file: message.json

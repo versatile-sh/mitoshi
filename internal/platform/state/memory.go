@@ -129,8 +129,18 @@ func (m *memorySessions) Delete(_ context.Context, id string) (Session, bool, er
 	}
 	s, ok := m.rows[id]
 	delete(m.rows, id)
-	s.Token, s.Data = "", nil
-	return s, ok, nil
+	return bare(s), ok, nil
+}
+
+func bare(s Session) Session {
+	s.Token, s.Hint, s.Data = "", "", nil
+	return s
+}
+
+func (m *memorySessions) drop(id string, s Session) Session {
+	delete(m.rows, id)
+	s.ID = HashID(id)
+	return bare(s)
 }
 
 func (m *memorySessions) DeleteBy(_ context.Context, sel Selector) ([]Session, error) {
@@ -142,9 +152,19 @@ func (m *memorySessions) DeleteBy(_ context.Context, sel Selector) ([]Session, e
 		byLogin := login != "" && strings.ToLower(s.Login) == login
 		bySubject := subject != "" && s.Sub != "" && (strings.ToLower(s.Sub) == subject || s.Email == subject)
 		if byLogin || bySubject {
-			s.ID, s.Token, s.Data = HashID(id), "", nil
-			out = append(out, s)
-			delete(m.rows, id)
+			out = append(out, m.drop(id, s))
+		}
+	}
+	return out, nil
+}
+
+func (m *memorySessions) EndAtProvider(_ context.Context, end ProviderEnd) ([]Session, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Session
+	for id, s := range m.rows {
+		if end.matches(s) {
+			out = append(out, m.drop(id, s))
 		}
 	}
 	return out, nil
@@ -156,7 +176,7 @@ func (m *memorySessions) List(_ context.Context, now time.Time) ([]Session, erro
 	out := make([]Session, 0, len(m.rows))
 	for _, s := range m.rows {
 		if now.Before(s.Exp) {
-			s.Token = ""
+			s.Token, s.Hint = "", ""
 			out = append(out, cloneSession(s))
 		}
 	}

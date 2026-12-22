@@ -9,7 +9,7 @@
    "branch": "main",
    "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c",
    "ref_class": "default",
-   "at": "2026-12-18T15:08:00.000Z",
+   "at": "2026-12-18T15:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -38,7 +38,192 @@
     "not_run": 1
    },
    "specs": 5,
-   "partial": true
+   "partial": true,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
+  },
+  {
+   "repo": "acme/api-gateway",
+   "run_id": 50322550099,
+   "run_attempt": 1,
+   "run_number": 316,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "b365ac13e72ca26628f10a06398a88c4570416e7",
+   "ref_class": "default",
+   "at": "2026-12-18T13:40:00Z",
+   "framework": "java",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": 7000,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 7,
+    "passed": 5,
+    "failed": 2,
+    "flaky": null,
+    "skipped": 0,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322550471,
+   "run_attempt": 1,
+   "run_number": 1113,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5",
+   "ref_class": "pr",
+   "at": "2026-12-18T13:40:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 10801,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 9,
+    "failed": 3,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322550471,
+   "run_attempt": 1,
+   "run_number": 1113,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5",
+   "ref_class": "pr",
+   "at": "2026-12-18T13:40:00Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 33870,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2
+    ],
+    "missing": [
+     3
+    ]
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 21,
+    "failed": 2,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": 1
+   },
+   "specs": 5,
+   "partial": true,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "payments",
+    "smoke",
+    "visual"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322550471,
+   "run_attempt": 1,
+   "run_number": 1113,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5",
+   "ref_class": "pr",
+   "at": "2026-12-18T13:40:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 6,
+    "failed": 1,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322550471,
+   "run_attempt": 1,
+   "run_number": 1113,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5",
+   "ref_class": "pr",
+   "at": "2026-12-18T13:40:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 828,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 7,
+    "failed": 1,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -49,7 +234,7 @@
    "branch": "main",
    "sha": "da4b9237bacccdf19c0760cab7aec4a8359010b0",
    "ref_class": "default",
-   "at": "2026-12-18T10:08:00.000Z",
+   "at": "2026-12-18T10:08:00Z",
    "framework": "playwright",
    "source": "junit",
    "limited": true,
@@ -67,7 +252,15 @@
     "skipped": 2,
     "not_run": null
    },
-   "specs": 5
+   "specs": 5,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
   },
   {
    "repo": "versatile-sh/shinsoku",
@@ -78,7 +271,7 @@
    "branch": "feat/profile",
    "sha": "84a516841ba77a5b4648de2cd0dfcb30ea46dbb4",
    "ref_class": "pr",
-   "at": "2026-12-17T20:08:00.000Z",
+   "at": "2026-12-17T20:08:00Z",
    "framework": "cypress",
    "version": "16.6.0",
    "source": "cypress-results",
@@ -96,7 +289,11 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 2
+   "specs": 2,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -107,7 +304,7 @@
    "branch": "fix/checkout",
    "sha": "77de68daecd823babbb58edb1c8e14d7106e83bb",
    "ref_class": "pr",
-   "at": "2026-12-17T18:08:00.000Z",
+   "at": "2026-12-17T18:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -134,7 +331,15 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 5
+   "specs": 5,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -145,7 +350,7 @@
    "branch": "main",
    "sha": "1b6453892473a467d07372d45eb05abc2031647a",
    "ref_class": "default",
-   "at": "2026-12-17T11:08:00.000Z",
+   "at": "2026-12-17T11:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -172,7 +377,112 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 5
+   "specs": 5,
+   "actor": "maria",
+   "os": [
+    "linux",
+    "windows"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322548471,
+   "run_attempt": 1,
+   "run_number": 1111,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "60ba272f3d959f9e7544d9763dc616f528edfa44",
+   "ref_class": "pr",
+   "at": "2026-12-17T05:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 11458,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 11,
+    "failed": 1,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322548471,
+   "run_attempt": 1,
+   "run_number": 1111,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "60ba272f3d959f9e7544d9763dc616f528edfa44",
+   "ref_class": "pr",
+   "at": "2026-12-17T05:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 6,
+    "failed": 1,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322548471,
+   "run_attempt": 1,
+   "run_number": 1111,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "60ba272f3d959f9e7544d9763dc616f528edfa44",
+   "ref_class": "pr",
+   "at": "2026-12-17T05:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 778,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 8,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -183,7 +493,7 @@
    "branch": "main",
    "sha": "ac3478d69a3c81fa62e60f5c3696165a4e5e6ac4",
    "ref_class": "default",
-   "at": "2026-12-17T04:08:00.000Z",
+   "at": "2026-12-17T04:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -210,7 +520,15 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 5
+   "specs": 5,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -221,7 +539,7 @@
    "branch": "fix/checkout",
    "sha": "c1dfd96eea8cc2b62785275bca38ac261256e278",
    "ref_class": "pr",
-   "at": "2026-12-16T21:08:00.000Z",
+   "at": "2026-12-16T21:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -248,7 +566,15 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 5
+   "specs": 5,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -259,7 +585,7 @@
    "branch": "main",
    "sha": "902ba3cda1883801594b6e1b452790cc53948fda",
    "ref_class": "default",
-   "at": "2026-12-16T14:08:00.000Z",
+   "at": "2026-12-16T14:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -286,7 +612,192 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 5
+   "specs": 5,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
+  },
+  {
+   "repo": "acme/api-gateway",
+   "run_id": 50322546099,
+   "run_attempt": 1,
+   "run_number": 314,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "f0e0c977cfdb560dc08927660a3ba76a02e2fedf",
+   "ref_class": "default",
+   "at": "2026-12-16T10:55:00Z",
+   "framework": "java",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": 7000,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 7,
+    "passed": 5,
+    "failed": 2,
+    "flaky": null,
+    "skipped": 0,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322546471,
+   "run_attempt": 1,
+   "run_number": 1109,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "8ce4e3dfc0f27aecb6766c748ca89f93dcf48735",
+   "ref_class": "default",
+   "at": "2026-12-16T10:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 3059,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 12,
+    "failed": 1,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322546471,
+   "run_attempt": 1,
+   "run_number": 1109,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "8ce4e3dfc0f27aecb6766c748ca89f93dcf48735",
+   "ref_class": "default",
+   "at": "2026-12-16T10:10:00Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 33870,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2
+    ],
+    "missing": [
+     3
+    ]
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 21,
+    "failed": 2,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": 1
+   },
+   "specs": 5,
+   "partial": true,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "payments",
+    "smoke",
+    "visual"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322546471,
+   "run_attempt": 1,
+   "run_number": 1109,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "8ce4e3dfc0f27aecb6766c748ca89f93dcf48735",
+   "ref_class": "default",
+   "at": "2026-12-16T10:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 6,
+    "failed": 1,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322546471,
+   "run_attempt": 1,
+   "run_number": 1109,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "8ce4e3dfc0f27aecb6766c748ca89f93dcf48735",
+   "ref_class": "default",
+   "at": "2026-12-16T10:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 739,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 8,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -297,7 +808,7 @@
    "branch": "main",
    "sha": "fe5dbbcea5ce7e2988b8c69bcfdfde8904aabc1f",
    "ref_class": "default",
-   "at": "2026-12-16T07:08:00.000Z",
+   "at": "2026-12-16T07:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -324,7 +835,15 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 5
+   "specs": 5,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -335,7 +854,7 @@
    "branch": "fix/checkout",
    "sha": "0ade7c2cf97f75d009975f4d720d1fa6c19f4897",
    "ref_class": "pr",
-   "at": "2026-12-16T00:08:00.000Z",
+   "at": "2026-12-16T00:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -362,7 +881,16 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 5
+   "specs": 5,
+   "actor": "sam",
+   "os": [
+    "linux",
+    "windows"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -373,7 +901,7 @@
    "branch": "main",
    "sha": "b1d5781111d84f7b3fe45a0852e59758cd7a87e5",
    "ref_class": "default",
-   "at": "2026-12-15T17:08:00.000Z",
+   "at": "2026-12-15T17:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -400,7 +928,111 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 4
+   "specs": 4,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322544471,
+   "run_attempt": 1,
+   "run_number": 1107,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "3501839642017bbc4063d35a00d975a1fb0b325b",
+   "ref_class": "default",
+   "at": "2026-12-15T15:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 2863,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 12,
+    "failed": 1,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322544471,
+   "run_attempt": 1,
+   "run_number": 1107,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "3501839642017bbc4063d35a00d975a1fb0b325b",
+   "ref_class": "default",
+   "at": "2026-12-15T15:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 6,
+    "failed": 1,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322544471,
+   "run_attempt": 1,
+   "run_number": 1107,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "3501839642017bbc4063d35a00d975a1fb0b325b",
+   "ref_class": "default",
+   "at": "2026-12-15T15:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 692,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 7,
+    "failed": 1,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -411,7 +1043,7 @@
    "branch": "main",
    "sha": "17ba0791499db908433b80f37c5fbc89b870084b",
    "ref_class": "default",
-   "at": "2026-12-15T10:08:00.000Z",
+   "at": "2026-12-15T10:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -438,7 +1070,15 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 4
+   "specs": 4,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -449,7 +1089,7 @@
    "branch": "fix/checkout",
    "sha": "7b52009b64fd0a2a49e6d8a939753077792b0554",
    "ref_class": "pr",
-   "at": "2026-12-15T03:08:00.000Z",
+   "at": "2026-12-15T03:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -476,7 +1116,143 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 4
+   "specs": 4,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
+  },
+  {
+   "repo": "acme/api-gateway",
+   "run_id": 50322542099,
+   "run_attempt": 1,
+   "run_number": 312,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "256bd4d6d8825a506e2192a11173cd1311dfaaa3",
+   "ref_class": "default",
+   "at": "2026-12-14T20:55:00Z",
+   "framework": "java",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": 7000,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 7,
+    "passed": 5,
+    "failed": 2,
+    "flaky": null,
+    "skipped": 0,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322542471,
+   "run_attempt": 1,
+   "run_number": 1105,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "e67c072410b34a10e5344781f3b5b906921ad487",
+   "ref_class": "default",
+   "at": "2026-12-14T20:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 3274,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 12,
+    "failed": 1,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322542471,
+   "run_attempt": 1,
+   "run_number": 1105,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "e67c072410b34a10e5344781f3b5b906921ad487",
+   "ref_class": "default",
+   "at": "2026-12-14T20:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 6,
+    "failed": 1,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322542471,
+   "run_attempt": 1,
+   "run_number": 1105,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "e67c072410b34a10e5344781f3b5b906921ad487",
+   "ref_class": "default",
+   "at": "2026-12-14T20:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 777,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 8,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -487,7 +1263,7 @@
    "branch": "main",
    "sha": "bd307a3ec329e10a2cff8fb87480823da114f8f4",
    "ref_class": "default",
-   "at": "2026-12-14T20:08:00.000Z",
+   "at": "2026-12-14T20:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -514,7 +1290,15 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 4
+   "specs": 4,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -525,7 +1309,7 @@
    "branch": "main",
    "sha": "fa35e192121eabf3dabf9f5ea6abdbcbc107ac3b",
    "ref_class": "default",
-   "at": "2026-12-14T13:08:00.000Z",
+   "at": "2026-12-14T13:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -552,7 +1336,16 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 4
+   "specs": 4,
+   "actor": "dev",
+   "os": [
+    "linux",
+    "windows"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -563,7 +1356,7 @@
    "branch": "fix/checkout",
    "sha": "f1abd670358e036c31296e66b3b66c382ac00812",
    "ref_class": "pr",
-   "at": "2026-12-14T06:08:00.000Z",
+   "at": "2026-12-14T06:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -590,7 +1383,111 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 4
+   "specs": 4,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322540471,
+   "run_attempt": 1,
+   "run_number": 1103,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "356dbf7158a641b494243ac3ef59743dc11d83aa",
+   "ref_class": "pr",
+   "at": "2026-12-14T01:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 10682,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 11,
+    "failed": 1,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322540471,
+   "run_attempt": 1,
+   "run_number": 1103,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "356dbf7158a641b494243ac3ef59743dc11d83aa",
+   "ref_class": "pr",
+   "at": "2026-12-14T01:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 6,
+    "failed": 1,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322540471,
+   "run_attempt": 1,
+   "run_number": 1103,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "356dbf7158a641b494243ac3ef59743dc11d83aa",
+   "ref_class": "pr",
+   "at": "2026-12-14T01:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 730,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 8,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -601,7 +1498,7 @@
    "branch": "main",
    "sha": "1574bddb75c78a6fd2251d61e2993b5146201319",
    "ref_class": "default",
-   "at": "2026-12-13T23:08:00.000Z",
+   "at": "2026-12-13T23:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -628,7 +1525,15 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 4
+   "specs": 4,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -639,7 +1544,7 @@
    "branch": "main",
    "sha": "0716d9708d321ffb6a00818614779e779925365c",
    "ref_class": "default",
-   "at": "2026-12-13T16:08:00.000Z",
+   "at": "2026-12-13T16:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -666,7 +1571,15 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 4
+   "specs": 4,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -677,7 +1590,7 @@
    "branch": "fix/checkout",
    "sha": "9e6a55b6b4563e652a23be9d623ca5055c356940",
    "ref_class": "pr",
-   "at": "2026-12-13T09:08:00.000Z",
+   "at": "2026-12-13T09:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -704,7 +1617,143 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 4
+   "specs": 4,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
+  },
+  {
+   "repo": "acme/api-gateway",
+   "run_id": 50322538099,
+   "run_attempt": 1,
+   "run_number": 310,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "6888b9cb908b3394bd62cc88d0e55f19f61097ec",
+   "ref_class": "default",
+   "at": "2026-12-13T06:55:00Z",
+   "framework": "java",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": 7000,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 7,
+    "passed": 5,
+    "failed": 2,
+    "flaky": null,
+    "skipped": 0,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322538471,
+   "run_attempt": 1,
+   "run_number": 1101,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "f4510444bf573ffbce09a4ed124e68d3ab353883",
+   "ref_class": "default",
+   "at": "2026-12-13T06:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 3052,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 13,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322538471,
+   "run_attempt": 1,
+   "run_number": 1101,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "f4510444bf573ffbce09a4ed124e68d3ab353883",
+   "ref_class": "default",
+   "at": "2026-12-13T06:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 6,
+    "failed": 1,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322538471,
+   "run_attempt": 1,
+   "run_number": 1101,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "f4510444bf573ffbce09a4ed124e68d3ab353883",
+   "ref_class": "default",
+   "at": "2026-12-13T06:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 690,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 8,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -715,7 +1764,7 @@
    "branch": "main",
    "sha": "b3f0c7f6bb763af1be91d9e74eabfeb199dc1f1f",
    "ref_class": "default",
-   "at": "2026-12-13T02:08:00.000Z",
+   "at": "2026-12-13T02:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -742,7 +1791,16 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 4
+   "specs": 4,
+   "actor": "maria",
+   "os": [
+    "linux",
+    "windows"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
   },
   {
    "repo": "versatile-sh/vtc",
@@ -753,7 +1811,7 @@
    "branch": "main",
    "sha": "91032ad7bbcb6cf72875e8e8207dcfba80173f7c",
    "ref_class": "default",
-   "at": "2026-12-12T19:08:00.000Z",
+   "at": "2026-12-12T19:08:00Z",
    "framework": "playwright",
    "version": "1.66.1",
    "source": "playwright-blob",
@@ -780,91 +1838,1481 @@
     "skipped": 1,
     "not_run": 0
    },
-   "specs": 4
+   "specs": 4,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ],
+   "tags": [
+    "@checkout",
+    "@smoke"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322536471,
+   "run_attempt": 1,
+   "run_number": 1099,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "d14d692c57c857105794d5a512a8d13abdb8772c",
+   "ref_class": "default",
+   "at": "2026-12-12T11:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 3223,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 13,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322536471,
+   "run_attempt": 1,
+   "run_number": 1099,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "d14d692c57c857105794d5a512a8d13abdb8772c",
+   "ref_class": "default",
+   "at": "2026-12-12T11:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 6,
+    "failed": 1,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322536471,
+   "run_attempt": 1,
+   "run_number": 1099,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "d14d692c57c857105794d5a512a8d13abdb8772c",
+   "ref_class": "default",
+   "at": "2026-12-12T11:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 658,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 8,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "acme/api-gateway",
+   "run_id": 50322534099,
+   "run_attempt": 1,
+   "run_number": 308,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "af9fb5c80e5e5321ffc7e4f1a476a99afdc5d284",
+   "ref_class": "default",
+   "at": "2026-12-11T16:55:00Z",
+   "framework": "java",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": 7000,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 7,
+    "passed": 5,
+    "failed": 2,
+    "flaky": null,
+    "skipped": 0,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322534471,
+   "run_attempt": 1,
+   "run_number": 1097,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "5e3c1bc9259f841aa178ac226effdf8436f79203",
+   "ref_class": "default",
+   "at": "2026-12-11T16:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 2813,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 13,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322534471,
+   "run_attempt": 1,
+   "run_number": 1097,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "5e3c1bc9259f841aa178ac226effdf8436f79203",
+   "ref_class": "default",
+   "at": "2026-12-11T16:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 6,
+    "failed": 1,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322534471,
+   "run_attempt": 1,
+   "run_number": 1097,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "5e3c1bc9259f841aa178ac226effdf8436f79203",
+   "ref_class": "default",
+   "at": "2026-12-11T16:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 676,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 8,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322532471,
+   "run_attempt": 1,
+   "run_number": 1095,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "0985b673b0a0c5fab4e9f8a21a3a18391fb9e45e",
+   "ref_class": "pr",
+   "at": "2026-12-10T21:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 2987,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 13,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322532471,
+   "run_attempt": 1,
+   "run_number": 1095,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "0985b673b0a0c5fab4e9f8a21a3a18391fb9e45e",
+   "ref_class": "pr",
+   "at": "2026-12-10T21:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 7,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322532471,
+   "run_attempt": 1,
+   "run_number": 1095,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "0985b673b0a0c5fab4e9f8a21a3a18391fb9e45e",
+   "ref_class": "pr",
+   "at": "2026-12-10T21:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 691,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 8,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "acme/api-gateway",
+   "run_id": 50322530099,
+   "run_attempt": 1,
+   "run_number": 306,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "30aea375ecf1277b6957a4295fd2bcded10436a0",
+   "ref_class": "default",
+   "at": "2026-12-10T02:55:00Z",
+   "framework": "java",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": 7000,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 7,
+    "passed": 4,
+    "failed": 3,
+    "flaky": null,
+    "skipped": 0,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322530471,
+   "run_attempt": 1,
+   "run_number": 1093,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "2eacf926754a55df051445abef94eff6de7f552d",
+   "ref_class": "default",
+   "at": "2026-12-10T02:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 10969,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 12,
+    "failed": 0,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322530471,
+   "run_attempt": 1,
+   "run_number": 1093,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "2eacf926754a55df051445abef94eff6de7f552d",
+   "ref_class": "default",
+   "at": "2026-12-10T02:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 7,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322530471,
+   "run_attempt": 1,
+   "run_number": 1093,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "2eacf926754a55df051445abef94eff6de7f552d",
+   "ref_class": "default",
+   "at": "2026-12-10T02:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 711,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 7,
+    "failed": 1,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322528471,
+   "run_attempt": 1,
+   "run_number": 1091,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "2eacf926754a55df051445abef94eff6de7f552d",
+   "ref_class": "default",
+   "at": "2026-12-09T07:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 3210,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 13,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322528471,
+   "run_attempt": 1,
+   "run_number": 1091,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "2eacf926754a55df051445abef94eff6de7f552d",
+   "ref_class": "default",
+   "at": "2026-12-09T07:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 6,
+    "failed": 1,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322528471,
+   "run_attempt": 1,
+   "run_number": 1091,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "2eacf926754a55df051445abef94eff6de7f552d",
+   "ref_class": "default",
+   "at": "2026-12-09T07:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 614,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 8,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "acme/api-gateway",
+   "run_id": 50322526099,
+   "run_attempt": 1,
+   "run_number": 304,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "3d8eba98f6fd1bb2b3f4970de85d60d8ac53f566",
+   "ref_class": "default",
+   "at": "2026-12-08T12:55:00Z",
+   "framework": "java",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": 7000,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 7,
+    "passed": 7,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 0,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322526471,
+   "run_attempt": 1,
+   "run_number": 1089,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "19c5317fc33ab93e3aebeff330780a692da58156",
+   "ref_class": "default",
+   "at": "2026-12-08T12:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 2800,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 12,
+    "failed": 1,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322526471,
+   "run_attempt": 1,
+   "run_number": 1089,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "19c5317fc33ab93e3aebeff330780a692da58156",
+   "ref_class": "default",
+   "at": "2026-12-08T12:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 7,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322526471,
+   "run_attempt": 1,
+   "run_number": 1089,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "19c5317fc33ab93e3aebeff330780a692da58156",
+   "ref_class": "default",
+   "at": "2026-12-08T12:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 621,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 8,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322524471,
+   "run_attempt": 1,
+   "run_number": 1087,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "d166b77caf0d4ce1a8ecbcd2d88690cfe3544226",
+   "ref_class": "pr",
+   "at": "2026-12-07T17:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 2980,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 13,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322524471,
+   "run_attempt": 1,
+   "run_number": 1087,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "d166b77caf0d4ce1a8ecbcd2d88690cfe3544226",
+   "ref_class": "pr",
+   "at": "2026-12-07T17:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 7,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322524471,
+   "run_attempt": 1,
+   "run_number": 1087,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "d166b77caf0d4ce1a8ecbcd2d88690cfe3544226",
+   "ref_class": "pr",
+   "at": "2026-12-07T17:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 641,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 8,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "sam",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "acme/api-gateway",
+   "run_id": 50322522099,
+   "run_attempt": 1,
+   "run_number": 302,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "5e2c24e6137b779e8775fe50de16382673460c35",
+   "ref_class": "default",
+   "at": "2026-12-06T22:55:00Z",
+   "framework": "java",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": 7000,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 7,
+    "passed": 6,
+    "failed": 1,
+    "flaky": null,
+    "skipped": 0,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322522471,
+   "run_attempt": 1,
+   "run_number": 1085,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "9afdc7f38ba693dc47fbf41fb8db61991a2b2f79",
+   "ref_class": "default",
+   "at": "2026-12-06T22:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 3068,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 13,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322522471,
+   "run_attempt": 1,
+   "run_number": 1085,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "9afdc7f38ba693dc47fbf41fb8db61991a2b2f79",
+   "ref_class": "default",
+   "at": "2026-12-06T22:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 7,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322522471,
+   "run_attempt": 1,
+   "run_number": 1085,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "9afdc7f38ba693dc47fbf41fb8db61991a2b2f79",
+   "ref_class": "default",
+   "at": "2026-12-06T22:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 553,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 8,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "lee",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322520471,
+   "run_attempt": 1,
+   "run_number": 1083,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "6e8f2965c05780f93f86be60088363d8dc6391b3",
+   "ref_class": "default",
+   "at": "2026-12-06T03:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 11506,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 11,
+    "failed": 0,
+    "flaky": 2,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322520471,
+   "run_attempt": 1,
+   "run_number": 1083,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "6e8f2965c05780f93f86be60088363d8dc6391b3",
+   "ref_class": "default",
+   "at": "2026-12-06T03:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 7,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322520471,
+   "run_attempt": 1,
+   "run_number": 1083,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "6e8f2965c05780f93f86be60088363d8dc6391b3",
+   "ref_class": "default",
+   "at": "2026-12-06T03:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 570,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 8,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "maria",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "acme/api-gateway",
+   "run_id": 50322518099,
+   "run_attempt": 1,
+   "run_number": 300,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "f058e2da6e2ae0d7bb0222ffba4042738af9258a",
+   "ref_class": "default",
+   "at": "2026-12-05T08:55:00Z",
+   "framework": "java",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": 7000,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 7,
+    "passed": 7,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 0,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322518471,
+   "run_attempt": 1,
+   "run_number": 1081,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "df16edb19d022c7cc4c4c2f514ea906da04cb3fa",
+   "ref_class": "default",
+   "at": "2026-12-05T08:10:00Z",
+   "framework": "go",
+   "source": "go-test-json",
+   "limited": false,
+   "duration_ms": 2792,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 14,
+    "passed": 13,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 5,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322518471,
+   "run_attempt": 1,
+   "run_number": 1081,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "df16edb19d022c7cc4c4c2f514ea906da04cb3fa",
+   "ref_class": "default",
+   "at": "2026-12-05T08:10:00Z",
+   "framework": "pytest",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 8,
+    "passed": 7,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 3,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322518471,
+   "run_attempt": 1,
+   "run_number": 1081,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "df16edb19d022c7cc4c4c2f514ea906da04cb3fa",
+   "ref_class": "default",
+   "at": "2026-12-05T08:10:00Z",
+   "framework": "vitest",
+   "source": "jest-json",
+   "limited": true,
+   "duration_ms": 582,
+   "projects": [
+    ""
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 9,
+    "passed": 8,
+    "failed": 0,
+    "flaky": null,
+    "skipped": 1,
+    "not_run": null
+   },
+   "specs": 4,
+   "actor": "dev",
+   "os": [
+    "linux"
+   ]
   }
  ],
- "run_count": 21,
- "pass_rate": 0.4286,
- "flaky_rate": 0.4,
- "p50_ms": 42146,
+ "run_count": 83,
+ "pass_rate": 0.506,
+ "flaky_rate": 0.3846,
+ "p50_ms": 7000,
+ "p95_ms": 46179,
  "totals": {
-  "tests": 463,
-  "passed": 411,
-  "failed": 21,
-  "flaky": null,
-  "skipped": 22,
-  "not_run": null
+  "tests": 1105,
+  "passed": 950,
+  "failed": 61,
+  "flaky": 16,
+  "skipped": 75,
+  "not_run": 3
  },
  "trend": [
   {
-   "day": "2026-12-12",
-   "runs": 1,
-   "pass_rate": 0,
+   "day": "2026-12-05",
+   "at": "2026-12-05T00:00:00Z",
+   "runs": 4,
+   "failed_runs": 0,
+   "pass_rate": 1,
    "flaky_rate": 0,
-   "p50_ms": 46977,
+   "p50_ms": 2792,
+   "p95_ms": 7000,
+   "tests": 7,
+   "specs": 3,
+   "totals": {
+    "tests": 38,
+    "passed": 35,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 3,
+    "not_run": null
+   }
+  },
+  {
+   "day": "2026-12-06",
+   "at": "2026-12-06T00:00:00Z",
+   "runs": 7,
+   "failed_runs": 1,
+   "pass_rate": 0.8571,
+   "flaky_rate": 0.5,
+   "p50_ms": 3068,
+   "p95_ms": 11506,
+   "tests": 31,
+   "specs": 12,
+   "totals": {
+    "tests": 69,
+    "passed": 60,
+    "failed": 1,
+    "flaky": 2,
+    "skipped": 6,
+    "not_run": null
+   }
+  },
+  {
+   "day": "2026-12-07",
+   "at": "2026-12-07T00:00:00Z",
+   "runs": 3,
+   "failed_runs": 0,
+   "pass_rate": 1,
+   "flaky_rate": 0,
+   "p50_ms": 641,
+   "p95_ms": 2980,
+   "tests": 31,
+   "specs": 12,
+   "totals": {
+    "tests": 31,
+    "passed": 28,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 3,
+    "not_run": null
+   }
+  },
+  {
+   "day": "2026-12-08",
+   "at": "2026-12-08T00:00:00Z",
+   "runs": 4,
+   "failed_runs": 1,
+   "pass_rate": 0.75,
+   "flaky_rate": 0,
+   "p50_ms": 2800,
+   "p95_ms": 7000,
+   "tests": 7,
+   "specs": 3,
+   "totals": {
+    "tests": 38,
+    "passed": 34,
+    "failed": 1,
+    "flaky": 0,
+    "skipped": 3,
+    "not_run": null
+   }
+  },
+  {
+   "day": "2026-12-09",
+   "at": "2026-12-09T00:00:00Z",
+   "runs": 3,
+   "failed_runs": 1,
+   "pass_rate": 0.6667,
+   "flaky_rate": 0,
+   "p50_ms": 614,
+   "p95_ms": 3210,
+   "tests": 31,
+   "specs": 12,
+   "totals": {
+    "tests": 31,
+    "passed": 27,
+    "failed": 1,
+    "flaky": 0,
+    "skipped": 3,
+    "not_run": null
+   }
+  },
+  {
+   "day": "2026-12-10",
+   "at": "2026-12-10T00:00:00Z",
+   "runs": 7,
+   "failed_runs": 2,
+   "pass_rate": 0.7143,
+   "flaky_rate": 0.5,
+   "p50_ms": 2987,
+   "p95_ms": 10969,
+   "tests": 31,
+   "specs": 12,
+   "totals": {
+    "tests": 69,
+    "passed": 58,
+    "failed": 4,
+    "flaky": 1,
+    "skipped": 6,
+    "not_run": null
+   }
+  },
+  {
+   "day": "2026-12-11",
+   "at": "2026-12-11T00:00:00Z",
+   "runs": 4,
+   "failed_runs": 2,
+   "pass_rate": 0.5,
+   "flaky_rate": 0,
+   "p50_ms": 2813,
+   "p95_ms": 7000,
+   "tests": 7,
+   "specs": 3,
+   "totals": {
+    "tests": 38,
+    "passed": 32,
+    "failed": 3,
+    "flaky": 0,
+    "skipped": 3,
+    "not_run": null
+   }
+  },
+  {
+   "day": "2026-12-12",
+   "at": "2026-12-12T00:00:00Z",
+   "runs": 4,
+   "failed_runs": 2,
+   "pass_rate": 0.5,
+   "flaky_rate": 0,
+   "p50_ms": 3223,
+   "p95_ms": 46977,
    "tests": 20,
-   "specs": 4
+   "specs": 4,
+   "totals": {
+    "tests": 51,
+    "passed": 45,
+    "failed": 2,
+    "flaky": 0,
+    "skipped": 4,
+    "not_run": 0
+   }
   },
   {
    "day": "2026-12-13",
-   "runs": 4,
-   "pass_rate": 0.75,
-   "flaky_rate": 0.5,
-   "p50_ms": 41070,
+   "at": "2026-12-13T00:00:00Z",
+   "runs": 8,
+   "failed_runs": 3,
+   "pass_rate": 0.625,
+   "flaky_rate": 0.4,
+   "p50_ms": 40999,
+   "p95_ms": 42627,
    "tests": 20,
-   "specs": 4
+   "specs": 4,
+   "totals": {
+    "tests": 118,
+    "passed": 104,
+    "failed": 5,
+    "flaky": 2,
+    "skipped": 7,
+    "not_run": 0
+   }
   },
   {
    "day": "2026-12-14",
-   "runs": 3,
-   "pass_rate": 0,
-   "flaky_rate": 0.3333,
-   "p50_ms": 44424,
+   "at": "2026-12-14T00:00:00Z",
+   "runs": 10,
+   "failed_runs": 8,
+   "pass_rate": 0.2,
+   "flaky_rate": 0.4,
+   "p50_ms": 7000,
+   "p95_ms": 45133,
    "tests": 22,
-   "specs": 4
+   "specs": 4,
+   "totals": {
+    "tests": 135,
+    "passed": 113,
+    "failed": 11,
+    "flaky": 2,
+    "skipped": 9,
+    "not_run": 0
+   }
   },
   {
    "day": "2026-12-15",
-   "runs": 3,
-   "pass_rate": 0.6667,
-   "flaky_rate": 0.6667,
-   "p50_ms": 40078,
+   "at": "2026-12-15T00:00:00Z",
+   "runs": 6,
+   "failed_runs": 4,
+   "pass_rate": 0.3333,
+   "flaky_rate": 0.5,
+   "p50_ms": 37976,
+   "p95_ms": 45974,
    "tests": 22,
-   "specs": 4
+   "specs": 4,
+   "totals": {
+    "tests": 97,
+    "passed": 84,
+    "failed": 5,
+    "flaky": 2,
+    "skipped": 6,
+    "not_run": 0
+   }
   },
   {
    "day": "2026-12-16",
-   "runs": 4,
-   "pass_rate": 0.75,
-   "flaky_rate": 0.25,
-   "p50_ms": 43867,
+   "at": "2026-12-16T00:00:00Z",
+   "runs": 9,
+   "failed_runs": 5,
+   "pass_rate": 0.4444,
+   "flaky_rate": 0.3333,
+   "p50_ms": 33870,
+   "p95_ms": 46528,
    "tests": 24,
-   "specs": 5
+   "specs": 5,
+   "totals": {
+    "tests": 160,
+    "passed": 141,
+    "failed": 8,
+    "flaky": 2,
+    "skipped": 8,
+    "not_run": 1
+   }
   },
   {
    "day": "2026-12-17",
-   "runs": 4,
-   "pass_rate": 0.25,
-   "flaky_rate": 0.25,
-   "p50_ms": 37812,
+   "at": "2026-12-17T00:00:00Z",
+   "runs": 7,
+   "failed_runs": 5,
+   "pass_rate": 0.2857,
+   "flaky_rate": 0.4,
+   "p50_ms": 21750,
+   "p95_ms": 46455,
    "tests": 26,
-   "specs": 5
+   "specs": 5,
+   "totals": {
+    "tests": 114,
+    "passed": 98,
+    "failed": 7,
+    "flaky": 2,
+    "skipped": 7,
+    "not_run": 0
+   }
   },
   {
    "day": "2026-12-18",
-   "runs": 2,
+   "at": "2026-12-18T00:00:00Z",
+   "runs": 7,
+   "failed_runs": 7,
    "pass_rate": 0,
    "flaky_rate": 1,
-   "p50_ms": 33870,
-   "tests": 26,
-   "specs": 5
+   "p50_ms": 10801,
+   "p95_ms": 33870,
+   "tests": 7,
+   "specs": 3,
+   "totals": {
+    "tests": 116,
+    "passed": 91,
+    "failed": 13,
+    "flaky": 3,
+    "skipped": 7,
+    "not_run": 2
+   }
   }
  ],
+ "facets": {
+  "frameworks": [
+   "cypress",
+   "go",
+   "java",
+   "playwright",
+   "pytest",
+   "vitest"
+  ],
+  "workflows": [
+   "browser tests",
+   "build",
+   "ci",
+   "e2e"
+  ],
+  "branches": [
+   "feat/profile",
+   "feat/vtc-shards",
+   "fix/checkout",
+   "main"
+  ],
+  "projects": [
+   "chrome",
+   "chromium",
+   "firefox"
+  ],
+  "tags": [
+   "@checkout",
+   "@smoke",
+   "payments",
+   "smoke",
+   "visual"
+  ],
+  "os": [
+   "linux",
+   "windows"
+  ],
+  "actors": [
+   "dev",
+   "lee",
+   "maria",
+   "sam"
+  ]
+ },
  "coverage": {
-  "repos": 2,
-  "runs": 21,
-  "runs_limited": 1,
-  "runs_missing_shards": 1,
+  "repos": 3,
+  "runs": 83,
+  "runs_limited": 44,
+  "runs_missing_shards": 3,
   "truncated": false,
   "runs_per_repo": 5000,
   "stored_history": true

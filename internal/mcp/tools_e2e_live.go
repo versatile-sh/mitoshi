@@ -17,7 +17,7 @@ const (
 	e2eSilentS        = 120
 )
 
-// E2ELiveReader reads what the jobs of a run attempt sent about their browser suites while the run went.
+// E2ELiveReader reads what the jobs of a run attempt sent about their suites while the run went.
 // Without it, or for a caller who may not read samples, a run has only its reports.
 type E2ELiveReader interface {
 	E2ELive(ctx context.Context, ref model.RunRef) []model.JobTests

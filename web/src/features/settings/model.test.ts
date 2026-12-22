@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { detectorPatch, fieldErrors, parseNumber, readSettings, type SettingsDoc } from './model'
+import {
+  detectorPatch,
+  fieldErrors,
+  parseNumber,
+  readSettings,
+  shownThresholds,
+  thresholdText,
+  type SettingsDoc,
+} from './model'
 
 const threshold = {
   key: 'ratio',
@@ -65,6 +73,7 @@ describe('readSettings', () => {
   it('reads the retention block', () => {
     const doc = readSettings({
       ...body,
+      ...body,
       data: {
         ...body.data,
         retention: {
@@ -93,6 +102,60 @@ describe('readSettings', () => {
       expect(readSettings(input)).toBeNull()
     },
   )
+})
+
+describe('the state of the configuration file', () => {
+  it('reads what waits for a start, what a flag replaces and what is wrong', () => {
+    const c = readSettings({
+      ...body,
+      config: {
+        file: '/etc/mitoshi.yaml',
+        loaded_at: '2026-01-15T10:00:00Z',
+        restart: [{ key: 'polling.sync', why: 'it starts the reader' }],
+        flags: [{ key: 'repos', flag: '--repo' }],
+        errors: [{ line: 7, message: 'unknown key' }],
+      },
+    })?.config
+    expect(c?.restart).toEqual([{ key: 'polling.sync', why: 'it starts the reader' }])
+    expect(c?.flags).toEqual([{ key: 'repos', flag: '--repo' }])
+    expect(c?.errors).toEqual([{ line: 7, message: 'unknown key' }])
+    expect(readSettings(body)?.config).toEqual({
+      file: '',
+      digest: '',
+      loadedAt: '',
+      changed: [],
+      restart: [],
+      flags: [],
+      errors: [],
+      failedAt: '',
+    })
+  })
+
+  it('names a threshold in words and hides one that does nothing', () => {
+    const row = readSettings({
+      ...body,
+      detectors: [
+        {
+          id: 'A',
+          thresholds: [
+            {
+              key: 'ratio',
+              label: 'Slowest against median',
+              unit: 'x',
+              low: 1.1,
+              high: 3,
+              value: 2,
+              default: 2,
+            },
+            { key: 'min_saving_s', idle: true, value: 0, default: 0 },
+          ],
+        },
+      ],
+    })?.detectors[0]
+    expect(row && shownThresholds(row).map((t) => [t.label, thresholdText(t)])).toEqual([
+      ['Slowest against median', { unit: 'times', range: '1.1 to 3' }],
+    ])
+  })
 })
 
 describe('fieldErrors', () => {

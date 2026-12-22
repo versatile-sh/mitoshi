@@ -18,8 +18,11 @@ const (
 	permissionsPolicy = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()"
 	HSTSValue         = "max-age=63072000; includeSubDomains"
 	MaxRequestBody    = 1 << 20
+	MaxAnyBody        = 25 << 20
 	AuthRate          = 2.0
 	AuthBurst         = 60.0
+	LogoutRate        = 50.0
+	LogoutBurst       = 1000.0
 	DenyAuditRate     = 1.0
 	DenyAuditBurst    = 30.0
 )
@@ -67,11 +70,19 @@ func tokenAuthPath(p string) bool {
 func (g *Guard) LimitAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if unsafeMethod(r.Method) && !tokenAuthPath(p) && r.Body != nil {
-			r.Body = http.MaxBytesReader(w, r.Body, MaxRequestBody)
+		if r.Body != nil {
+			most := int64(MaxRequestBody)
+			if tokenAuthPath(p) {
+				most = MaxAnyBody
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, most)
 		}
 		if strings.HasPrefix(p, "/auth/") || (strings.HasPrefix(p, "/api/admin/") && unsafeMethod(r.Method)) {
-			if !g.cfg.AuthLimit.Allow(httpx.ClientIP(r, g.cfg.TrustedProxies)) {
+			limit := g.cfg.AuthLimit
+			if strings.HasPrefix(p, "/auth/backchannel-logout/") && g.cfg.LogoutLimit != nil {
+				limit = g.cfg.LogoutLimit
+			}
+			if !limit.Allow(httpx.ClientIP(r, g.cfg.TrustedProxies)) {
 				w.Header().Set("Retry-After", "1")
 				g.Denied(r, "anonymous", "ratelimit.auth", p, "")
 				httpx.WriteProblem(w, r, http.StatusTooManyRequests, "rate limited")

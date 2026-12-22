@@ -134,6 +134,17 @@ func (f *Fleet) SetIntervals(fast, slow time.Duration) {
 	f.applyLocked()
 }
 
+// SetTuning replaces the slow limits of every followed repository; one that is added later has the ones it is made with.
+func (f *Fleet) SetTuning(t live.Tuning) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, h := range f.extra {
+		if p, ok := h.(interface{ SetTuning(live.Tuning) }); ok {
+			p.SetTuning(t)
+		}
+	}
+}
+
 // SetBudget sets the REST requests per hour the remote repositories may spend.
 func (f *Fleet) SetBudget(perHour int) {
 	f.mu.Lock()

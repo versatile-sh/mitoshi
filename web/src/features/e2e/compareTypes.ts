@@ -1,8 +1,10 @@
+import type { Quarantine } from '../flaky/types'
 import type { CoverageNote, FailureAge, FlakySign, Framework, Outcome, Totals } from './types'
 
 /** One test of a comparison: `outcome` is null when only the base has the test, `base_outcome` when the base has no result of it. `from_attempt` is the earlier attempt of the run that gave the result, 0 for this one. */
 export type ComparedTest = {
   id: string
+  framework: Framework
   spec: string
   project: string
   title_path: string[]
@@ -17,12 +19,16 @@ export type ComparedTest = {
   spec_changed: boolean
   from_attempt: number
   error: string
+  quarantine: Quarantine | null
 }
 
 /** One list of a comparison: `count` is all of it, `tests` its first rows, and `partial` says that there may be more. */
 export type TestDelta = { count: number; partial: boolean; tests: ComparedTest[] }
 
-export type FailedDelta = Record<'new' | 'known' | 'unknown' | 'fixed', TestDelta | null>
+/** The failures of a tool by what the base says of them; `quarantined` has the ones that count for nothing, whatever it says, and is absent without one. */
+export type FailedDelta = Record<'new' | 'known' | 'unknown' | 'fixed', TestDelta | null> & {
+  quarantined?: TestDelta | null
+}
 export type FlakyDelta = Record<'new' | 'known' | 'unknown' | 'gone', TestDelta | null>
 
 /** The run that a comparison was made with; `gaps` names what may hide tests of it. */
@@ -53,7 +59,7 @@ export type ToolComparison = {
   changed: TestDelta | null
 }
 
-/** What a run did to the browser tests, one entry per tool; without a tool the run has no report of them. */
+/** What a run did to its tests, one entry per tool; without a tool the run has no report of them. */
 export type RunComparison = {
   repo: string
   run_id: number
@@ -68,7 +74,7 @@ export type RunComparison = {
   can_read_detail: boolean
 }
 
-/** The browser tests of the runs on the head commit of a pull request; `reading` and `looking` count the runs that are still being read. */
+/** The tests of the runs on the head commit of a pull request; `reading` and `looking` count the runs that are still being read. */
 export type PullTests = {
   repo: string
   number: number

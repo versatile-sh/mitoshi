@@ -21,6 +21,10 @@ const labels: Readonly<Record<string, string>> = {
   get_e2e_history: 'Read the history of a test',
   list_e2e_errors: 'List the errors of browser tests',
   get_e2e_machines: 'Compare numbers of machines',
+  get_e2e_replay: 'Read the replay of a test',
+  get_interface_coverage: 'Read which controls the tests used',
+  get_accessibility_problems: 'Read the accessibility problems of a run',
+  list_interface_coverage: 'Compare interfaces over time',
 }
 
 export const toolLabel = (tool: string): string =>

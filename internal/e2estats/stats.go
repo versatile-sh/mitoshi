@@ -49,27 +49,27 @@ func addTotals(sum *model.E2ETotals, t model.E2ETotals) {
 	sum.Passed += t.Passed
 	sum.Failed += t.Failed
 	sum.Skipped += t.Skipped
-	for _, n := range []struct {
-		sum **int
-		v   *int
-	}{{&sum.Flaky, t.Flaky}, {&sum.NotRun, t.NotRun}} {
-		if *n.sum == nil {
-			continue
-		}
-		if n.v == nil {
-			*n.sum = nil
-			continue
-		}
-		**n.sum += *n.v
+	sum.Flaky, sum.NotRun = addKnown(sum.Flaky, t.Flaky), addKnown(sum.NotRun, t.NotRun)
+}
+
+func addKnown(sum, v *int) *int {
+	switch {
+	case v == nil:
+		return sum
+	case sum == nil:
+		return ptr(*v)
 	}
+	return ptr(*sum + *v)
 }
 
 type rates struct {
 	runs, clean, telling, flaky int
 	durations                   []int64
+	totals                      model.E2ETotals
 }
 
 func (r *rates) add(run model.E2ERunSummary) {
+	addTotals(&r.totals, run.Totals)
 	r.runs++
 	if run.Totals.Failed == 0 {
 		r.clean++
@@ -85,45 +85,50 @@ func (r *rates) add(run model.E2ERunSummary) {
 	}
 }
 
-func (r *rates) values() (pass, flakyShare *float64, p50 *int64) {
+func (r *rates) values() (pass, flakyShare *float64, p50, p95 *int64) {
 	if r.runs > 0 {
 		pass = ptr(rate(r.clean, r.runs))
 	}
 	if r.telling > 0 {
 		flakyShare = ptr(rate(r.flaky, r.telling))
 	}
-	p50, _ = percentiles(r.durations)
-	return pass, flakyShare, p50
+	p50, p95 = percentiles(r.durations)
+	return pass, flakyShare, p50, p95
 }
 
-// Fleet totals the given runs, newest first, with one trend point per UTC day that had runs.
-func Fleet(runs []model.E2ERunSummary) model.E2EFleet {
+// The steps of a trend, counted in UTC.
+const (
+	Hourly = time.Hour
+	Daily  = 24 * time.Hour
+)
+
+// Fleet totals the given runs, newest first, with one trend point per step that had runs.
+func Fleet(runs []model.E2ERunSummary, step time.Duration) model.E2EFleet {
 	runs = slices.Clone(runs)
 	slices.SortStableFunc(runs, func(a, b model.E2ERunSummary) int { return b.At.Compare(a.At) })
-	out := model.E2EFleet{Runs: runs, RunCount: len(runs), Totals: model.E2ETotals{Flaky: new(int), NotRun: new(int)}, Trend: []model.E2ETrendPoint{}}
+	out := model.E2EFleet{Runs: runs, RunCount: len(runs), Trend: []model.E2ETrendPoint{}}
 	if out.Runs == nil {
 		out.Runs = []model.E2ERunSummary{}
 	}
-	var all rates
-	days := map[string]*rates{}
+	all, steps := &rates{}, map[time.Time]*rates{}
 	for _, r := range runs {
 		all.add(r)
-		addTotals(&out.Totals, r.Totals)
-		day := r.At.UTC().Format(time.DateOnly)
-		if days[day] == nil {
-			days[day] = &rates{}
+		at := r.At.UTC().Truncate(step)
+		if steps[at] == nil {
+			steps[at] = &rates{}
 		}
-		days[day].add(r)
+		steps[at].add(r)
 	}
-	out.PassRate, out.FlakyRate, out.P50MS = all.values()
-	size := sizes(runs)
-	for day, d := range days {
-		p := model.E2ETrendPoint{Day: day, Runs: d.runs}
-		p.PassRate, p.FlakyRate, p.P50MS = d.values()
-		p.Tests, p.Specs = size[day].medians()
+	out.Totals = all.totals
+	out.PassRate, out.FlakyRate, out.P50MS, out.P95MS = all.values()
+	size := sizes(runs, step)
+	for at, d := range steps {
+		p := model.E2ETrendPoint{Day: at.Format(time.DateOnly), At: at, Runs: d.runs, FailedRuns: d.runs - d.clean, Totals: d.totals}
+		p.PassRate, p.FlakyRate, p.P50MS, p.P95MS = d.values()
+		p.Tests, p.Specs = size[at].medians()
 		out.Trend = append(out.Trend, p)
 	}
-	slices.SortFunc(out.Trend, func(a, b model.E2ETrendPoint) int { return cmp.Compare(a.Day, b.Day) })
+	slices.SortFunc(out.Trend, func(a, b model.E2ETrendPoint) int { return a.At.Compare(b.At) })
 	return out
 }
 
@@ -164,8 +169,8 @@ type runKey struct {
 
 func keyOf(f model.E2ETestFact) runKey { return runKey{f.Result.RunID, f.Result.RunAttempt} }
 
-// Tests ranks each test of each project. Facts of one repository must be newest first; quarantined may be nil.
-func Tests(repo string, facts []model.E2ETestFact, quarantined func(model.E2ETestName) bool) []model.E2ETestStat {
+// Tests ranks each test of each project. Facts of one repository must be newest first; aside has the tests of it that are in quarantine.
+func Tests(repo string, facts []model.E2ETestFact, aside model.Quarantine) []model.E2ETestStat {
 	index := map[string][]*model.E2ETestFact{}
 	var order []string
 	for i := range facts {
@@ -178,7 +183,8 @@ func Tests(repo string, facts []model.E2ETestFact, quarantined func(model.E2ETes
 	out := make([]model.E2ETestStat, 0, len(order))
 	for _, id := range order {
 		s := testStat(repo, index[id])
-		s.Quarantined = quarantined != nil && quarantined(*index[id][0].Test)
+		s.Quarantine = aside.Of(s.Spec, s.TitlePath)
+		s.Quarantined = s.Quarantine.Holds()
 		out = append(out, s)
 	}
 	return out
@@ -225,7 +231,7 @@ func testStat(repo string, facts []*model.E2ETestFact) model.E2ETestStat {
 			s.MixedCommits++
 		}
 	}
-	s.FailureRate = rate(s.Failed, counted)
+	s.FailureRate, s.Severity = rate(s.Failed, counted), severity(flakyRuns+s.MixedCommits, counted)
 	if telling > 0 {
 		s.Flaky, s.FlakyRate = &flakyRuns, ptr(rate(flakyRuns, telling))
 	}
@@ -405,7 +411,7 @@ func specOutcome(r specRun) model.E2EOutcome {
 
 // History returns the past of one test from its own facts and those of its siblings under other projects, newest first; false when it has none.
 func History(repo, testID string, facts []model.E2ETestFact, limit int) (model.E2EHistory, bool) {
-	out := model.E2EHistory{Repo: repo, Results: []model.E2EResult{}, Projects: Tests(repo, facts, nil)}
+	out := model.E2EHistory{Repo: repo, Results: []model.E2EResult{}, Projects: Tests(repo, facts, model.Quarantine{})}
 	slices.SortFunc(out.Projects, func(a, b model.E2ETestStat) int { return cmp.Compare(a.Project, b.Project) })
 	i := slices.IndexFunc(out.Projects, func(s model.E2ETestStat) bool { return s.ID == testID })
 	if i < 0 {

@@ -1,0 +1,70 @@
+.xt-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gutter-card);
+}
+@container main (min-width: 68.75rem) {
+  .xt-cols {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+.xt-list,
+.xt-problems,
+.xt-deeds {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.xt-row {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-3);
+  border-block-end: 1px solid var(--line);
+}
+.xt-row:last-child {
+  border-block-end: 0;
+}
+.xt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.xt-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.xt-switch {
+  margin-inline-start: auto;
+}
+.xt-line {
+  margin: 0;
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+.xt-problems,
+.xt-deeds {
+  gap: var(--space-1);
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+.xt-write,
+.xt-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.xp-grid {
+  --fill-min: 26rem;
+}
+.xp-stat {
+  margin: 0;
+  font-size: var(--text-display);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.xp-chart {
+  --chart-plot: 11rem;
+  min-inline-size: 0;
+}

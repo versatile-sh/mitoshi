@@ -76,3 +76,19 @@ func TestAMachineHasALaneForWhatItRanAndOneForWhatItKept(t *testing.T) {
 		t.Errorf("%d ms of %s, lanes = %q", got.DurationMS, got.Unit, texts)
 	}
 }
+
+func TestFilesThatAllRunAtOnceTakeALimitedNumberOfLanes(t *testing.T) {
+	t.Parallel()
+	run := model.E2ERun{Framework: model.StackJava}
+	for i := range 40_000 {
+		run.Specs = append(run.Specs, model.E2ESpec{Path: fmt.Sprintf("shop.Part%dTest", i), Runs: []model.E2ESpecRun{{Machine: "junit", StartedAt: at, DurationMS: 1000}}})
+	}
+	began := time.Now()
+	got := Timeline(model.E2ERunReport{Runs: []model.E2ERun{run}}, nil)
+	if len(got.Lanes) != maxLanes || got.Truncated != 40_000-maxLanes || got.Unit != "spec" {
+		t.Errorf("%d lanes, %d files left out, unit %s", len(got.Lanes), got.Truncated, got.Unit)
+	}
+	if took := time.Since(began); took > 5*time.Second {
+		t.Errorf("40,000 files at one moment took %s", took)
+	}
+}

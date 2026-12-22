@@ -15,7 +15,7 @@ import (
 const (
 	maxE2EReads   = 64
 	maxOtherNames = 20
-	e2eReaders    = 4
+	e2eReaders    = maxInFlight
 )
 
 var (
@@ -110,39 +110,31 @@ func otherNames(run model.Run, list []wireRunArtifact, globs []string) []model.C
 	return []model.CoverageNote{{Reason: model.SkipOtherNames, Count: len(names), Names: names[:min(len(names), maxOtherNames)], Patterns: globs}}
 }
 
-type e2eRead struct {
-	a    upload
-	got  artifactRead
-	err  error
-	turn turn
-	done chan struct{}
-}
-
 func (d *DiagSource) readInOrder(ctx context.Context, repo, base string, wanted []upload) <-chan *e2eRead {
-	out := make(chan *e2eRead, e2eReaders)
+	out := make(chan *e2eRead, len(wanted))
 	go func() {
 		defer close(out)
 		reads := 0
 		for _, a := range wanted {
-			j := &e2eRead{a: a, turn: turn{slots: e2eSlots}, done: make(chan struct{})}
-			if j.turn.take(ctx) != nil {
+			j := newE2ERead(a)
+			if j.slot.take(ctx) != nil {
 				return
 			}
 			out <- j
 			var cached bool
-			if j.got, cached = d.savedTests(ctx, repo, a.ID, &j.turn); !cached {
+			if j.got, cached = d.savedTests(ctx, repo, a.ID, j); !cached {
 				reads++
 			}
 			switch {
 			case cached:
-				close(j.done)
+				j.decoded()
 			case reads > maxE2EReads:
 				j.err = errTooManyReads
-				close(j.done)
+				j.decoded()
 			default:
 				go func() {
-					defer close(j.done)
-					j.got, j.err = d.artifactTests(ctx, repo, base, a.wireRunArtifact, &j.turn)
+					defer j.decoded()
+					j.got, j.err = d.artifactTests(ctx, repo, base, a.wireRunArtifact, j)
 				}()
 			}
 		}

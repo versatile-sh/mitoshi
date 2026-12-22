@@ -5,6 +5,7 @@ import { timeLabel, useTimeRange } from '../../app/range'
 import { href, type HomeTab } from '../../app/route'
 import { Cell, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
 import { ExportsBanner } from '../exports/ExportsBanner'
+import { ExtensionPanels } from '../extensions/ExtensionPanels'
 import { useFleetRuns } from '../fleet/api'
 import { OrgScopePrompt } from './OrgScopePrompt'
 import { SetupGuide } from '../onboarding/SetupGuide'
@@ -95,6 +96,7 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
         ) : (
           <FleetPanels view={shown} />
         )}
+        <ExtensionPanels on="home" />
       </div>
     </Page>
   )

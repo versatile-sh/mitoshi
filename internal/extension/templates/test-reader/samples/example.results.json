@@ -1,0 +1,13 @@
+{
+  "suites": [
+    {
+      "name": "cart",
+      "file": "tests/cart.test",
+      "tests": [
+        {"title": "adds a product", "outcome": "ok", "took": 120},
+        {"title": "adds up the total", "outcome": "broken", "took": 340, "error": {"text": "expected 12, got 11"}},
+        {"title": "keeps the cart of a guest", "outcome": "skipped", "took": 0}
+      ]
+    }
+  ]
+}

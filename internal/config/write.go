@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/atomicfile"
+	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/notify"
 )
 
 // ErrFlowRoot is returned when a YAML file is written as one flow mapping, which Save cannot edit in place.
@@ -24,6 +26,8 @@ type Patch struct {
 	Polling    *Polling
 	Disable    *[]string
 	Thresholds *map[string]map[string]float64
+	Rules      *[]detect.RuleSpec
+	Sinks      *[]notify.Spec
 }
 
 var errPatchText = errors.New("config: a repo, detector id or threshold key holds characters that cannot be written as a plain value")
@@ -34,7 +38,11 @@ func (p Patch) validate() error {
 		all = append(all, *p.Repos...)
 	}
 	if p.Disable != nil {
-		all = append(all, *p.Disable...)
+		for _, id := range *p.Disable {
+			if !detect.OfExtension(id) {
+				all = append(all, id)
+			}
+		}
 	}
 	if p.Thresholds != nil {
 		for id, m := range *p.Thresholds {
@@ -81,11 +89,17 @@ func Save(path string, p Patch, env Env) error {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("config: %w", err)
 	}
+	old := Default()
+	if p.Rules != nil || p.Sinks != nil {
+		if old, err = Parse(target, src, env); err != nil {
+			return err
+		}
+	}
 	var out []byte
 	if strings.EqualFold(filepath.Ext(target), ".json") {
 		out, err = editJSON(src, p)
 	} else {
-		out, err = editYAML(src, p)
+		out, err = editYAML(src, p, old)
 	}
 	if err != nil {
 		return err
@@ -150,11 +164,11 @@ func editJSON(src []byte, p Patch) ([]byte, error) {
 			delete(doc, key)
 			return nil
 		}
-		b, err := json.Marshal(v)
+		text, err := scalarText(v)
 		if err != nil {
 			return err
 		}
-		doc[key] = b
+		doc[key] = json.RawMessage(text)
 		return nil
 	}
 	if p.Repos != nil {
@@ -177,11 +191,24 @@ func editJSON(src []byte, p Patch) ([]byte, error) {
 			return nil, err
 		}
 	}
-	out, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
+	if p.Rules != nil {
+		if err := set("rules", *p.Rules, len(*p.Rules) == 0); err != nil {
+			return nil, err
+		}
+	}
+	if p.Sinks != nil {
+		if err := set("sinks", *p.Sinks, len(*p.Sinks) == 0); err != nil {
+			return nil, err
+		}
+	}
+	var out bytes.Buffer
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(doc); err != nil {
 		return nil, fmt.Errorf("config: %w", err)
 	}
-	return append(out, '\n'), nil
+	return out.Bytes(), nil
 }
 
 var topKey = regexp.MustCompile(`^(?:"[^"]*"|'[^']*'|[A-Za-z0-9_-]+)\s*:`)
@@ -191,7 +218,7 @@ func isBlankOrComment(line string) bool {
 	return t == "" || strings.HasPrefix(t, "#")
 }
 
-func editYAML(src []byte, p Patch) ([]byte, error) {
+func editYAML(src []byte, p Patch, old *Config) ([]byte, error) {
 	text := strings.ReplaceAll(string(src), "\r\n", "\n")
 	text = strings.TrimPrefix(text, "\xef\xbb\xbf")
 	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
@@ -222,14 +249,20 @@ func editYAML(src []byte, p Patch) ([]byte, error) {
 			lines = replaceBlock(lines, b.key, b.body)
 		}
 	}
+	if p.Rules != nil {
+		lines = replaceItems(lines, "rules", ruleItems(old.Rules, *p.Rules))
+	}
+	if p.Sinks != nil {
+		lines = replaceItems(lines, "sinks", sinkItems(old.Sinks, *p.Sinks))
+	}
 	if len(lines) == 0 {
 		return []byte{}, nil
 	}
 	return []byte(strings.Join(lines, "\n") + "\n"), nil
 }
 
-func replaceBlock(lines []string, key string, body []string) []string {
-	start, end := -1, len(lines)
+func blockOf(lines []string, key string) (start, end int) {
+	start, end = -1, len(lines)
 	for i, l := range lines {
 		if l == "" || l[0] == ' ' || l[0] == '#' || l[0] == '-' || !topKey.MatchString(l) {
 			continue
@@ -243,14 +276,16 @@ func replaceBlock(lines []string, key string, body []string) []string {
 			start = i
 		}
 	}
-	if start < 0 {
-		if len(body) == 0 {
-			return lines
-		}
-		return append(lines, body...)
-	}
-	for end > start+1 && isBlankOrComment(lines[end-1]) {
+	for start >= 0 && end > start+1 && isBlankOrComment(lines[end-1]) {
 		end--
+	}
+	return start, end
+}
+
+func replaceBlock(lines []string, key string, body []string) []string {
+	start, end := blockOf(lines, key)
+	if start < 0 {
+		return append(lines, body...)
 	}
 	out := append([]string(nil), lines[:start]...)
 	out = append(out, body...)
@@ -276,7 +311,7 @@ func disableBlock(v *[]string) []string {
 	sort.Strings(ids)
 	out := []string{"disable:"}
 	for _, id := range ids {
-		out = append(out, "  - "+id)
+		out = append(out, "  - "+wordText(id))
 	}
 	return out
 }

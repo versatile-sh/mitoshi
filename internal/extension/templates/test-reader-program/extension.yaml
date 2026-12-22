@@ -1,0 +1,9 @@
+schema: mitoshi.extension/1
+name: my-extension
+version: 0.1.0
+description: Reads the text reports of our own test tool.
+readers:
+  - id: results
+    files: ["*.results.txt"]
+    artifacts: ["my-results-*"]
+    exec: ./read.py

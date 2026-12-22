@@ -1,0 +1,12 @@
+const { readFileSync, readdirSync, rmSync } = require('node:fs')
+const { join } = require('node:path')
+const { argv } = require('node:process')
+
+const results = join(__dirname, 'cypress/results')
+const took = readdirSync(results)
+  .filter((name) => name.endsWith('.json'))
+  .flatMap((name) => JSON.parse(readFileSync(join(results, name), 'utf8')).tests)
+  .map((test) => test.duration_ms)
+  .sort((a, b) => a - b)
+console.log(`${argv[2]} the recorder: median ${took[took.length >> 1]} ms of ${took.length} tests`)
+rmSync(results, { recursive: true })

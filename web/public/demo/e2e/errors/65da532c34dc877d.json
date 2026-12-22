@@ -1,0 +1,77 @@
+{
+ "error": {
+  "repo": "versatile-sh/vtc",
+  "id": "65da532c34dc877d",
+  "rule": 2,
+  "frameworks": [
+   "go"
+  ],
+  "message": "open index: unexpected EOF",
+  "count": 2,
+  "tests": 2,
+  "runs": 1,
+  "duration_ms": 414,
+  "first_at": "2026-12-18T13:40:00Z",
+  "last_at": "2026-12-18T13:40:00Z",
+  "last_run": {
+   "run_id": 50322550471,
+   "run_attempt": 1,
+   "run_number": 1113,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"
+  }
+ },
+ "tests": [
+  {
+   "id": "3966396602c19e7de269b43283fe7266",
+   "spec": "github.com/versatile-sh/vtc/internal/cache",
+   "project": "",
+   "title_path": [
+    "TestRestoreAfterCrash"
+   ],
+   "framework": "go",
+   "runs": 1,
+   "first_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:40:00Z",
+   "last_run": {
+    "run_id": 50322550471,
+    "run_attempt": 1,
+    "run_number": 1113,
+    "workflow": "ci",
+    "branch": "feat/vtc-shards",
+    "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"
+   }
+  },
+  {
+   "id": "2d14581e2f640476005e35f40f8ca940",
+   "spec": "github.com/versatile-sh/vtc/internal/cache",
+   "project": "",
+   "title_path": [
+    "TestRestoreFromAnOldVersion"
+   ],
+   "framework": "go",
+   "runs": 1,
+   "first_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:40:00Z",
+   "last_run": {
+    "run_id": 50322550471,
+    "run_attempt": 1,
+    "run_number": 1113,
+    "workflow": "ci",
+    "branch": "feat/vtc-shards",
+    "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"
+   }
+  }
+ ],
+ "total": 2,
+ "coverage": {
+  "repos": 1,
+  "runs": 53,
+  "runs_limited": 34,
+  "runs_missing_shards": 2,
+  "truncated": false,
+  "runs_per_repo": 5000,
+  "stored_history": true
+ }
+}

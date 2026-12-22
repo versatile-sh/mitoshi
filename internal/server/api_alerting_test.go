@@ -14,29 +14,6 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 )
 
-func TestDetectorCatalogIsDescribed(t *testing.T) {
-	t.Parallel()
-	tunable := detect.Tunables()
-	for _, d := range detect.Catalog() {
-		info, ok := api.DetectorCatalog[d.ID()]
-		if !ok {
-			t.Errorf("detector %s has no entry in the alerting catalog", d.ID())
-			continue
-		}
-		if info.Title == "" || info.Summary == "" || info.Category == "" {
-			t.Errorf("detector %s has an incomplete entry", d.ID())
-		}
-		keys := make([]string, 0, len(info.Params))
-		for _, p := range info.Params {
-			keys = append(keys, p.Key)
-		}
-		slices.Sort(keys)
-		if !slices.Equal(keys, tunable[d.ID()]) {
-			t.Errorf("detector %s params %v differ from tunables %v", d.ID(), keys, tunable[d.ID()])
-		}
-	}
-}
-
 func TestAlertingReportsConfig(t *testing.T) {
 	t.Setenv("MITOSHI_TEST_ALERT_URL", "https://hooks.example.com/services/secret")
 	ac := config.Default()
@@ -72,7 +49,7 @@ func TestAlertingReportsConfig(t *testing.T) {
 		byID[d.ID] = d
 	}
 	par1 := byID["PAR001"]
-	if par1.Category != api.CatSharding || par1.State != "active" || len(par1.Params) != 2 || !par1.Params[0].Overridden || par1.Params[0].Value != 2 || par1.Params[0].Default != 1.25 {
+	if par1.Category != detect.CategorySharding || par1.Params[0].Label == "" || par1.Params[0].Unit != "x" || par1.State != "active" || len(par1.Params) != 2 || !par1.Params[0].Overridden || par1.Params[0].Value != 2 || par1.Params[0].Default != 1.25 {
 		t.Fatalf("PAR001 = %+v", par1)
 	}
 	if !strings.Contains(par1.YAML, "PAR001: { ratio: 2, gap_s: 30 }") || par1.DisableYAML != "disable: [PAR001]" {

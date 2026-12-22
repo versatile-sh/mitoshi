@@ -52,13 +52,15 @@ type Config struct {
 
 // Service answers browser test questions from the store, reading the artifacts of a run once when it has nothing stored.
 type Service struct {
-	cfg    Config
-	store  model.E2EStore
-	recent *recent
-	asked  answers
-	queue  chan model.Run
-	slots  chan struct{}
-	media  *mediaCache
+	cfg     Config
+	store   model.E2EStore
+	recent  *recent
+	asked   answers
+	queue   chan model.Run
+	slots   chan struct{}
+	media   *mediaCache
+	replays *replays
+	then    []func(context.Context, model.Run)
 
 	mu      sync.Mutex
 	reading map[string]*reading
@@ -81,7 +83,7 @@ func New(cfg Config) *Service {
 	st, _ := cfg.Store.(model.E2EStore)
 	return &Service{
 		cfg: cfg, store: st, recent: newRecent(cfg.Now), asked: newAnswers(cfg.Now), queue: make(chan model.Run, backlog), slots: make(chan struct{}, readSlots),
-		media: newMediaCache(cfg.MediaDir), reading: map[string]*reading{},
+		media: newMediaCache(cfg.MediaDir), replays: newReplays(cfg.Log), reading: map[string]*reading{},
 	}
 }
 
@@ -173,7 +175,7 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 			return
 		}
 	}
-	rec.RefClass = model.RefClassOf(run, s.cfg.Branches.Get(run.Repo))
+	rec.RefClass, rec.Actor, rec.OS = model.RefClassOf(run, s.cfg.Branches.Get(run.Repo)), run.Actor, model.SystemsOf(run.Jobs)
 	if run.Status != model.StatusCompleted {
 		s.recent.put(key, &rec, liveTTL)
 		r.rec = &rec
@@ -262,22 +264,25 @@ func (s *Service) annotate(ctx context.Context, run model.Run, to *e2ebase.Targe
 		}
 	}
 	e2estats.Annotate(run.RunRef, tests, base, commit)
+	s.quarantine(ctx, run.Repo).Mark(tests)
 	return nil
 }
 
-// Test returns one test of a run with its attempts; false when the run has no such test.
-func (s *Service) Test(ctx context.Context, run model.Run, id string) (model.E2ETestDetail, bool, error) {
+func (s *Service) detail(ctx context.Context, run model.Run, id string) (model.E2ETestDetail, bool, error) {
 	rec, err := s.load(ctx, run)
 	if err != nil {
 		return model.E2ETestDetail{}, false, err
 	}
-	var d model.E2ETestDetail
-	ok := false
 	if rec != nil {
-		d, ok = rec.FindTest(id)
-	} else {
-		d, ok, err = s.store.E2ETest(ctx, run.RunRef, id)
+		d, ok := rec.FindTest(id)
+		return d, ok, nil
 	}
+	return s.store.E2ETest(ctx, run.RunRef, id)
+}
+
+// Test returns one test of a run with its attempts; false when the run has no such test.
+func (s *Service) Test(ctx context.Context, run model.Run, id string) (model.E2ETestDetail, bool, error) {
+	d, ok, err := s.detail(ctx, run, id)
 	if err != nil || !ok {
 		return model.E2ETestDetail{}, false, err
 	}
@@ -291,6 +296,24 @@ func (s *Service) Test(ctx context.Context, run model.Run, id string) (model.E2E
 	return d, true, nil
 }
 
+// Causes returns why the tests of a run failed, each cause with the text of one failure.
+func (s *Service) Causes(ctx context.Context, run model.Run) (model.E2ECauses, error) {
+	rep, rec, err := s.report(ctx, run)
+	if err != nil {
+		return model.E2ECauses{}, err
+	}
+	var details []model.E2ETestDetail
+	switch {
+	case rec != nil:
+		details = rec.Details()
+	case slices.ContainsFunc(rep.Runs, func(r model.E2ERun) bool { return len(r.FailureGroups) > 0 }):
+		if details, err = s.store.E2EAttempts(ctx, run.RunRef); err != nil {
+			return model.E2ECauses{}, err
+		}
+	}
+	return e2estats.Causes(rep, details), nil
+}
+
 func (s *Service) present(list []model.E2EMedia) []model.E2EMedia {
 	out := make([]model.E2EMedia, len(list))
 	for i, m := range list {
@@ -298,6 +321,7 @@ func (s *Service) present(list []model.E2EMedia) []model.E2EMedia {
 			m.Reason = s.refusal(m)
 			m.Available = m.Reason == ""
 		}
+		m.Replay = replayable(m)
 		out[i] = m
 	}
 	return out
@@ -376,6 +400,9 @@ func (s *Service) Work(ctx context.Context) {
 					if _, err := s.load(ctx, run); err != nil && ctx.Err() == nil {
 						s.cfg.Log.Warn("browser test reports unavailable", "repo", run.Repo, "run", run.ID, "err", err.Error())
 					}
+					for _, next := range s.then {
+						next(ctx, run)
+					}
 				}
 			}
 		})
@@ -383,5 +410,8 @@ func (s *Service) Work(ctx context.Context) {
 	wg.Wait()
 }
 
-// Close removes the media kept on disk.
-func (s *Service) Close() { s.media.close() }
+// Close closes the recordings held open and removes the media kept on disk.
+func (s *Service) Close() {
+	s.replays.close()
+	s.media.close()
+}

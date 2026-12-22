@@ -1,0 +1,41 @@
+{
+ "framework": "go",
+ "source": "go-test-json",
+ "unavailable": [
+  "media",
+  "not_run",
+  "projects",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "85aa8f710cfdb29e7e40557864ac32e0",
+  "spec": "github.com/versatile-sh/vtc/internal/plan",
+  "project": "",
+  "title_path": [
+   "TestPlanKeepsOrder"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 6,
+  "retries": 0,
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": 6,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

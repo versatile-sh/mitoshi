@@ -6,8 +6,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-// Verdict is how the browser tests of a run ended: Failed counts the tests that failed, and Passed needs whole reports without a failure or a test
-// that never ran. Neither means that nobody can tell.
+// Verdict is how the tests of a run ended: Failed counts the tests that failed, and Passed needs whole reports without a failure or a test
+// that never ran. Neither means that nobody can tell. A test in quarantine counts for nothing.
 type Verdict struct {
 	Passed bool
 	Failed int
@@ -34,7 +34,7 @@ func (j *Judge) Add(a model.E2ERunReport) {
 	for _, r := range a.Runs {
 		t := j.tools[r.Framework]
 		if t == nil {
-			t = &joined{sound: r.Errors == 0 && (r.Status == "" || r.Status == model.E2EAttemptPassed), last: map[string]model.E2EOutcome{}}
+			t = &joined{sound: soundEnd(r), last: map[string]model.E2EOutcome{}}
 			if r.Shards != nil {
 				t.missing = slices.Clone(r.Shards.Missing)
 			}
@@ -45,10 +45,27 @@ func (j *Judge) Add(a model.E2ERunReport) {
 		}
 		for _, test := range r.Tests {
 			if _, newer := t.last[test.ID]; !newer {
-				t.last[test.ID] = test.Outcome
+				t.last[test.ID] = judged(test)
 			}
 		}
 	}
+}
+
+func judged(t model.E2ETest) model.E2EOutcome {
+	if t.Quarantine.Holds() {
+		return model.E2ESkipped
+	}
+	return t.Outcome
+}
+
+func soundEnd(r model.E2ERun) bool {
+	switch {
+	case r.Errors > 0:
+		return false
+	case r.Status == model.E2EAttemptFailed:
+		return slices.ContainsFunc(r.Tests, func(t model.E2ETest) bool { return t.Outcome == model.E2EFailed })
+	}
+	return r.Status == "" || r.Status == model.E2EAttemptPassed
 }
 
 func leavesOut(a model.E2ERunReport) bool {

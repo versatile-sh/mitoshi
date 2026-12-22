@@ -31,7 +31,7 @@ type Config struct {
 	MCP           *mcpapi.Handlers
 	Hub           core.Hub
 	Identity      func(ctx context.Context, repo string) IdentityView
-	Actions       *config.Config
+	Actions       func() *config.Config
 	Auth          *auth.Auth
 	WebhookSecret []byte
 	Mode          string
@@ -50,7 +50,7 @@ type deps struct {
 }
 
 type opt struct {
-	Actions       *config.Config
+	Actions       func() *config.Config
 	Auth          *auth.Auth
 	WebhookSecret []byte
 	Mode          string

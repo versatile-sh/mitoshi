@@ -21,6 +21,8 @@ import {
   Tooltip,
 } from '../../ui'
 import { LiveTests, useRunningCount } from '../livetests/LiveTests'
+import { ExtensionLinks } from '../extensions/ExtensionLinks'
+import { runValues } from '../extensions/read'
 import { stepDuration } from './derive'
 import { findingsOfJob, hasSamples, jobFacts, satHint, satLabel, type JobFacts } from './jobFacts'
 import { stepMetrics } from './metrics'
@@ -214,6 +216,10 @@ export const JobDetail = ({ view, job, drift, onClose }: JobDetailProps) => {
         meta={job.runner_name || job.os || undefined}
         actions={
           <>
+            <ExtensionLinks
+              on="job"
+              values={{ ...runValues(view.run), job_id: job.id, job: job.name, runner: job.runner_name }}
+            />
             {job.url ? (
               <LinkButton href={job.url} icon="external" external label="Open job on GitHub" />
             ) : null}

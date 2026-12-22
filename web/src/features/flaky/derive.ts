@@ -58,9 +58,24 @@ export const flakyShares = (report: Pick<FlakyReport, 'tests' | 'quarantined'>):
   const count = (pick: (t: FlakyTest) => boolean): number => tests.filter(pick).length
   return {
     bands: [
-      { key: 'frequent', label: 'Flips on half the commits or more', value: count((t) => t.flip_rate >= 0.5), tone: 'danger' },
-      { key: 'recurring', label: 'Flips on 20% to 49% of commits', value: count((t) => t.flip_rate >= 0.2 && t.flip_rate < 0.5), tone: 'warn' },
-      { key: 'occasional', label: 'Flips on under 20% of commits', value: count((t) => t.flip_rate < 0.2), tone: 'neutral' },
+      {
+        key: 'frequent',
+        label: 'Flips on half the commits or more',
+        value: count((t) => t.flip_rate >= 0.5),
+        tone: 'danger',
+      },
+      {
+        key: 'recurring',
+        label: 'Flips on 20% to 49% of commits',
+        value: count((t) => t.flip_rate >= 0.2 && t.flip_rate < 0.5),
+        tone: 'warn',
+      },
+      {
+        key: 'occasional',
+        label: 'Flips on under 20% of commits',
+        value: count((t) => t.flip_rate < 0.2),
+        tone: 'neutral',
+      },
     ],
     states: [
       { key: 'active', label: 'Active', value: tests.length - held.size, tone: 'warn' },

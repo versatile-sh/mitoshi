@@ -109,6 +109,23 @@ func TestSessionsLifecycle(t *testing.T) {
 	})
 }
 
+func TestSessionTouchMovesTheLastUse(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		id := uid("sid")
+		if err := s.Sessions.Put(ctx, session(id)); err != nil {
+			t.Fatal(err)
+		}
+		later := epoch.Add(10 * time.Minute)
+		if err := s.Sessions.Touch(ctx, id, later); err != nil {
+			t.Fatal(err)
+		}
+		if got, ok, err := s.Sessions.Get(ctx, id, later); err != nil || !ok || !got.Seen.Equal(later) {
+			t.Fatalf("last use = %s, %v, %v", got.Seen, ok, err)
+		}
+	})
+}
+
 func TestSessionRotationKeepsOldCookieForTheGrace(t *testing.T) {
 	eachBackend(t, func(t *testing.T, s *state.Stores) {
 		ctx := context.Background()

@@ -12,8 +12,8 @@
    "tests": 2,
    "runs": 10,
    "duration_ms": 60840,
-   "first_at": "2026-12-13T02:08:00.000Z",
-   "last_at": "2026-12-18T15:08:00.000Z",
+   "first_at": "2026-12-13T02:08:00Z",
+   "last_at": "2026-12-18T15:08:00Z",
    "last_run": {
     "run_id": 50322554217,
     "run_attempt": 1,
@@ -35,8 +35,8 @@
    "tests": 5,
    "runs": 6,
    "duration_ms": 3640,
-   "first_at": "2026-12-13T02:08:00.000Z",
-   "last_at": "2026-12-17T18:08:00.000Z",
+   "first_at": "2026-12-13T02:08:00Z",
+   "last_at": "2026-12-17T18:08:00Z",
    "last_run": {
     "run_id": 50322551217,
     "run_attempt": 1,
@@ -53,13 +53,13 @@
    "frameworks": [
     "cypress"
    ],
-   "message": "AssertionError: Timed out retrying after <duration>: expected '<img.avatar>' to have attribute 'src'",
+   "message": "AssertionError: Timed out retrying after \u003cduration\u003e: expected '\u003cimg.avatar\u003e' to have attribute 'src'",
    "count": 21,
    "tests": 1,
    "runs": 7,
    "duration_ms": null,
-   "first_at": "2026-12-16T07:08:00.000Z",
-   "last_at": "2026-12-18T15:08:00.000Z",
+   "first_at": "2026-12-16T07:08:00Z",
+   "last_at": "2026-12-18T15:08:00Z",
    "last_run": {
     "run_id": 50322554217,
     "run_attempt": 1,
@@ -81,8 +81,8 @@
    "tests": 1,
    "runs": 7,
    "duration_ms": 156450,
-   "first_at": "2026-12-16T07:08:00.000Z",
-   "last_at": "2026-12-18T15:08:00.000Z",
+   "first_at": "2026-12-16T07:08:00Z",
+   "last_at": "2026-12-18T15:08:00Z",
    "last_run": {
     "run_id": 50322554217,
     "run_attempt": 1,
@@ -99,13 +99,13 @@
    "frameworks": [
     "cypress"
    ],
-   "message": "AssertionError: Timed out retrying after <duration>: Expected to find element: `[data-test=result]`, but never found it.",
+   "message": "AssertionError: Timed out retrying after \u003cduration\u003e: Expected to find element: `[data-test=result]`, but never found it.",
    "count": 17,
    "tests": 2,
    "runs": 7,
    "duration_ms": null,
-   "first_at": "2026-12-13T02:08:00.000Z",
-   "last_at": "2026-12-18T15:08:00.000Z",
+   "first_at": "2026-12-13T02:08:00Z",
+   "last_at": "2026-12-18T15:08:00Z",
    "last_run": {
     "run_id": 50322554217,
     "run_attempt": 1,
@@ -122,13 +122,13 @@
    "frameworks": [
     "playwright"
    ],
-   "message": "TimeoutError: locator.click: Timeout <duration> exceeded.\nwaiting for getByRole('button', { name: 'Apply' })",
+   "message": "TimeoutError: locator.click: Timeout \u003cduration\u003e exceeded.\nwaiting for getByRole('button', { name: 'Apply' })",
    "count": 17,
    "tests": 2,
    "runs": 7,
    "duration_ms": 95710,
-   "first_at": "2026-12-13T02:08:00.000Z",
-   "last_at": "2026-12-18T15:08:00.000Z",
+   "first_at": "2026-12-13T02:08:00Z",
+   "last_at": "2026-12-18T15:08:00Z",
    "last_run": {
     "run_id": 50322554217,
     "run_attempt": 1,
@@ -136,6 +136,29 @@
     "workflow": "e2e",
     "branch": "main",
     "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
+   }
+  },
+  {
+   "repo": "acme/api-gateway",
+   "id": "862f25adcd4d9f7b",
+   "rule": 2,
+   "frameworks": [
+    "java"
+   ],
+   "message": "java.lang.IllegalStateException: no healthy upstream for eu-west",
+   "count": 12,
+   "tests": 2,
+   "runs": 6,
+   "duration_ms": 9826,
+   "first_at": "2026-12-10T02:55:00Z",
+   "last_at": "2026-12-18T13:40:00Z",
+   "last_run": {
+    "run_id": 50322550099,
+    "run_attempt": 1,
+    "run_number": 316,
+    "workflow": "build",
+    "branch": "main",
+    "sha": "b365ac13e72ca26628f10a06398a88c4570416e7"
    }
   },
   {
@@ -150,8 +173,8 @@
    "tests": 1,
    "runs": 6,
    "duration_ms": 54000,
-   "first_at": "2026-12-13T02:08:00.000Z",
-   "last_at": "2026-12-17T18:08:00.000Z",
+   "first_at": "2026-12-13T02:08:00Z",
+   "last_at": "2026-12-17T18:08:00Z",
    "last_run": {
     "run_id": 50322551217,
     "run_attempt": 1,
@@ -168,13 +191,13 @@
    "frameworks": [
     "playwright"
    ],
-   "message": "Error: page.goto: Test timeout of <duration> exceeded.\nnavigating to \"http://<host>/account\", waiting until \"load\"",
+   "message": "Error: page.goto: Test timeout of \u003cduration\u003e exceeded.\nnavigating to \"http://\u003chost\u003e/account\", waiting until \"load\"",
    "count": 10,
    "tests": 1,
    "runs": 6,
    "duration_ms": 300000,
-   "first_at": "2026-12-13T02:08:00.000Z",
-   "last_at": "2026-12-17T18:08:00.000Z",
+   "first_at": "2026-12-13T02:08:00Z",
+   "last_at": "2026-12-17T18:08:00Z",
    "last_run": {
     "run_id": 50322551217,
     "run_attempt": 1,
@@ -183,16 +206,223 @@
     "branch": "fix/checkout",
     "sha": "77de68daecd823babbb58edb1c8e14d7106e83bb"
    }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "id": "72ba9c231497804c",
+   "rule": 2,
+   "frameworks": [
+    "pytest"
+   ],
+   "message": "AssertionError: assert 11 == 12",
+   "count": 8,
+   "tests": 1,
+   "runs": 8,
+   "duration_ms": 736,
+   "first_at": "2026-12-12T11:10:00Z",
+   "last_at": "2026-12-18T13:40:00Z",
+   "last_run": {
+    "run_id": 50322550471,
+    "run_attempt": 1,
+    "run_number": 1113,
+    "workflow": "ci",
+    "branch": "feat/vtc-shards",
+    "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "id": "29fee014d236af13",
+   "rule": 2,
+   "frameworks": [
+    "go"
+   ],
+   "message": "waited \u003cduration\u003e before the second try, want at most \u003cduration\u003e",
+   "count": 7,
+   "tests": 1,
+   "runs": 7,
+   "duration_ms": 4506,
+   "first_at": "2026-12-08T12:10:00Z",
+   "last_at": "2026-12-18T13:40:00Z",
+   "last_run": {
+    "run_id": 50322550471,
+    "run_attempt": 1,
+    "run_number": 1113,
+    "workflow": "ci",
+    "branch": "feat/vtc-shards",
+    "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "id": "f632e5c5557d65c1",
+   "rule": 2,
+   "frameworks": [
+    "go"
+   ],
+   "message": "3 of 4 workers got a shard within \u003cduration\u003e",
+   "count": 4,
+   "tests": 1,
+   "runs": 4,
+   "duration_ms": 7084,
+   "first_at": "2026-12-06T03:10:00Z",
+   "last_at": "2026-12-18T13:40:00Z",
+   "last_run": {
+    "run_id": 50322550471,
+    "run_attempt": 1,
+    "run_number": 1113,
+    "workflow": "ci",
+    "branch": "feat/vtc-shards",
+    "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "id": "75e3dd1b5f13e8a5",
+   "rule": 2,
+   "frameworks": [
+    "go"
+   ],
+   "message": "the cache holds \u003cn\u003e bytes, the limit is \u003cn\u003e",
+   "count": 2,
+   "tests": 1,
+   "runs": 2,
+   "duration_ms": 4964,
+   "first_at": "2026-12-06T03:10:00Z",
+   "last_at": "2026-12-17T05:10:00Z",
+   "last_run": {
+    "run_id": 50322548471,
+    "run_attempt": 1,
+    "run_number": 1111,
+    "workflow": "ci",
+    "branch": "feat/vtc-shards",
+    "sha": "60ba272f3d959f9e7544d9763dc616f528edfa44"
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "id": "b9ce8449c82e8390",
+   "rule": 2,
+   "frameworks": [
+    "vitest"
+   ],
+   "message": "Error: Test timed out in \u003cduration\u003e.",
+   "count": 2,
+   "tests": 1,
+   "runs": 2,
+   "duration_ms": 1059,
+   "first_at": "2026-12-10T02:10:00Z",
+   "last_at": "2026-12-15T15:10:00Z",
+   "last_run": {
+    "run_id": 50322544471,
+    "run_attempt": 1,
+    "run_number": 1107,
+    "workflow": "ci",
+    "branch": "main",
+    "sha": "3501839642017bbc4063d35a00d975a1fb0b325b"
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "id": "0e6e8a000e6a5b51",
+   "rule": 2,
+   "frameworks": [
+    "pytest"
+   ],
+   "message": "requests.exceptions.ReadTimeout: HTTPConnectionPool(host='\u003cn\u003e.0.0.1', port=\u003cn\u003e): Read timed out. (read timeout=3)",
+   "count": 2,
+   "tests": 1,
+   "runs": 2,
+   "duration_ms": 6556,
+   "first_at": "2026-12-09T07:10:00Z",
+   "last_at": "2026-12-11T16:10:00Z",
+   "last_run": {
+    "run_id": 50322534471,
+    "run_attempt": 1,
+    "run_number": 1097,
+    "workflow": "ci",
+    "branch": "main",
+    "sha": "5e3c1bc9259f841aa178ac226effdf8436f79203"
+   }
+  },
+  {
+   "repo": "acme/api-gateway",
+   "id": "4f9be157cbfe8d3b",
+   "rule": 2,
+   "frameworks": [
+    "java"
+   ],
+   "message": "org.opentest4j.AssertionFailedError: expected: \u003c\u003ctime\u003e\u003e but was: \u003c\u003ctime\u003e\u003e",
+   "count": 2,
+   "tests": 1,
+   "runs": 2,
+   "duration_ms": 22,
+   "first_at": "2026-12-06T22:55:00Z",
+   "last_at": "2026-12-10T02:55:00Z",
+   "last_run": {
+    "run_id": 50322530099,
+    "run_attempt": 1,
+    "run_number": 306,
+    "workflow": "build",
+    "branch": "main",
+    "sha": "30aea375ecf1277b6957a4295fd2bcded10436a0"
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "id": "65da532c34dc877d",
+   "rule": 2,
+   "frameworks": [
+    "go"
+   ],
+   "message": "open index: unexpected EOF",
+   "count": 2,
+   "tests": 2,
+   "runs": 1,
+   "duration_ms": 414,
+   "first_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:40:00Z",
+   "last_run": {
+    "run_id": 50322550471,
+    "run_attempt": 1,
+    "run_number": 1113,
+    "workflow": "ci",
+    "branch": "feat/vtc-shards",
+    "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "id": "7243b9e1dd437a2a",
+   "rule": 2,
+   "frameworks": [
+    "vitest"
+   ],
+   "message": "AssertionError: expected \u003cvalue\u003e to be 2 // Object.is equality\nin totals.test.ts",
+   "count": 1,
+   "tests": 1,
+   "runs": 1,
+   "duration_ms": 9,
+   "first_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:40:00Z",
+   "last_run": {
+    "run_id": 50322550471,
+    "run_attempt": 1,
+    "run_number": 1113,
+    "workflow": "ci",
+    "branch": "feat/vtc-shards",
+    "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"
+   }
   }
  ],
- "total": 8,
- "failures": 148,
+ "total": 18,
+ "failures": 190,
  "can_read_text": true,
  "coverage": {
-  "repos": 2,
-  "runs": 21,
-  "runs_limited": 1,
-  "runs_missing_shards": 1,
+  "repos": 3,
+  "runs": 83,
+  "runs_limited": 44,
+  "runs_missing_shards": 3,
   "truncated": false,
   "runs_per_repo": 5000,
   "stored_history": true

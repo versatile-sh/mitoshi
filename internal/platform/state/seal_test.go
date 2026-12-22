@@ -56,3 +56,30 @@ func TestSealerRejectsShortSecret(t *testing.T) {
 		t.Fatal("a short secret was accepted")
 	}
 }
+
+func TestSealerFollowsTheRingAndKeepsTheLastGoodOne(t *testing.T) {
+	t.Parallel()
+	first, second := []byte(strings.Repeat("a", 32)), []byte(strings.Repeat("b", 32))
+	ring := [][]byte{first}
+	s, err := NewRingSealer(func() [][]byte { return ring })
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := s.Seal("token", "r")
+	ring = [][]byte{second, first}
+	if fresh := s.Seal("x", "r"); bytes.Equal(fresh[1:1+keyIDLen], old[1:1+keyIDLen]) {
+		t.Fatal("the first key of the ring must seal")
+	}
+	if got, err := s.Open(old, "r"); err != nil || got != "token" {
+		t.Fatalf("a key that is still in the ring must open: %q, %v", got, err)
+	}
+	for name, bad := range map[string][][]byte{"empty": nil, "short": {[]byte("short")}} {
+		ring = bad
+		if got, err := s.Open(old, "r"); err != nil || got != "token" {
+			t.Errorf("%s: a ring that cannot be used replaced the keys: %v", name, err)
+		}
+	}
+	if _, err := NewRingSealer(func() [][]byte { return nil }); err == nil {
+		t.Fatal("a sealer without a key was accepted")
+	}
+}

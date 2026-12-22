@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -46,7 +47,7 @@ func validQuarantine(e model.QuarantineEntry) error {
 		return ErrInvalidQuarantine
 	case len(e.Suite) > maxQuarantineKey, len(e.Name) > maxQuarantineKey, len(e.File) > maxQuarantineKey:
 		return ErrInvalidQuarantine
-	case len(e.Reason) > model.MaxQuarantineReason, e.Actor == "", len(e.Actor) > maxQuarantineKey:
+	case utf8.RuneCountInString(e.Reason) > model.MaxQuarantineReason, len(e.Stack) > maxQuarantineKey, e.Actor == "", len(e.Actor) > maxQuarantineKey:
 		return ErrInvalidQuarantine
 	}
 	return nil
@@ -57,13 +58,16 @@ func sortQuarantine(es []model.QuarantineEntry) {
 }
 
 func addQuarantine(es []model.QuarantineEntry, e model.QuarantineEntry) ([]model.QuarantineEntry, bool, error) {
-	for _, have := range es {
+	es, e.Expired = slices.Clone(es), false
+	for i, have := range es {
 		if have.Key() == e.Key() {
+			e.At, e.Repo = have.At, have.Repo
+			es[i] = e
 			return es, false, nil
 		}
 	}
 	if len(es) >= maxQuarantined {
-		return es, false, ErrInvalidQuarantine
+		return es, false, model.ErrQuarantineFull
 	}
 	es = append(es, e)
 	sortQuarantine(es)
@@ -189,10 +193,10 @@ func (f *fileStore) PutQuarantine(ctx context.Context, e model.QuarantineEntry) 
 		return false, err
 	}
 	next, added, err := addQuarantine(es, e)
-	if err != nil || !added {
+	if err != nil {
 		return false, err
 	}
-	return true, f.writeQuarantine(path, next)
+	return added, f.writeQuarantine(path, next)
 }
 
 func (f *fileStore) DeleteQuarantine(ctx context.Context, repo, suite, name string) (bool, error) {
@@ -224,7 +228,7 @@ func (p *postgres) ListQuarantine(ctx context.Context, repo string) ([]model.Qua
 	tenant, _, _ := strings.Cut(key, "/")
 	out := []model.QuarantineEntry{}
 	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT suite, name, file, reason, actor, created_at FROM test_quarantine
+		rows, err := tx.Query(ctx, `SELECT suite, name, file, stack, reason, actor, created_at, until FROM test_quarantine
 			WHERE repo = $1 ORDER BY suite, name`, key)
 		if err != nil {
 			return err
@@ -232,7 +236,7 @@ func (p *postgres) ListQuarantine(ctx context.Context, repo string) ([]model.Qua
 		defer rows.Close()
 		for rows.Next() {
 			e := model.QuarantineEntry{Repo: key}
-			if err := rows.Scan(&e.Suite, &e.Name, &e.File, &e.Reason, &e.Actor, &e.At); err != nil {
+			if err := rows.Scan(&e.Suite, &e.Name, &e.File, &e.Stack, &e.Reason, &e.Actor, &e.At, &e.Until); err != nil {
 				return err
 			}
 			out = append(out, e)
@@ -256,11 +260,16 @@ func (p *postgres) PutQuarantine(ctx context.Context, e model.QuarantineEntry) (
 	tenant, _, _ := strings.Cut(key, "/")
 	var added bool
 	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `INSERT INTO test_quarantine (tenant, repo, suite, name, file, reason, actor, created_at)
-			SELECT $1,$2,$3,$4,$5,$6,$7,$8 WHERE (SELECT count(*) FROM test_quarantine WHERE repo = $2) < $9
-			ON CONFLICT (repo, suite, name) DO NOTHING`,
-			tenant, key, e.Suite, e.Name, e.File, e.Reason, e.Actor, e.At, maxQuarantined)
-		added = err == nil && tag.RowsAffected() == 1
+		err := tx.QueryRow(ctx, `INSERT INTO test_quarantine (tenant, repo, suite, name, file, stack, reason, actor, created_at, until)
+			SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10 WHERE (SELECT count(*) FROM test_quarantine WHERE repo = $2) < $11
+				OR EXISTS (SELECT 1 FROM test_quarantine WHERE repo = $2 AND suite = $3 AND name = $4)
+			ON CONFLICT (repo, suite, name) DO UPDATE SET file = excluded.file, stack = excluded.stack, reason = excluded.reason,
+				actor = excluded.actor, until = excluded.until
+			RETURNING xmax = 0`,
+			tenant, key, e.Suite, e.Name, e.File, e.Stack, e.Reason, e.Actor, e.At, e.Until, maxQuarantined).Scan(&added)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return model.ErrQuarantineFull
+		}
 		return err
 	})
 	return added, err

@@ -19,6 +19,13 @@ describe('wayTo', () => {
     expect(way(REPO, '#/')).toBe('out')
   })
 
+  it('goes in from a test to its replay and out on the way back, and nowhere between two steps', () => {
+    const test = `${RUN}?tab=tests&test=ab12`
+    expect(way(test, `${test}&replay=0`)).toBe('in')
+    expect(way(`${test}&replay=0`, test)).toBe('out')
+    expect(way(`${test}&replay=1`, `${test}&replay=2`)).toBe(way(test, test))
+  })
+
   it('goes over between pages of the same level', () => {
     expect(way('#/', '#/repos')).toBe('over')
     expect(way(RUN, '#/pr/versatile-sh/vtc/7')).toBe('over')

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, currentTransport, pendingPoll } from '../../api/api'
+import { api, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
 import { useVariables } from '../../app/variables'
 import { useActiveOrg } from '../workspace/org'
@@ -55,7 +55,3 @@ export const useCost = () => {
   ].filter(Boolean)
   return { ...result, arg, unnarrowed }
 }
-
-/** URL of the CSV export for the arguments of a report. */
-export const csvUrl = ({ since, until, org, repo, workflow, ref }: CostArg): string =>
-  currentTransport().url({ path: 'cost', params: { since, until, org, repo, workflow, ref, format: 'csv' } })

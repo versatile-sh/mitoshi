@@ -1,0 +1,62 @@
+{
+ "framework": "go",
+ "source": "go-test-json",
+ "unavailable": [
+  "media",
+  "not_run",
+  "projects",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "0703a1feaad8328fcd86dfe99e8766b6",
+  "spec": "github.com/versatile-sh/vtc/internal/net",
+  "project": "",
+  "title_path": [
+   "TestRetryBackoff"
+  ],
+  "outcome": "failed",
+  "expected": "passed",
+  "duration_ms": 664,
+  "retries": 0,
+  "media_count": 0,
+  "pictures": 0,
+  "failure": "known",
+  "broken": true,
+  "quarantine": {
+   "repo": "versatile-sh/vtc",
+   "suite": "github.com/versatile-sh/vtc/internal/net",
+   "name": "TestRetryBackoff",
+   "stack": "go",
+   "reason": "Tracked in an issue; the timer is not injectable yet",
+   "actor": "ana",
+   "at": "2026-11-28T10:00:00Z",
+   "until": "2027-01-15T00:00:00Z"
+  }
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": 664,
+   "worker": null,
+   "parallel": null,
+   "machine": "go-test-results",
+   "errors": [
+    {
+     "message": "waited 1.02s before the second try, want at most 1s",
+     "stack": "    backoff_test.go:32: waited 1.02s before the second try, want at most 1s\n",
+     "file": "backoff_test.go",
+     "line": 32
+    }
+   ],
+   "steps": [],
+   "fingerprint": "29fee014d236af13",
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

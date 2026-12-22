@@ -1,0 +1,63 @@
+{
+  "since": "2026-12-15T08:00:00Z",
+  "deliveries": [
+    {
+      "at": "2026-12-18T14:52:00Z",
+      "sink": "team-slack",
+      "event": "failure",
+      "repo": "versatile-sh/vtc",
+      "run_id": 50322550471,
+      "attempt": 1,
+      "outcome": "sent",
+      "status": 200,
+      "ms": 184,
+      "type": "slack",
+      "tries": 1,
+      "workflow": "ci"
+    },
+    {
+      "at": "2026-12-18T14:52:00Z",
+      "sink": "google-chat:space",
+      "event": "failure",
+      "repo": "versatile-sh/vtc",
+      "run_id": 50322550471,
+      "attempt": 1,
+      "outcome": "sent",
+      "status": 200,
+      "ms": 96,
+      "type": "http",
+      "tries": 1,
+      "workflow": "ci",
+      "extension": "google-chat"
+    },
+    {
+      "at": "2026-12-18T11:20:00Z",
+      "sink": "browser-tests",
+      "event": "broken_test",
+      "repo": "versatile-sh/vtc",
+      "run_id": 50322531741,
+      "attempt": 1,
+      "outcome": "failed",
+      "status": 502,
+      "ms": 1210,
+      "error": "the endpoint answered 502",
+      "type": "teams",
+      "tries": 4,
+      "workflow": "ci"
+    },
+    {
+      "at": "2026-12-17T16:04:00Z",
+      "sink": "webhook-1",
+      "event": "regression",
+      "repo": "versatile-sh/vtc",
+      "run_id": 50322531741,
+      "attempt": 1,
+      "outcome": "sent",
+      "status": 204,
+      "ms": 41,
+      "type": "webhook",
+      "tries": 1,
+      "workflow": "ci"
+    }
+  ]
+}

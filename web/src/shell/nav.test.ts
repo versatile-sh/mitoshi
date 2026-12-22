@@ -43,7 +43,9 @@ describe('the menu', () => {
       [{ name: 'e2e', repo: 'o/r', test: 'ab12' }, 'tests'],
       [{ name: 'flaky', repo: 'o/r' }, 'tests'],
       [{ name: 'profile' }, 'tests'],
-      [{ name: 'pick', tab: 'trends' }, 'performance'],
+      [{ name: 'trends' }, 'performance'],
+      [{ name: 'delivery', only: 'o/r' }, 'performance'],
+      [{ name: 'tuning', tab: 'what-if' }, 'performance'],
       [{ name: 'repo', repo: 'o/r', tab: 'trends' }, 'performance'],
       [{ name: 'queue', only: 'o/r' }, 'performance'],
       [{ name: 'cost' }, 'performance'],
@@ -58,17 +60,20 @@ describe('the pages of the menu', () => {
     expect(new Set(names).size).toBe(names.length)
     for (const name of [
       'Local runs',
-      'Browser tests',
+      'Test results',
       'Flaky tests',
-      'Test profile',
+      'Test speed',
+      'Interface',
       'Queue time',
       'CI cost',
+      'Delivery',
+      'Tuning',
     ])
       expect(names).toContain(name)
   })
 
-  it('keep the addresses they had', () => {
-    const old = [
+  it('have these addresses', () => {
+    const known = [
       '',
       'repos',
       'prs',
@@ -76,18 +81,21 @@ describe('the pages of the menu', () => {
       'local',
       'insights',
       'failures',
-      'flaky',
-      'profile',
-      'e2e',
+      'tests',
+      'tests/flaky',
+      'tests/speed',
+      'tests/interface',
       'logs',
       'trends',
       'queue',
       'cost',
+      'delivery',
+      'tuning',
       'alerting/rules',
       'settings',
     ]
     const now = navPages.map((p) => href(navRoute(p.id)))
-    expect(now.toSorted()).toEqual(old.map((path) => `#/${path}`).toSorted())
+    expect(now.toSorted()).toEqual(known.map((path) => `#/${path}`).toSorted())
     for (const hash of now) expect(parseRoute(hash).name).not.toBe('notfound')
   })
 
@@ -102,12 +110,18 @@ describe('navSwitchOf', () => {
     const s = navSwitchOf({ name: 'queue' })
     expect(s?.title).toBe('Performance')
     expect(s?.value).toBe('queue')
-    expect(s?.views.map((v) => v.label)).toEqual(['Trends', 'Queue', 'Cost'])
+    expect(s?.views.map((v) => v.label)).toEqual(['Trends', 'Queue', 'Cost', 'Delivery', 'Tuning'])
   })
 
   it('keeps the repository when the other page can show one', () => {
     const s = navSwitchOf({ name: 'flaky', repo: 'o/r' })
-    expect(s?.views.map((v) => href(v.route))).toEqual(['#/e2e/o/r', '#/flaky/o/r', '#/profile/o/r'])
+    expect(s?.views.map((v) => href(v.route))).toEqual([
+      '#/tests/results/o/r',
+      '#/tests/flaky/o/r',
+      '#/tests/speed/o/r',
+      '#/tests/interface/o/r',
+    ])
+    expect(s?.views.map((v) => v.label)).toEqual(['Results', 'Flaky', 'Speed', 'Interface'])
   })
 
   it('is absent where there is nothing to switch to', () => {

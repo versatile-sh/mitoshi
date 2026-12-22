@@ -81,7 +81,7 @@ func (r E2ERecord) Failures(run E2ERunRecord) E2ERunFailures {
 	}
 	for _, t := range run.Run.Tests {
 		if hit[t.ID] {
-			out.Tests = append(out.Tests, E2ETestName{ID: t.ID, Spec: t.Spec, Project: t.Project, TitlePath: t.TitlePath})
+			out.Tests = append(out.Tests, E2ETestName{ID: t.ID, Spec: t.Spec, Project: t.Project, TitlePath: t.TitlePath, Tags: t.Tags})
 		}
 	}
 	return out

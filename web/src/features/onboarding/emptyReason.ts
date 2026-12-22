@@ -1,6 +1,12 @@
 import type { AppConfig } from '../../model/types'
 
-export const emptyReasons = ['signed_out', 'no_github_access', 'nothing_followed', 'not_linked'] as const
+export const emptyReasons = [
+  'signed_out',
+  'no_github_access',
+  'nothing_followed',
+  'not_linked',
+  'nothing_opened',
+] as const
 /** Why a team server lists no repository for this person, as `GET /api/config` reports it. */
 export type EmptyReason = (typeof emptyReasons)[number]
 

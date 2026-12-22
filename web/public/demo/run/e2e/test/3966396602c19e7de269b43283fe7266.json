@@ -1,0 +1,51 @@
+{
+ "framework": "go",
+ "source": "go-test-json",
+ "unavailable": [
+  "media",
+  "not_run",
+  "projects",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "3966396602c19e7de269b43283fe7266",
+  "spec": "github.com/versatile-sh/vtc/internal/cache",
+  "project": "",
+  "title_path": [
+   "TestRestoreAfterCrash"
+  ],
+  "outcome": "failed",
+  "expected": "passed",
+  "duration_ms": 236,
+  "retries": 0,
+  "media_count": 0,
+  "pictures": 0,
+  "failure": "new"
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": 236,
+   "worker": null,
+   "parallel": null,
+   "machine": "go-test-results",
+   "errors": [
+    {
+     "message": "open index: unexpected EOF",
+     "stack": "    restore_test.go:47: open index: unexpected EOF\n",
+     "file": "restore_test.go",
+     "line": 47
+    }
+   ],
+   "steps": [],
+   "fingerprint": "65da532c34dc877d",
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

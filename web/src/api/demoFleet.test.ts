@@ -77,9 +77,9 @@ describe('the repositories of the sample data', () => {
     const open = pulls.filter((p) => p.state === 'open').length
     expect(overview.repos.find((r) => r.repo === repo)?.open_prs).toBe(open)
     const asked = pulls.flatMap(({ number }) =>
-      ['pr', 'pr/context', 'pr/files', 'pr/e2e'].map((path) => at(path, { repo, number })),
+      ['pr', 'pr/context', 'pr/files', 'pr/e2e', 'pr/interface'].map((path) => at(path, { repo, number })),
     )
-    for (const path of [
+    const own = [
       'trends',
       'prs/page',
       'prs/counts',
@@ -95,8 +95,12 @@ describe('the repositories of the sample data', () => {
       'run/e2e',
       'run/e2e/compare',
       'run/e2e/timeline',
-    ])
-      asked.push(at(path, { repo, id: 1 }))
-    expect(asked.filter((file) => !files.has(file))).toEqual([])
+      'run/e2e/causes',
+      'run/interface',
+      'run/a11y',
+    ].map((path) => at(path, { repo, id: 1 }))
+    expect([...asked, ...own].filter((file) => !files.has(file))).toEqual([])
+    const folder = repo === demoRepos[0] ? 'demo/' : `demo/fleet/${repo.split('/')[1]}/`
+    expect(own.filter((file) => !file.startsWith(PUBLIC + folder))).toEqual([])
   })
 })

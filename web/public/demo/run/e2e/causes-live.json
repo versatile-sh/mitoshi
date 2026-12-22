@@ -1,0 +1,50 @@
+{
+ "causes": [
+  {
+   "id": "7d917b500a9e4bae",
+   "framework": "playwright",
+   "error": {
+    "message": "Error: expect(page).toHaveScreenshot(expected) failed"
+   },
+   "total": 1,
+   "tests": [
+    {
+     "id": "3894cdafc802da9e7090e580471f10a5",
+     "spec": "tests/home.visual.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Home page",
+      "matches the reference image"
+     ],
+     "line": 8,
+     "outcome": "failed",
+     "failure": "new"
+    }
+   ]
+  },
+  {
+   "id": "f2208db89b375681",
+   "framework": "playwright",
+   "error": {
+    "message": "Error: expect(locator).toHaveText(expected) failed"
+   },
+   "total": 1,
+   "tests": [
+    {
+     "id": "ea9c3f6d3e0c34f917334f1b7ab7a895",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Checkout",
+      "pays with a saved card"
+     ],
+     "line": 14,
+     "outcome": "failed",
+     "failure": "known",
+     "broken": true
+    }
+   ]
+  }
+ ],
+ "total": 2
+}

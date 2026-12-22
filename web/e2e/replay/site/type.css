@@ -1,0 +1,12 @@
+@font-face {
+  font-family: 'Shop Sans';
+  src: url('/shop-sans.woff2') format('woff2');
+  font-weight: 100 900;
+}
+
+body {
+  font:
+    16px / 1.5 'Shop Sans',
+    system-ui,
+    sans-serif;
+}

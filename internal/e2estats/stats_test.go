@@ -31,7 +31,8 @@ func TestRankingKeepsTheTwoFlakySignsAndUnknownsApart(t *testing.T) {
 		fact(5, "e", "default", "b", "firefox", model.E2EPassed, nil),
 	}
 	facts[2].Result.RunAttempt = 2
-	got := Tests("o/r", facts, func(t model.E2ETestName) bool { return t.Project == "firefox" })
+	facts[5].Test.TitlePath = []string{"pays"}
+	got := Tests("o/r", facts, model.NewQuarantine([]model.QuarantineEntry{{Suite: "a.spec.ts", Name: "pays"}}, at))
 	a, b := got[0], got[1]
 	if a.Runs != 5 || a.Failed != 2 || a.Skipped != 1 || *a.Flaky != 1 || a.MixedCommits != 1 || a.FailureRate != 0.5 || *a.FlakyRate != 0.25 {
 		t.Errorf("a = %+v", a)
@@ -63,7 +64,7 @@ func TestBrokenNeedsTwoFailuresAfterAPassOnTheDefaultBranch(t *testing.T) {
 		for i, o := range c.outcomes {
 			facts = append(facts, fact(int64(9-i), "", c.ref, "a", "", o, nil))
 		}
-		if got := Tests("o/r", facts, nil)[0].Broken; got != c.want {
+		if got := Tests("o/r", facts, model.Quarantine{})[0].Broken; got != c.want {
 			t.Errorf("%s: broken = %v", name, got)
 		}
 	}
@@ -136,7 +137,7 @@ func TestAPassOnOneMachineIsNoSignAgainstAFailureKeptByAnother(t *testing.T) {
 	for _, kept := range []bool{true, false} {
 		failed, again := fact(9, "x", "pr", "a", "", model.E2EFailed, nil), fact(9, "x", "pr", "a", "", model.E2EPassed, nil)
 		again.Result.RunAttempt, again.KeptFailure = 2, kept
-		if s := Tests("o/r", []model.E2ETestFact{again, failed}, nil)[0]; (s.MixedCommits == 0) != kept || s.Runs != 2 || s.Failed != 1 {
+		if s := Tests("o/r", []model.E2ETestFact{again, failed}, model.Quarantine{})[0]; (s.MixedCommits == 0) != kept || s.Runs != 2 || s.Failed != 1 {
 			t.Errorf("kept %v: %+v", kept, s)
 		}
 		first := &model.E2ETest{ID: "a", Outcome: model.E2EFailed}
@@ -176,7 +177,7 @@ func TestAnUnknownDurationIsInNoMedian(t *testing.T) {
 		fact(2, "b", "default", "a", "", model.E2EPassed, nil), fact(1, "a", "default", "a", "", model.E2EPassed, nil),
 	}
 	facts[0].Result.DurationMS, facts[1].Result.DurationMS = nil, nil
-	tests, specs := Tests("o/r", facts, nil), Specs("o/r", facts)
+	tests, specs := Tests("o/r", facts, model.Quarantine{}), Specs("o/r", facts)
 	if s := tests[0]; s.P50MS != nil || s.P95MS != nil || s.Runs != 1 || s.FailureRate != 1 {
 		t.Errorf("never timed = %+v", s)
 	}
@@ -199,14 +200,17 @@ func TestFleetNeverTurnsUnknownIntoZero(t *testing.T) {
 		{At: at, Totals: model.E2ETotals{Tests: 2, Passed: 1, Flaky: &one, NotRun: &one}, DurationMS: &ms},
 		{At: at.Add(24 * time.Hour), Totals: model.E2ETotals{Tests: 1, Failed: 1}, Limited: true},
 	}
-	f := Fleet(runs)
-	if f.Totals.Flaky != nil || f.Totals.NotRun != nil || *f.PassRate != 0.5 || *f.FlakyRate != 1 || *f.P50MS != 1000 || one != 1 {
+	f := Fleet(runs, Daily)
+	if *f.Totals.Flaky != 1 || *f.Totals.NotRun != 1 || *f.PassRate != 0.5 || *f.FlakyRate != 1 || *f.P50MS != 1000 || one != 1 {
 		t.Errorf("fleet = %+v", f)
+	}
+	if none := Fleet(runs[1:], Daily).Totals; none.Flaky != nil || none.NotRun != nil {
+		t.Errorf("no run could tell, and the sum is %+v", none)
 	}
 	if len(f.Trend) != 2 || f.Trend[1].FlakyRate != nil || f.Trend[1].P50MS != nil || !f.Runs[0].Limited {
 		t.Errorf("trend = %+v", f.Trend)
 	}
-	if e := Fleet(nil); e.PassRate != nil || e.Runs == nil {
+	if e := Fleet(nil, Daily); e.PassRate != nil || e.Runs == nil {
 		t.Errorf("empty = %+v", e)
 	}
 }

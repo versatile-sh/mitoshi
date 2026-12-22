@@ -17,6 +17,10 @@ const rows: Row[] = [
   { keys: ['g', 's'], text: 'Go to Settings' },
   { keys: ['j'], text: 'On a test of a run, go to the next failure' },
   { keys: ['k'], text: 'On a test of a run, go to the previous failure' },
+  { keys: ['←', '→'], text: 'In a replay, go to the step before or after', join: 'or' },
+  { keys: ['Home', 'End'], text: 'In a replay, go to the first or the last step', join: 'or' },
+  { keys: ['Space'], text: 'In a replay, play or pause' },
+  { keys: ['b'], text: 'In a replay, change between the page before and after the step' },
   { keys: ['a'], text: 'Ask Mitoshi, when the assistant is turned on' },
   {
     keys: ['Alt', 'S'],

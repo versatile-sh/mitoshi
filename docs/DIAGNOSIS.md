@@ -50,7 +50,7 @@ Everything that comes from CI (titles, tests, files, messages, excerpts) is untr
 
 ## Quarantine
 
-`diag.MarkQuarantined` sets `quarantined` on a failure whose `test` is, or is a subtest of, a quarantined test of the repository (the name alone, or the suite with `.`, `/`, `::` or a space before it). The engine and `GET /api/run/diagnosis` apply it on every read, so lifting a quarantine takes effect at once. FAIL001 to FAIL007 skip quarantined failures.
+`diag.MarkQuarantined` sets `quarantined` on a failure whose `test` is, or is a subtest of, a quarantined test of the repository (the name alone, or the suite with `.`, `/`, `::` or a space before it) whose quarantine is not over. The engine and `GET /api/run/diagnosis` apply it on every read, so lifting a quarantine takes effect at once. FAIL001 to FAIL007 skip quarantined failures.
 
 ## Flaky
 

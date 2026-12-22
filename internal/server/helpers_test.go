@@ -173,7 +173,13 @@ func newTestServer(t *testing.T, hub *fakeHub, st model.Store, opt Options) *Ser
 	if st != nil {
 		deps.Store = st
 	}
-	return New(deps, opt)
+	s := New(deps, opt)
+	t.Cleanup(func() {
+		if n := s.metrics.OutOfReach.Load(); n != 0 {
+			t.Errorf("%d reads or writes of a request went to a repository or tenant that no check had allowed", n)
+		}
+	})
+	return s
 }
 
 func do(h http.Handler, method, target string, mutate func(*http.Request)) *httptest.ResponseRecorder {

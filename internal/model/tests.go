@@ -20,7 +20,7 @@ const (
 const SourceVTC = "vtc"
 
 // TestCase is one test of a JUnit report or a vtc run record; Flaky is true when it failed and then passed inside the same report, or vtc labelled it flaky.
-// Cached and Retries come from vtc records only; Project is the browser project of an end-to-end test and part of its identity.
+// Cached and Retries come from vtc records only and Message from the test reader of an extension; Project is the browser project and part of the identity.
 type TestCase struct {
 	Suite     string     `json:"suite"`
 	Project   string     `json:"project,omitempty"`
@@ -32,6 +32,7 @@ type TestCase struct {
 	Cached    bool       `json:"cached,omitempty"`
 	Retries   int        `json:"retries,omitempty"`
 	Source    string     `json:"source,omitempty"`
+	Message   string     `json:"message,omitempty"`
 
 	Artifact   string     `json:"-"`
 	ArtifactID int64      `json:"-"`

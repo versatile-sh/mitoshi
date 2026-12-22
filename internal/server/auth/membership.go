@@ -91,10 +91,12 @@ type GrantSource interface {
 	Gen() uint64
 }
 
+const genPrime = 0x9E3779B97F4A7C15
+
 func (a *Auth) grantGen() uint64 {
 	gen := a.Bindings.Gen()
 	if a.Directory != nil {
-		gen += a.Directory.Gen() << 32
+		gen ^= a.Directory.Gen() * genPrime
 	}
 	return gen
 }

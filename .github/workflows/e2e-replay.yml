@@ -1,0 +1,116 @@
+name: e2e-replay
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-replay-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: e2e/replay
+
+jobs:
+  cypress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [electron, chrome, firefox]
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - run: node extract.js
+      - name: One test fails three times, one passes when it is tried again
+        run: |
+          node server.js &
+          npx cypress run --browser "$BROWSER" --spec cypress/e2e/checkout.cy.js || test $? -eq 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: replay-cypress-${{ matrix.browser }}
+          path: |
+            e2e/replay/cypress/results
+            e2e/replay/cypress/screenshots
+          if-no-files-found: error
+          retention-days: 14
+
+  other:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CYPRESS_INSTALL_BINARY: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - run: node extract.js
+      - run: |
+          node server.js &
+          node other.mjs selenium webdriverio puppeteer
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: replay-other
+          path: e2e/replay/results
+          if-no-files-found: error
+          retention-days: 14
+
+  check:
+    needs: [cypress, other]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: replay-*
+          path: ${{ runner.temp }}/proof
+      - name: Read what the recorder wrote with the reader of Mitoshi
+        env:
+          MITOSHI_REPLAY_PROOF: ${{ runner.temp }}/proof
+        run: go test -count=1 -v .
+
+  cost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - run: node extract.js
+      - name: Time a short test without and with the recorder
+        run: |
+          node server.js &
+          for _ in 1 2 3; do
+            PLAIN=1 npx cypress run --spec cypress/e2e/cost.cy.js
+            node cost.js without >> "$GITHUB_STEP_SUMMARY"
+            npx cypress run --spec cypress/e2e/cost.cy.js
+            node cost.js with >> "$GITHUB_STEP_SUMMARY"
+          done

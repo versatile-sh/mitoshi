@@ -11,7 +11,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/notify"
 )
 
-const testsPage = "https://mitoshi.example.com/#/e2e/acme/app"
+const testsPage = "https://mitoshi.example.com/#/tests/results/acme/app"
 
 func broke(n int) []model.E2EBroken {
 	since := model.E2EResult{RunID: 5, RunAttempt: 1, SHA: "0a1b2c3d4e5f", At: now.Add(-2 * time.Hour)}

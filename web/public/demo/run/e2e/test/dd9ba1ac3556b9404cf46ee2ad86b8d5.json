@@ -1,0 +1,41 @@
+{
+ "framework": "go",
+ "source": "go-test-json",
+ "unavailable": [
+  "media",
+  "not_run",
+  "projects",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "dd9ba1ac3556b9404cf46ee2ad86b8d5",
+  "spec": "github.com/versatile-sh/vtc/internal/cache",
+  "project": "",
+  "title_path": [
+   "TestKeyIsStable"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 8,
+  "retries": 0,
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": 8,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

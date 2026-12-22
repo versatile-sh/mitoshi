@@ -1,6 +1,6 @@
-# Browser tests
+# Test results
 
-Browser tests are the end-to-end and component tests that Playwright or Cypress runs in a real browser. Mitoshi reads their results from the artifacts your workflow already uploads: every test with its retries, the error, the steps, screenshots, videos and traces, one lane per worker, and the history of each test across runs. Nothing is recorded by a third party and no key is needed. The bytes stay in GitHub artifacts; Mitoshi opens them when a person asks for one.
+Mitoshi reads the results of your tests from the artifacts your workflow already uploads, for every stack. The unit and integration tests of Go, pytest, Jest, Vitest, Java, .NET, Rust and [the others](#every-other-stack) come from the report their tool writes. Playwright and Cypress also bring the retries, the steps, screenshots, videos and traces of each test. A run says what broke and if that is new, a pull request says what the change did to the tests, and each test has its history across runs. Nothing is recorded by a third party and no key is needed. The bytes stay in GitHub artifacts; Mitoshi opens them when a person asks for one.
 
 Mitoshi is an independent project. It is not affiliated with, endorsed by or sponsored by Cypress.io, Inc. or Microsoft; "Cypress" and "Playwright" name the tools the data comes from.
 
@@ -50,7 +50,7 @@ Cypress itself writes no file that keeps the retries of a test. Without vtc, add
 // cypress.config.js
 const { defineConfig } = require('cypress')
 const { createHash } = require('node:crypto')
-const { appendFileSync, mkdirSync, writeFileSync } = require('node:fs')
+const { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { env, pid } = require('node:process')
 
@@ -66,14 +66,32 @@ function outcomeOf({ state, attempts }) {
   return { pending: 'skipped', skipped: 'not_run' }[state] || state
 }
 
+function fileOf(ending, ...parts) {
+  const id = createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 16)
+  mkdirSync('cypress/results', { recursive: true })
+  return join('cypress/results', [env.GITHUB_RUN_ATTEMPT || 1, env.SHARD || 0, pid, id].join('-') + ending)
+}
+
+function replayOf(spec, title, retry) {
+  return fileOf('.replay.ndjson', spec, ...title, retry)
+}
+
+function keepReplay({ spec, title, retry, from, text, last }) {
+  const source = last && existsSync(spec) && { type: 'source', file: spec, text: readFileSync(spec, 'utf8') }
+  writeFileSync(replayOf(spec, title, retry), source ? text + JSON.stringify(source) + '\n' : text, { flag: from ? 'a' : 'w' })
+  return null
+}
+
+function attemptOf(spec, title, { state }, retry) {
+  const replay = replayOf(spec, title, retry)
+  return existsSync(replay) ? { state, replay } : { state }
+}
+
 function writeResults(spec, results) {
   if (!results || !results.stats) return
   const { startedAt, endedAt, failures } = results.stats
   const tests = results.tests || []
-  const id = createHash('sha256').update(spec.relative).digest('hex').slice(0, 16)
-  const name = [env.GITHUB_RUN_ATTEMPT || 1, env.SHARD || 0, pid, id].join('-') + '.json'
-  mkdirSync('cypress/results', { recursive: true })
-  writeFileSync(join('cypress/results', name), JSON.stringify({
+  writeFileSync(fileOf('.json', spec.relative), JSON.stringify({
     schema: 'mitoshi.cypress/1',
     cypress: launched.cypressVersion,
     browser: launched.browser && launched.browser.name,
@@ -85,7 +103,7 @@ function writeResults(spec, results) {
       state: t.state,
       duration_ms: t.duration,
       error: t.displayError || '',
-      attempts: (t.attempts || []).map((a) => ({ state: a.state })),
+      attempts: (t.attempts || []).map((a, retry) => attemptOf(spec.relative, t.title, a, retry)),
     })),
     screenshots: (results.screenshots || []).map((s) => ({ path: s.path })),
     video: results.video || '',
@@ -125,6 +143,7 @@ module.exports = defineConfig({
         writeProgress({ type: 'spec', spec: spec.relative, status: 'running' })
       })
       on('after:spec', writeResults)
+      on('task', { 'mitoshi:replay': keepReplay })
       on('after:run', (results) => {
         writeProgress({ type: 'end', status: results && results.totalFailed === 0 ? 'passed' : 'failed' })
       })
@@ -155,11 +174,66 @@ module.exports = defineConfig({
 - A spec file that does not compile has no tests, so it is shown as one failed test named after the file, with the error of the compiler and without a duration.
 - What Cypress does not report stays "not available": the error and the duration of each single attempt, the steps, and the worker. The run keeps the state of each attempt, so flaky tests are exact.
 
+### Record the steps of a Cypress test
+
+A screenshot shows how a test ended. A recording lets you [step through it](#replay-a-test): the page before and after each command, the console, the network and the source. The configuration above already keeps what the tests send; two things are left.
+
+1. Save the recorder of your Mitoshi, `https://mitoshi.example.com/replay/mitoshi-replay.js`, as `cypress/support/mitoshi-replay.js`. It is one readable file that needs no package.
+2. Start it in the support file:
+
+```js
+// cypress/support/e2e.js
+import './mitoshi-replay.js'
+
+globalThis.MitoshiReplay.cypress({ mask: ['[data-private]'] })
+```
+
+- **What is recorded.** Each failed attempt, and every attempt of a test that was tried again. `keep: 'all'` records the tests that passed too. Nothing is written under `cypress open`, unless you set `interactive: true`.
+- **Where it goes.** One file per attempt next to the results, at most 8 MB; `limits: { total: 4_000_000 }` makes it smaller. When an attempt has more, its steps and the page of the failure stay, other late pages are left out, and the replay says so.
+- **What is never written.** Passwords, one-time codes and card fields, the values of parameters such as `token` or `secret` in an address, headers, cookies, storage, and the bodies of requests. Name the rest in `mask`, a list of selectors: text and values inside them become dots before anything leaves the page. A command with `{ log: false }` is not recorded, and what it types is hidden.
+- **What a recording lacks.** Pages of another origin (`cy.origin`), the console and the network of an inner frame, WebSocket messages, and the styles of a sheet from another origin unless its `<link>` has `crossorigin`.
+- The recorder uses only documented events of Cypress, asks the network for nothing and does not change the result of a test.
+
+## Every other stack
+
+The unit and integration tests of any stack have the same pages. Write a report with what the tool already has, upload it, and give the artifact a name with `test-results` or `junit` in it:
+
+| Stack | Command | What the report tells |
+| --- | --- | --- |
+| Go | `go test -json ./... > test.json` | Packages with their times, subtests, reruns of gotestsum, builds that failed |
+| pytest | `pytest --junitxml=junit.xml` | Files, classes and parameters, the message of the assertion |
+| Jest | `jest --json --outputFile=test-results.json` | Files, titles in levels, files that could not be loaded |
+| Vitest | `vitest run --reporter=json --outputFile=test-results.json` | The same as Jest |
+| Node.js | `node --test --test-reporter=junit --test-reporter-destination=junit.xml` | Titles in levels, the place of the failure |
+| Java, Kotlin, Scala | Gradle and Maven write `TEST-*.xml` on their own | Classes, reruns of Surefire |
+| .NET | `dotnet test --logger trx` | Classes, categories as tags, start and end of each test |
+| Rust | `cargo nextest run --profile ci` with a JUnit report, or libtest JSON lines | Crates and binaries, reruns of nextest |
+| RSpec | `rspec --format RspecJunitFormatter --out junit.xml` | Files and full descriptions |
+| WebdriverIO | its `junit` reporter | Specs, with the browser as the project |
+| PHPUnit, Swift, ExUnit, GoogleTest | their JUnit file | Classes, modules or suites |
+| Bats, prove, Deno and others | TAP | Tests and groups |
+
+```yaml
+  - run: go test -json ./... > test.json
+  - uses: actions/upload-artifact@v4
+    if: ${{ !cancelled() }}
+    with:
+      name: test-results-${{ matrix.os }}
+      path: test.json
+```
+
+- **A shard of [vtc](26-vtc.md)** of any of these stacks is read from its record folder: upload `.vtc/spec/<i>` or `.vtc/shards/<i>` whole. The record in it names the shard, so one that left nothing is reported as missing. Its default artifact names, such as `test-shard-0`, need a pattern of their own in [`tests.artifact_globs`](../CONFIG.md#tests): `"*shard*"`.
+- **The same tests in two formats** count once, and the report that tells more wins. Upload both when you need both.
+- **What a format cannot tell** is said to be not available, never zero. A plain JUnit file has no attempts, so it cannot tell a flaky test from one that passed; run the failed tests again with the tool (`--rerun-fails` of gotestsum, `rerunFailingTestsCount` of Surefire, `retries` of nextest) and the report has both tries.
+- **The page uses the words of the tool**: packages for Go, classes for Java and .NET, files for pytest and Jest, specs only where the tool has specs.
+- **A run with several stacks** opens on all of them together, with the stack of each test beside it. The switch above the figures shows one alone.
+- **A run of tens of thousands of tests** opens with the 5,000 that tell most, failures first. The figures count all, the filters of the Tests view search all, and the CSV has every one.
+
 ## Only JUnit
 
-A JUnit file of either tool works, with less in it. It has no retries, so Mitoshi says that flakiness is **not available** instead of showing zero, and there are no steps or attempts. Name the artifact with `junit` in it. The JUnit file of Cypress holds the full title as one text, so a test read from it is not the same row as the test read from the file above: change format once, not back and forth.
+A JUnit file of Playwright or Cypress works, with less in it. It has no retries, so Mitoshi says that flakiness is **not available** instead of showing zero, and there are no steps or attempts. Name the artifact with `junit` in it. The JUnit file of Cypress holds the full title as one text, so a test read from it is not the same row as the test read from the file above: change format once, not back and forth.
 
-If one run has several formats, each test is counted once and the richest one wins: Playwright blob, Playwright JSON, Cypress results, JUnit. A JUnit file next to a richer report takes nothing away from it. A test that only the JUnit file has is still counted, and Mitoshi says how many tests that is.
+If one run has several formats of a browser suite, each test is counted once and the richest one wins: Playwright blob, Playwright JSON, Cypress results, JUnit. A JUnit file next to a richer report takes nothing away from it. A test that only the JUnit file has is still counted, and Mitoshi says how many tests that is.
 
 ## While the suite runs
 
@@ -322,8 +396,9 @@ A test has pictures only when the test tool saved them, and the lists mark each 
 | Not run | It was planned and never executed, for example because a hook failed or the run stopped. Not the same as skipped. A spec file that a shard never started, because vtc stopped after `max-failures`, is listed as not run with that reason; its tests are not known, so they are in no total |
 | New, known, unknown | The newest earlier result of this test on the base branch passed, failed, or does not exist |
 | Broken | At least the last two runs on the base branch failed after one that passed |
+| Quarantined | It failed, and somebody took it out of the verdict: the failure is shown and counted, and turns nothing red. **Quarantine ended** marks one whose last day is over, so its failure counts again |
 
-A browser test can fail while its job passes, for example with `continue-on-error`. The Failures tab of such a run says that no job failed and lists the browser tests that did, with a link to their causes.
+A test can fail while its job passes, for example with `continue-on-error`. The Failures tab of such a run says that no job failed and lists the tests that did, with a link to their causes.
 
 A [sink](21-alerting.md#browser-tests-that-broke) can tell your team when a test becomes broken, or when the flaky rate of the default branch goes above a number you choose.
 
@@ -337,13 +412,53 @@ The list of runs, the figures above the lists and the errors read more: the newe
 
 A test is identified by its repository, tool, project, file and full title. Renaming a test, or moving it to another file, starts a new history; moving it to another line does not.
 
+## Replay a test
+
+**Replay** on the page of a test opens the recording of an attempt: the page of the application as it was at each step, with the console, the network and the source of the same moment. The button is there when the attempt left a recording. A list of attempts stands above it when the test ran more than once.
+
+It opens at the step that failed.
+
+- **Page** shows the page after the step, or before it, with a mark on what the step acted on. A page wider than the panel is made smaller to fit; **Actual size** shows it pixel for pixel.
+- **The time line** under it has the pictures of the screen, a bar for each step and a mark for each error and failed request. Press or drag it to go to a moment. Play goes on by itself and cuts long waits short.
+- **Steps, Error, Console, Network and Source** follow the moment; a message or a request that came later is muted. Choose a row to go there; a message or a request then opens in full.
+- **Compare with** puts a second attempt beside the first, step by step. **Differences** lists what one of them did, printed or received and the other did not.
+- **The address** keeps the step, the list and the second attempt, so a link shows a colleague the same moment. Back returns to the test.
+
+| Key | Does |
+| --- | --- |
+| `←` `→` | The step before or after that acts on the page or checks it |
+| `↑` `↓` | In a list, the row above or below |
+| `Home` `End` | The first or the last step |
+| `Space` | Play or pause |
+| `b` | The page before the step, or after it |
+
+### Where a recording comes from
+
+| Suite | What to keep |
+| --- | --- |
+| Playwright 1.49 to 1.66 | The trace: `trace: 'on-first-retry'` or `'retain-on-failure'`, in the blob report or attached to a JUnit file. Its options `snapshots`, `screenshots` and `sources` give the pages, the pictures and the source; all three are on unless your configuration turns them off |
+| Cypress | The [recorder](#record-the-steps-of-a-cypress-test) in the support file |
+| Any other browser suite | The [same script](../REPLAY.md#record-any-other-suite), started by the suite itself |
+
+- **Another version of Playwright** may write a trace this server cannot read. The page then says which version it is and offers the download, which `npx playwright show-trace trace.zip` opens.
+- **What the recording does not have** is said in its place, with the option that adds it.
+- **Size.** A file of up to 32 MB is fetched from GitHub once and kept in the private cache of the server for a while. A larger one is read in place, only the parts a step needs, when the artifact was uploaded with `compression-level: 0`; the traces are compressed already, so that costs little space. In a compressed artifact it has to be fetched whole, once.
+- **How long.** A recording opens until GitHub deletes the artifact.
+
+The pages come from a test, so they are shown as pictures that can be read and selected: no script runs in them, they load nothing from any address, and a click in them does nothing ([how](../SECURITY-MODEL.md#pages-of-a-replay)).
+
 ## Over time
 
-**Tests** in the sidebar, on its **Browser** view, shows every followed repository, or the one you pick, over the time range of the page: the runs, the spec files, the tests and the errors. The tests have three orders: those that fail most, the flaky ones and the slowest.
+**Tests** in the sidebar, on its **Results** view, shows how the suites of every followed repository, or of the one you pick, did over the time range of the page, whatever they are written in.
 
-- **Tests in a run** says if the suite grows: the tests and the spec files of the middle run of each day, with the change since the first day of the range. Two tools of one run count together. A run that misses a shard, or whose report lists failures only, does not count, so a lost shard never looks like deleted tests. With several repositories on the page the middle run mixes their suites; pick one to read its growth.
+- **Overview** has the runs and the tests by result, the duration of a run, the share of failing and of flaky runs and the size of the suite, one point a day, or an hour for a range of up to two days. A click on a column opens the runs behind it. The rankings beside and under the charts show the first rows of each list and the way to all of them.
+- **Suites** has one row for what one stack runs in one repository: how many of its runs failed, how many were flaky, its time and its size. A row opens the overview of that suite.
+- **Runs**, **Files** (packages or classes, when the chosen stack has those), **Tests** and **Errors** are the lists. The tests have three orders: those that fail most, the flaky ones and the slowest. A flaky test is flaky **often** when it had one of its two signs in 20% of the runs it ran in or more, **sometimes** from 5%, else **rarely**.
+- **The filters** hold for every section: stack, branch, project, tag, system and author. One is there once the runs of the time range have two values of it. They stand in the address, so a link opens the same view. A run that was stored before the filters existed has no author, system or tag.
+
+- **Tests in a run** says if the suite grows: the tests of the middle run of each day, with the change since the first day of the range. Several stacks of one run count together. A run that misses a shard, or whose report lists failures only, does not count, so a lost shard never looks like deleted tests. With several repositories on the page the middle run mixes their suites; pick one to read its growth.
 - **Errors** says which error costs the most: how many attempts failed with it, retries included, in how many tests and runs, how much time those attempts took, and when it was first and last seen. A row opens the tests that had it, and each test opens in the newest run where it did. The errors of two repositories are never added up. The grouping, and what it cannot tell apart, is the one [above](#how-to-read-the-results).
-- **CSV** saves the list on the screen with every row of the time range, not only the ones shown (a list shows at most 300): runs, spec files, tests, flaky and slowest tests, errors, the tests with one error, the history of a test and, in a run, its tests. A fact that is not available is an empty cell. A cell that starts with `=`, `+`, `-`, `@`, a tab or a line break gets an apostrophe, so a spreadsheet does not run it as a formula. The text of an error is in the file only for a person who has `export`.
+- **CSV** saves the list on the screen with every row of the time range, not only the ones shown (a list shows at most 300): suites, runs, files, tests, flaky and slowest tests, errors, the tests with one error, the history of a test and, in a run, its tests. A fact that is not available is an empty cell. A cell that starts with `=`, `+`, `-`, `@`, a tab or a line break gets an apostrophe, so a spreadsheet does not run it as a formula. The text of an error is in the file only for a person who has `export`.
 
 ## How many machines
 
@@ -366,12 +481,16 @@ Over the Timeline of a finished run stands what another number of machines would
 - Without the `export` permission the text has no error, and the menu says so.
 - The address of the test is in the text only when Mitoshi has an address that others can open, so not on `127.0.0.1`.
 
+## Set a test aside
+
+**Quarantine** on the page of a failed or flaky test, and on the history of a test, takes its failures out of every verdict for 7, 30 or 90 days, or without an end. It asks for a reason and keeps who did it. The failure stays on the page with its mark, and once the day comes it counts again by itself. In a team only an admin can do it. [What a quarantine changes](14-concepts.md#flaky-tests-and-quarantine).
+
 ## A badge for a README
 
-A badge shows how the browser tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on the **Browser** view of **Tests** and press **Badge** over its runs: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
+A badge shows how the tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on the **Results** view of **Tests** and press **Badge** over its **Runs**: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
 
 ```md
-[![Browser tests](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/#/e2e/acme/shop)
+[![Test results](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/#/tests/results/acme/shop)
 ```
 
 | It says | When |
@@ -390,11 +509,11 @@ A badge shows how the browser tests of the newest completed run ended, to anybod
 
 Results need `read_runs`. Error text, steps and media need `export` as well, like job logs, because a screen can show data that GitHub does not mask. Every download of a trace is audited. Media are served only from the artifact of the run that was asked for, images and videos are recognised by their bytes, and anything else, a page included, is a download. Set [`tests.media: off`](../CONFIG.md#tests) to serve none.
 
-Open a downloaded trace with `npx playwright show-trace trace.zip`.
+A [replay](#replay-a-test) needs the same permissions as the trace it comes from, and opening one is audited like a download. A downloaded trace opens with `npx playwright show-trace trace.zip`.
 
 ## What a change did
 
-**Compare** in the Tests tab of a run, and **Browser tests** on the page of a pull request, say what a change did to each suite. A run is compared with its base: the newest run before it of the same workflow that has test reports, on the branch the pull request goes into. A run of no pull request is compared with the default branch.
+**Compare** in the Tests tab of a run, and **Tests** on the page of a pull request, say what a change did to each suite. A run is compared with its base: the newest run before it of the same workflow that has test reports, on the branch the pull request goes into. A run of no pull request is compared with the default branch.
 
 | List | The tests |
 | --- | --- |
@@ -410,16 +529,16 @@ Open a downloaded trace with `npx playwright show-trace trace.zip`.
 - **What is not known is not a zero.** When a shard or an artifact is missing, or the run is still going, a list says "at least 3", and the removed tests are left out because they may only be late or lost. The page names what is missing.
 - A JUnit file does not tell retries, so flaky tests cannot be compared with one.
 
-Scripts read the same from `GET /api/run/e2e/compare` and `GET /api/pr/e2e` ([contract](../CONTRACT.md#a-browser-suite-and-its-base)), and agents from the tool `get_e2e_comparison` ([the way to a repair](17-agent-task-guides.md#repair-the-browser-tests-that-a-change-broke)).
+Scripts read the same from `GET /api/run/e2e/compare` and `GET /api/pr/e2e` ([contract](../CONTRACT.md#a-test-suite-and-its-base)), and agents from the tool `get_e2e_comparison` ([the way to a repair](17-agent-task-guides.md#repair-the-browser-tests-that-a-change-broke)).
 
 ## In the pull request
 
 [`mitoshi analyze`](10-cli-tui-mcp.md#analyze) brings the comparison to GitHub: `--comment` keeps one comment on the pull request up to date, and `--status` sets a commit status that a branch rule can require. It needs no server. Add one last job to the workflow that runs the suite:
 
 ```yaml
-  browser-tests:
+  test-report:
     if: ${{ always() }}
-    needs: [e2e]
+    needs: [unit, e2e]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -437,16 +556,17 @@ Scripts read the same from `GET /api/run/e2e/compare` and `GET /api/pr/e2e` ([co
           GH_TOKEN: ${{ github.token }}
 ```
 
-- **`needs` names every other job of the workflow**, also those without browser tests. The run counts as complete when only this job is open. With another one open, the status stays pending and the comment says that the run is still going.
+- **`needs` names every other job of the workflow**, also those without tests. The run counts as complete when only this job is open. With another one open, the status stays pending and the comment says that the run is still going.
 - **`if: ${{ always() }}`** starts the job after a failed or cancelled one too, which is when it matters.
 - **Permissions.** `actions: read` is for the runs and their artifacts, `contents: read` for the checkout, which brings your `mitoshi.yaml`, `pull-requests: write` for the comment and `statuses: write` for the status. Leave out the ones you do not use; without the comment, `pull-requests: read` is enough to find the base branch.
 - **The comment** has the figures of both runs, the new failures with the first line of each error, and the known, fixed and flaky tests, folded. After it come the findings of the run. Names and errors stand inside code, so a test cannot mention a person or load an image there.
 - Add `--summary` to have the same text in the summary of the run.
-- **Two workflows with browser tests** need two names for their statuses, such as `--status-name 'mitoshi / nightly'`. A pull request has one comment, so use `--comment` in one of them only.
+- **Two workflows with tests** need two names for their statuses, such as `--status-name 'mitoshi / nightly'`. Each workflow keeps a comment of its own on the pull request.
+- **Tests in quarantine.** With a [list of them](10-cli-tui-mcp.md#tests), `--quarantine quarantine.json` shows their failures apart and keeps them out of the status. The file can come from your server in a step before, or stand in the repository.
 
 ### A status that a branch rule can require
 
-Add `mitoshi / browser tests` to the required checks of the branch. Require the status, not the job: the job is green when it could send the status, also a red one.
+Add `mitoshi / tests` to the required checks of the branch. Require the status, not the job: the job is green when it could send the status, also a red one.
 
 | Status | When |
 | --- | --- |
@@ -501,4 +621,4 @@ jobs:
 
 ## API and agents
 
-The routes are `GET /api/run/e2e`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/media`, `/api/e2e`, `/api/e2e/specs`, `/api/e2e/tests`, `/api/e2e/errors`, `/api/e2e/errors/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)); the lists take `format=csv`. Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history`, `list_e2e_errors` and `get_e2e_machines` ([agents](15-agents.md)).
+The routes are `GET /api/run/e2e`, `/api/run/e2e/tests`, `/api/run/e2e/causes`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/media`, `/api/run/e2e/replay`, `/api/e2e`, `/api/e2e/suites`, `/api/e2e/specs`, `/api/e2e/tests`, `/api/e2e/errors`, `/api/e2e/errors/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)); the lists take `format=csv`. Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history`, `list_e2e_errors`, `get_e2e_machines` and `get_e2e_replay` ([agents](15-agents.md)).

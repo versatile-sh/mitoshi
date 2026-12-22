@@ -26,7 +26,7 @@ const (
 )
 
 func exitCode(err error) int {
-	if errors.Is(err, errThreshold) {
+	if errors.Is(err, errThreshold) || errors.Is(err, errInterface) {
 		return exitThreshold
 	}
 	return exitFailure
@@ -45,6 +45,10 @@ type options struct {
 	status     bool
 	statusName string
 	limits     config.TestLimits
+
+	minCoverage *float64
+	maxNewA11y  *int
+	say         func(string)
 }
 
 type notifier interface {
@@ -62,7 +66,7 @@ type pullFinder interface {
 type engineViewer struct {
 	src model.Source
 	eng *engine.Engine
-	browserReader
+	testReader
 }
 
 func (e engineViewer) WorkflowText(ctx context.Context, run model.Run) (string, error) {
@@ -84,14 +88,16 @@ func (e engineViewer) RunView(ctx context.Context, repo string, id int64, attemp
 // Main runs the analyze command and returns the process exit code.
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var o options
-	var apiURL, configPath, serverURL string
+	var apiURL, configPath, serverURL, asidePath string
 	fs := cli.New("analyze", "<run-url>", "Reads one run and prints what is slow, broken or flaky in it, for a person, a script or an AI agent.").First("format", "fail-on")
 	fs.StringVar(&o.format, "format", "json", "`json|md|prompt`: data, a report, or a prompt that asks an AI agent for the fix")
 	fs.BoolVar(&o.summary, "summary", false, "append the report to the summary of the job, $GITHUB_STEP_SUMMARY")
 	fs.BoolVar(&o.comment, "comment", false, "keep one comment on the pull request up to date (needs pull-requests: write)")
-	fs.BoolVar(&o.status, "status", false, "post the browser tests of the run as a commit status that a branch rule can require (needs statuses: write)")
+	fs.BoolVar(&o.status, "status", false, "post the tests of the run as a commit status that a branch rule can require (needs statuses: write)")
 	fs.StringVar(&o.statusName, "status-name", defaultStatusName, "`name` of that commit status, one for each workflow that posts it")
+	fs.StringVar(&asidePath, "quarantine", "", "`file` with the tests in quarantine, whose failures are shown and count for nothing, or - for the standard input: what mitoshi tests quarantine list --format json prints")
 	fs.StringVar(&o.failOn, "fail-on", "", "exit 3 when there is a finding of this `severity` or a higher one: critical, high, medium, low or info. Exit 1 is a failure at run time and 2 a wrong command")
+	o.interfaceFlags(fs.Func)
 	fs.StringVar(&apiURL, "api-url", "", "GitHub API `URL`, for GitHub Enterprise Server")
 	fs.StringVar(&serverURL, "server", "", "read the run from the team server at this `URL`, with the session of mitoshi login")
 	fs.StringVar(&configPath, "config", "", "configuration `file` (default: mitoshi.yaml or .json here, if there is one)")
@@ -113,7 +119,15 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if serverURL != "" {
+		if asidePath != "" {
+			return fs.Misuse(stderr, "--quarantine is for the runs read from GitHub: a team server has its own list.")
+		}
 		return remoteAnalyze(ctx, o, serverURL, repo, id, attempt, stdout, stderr)
+	}
+	aside, err := readQuarantine(asidePath, time.Now())
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
+		return 2
 	}
 	token, err := github.Token(ctx)
 	if err != nil {
@@ -139,9 +153,9 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	defer n.Close()
-	o.notify, o.limits = n, cfg.TestLimits()
-	v := engineViewer{src, eng, browserReader{
-		reports: github.NewDiagSource(src, c, nil), globs: cfg.TestArtifactGlobs(), here: os.Getenv("GITHUB_RUN_ID"), log: log,
+	o.notify, o.limits, o.say = n, cfg.TestLimits(), func(text string) { _, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %s\n", text) }
+	v := engineViewer{src, eng, testReader{
+		reports: github.NewDiagSource(src, c, nil), globs: cfg.TestArtifactGlobs(), here: os.Getenv("GITHUB_RUN_ID"), aside: aside, log: log,
 	}}
 	if err := execute(ctx, o, repo, id, attempt, v, c, os.Getenv("GITHUB_STEP_SUMMARY"), stdout); err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
@@ -160,15 +174,21 @@ func (o options) validate() error {
 	return o.validStatus()
 }
 
+type document struct {
+	model.Analysis
+	Tests *testResults `json:"tests,omitempty"`
+}
+
 func execute(ctx context.Context, o options, repo string, id int64, attempt int, v viewer, api ghAPI, summaryPath string, stdout io.Writer) error {
 	view, err := v.RunView(ctx, repo, id, attempt)
 	if err != nil {
 		return err
 	}
-	tests := o.browserTests(ctx, v, view.Run)
-	md := tests.section(view.Run.URL, o.status) + Markdown(view)
+	tests := testsOf(ctx, v, view.Run)
+	ui := o.interfaceTests(ctx, v, view.Run, tests)
+	md := tests.section(view.Run.URL, o.status) + ui.section(view.Run.URL) + Markdown(view)
 	if o.format == "prompt" {
-		in := PromptInput{View: view}
+		in := PromptInput{View: view, Tests: tests.why()}
 		if wt, ok := v.(interface {
 			WorkflowText(context.Context, model.Run) (string, error)
 		}); ok {
@@ -181,7 +201,7 @@ func execute(ctx context.Context, o options, repo string, id int64, attempt int,
 		if _, err := io.WriteString(stdout, md); err != nil {
 			return err
 		}
-	} else if err := writeJSON(stdout, normalize(view.Analysis)); err != nil {
+	} else if err := writeJSON(stdout, document{normalize(view.Analysis), tests}); err != nil {
 		return err
 	}
 	if o.summary {
@@ -198,13 +218,14 @@ func execute(ctx context.Context, o options, repo string, id int64, attempt int,
 	if o.notify != nil {
 		o.notify.Send(ctx, view)
 	}
+	var failed error
 	if o.failOn != "" && hasAtLeast(view.Analysis.Findings, o.failOn) {
-		return errThreshold
+		failed = errThreshold
 	}
-	return nil
+	return errors.Join(failed, o.judgeInterface(ui))
 }
 
-func (o options) publish(ctx context.Context, v viewer, api ghAPI, repo string, run model.Run, md string, tests browserTests) error {
+func (o options) publish(ctx context.Context, v viewer, api ghAPI, repo string, run model.Run, md string, tests *testResults) error {
 	var failed error
 	if o.comment && run.SHA == "" {
 		failed = errors.New("--comment: the run has no head SHA")
@@ -213,10 +234,10 @@ func (o options) publish(ctx context.Context, v viewer, api ghAPI, repo string, 
 		if f, ok := v.(pullFinder); ok {
 			ofFork = func(ctx context.Context) (model.RunPull, bool, error) { return f.PullOfRun(ctx, run) }
 		}
-		failed = upsertComments(ctx, api, repo, run.SHA, md, ofFork)
+		failed = upsertComments(ctx, api, repo, run, md, ofFork)
 	}
-	if o.status {
-		failed = errors.Join(failed, tests.err, postStatus(ctx, api, repo, run, o.statusName, judge(tests, o.limits)))
+	if o.status && tests != nil {
+		failed = errors.Join(failed, tests.err, postStatus(ctx, api, repo, run, o.statusName, judge(*tests, o.limits)))
 	}
 	return failed
 }

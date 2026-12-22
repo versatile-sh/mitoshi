@@ -11,6 +11,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/pg"
+	"github.com/versatile-sh/mitoshi/internal/reach"
 )
 
 var (
@@ -28,7 +29,7 @@ const (
 
 type tenantKey struct{}
 
-// WithTenant binds the tenant (the repository owner) every store call of ctx must stay within.
+// WithTenant binds the tenant (the repository owner) every store call of ctx must stay within, for a job of the server; a request is bound by package reach.
 func WithTenant(ctx context.Context, tenant string) context.Context {
 	return context.WithValue(ctx, tenantKey{}, strings.ToLower(strings.TrimSpace(tenant)))
 }
@@ -54,7 +55,7 @@ type LogMaintainer interface {
 	MaintainLogs(ctx context.Context, now, cutoff time.Time) (int, error)
 }
 
-// Retention is how long samples, runs with their analyses, job logs, browser test results and audit rows are kept; a zero duration keeps that kind forever.
+// Retention is how long each kind of row is kept; a zero duration keeps that kind forever. Runs go with their analyses and test results, and the audit window also holds for tokens that ended.
 type Retention struct {
 	Samples  time.Duration
 	Analyses time.Duration
@@ -63,17 +64,19 @@ type Retention struct {
 	E2E      time.Duration
 }
 
-// Swept counts the rows one sweep removed per kind; Runs includes the analyses and Logs the indexed log lines, E2E the browser test results.
+// Swept counts the rows one sweep removed per kind; Runs includes the analyses and Logs the indexed log lines, E2E the browser test results
+// with what they left about the interface.
 type Swept struct {
 	Samples int `json:"samples"`
 	Runs    int `json:"runs"`
 	Audit   int `json:"audit"`
 	Logs    int `json:"logs"`
 	E2E     int `json:"e2e"`
+	Tokens  int `json:"tokens"`
 }
 
 // Total is the number of rows removed across kinds.
-func (w Swept) Total() int { return w.Samples + w.Runs + w.Audit + w.Logs + w.E2E }
+func (w Swept) Total() int { return w.Samples + w.Runs + w.Audit + w.Logs + w.E2E + w.Tokens }
 
 // Sweep prunes s as of now; a kind whose cutoff is not a strict past instant is left alone.
 func (r Retention) Sweep(ctx context.Context, s model.Store, now time.Time) (Swept, error) {
@@ -113,6 +116,17 @@ func (r Retention) Sweep(ctx context.Context, s model.Store, now time.Time) (Swe
 	}
 	if es, ok := s.(model.E2EStore); ok && r.E2E > 0 {
 		if out.E2E, err = es.PruneE2E(ctx, now.Add(-r.E2E)); err != nil {
+			return out, err
+		}
+	}
+	if tp, ok := s.(TokenPruner); ok && r.Audit > 0 {
+		if out.Tokens, err = tp.PruneTokens(ctx, now.Add(-r.Audit)); err != nil {
+			return out, err
+		}
+	}
+	if us, ok := s.(model.UIStore); ok && r.E2E > 0 {
+		n, err := us.PruneUI(ctx, now.Add(-r.E2E))
+		if out.E2E += n; err != nil {
 			return out, err
 		}
 	}
@@ -207,11 +221,44 @@ func scopedTenant(ctx context.Context) (string, bool) {
 	return t, ok
 }
 
-func guardTenant(ctx context.Context, tenant string) error {
+func boundTo(ctx context.Context, tenant string) error {
 	if t, ok := scopedTenant(ctx); ok && t != tenant {
 		return ErrTenantMismatch
 	}
 	return nil
+}
+
+func guardTenant(ctx context.Context, tenant string) error {
+	if err := boundTo(ctx, tenant); err != nil {
+		return err
+	}
+	return reach.Tenant(ctx, tenant)
+}
+
+func guardPart(ctx context.Context, tenant string) error {
+	if err := boundTo(ctx, tenant); err != nil {
+		return err
+	}
+	return reach.Part(ctx, tenant)
+}
+
+func guardRepos(ctx context.Context, tenant string, repos []string) error {
+	if err := boundTo(ctx, tenant); err != nil {
+		return err
+	}
+	for _, repo := range repos {
+		if err := reach.Repo(ctx, repo); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func requireMaintenance(ctx context.Context) error {
+	if _, ok := scopedTenant(ctx); ok {
+		return ErrNeedsMaintenanceScope
+	}
+	return reach.All(ctx)
 }
 
 func tenantForRepo(ctx context.Context, repo string) (string, error) {
@@ -227,7 +274,7 @@ func tenantForRepo(ctx context.Context, repo string) (string, error) {
 			return "", ErrTenantMismatch
 		}
 	}
-	return owner, nil
+	return owner, reach.Repo(ctx, repo)
 }
 
 func tenantForAudit(ctx context.Context, e model.AuditEntry) (string, error) {

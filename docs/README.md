@@ -24,13 +24,17 @@ Start with the guide. Each page is short and task oriented.
 | [16 Releases](guide/16-releases.md) | Install today and what a release will carry |
 | [19 Enterprise](guide/19-enterprise.md) | Identity, audit, retention and deployment controls |
 | [20 Quick start (team)](guide/20-quick-start-team.md) | Run one shared server with Docker Compose |
-| [21 Alerting](guide/21-alerting.md) | Rules, sinks and thresholds |
+| [21 Alerting](guide/21-alerting.md) | Rules, sinks and what both did lately |
 | [22 Data sources](guide/22-data-sources.md) | Webhook, active, idle and no-Actions states |
 | [23 Settings](guide/23-settings.md) | What each Settings tab changes |
 | [24 FAQ](guide/24-faq.md) | Short answers |
 | [25 CI cost](guide/25-ci-cost.md) | Billable minutes and cost per repository, workflow and runner class, and the price table |
 | [26 vtc](guide/26-vtc.md) | Read vtc run records, show cache and flaky data, and give timings back to vtc |
-| [27 Browser tests](guide/27-end-to-end-tests.md) | Playwright and Cypress results: retries, errors, media, shards and the history of each test |
+| [27 Test results](guide/27-end-to-end-tests.md) | The tests of every stack: causes, what a change did, shards, media and the history of each test |
+| [28 Tuning](guide/28-tuning.md) | Where the time of a pipeline goes, what a change would do, runner sizes, caches and waste |
+| [29 Delivery](guide/29-delivery.md) | Deploys, lead time, failure rate and time to restore, and what each was counted from |
+| [30 Interface and accessibility](guide/30-interface-and-accessibility.md) | Which controls the browser tests use, and which accessibility problems the tested pages have |
+| [31 Extensions](guide/31-extensions.md) | A folder that adds detectors, test readers, sinks, panels, prices or links while the server runs |
 
 ## Reference
 
@@ -38,6 +42,7 @@ Start with the guide. Each page is short and task oriented.
 |---|---|
 | [CONTRACT.md](CONTRACT.md) | Packages, signatures, commands, HTTP API, sample transport |
 | [CONFIG.md](CONFIG.md), [config.schema.json](config.schema.json) | The `mitoshi.yaml` reference and its schema |
+| [REPLAY.md](REPLAY.md) | The model and the file of a replay, the limits, and how any browser suite can record one |
 | [EXPORT.md](EXPORT.md) | Prometheus CI metrics, OTLP export, incident sinks and the Grafana dashboard |
 | [AUTHZ.md](AUTHZ.md) | The authorization model and policy file |
 | [DEPLOY.md](DEPLOY.md) | Docker Compose, Helm, systemd, Render, Postgres, backups, upgrades |

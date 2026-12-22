@@ -19,12 +19,15 @@ import {
   Tip,
 } from '../../ui'
 import { tabIds } from '../../ui/Tabs'
+import { ExtensionLinks } from '../extensions/ExtensionLinks'
+import { repoValues } from '../extensions/read'
 import { usePrContextQuery, usePrQuery } from './api'
 import { baseDelta, openToGreen } from './baseline'
 import { rollupParts, rollupSummary, rollupText, statCells, treeSummary, workflowTree } from './derive'
 import { PrActions } from '../actions/PrActions'
 import { usePullTests } from '../e2e/compareApi'
 import { type SilentHead, useHead } from './head'
+import { usePullInterface } from '../interface/interfaceApi'
 import { canParseHtml, HtmlBody } from './HtmlBody'
 import { PrBody } from './PrBody'
 import { PrFindings } from './PrAside'
@@ -87,6 +90,7 @@ const Subtitle = ({ pr, silent, now }: HeadProps & { now: number }) => (
 export const PrHeaderActions = ({ pr, children }: { pr: PrSummary; children?: ReactNode }) => (
   <>
     {children}
+    <ExtensionLinks on="pull_request" values={{ ...repoValues(pr.repo), number: pr.number }} />
     <LinkButton href={pr.url} icon="external" external label="Open the pull request on GitHub">
       Open on GitHub
     </LinkButton>
@@ -205,15 +209,16 @@ type OverviewProps = {
   followed: RunSummary[] | undefined
   context: PrContext | undefined
   tests: PrTestsProps['answer']
+  ui: PrTestsProps['ui']
   now: number
 }
 
-const Overview = ({ data, silent, followed, context, tests, now }: OverviewProps) => {
+const Overview = ({ data, silent, followed, context, tests, ui, now }: OverviewProps) => {
   const { pr } = data
   const delta = followed ? baseDelta(data, followed) : null
   const deltas = new Map((delta?.workflows ?? []).map((w) => [w.workflow.toLowerCase(), w]))
   const nodes = workflowTree(data)
-  const placed = tests.currentData !== undefined || tests.isError
+  const placed = (tests.currentData !== undefined || tests.isError) && ui !== undefined
   return (
     <>
       <PrVerdict verdict={verdictOf(pr, context, silent !== null)} detail={data} />
@@ -231,7 +236,7 @@ const Overview = ({ data, silent, followed, context, tests, now }: OverviewProps
             >
               <PrWorkflows nodes={nodes} pr={pr} now={now} silent={silent} deltas={deltas} />
             </Cell>
-            <PrTests answer={tests} now={now} />
+            <PrTests answer={tests} ui={ui} now={now} />
             <Description key={String(placed)} pr={pr} context={placed ? context : undefined} />
           </>
         }
@@ -267,6 +272,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
   const { data, isLoading, isError, error, refetch } = usePrQuery({ repo: route.repo, number: route.number })
   const ctx = usePrContextQuery({ repo: route.repo, number: route.number })
   const tests = usePullTests({ repo: route.repo, number: route.number })
+  const ui = usePullInterface({ repo: route.repo, number: route.number })
   const context: PrContext | undefined = ctx.data ?? (ctx.isError ? UNAVAILABLE : undefined)
   const head = useHead({ repo: route.repo, number: route.number }, data, context)
   const view: PrView = route.tab ?? 'overview'
@@ -347,6 +353,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
             followed={head.followed}
             context={context}
             tests={tests}
+            ui={ui}
             now={now}
           />
         )}

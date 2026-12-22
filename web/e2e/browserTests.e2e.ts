@@ -90,7 +90,7 @@ test.describe('browser tests', () => {
     await open(page, CARD)
     await page.getByRole('button', { name: 'Copy this test for AI' }).click()
     const text = await page.evaluate(() => navigator.clipboard.readText())
-    expect(text).toMatch(/^# 1 browser test to fix\n/)
+    expect(text).toMatch(/^# 1 test to fix\n/)
     expect(text).toContain(`- Repository: ${REPO}`)
     expect(text).toMatch(/- Branch: \S+\n- Commit: [0-9a-f]{7,40}\n/)
     expect(text).toContain('## Checkout › pays with a saved card')
@@ -220,20 +220,20 @@ test.describe('browser tests', () => {
 
   test('never open a repository by themselves, not even the last one seen', async ({ page }) => {
     const picker = page.getByRole('button', { name: /^Repository/ })
-    await open(page, `#/e2e/${REPO}?tab=flaky`)
+    await open(page, `#/tests/results/${REPO}?tab=flaky`)
     await expect(picker).toContainText(REPO)
-    for (const go of ['#/', '#/e2e']) await page.evaluate((to) => (location.hash = to), go)
+    for (const go of ['#/', '#/tests']) await page.evaluate((to) => (location.hash = to), go)
     await expect(picker).toContainText('All')
     await page.reload()
     await expect(picker).toContainText('All')
-    expect(await hashOf(page)).toBe('#/e2e')
+    expect(await hashOf(page)).toBe('#/tests')
   })
 })
 
 test('the repository list opens in place, whole on the screen, and only a choice opens a repository', async ({
   page,
 }) => {
-  await open(page, '#/e2e')
+  await open(page, '#/tests')
   await page.getByRole('button', { name: /^Repository/ }).click()
   const list = page.locator('[data-slot="popover-content"]')
   const choice = list.getByRole('option', { name: REPO })
@@ -245,8 +245,8 @@ test('the repository list opens in place, whole on the screen, and only a choice
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(size?.width ?? 0)
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(size?.height ?? 0)
   expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
-  expect(await hashOf(page)).toBe('#/e2e')
+  expect(await hashOf(page)).toBe('#/tests')
   await choice.click()
-  await expect.poll(() => hashOf(page)).toBe(`#/e2e/${REPO}`)
+  await expect.poll(() => hashOf(page)).toBe(`#/tests/results/${REPO}`)
   await expect(list).toHaveCount(0)
 })

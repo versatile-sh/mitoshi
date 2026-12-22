@@ -4,6 +4,7 @@ import (
 	"math"
 	"math/bits"
 	"sort"
+	"sync"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -90,29 +91,38 @@ func historyIndex(in model.Input) (jobs, steps map[string][]histPoint) {
 	return jobs, steps
 }
 
+var recentPicks = sync.OnceValue(func() []uint16 {
+	var picks []uint16
+	for mask := range 1 << regTestHistory {
+		if bits.OnesCount(uint(mask)) == regTestRecent {
+			picks = append(picks, uint16(mask))
+		}
+	}
+	return picks
+})
+
+func subsetSums(sums, series []float64) {
+	for mask := 1; mask < len(sums); mask++ {
+		sums[mask] = sums[mask&(mask-1)] + series[bits.TrailingZeros(uint(mask))]
+	}
+}
+
 func permutationP(series []float64) float64 {
-	n := len(series)
-	obs := mean(series[n-regTestRecent:]) - mean(series[:n-regTestRecent])
-	total, hits := 0, 0
-	for mask := 0; mask < 1<<n; mask++ {
-		if bits.OnesCount(uint(mask)) != regTestRecent {
-			continue
-		}
-		var recent, rest float64
-		for i, v := range series {
-			if mask>>i&1 == 1 {
-				recent += v
-			} else {
-				rest += v
-			}
-		}
-		stat := recent/regTestRecent - rest/float64(n-regTestRecent)
-		total++
-		if stat >= obs-1e-9 {
+	const split = 8
+	var low [1 << split]float64
+	var high [1 << (regTestHistory - split)]float64
+	subsetSums(low[:], series[:split])
+	subsetSums(high[:], series[split:])
+	all := low[len(low)-1] + high[len(high)-1]
+	obs := mean(series[regTestHistory-regTestRecent:]) - mean(series[:regTestHistory-regTestRecent])
+	picks, hits := recentPicks(), 0
+	for _, pick := range picks {
+		recent := low[pick&(1<<split-1)] + high[pick>>split]
+		if recent/regTestRecent-(all-recent)/(regTestHistory-regTestRecent) >= obs-1e-9 {
 			hits++
 		}
 	}
-	return float64(hits) / float64(total)
+	return float64(hits) / float64(len(picks))
 }
 
 func holm(ts []*regTarget) {

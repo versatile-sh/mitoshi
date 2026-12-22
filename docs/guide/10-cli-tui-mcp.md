@@ -9,26 +9,30 @@ Start here:
   mitoshi serve --open
 
 On this machine:
-  serve     the dashboard of your repositories
-  watch     the dashboard, opened on one run
-  tui       the same runs in the terminal
-  analyze   one run as data, a report or a prompt
-  mcp       the same answers for an AI agent
-  run       run commands or a workflow job here, recorded
-  token     the token to send data to a server
-  app       a GitHub App for serve, instead of your token
+  serve           the dashboard of your repositories
+  watch           the dashboard, opened on one run
+  tui             the same runs in the terminal
+  analyze         one run as data, a report or a prompt
+  tests           the tests in quarantine, also for a test runner
+  mcp             the same answers for an AI agent
+  run             run commands or a workflow job here, recorded
+  extension       write, check and list extensions
+  token           the token to send data to a server
+  app             a GitHub App for serve, instead of your token
 
 In a job of GitHub Actions:
-  sample    record CPU, memory, disk and tests while it runs
+  sample          record CPU, memory, disk and tests while it runs
 
 For a team:
-  server    the server of a team
-  login     sign in to it
-  logout    sign out of it
-  access    why somebody can or cannot read a repository
-  migrate   apply the pending migrations of its database
-  backup    write a backup
-  restore   restore one into an empty database
+  server          the server of a team
+  login           sign in to it
+  logout          sign out of it
+  auth            test the sign-in providers of a configuration
+  access          why somebody can or cannot read a repository
+  migrate         apply the pending migrations of its database
+  backup          write a backup
+  restore         restore one into an empty database
+  support-bundle  one file to send when you ask for help
 
 mitoshi <command> --help shows its flags. mitoshi version prints the version.
 ```
@@ -110,9 +114,12 @@ With `--server https://mitoshi.example.com` and no `--repo` it lists the reposit
 | `--fail-on` | | Exit 3 when a finding at or above `critical`, `high`, `medium`, `low` or `info` exists |
 | `--summary` | `false` | Append the Markdown to `$GITHUB_STEP_SUMMARY` |
 | `--comment` | `false` | Keep one pull request comment up to date (needs `pull-requests: write`) |
-| `--status` | `false` | Post the browser tests of the run as a commit status that a branch rule can require (needs `statuses: write`) |
-| `--status-name` | `mitoshi / browser tests` | Name of that status, at most 100 characters; give each workflow its own |
-| `--server` | | Read the run from the team server at this URL, with the session of `mitoshi login`. `--comment` and `--status` need GitHub and cannot be combined with it, and the text has no browser tests |
+| `--status` | `false` | Post the tests of the run as a commit status that a branch rule can require (needs `statuses: write`) |
+| `--status-name` | `mitoshi / tests` | Name of that status, at most 100 characters; give each workflow its own |
+| `--quarantine` | | A file with the tests in quarantine, or `-` for the standard input: what [`mitoshi tests quarantine list --format json`](#tests) prints. Their failures are shown and count for nothing. Not with `--server`, which has its own list |
+| `--min-interface-coverage` | | Exit 3 when the browser tests used less than this percentage of the controls of the [interface](30-interface-and-accessibility.md#limits), or when the run does not tell |
+| `--max-new-a11y` | | Exit 3 when the run has more [new accessibility problems](30-interface-and-accessibility.md#limits) than this number, or when it does not tell |
+| `--server` | | Read the run from the team server at this URL, with the session of `mitoshi login`. `--comment`, `--status` and the two limits of the interface need GitHub and cannot be combined with it |
 | `--api-url` | `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
 | `--config` | | Configuration file |
 
@@ -120,18 +127,25 @@ With `--server https://mitoshi.example.com` and no `--repo` it lists the reposit
 mitoshi analyze https://github.com/owner/name/actions/runs/123 --fail-on high --format md
 ```
 
-Exit status: `0` success (also `--help`), `1` runtime failure (no token, an API error, a comment or a status that could not be sent), `2` usage error, `3` a finding reached the `--fail-on` severity. Failed browser tests do not change it: the status carries them.
+Exit status: `0` success (also `--help`), `1` runtime failure (no token, an API error, a comment or a status that could not be sent), `2` usage error, `3` a finding reached the `--fail-on` severity, or a limit of the interface is not met; the reason is on stderr. Failed tests do not change it: the status carries them.
 
-With `--format md`, `--summary`, `--comment` or `--status` the command also reads the Playwright, Cypress and browser JUnit reports of the run and of the run it is [compared with](27-end-to-end-tests.md#what-a-change-did), from their artifacts, and puts a section on them first. The JSON does not have it. The colour of the status follows [`tests.limits`](../CONFIG.md#tests).
+With `--format md`, `--summary` or `--comment` the text also has what the run changed on the [interface and its accessibility](30-interface-and-accessibility.md#in-the-pull-request), when its tests leave such files.
+
+The command also reads the test reports of the run, [of any stack](27-end-to-end-tests.md#every-other-stack), and of the run it is [compared with](27-end-to-end-tests.md#what-a-change-did), from their artifacts:
+
+- `md`, the summary and the comment start with what the change did to the tests.
+- `json` has the same under `tests`: `runs`, one comparison per tool, as in [`GET /api/run/e2e/compare`](../CONTRACT.md#a-test-suite-and-its-base), and `causes`, why the tests failed. When the reports could not be read, `tests.error` says so.
+- `prompt` has the failed tests under their causes, each with the text of one failure.
+- The colour of the status follows [`tests.limits`](../CONFIG.md#tests).
 
 ### In the last job of a workflow
 
 One job after all others keeps the comment and the status of a pull request up to date:
 
 ```yaml
-  browser-tests:
+  test-report:
     if: ${{ always() }}
-    needs: [e2e]
+    needs: [unit, e2e]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -140,7 +154,38 @@ One job after all others keeps the comment and the status of a pull request up t
       statuses: write
 ```
 
-`needs` names every other job of the workflow. The steps, the rules of the status and a second workflow for pull requests from forks are in [Browser tests](27-end-to-end-tests.md#in-the-pull-request).
+`needs` names every other job of the workflow. The steps, the rules of the status and a second workflow for pull requests from forks are in [Test results](27-end-to-end-tests.md#in-the-pull-request).
+
+## tests
+
+`mitoshi tests quarantine list [flags]` prints the [quarantined tests](14-concepts.md#flaky-tests-and-quarantine) of a repository: which, who, why and until when.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--repo` | `$GITHUB_REPOSITORY` | The repository, as `owner/name` |
+| `--format` | `table` | `table`, `json` or `csv`, or the form of a test runner: `go`, `playwright`, `jest`, `vitest`, `pytest`, `cargo`, `nextest`, `dotnet`, `maven` |
+| `--server` | | Read it from the team server at this URL, with the session of `mitoshi login` |
+| `--store` | the one of `mitoshi serve` | Read it from the store at this place |
+
+The forms of the runners have only the tests of that runner whose quarantine is not over, so the runner skips them and the job stays green:
+
+```sh
+go test -skip "$(mitoshi tests quarantine list --format go)" ./...
+npx playwright test --grep-invert "$(mitoshi tests quarantine list --format playwright)"
+npx jest -t "$(mitoshi tests quarantine list --format jest)"
+npx vitest run -t "$(mitoshi tests quarantine list --format vitest)"
+dotnet test --filter "$(mitoshi tests quarantine list --format dotnet)"
+cargo nextest run -E "$(mitoshi tests quarantine list --format nextest)"
+mvn test -Dtest="$(mitoshi tests quarantine list --format maven)"
+
+mapfile -t skip < <(mitoshi tests quarantine list --format pytest)
+pytest "${skip[@]}"
+
+mapfile -t skip < <(mitoshi tests quarantine list --format cargo)
+cargo test -- "${skip[@]}"
+```
+
+An empty list skips nothing. Go, Jest, Vitest and `cargo test` know a test by its name alone, so a test with the same name in another package or file is skipped too. Cypress has no option for this. Exit status: `0` success, `1` when the list cannot be read, `2` usage error.
 
 ## mcp
 
@@ -197,6 +242,32 @@ On a local server use `mitoshi token` (no `--server`) for the bearer. The endpoi
 | `--server` | `http://127.0.0.1:7788` | The local server that shows the run live |
 | `--ingest-token` | | Ingest token of that server; without it, the one it left in its token file |
 | `--store` | `file:$XDG_STATE_HOME/mitoshi` | Where the run is kept |
+
+## extension
+
+An [extension](../CONFIG.md#extensions) is a folder that adds detectors, test readers, sinks, panels, runner prices or links to `serve` or to a team server.
+
+| Command | What it does |
+|---|---|
+| `mitoshi extension new <kind> <name>` | Writes a folder to start from. The kinds are `detector`, `test-reader`, `sink`, `panel`, `prices` and `link` |
+| `mitoshi extension check <folder>` | Reads it as a server does and says what is wrong, with the file and the line, or what it would do: the findings in a run that is made up, the results in its sample reports, the message for each event, and where its links lead. It sends nothing, and it runs the programs of the extension on this machine |
+| `mitoshi extension list` | Shows each extension of the folder that `serve` loads: name, version, what it adds, its digest and what is wrong. The digest is the value for [`extensions.pins`](../CONFIG.md#extensions) |
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--program` | `false` | With `new`: write a program instead of data, for a `detector` or a `test-reader` |
+| `--dir` | | With `new`: the folder to write it in, else the one you are in. With `list`: the folder to read, else the one of `serve` |
+| `--sample` | | With `check`: a report for its test readers, else the files in its folder `samples` |
+| `--config` | | With `list`: the configuration that says where the extensions are |
+| `--format` | `text` | With `check` and `list`: `text` or `json` |
+
+```sh
+mitoshi extension new sink our-chat
+mitoshi extension check our-chat
+mv our-chat ~/.config/mitoshi/extensions/
+```
+
+Exit status: `0` when nothing is wrong, `1` when `check` found something or the command could not do its work, `2` for a usage error. `check` in the workflow of the repository that holds your extensions keeps a broken one from reaching the server.
 
 ## token
 
@@ -270,6 +341,16 @@ It never fails a job: a wrong flag is an annotation and the exit status is still
 |---|---|---|
 | `--server` | `$MITOSHI_SERVER` | URL of the team server |
 
+## auth
+
+`mitoshi auth check [flags]` tests every sign-in provider of a configuration: the secret, discovery, the keys, the client, the redirect address, the claims, the level and the sign-out. It signs nobody in, prints no secret, and says what to fix and which addresses to register. It exits 0 when all is ready and 1 when something is to fix. The fields of each provider are in [AUTH-PROVIDERS.md](../AUTH-PROVIDERS.md).
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--config` | | Configuration file of the team server |
+| `--provider` | | The `id` of one provider; without it every provider is tested |
+| `--json` | `false` | Print the result as JSON |
+
 ## access
 
 `mitoshi access explain [flags]` prints allow or deny and the rule behind every step. On a configuration that has no GitHub App or OAuth client yet it tells you to run `mitoshi server --config <file> --setup` first.
@@ -312,3 +393,25 @@ It never fails a job: a wrong flag is an annotation and the exit status is still
 | `--admin-store` | `$MITOSHI_RESTORE_ADMIN_STORE`, else the DSN of the owner | `postgres://` DSN of a role with `BYPASSRLS` and `CREATEROLE` that runs `pg_restore` |
 | `--blobs` | `platform.blobs.file.dir` of the configuration | Folder for the blobs |
 | `--clean` | `false` | Delete what is in the database first, instead of refusing one that is not empty |
+
+## support-bundle
+
+`mitoshi support-bundle [flags]` writes one ZIP file to send to a maintainer when you ask for help with a team server. Run it on the machine or in the container of the server, with the same variables.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--config` | | Configuration file of the team server |
+| `--out` | | New file for the bundle; `-` writes it to the standard output |
+| `--log` | | File with the log of the server; `-` reads the standard input |
+| `--address` | The listen address of the configuration | URL of the running server |
+
+What it holds: the version and the modules, the settings as switches, numbers and choices, what the server answers to its health checks, its figures (with an API token of the scope `metrics` in `MITOSHI_METRICS_TOKEN`), the version, size and migrations of the database, and the last 5,000 lines of the log. What it leaves out: every secret, every name (repositories, organizations, people, groups), every address and path, and the text of your runs. An error keeps its known words and loses the rest: `dial tcp … connect: connection refused`. Before the file is written, the value of each secret that the settings name, and of each variable that looks like one, is searched in it; if one is found, nothing is written.
+
+In Kubernetes:
+
+```sh
+kubectl logs deploy/mitoshi --tail=5000 |
+  kubectl exec -i deploy/mitoshi -- /mitoshi support-bundle --config /etc/mitoshi/config.json --log - --out - > bundle.zip
+```
+
+Open the file and read it before you send it. Send it in private, for example in a [private report](https://github.com/versatile-sh/mitoshi/security/advisories/new) when the problem is one of security, never in a public issue.

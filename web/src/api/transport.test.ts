@@ -40,6 +40,22 @@ describe('the demo transport', () => {
     expect(t.url({ path: 'runs', params: { repo: 'versatile-sh/../x' } })).toBe('demo/runs.json')
   })
 
+  it('serves the interface of the demo run, a view by a name that every file system takes', () => {
+    stubLocation('?demo')
+    const t = createTransport('demo')
+    const view = (name: string) =>
+      t.url({ path: 'run/interface/view', params: { repo: 'o/r', id: 1, view: name } })
+    expect(t.url({ path: 'pr/interface', params: { repo: 'o/r', number: 712 } })).toBe(
+      'demo/pr/interface-712.json',
+    )
+    expect(view('#/run/:owner/:repo?tab=tests')).toBe('demo/run/interface/view/run-owner-repo-tab-tests.json')
+    expect(view('#/')).toBe('demo/run/interface/view/home.json')
+    expect(view('../../../secret')).toBe('demo/run/interface/view/secret.json')
+    expect(t.url({ path: 'interface', params: { list: 'rules', format: 'csv' } })).toBe(
+      'demo/interface/rules.csv',
+    )
+  })
+
   it('serves the browser tests of the demo run, and those of another run when the address asks', () => {
     const t = createTransport('demo')
     const run = { repo: 'o/r', id: 1, attempt: 1 }
@@ -56,6 +72,17 @@ describe('the demo transport', () => {
     expect(t.url({ path: 'run/e2e/timeline', params: run })).toBe('demo/run/e2e/timeline-rerun.json')
     stubLocation('?demo&e2e=../../secret')
     expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e.json')
+  })
+
+  it('serves the steps, the pages, the pictures and the source of a recorded attempt', () => {
+    stubLocation('?demo')
+    const t = createTransport('demo')
+    const of = { repo: 'o/r', id: 1, attempt: 1, test: 'ab12', media: 'cd34' }
+    const base = 'demo/run/e2e/replay/cd34'
+    expect(t.url({ path: 'run/e2e/replay', params: of })).toBe(`${base}.json`)
+    expect(t.url({ path: 'run/e2e/replay/page', params: { ...of, n: 3 } })).toBe(`${base}/page-3.html`)
+    expect(t.url({ path: 'run/e2e/replay/frame', params: { ...of, n: 3 } })).toBe(`${base}/frame-3.jpg`)
+    expect(t.url({ path: 'run/e2e/replay/source', params: { ...of, n: 3 } })).toBe(`${base}/source-3.json`)
   })
 
   it('serves a run whose browser suite still runs when the address asks, and nothing else of it', () => {

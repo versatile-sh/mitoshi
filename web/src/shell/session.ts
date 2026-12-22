@@ -7,6 +7,8 @@ export type Session = {
   mode: ModeLabel
   isAdmin: boolean
   signedIn: boolean
+  onGitHub: boolean
+  mayLink: boolean
   ai: boolean
   adminAi: boolean
 }
@@ -28,6 +30,8 @@ export const sessionOf = (c: AppConfig): Session => {
     mode,
     isAdmin: mode === 'demo' || roles.includes('admin') || roles.includes('auditor'),
     signedIn: user !== null,
+    onGitHub: user !== null && c.linked !== false,
+    mayLink: c.without_github === true,
     ai: c.features?.ai === true,
     adminAi: c.features?.ai === true && roles.includes('admin'),
   }

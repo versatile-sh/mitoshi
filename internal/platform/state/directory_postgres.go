@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -327,6 +328,19 @@ func (p pgDirectory) DeleteGroup(ctx context.Context, id string) (bool, error) {
 		return err
 	})
 	return n > 0, err
+}
+
+func (p pgDirectory) Mark(ctx context.Context) (uint64, error) {
+	var text string
+	err := p.tx(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT concat_ws('/',
+			(SELECT concat_ws(',', count(*), sum(version), max(modified_at)) FROM scim_users),
+			(SELECT concat_ws(',', count(*), sum(version), max(modified_at)) FROM scim_groups),
+			(SELECT count(*) FROM scim_group_members))`).Scan(&text)
+	})
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(text))
+	return h.Sum64(), err
 }
 
 func (p pgDirectory) GroupNamesOf(ctx context.Context, identities []string) ([]string, error) {

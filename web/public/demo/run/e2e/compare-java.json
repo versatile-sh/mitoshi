@@ -1,0 +1,113 @@
+{
+ "repo": "acme/api-gateway",
+ "run_id": 50322550099,
+ "run_attempt": 1,
+ "run_number": 316,
+ "workflow": "build",
+ "running": false,
+ "base_branch": "main",
+ "runs": [
+  {
+   "framework": "java",
+   "base": {
+    "run_id": 50322546099,
+    "run_attempt": 1,
+    "run_number": 314,
+    "sha": "f0e0c977cfdb560dc08927660a3ba76a02e2fedf",
+    "at": "2026-12-16T10:55:00Z",
+    "duration_ms": 7000,
+    "totals": {
+     "tests": 7,
+     "passed": 5,
+     "failed": 2,
+     "flaky": null,
+     "skipped": 0,
+     "not_run": null
+    },
+    "gaps": [
+     "failed"
+    ]
+   },
+   "gaps": [
+    "failed"
+   ],
+   "duration_ms": 7000,
+   "totals": {
+    "tests": 7,
+    "passed": 5,
+    "failed": 2,
+    "flaky": null,
+    "skipped": 0,
+    "not_run": null
+   },
+   "failed": {
+    "new": {
+     "count": 0,
+     "partial": true,
+     "tests": []
+    },
+    "known": {
+     "count": 2,
+     "partial": true,
+     "tests": [
+      {
+       "id": "829c105456d6b85be31a621d80fd0e70",
+       "spec": "gateway.route.RouterTest",
+       "project": "",
+       "title_path": [
+        "sendsTheRequestToTheNearestRegion()"
+       ],
+       "outcome": "failed",
+       "base_outcome": "failed",
+       "duration_ms": 688,
+       "base_duration_ms": 783,
+       "failure": "known",
+       "broken": true,
+       "error": "java.lang.IllegalStateException: no healthy upstream for eu-west"
+      },
+      {
+       "id": "49a8dfb719ddf9b783bc84a9e72bc7ff",
+       "spec": "gateway.route.RouterTest",
+       "project": "",
+       "title_path": [
+        "triesTheNextRegion()"
+       ],
+       "outcome": "failed",
+       "base_outcome": "failed",
+       "duration_ms": 843,
+       "base_duration_ms": 954,
+       "failure": "known",
+       "broken": true,
+       "error": "java.lang.IllegalStateException: no healthy upstream for eu-west"
+      }
+     ]
+    },
+    "unknown": {
+     "count": 0,
+     "partial": true,
+     "tests": []
+    },
+    "fixed": {
+     "count": 0,
+     "partial": true,
+     "tests": []
+    }
+   },
+   "flaky": {
+    "new": null,
+    "known": null,
+    "unknown": null,
+    "gone": null
+   },
+   "added": null,
+   "removed": null,
+   "changed": null
+  }
+ ],
+ "coverage": [
+  {
+   "reason": "failed"
+  }
+ ],
+ "can_read_detail": true
+}

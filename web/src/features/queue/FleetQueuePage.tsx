@@ -1,41 +1,34 @@
 import { useMemo } from 'react'
-import { useConfig } from '../../app/config'
 import { go } from '../../app/navigate'
+import type { PerformanceRoute } from '../../app/performance'
 import { href } from '../../app/route'
-import { Page, Picker, type PickerOption } from '../../ui'
-import { Queue } from '../trends/Queue'
+import { Page } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
-
-const ALL = ''
+import { RepoFilter } from '../performance/RepoFilter'
+import { Queue } from '../trends/Queue'
+import { PlanPanels } from './PlanPanels'
 
 /** Fleet queue wait with an optional repository filter. */
-export const FleetQueuePage = ({ only }: { only?: string }) => {
-  const { repos } = useConfig()
-  const options = useMemo<PickerOption[]>(
-    () => [{ value: ALL, text: 'All repositories' }, ...repos.map((r) => ({ value: r, text: r }))],
-    [repos],
-  )
-  const selected = only ?? ALL
+export const FleetQueuePage = ({ route }: { route: Extract<PerformanceRoute, { name: 'queue' }> }) => {
+  const { only } = route
   const { runs: all } = useFleetRuns()
-  const runs = useMemo(() => (selected ? all.filter((run) => run.repo === selected) : all), [all, selected])
+  const runs = useMemo(() => (only ? all.filter((run) => run.repo === only) : all), [all, only])
   return (
     <Page
       title="Queue time"
-      subtitle="Runner wait times and peak demand by pool."
+      subtitle="How long jobs wait for a runner, when, and how many runners would be enough."
       width="wide"
       actions={
-        <Picker
-          label="Repository filter"
-          trigger={<span>{selected === ALL ? 'All repositories' : selected}</span>}
-          options={options}
-          value={selected}
-          searchable
-          onSelect={(v) => go(href(v === ALL ? { name: 'queue' } : { name: 'queue', only: v }))}
+        <RepoFilter
+          only={only}
+          onSelect={(repo) => go(href({ name: 'queue', ...(repo ? { only: repo } : {}) }))}
         />
       }
     >
       <div className="page-body">
-        <Queue repo={selected} runs={runs} />
+        <Queue repo={only ?? ''} runs={runs}>
+          <PlanPanels route={route} />
+        </Queue>
       </div>
     </Page>
   )

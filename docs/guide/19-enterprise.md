@@ -10,7 +10,7 @@ Everything here applies to `mitoshi server`. Local mode has no sign-in: it liste
 - State in Postgres 14 or newer. Optional S3-compatible storage (or a directory on one host) holds stored job logs; it is off by default. See [Deploy Mitoshi](../DEPLOY.md).
 - Self-hosted. Nothing is uploaded to a vendor-hosted Mitoshi service. GitHub, your identity provider and any AI client you connect have their own data flows.
 - GitHub Enterprise Server is supported through the API URL.
-- Run it with Docker Compose, Helm (network policy on by default), systemd or the Render blueprint. Several replicas are refused unless the high-availability guards in the chart hold.
+- Run it with Docker Compose, Helm (network policy on by default), systemd or the Render blueprint. Several replicas work as one server with `ha.enabled` in the chart: see [Several replicas](../DEPLOY.md#several-replicas).
 
 ## Identity and access
 
@@ -20,7 +20,7 @@ Everything here applies to `mitoshi server`. Local mode has no sign-in: it liste
 - The tenant is the repository owner. Every table in Postgres forces row-level security, and the server refuses to start on a database role that is a superuser or can bypass it.
 - A person who lacks an action sees `404` on admin routes, so the route does not reveal itself.
 - Sessions have an absolute lifetime and an optional idle timeout, rotate on a role change, and end at once on logout, revocation or SCIM deactivation or deletion.
-- Personal access tokens and service accounts replace shared secrets for automation: scopes (`read`, `ingest`, `admin`), repository limits, a required expiry (90 days by default, 365 at most), last-used time, listing and revocation for the owner and for admins, every create, revoke and refusal audited, the tokens of a person revoked with SCIM deprovisioning or an admin session revoke, secrets stored only as a SHA-256 and shown once. A token never exceeds its owner's role, and a service account acts with a configured role binding ([AUTH.md](../AUTH.md#api-tokens)).
+- Personal access tokens and service accounts replace shared secrets for automation: scopes (`read`, `ingest`, `metrics`, `admin`), repository limits, a required expiry (90 days by default, 365 at most), last-used time, listing and revocation for the owner and for admins, every create, revoke and refusal audited, the tokens of a person revoked with SCIM deprovisioning or an admin session revoke, secrets stored only as a SHA-256 and shown once. A token never exceeds its owner's role, and a service account acts with a configured role binding ([AUTH.md](../AUTH.md#api-tokens)).
 - SCIM 2.0 provisioning (`/scim/v2`: Users, Groups, filters, pagination, `PATCH` as Okta and Entra ID send it) keeps the directory in step with the identity provider, and `identity.scim_group_roles` turns group membership into roles. Every write is audited.
 - Access bindings are replaced through an admin endpoint and every change is audited. With database-backed settings they are also versioned, and a concurrent edit is refused instead of overwritten.
 
@@ -31,6 +31,7 @@ See [Authentication and access](../guide/07-auth-and-access.md) and [AUTHZ.md](.
 - Every sign-in, policy decision, admin change, denied credential and retention sweep writes an audit row with the actor, action, target, request id and source address. Admin changes carry before and after digests, never the values.
 - Each tenant has its own hash chain. In Postgres the rows are append-only by trigger and the application role cannot delete them. `GET /api/admin/audit/verify` walks the chain and names the first broken row. The chain makes edits evident but cannot stop a writer who rewrites the whole store: keep the reported head outside the server to detect that.
 - Audit export streams CSV or NDJSON, needs both the audit and export permissions, and writes its own audit row first.
+- The audit log also leaves as it is written: syslog over TLS, HTTPS JSON lines with a token, or OpenTelemetry logs. Delivery is at least once and in the order of each chain, a gap is announced, and the server says how far behind each stream is. See [Audit stream](../GOVERNANCE.md#audit-stream).
 - The compliance page reports the build version and commit, the provenance status, an SBOM summary and the dependency policy. It is evidence to review, not a certification.
 - Data erasure answers LGPD art. 18 and GDPR art. 17: an admin can erase a person, a repository or an organisation from **Settings, Access, Erase data**, or through `POST /api/admin/erasure/{user,repo,org}`. Every request can be a dry run that returns row counts per table and the number of stored objects; a real run needs the typed name, is audited with who, scope and counts (never the erased content), and is safe to repeat. Erasing a person keeps the audit chain verifiable: their rows keep a pseudonym instead of their login. See [Governance](../GOVERNANCE.md#data-erasure).
 - Retention is a setting per kind of data. Defaults are 365 days for runs, 30 for samples, 7 for logs and 365 for audit; `-1` keeps a kind forever.
@@ -62,5 +63,5 @@ See [The assistant](../guide/18-ai-assistant.md) and [Agents](../guide/15-agents
 
 - No certification, attestation of compliance or achieved SLSA level.
 - The checklist lists open gaps, for example independent reproducible builds and a requirement-by-requirement ASVS assessment.
-- Leader election exists (`internal/platform/leader`, Postgres advisory locks), but only the poller role is elected: one pod polls GitHub, the others read from Postgres. Several replicas are opt-in in the Helm chart behind `ha.enabled` and `ha.leaderElection` (both off by default), and a two-replica run is not yet proven by a test. Run one replica unless you accept that.
-- Group changes at the identity provider apply at the next sign-in; there is no back-channel logout.
+- Several replicas are off by default. With `ha.enabled` in the chart they work as one server, which a test proves with two processes on one Postgres; what they do not share is listed in [Several replicas](../DEPLOY.md#several-replicas).
+- Without SCIM, a changed group at the identity provider applies at the next sign-in. A sign-out there ends the session here when the provider sends back-channel logout.

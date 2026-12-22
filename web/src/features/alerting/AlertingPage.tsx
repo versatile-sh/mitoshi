@@ -2,19 +2,19 @@ import { go } from '../../app/navigate'
 import { href, type AlertingTab } from '../../app/route'
 import { Cell, ErrorState, Page, Skeleton, Tabs, tabIds, useFirstLoad } from '../../ui'
 import { useAlertingQuery } from './api'
+import { LatelyTab } from './LatelyTab'
 import { RulesTab } from './RulesTab'
 import { SinksTab } from './SinksTab'
-import { ThresholdsTab } from './ThresholdsTab'
 import '../bounded.css'
 import './alerting.css'
 
 const BASE = 'alerting'
 
-const labels: Record<AlertingTab, string> = { rules: 'Rules', sinks: 'Sinks', thresholds: 'Thresholds' }
+const labels: Record<AlertingTab, string> = { rules: 'Rules', sinks: 'Sinks', lately: 'Lately' }
 
-const order: AlertingTab[] = ['rules', 'sinks', 'thresholds']
+const order: AlertingTab[] = ['rules', 'sinks', 'lately']
 
-/** What raises findings and where they go: detectors by category, sinks by kind and their thresholds. */
+/** What raises findings and where they go: rules and detectors, sinks, and what both did lately. */
 export const AlertingPage = ({ tab }: { tab: AlertingTab }) => {
   const { data, isLoading, isError, error, refetch } = useAlertingQuery()
   const first = useFirstLoad(isLoading, data !== undefined)
@@ -56,8 +56,8 @@ export const AlertingPage = ({ tab }: { tab: AlertingTab }) => {
           </Cell>
         ) : tab === 'sinks' ? (
           <SinksTab view={data} />
-        ) : tab === 'thresholds' ? (
-          <ThresholdsTab view={data} />
+        ) : tab === 'lately' ? (
+          <LatelyTab view={data} />
         ) : (
           <RulesTab view={data} />
         )}

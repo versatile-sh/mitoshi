@@ -18,6 +18,7 @@ export const seed = async (page: Page, theme: Theme, extra: Record<string, strin
   await answerAvatars(page)
   await page.addInitScript(
     ({ t, kv }) => {
+      if (window.top !== window) return
       localStorage.setItem('mitoshi-theme', t)
       for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v)
     },

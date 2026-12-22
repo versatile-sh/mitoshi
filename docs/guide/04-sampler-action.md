@@ -79,7 +79,7 @@ Tee the test runner output to a file and name it:
 
 ### Native command per stack
 
-Every stack below writes a format Mitoshi reads with no plugin, except where the table says so. Point `progress-file` at the file (or tee the output into it); `auto` detects the format from the content, never from the file name. The same files are read from [report artifacts](14-concepts.md#test-ranking-from-junit-reports) after the run.
+Every stack below writes a format Mitoshi reads with no plugin, except where the table says so. Point `progress-file` at the file (or tee the output into it); `auto` detects the format from the content, never from the file name. The same files are read from [report artifacts](14-concepts.md#test-ranking-from-junit-reports) after the run, and give it the [Tests tab](27-end-to-end-tests.md#every-other-stack).
 
 | Stack | Command | Format |
 |---|---|---|

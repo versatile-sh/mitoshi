@@ -1,0 +1,43 @@
+{
+ "framework": "java",
+ "source": "junit",
+ "unavailable": [
+  "attempts",
+  "media",
+  "not_run",
+  "projects",
+  "run_status",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "087a1f2207a8209c74f4abc44e25ab66",
+  "spec": "gateway.log.AccessLogTest",
+  "project": "",
+  "title_path": [
+   "masksTheSecrets()"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 25,
+  "retries": null,
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": 25,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

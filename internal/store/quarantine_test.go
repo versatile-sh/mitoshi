@@ -3,9 +3,11 @@ package store
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -38,15 +40,21 @@ func TestQuarantineRoundTripAndIdempotency(t *testing.T) {
 			if err != nil || !added {
 				t.Fatalf("first put: %v %v", added, err)
 			}
-			again := entry(repo, "pkg", "TestB")
-			again.Actor = "bob"
+			again, until := entry(repo, "pkg", "TestB"), base.Add(48*time.Hour).UTC()
+			again.Actor, again.Reason, again.Stack, again.Until, again.At = "bob", "a race, see the issue", "go", &until, base.Add(time.Hour)
 			if added, err := q.PutQuarantine(ctx, again); err != nil || added {
 				t.Fatalf("repeated put: %v %v", added, err)
 			}
 			must(t, func() error { _, err := q.PutQuarantine(ctx, entry(repo, "pkg", "TestA")); return err }())
 			got, err = q.ListQuarantine(ctx, strings.ToLower(repo))
-			if err != nil || len(got) != 2 || got[0].Name != "TestA" || got[1].Name != "TestB" || got[1].Actor != "alice" {
+			if err != nil || len(got) != 2 || got[0].Name != "TestA" || got[1].Name != "TestB" {
 				t.Fatalf("list = %+v err = %v", got, err)
+			}
+			if b := got[1]; b.Actor != "bob" || b.Reason != again.Reason || b.Stack != "go" || b.Until == nil || !b.Until.Equal(until) || !b.At.Equal(base) {
+				t.Errorf("a repeated put changes who, why and until when, and not since when: %+v", b)
+			}
+			if a := got[0]; a.Until != nil || a.Stack != "" || a.Actor != "alice" {
+				t.Errorf("an entry without an end = %+v", a)
 			}
 			if removed, err := q.DeleteQuarantine(ctx, repo, "pkg", "TestB"); err != nil || !removed {
 				t.Fatalf("delete: %v %v", removed, err)
@@ -98,6 +106,26 @@ func TestQuarantineRefusesInvalidEntriesAndForeignTenants(t *testing.T) {
 			}
 			if _, err := q.DeleteQuarantine(scoped, repo, "pkg", "T"); !errors.Is(err, ErrTenantMismatch) {
 				t.Errorf("delete in another tenant: %v", err)
+			}
+		})
+	}
+}
+
+func TestAFullQuarantineStillTakesChanges(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	for _, b := range backends() {
+		t.Run(b.name, func(t *testing.T) {
+			q := quarantineOf(t, b.open(t))
+			repo := freshOwner() + "/app"
+			for i := range maxQuarantined {
+				must(t, func() error { _, err := q.PutQuarantine(ctx, entry(repo, "pkg", "Test"+strconv.Itoa(i))); return err }())
+			}
+			if added, err := q.PutQuarantine(ctx, entry(repo, "pkg", "TestMore")); added || !errors.Is(err, model.ErrQuarantineFull) {
+				t.Errorf("one more: %v %v", added, err)
+			}
+			if added, err := q.PutQuarantine(ctx, entry(repo, "pkg", "Test7")); added || err != nil {
+				t.Errorf("a change of one that is there: %v %v", added, err)
 			}
 		})
 	}

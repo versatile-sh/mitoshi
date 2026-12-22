@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Gallery of hard parts</title>
+    <link rel="stylesheet" href="/gallery.css" />
+    <link rel="stylesheet" href="/print.css" media="print" />
+    <link rel="icon" href="/leaf.svg" />
+    <style id="written">
+      .written::after {
+        content: 'a < b </i>';
+      }
+    </style>
+    <script src="/gallery.js" defer></script>
+  </head>
+  <body>
+    <h1 class="written">Hard parts</h1>
+    <section id="scroller" tabindex="0">
+      <ol id="rows"></ol>
+    </section>
+    <status-card>Slotted text</status-card>
+    <p id="sheeted">Styled by a rule that a script added</p>
+    <form>
+      <input id="name" value="first" />
+      <input id="secret" type="password" />
+      <textarea id="story">old</textarea>
+      <select id="size">
+        <option>Small</option>
+        <option>Large</option>
+      </select>
+      <input id="agree" type="checkbox" />
+    </form>
+    <picture>
+      <source srcset="/pot.svg 1x, /missing.svg 2x" />
+      <img id="photo" src="/green.svg" width="72" height="72" alt="A pot" />
+    </picture>
+    <svg id="drawing" width="60" height="60" viewBox="0 0 60 60">
+      <defs>
+        <linearGradient id="fade">
+          <stop offset="0" stop-color="#1f6b4f" />
+          <stop offset="1" stop-color="#b8643c" />
+        </linearGradient>
+        <circle id="dot" r="12" />
+      </defs>
+      <rect width="60" height="60" fill="url(#fade)" />
+      <use href="#dot" x="30" y="30" fill="#fff" />
+      <foreignObject x="0" y="40" width="60" height="20"><p class="inside">html</p></foreignObject>
+    </svg>
+    <canvas id="canvas" width="80" height="40"></canvas>
+    <iframe id="inner" src="/inner.html" title="Inner page" width="300" height="120"></iframe>
+    <dialog id="dialog">
+      <p>Delete the draft?</p>
+      <button id="yes">Delete</button>
+    </dialog>
+    <button id="more" popovertarget="menu">More</button>
+    <div id="menu" popover><button id="rename">Rename</button></div>
+    <footer id="end">The end of a long page</footer>
+  </body>
+</html>

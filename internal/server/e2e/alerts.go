@@ -26,7 +26,8 @@ func (s *Service) keep(ctx context.Context, run model.Run, rec model.E2ERecord) 
 	if !ok || rec.RefClass != model.RefDefault || s.cfg.Alerts == nil || !s.cfg.Alerts.TakesTests(run.Repo) {
 		return s.store.PutE2E(ctx, rec)
 	}
-	ignored := s.quarantined(ctx, run.Repo)
+	aside := s.quarantine(ctx, run.Repo)
+	ignored := func(t model.E2ETest) bool { return aside.Of(t.Spec, t.TitlePath).Holds() }
 	var change model.E2EChange
 	err := steps.E2EStep(ctx, run.Repo, func(ctx context.Context, tx model.E2ETx) error {
 		window := model.E2EWindow{RefClass: model.RefDefault, Runs: e2estats.ChangeRuns}
@@ -35,7 +36,7 @@ func (s *Service) keep(ctx context.Context, run model.Run, rec model.E2ERecord) 
 			return err
 		}
 		var facts []model.E2ETestFact
-		if window.Tests = failedIn(rec); len(window.Tests) > 0 {
+		if window.Tests = e2estats.Asked(rec, ignored); len(window.Tests) > 0 {
 			if facts, _, err = tx.E2EFacts(ctx, run.Repo, window); err != nil {
 				return err
 			}
@@ -53,18 +54,6 @@ func (s *Service) keep(ctx context.Context, run model.Run, rec model.E2ERecord) 
 	return nil
 }
 
-func failedIn(rec model.E2ERecord) []string {
-	var out []string
-	for _, r := range rec.Runs {
-		for _, t := range r.Run.Tests {
-			if own, here := t.Own(); here && own.Outcome == model.E2EFailed {
-				out = append(out, t.ID)
-			}
-		}
-	}
-	return out
-}
-
 func endOf(run model.Run) time.Time {
 	if run.CompletedAt != nil {
 		return *run.CompletedAt
@@ -76,25 +65,19 @@ func (s *Service) page(repo string) string {
 	if s.cfg.PublicURL == "" {
 		return ""
 	}
-	return strings.TrimRight(s.cfg.PublicURL, "/") + "/#/e2e/" + repo
+	return strings.TrimRight(s.cfg.PublicURL, "/") + "/#/tests/results/" + repo
 }
 
-func (s *Service) quarantined(ctx context.Context, repo string) func(model.E2ETest) bool {
+func (s *Service) quarantine(ctx context.Context, repo string) model.Quarantine {
 	st, ok := s.cfg.Store.(model.QuarantineStore)
 	if !ok {
-		return nil
+		return model.Quarantine{}
 	}
 	list, err := st.ListQuarantine(ctx, repo)
 	if err != nil {
 		s.cfg.Log.Warn("quarantine unavailable", "repo", repo, "err", err.Error())
 	}
-	set := map[string]bool{}
-	for _, e := range list {
-		set[e.Key()] = true
-	}
-	return func(t model.E2ETest) bool {
-		return set[model.QuarantineEntry{Suite: t.Spec, Name: strings.Join(t.TitlePath, " › ")}.Key()]
-	}
+	return model.NewQuarantine(list, s.cfg.Now())
 }
 
 func (s *Service) worstFlaky(ctx context.Context, repo string) []model.E2ETestStat {
@@ -102,5 +85,5 @@ func (s *Service) worstFlaky(ctx context.Context, repo string) []model.E2ETestSt
 	if err != nil {
 		s.cfg.Log.Warn("flaky browser tests not listed", "repo", repo, "err", err.Error())
 	}
-	return e2estats.WorstFlaky(repo, facts)
+	return e2estats.WorstFlaky(repo, facts, s.quarantine(ctx, repo))
 }
