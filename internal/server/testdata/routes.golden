@@ -12,6 +12,9 @@ GET /api/run/e2e/test
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
+GET /api/run/interface
+GET /api/run/interface/view
+GET /api/run/a11y
 GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
@@ -34,6 +37,7 @@ GET /api/e2e/tests
 GET /api/e2e/history
 GET /api/e2e/errors
 GET /api/e2e/errors/tests
+GET /api/interface
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -46,6 +50,7 @@ GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
 GET /api/pr/e2e
+GET /api/pr/interface
 GET /api/run/workflow
 GET /api/repo/workflows
 GET /api/run/graph
@@ -106,6 +111,9 @@ GET /api/run/e2e/test
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
+GET /api/run/interface
+GET /api/run/interface/view
+GET /api/run/a11y
 GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
@@ -128,6 +136,7 @@ GET /api/e2e/tests
 GET /api/e2e/history
 GET /api/e2e/errors
 GET /api/e2e/errors/tests
+GET /api/interface
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -140,6 +149,7 @@ GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
 GET /api/pr/e2e
+GET /api/pr/interface
 GET /api/run/workflow
 GET /api/repo/workflows
 GET /api/run/graph
@@ -221,6 +231,9 @@ GET /api/run/e2e/test
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
+GET /api/run/interface
+GET /api/run/interface/view
+GET /api/run/a11y
 GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
@@ -243,6 +256,7 @@ GET /api/e2e/tests
 GET /api/e2e/history
 GET /api/e2e/errors
 GET /api/e2e/errors/tests
+GET /api/interface
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -255,6 +269,7 @@ GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
 GET /api/pr/e2e
+GET /api/pr/interface
 GET /api/run/workflow
 GET /api/repo/workflows
 GET /api/run/graph
@@ -353,6 +368,9 @@ GET /api/run/e2e/test
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
+GET /api/run/interface
+GET /api/run/interface/view
+GET /api/run/a11y
 GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
@@ -375,6 +393,7 @@ GET /api/e2e/tests
 GET /api/e2e/history
 GET /api/e2e/errors
 GET /api/e2e/errors/tests
+GET /api/interface
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -387,6 +406,7 @@ GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
 GET /api/pr/e2e
+GET /api/pr/interface
 GET /api/run/workflow
 GET /api/repo/workflows
 GET /api/run/graph
@@ -470,6 +490,9 @@ GET /api/run/e2e/test
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
+GET /api/run/interface
+GET /api/run/interface/view
+GET /api/run/a11y
 GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
@@ -492,6 +515,7 @@ GET /api/e2e/tests
 GET /api/e2e/history
 GET /api/e2e/errors
 GET /api/e2e/errors/tests
+GET /api/interface
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -504,6 +528,7 @@ GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
 GET /api/pr/e2e
+GET /api/pr/interface
 GET /api/run/workflow
 GET /api/repo/workflows
 GET /api/run/graph

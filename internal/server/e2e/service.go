@@ -59,6 +59,7 @@ type Service struct {
 	queue  chan model.Run
 	slots  chan struct{}
 	media  *mediaCache
+	then   []func(context.Context, model.Run)
 
 	mu      sync.Mutex
 	reading map[string]*reading
@@ -375,6 +376,9 @@ func (s *Service) Work(ctx context.Context) {
 				case run := <-s.queue:
 					if _, err := s.load(ctx, run); err != nil && ctx.Err() == nil {
 						s.cfg.Log.Warn("browser test reports unavailable", "repo", run.Repo, "run", run.ID, "err", err.Error())
+					}
+					for _, next := range s.then {
+						next(ctx, run)
 					}
 				}
 			}
