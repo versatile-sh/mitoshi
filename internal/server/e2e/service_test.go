@@ -111,6 +111,24 @@ func TestAnOpenRunIsNeverStoredAndIsReadAgain(t *testing.T) {
 	}
 }
 
+func TestARunThatJustEndedIsReadAnew(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	src := &source{rec: oneTest()}
+	s, st := setup(t, src, func() time.Time { return now })
+	open, err := s.LiveReport(context.Background(), run(model.StatusInProgress, now), nil)
+	if err != nil || open.Machines == nil {
+		t.Fatalf("%+v %v", open.Machines, err)
+	}
+	ended, err := s.LiveReport(context.Background(), run(model.StatusCompleted, now), nil)
+	if err != nil || ended.Machines != nil || src.calls.Load() != 2 {
+		t.Fatalf("%d reads: the last reports of the run are missing, %+v %v", src.calls.Load(), ended.Machines, err)
+	}
+	if runs, _, _ := st.E2ERuns(context.Background(), "o/r", model.E2EWindow{}); len(runs) != 1 {
+		t.Fatalf("%d stored", len(runs))
+	}
+}
+
 func TestAPartlyFailedReadIsTriedAgainForADay(t *testing.T) {
 	t.Parallel()
 	start := time.Now()

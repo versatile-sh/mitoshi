@@ -26,6 +26,7 @@ const (
 	backlog     = 256
 	compareRuns = 50
 	compareIDs  = 500
+	openSuffix  = "#open"
 )
 
 // ErrReading means the reports of the run are still being read; the same request answers from the result a moment later.
@@ -105,11 +106,13 @@ func unread(notes []model.CoverageNote) bool {
 }
 
 func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, error) {
-	key := keyOf(run.RunRef)
+	key, done := keyOf(run.RunRef), run.Status == model.StatusCompleted
+	if !done {
+		key += openSuffix
+	}
 	if rec, ok := s.recent.get(key); ok {
 		return rec, nil
 	}
-	done := run.Status == model.StatusCompleted
 	if s.store != nil && done {
 		rep, ok, err := s.store.E2ERun(ctx, run.RunRef)
 		if err != nil {
