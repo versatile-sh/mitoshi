@@ -2,6 +2,7 @@ package trend
 
 import (
 	"math"
+	"math/bits"
 	"math/rand/v2"
 	"testing"
 	"time"
@@ -118,6 +119,26 @@ func TestAStepIsFoundSoonAfterItAmongOtherWorkflows(t *testing.T) {
 	}
 }
 
+func TestAStepStaysFoundAsMoreRunsFollowIt(t *testing.T) {
+	t.Parallel()
+	for _, since := range []int{8, 11, 12, 20, 50} {
+		n := noise{rng: rand.New(rand.NewPCG(17, 19)), spread: 0.04}
+		hits := 0
+		for range 100 {
+			fleet := runsOf("slower", 6*time.Hour, drawn(&n, levels([2]float64{60, 300}, [2]float64{float64(since), 390})))
+			for w := range 19 {
+				fleet = append(fleet, runsOf(string(rune('a'+w)), 6*time.Hour, drawn(&n, levels([2]float64{40, 300})))...)
+			}
+			if got := Changes(fleet, model.Config{}); len(got) == 1 && got[0].Workflow == "slower" {
+				hits++
+			}
+		}
+		if hits < 97 {
+			t.Errorf("a step %d runs old was found in %d of 100 fleets, want at least 97", since, hits)
+		}
+	}
+}
+
 func TestARealStepIsFoundWhereItHappened(t *testing.T) {
 	t.Parallel()
 	const trials = 300
@@ -231,11 +252,41 @@ func TestTheExactRankTest(t *testing.T) {
 	if p := exactP(2, 3, 1); math.Abs(p-0.4) > 1e-12 {
 		t.Errorf("p = %v", p)
 	}
-	before, after := levels([2]float64{25, 1}, [2]float64{1, 2}), levels([2]float64{25, 3})
-	if z := score(before, after, above(before, after)); z < 6 {
-		t.Errorf("z = %v", z)
+	if p := exactP(30, 30, 450); p != 1 {
+		t.Errorf("equal values = %v", p)
 	}
-	if z := score(levels([2]float64{30, 1}), levels([2]float64{30, 1}), 450); z != 0 {
-		t.Errorf("z of equal values = %v", z)
+	if p := exactP(60, 60, 0); p <= 0 || p > 3e-35 {
+		t.Errorf("full separation of the longest series = %v", p)
 	}
+	for _, c := range []struct {
+		n, m int
+		u    float64
+	}{{4, 5, 2}, {5, 4, 17.5}, {6, 6, 7}, {3, 7, 0}} {
+		if p, want := exactP(c.n, c.m, c.u), counted(c.n, c.m, c.u); math.Abs(p-want) > 1e-12 {
+			t.Errorf("exactP(%d, %d, %v) = %v, counting every order gives %v", c.n, c.m, c.u, p, want)
+		}
+	}
+}
+
+func counted(n, m int, u float64) float64 {
+	far := math.Max(u, float64(n*m)-u)
+	hits, all := 0, 0
+	for set := range 1 << (n + m) {
+		if bits.OnesCount(uint(set)) != n {
+			continue
+		}
+		all++
+		pairs, seen := 0, 0
+		for i := range n + m {
+			if set>>i&1 == 1 {
+				pairs += seen
+			} else {
+				seen++
+			}
+		}
+		if float64(pairs) >= math.Floor(far) {
+			hits++
+		}
+	}
+	return math.Min(1, 2*float64(hits)/float64(all))
 }

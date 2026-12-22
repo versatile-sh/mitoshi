@@ -21,7 +21,6 @@ const (
 	splitPenalty  = 3
 	maxDependence = 0.6
 	rhoMargin     = 0.5
-	exactPairs    = 600
 	fewRuns       = 20
 )
 
@@ -213,7 +212,7 @@ func (s *series) judge(d []float64, from, at, to int, g gates) float64 {
 	if math.Max(separation, 1-separation) < minSeparation {
 		return 1
 	}
-	z := score(before, after, u) / math.Sqrt(dependence(before, after))
+	z := math.Sqrt2 * math.Erfcinv(exactP(len(before), len(after), u)) / math.Sqrt(dependence(before, after))
 	positions := float64(to - from - 2*MinSide + 1)
 	return math.Min(1, positions*math.Erfc(z/math.Sqrt2))
 }
@@ -291,53 +290,33 @@ func above(before, after []float64) (u float64) {
 	return u
 }
 
-func score(before, after []float64, u float64) float64 {
-	n, m := len(before), len(after)
-	if n*m <= exactPairs {
-		return math.Sqrt2 * math.Erfinv(1-math.Max(1e-15, exactP(min(n, m), max(n, m), u)))
-	}
-	all := append(slices.Clone(before), after...)
-	slices.Sort(all)
-	ties, total := 0.0, float64(n+m)
-	for i := 0; i < len(all); {
-		j := i
-		for j < len(all) && all[j] == all[i] {
-			j++
-		}
-		t := float64(j - i)
-		ties += t*t*t - t
-		i = j
-	}
-	product := float64(n * m)
-	variance := product / 12 * (total + 1 - ties/(total*(total-1)))
-	if variance <= 0 {
-		return 0
-	}
-	return math.Max(0, math.Abs(u-product/2)-0.5) / math.Sqrt(variance)
-}
-
 func exactP(n, m int, u float64) float64 {
-	far := int(math.Floor(math.Max(u, float64(n*m)-u)))
+	n, m = min(n, m), max(n, m)
+	tail := int(math.Ceil(math.Min(u, float64(n*m)-u)))
 	count := make([][]float64, n+1)
 	for i := range count {
-		count[i] = make([]float64, n*m+1)
+		count[i] = make([]float64, tail+1)
 	}
 	count[0][0] = 1
 	for value := 1; value <= n+m; value++ {
 		for i := min(n, value); i >= 1; i-- {
-			for s := n * m; s >= value-i; s-- {
+			for s := tail; s >= value-i; s-- {
 				count[i][s] += count[i-1][s-(value-i)]
 			}
 		}
 	}
-	total, tail := 0.0, 0.0
-	for s, c := range count[n] {
-		total += c
-		if s >= far {
-			tail += c
-		}
+	p := 2.0
+	for i := 1; i <= n; i++ {
+		p *= float64(i) / float64(m+i)
 	}
-	return math.Min(1, 2*tail/total)
+	return math.Min(1, p*sum(count[n]))
+}
+
+func sum(v []float64) (s float64) {
+	for _, x := range v {
+		s += x
+	}
+	return s
 }
 
 func dependence(before, after []float64) float64 {
