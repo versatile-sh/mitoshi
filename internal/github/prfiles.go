@@ -3,6 +3,7 @@ package github
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -76,46 +77,57 @@ func (p *prSource) PullRequestFiles(ctx context.Context, repo string, number int
 			return v, nil
 		}
 	}
-	pr, err := p.pullRequest(ctx, repo, number)
+	pr, err := p.readPR(ctx, repo, number)
 	if err != nil {
 		return model.PRFiles{}, err
 	}
-	key := repo + "\x00" + pr.HeadSHA
+	key := repo + "\x00" + pr.Head.SHA
 	if v, ok := p.files.get(key); ok {
 		return v, nil
 	}
-	root, err := repoPath(repo)
+	raw, err := p.filePages(ctx, repo, number, pr)
 	if err != nil {
 		return model.PRFiles{}, err
 	}
-	out := model.PRFiles{HeadSHA: pr.HeadSHA, Files: []model.PRFile{}}
+	out := model.PRFiles{HeadSHA: pr.Head.SHA, Files: make([]model.PRFile, 0, len(raw)), Truncated: pr.ChangedFiles > maxPRFiles}
 	total := 0
-	for page := 1; page <= maxPRFiles/filesPerPage+1 && !out.Truncated; page++ {
-		q := url.Values{"per_page": {strconv.Itoa(filesPerPage)}, "page": {strconv.Itoa(page)}, "head": {pr.HeadSHA}}
-		var raw []wireFile
-		if err := p.c.GetJSON(ctx, root+"/pulls/"+strconv.Itoa(number)+"/files?"+q.Encode(), &raw); err != nil {
-			return model.PRFiles{}, err
+	for _, w := range raw {
+		f := model.PRFile{Filename: w.Filename, Status: w.Status, Additions: w.Additions, Deletions: w.Deletions, Changes: w.Changes, PreviousFilename: w.PreviousFilename}
+		patch, cut := capPatch(w.Patch)
+		if total+len(patch) > maxTotalPatchBytes {
+			patch, cut = "", w.Patch != ""
 		}
-		for _, w := range raw {
-			if len(out.Files) >= maxPRFiles {
-				out.Truncated = true
-				break
-			}
-			f := model.PRFile{Filename: w.Filename, Status: w.Status, Additions: w.Additions, Deletions: w.Deletions, Changes: w.Changes, PreviousFilename: w.PreviousFilename}
-			patch, cut := capPatch(w.Patch)
-			if total+len(patch) > maxTotalPatchBytes {
-				patch, cut = "", w.Patch != ""
-			}
-			total += len(patch)
-			f.Patch, f.PatchTruncated = patch, cut
-			out.Files = append(out.Files, f)
-		}
-		if len(raw) < filesPerPage {
-			break
-		}
+		total += len(patch)
+		f.Patch, f.PatchTruncated = patch, cut
+		out.Files = append(out.Files, f)
 	}
-	if commitRef.MatchString(pr.HeadSHA) {
+	if commitRef.MatchString(pr.Head.SHA) {
 		p.files.put(key, out)
 	}
 	return out, nil
+}
+
+// filePages reads the pages of the files Mitoshi shows all at once and returns the files in the order of GitHub.
+func (p *prSource) filePages(ctx context.Context, repo string, number int, pr wirePR) ([]wireFile, error) {
+	root, err := repoPath(repo)
+	if err != nil {
+		return nil, err
+	}
+	ctx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	pages := make([][]wireFile, max(1, (min(pr.ChangedFiles, maxPRFiles)+filesPerPage-1)/filesPerPage))
+	var wg sync.WaitGroup
+	for i := range pages {
+		wg.Go(func() {
+			q := url.Values{"per_page": {strconv.Itoa(filesPerPage)}, "page": {strconv.Itoa(i + 1)}, "head": {pr.Head.SHA}}
+			if err := p.c.GetJSON(ctx, root+"/pulls/"+strconv.Itoa(number)+"/files?"+q.Encode(), &pages[i]); err != nil {
+				stop(err)
+			}
+		})
+	}
+	wg.Wait()
+	if err := context.Cause(ctx); err != nil {
+		return nil, err
+	}
+	return slices.Concat(pages...), nil
 }

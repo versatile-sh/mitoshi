@@ -73,6 +73,7 @@ type wirePR struct {
 	Base struct {
 		Ref string `json:"ref"`
 	} `json:"base"`
+	ChangedFiles int `json:"changed_files"`
 }
 
 func convertPR(repo string, w wirePR) model.PRSummary {
@@ -229,13 +230,21 @@ func (p *prSource) pullRequestsREST(ctx context.Context, repo, state string, lim
 	return out, nil
 }
 
-func (p *prSource) pullRequest(ctx context.Context, repo string, number int) (model.PRSummary, error) {
+func (p *prSource) readPR(ctx context.Context, repo string, number int) (wirePR, error) {
 	root, err := repoPath(repo)
 	if err != nil {
-		return model.PRSummary{}, err
+		return wirePR{}, err
 	}
 	var w wirePR
 	if err := p.c.GetJSON(ctx, root+"/pulls/"+strconv.Itoa(number), &w); err != nil {
+		return wirePR{}, err
+	}
+	return w, nil
+}
+
+func (p *prSource) pullRequest(ctx context.Context, repo string, number int) (model.PRSummary, error) {
+	w, err := p.readPR(ctx, repo, number)
+	if err != nil {
 		return model.PRSummary{}, err
 	}
 	return convertPR(repo, w), nil

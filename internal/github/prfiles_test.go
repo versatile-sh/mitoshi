@@ -3,11 +3,13 @@ package github
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 const filesHead = "0123456789abcdef0123456789abcdef01234567"
@@ -27,7 +29,7 @@ func filesServer(t *testing.T, total int, patch string, hits *atomic.Int32) *prS
 	return newPRTestSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/repos/o/r/pulls/7":
-			_, _ = fmt.Fprintf(w, `{"number":7,"state":"open","head":{"ref":"f","sha":%q},"base":{"ref":"main"}}`, filesHead)
+			_, _ = fmt.Fprintf(w, `{"number":7,"state":"open","changed_files":%d,"head":{"ref":"f","sha":%q},"base":{"ref":"main"}}`, total, filesHead)
 		case "/repos/o/r/pulls/7/files":
 			hits.Add(1)
 			var page, per int
@@ -52,8 +54,62 @@ func TestPullRequestFilesPagesAndCaps(t *testing.T) {
 	if err != nil || len(got.Files) != maxPRFiles || !got.Truncated || got.HeadSHA != filesHead {
 		t.Fatalf("files=%d truncated=%v head=%q err=%v", len(got.Files), got.Truncated, got.HeadSHA, err)
 	}
-	if got.Files[0].Patch == "" || got.Files[0].Filename != "f0.go" {
+	if got.Files[0].Patch == "" {
 		t.Fatalf("first = %+v", got.Files[0])
+	}
+	for i, f := range got.Files {
+		if f.Filename != fmt.Sprintf("f%d.go", i) {
+			t.Fatalf("file %d is %s, want the order of GitHub", i, f.Filename)
+		}
+	}
+	if hits.Load() != 3 {
+		t.Fatalf("read %d pages, want only the 3 that are shown", hits.Load())
+	}
+}
+
+func TestPullRequestFilesReadsItsPagesTogether(t *testing.T) {
+	t.Parallel()
+	var started atomic.Int32
+	all := make(chan struct{})
+	p := newPRTestSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/repos/o/r/pulls/7" {
+			_, _ = fmt.Fprintf(w, `{"number":7,"changed_files":250,"head":{"sha":%q}}`, filesHead)
+			return
+		}
+		if started.Add(1) == 3 {
+			close(all)
+		}
+		select {
+		case <-all:
+			_, _ = fmt.Fprintf(w, `[{"filename":"page-%s.go"}]`, r.URL.Query().Get("page"))
+		case <-r.Context().Done():
+		}
+	}))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	got, err := p.PullRequestFiles(ctx, "o/r", 7, "")
+	if err != nil || len(got.Files) != 3 || got.Files[0].Filename != "page-1.go" || got.Files[2].Filename != "page-3.go" {
+		t.Fatalf("files=%+v err=%v: every page must start before another one ends", got.Files, err)
+	}
+}
+
+func TestPullRequestFilesFailsWithTheErrorOfItsPage(t *testing.T) {
+	t.Parallel()
+	p := newPRTestSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/repos/o/r/pulls/7":
+			_, _ = fmt.Fprintf(w, `{"number":7,"changed_files":250,"head":{"sha":%q}}`, filesHead)
+		case r.URL.Query().Get("page") == "3":
+			http.NotFound(w, r)
+		default:
+			<-r.Context().Done()
+		}
+	}))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_, err := p.PullRequestFiles(ctx, "o/r", 7, "")
+	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want the answer of page 3 at once", err)
 	}
 }
 
