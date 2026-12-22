@@ -384,21 +384,24 @@ func TestValidateServerAndToken(t *testing.T) {
 		}
 	}
 	env := map[string]string{"XDG_RUNTIME_DIR": "/run/user/1"}
+	files := map[string]string{"/run/user/1/mitoshi/ingest-token": "filetoken\n", "/run/user/1/mitoshi/ingest-token-9000": "other\n"}
 	read := func(p string) ([]byte, error) {
-		if p != "/run/user/1/mitoshi/ingest-token" {
+		if files[p] == "" {
 			return nil, os.ErrNotExist
 		}
-		return []byte("filetoken\n"), nil
+		return []byte(files[p]), nil
 	}
 	getenv := func(k string) string { return env[k] }
-	if got := ResolveToken("", getenv, read); got != "filetoken" {
-		t.Fatalf("file token = %q", got)
+	for server, want := range map[string]string{DefaultServer: "filetoken", "http://localhost:7788": "filetoken", "http://127.0.0.1:9000": "other", "http://127.0.0.1:17788": "", "http://127.0.0.1": ""} {
+		if got := ResolveToken("", server, getenv, read); got != want {
+			t.Fatalf("file token of %s = %q, want %q", server, got, want)
+		}
 	}
-	if got := ResolveToken("flag", getenv, read); got != "flag" {
+	if got := ResolveToken("flag", DefaultServer, getenv, read); got != "flag" {
 		t.Fatalf("flag token = %q", got)
 	}
 	env["MITOSHI_INGEST_TOKEN"] = "env"
-	if got := ResolveToken("", getenv, read); got != "env" {
+	if got := ResolveToken("", DefaultServer, getenv, read); got != "env" {
 		t.Fatalf("env token = %q", got)
 	}
 }
@@ -450,7 +453,7 @@ func TestIngestTokenPathFallsBackToTempDir(t *testing.T) {
 	t.Parallel()
 	none := func(string) string { return "" }
 	want := filepath.Join(os.TempDir(), "mitoshi-7", "ingest-token")
-	if got := IngestTokenPath(none, 7); got != want {
+	if got := IngestTokenPath(none, 7, "7788"); got != want {
 		t.Fatalf("fallback = %q, want %q", got, want)
 	}
 	xdg := func(k string) string {
@@ -459,8 +462,10 @@ func TestIngestTokenPathFallsBackToTempDir(t *testing.T) {
 		}
 		return ""
 	}
-	if got := IngestTokenPath(xdg, 7); got != "/run/user/7/mitoshi/ingest-token" {
-		t.Fatalf("xdg = %q", got)
+	for port, want := range map[string]string{"7788": "ingest-token", "9000": "ingest-token-9000", "788": "ingest-token-788"} {
+		if got := IngestTokenPath(xdg, 7, port); got != "/run/user/7/mitoshi/"+want {
+			t.Fatalf("port %s = %q", port, got)
+		}
 	}
 }
 
@@ -468,12 +473,12 @@ func TestResolveTokenReadsTempFallback(t *testing.T) {
 	t.Parallel()
 	none := func(string) string { return "" }
 	read := func(p string) ([]byte, error) {
-		if p != TokenFile(none) {
+		if p != IngestTokenPath(none, os.Getuid(), "7788") {
 			return nil, os.ErrNotExist
 		}
 		return []byte("fallback\n"), nil
 	}
-	if got := ResolveToken("", none, read); got != "fallback" {
+	if got := ResolveToken("", DefaultServer, none, read); got != "fallback" {
 		t.Fatalf("token = %q", got)
 	}
 }

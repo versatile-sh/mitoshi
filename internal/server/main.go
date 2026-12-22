@@ -328,12 +328,12 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	if localNeedsAccessToken(loopback, opt.GitHubWrite) {
 		opt.AccessToken = httpx.RandomToken(24)
 	}
-	tokenPath, removeToken, err := sources.PublishToken(os.Getenv, os.Getuid(), opt.IngestToken)
-	if err != nil {
+	tokenFile := sources.NewTokenFile(os.Getenv, os.Getuid(), port)
+	defer tokenFile.Remove()
+	tokenPath := tokenFile.Path
+	if err := tokenFile.Publish(opt.IngestToken); err != nil {
 		log.Warn("ingest token file not written", "err", err.Error())
 		tokenPath = ""
-	} else {
-		defer removeToken()
 	}
 	var localFinder *discover.Finder
 	var localDisc *fleet.LocalDiscovery
@@ -359,13 +359,11 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 			poller.SetIntervals(fast, slow)
 			hub.SetIntervals(fast, slow)
 		},
-		Reconfigure: act.reconfigure,
-		TokenSource: fleet.LocalTokenSource(token != "", orgs != nil),
-		Probe:       probe,
-		StoreDSN:    dsn,
-		PublishToken: func(t string) (string, error) {
-			return republishToken(os.Getenv, os.Getuid(), t)
-		},
+		Reconfigure:     act.reconfigure,
+		TokenSource:     fleet.LocalTokenSource(token != "", orgs != nil),
+		Probe:           probe,
+		StoreDSN:        dsn,
+		PublishToken:    func(t string) (string, error) { return tokenFile.Path, tokenFile.Publish(t) },
 		IngestTokenPath: tokenPath,
 	}
 	if orgScope != nil {
@@ -434,11 +432,6 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 }
 
 const localDiscoverEvery = 2 * time.Second
-
-func republishToken(getenv func(string) string, uid int, token string) (string, error) {
-	path, _, err := sources.PublishToken(getenv, uid, token)
-	return path, err
-}
 
 func tokenNotice(path, token string) string {
 	if path != "" {

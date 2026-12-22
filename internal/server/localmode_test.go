@@ -86,10 +86,11 @@ func TestPublishTokenPrivateAndRemoved(t *testing.T) {
 		}
 		return ""
 	}
-	path, cleanup, err := sources.PublishToken(getenv, 1000, "tok123")
-	if err != nil {
+	file := sources.NewTokenFile(getenv, 1000, "7788")
+	if err := file.Publish("tok123"); err != nil {
 		t.Fatal(err)
 	}
+	path := file.Path
 	if path != filepath.Join(xdg, "mitoshi", "ingest-token") {
 		t.Fatalf("path = %q", path)
 	}
@@ -103,12 +104,45 @@ func TestPublishTokenPrivateAndRemoved(t *testing.T) {
 	if fi, _ := os.Stat(filepath.Dir(path)); fi.Mode().Perm() != 0o700 {
 		t.Fatalf("dir mode = %v", fi.Mode().Perm())
 	}
-	if _, _, err := sources.PublishToken(getenv, 1000, "tok456"); err != nil {
+	if err := file.Publish("tok456"); err != nil {
 		t.Fatalf("overwrite: %v", err)
 	}
-	cleanup()
+	file.Remove()
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("token file survives cleanup: %v", err)
+		t.Fatalf("token file survives its server: %v", err)
+	}
+}
+
+func TestEachLocalServerKeepsItsOwnTokenFile(t *testing.T) {
+	t.Parallel()
+	xdg := t.TempDir()
+	getenv := func(string) string { return xdg }
+	first, second, next := sources.NewTokenFile(getenv, 1, "7788"), sources.NewTokenFile(getenv, 1, "9000"), sources.NewTokenFile(getenv, 1, "7788")
+	for file, token := range map[*sources.TokenFile]string{first: "one", second: "two"} {
+		if err := file.Publish(token); err != nil {
+			t.Fatal(err)
+		}
+	}
+	second.Remove()
+	if raw, _ := os.ReadFile(first.Path); string(raw) != "one\n" {
+		t.Fatalf("the server on another port left %q", raw)
+	}
+	if err := next.Publish("three"); err != nil {
+		t.Fatal(err)
+	}
+	first.Remove()
+	if raw, _ := os.ReadFile(next.Path); string(raw) != "three\n" {
+		t.Fatalf("the server before it left %q", raw)
+	}
+}
+
+func TestTokenNoticeHidesTokenWhenFileWritten(t *testing.T) {
+	t.Parallel()
+	if got := tokenNotice("/run/user/1/mitoshi/ingest-token", "s3cret"); strings.Contains(got, "s3cret") || !strings.Contains(got, "/run/user/1/mitoshi/ingest-token") {
+		t.Fatalf("notice = %q", got)
+	}
+	if got := tokenNotice("", "s3cret"); !strings.Contains(got, "s3cret") {
+		t.Fatalf("fallback notice = %q", got)
 	}
 }
 
@@ -136,7 +170,7 @@ func TestPublishTokenTightensLooseDir(t *testing.T) {
 		}
 		return ""
 	}
-	if _, _, err := sources.PublishToken(getenv, 1, "t"); err != nil {
+	if err := sources.NewTokenFile(getenv, 1, "7788").Publish("t"); err != nil {
 		t.Fatal(err)
 	}
 	if fi, _ := os.Stat(dir); fi.Mode().Perm() != 0o700 {
@@ -397,16 +431,6 @@ func TestIngestFollowsNewLocalRepoBeforeIngesting(t *testing.T) {
 	postIngest(s.Handler(), "/api/ingest?repo=o/r&run_id=5&run_attempt=1", "secret", ndjson(`{"job_id":1,"seq":1}`))
 	if len(order) != 1 {
 		t.Fatalf("github repo followed: %v", order)
-	}
-}
-
-func TestTokenNoticeHidesTokenWhenFileWritten(t *testing.T) {
-	t.Parallel()
-	if got := tokenNotice("/run/user/1/mitoshi/ingest-token", "s3cret"); strings.Contains(got, "s3cret") || !strings.Contains(got, "/run/user/1/mitoshi/ingest-token") {
-		t.Fatalf("notice = %q", got)
-	}
-	if got := tokenNotice("", "s3cret"); !strings.Contains(got, "s3cret") {
-		t.Fatalf("fallback notice = %q", got)
 	}
 }
 

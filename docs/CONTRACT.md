@@ -357,7 +357,7 @@ These routes exist only while `mitoshi server --setup` runs (the product API is 
 
 Ingest of a new `local/` repository follows it at once (before the samples reach the poller), and the store is scanned for new `local/` repositories every 2 s or `--slow`, whichever is shorter. Local mode prints the token file path only; the token itself is printed only when the file could not be written.
 
-Local mode writes its ingest token to `$XDG_RUNTIME_DIR/mitoshi/ingest-token` (directory 0700, file 0600), or `<tmp>/mitoshi-<uid>/ingest-token` when `XDG_RUNTIME_DIR` is unset, and removes it on shutdown. In server mode `owner/*` entries are re-expanded every 15 s; new repositories are followed without a restart.
+Local mode writes its ingest token to `$XDG_RUNTIME_DIR/mitoshi/ingest-token` (directory 0700, file 0600), or `<tmp>/mitoshi-<uid>/ingest-token` when `XDG_RUNTIME_DIR` is unset. A server on another port than 7788 uses `ingest-token-<port>`, and `run`, `mcp` and `token` read the file of the port they talk to. On shutdown a server removes the file only while it still holds its own token. In server mode `owner/*` entries are re-expanded every 15 s; new repositories are followed without a restart.
 
 ## Data path
 

@@ -37,7 +37,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			_, _ = fmt.Fprintf(stderr, "mitoshi: mcp: %v\n", err)
 			return 2
 		}
-		rep = NewHTTPReporter(endpoint, func() string { return local.ResolveToken("", os.Getenv, os.ReadFile) }, nil)
+		rep = NewHTTPReporter(endpoint, func() string { return local.ResolveToken("", endpoint, os.Getenv, os.ReadFile) }, nil)
 	}
 	if err := serveWith(ctx, os.Stdin, stdout, &githubBackend{apiURL: *apiURL}, version, rep); err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: mcp: %v\n", err)

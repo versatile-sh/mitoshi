@@ -58,5 +58,5 @@ Open **Runs**, Local (`g` then `m`). `serve` follows the local repositories it f
 | `--from-act` | | file, or `-`, with the output of `act --json` |
 | `--store` | `file:$XDG_STATE_HOME/mitoshi` (`~/.local/state/mitoshi`) | where runs and samples are kept |
 | `--server` | `http://127.0.0.1:7788` | local server that receives live samples; loopback only |
-| `--ingest-token` | `$MITOSHI_INGEST_TOKEN`, then the runtime token file | token of the local server |
+| `--ingest-token` | `$MITOSHI_INGEST_TOKEN`, then the file that the server on the port of `--server` left | token of the local server |
 | `--interval` | `2s` | time between runner samples |

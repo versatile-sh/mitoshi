@@ -171,7 +171,7 @@ func buildPusher(o options, getenv func(string) string) (Pusher, bool, error) {
 		}
 		endpoint = v
 	}
-	token := ResolveToken(o.token, getenv, osReadFile)
+	token := ResolveToken(o.token, endpoint, getenv, osReadFile)
 	if token == "" {
 		return nil, explicit, nil
 	}
