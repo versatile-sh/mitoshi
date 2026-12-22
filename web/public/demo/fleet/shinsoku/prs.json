@@ -1,0 +1,4 @@
+[
+ {"repo":"versatile-sh/shinsoku","number":218,"title":"Start two workers before the plan ends","author":"kim","branch":"perf/early-workers","base":"main","state":"open","draft":false,"url":"https://github.com/versatile-sh/shinsoku/pull/218","updated_at":"2026-12-17T16:51:40Z","head_sha":"a984fc7f087f8847df0eda83ead269a501b6ae9d","checks":{"total":3,"success":3,"failure":0,"running":0,"queued":0,"skipped":0,"cancelled":0,"state":"success","required_failing":[]}},
+ {"repo":"versatile-sh/shinsoku","number":216,"title":"Hash the inputs in one pass","author":"kim","branch":"perf/one-pass","base":"main","state":"merged","draft":false,"url":"https://github.com/versatile-sh/shinsoku/pull/216","updated_at":"2026-12-16T12:15:40Z","head_sha":"32114e6c6763dde490eecec842d47dfa163e25b6","checks":{"total":3,"success":3,"failure":0,"running":0,"queued":0,"skipped":0,"cancelled":0,"state":"success","required_failing":[]}}
+]

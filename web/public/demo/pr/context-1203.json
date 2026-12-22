@@ -1,0 +1,15 @@
+{
+ "available": true,
+ "review_decision": "APPROVED",
+ "mergeable": "MERGEABLE",
+ "merge_state": "UNKNOWN",
+ "closing": [],
+ "reviews": [],
+ "body": "## Why\n\nShare the type check between two rules.\n\n## How it was checked\n\n- [x] Tests of the changed files\n- [ ] Read by a second person",
+ "labels": [],
+ "commits": 1,
+ "additions": 6,
+ "deletions": 2,
+ "changed_files": 2,
+ "created_at": "2026-12-17T18:39:40Z"
+}

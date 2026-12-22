@@ -1,0 +1,20 @@
+{
+ "nodes": [
+  {"id":"lint","label":"lint","job_ids":[5032111968900],"status":"completed","conclusion":"success","pct":100,"duration_s":118,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1"},
+  {"id":"unit","label":"unit","job_ids":[5032111968901],"status":"completed","conclusion":"success","pct":100,"duration_s":172,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1"},
+  {"id":"build-android","label":"build-android","job_ids":[5032111968902],"status":"completed","conclusion":"success","pct":100,"duration_s":662,"queue_s":3,"cpu_avg":82.69237666526953,"mem_peak_pct":98.99999999906868,"findings":5,"top_severity":"medium","lane":"stage-2"},
+  {"id":"build-ios","label":"build-ios","job_ids":[5032111968903],"status":"completed","conclusion":"success","pct":100,"duration_s":875,"queue_s":250,"cpu_avg":null,"mem_peak_pct":null,"findings":2,"top_severity":"low","lane":"stage-2"},
+  {"id":"screens#0","label":"screens (phone)","job_ids":[5032111968904],"status":"completed","conclusion":"timed_out","pct":100,"duration_s":1801,"queue_s":92,"cpu_avg":null,"mem_peak_pct":null,"findings":5,"top_severity":"high","lane":"stage-2","matrix":{"group":"screens","index":0,"total":2}},
+  {"id":"screens#1","label":"screens (tablet)","job_ids":[5032111968905],"status":"completed","conclusion":"success","pct":100,"duration_s":1022,"queue_s":162,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-2","matrix":{"group":"screens","index":1,"total":2}}
+ ],
+ "edges": [
+  {"from":"unit","to":"build-android"},
+  {"from":"unit","to":"build-ios"},
+  {"from":"unit","to":"screens#0"},
+  {"from":"unit","to":"screens#1"}
+ ],
+ "lanes": [
+  {"id":"stage-1","label":"Stage 1"},
+  {"id":"stage-2","label":"Stage 2"}
+ ]
+}

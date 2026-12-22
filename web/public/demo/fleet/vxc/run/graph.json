@@ -1,0 +1,17 @@
+{
+ "nodes": [
+  {"id":"lint","label":"lint","job_ids":[5032226412900],"status":"completed","conclusion":"success","pct":100,"duration_s":61,"queue_s":3,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1"},
+  {"id":"build#0","label":"build (ubuntu-latest)","job_ids":[5032226412901],"status":"completed","conclusion":"success","pct":100,"duration_s":67,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1","matrix":{"group":"build","index":0,"total":3}},
+  {"id":"build#1","label":"build (windows-latest)","job_ids":[5032226412902],"status":"completed","conclusion":"success","pct":100,"duration_s":95,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1","matrix":{"group":"build","index":1,"total":3}},
+  {"id":"build#2","label":"build (macos-latest)","job_ids":[5032226412903],"status":"completed","conclusion":"success","pct":100,"duration_s":72,"queue_s":23,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1","matrix":{"group":"build","index":2,"total":3}},
+  {"id":"test#0","label":"test (1)","job_ids":[5032226412904],"status":"completed","conclusion":"success","pct":100,"duration_s":218,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":2,"top_severity":"info","lane":"stage-1","matrix":{"group":"test","index":0,"total":4}},
+  {"id":"test#1","label":"test (2)","job_ids":[5032226412905],"status":"completed","conclusion":"success","pct":100,"duration_s":162,"queue_s":8,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1","matrix":{"group":"test","index":1,"total":4}},
+  {"id":"test#2","label":"test (3)","job_ids":[5032226412906],"status":"completed","conclusion":"success","pct":100,"duration_s":202,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1","matrix":{"group":"test","index":2,"total":4}},
+  {"id":"test#3","label":"test (4)","job_ids":[5032226412907],"status":"completed","conclusion":"success","pct":100,"duration_s":177,"queue_s":10,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1","matrix":{"group":"test","index":3,"total":4}},
+  {"id":"golden","label":"golden","job_ids":[5032226412908],"status":"completed","conclusion":"failure","pct":100,"duration_s":128,"queue_s":3,"cpu_avg":null,"mem_peak_pct":null,"findings":1,"top_severity":"high","lane":"stage-1"}
+ ],
+ "edges": [],
+ "lanes": [
+  {"id":"stage-1","label":"Stage 1"}
+ ]
+}

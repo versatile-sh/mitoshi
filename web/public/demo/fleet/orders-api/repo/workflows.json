@@ -1,0 +1,4 @@
+[
+ {"id":101,"name":"ci","path":".github/workflows/ci.yml","state":"active","disabled":false},
+ {"id":102,"name":"release","path":".github/workflows/release.yml","state":"active","disabled":false}
+]

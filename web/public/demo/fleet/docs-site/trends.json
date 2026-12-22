@@ -1,0 +1,9 @@
+[
+ {"run_id":50309014618,"created_at":"2026-12-09T09:51:57Z","duration_s":178,"conclusion":"success","jobs":{"build":90,"links":70},"steps":{"build/Run npm ci":27,"build/Run npm run build":50,"links/Run npm ci":26,"links/Run npm run check:links":31}},
+ {"run_id":50309072488,"created_at":"2026-12-09T10:48:41Z","duration_s":186,"conclusion":"success","jobs":{"build":93,"links":74},"steps":{"build/Run npm ci":26,"build/Run npm run build":51,"links/Run npm ci":28,"links/Run npm run check:links":32}},
+ {"run_id":50309210169,"created_at":"2026-12-09T13:03:40Z","duration_s":185,"conclusion":"success","jobs":{"build":89,"links":78},"steps":{"build/Run npm ci":29,"build/Run npm run build":47,"links/Run npm ci":24,"links/Run npm run check:links":38}},
+ {"run_id":50312045367,"created_at":"2026-12-11T11:23:16Z","duration_s":187,"conclusion":"success","jobs":{"build":91,"links":75},"steps":{"build/Run npm ci":26,"build/Run npm run build":50,"links/Run npm ci":28,"links/Run npm run check:links":32}},
+ {"run_id":50312147769,"created_at":"2026-12-11T13:03:40Z","duration_s":167,"conclusion":"success","jobs":{"build":80,"links":72},"steps":{"build/Run npm ci":25,"build/Run npm run build":41,"links/Run npm ci":27,"links/Run npm run check:links":31}},
+ {"run_id":50319433359,"created_at":"2026-12-16T12:06:24Z","duration_s":177,"conclusion":"success","jobs":{"build":87,"links":76},"steps":{"build/Run npm ci":26,"build/Run npm run build":47,"links/Run npm ci":28,"links/Run npm run check:links":34}},
+ {"run_id":50319491769,"created_at":"2026-12-16T13:03:40Z","duration_s":174,"conclusion":"success","jobs":{"build":91,"links":67},"steps":{"build/Run npm ci":29,"build/Run npm run build":49,"links/Run npm ci":25,"links/Run npm run check:links":28}}
+]

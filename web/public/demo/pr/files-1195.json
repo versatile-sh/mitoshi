@@ -1,0 +1,7 @@
+{
+ "head_sha": "1ba30b848b6773b9b6cf683d7f3c14bb093cf2a2",
+ "files": [
+  {"filename":"internal/server/routes.go","status":"modified","additions":2,"deletions":1,"changes":3,"patch":"@@ -14,5 +14,6 @@ func routes(mux *http.ServeMux) {\n \tmux.HandleFunc(\"GET /healthz\", healthy)\n-\tmux.HandleFunc(\"GET /list\", list)\n+\tmux.HandleFunc(\"GET /v1/list\", list)\n+\tmux.HandleFunc(\"GET /v1/list/{id}\", one)\n }"}
+ ],
+ "truncated": false
+}

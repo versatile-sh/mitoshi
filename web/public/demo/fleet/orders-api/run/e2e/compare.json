@@ -1,0 +1,12 @@
+{
+ "repo": "versatile-sh/orders-api",
+ "run_id": 50322441609,
+ "run_attempt": 1,
+ "run_number": 1874,
+ "workflow": "ci",
+ "running": false,
+ "base_branch": "",
+ "runs": [],
+ "coverage": [],
+ "can_read_detail": true
+}

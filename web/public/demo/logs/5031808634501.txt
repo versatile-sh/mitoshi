@@ -1,0 +1,22 @@
+2026-12-15T14:08:03.3333333Z Current runner version: '2.335.1'
+2026-12-15T14:08:03.6666666Z Runner Image Provisioner
+2026-12-15T14:08:04.0000000Z Prepare all required actions
+2026-12-15T14:08:04.3333333Z Getting action download info
+2026-12-15T14:08:04.6666666Z Complete job name: ci
+2026-12-15T14:08:05.0000000Z ##[group]Run actions/checkout@v5
+2026-12-15T14:08:05.0000000Z ##[endgroup]
+2026-12-15T14:08:06.0000000Z Syncing repository: versatile-sh/shinsoku
+2026-12-15T14:08:07.0000000Z Fetching the repository
+2026-12-15T14:08:08.0000000Z HEAD is now at 9b70283 Hash the inputs in one pass
+2026-12-15T14:08:09.0000000Z ##[group]Run actions/setup-go@v6
+2026-12-15T14:08:09.0000000Z ##[endgroup]
+2026-12-15T14:08:13.2500000Z Setup go version spec 1.27.5
+2026-12-15T14:08:17.5000000Z Found in cache @ /opt/hostedtoolcache/go/1.27.5/x64
+2026-12-15T14:08:21.7500000Z Cache restored successfully
+2026-12-15T14:08:26.0000000Z ##[group]Run go test ./...
+2026-12-15T14:08:26.0000000Z ##[endgroup]
+2026-12-15T14:08:44.8000000Z ok  	github.com/versatile-sh/shinsoku/internal/config	0.194s
+2026-12-15T14:09:03.6000000Z ok  	github.com/versatile-sh/shinsoku/internal/store	2.244s
+2026-12-15T14:09:22.4000000Z ok  	github.com/versatile-sh/shinsoku/internal/server	5.750s
+2026-12-15T14:09:41.2000000Z ok  	github.com/versatile-sh/shinsoku/cmd/shinsoku	0.412s
+2026-12-15T14:10:00.0000000Z Post job cleanup.

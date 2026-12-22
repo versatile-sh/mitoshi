@@ -1,0 +1,17 @@
+{
+ "nodes": [
+  {"id":"lint","label":"lint","job_ids":[5032228860900],"status":"completed","conclusion":"failure","pct":100,"duration_s":72,"queue_s":3,"cpu_avg":null,"mem_peak_pct":null,"findings":1,"top_severity":"medium","lane":"stage-1"},
+  {"id":"typecheck","label":"typecheck","job_ids":[5032228860901],"status":"completed","conclusion":"success","pct":100,"duration_s":80,"queue_s":3,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1"},
+  {"id":"test","label":"test","job_ids":[5032228860902],"status":"completed","conclusion":"success","pct":100,"duration_s":128,"queue_s":4,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1"},
+  {"id":"visual","label":"visual","job_ids":[5032228860903],"status":"completed","conclusion":"success","pct":100,"duration_s":273,"queue_s":6,"cpu_avg":null,"mem_peak_pct":null,"findings":2,"top_severity":"info","lane":"stage-2"},
+  {"id":"bundle-size","label":"bundle-size","job_ids":[5032228860904],"status":"completed","conclusion":"success","pct":100,"duration_s":75,"queue_s":8,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-2"}
+ ],
+ "edges": [
+  {"from":"test","to":"bundle-size"},
+  {"from":"test","to":"visual"}
+ ],
+ "lanes": [
+  {"id":"stage-1","label":"Stage 1"},
+  {"id":"stage-2","label":"Stage 2"}
+ ]
+}

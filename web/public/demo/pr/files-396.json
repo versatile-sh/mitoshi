@@ -1,0 +1,8 @@
+{
+ "head_sha": "ef3aa9257fdcf3c50efe99d14f6fecbd3508092f",
+ "files": [
+  {"filename":"internal/server/routes.go","status":"modified","additions":2,"deletions":1,"changes":3,"patch":"@@ -14,5 +14,6 @@ func routes(mux *http.ServeMux) {\n \tmux.HandleFunc(\"GET /healthz\", healthy)\n-\tmux.HandleFunc(\"GET /list\", list)\n+\tmux.HandleFunc(\"GET /v1/list\", list)\n+\tmux.HandleFunc(\"GET /v1/list/{id}\", one)\n }"},
+  {"filename":"internal/server/routes_test.go","status":"modified","additions":7,"deletions":0,"changes":7,"patch":"@@ -40,3 +40,12 @@ func TestList(t *testing.T) {\n+func TestOneIsNotFound(t *testing.T) {\n+\trec := get(t, \"/v1/list/none\")\n+\tif rec.Code != http.StatusNotFound {\n+\t\tt.Fatalf(\"code = %d\", rec.Code)\n+\t}\n+}\n+"}
+ ],
+ "truncated": false
+}

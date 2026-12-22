@@ -1,5 +1,5 @@
 [
-  { "id": 101, "name": "ci", "path": ".github/workflows/ci.yml", "state": "active", "disabled": false },
-  { "id": 102, "name": "release", "path": ".github/workflows/release.yml", "state": "active", "disabled": false },
-  { "id": 103, "name": "nightly", "path": ".github/workflows/nightly.yml", "state": "disabled_manually", "disabled": true }
+ {"id":101,"name":"ci","path":".github/workflows/ci.yml","state":"active","disabled":false},
+ {"id":102,"name":"lint","path":".github/workflows/lint.yml","state":"active","disabled":false},
+ {"id":190,"name":"nightly","path":".github/workflows/nightly.yml","state":"disabled_manually","disabled":true}
 ]

@@ -1,0 +1,7 @@
+{
+ "head_sha": "af5ff4af71164fcf346e8421a4e435d4434f6a62",
+ "files": [
+  {"filename":"package.json","status":"modified","additions":1,"deletions":1,"changes":2,"patch":"@@ -18,5 +18,5 @@\n   \"scripts\": {\n     \"build\": \"vite build\",\n-    \"test\": \"vitest\"\n+    \"test\": \"vitest run\"\n   },"}
+ ],
+ "truncated": false
+}

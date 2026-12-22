@@ -1,0 +1,26 @@
+2026-12-18T13:33:53.3333333Z Current runner version: '2.335.1'
+2026-12-18T13:33:53.6666666Z Runner Image Provisioner
+2026-12-18T13:33:54.0000000Z Prepare all required actions
+2026-12-18T13:33:54.3333333Z Getting action download info
+2026-12-18T13:33:54.6666666Z Complete job name: ci
+2026-12-18T13:33:55.0000000Z ##[group]Run actions/checkout@v5
+2026-12-18T13:33:55.0000000Z ##[endgroup]
+2026-12-18T13:33:55.7500000Z Syncing repository: versatile-sh/web-shop
+2026-12-18T13:33:56.5000000Z Fetching the repository
+2026-12-18T13:33:57.2500000Z HEAD is now at 39954bc Read the tax from the order (#2293)
+2026-12-18T13:33:58.0000000Z ##[group]Run actions/setup-node@v6
+2026-12-18T13:33:58.0000000Z ##[endgroup]
+2026-12-18T13:34:00.0000000Z Attempting to resolve LTS alias from manifest...
+2026-12-18T13:34:02.0000000Z Found in cache @ /opt/hostedtoolcache/node/24.12.0/x64
+2026-12-18T13:34:04.0000000Z node: v24.12.0
+2026-12-18T13:34:06.0000000Z ##[group]Run npm ci
+2026-12-18T13:34:06.0000000Z ##[endgroup]
+2026-12-18T13:34:26.5000000Z npm warn deprecated glob@8.1.0: Glob versions prior to v9 are no longer supported
+2026-12-18T13:34:47.0000000Z added 1438 packages, and audited 1439 packages in 82s
+2026-12-18T13:35:07.5000000Z found 0 vulnerabilities
+2026-12-18T13:35:28.0000000Z ##[group]Run npm run build:icons
+2026-12-18T13:35:28.0000000Z ##[endgroup]
+2026-12-18T13:35:29.2500000Z Creating an optimized production build
+2026-12-18T13:35:30.5000000Z warning: the search page is 212 kB, over the 200 kB budget
+2026-12-18T13:35:31.7500000Z Compiled in 5.0s
+2026-12-18T13:35:33.0000000Z Post job cleanup.

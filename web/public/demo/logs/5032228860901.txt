@@ -1,0 +1,24 @@
+2026-12-18T10:45:46.3333333Z Current runner version: '2.335.1'
+2026-12-18T10:45:46.6666666Z Runner Image Provisioner
+2026-12-18T10:45:47.0000000Z Prepare all required actions
+2026-12-18T10:45:47.3333333Z Getting action download info
+2026-12-18T10:45:47.6666666Z Complete job name: ci
+2026-12-18T10:45:48.0000000Z ##[group]Run actions/checkout@v5
+2026-12-18T10:45:48.0000000Z ##[endgroup]
+2026-12-18T10:45:48.7500000Z Syncing repository: versatile-sh/design-kit
+2026-12-18T10:45:49.5000000Z Fetching the repository
+2026-12-18T10:45:50.2500000Z HEAD is now at 50b497d A date field that reads the keyboard
+2026-12-18T10:45:51.0000000Z ##[group]Run actions/setup-node@v6
+2026-12-18T10:45:51.0000000Z ##[endgroup]
+2026-12-18T10:45:53.2500000Z Attempting to resolve LTS alias from manifest...
+2026-12-18T10:45:55.5000000Z Found in cache @ /opt/hostedtoolcache/node/24.12.0/x64
+2026-12-18T10:45:57.7500000Z node: v24.12.0
+2026-12-18T10:46:00.0000000Z ##[group]Run npm ci
+2026-12-18T10:46:00.0000000Z ##[endgroup]
+2026-12-18T10:46:08.7500000Z npm warn deprecated glob@8.1.0: Glob versions prior to v9 are no longer supported
+2026-12-18T10:46:17.5000000Z added 1015 packages, and audited 1016 packages in 35s
+2026-12-18T10:46:26.2500000Z found 0 vulnerabilities
+2026-12-18T10:46:35.0000000Z ##[group]Run npx tsc --noEmit
+2026-12-18T10:46:35.0000000Z ##[endgroup]
+2026-12-18T10:46:50.0000000Z 0 problems
+2026-12-18T10:47:05.0000000Z Post job cleanup.

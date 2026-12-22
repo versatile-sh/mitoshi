@@ -1,28 +1,5 @@
 {
-  "pr": {
-    "repo": "versatile-sh/vtc",
-    "number": 704,
-    "title": "Split the lint job per package",
-    "author": "maria",
-    "branch": "refactor/lint-split",
-    "base": "main",
-    "state": "merged",
-    "draft": false,
-    "url": "https://github.com/versatile-sh/vtc/pull/704",
-    "updated_at": "2026-12-16T15:10:00Z",
-    "head_sha": "7d1f6a3e9c5b82047e3a9d1c6f5b2a80c4e7d391",
-    "checks": {
-      "total": 28,
-      "success": 28,
-      "failure": 0,
-      "running": 0,
-      "queued": 0,
-      "skipped": 0,
-      "cancelled": 0,
-      "state": "success",
-      "required_failing": []
-    }
-  },
-  "runs": [],
-  "checks": []
+ "pr": {"repo":"versatile-sh/vtc","number":704,"title":"Split the lint job per package","author":"maria","branch":"refactor/lint-split","base":"main","state":"merged","draft":false,"url":"https://github.com/versatile-sh/vtc/pull/704","updated_at":"2026-12-16T15:10:00Z","head_sha":"7d1f6a3e9c5b82047e3a9d1c6f5b2a80c4e7d391","checks":{"total":28,"success":28,"failure":0,"running":0,"queued":0,"skipped":0,"cancelled":0,"state":"success","required_failing":[]}},
+ "runs": [],
+ "checks": []
 }

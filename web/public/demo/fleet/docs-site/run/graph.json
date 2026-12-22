@@ -1,0 +1,13 @@
+{
+ "nodes": [
+  {"id":"build","label":"build","job_ids":[5031949176900],"status":"completed","conclusion":"success","pct":100,"duration_s":91,"queue_s":5,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1"},
+  {"id":"links","label":"links","job_ids":[5031949176901],"status":"completed","conclusion":"success","pct":100,"duration_s":67,"queue_s":6,"cpu_avg":null,"mem_peak_pct":null,"findings":1,"top_severity":"info","lane":"stage-2"}
+ ],
+ "edges": [
+  {"from":"build","to":"links"}
+ ],
+ "lanes": [
+  {"id":"stage-1","label":"Stage 1"},
+  {"id":"stage-2","label":"Stage 2"}
+ ]
+}

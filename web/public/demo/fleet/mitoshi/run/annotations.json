@@ -1,0 +1,6 @@
+{
+ "jobs": [
+  {"job_id":5032218456901,"count":1,"annotations":[{"job_id":5032218456901,"level":"failure","path":".github","start_line":12,"end_line":12,"message":"Process completed with exit code 1.","url":"https://github.com/versatile-sh/mitoshi/blob/4d218499aaa03fc31143ab6e47f2ef1423aea910/.github#L12"}]}
+ ],
+ "truncated": false
+}

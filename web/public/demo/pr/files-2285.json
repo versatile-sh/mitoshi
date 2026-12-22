@@ -1,0 +1,8 @@
+{
+ "head_sha": "822dfce8245f4fafa1e269e273c98c1f4a20bdf3",
+ "files": [
+  {"filename":"package.json","status":"modified","additions":1,"deletions":1,"changes":2,"patch":"@@ -18,5 +18,5 @@\n   \"scripts\": {\n     \"build\": \"vite build\",\n-    \"test\": \"vitest\"\n+    \"test\": \"vitest run\"\n   },"},
+  {"filename":"src/form/validate.ts","status":"modified","additions":2,"deletions":1,"changes":3,"patch":"@@ -5,6 +5,8 @@ export const validate = (v: Values) =\u003e {\n   const errors: Errors = {}\n-  if (!v.name) errors.name = 'required'\n+  if (!v.name.trim()) errors.name = 'required'\n+  if (v.name.length \u003e 80) errors.name = 'too long'\n   return errors\n }"}
+ ],
+ "truncated": false
+}

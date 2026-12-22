@@ -1,0 +1,7 @@
+{
+ "head_sha": "b685e646ef58221634f3e11f03dc884557659738",
+ "files": [
+  {"filename":"src/list/List.test.tsx","status":"modified","additions":5,"deletions":0,"changes":5,"patch":"@@ -20,3 +20,9 @@ describe('List', () =\u003e {\n+  it('shows twenty rows before it is opened', () =\u003e {\n+    render(\u003cList rows={many(40)} /\u003e)\n+    expect(screen.getAllByRole('listitem')).toHaveLength(20)\n+  })\n+"}
+ ],
+ "truncated": false
+}

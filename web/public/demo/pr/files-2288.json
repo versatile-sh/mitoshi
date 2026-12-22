@@ -1,0 +1,7 @@
+{
+ "head_sha": "7fdd33f757d3578279ef24bac2dc4de042042a90",
+ "files": [
+  {"filename":"src/form/validate.ts","status":"modified","additions":2,"deletions":1,"changes":3,"patch":"@@ -5,6 +5,8 @@ export const validate = (v: Values) =\u003e {\n   const errors: Errors = {}\n-  if (!v.name) errors.name = 'required'\n+  if (!v.name.trim()) errors.name = 'required'\n+  if (v.name.length \u003e 80) errors.name = 'too long'\n   return errors\n }"}
+ ],
+ "truncated": false
+}

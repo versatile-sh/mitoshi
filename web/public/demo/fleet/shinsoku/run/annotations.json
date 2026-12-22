@@ -1,0 +1,6 @@
+{
+ "jobs": [
+  {"job_id":5031808634502,"count":1,"annotations":[{"job_id":5031808634502,"level":"failure","path":".github","start_line":12,"end_line":12,"message":"Process completed with exit code 1.","url":"https://github.com/versatile-sh/shinsoku/blob/9b70283b5510bd614c05da6e114e1eded88013d0/.github#L12"}]}
+ ],
+ "truncated": false
+}

@@ -1,0 +1,7 @@
+{
+ "path": ".github/workflows/ci.yml",
+ "sha": "50b497d4e5f5cc3464717878199d00c17c2cd9fc",
+ "text": "name: ci\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v6\n      - run: npm ci\n      - run: npm run lint\n  typecheck:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v6\n      - run: npm ci\n      - run: npx tsc --noEmit\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v6\n      - run: npm ci\n      - run: npx vitest run\n  visual:\n    runs-on: ubuntu-latest\n    needs: [test]\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v6\n      - run: npm ci\n      - run: npx playwright install --with-deps\n      - run: npm run test:visual\n  bundle-size:\n    runs-on: ubuntu-latest\n    needs: [test]\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v6\n      - run: npm ci\n      - run: npm run size\n",
+ "truncated": false,
+ "url": "https://github.com/versatile-sh/design-kit/blob/50b497d4e5f5cc3464717878199d00c17c2cd9fc/.github/workflows/ci.yml"
+}

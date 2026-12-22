@@ -1,0 +1,7 @@
+{
+ "head_sha": "5b6ad175c38a983719d36da265ea55041c427ba0",
+ "files": [
+  {"filename":"internal/config/config.go","status":"modified","additions":4,"deletions":1,"changes":5,"patch":"@@ -31,7 +31,10 @@ func Load(path string) (Config, error) {\n \tdefer f.Close()\n-\tdata, err := io.ReadAll(f)\n+\tdata, err := io.ReadAll(io.LimitReader(f, maxSize+1))\n \tif err != nil {\n \t\treturn Config{}, err\n \t}\n+\tif len(data) \u003e maxSize {\n+\t\treturn Config{}, errTooLarge\n+\t}\n \treturn parse(data)"}
+ ],
+ "truncated": false
+}

@@ -1,0 +1,15 @@
+{
+ "available": true,
+ "review_decision": "APPROVED",
+ "mergeable": "MERGEABLE",
+ "merge_state": "UNKNOWN",
+ "closing": [],
+ "reviews": [],
+ "body": "## Why\n\nRound the discount after the tax.\n\n## How it was checked\n\n- [x] Tests of the changed files\n- [ ] Read by a second person",
+ "labels": [],
+ "commits": 1,
+ "additions": 3,
+ "deletions": 2,
+ "changed_files": 2,
+ "created_at": "2026-12-17T13:21:40Z"
+}

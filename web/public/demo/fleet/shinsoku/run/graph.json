@@ -1,0 +1,14 @@
+{
+ "nodes": [
+  {"id":"check","label":"check","job_ids":[5031808634500],"status":"completed","conclusion":"success","pct":100,"duration_s":43,"queue_s":550,"cpu_avg":null,"mem_peak_pct":null,"findings":1,"top_severity":"medium","lane":"stage-1"},
+  {"id":"test","label":"test","job_ids":[5031808634501],"status":"completed","conclusion":"success","pct":100,"duration_s":118,"queue_s":132,"cpu_avg":null,"mem_peak_pct":null,"findings":0,"lane":"stage-1"},
+  {"id":"bench","label":"bench","job_ids":[5031808634502],"status":"completed","conclusion":"failure","pct":100,"duration_s":177,"queue_s":201,"cpu_avg":null,"mem_peak_pct":null,"findings":3,"top_severity":"high","lane":"stage-2"}
+ ],
+ "edges": [
+  {"from":"test","to":"bench"}
+ ],
+ "lanes": [
+  {"id":"stage-1","label":"Stage 1"},
+  {"id":"stage-2","label":"Stage 2"}
+ ]
+}
