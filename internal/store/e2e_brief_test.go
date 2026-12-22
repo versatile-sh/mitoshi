@@ -118,43 +118,48 @@ func hugeFailures(repo string, id int64, tests int, prefix, title string) model.
 }
 
 func TestAListOfCausesStopsAtARunBeforeItFillsTheMemory(t *testing.T) {
-	const runs = 4
+	const runs = 12
 	title := strings.Repeat("n", 30_000)
-	eachStore(t, func(t *testing.T, st model.Store) {
-		es, owner := st.(model.E2EStore), freshOwner()
-		for repo, c := range map[string]struct {
-			tests  int
-			prefix bool
-			runs   []int64
-			more   bool
-		}{
-			"/new-names":  {95, true, []int64{4, 3, 2}, true},
-			"/same-names": {72, false, []int64{4, 3, 2, 1}, false},
-		} {
-			for id := int64(1); id <= runs; id++ {
-				prefix := ""
-				if c.prefix {
-					prefix = strconv.FormatInt(id, 10) + "-"
+	for name, c := range map[string]struct {
+		sameNames          bool
+		tests, named, read int
+	}{
+		"new names in each run":         {false, 34, 34, 9},
+		"the same names":                {true, 34, 34, runs},
+		"more names than one run keeps": {true, 50, 34, runs},
+	} {
+		t.Run(name, func(t *testing.T) {
+			eachStore(t, func(t *testing.T, st model.Store) {
+				es, repo := st.(model.E2EStore), freshOwner()+"/app"
+				var want []int64
+				for id := int64(1); id <= runs; id++ {
+					prefix := ""
+					if !c.sameNames {
+						prefix = strconv.FormatInt(id, 10) + "-"
+					}
+					must(t, es.PutE2E(t.Context(), hugeFailures(repo, id, c.tests, prefix, title)))
+					if id > int64(runs-c.read) {
+						want = append([]int64{id}, want...)
+					}
 				}
-				must(t, es.PutE2E(t.Context(), hugeFailures(owner+repo, id, c.tests, prefix, title)))
-			}
-			list, more, err := es.E2EFailures(t.Context(), owner+repo, model.E2EWindow{})
-			must(t, err)
-			if !reflect.DeepEqual(runIDs(list), c.runs) || more != c.more {
-				t.Errorf("%s: runs %v, more %v", repo, runIDs(list), more)
-			}
-			for _, r := range list {
-				if len(r.Tests) != c.tests || len(r.Groups) != 1 || len(r.Groups[0].Tests) != c.tests {
-					t.Errorf("%s: run %d came with %d names and %d causes", repo, r.Run.RunID, len(r.Tests), len(r.Groups))
+				list, more, err := es.E2EFailures(t.Context(), repo, model.E2EWindow{})
+				must(t, err)
+				if !reflect.DeepEqual(runIDs(list), want) || more != (c.read < runs) {
+					t.Errorf("runs %v, more %v", runIDs(list), more)
 				}
-			}
-			summaries, more, err := es.E2ERuns(t.Context(), owner+repo, model.E2EWindow{})
-			must(t, err)
-			if len(summaries) != runs || more {
-				t.Errorf("%s: the list of runs has %d of them, more %v", repo, len(summaries), more)
-			}
-		}
-	})
+				for _, r := range list {
+					if len(r.Tests) != c.named || len(r.Groups) != 1 || len(r.Groups[0].Tests) != c.tests {
+						t.Errorf("run %d came with %d names and %d causes", r.Run.RunID, len(r.Tests), len(r.Groups))
+					}
+				}
+				summaries, more, err := es.E2ERuns(t.Context(), repo, model.E2EWindow{})
+				must(t, err)
+				if len(summaries) != runs || more {
+					t.Errorf("the list of runs has %d of them, more %v", len(summaries), more)
+				}
+			})
+		})
+	}
 }
 
 func TestAListOfCausesStopsWhenItReadTheSameTextTooOften(t *testing.T) {
@@ -176,6 +181,33 @@ func TestAListOfCausesStopsWhenItReadTheSameTextTooOften(t *testing.T) {
 	if len(names.tests) != 1 || len(texts.texts) != 1 {
 		t.Errorf("%d names and %d texts are held", len(names.tests), len(texts.texts))
 	}
+}
+
+func TestManyCausesOfOneRunShareTheirRoom(t *testing.T) {
+	const causes = 3000
+	text := strings.Repeat("é", 250)
+	eachStore(t, func(t *testing.T, st model.Store) {
+		es, rec := st.(model.E2EStore), failingRecord(freshOwner()+"/app", 1)
+		for i := range causes {
+			rec.Runs[0].Run.FailureGroups = append(rec.Runs[0].Run.FailureGroups, model.E2EFailureGroup{ID: strconv.Itoa(i), Rule: 2, Message: text, Count: 1, Tests: []string{"t1"}})
+		}
+		must(t, es.PutE2E(t.Context(), rec))
+		list, _, err := es.E2EFailures(t.Context(), rec.Ref.Repo, model.E2EWindow{})
+		must(t, err)
+		if len(list) != 1 || len(list[0].Groups) != causes {
+			t.Fatalf("%d runs", len(list))
+		}
+		for _, g := range list[0].Groups {
+			if len(g.Message) != 348 || !strings.HasPrefix(text, g.Message) {
+				t.Fatalf("cause %s keeps %d bytes: %q", g.ID, len(g.Message), g.Message)
+			}
+		}
+		report, _, err := es.E2ERun(t.Context(), rec.Ref)
+		must(t, err)
+		if got := report.Runs[0].FailureGroups[causes-1].Message; got != text {
+			t.Errorf("the report of the run keeps %d bytes of the text", len(got))
+		}
+	})
 }
 
 func headFile(t *testing.T, dir string, id string) string {

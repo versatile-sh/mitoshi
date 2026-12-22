@@ -7,6 +7,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -15,6 +16,7 @@ import (
 const (
 	briefVersion = 1
 	maxE2EBriefs = 5000
+	maxBriefText = 1 << 20
 )
 
 type e2eShort struct {
@@ -35,7 +37,21 @@ type e2eBrief struct {
 
 func shortE2E(rec model.E2ERecord, run model.E2ERun) (e2eShort, e2eCauses) {
 	f := rec.Failures(run)
-	return e2eShort{f.Run, len(f.Groups) > 0}, e2eCauses{f.Groups, f.Tests}
+	groups := make([]model.E2EFailureGroup, len(f.Groups))
+	for i, g := range f.Groups {
+		if most := maxBriefText / len(groups); len(g.Message) > most {
+			g.Message = strings.ToValidUTF8(g.Message[:most], "")
+		}
+		groups[i] = g
+	}
+	size := 0
+	for i, t := range f.Tests {
+		if size += e2eNameSize(t.ID, t.Spec, t.Project, t.TitlePath); size > maxBriefText {
+			f.Tests = f.Tests[:i]
+			break
+		}
+	}
+	return e2eShort{f.Run, len(groups) > 0}, e2eCauses{groups, f.Tests}
 }
 
 func briefE2E(rec model.E2ERecord) e2eBrief {
