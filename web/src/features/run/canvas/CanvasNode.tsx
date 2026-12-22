@@ -6,6 +6,7 @@ import type { RunCaches } from '../../performance/cacheUses'
 import { didRun, groupLook, isWaiting, jobDuration } from '../derive'
 import type { Placed } from './layout'
 import {
+  FOOT,
   hasNotes,
   legNameWidth,
   longestOf,
@@ -189,7 +190,7 @@ export const CanvasNode = memo(({ box, at, caches, drift, picked, stop, after, d
         </ul>
       )}
       {!single && hasNotes(notes) ? (
-        <div className="cv-foot" data-job={open.id}>
+        <div className="cv-foot" style={{ blockSize: FOOT }} data-job={open.id}>
           <NoteLine box={box} notes={notes} />
         </div>
       ) : null}

@@ -186,6 +186,9 @@
   border-block-start: 1px solid var(--line);
   cursor: pointer;
 }
+.cv-foot > .cv-notes {
+  block-size: 100%;
+}
 .cv-legs {
   display: grid;
   grid-auto-flow: column;
@@ -221,6 +224,10 @@
 .cv-stage[data-detail='most'] .cv-world {
   --line-size: 8px;
 }
+.cv-stage:is([data-detail='most'], [data-detail='names']) .strip-miss {
+  padding-block: 0;
+  line-height: 1.1;
+}
 .cv-stage[data-detail='most'] .cv-leg {
   grid-template-columns: calc(13px * var(--text)) calc(var(--leg-name) * var(--text)) minmax(0, 1fr);
 }
@@ -242,7 +249,7 @@
 }
 .cv-stage[data-detail='names'] .strip-miss {
   position: absolute;
-  inset-block-start: calc(17px - 0.8em);
+  inset-block-start: calc(16px - 0.55em);
   inset-inline-end: 8px;
   font-size: calc(var(--text-meta) * var(--text));
 }
