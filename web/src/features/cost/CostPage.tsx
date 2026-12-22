@@ -42,7 +42,7 @@ import './cost.css'
 
 const ROWS = 15
 
-const Name = ({ text, sub }: { text: string; sub?: string }) => (
+const Name = ({ text, sub, note }: { text: string; sub?: string; note?: string | undefined }) => (
   <td className="cost-name">
     <span className="cost-line">
       <ClipText className="dt-name" tip={sub ? `${text} · ${sub}` : text}>
@@ -54,8 +54,14 @@ const Name = ({ text, sub }: { text: string; sub?: string }) => (
         </ClipText>
       ) : null}
     </span>
+    {note ? <span className="cost-note">{note}</span> : null}
   </td>
 )
+
+const ownRunners = (r: CostRow): string | undefined =>
+  r.selfHostedMinutes > 0
+    ? `${money(r.selfHostedCostMicros)} for ${r.selfHostedMinutes} self-hosted min`
+    : undefined
 
 type RowsProps = {
   label: string
@@ -85,16 +91,11 @@ const Rows = ({ label, heading, rows, totals, name }: RowsProps) => (
         const n = name(r)
         return (
           <tr key={`${n.text}:${n.sub ?? ''}`}>
-            <Name text={n.text} {...(n.sub ? { sub: n.sub } : {})} />
+            <Name text={n.text} {...(n.sub ? { sub: n.sub } : {})} note={ownRunners(r)} />
             <td className="col-num mono">{r.jobs}</td>
             <td className="col-num mono">{r.billableMinutes}</td>
             <td className="col-num mono">
-              <strong className="cost-detail">{money(totalMicros(r))}</strong>
-              {r.selfHostedMinutes > 0 ? (
-                <span className="cost-detail muted">
-                  {money(r.selfHostedCostMicros)} · {r.selfHostedMinutes} self-hosted min
-                </span>
-              ) : null}
+              <strong>{money(totalMicros(r))}</strong>
             </td>
             <td className="col-num mono">
               <span className="cost-detail">{pct(sharePct(r, totals), 1)}</span>

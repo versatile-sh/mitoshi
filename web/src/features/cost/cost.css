@@ -74,7 +74,7 @@
   inline-size: 100%;
 }
 .cost-breakdown th:first-child {
-  inline-size: 30%;
+  inline-size: 36%;
 }
 .cost-breakdown th:nth-child(2) {
   inline-size: 10%;
@@ -83,7 +83,7 @@
   inline-size: 20%;
 }
 .cost-breakdown th:nth-child(4) {
-  inline-size: 22%;
+  inline-size: 17%;
 }
 .cost-breakdown thead th {
   white-space: normal;
@@ -104,11 +104,10 @@
 .cost-detail {
   display: block;
 }
-.cost-detail + .cost-detail {
-  margin-block-start: var(--space-1);
+.cost-note {
+  display: block;
+  color: var(--muted);
   font-size: var(--text-meta);
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 .cost-breakdown td:last-child .meter {
   margin-block-start: var(--space-2);
