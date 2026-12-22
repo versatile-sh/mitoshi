@@ -62,6 +62,7 @@ type localFlags struct {
 	apiBudget   int
 	budgetPct   int
 	syncMode    string
+	verbose     bool
 	set         map[string]bool
 }
 
@@ -86,6 +87,7 @@ func (f *localFlags) define(c *cli.Command, open bool) *cli.Command {
 	c.IntVar(&f.apiBudget, "api-budget", fleet.DefaultAPIBudget, "`requests` an hour that reading them may cost; it slows down to stay under it")
 	c.IntVar(&f.budgetPct, "github-budget", 0, "`percent` of your hourly GitHub limit that Mitoshi may use, the rest is yours (default 20, or github.budget_percent of the configuration)")
 	c.StringVar(&f.syncMode, "sync", "", "`on-demand|background`: read GitHub only when you open a page, press refresh or choose an interval, or also on a timer (default on-demand, or polling.sync of the configuration)")
+	c.BoolVar(&f.verbose, "verbose", false, "also print every request to the dashboard")
 	return c
 }
 
@@ -202,6 +204,13 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		act.cfg.Polling.Sync = f.syncMode
 	}
 	onDemand := act.cfg.Polling.SyncMode() == config.SyncOnDemand
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", f.addr)
+	if err != nil {
+		say(stderr, "mitoshi:", whyNotListening(ctx, f.addr, err))
+		return 1
+	}
+	defer func() { _ = ln.Close() }()
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
 	f.repos = settingsapi.MergeRepos(f.repos, act.cfg.Repos)
 	stateDir := local.StateDir(os.Getenv, os.UserHomeDir)
 	orgs, err := fleet.LoadOrgTokens(stateDir, f.apiURL)
@@ -215,11 +224,11 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	}
 	if err != nil {
 		if len(f.repos) > 0 {
-			say(stderr, "mitoshi: no GitHub token found; "+github.NoTokenHint)
+			say(stderr, "mitoshi: no GitHub token found.", github.NoTokenHelp)
 			return 1
 		}
 		token = ""
-		say(stderr, "mitoshi: no GitHub token and no --repo; showing local runs only")
+		say(stderr, "mitoshi: no GitHub token found, so only the runs of this machine are here.", github.NoTokenHelp)
 	}
 	dsn, err := openStore(resolveStoreDSN(f.storeDSN, os.Getenv, stateDir))
 	if err != nil {
@@ -263,7 +272,6 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		client.SetGovernor(gov)
 		if orgs != nil {
 			client.UseApp(orgs)
-			say(stdout, "github identity:", fmt.Sprintf("app %d (%s) per organization, %s elsewhere", orgs.AppID(), orgs.Slug(), fleet.TokenFallbackName(token, source)))
 		}
 		if token != "" {
 			localLogin = sources.LocalUser(ctx, client)
@@ -282,7 +290,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	log := newLogger(stderr)
+	log := localLogger(stderr, f.verbose)
 	if pr, ok := st.(model.CachePruner); ok {
 		go settingsapi.PruneCache(ctx, pr, log, settingsapi.CachePruneEvery, settingsapi.CacheBudget)
 	}
@@ -306,12 +314,6 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		_ = act.configure(e)
 		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: fast, Slow: slow, Settler: act.settler, OnSettled: act.settled(e)})
 	})
-	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", f.addr)
-	if err != nil {
-		say(stderr, "mitoshi:", err)
-		return 1
-	}
-	_, port, _ := net.SplitHostPort(ln.Addr().String())
 	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: httpx.RandomToken(24), LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv), GitHubWrite: act.cfg.GitHub.Actions.Write, GitHubApprove: act.cfg.GitHub.Actions.Approve}
 	if loopback {
 		opt.HostPort = port
@@ -396,15 +398,20 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		go d.Run(ctx)
 	}
 	base := "http://" + localHost(ln.Addr().String())
-	landing := base + "/" + fragment
-	say(stdout, "mitoshi listening on", base)
-	if opt.AccessToken != "" {
-		say(stdout, "open once to sign in this browser:", base+"/?access="+opt.AccessToken)
+	hello := greeting{base: base, fragment: fragment, access: opt.AccessToken, repos: f.repos, account: localLogin}
+	if discovering {
+		hello.most, hello.owners = maxRepos, f.orgs
 	}
-	say(stdout, tokenNotice(tokenPath, opt.IngestToken))
-	if fragment != "" {
-		say(stdout, landing)
+	if token != "" {
+		hello.source = source
 	}
+	if orgs != nil {
+		hello.app = orgs.Slug()
+	}
+	if tokenPath == "" {
+		hello.ingest = opt.IngestToken
+	}
+	hello.write(stdout)
 	if f.open && (opt.AccessToken == "" || loopback) {
 		if err := openBrowser(openURL(base, fragment, opt.AccessToken)); err != nil {
 			say(stderr, "mitoshi: could not open the browser:", err)
@@ -423,13 +430,6 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 }
 
 const localDiscoverEvery = 2 * time.Second
-
-func tokenNotice(path, token string) string {
-	if path != "" {
-		return "ingest token file: " + path
-	}
-	return "sampler ingest token (set as MITOSHI_INGEST_TOKEN on a self-hosted runner): " + token
-}
 
 func workflowsOf(src model.Source) model.WorkflowSource {
 	ws, _ := src.(model.WorkflowSource)

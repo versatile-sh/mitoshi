@@ -27,8 +27,10 @@ func (s *Server) instrument(next http.Handler) http.Handler {
 	})
 }
 
+const healthName = "mitoshi"
+
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok", "name": healthName})
 }
 
 func (s *Server) metricsAllowed(r *http.Request) bool {

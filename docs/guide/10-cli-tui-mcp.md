@@ -39,7 +39,14 @@ Commands that read GitHub take the token from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITH
 
 ## serve
 
-`mitoshi serve [flags]` starts the dashboard on this machine.
+`mitoshi serve [flags]` starts the dashboard on this machine and says where it is, which repositories it follows and as whom it reads GitHub:
+
+```text
+mitoshi listening on http://127.0.0.1:7788
+  repositories  all that octocat can see, at most 100
+  github        octocat, with the token of the gh CLI
+  to stop       Ctrl+C
+```
 
 | Flag | Default | Meaning |
 |---|---|---|
@@ -58,6 +65,9 @@ Commands that read GitHub take the token from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITH
 | `--api-url` | `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
 | `--store` | `file:$XDG_STATE_HOME/mitoshi/store` | Keep what was read in `memory`, `file:<folder>` or a `postgres://` address (also `MITOSHI_DATABASE_URL`) |
 | `--config` | | `mitoshi.yaml` or `.json` ([configuration](08-configuration.md)); without it, the one in this folder |
+| `--verbose` | `false` | Also print every request to the dashboard. Without it only warnings are printed |
+
+When the port is taken, `serve` says if Mitoshi is already there, and `--addr 127.0.0.1:0` starts a second one on a free port.
 
 ## watch
 

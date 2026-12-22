@@ -332,7 +332,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	token, err := github.Token(ctx)
 	if err != nil {
-		fmt.Fprintln(stderr, "mitoshi: no GitHub token found; "+github.NoTokenHint)
+		fmt.Fprintln(stderr, "mitoshi: no GitHub token found. "+github.NoTokenHelp)
 		return 1
 	}
 	client := github.NewClient(token, *apiURL)

@@ -136,16 +136,6 @@ func TestEachLocalServerKeepsItsOwnTokenFile(t *testing.T) {
 	}
 }
 
-func TestTokenNoticeHidesTokenWhenFileWritten(t *testing.T) {
-	t.Parallel()
-	if got := tokenNotice("/run/user/1/mitoshi/ingest-token", "s3cret"); strings.Contains(got, "s3cret") || !strings.Contains(got, "/run/user/1/mitoshi/ingest-token") {
-		t.Fatalf("notice = %q", got)
-	}
-	if got := tokenNotice("", "s3cret"); !strings.Contains(got, "s3cret") {
-		t.Fatalf("fallback notice = %q", got)
-	}
-}
-
 func TestTokenDirFallbackUsesUID(t *testing.T) {
 	t.Parallel()
 	got := local.IngestTokenDir(func(string) string { return "" }, 42)
@@ -410,8 +400,11 @@ func TestServeLocalOnlyWithoutToken(t *testing.T) {
 	if code := <-done; code != 0 {
 		t.Fatalf("exit %d: %s", code, errb.String())
 	}
-	if !strings.Contains(errb.String(), "local runs only") {
+	if !strings.Contains(errb.String(), "only the runs of this machine") || !strings.Contains(errb.String(), "gh auth login") {
 		t.Fatalf("notice missing: %q", errb.String())
+	}
+	if n := strings.Count(errb.String(), "\n"); n != 4 {
+		t.Fatalf("%d lines on stderr: %q", n, errb.String())
 	}
 }
 
