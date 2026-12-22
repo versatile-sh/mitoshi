@@ -19,6 +19,7 @@ const (
 	maxError   = 8 << 10
 	maxAddress = 2 << 10
 	maxInlined = 80
+	maxPrinted = 20
 )
 
 func cleanText(s string, limit int, lines bool) string {
@@ -61,6 +62,37 @@ func canonical(s string) string {
 func withoutFragment(s string) string {
 	s, _, _ = strings.Cut(s, "#")
 	return s
+}
+
+func printed(format string, values []string) string {
+	var b strings.Builder
+	for {
+		before, after, found := strings.Cut(format, "%")
+		b.WriteString(before)
+		if !found {
+			break
+		}
+		kind, known := byte(0), after != "" && strings.IndexByte("sdifoOc%", after[0]) >= 0
+		if known {
+			kind, after = after[0], after[1:]
+		}
+		format = after
+		switch {
+		case kind == '%', !known:
+			b.WriteByte('%')
+		case len(values) == 0:
+			b.WriteString("%" + string(kind))
+		default:
+			if kind != 'c' {
+				b.WriteString(values[0])
+			}
+			values = values[1:]
+		}
+	}
+	for _, v := range values {
+		b.WriteString(" " + v)
+	}
+	return b.String()
 }
 
 func where(at string, line int) string {

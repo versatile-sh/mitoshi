@@ -48,6 +48,24 @@ func TestCallsAreNamedForAPerson(t *testing.T) {
 	}
 }
 
+func TestConsoleLinesReadAsTheBrowserPrintsThem(t *testing.T) {
+	for _, c := range []struct {
+		format string
+		values []string
+		want   string
+	}{
+		{"Payment %s sent", []string{"pay_1042"}, "Payment pay_1042 sent"},
+		{"%c[store]%c saved %d of %i", []string{"color: red", "", "3", "7", "extra"}, "[store] saved 3 of 7 extra"},
+		{"100% of %s, %q", nil, "100% of %s, %q"},
+		{"50%% done %O", []string{"{a: 1}"}, "50% done {a: 1}"},
+		{"%", []string{"x"}, "% x"},
+	} {
+		if got := printed(c.format, c.values); got != c.want {
+			t.Errorf("printed(%q, %q) = %q, want %q", c.format, c.values, got, c.want)
+		}
+	}
+}
+
 func TestAddressesAndKinds(t *testing.T) {
 	if got := address("data:image/png;base64," + strings.Repeat("A", 500)); len(got) > maxInlined+10 {
 		t.Errorf("an inline address has %d bytes", len(got))

@@ -113,6 +113,9 @@ func TestATraceKeepsTimesConsoleAndRequests(t *testing.T) {
 	if uncaught < 0 || m.Console[uncaught].Level != "error" || m.Console[uncaught].Where != "http://127.0.0.1:4174/shop.js:51" {
 		t.Errorf("console: %+v", m.Console)
 	}
+	if !slices.ContainsFunc(m.Console, func(l Line) bool { return l.Text == "Payment pay_1042 sent" }) {
+		t.Errorf("a line with a format is not read as printed: %+v", m.Console)
+	}
 }
 
 func TestPagesKeepWhatAScriptChanged(t *testing.T) {

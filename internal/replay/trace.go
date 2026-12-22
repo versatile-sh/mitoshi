@@ -346,6 +346,7 @@ type event struct {
 	fault                                                        fault
 	stack                                                        []site
 	message, text, level                                         string
+	args                                                         []string
 	where                                                        string
 	point                                                        *Point
 	file                                                         string
@@ -449,6 +450,14 @@ func (e *event) member(j *bounded.JSON, name string) {
 		e.message = j.Text(maxError)
 	case "text":
 		e.text = j.Text(maxText)
+	case "args":
+		j.List(func() {
+			j.Object(func(name []byte) {
+				if string(name) == "preview" && len(e.args) < maxPrinted {
+					e.args = append(e.args, j.Text(maxText))
+				}
+			})
+		})
 	case "messageType":
 		e.level = j.Text(maxWord)
 	case "location":
@@ -589,7 +598,11 @@ func (t *trace) event(at int, e *event) error {
 			t.line(Line{Level: "error", Text: message(cmp.Or(e.fault.stack, e.fault.text()), maxText), Where: e.where, Uncaught: true}, e.time+p.shift)
 		}
 	case "console":
-		t.line(Line{Level: level(e.level), Text: message(e.text, maxText), Where: e.where}, e.time+p.shift)
+		text := e.text
+		if len(e.args) > 0 && strings.Contains(e.args[0], "%") {
+			text = printed(e.args[0], e.args[1:])
+		}
+		t.line(Line{Level: level(e.level), Text: message(text, maxText), Where: e.where}, e.time+p.shift)
 	case "stdout", "stderr":
 		if text := message(e.text, maxText); text != "" {
 			t.line(Line{Level: map[bool]string{true: "error", false: "log"}[e.kind == "stderr"], Text: text, Test: true}, e.time+p.shift)
