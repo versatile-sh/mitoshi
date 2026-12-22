@@ -123,6 +123,34 @@ func TestE2ERunThatStillGoesAddsWhatNoReportHas(t *testing.T) {
 	}
 }
 
+func TestE2ERunThatStillGoesTakesWhatAJobNeverSentFromItsReport(t *testing.T) {
+	t.Parallel()
+	b, none := goingRun(), 0
+	b.jobs[1].SilentS = 500
+	b.jobs[1].Suite.Tests.Flaky = &none
+	late := &model.E2EUnsent{Specs: 3, Totals: model.E2ETotals{Tests: 4, Passed: 3, Failed: 1, Flaky: &none}, List: []model.E2EUnsentSpec{
+		{Spec: "tests/d.spec.ts", Outcome: model.E2EFailed}, {Spec: "e.spec.ts", Outcome: model.E2EPassed}, {Spec: "f.spec.ts", Outcome: model.E2ENotRun},
+	}}
+	b.rep.Machines[1].Jobs[0].Specs, b.rep.Machines[1].Unsent = 3, late
+	got, text := askLive(t, b, "")
+	two := got.Live.Suites[1]
+	if two.State != "reported" || *two.Specs["done"] != 6 || *two.Specs["total"] != 6 || *two.Specs["failed"] != 1 || *two.Specs["not_run"] != 1 || *two.Specs["running"] != 0 || two.Untrusted["running"] != "" {
+		t.Errorf("%s: %s", two.State, text)
+	}
+	if !strings.Contains(text, `"tests":{"tests":13,"passed":3,"failed":1,"flaky":0`) || none != 0 || len(b.jobs[1].Running) != 2 {
+		t.Errorf("the live state changed, or the totals are wrong: %s", text)
+	}
+	b.rep.Machines[1].Unsent.List = b.rep.Machines[1].Unsent.List[1:]
+	b.jobs[1].SilentS = 0
+	if got, _ := askLive(t, b, ""); got.Live.Suites[1].State != "running" || got.Live.Suites[1].Untrusted["running"] != "d.spec.ts" {
+		t.Errorf("a spec that no report has still runs: %+v", got.Live.Suites[1])
+	}
+	b.rep.Machines[1].Jobs = append(b.rep.Machines[1].Jobs, model.E2EMachineJob{JobID: 6})
+	if got, _ := askLive(t, b, ""); *got.Live.Suites[1].Specs["done"] != 3 {
+		t.Errorf("nobody can tell which of two jobs missed the rest: %+v", got.Live.Suites[1])
+	}
+}
+
 func TestE2ERunThatStillGoesObeysItsFilters(t *testing.T) {
 	t.Parallel()
 	for args, want := range map[string]string{

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -63,6 +64,11 @@ type e2eLive struct {
 type e2eReported struct {
 	parts, specs, tests int
 	trouble             []model.E2ETest
+	unsent              []model.E2EUnsent
+}
+
+func sameSpec(a, b string) bool {
+	return a == b || strings.HasSuffix(a, "/"+b) || strings.HasSuffix(b, "/"+a)
 }
 
 func e2eReportedOf(rep model.E2ERunReport, job int64) e2eReported {
@@ -74,6 +80,9 @@ func e2eReportedOf(rep model.E2ERunReport, job int64) e2eReported {
 				continue
 			}
 			out.parts, out.specs, out.tests = out.parts+1, out.specs+j.Specs, out.tests+j.Totals.Tests
+			if m.Unsent != nil && len(m.Jobs) == 1 {
+				out.unsent = append(out.unsent, *m.Unsent)
+			}
 			for _, t := range m.Trouble {
 				ids[t.Test] = true
 			}
@@ -95,9 +104,36 @@ func (r e2eReported) covers(s model.SuiteState) bool {
 
 func (r e2eReported) has(t model.SuiteTest) bool {
 	return slices.ContainsFunc(r.trouble, func(x model.E2ETest) bool {
-		same := x.Spec == t.Spec || strings.HasSuffix(x.Spec, "/"+t.Spec) || strings.HasSuffix(t.Spec, "/"+x.Spec)
-		return same && (t.Project == "" || t.Project == x.Project) && slices.Equal(t.Title, x.TitlePath)
+		return sameSpec(x.Spec, t.Spec) && (t.Project == "" || t.Project == x.Project) && slices.Equal(t.Title, x.TitlePath)
 	})
+}
+
+func (r e2eReported) completed(j model.JobTests) model.JobTests {
+	if len(r.unsent) == 0 {
+		return j
+	}
+	suite, tests := *j.Suite, model.E2ETotals{Flaky: new(int), NotRun: new(int)}
+	e2estats.AddTotals(&tests, suite.Tests)
+	for _, u := range r.unsent {
+		j.Done += u.Specs
+		e2estats.AddTotals(&tests, u.Totals)
+		for _, s := range u.List {
+			switch s.Outcome {
+			case model.E2EFailed:
+				j.Failed++
+			case model.E2ENotRun:
+				suite.NotRun++
+			}
+		}
+		j.Running = slices.DeleteFunc(slices.Clone(j.Running), func(t model.LiveTest) bool {
+			return slices.ContainsFunc(u.List, func(s model.E2EUnsentSpec) bool { return sameSpec(s.Spec, t.Name) })
+		})
+	}
+	if j.Total > 0 {
+		j.Total = max(j.Total, j.Done)
+	}
+	suite.Tests, j.Suite = tests, &suite
+	return j
 }
 
 func e2eLiveState(j model.JobTests, covered bool) string {
@@ -150,7 +186,7 @@ func e2eLiveOf(rep model.E2ERunReport, jobs []model.JobTests, outcome string, li
 		reported := e2eReportedOf(rep, j.JobID)
 		covered := reported.covers(*j.Suite)
 		if i < maxE2ELiveSuites {
-			out.Suites = append(out.Suites, e2eLiveSuiteOf(j, covered, min(names, max(maxE2ELiveRunning-i*names, 0))))
+			out.Suites = append(out.Suites, e2eLiveSuiteOf(reported.completed(j), covered, min(names, max(maxE2ELiveRunning-i*names, 0))))
 		} else {
 			out.SuitesMore++
 		}
