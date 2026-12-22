@@ -43,11 +43,14 @@ func (s Spec) incidentType() bool {
 
 func (s Spec) urlOptional() bool { return s.Type == TypePagerDuty || s.Type == TypeOpsgenie }
 
-func defaultURL(typ string) string {
-	switch typ {
-	case TypePagerDuty:
+// Endpoint is the address the sink posts to: the value of its variable, or the one of the service when it names no variable. It is a secret.
+func (s Spec) Endpoint(getenv func(string) string) string {
+	switch {
+	case s.URLEnv != "":
+		return getenv(s.URLEnv)
+	case s.Type == TypePagerDuty:
 		return pagerDutyURL
-	case TypeOpsgenie:
+	case s.Type == TypeOpsgenie:
 		return opsgenieURL
 	}
 	return ""

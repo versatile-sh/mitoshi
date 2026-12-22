@@ -28,3 +28,11 @@ func TestMaskSinksShowsHostOnly(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+func TestMaskSinksNamesTheHostOfAServiceWithoutAVariable(t *testing.T) {
+	t.Parallel()
+	got := MaskSinks([]notify.Spec{{Type: notify.TypePagerDuty, RoutingKeyEnv: "KEY"}, {Type: notify.TypeOpsgenie, TokenEnv: "KEY"}, {Type: notify.TypeTeams, URLEnv: "MITOSHI_TEST_UNSET_URL"}}, AllSinks)
+	if got[0].Target != "events.pagerduty.com" || got[1].Target != "api.opsgenie.com" || got[2].Target != "" {
+		t.Errorf("got %+v", got)
+	}
+}

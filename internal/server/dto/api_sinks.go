@@ -49,7 +49,7 @@ func MaskSinks(specs []notify.Spec, readable func(repo string) bool) []sinkView 
 		if on == nil {
 			on = []string{notify.EventFailure}
 		}
-		out = append(out, sinkView{ID: id, Kind: sp.Type, Target: hostOnly(os.Getenv(sp.URLEnv)), On: on, Repos: repos, Hidden: len(sp.Repos) - len(repos), Enabled: true, Spec: sp})
+		out = append(out, sinkView{ID: id, Kind: sp.Type, Target: hostOnly(sp.Endpoint(os.Getenv)), On: on, Repos: repos, Hidden: len(sp.Repos) - len(repos), Enabled: true, Spec: sp})
 	}
 	return out
 }

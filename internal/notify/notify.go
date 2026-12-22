@@ -315,9 +315,8 @@ func newSink(i int, sp Spec, o Options) (*sink, error) {
 	if name == "" {
 		name = sp.Type + "-" + strconv.Itoa(i+1)
 	}
-	raw := defaultURL(sp.Type)
+	raw := sp.Endpoint(o.Getenv)
 	if sp.URLEnv != "" {
-		raw = o.Getenv(sp.URLEnv)
 		if raw == "" {
 			return nil, fmt.Errorf("sink %s: environment variable %s is empty", name, sp.URLEnv)
 		}
