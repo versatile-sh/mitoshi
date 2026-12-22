@@ -256,7 +256,9 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   stop: <rect x="4" y="4" width="8" height="8" rx="1.5" />,
-  folder: <path d="M2 4.5A1.5 1.5 0 013.5 3h2.75L8 4.75h4.5A1.5 1.5 0 0114 6.25v5.25a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 11.5z" />,
+  folder: (
+    <path d="M2 4.5A1.5 1.5 0 013.5 3h2.75L8 4.75h4.5A1.5 1.5 0 0114 6.25v5.25a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 11.5z" />
+  ),
   file: <path d="M4 2.5h5l3 3v8H4zM9 2.5v3h3" />,
   'file-added': (
     <>

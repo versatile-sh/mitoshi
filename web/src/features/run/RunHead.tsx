@@ -65,7 +65,9 @@ export const RunHead = ({ view, attempts, baseline, onCompare, onAttempt }: RunH
                         trigger={`To #${run.attempt}`}
                         options={attemptOptions(attempts, latest)}
                         value={String(run.attempt)}
-                        onSelect={(v) => onCompare(Number(v) === baseline ? run.attempt : baseline, Number(v))}
+                        onSelect={(v) =>
+                          onCompare(Number(v) === baseline ? run.attempt : baseline, Number(v))
+                        }
                       />
                     </>
                   ) : (

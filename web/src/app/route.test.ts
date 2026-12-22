@@ -380,7 +380,13 @@ describe('view state in the hash', () => {
     const wf = '.github/workflows/ci.yml'
     const link = href({ name: 'repo', repo: 'o/r', tab: 'workflows', workflow: wf, view: 'file' })
     expect(link).toBe('#/r/o/r/workflows?wf=.github%2Fworkflows%2Fci.yml&view=file')
-    expect(parseRoute(link)).toEqual({ name: 'repo', repo: 'o/r', tab: 'workflows', workflow: wf, view: 'file' })
+    expect(parseRoute(link)).toEqual({
+      name: 'repo',
+      repo: 'o/r',
+      tab: 'workflows',
+      workflow: wf,
+      view: 'file',
+    })
     expect(href({ name: 'repo', repo: 'o/r', tab: 'workflows', workflow: wf, view: 'runs' })).toBe(
       '#/r/o/r/workflows?wf=.github%2Fworkflows%2Fci.yml',
     )
@@ -543,11 +549,20 @@ describe('canonicalHash', () => {
 
 describe('runs filter in the address', () => {
   it('reads the status and the search of the fleet runs list', () => {
-    expect(parseRoute('#/runs?status=running&q=deploy')).toEqual({ name: 'runs', status: 'running', q: 'deploy' })
+    expect(parseRoute('#/runs?status=running&q=deploy')).toEqual({
+      name: 'runs',
+      status: 'running',
+      q: 'deploy',
+    })
     expect(parseRoute('#/runs')).toEqual({ name: 'runs' })
   })
   it('reads the status and the search of the runs tab of a repository', () => {
-    expect(parseRoute('#/r/o/r/runs?status=failed')).toEqual({ name: 'repo', repo: 'o/r', tab: 'runs', status: 'failed' })
+    expect(parseRoute('#/r/o/r/runs?status=failed')).toEqual({
+      name: 'repo',
+      repo: 'o/r',
+      tab: 'runs',
+      status: 'failed',
+    })
   })
   it('ignores a status that is not one of the three', () => {
     expect(parseRoute('#/runs?status=weird')).toEqual({ name: 'runs' })

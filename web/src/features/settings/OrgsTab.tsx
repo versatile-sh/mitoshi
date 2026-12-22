@@ -59,7 +59,9 @@ export const OrgsBody = ({ doc }: { doc: OrgsDoc }) => {
         {everything
           ? 'Every organization your token can see is followed. Tick some to follow only those.'
           : 'Unticked organizations are hidden and no longer polled. Repositories you follow by hand always stay.'}
-        {doc.partial ? ' GitHub returned only the most recently pushed repositories, so counts are a minimum.' : ''}
+        {doc.partial
+          ? ' GitHub returned only the most recently pushed repositories, so counts are a minimum.'
+          : ''}
       </p>
     </div>
   )

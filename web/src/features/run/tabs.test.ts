@@ -106,8 +106,12 @@ describe('withJob', () => {
 describe('withPane', () => {
   it('makes the effective job explicit and writes only the logs pane', () => {
     expect(withPane(run({ tab: 'jobs' }), 7, 'logs')).toEqual(run({ tab: 'jobs', job: 7, pane: 'logs' }))
-    expect(withPane(run({ tab: 'jobs', job: 7 }), 7, 'tests')).toEqual(run({ tab: 'jobs', job: 7, pane: 'tests' }))
-    expect(withPane(run({ tab: 'jobs', job: 7, pane: 'tests' }), 7, 'steps')).toEqual(run({ tab: 'jobs', job: 7 }))
+    expect(withPane(run({ tab: 'jobs', job: 7 }), 7, 'tests')).toEqual(
+      run({ tab: 'jobs', job: 7, pane: 'tests' }),
+    )
+    expect(withPane(run({ tab: 'jobs', job: 7, pane: 'tests' }), 7, 'steps')).toEqual(
+      run({ tab: 'jobs', job: 7 }),
+    )
     expect(withPane(run({ tab: 'jobs', job: 7, pane: 'logs' }), 7, 'steps')).toEqual(
       run({ tab: 'jobs', job: 7 }),
     )
