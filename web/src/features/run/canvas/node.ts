@@ -3,7 +3,7 @@ import { groupLook, isFailed, isWaiting, jobDuration, queueOf } from '../derive'
 import type { JobView } from '../../../model/types'
 import type { Flow, Size } from './layout'
 import type { Box } from './plan'
-import { cacheCount } from './strip'
+import { cacheCount, drawnPieces, stripOf, type Piece } from './strip'
 
 export const NODE_WIDTH = 264
 
@@ -63,6 +63,13 @@ export const stripRoom = (box: Box): number =>
 /** How long the strip of one job of a matrix is, next to the longest of them. */
 export const legWidth = (total: number, longest: number, room: number): number =>
   longest > 0 ? Math.max(LEAST_STRIP, (total / longest) * room) : LEAST_STRIP
+
+/** The pieces a node draws for one of its jobs, as many as its strip has room for. */
+export const nodePieces = (box: Box, job: JobView, caches: RunCaches | undefined, drift: number): Piece[] => {
+  const strip = stripOf(job, caches, drift)
+  const room = stripRoom(box)
+  return drawnPieces(strip, box.legs.length > 1 ? legWidth(strip.total, longestOf(box, drift), room) : room)
+}
 
 /** The longest a job of the box takes, with what is still expected of one that runs. */
 export const longestOf = (box: Box, drift: number): number =>

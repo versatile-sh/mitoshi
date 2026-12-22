@@ -8,19 +8,18 @@ import type { Placed } from './layout'
 import {
   hasNotes,
   legNameWidth,
-  legWidth,
   longestOf,
   NODE_WIDTH,
+  nodePieces,
   notesOf,
   speaker,
   spentOf,
   stateOf,
-  stripRoom,
   type Notes,
 } from './node'
 import type { Box, Leg } from './plan'
 import { StripBar } from './StripBar'
-import { drawnPieces, stripOf } from './strip'
+import { stripOf } from './strip'
 
 export type CanvasNodeProps = {
   box: Box
@@ -69,19 +68,18 @@ const NoteLine = ({ notes }: { notes: Notes }) => (
 )
 
 type LegRowProps = {
+  box: Box
   leg: Leg
   caches: RunCaches | undefined
   drift: number
   longest: number
-  room: number
   picked: boolean
   stop: boolean
 }
 
-const LegRow = memo(({ leg, caches, drift, longest, room, picked, stop }: LegRowProps) => {
+const LegRow = memo(({ box, leg, caches, drift, longest, picked, stop }: LegRowProps) => {
   const { job, name } = leg
   const strip = stripOf(job, caches, drift)
-  const width = legWidth(strip.total, longest, room)
   return (
     <li>
       <button
@@ -97,7 +95,7 @@ const LegRow = memo(({ leg, caches, drift, longest, room, picked, stop }: LegRow
         </span>
         {didRun(job) ? (
           <StripBar
-            pieces={drawnPieces(strip, width)}
+            pieces={nodePieces(box, job, caches, drift)}
             left={strip.left}
             width={`max(12px, ${longest > 0 ? ((strip.total / longest) * 100).toFixed(2) : 0}%)`}
           />
@@ -121,7 +119,6 @@ export const CanvasNode = memo(({ box, at, caches, drift, picked, stop, after, d
   const holds = box.legs.some((l) => l.job.id === picked)
   const columns = Math.round(at.width / NODE_WIDTH)
   const longest = longestOf(box, drift)
-  const room = stripRoom(box)
   const strip = single && didRun(single) ? stripOf(single, caches, drift) : null
   const head = (
     <span className="cv-head">
@@ -153,7 +150,9 @@ export const CanvasNode = memo(({ box, at, caches, drift, picked, stop, after, d
         tabIndex={single && single.id === stop ? 0 : -1}
       >
         {head}
-        {strip ? <StripBar pieces={drawnPieces(strip, room)} left={strip.left} /> : null}
+        {strip && single ? (
+          <StripBar pieces={nodePieces(box, single, caches, drift)} left={strip.left} />
+        ) : null}
         {notes && single && hasNotes(single, notes) ? <NoteLine notes={notes} /> : null}
         <span className="visually-hidden">{after}</span>
       </button>
@@ -169,11 +168,11 @@ export const CanvasNode = memo(({ box, at, caches, drift, picked, stop, after, d
           {box.legs.map((l) => (
             <LegRow
               key={l.job.id}
+              box={box}
               leg={l}
               caches={caches}
               drift={l.job.status === 'in_progress' ? drift : 0}
               longest={longest}
-              room={room}
               picked={l.job.id === picked}
               stop={l.job.id === stop}
             />

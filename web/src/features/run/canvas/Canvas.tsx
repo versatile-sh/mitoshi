@@ -22,11 +22,11 @@ import { layoutOf, type Flow, type Gaps, type Layout, type Wire } from './layout
 import { marksOf } from './legend'
 import { Legend } from './Legend'
 import { isArrow, jobTowards, spotsOf } from './moves'
-import { hasNotes, isMoving, legWidth, longestOf, notesOf, sizeOf, stripRoom } from './node'
+import { hasNotes, isMoving, nodePieces, notesOf, sizeOf } from './node'
 import { PieceTips } from './PieceTips'
 import { chainOf, planOf, type Box } from './plan'
 import { createStage } from './stage'
-import { drawnPieces, stripOf } from './strip'
+import { stepOfPiece } from './strip'
 import { useRunCaches } from './useRunCaches'
 import { ZoomTools } from './ZoomTools'
 import './canvas.css'
@@ -137,16 +137,15 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
     )
   }, [plan])
   const marks = useMemo(() => {
-    const drawn = plan.boxes.flatMap((b) => {
-      const longest = longestOf(b, 0)
-      const room = stripRoom(b)
-      return b.legs.flatMap((l) => {
-        const strip = stripOf(l.job, caches, 0)
-        return drawnPieces(strip, b.legs.length > 1 ? legWidth(strip.total, longest, room) : room)
-      })
-    })
+    const legs = plan.boxes.flatMap((b) => b.legs.map((l) => ({ box: b, job: l.job })))
     const path = layout.wires.some((w) => crit.has(w.to) && [...w.from].some((id) => crit.has(id)))
-    return marksOf(drawn, path && layout.wires.length > 1 ? ['crit'] : [])
+    return marksOf(
+      legs.flatMap((l) => nodePieces(l.box, l.job, caches, 0)),
+      [
+        ...(path && layout.wires.length > 1 ? (['crit'] as const) : []),
+        ...(legs.some((l) => (l.job.progress?.eta_s ?? 0) > 0) ? (['left'] as const) : []),
+      ],
+    )
   }, [plan, layout, caches, crit])
 
   useLayoutEffect(
@@ -166,18 +165,19 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
 
   const stop = picked ?? at ?? spots[0]?.job ?? null
 
+  const pieceOf = (id: number, key: number) => {
+    const box = plan.boxes.find((b) => b.legs.some((l) => l.job.id === id))
+    const job = box?.legs.find((l) => l.job.id === id)?.job
+    return box && job ? nodePieces(box, job, caches, drift).find((p) => p.key === key) : undefined
+  }
+
   const press = (e: MouseEvent<HTMLElement>) => {
     if (!(e.target instanceof Element)) return
     const job = e.target.closest<HTMLElement>('[data-job]')
     if (!job) return
     const id = Number(job.dataset.job)
     const piece = e.target.closest<HTMLElement>('[data-piece]')
-    const key = piece ? Number(piece.dataset.piece) : 0
-    const target = key ? all.find((j) => j.id === id) : undefined
-    const alone = target
-      ? stripOf(target, caches, 0).pieces.find((p) => p.key === key)?.steps.length === 1
-      : false
-    onPick(id, alone ? key : undefined)
+    onPick(id, piece ? stepOfPiece(pieceOf(id, Number(piece.dataset.piece))) : undefined)
   }
   const move = (e: KeyboardEvent<HTMLElement>) => {
     if (!isArrow(e.key) || e.ctrlKey || e.metaKey || e.altKey || !(e.target instanceof HTMLElement)) return
@@ -219,7 +219,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
       actions={<ZoomTools percent={stage.percent} zoom={stage.zoom} fit={stage.fit} />}
       menu={{ data: { boxes: plan.boxes.map((b) => b.name), links: plan.links } }}
     >
-      <PieceTips view={view} caches={caches} drift={drift}>
+      <PieceTips pieceOf={pieceOf}>
         {(tips) => (
           <div
             className="cv-stage"
