@@ -8,6 +8,7 @@ import (
 	"io"
 	"math/rand/v2"
 	"os"
+	"runtime"
 	"testing"
 )
 
@@ -171,13 +172,23 @@ func TestSpoolIsBoundedAndRemovesItsFile(t *testing.T) {
 	if err != nil || f.Size() != 10 {
 		t.Fatalf("size, err = %v", err)
 	}
+	empty := func(when string) {
+		t.Helper()
+		if left, err := os.ReadDir(os.Getenv("TMPDIR")); err != nil || len(left) != 0 {
+			t.Errorf("%s: files left: %v %v", when, left, err)
+		}
+	}
+	if runtime.GOOS != "windows" {
+		empty("a killed process")
+	}
+	got := make([]byte, 10)
+	if _, err := f.ReadAt(got, 0); err != nil || string(got) != "0123456789" {
+		t.Errorf("read %q, %v", got, err)
+	}
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
-	left, err := os.ReadDir(os.Getenv("TMPDIR"))
-	if err != nil || len(left) != 0 {
-		t.Fatalf("files left: %v %v", left, err)
-	}
+	empty("closed")
 }
 
 func FuzzIndex(f *testing.F) {

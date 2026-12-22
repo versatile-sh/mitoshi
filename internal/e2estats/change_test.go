@@ -41,7 +41,8 @@ func (b *branch) add(rec model.E2ERecord, ignored func(model.E2ETest) bool) mode
 	for _, r := range rec.Runs {
 		b.runs = append(b.runs, rec.Summary(r.Run))
 		for _, t := range r.Run.Tests {
-			b.facts = append(b.facts, model.E2ETestFact{Framework: r.Run.Framework, RefClass: rec.RefClass, Test: t, Result: rec.Result(t)})
+			name := &model.E2ETestName{ID: t.ID, Spec: t.Spec, Project: t.Project, TitlePath: t.TitlePath}
+			b.facts = append(b.facts, model.E2ETestFact{Framework: r.Run.Framework, RefClass: rec.RefClass, Test: name, Result: rec.Result(t)})
 		}
 	}
 	slices.SortFunc(b.runs, func(x, y model.E2ERunSummary) int { return y.At.Compare(x.At) })

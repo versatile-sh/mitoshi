@@ -89,7 +89,13 @@ type HistoryProps = {
   onLift: (t: FlakyTest) => void
 }
 
-const QuarantineAction = ({ test, quarantine, lifting, onQuarantine, onLift }: Omit<HistoryProps, 'onClose'>) => {
+const QuarantineAction = ({
+  test,
+  quarantine,
+  lifting,
+  onQuarantine,
+  onLift,
+}: Omit<HistoryProps, 'onClose'>) => {
   const button = test.quarantined ? (
     <Button variant="secondary" disabled={!quarantine.allowed || lifting} onClick={() => onLift(test)}>
       Lift quarantine
@@ -128,9 +134,7 @@ const History = ({ test, onClose, ...actions }: HistoryProps) => {
             {impact
               ? `Failed in ${impact.failed} of ${plural(impact.total, 'run')} in this range.`
               : 'Counting the runs.'}{' '}
-            {test.shas > 0
-              ? `It failed and passed on ${test.flips} of ${plural(test.shas, 'commit')}.`
-              : ''}
+            {test.shas > 0 ? `It failed and passed on ${test.flips} of ${plural(test.shas, 'commit')}.` : ''}
           </p>
           <QuarantineAction test={test} {...actions} />
         </div>
@@ -143,10 +147,7 @@ const History = ({ test, onClose, ...actions }: HistoryProps) => {
               <Empty title="No observation in this range" />
             ) : (
               <>
-                <Sparkline
-                  points={historyPoints(seen)}
-                  label={`Outcomes of ${test.name}, oldest first`}
-                />
+                <Sparkline points={historyPoints(seen)} label={`Outcomes of ${test.name}, oldest first`} />
                 <Table className="fk-obs" label={`Observations of ${test.name}`}>
                   <thead>
                     <tr>
@@ -436,7 +437,11 @@ export function FlakySection({ repo = '' }: { repo?: string }) {
         id="flaky"
         title="Flaky tests"
         info="Tests that failed and passed on the same commit, in different runs or on a retry. The flip rate is the share of the commits they ran on that did both."
-        size={{ size: data.quarantined.length > 0 ? 'l' : 'fill' }}
+        size={
+          data.quarantined.length > 0
+            ? { size: 'flow', reason: 'The ranking is the content of this page, which scrolls.' }
+            : { size: 'grow' }
+        }
         rows={data.tests}
         none="No flaky test found in the scanned runs."
         meta={meta}
@@ -447,7 +452,7 @@ export function FlakySection({ repo = '' }: { repo?: string }) {
           id="flaky-quarantined"
           title="Quarantined"
           info="Tests an admin set aside. Their failures are listed apart and do not count as a regression."
-          size={{ size: 'fill' }}
+          size={{ size: 'grow' }}
           rows={data.quarantined}
           none="Nothing is quarantined."
           meta={plural(data.quarantined.length, 'test')}

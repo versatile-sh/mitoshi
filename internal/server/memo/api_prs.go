@@ -1,6 +1,7 @@
 package memo
 
 import (
+	"maps"
 	"sync"
 	"time"
 )
@@ -51,25 +52,19 @@ func (c *Cache[V]) DropWhere(match func(key string) bool) {
 	}
 }
 
-// Put stores v under key for the TTL, evicting expired entries and then arbitrary ones when the cache is full.
+// Put stores v under key for the TTL, evicting the expired entries and, when the cache is still full, an arbitrary one.
 func (c *Cache[V]) Put(key string, v V) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if len(c.m) >= apiCacheEntries {
-		now := c.now()
-		for k, e := range c.m {
-			if !now.Before(e.until) {
-				delete(c.m, k)
-			}
+	now := c.now()
+	maps.DeleteFunc(c.m, func(_ string, e cacheEntry[V]) bool { return !now.Before(e.until) })
+	for k := range c.m {
+		if len(c.m) < apiCacheEntries {
+			break
 		}
-		for k := range c.m {
-			if len(c.m) < apiCacheEntries {
-				break
-			}
-			delete(c.m, k)
-		}
+		delete(c.m, k)
 	}
-	c.m[key] = cacheEntry[V]{v: v, until: c.now().Add(c.ttl)}
+	c.m[key] = cacheEntry[V]{v: v, until: now.Add(c.ttl)}
 }
 
 // Size returns the number of stored entries, expired ones included.

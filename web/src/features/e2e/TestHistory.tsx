@@ -289,7 +289,7 @@ export const TestHistory = ({ repo, test }: { repo: string; test: string }) => {
     return (
       <Page title="Test history" subtitle={repo} width="wide" actions={back}>
         <div className="page-body">
-          <Cell title="Results over time" size="fill" body="list">
+          <Cell title="Results over time" size="grow" body="list">
             {isError && isNotFound(error) ? (
               <GuidedEmpty
                 title="No history for this test"

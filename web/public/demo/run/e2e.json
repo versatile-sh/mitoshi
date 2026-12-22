@@ -248,7 +248,8 @@
      "shards": [
       1
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "8b1fd3428a68704bc8f87b8fc4e5f682",
@@ -266,7 +267,8 @@
      "shards": [
       1
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "03c9f2358c7d915b1c5d5a2d7a96eb50",
@@ -284,7 +286,8 @@
      "shards": [
       1
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "549b81da1be92e4b9e627e9313e46970",
@@ -305,7 +308,8 @@
      "shards": [
       1
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "b0e0e015639b9209a06e57e807589c76",
@@ -323,7 +327,8 @@
      "shards": [
       1
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "aaa1924d6627fa866625c774842c18fa",
@@ -341,7 +346,8 @@
      "shards": [
       1
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "ea9c3f6d3e0c34f917334f1b7ab7a895",
@@ -364,6 +370,7 @@
       2
      ],
      "media_count": 12,
+     "pictures": 9,
      "failure": "known",
      "broken": true
     },
@@ -386,7 +393,8 @@
      "shards": [
       2
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "382323040d8f82d6444175a24c0fe431",
@@ -405,7 +413,8 @@
      "shards": [
       2
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "bd72db8b21e8680f5b11d4b7d41d5fb7",
@@ -423,7 +432,8 @@
      "shards": [
       2
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "fc5c9bdaefde11513a43ef97fad19616",
@@ -441,7 +451,8 @@
      "shards": [
       2
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "1eb3d73c46c5b1f576e64cb86920c25e",
@@ -459,7 +470,8 @@
      "shards": [
       2
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "3894cdafc802da9e7090e580471f10a5",
@@ -481,6 +493,7 @@
       2
      ],
      "media_count": 10,
+     "pictures": 9,
      "failure": "new"
     },
     {
@@ -502,7 +515,8 @@
      "shards": [
       1
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "dd5d4830f4968c945d86e544f43c2846",
@@ -520,7 +534,8 @@
      "shards": [
       1
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "8028ff9be05fbbdd7676c82cde7e0a0d",
@@ -538,7 +553,8 @@
      "shards": [
       1
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "b0137c3a8c4627fd1d7f952432270555",
@@ -559,7 +575,8 @@
      "shards": [
       1
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "9dfa2ec86c9f9c35a6307b106fa2df0d",
@@ -578,6 +595,7 @@
       1
      ],
      "media_count": 3,
+     "pictures": 2,
      "flaky_reasons": [
       "retry_in_run",
       "mixed_on_commit"
@@ -599,7 +617,8 @@
      "shards": [
       1
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "73e01f0ecd3a682530c511500987d346",
@@ -621,7 +640,8 @@
      "shards": [
       2
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "b8495d9dc388f97f613fbe533cefc4f1",
@@ -642,7 +662,8 @@
      "shards": [
       2
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "2d543a551e691b0f9c10bf9ad89cd84d",
@@ -661,7 +682,8 @@
      "shards": [
       2
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "505be73085663a8464b7070fda7d1686",
@@ -679,7 +701,8 @@
      "shards": [
       2
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "1e230673970adec7d3165cbfb4c83db4",
@@ -697,7 +720,8 @@
      "shards": [
       2
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "daa4399cd09e37560d3756dd4ce9cd8d",
@@ -715,7 +739,8 @@
      "shards": [
       2
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "9af62171011002e372658e276785e2c5",
@@ -736,7 +761,8 @@
      "shards": [
       2
      ],
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     }
    ],
    "failure_groups": [

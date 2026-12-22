@@ -19,8 +19,9 @@ const ChangeRuns = 200
 // Change compares the default branch without and with the results of rec. Runs and facts are what was stored before, newest first; facts hold at least
 // the tests that failed in rec. Only a test that failed in rec can have become broken, and one that ignored accepts never does.
 func Change(rec model.E2ERecord, runs []model.E2ERunSummary, facts []model.E2ETestFact, ignored func(model.E2ETest) bool) model.E2EChange {
-	past := map[string][]model.E2ETestFact{}
-	for _, f := range facts {
+	past := map[string][]*model.E2ETestFact{}
+	for i := range facts {
+		f := &facts[i]
 		past[f.Test.ID] = append(past[f.Test.ID], f)
 	}
 	out := model.E2EChange{At: rec.At, Working: map[string]bool{}, Before: flakyShares(runs), After: flakyShares(withRun(runs, rec))}
@@ -30,8 +31,7 @@ func Change(rec model.E2ERecord, runs []model.E2ERunSummary, facts []model.E2ETe
 			case ignored != nil && ignored(t), ran(t.Outcome) && t.Outcome != model.E2EFailed:
 				out.Working[t.ID] = true
 			case t.Outcome == model.E2EFailed:
-				now := model.E2ETestFact{Framework: r.Run.Framework, RefClass: rec.RefClass, Test: t, Result: rec.Result(t)}
-				if since, is := becameBroken(past[t.ID], now); is {
+				if since, is := becameBroken(past[t.ID], model.E2ETestFact{RefClass: rec.RefClass, Result: rec.Result(t)}); is {
 					out.Broke = append(out.Broke, model.E2EBroken{Framework: r.Run.Framework, Test: t, Since: since})
 				}
 			}
@@ -43,13 +43,13 @@ func Change(rec model.E2ERecord, runs []model.E2ERunSummary, facts []model.E2ETe
 	return out
 }
 
-func becameBroken(past []model.E2ETestFact, now model.E2ETestFact) (model.E2EResult, bool) {
+func becameBroken(past []*model.E2ETestFact, now model.E2ETestFact) (model.E2EResult, bool) {
 	if broken(past) {
 		return model.E2EResult{}, false
 	}
-	all := slices.DeleteFunc(slices.Clone(past), func(f model.E2ETestFact) bool { return keyOf(f) == keyOf(now) })
-	all = append(all, now)
-	slices.SortStableFunc(all, func(a, b model.E2ETestFact) int {
+	all := slices.DeleteFunc(slices.Clone(past), func(f *model.E2ETestFact) bool { return keyOf(*f) == keyOf(now) })
+	all = append(all, &now)
+	slices.SortStableFunc(all, func(a, b *model.E2ETestFact) int {
 		return cmp.Or(b.Result.At.Compare(a.Result.At), cmp.Compare(b.Result.RunID, a.Result.RunID), cmp.Compare(b.Result.RunAttempt, a.Result.RunAttempt))
 	})
 	return brokenSince(all)

@@ -100,7 +100,8 @@
      "outcome": "passed",
      "duration_ms": 1310,
      "retries": 0,
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "2c48a40ba39e227e67b54e241c64f627",
@@ -113,7 +114,8 @@
      "outcome": "passed",
      "duration_ms": 980,
      "retries": 0,
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     },
     {
      "id": "0131f2a639693e4f9487e88b70dee2e8",
@@ -127,6 +129,7 @@
      "duration_ms": 6120,
      "retries": 1,
      "media_count": 1,
+     "pictures": 1,
      "flaky_reasons": [
       "retry_in_run"
      ]
@@ -143,6 +146,7 @@
      "duration_ms": 11840,
      "retries": 2,
      "media_count": 3,
+     "pictures": 3,
      "failure": "unknown"
     },
     {
@@ -156,7 +160,8 @@
      "outcome": "skipped",
      "duration_ms": 0,
      "retries": 0,
-     "media_count": 0
+     "media_count": 0,
+     "pictures": 0
     }
    ],
    "failure_groups": [

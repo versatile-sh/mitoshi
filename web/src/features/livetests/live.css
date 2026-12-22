@@ -111,8 +111,23 @@
 }
 .pf-name {
   display: grid;
+  inline-size: 100%;
   min-inline-size: 0;
   max-inline-size: 28rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.pf-name .tests-name {
+  color: var(--accent);
+  font-weight: 600;
+}
+.pf-name:hover .tests-name {
+  text-decoration: underline;
 }
 .pf-pkg-bar {
   display: grid;
