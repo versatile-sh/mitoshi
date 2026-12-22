@@ -111,6 +111,15 @@ func (m Mux) Runners(ctx context.Context, repo string) ([]model.RunnerInfo, erro
 	return r.Runners(ctx, repo)
 }
 
+// RepoWorkflows lists the workflows of repo, or errors.ErrUnsupported when its source cannot.
+func (m Mux) RepoWorkflows(ctx context.Context, repo string) ([]model.RepoWorkflow, error) {
+	w, ok := m.Pick(repo).(model.RepoWorkflowSource)
+	if !ok {
+		return nil, errors.ErrUnsupported
+	}
+	return w.RepoWorkflows(ctx, repo)
+}
+
 // JobLog returns a job log, or model.ErrLogGone when the source keeps none.
 func (m Mux) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
 	d, ok := m.Pick(repo).(DiagSource)
