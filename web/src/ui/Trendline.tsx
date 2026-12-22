@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, type CSSProperties } from 'react'
 import { strokeOf, type Point } from '../lib/chart/chartKit'
 import { lerp, useMorph } from '../lib/chart/useMorph'
 
@@ -8,6 +8,7 @@ export type TrendlineProps = {
   label: string
   tone?: 'neutral' | 'ok' | 'warn' | 'danger'
   kind?: 'line' | 'bars'
+  color?: string | undefined
 }
 
 const H = 24
@@ -15,6 +16,9 @@ const BASE = H - 2
 const STUB = 1.5
 
 const measured = (v: number | null): v is number => v !== null && Number.isFinite(v)
+
+/** True when at least one interval has a value, so there is a trend to draw. */
+export const hasTrend = (values: TrendlineProps['values']): boolean => values.some(measured)
 
 const readSample = (text: string): number | null => (text === '' ? null : Number(text))
 
@@ -80,9 +84,15 @@ const areaOf = (points: Points, path: string): string => {
   return first && last ? `${path}L${fmt(last.x)},${H}L${fmt(first.x)},${H}Z` : ''
 }
 
-type ShapeProps = Required<Pick<TrendlineProps, 'values' | 'label' | 'tone'>> & { mark?: number | undefined }
+type ShapeProps = Required<Pick<TrendlineProps, 'values' | 'label' | 'tone'>> & {
+  mark?: number | undefined
+  color?: string | undefined
+}
 
-const SparkBars = ({ values, label, tone }: ShapeProps) => {
+const inColor = (color: string | undefined): CSSProperties | undefined =>
+  color ? { ['--spark' as string]: color } : undefined
+
+const SparkBars = ({ values, label, tone, color }: ShapeProps) => {
   const svg = useRef<SVGSVGElement>(null)
   const key = values.join()
   const bars = useMemo(() => trendBars(key ? key.split(',').map(readSample) : []), [key])
@@ -104,6 +114,7 @@ const SparkBars = ({ values, label, tone }: ShapeProps) => {
     <svg
       ref={svg}
       className={`spark is-bars tone-${tone}`}
+      style={inColor(color)}
       viewBox={`0 0 100 ${H}`}
       preserveAspectRatio="none"
       role="img"
@@ -126,7 +137,7 @@ const SparkBars = ({ values, label, tone }: ShapeProps) => {
   )
 }
 
-const SparkLine = ({ values, label, tone, mark }: ShapeProps) => {
+const SparkLine = ({ values, label, tone, mark, color }: ShapeProps) => {
   const svg = useRef<SVGSVGElement>(null)
   const key = values.join()
   const points = useMemo<Points>(() => trendPoints(key.split(',').map(readSample)), [key])
@@ -147,6 +158,7 @@ const SparkLine = ({ values, label, tone, mark }: ShapeProps) => {
     <svg
       ref={svg}
       className={`spark tone-${tone}`}
+      style={inColor(color)}
       viewBox={`0 0 100 ${H}`}
       preserveAspectRatio="none"
       role="img"
@@ -168,9 +180,16 @@ const SparkLine = ({ values, label, tone, mark }: ShapeProps) => {
   )
 }
 
-/** A small trend of interval values, as a smooth line with its area or as columns; new values move the marks that are there. */
-export const Trendline = ({ values, mark, label, tone = 'neutral', kind = 'line' }: TrendlineProps) => {
-  if (!values.some(measured)) return null
+/** A small trend of interval values, as a smooth line with its area or as columns; new values move the marks that are there. `color` is the one of the measure and wins over the tone. */
+export const Trendline = ({
+  values,
+  mark,
+  label,
+  tone = 'neutral',
+  kind = 'line',
+  color,
+}: TrendlineProps) => {
+  if (!hasTrend(values)) return null
   const Shape = kind === 'bars' ? SparkBars : SparkLine
-  return <Shape values={values} label={label} tone={tone} mark={mark} />
+  return <Shape values={values} label={label} tone={tone} mark={mark} color={color} />
 }

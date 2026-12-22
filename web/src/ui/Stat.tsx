@@ -5,7 +5,7 @@ import { Icon } from './Icon'
 import { PanelHead, type SeeAll } from './PanelHead'
 import { RouteLink } from './RouteLink'
 import { RunPanelMenu, type PanelTools } from './RunPanelMenu'
-import { Trendline } from './Trendline'
+import { hasTrend, Trendline } from './Trendline'
 
 export type StatTone = 'neutral' | 'ok' | 'warn' | 'danger'
 
@@ -19,7 +19,7 @@ export type StatProps = {
   tone?: StatTone
   sub?: ReactNode
   delta?: StatDelta
-  spark?: { values: (number | null)[]; mark?: number; label: string; kind?: 'line' | 'bars' }
+  spark?: { values: (number | null)[]; mark?: number; label: string; kind?: 'line' | 'bars'; color?: string }
   gauge?: number
   off?: string
   menu?: PanelTools
@@ -27,6 +27,7 @@ export type StatProps = {
   drill?: SeeAll
 }
 
+/** One figure with its title, what it means, an optional small chart and an optional link. A card with a `spark` keeps the room of the chart while nothing was measured, so a row of cards has one shape from the first paint. */
 export const Stat = ({
   id,
   title,
@@ -93,11 +94,14 @@ export const Stat = ({
               {sub}
             </p>
           ) : null}
-          {spark ? (
+          {spark && !hasTrend(spark.values) ? (
+            <span className="spark is-quiet" aria-hidden />
+          ) : spark ? (
             <Trendline
               values={spark.values}
               label={spark.label}
               tone={tone}
+              color={spark.color}
               {...(spark.kind ? { kind: spark.kind } : {})}
               {...(spark.mark !== undefined ? { mark: spark.mark } : {})}
             />
