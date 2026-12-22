@@ -1,12 +1,30 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
 import { smoothPath } from '../lib/chart/chartKit'
-import { Trendline, trendBars, trendPoints } from './Trendline'
+import { Trendline, trendBars, trendOrigin, trendPoints } from './Trendline'
 
 describe('trendPoints', () => {
   it('keeps gaps on the time axis and scales valid samples into the plot', () => {
     expect(trendPoints([4, null, 10])).toEqual([{ x: 0, y: 22 }, null, { x: 100, y: 2 }])
     expect(trendPoints([0, 0]).map((p) => p?.y)).toEqual([12, 12])
+  })
+})
+
+describe('trendOrigin', () => {
+  const flat = trendPoints([0, 4, 4])
+
+  it('starts every point from its own old height', () => {
+    expect(trendOrigin(flat, trendPoints([4, 0, 4]))?.map((p) => p?.y)).toEqual([22, 2, 2])
+  })
+
+  it('starts on the old line when the number of points changed', () => {
+    const from = trendOrigin(trendPoints([0, 10]), trendPoints([1, 1, 1, 1, 1]))
+    expect(from?.map((p) => p?.y)).toEqual([22, 17, 12, 7, 2])
+  })
+
+  it('draws at once with nothing on screen or nothing new', () => {
+    expect(trendOrigin(null, flat)).toBeNull()
+    expect(trendOrigin(flat, trendPoints([0, 4, 4]))).toBeNull()
   })
 })
 

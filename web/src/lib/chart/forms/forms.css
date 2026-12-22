@@ -406,12 +406,6 @@ button.ch-rank-name {
   background: var(--c);
   transform: translateX(calc((var(--v) - 1) * 100%));
   transition: transform var(--duration-morph) var(--ease-settle);
-  animation: ch-grow var(--duration-morph) var(--ease-settle);
-}
-@keyframes ch-grow {
-  from {
-    transform: translateX(-100%);
-  }
 }
 @container rank (min-width: 34rem) {
   .ch-rank ol {
@@ -447,8 +441,7 @@ button.ch-rank-name {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ch-tip,
-  .ch-rank-bar {
+  .ch-tip {
     animation: none;
   }
 }

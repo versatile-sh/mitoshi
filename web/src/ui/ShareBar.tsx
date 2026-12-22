@@ -7,7 +7,7 @@ export const ShareBar = ({ value, tone = 'neutral' }: ShareBarProps) => {
   return (
     <span className="share">
       <span className="share-track" aria-hidden>
-        <span className={`share-fill tone-${tone}`} style={{ inlineSize: `${v}%` }} />
+        <span className={`share-fill tone-${tone}`} style={{ ['--fill' as string]: v / 100 }} />
       </span>
       <span className="share-value mono">{value > 0 ? pct(value) : ''}</span>
     </span>

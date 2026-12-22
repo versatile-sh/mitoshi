@@ -1,6 +1,7 @@
-import { useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { RouteLink } from '../../../ui/RouteLink'
 import { useFlip } from '../../../ui/useFlip'
+import { EASE, MOTION, prefersReducedMotion } from '../../motion'
 import { exact, measured } from './exact'
 import type { RankBarsProps, RankRow } from './types'
 import './forms.css'
@@ -8,10 +9,23 @@ import './forms.css'
 /** The most rows drawn; the rest is counted under them. */
 export const RANK_MAX = 100
 
+const useGrow = () => {
+  const bar = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(function growOnce() {
+    if (prefersReducedMotion()) return
+    bar.current?.animate?.([{ transform: 'translateX(-100%)' }, {}], {
+      duration: MOTION.morph,
+      easing: EASE.settle,
+    })
+  }, [])
+  return bar
+}
+
 type RowProps = { row: RankRow; peak: number } & Pick<RankBarsProps, 'kind' | 'picked' | 'onPick'>
 
 const Row = ({ row, peak, kind, picked, onPick }: RowProps) => {
   const share = peak > 0 && measured(row.value) ? Math.min(1, Math.max(0, row.value / peak)) : 0
+  const bar = useGrow()
   return (
     <>
       {row.to ? (
@@ -32,6 +46,7 @@ const Row = ({ row, peak, kind, picked, onPick }: RowProps) => {
       )}
       <span className="ch-rank-track" aria-hidden>
         <span
+          ref={bar}
           className="ch-rank-bar"
           style={{ ['--v' as string]: share, ['--c' as string]: row.color ?? 'var(--accent)' }}
         />
