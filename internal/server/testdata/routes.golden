@@ -10,6 +10,7 @@ GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
 GET /api/run/e2e/timeline
+GET /api/run/e2e/compare
 GET /api/run/e2e/media
 GET /api/run/attempts
 GET /api/run/analysis
@@ -42,6 +43,7 @@ GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
+GET /api/pr/e2e
 GET /api/run/workflow
 GET /api/repo/workflows
 GET /api/run/graph
@@ -98,6 +100,7 @@ GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
 GET /api/run/e2e/timeline
+GET /api/run/e2e/compare
 GET /api/run/e2e/media
 GET /api/run/attempts
 GET /api/run/analysis
@@ -130,6 +133,7 @@ GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
+GET /api/pr/e2e
 GET /api/run/workflow
 GET /api/repo/workflows
 GET /api/run/graph
@@ -207,6 +211,7 @@ GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
 GET /api/run/e2e/timeline
+GET /api/run/e2e/compare
 GET /api/run/e2e/media
 GET /api/run/attempts
 GET /api/run/analysis
@@ -239,6 +244,7 @@ GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
+GET /api/pr/e2e
 GET /api/run/workflow
 GET /api/repo/workflows
 GET /api/run/graph
@@ -333,6 +339,7 @@ GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
 GET /api/run/e2e/timeline
+GET /api/run/e2e/compare
 GET /api/run/e2e/media
 GET /api/run/attempts
 GET /api/run/analysis
@@ -365,6 +372,7 @@ GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
+GET /api/pr/e2e
 GET /api/run/workflow
 GET /api/repo/workflows
 GET /api/run/graph
@@ -444,6 +452,7 @@ GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
 GET /api/run/e2e/timeline
+GET /api/run/e2e/compare
 GET /api/run/e2e/media
 GET /api/run/attempts
 GET /api/run/analysis
@@ -476,6 +485,7 @@ GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
+GET /api/pr/e2e
 GET /api/run/workflow
 GET /api/repo/workflows
 GET /api/run/graph
