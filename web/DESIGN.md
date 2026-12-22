@@ -247,7 +247,7 @@ The home answers, in this order: how is the range, what needs me now, how did it
 - Every table on the home is `.hm-table`: `table-layout: fixed`, `--dt-pad` of `--space-2`, rows of `--row-height`, figures right-aligned in `--text-meta` with tabular numerals. Column widths are the `--hm-*` properties on `.home`; the first column takes what is left.
 - A name, title or branch is a `ClipLink` (`src/ui/ClipLink.tsx`), one anchor that ends in an ellipsis and shows the full text in the kit tooltip on hover and on keyboard focus; in a panel narrower than 26rem the title of a run wraps instead. The native `title` attribute is not used. A repository of the chosen organization drops its owner (`shortRepo`).
 - The runs of the fleet are read and summed once for the whole page (`useFleetView`), and `Held` gives every panel the same skeleton and error.
-- The Dashboard view (`Dashboard.tsx`, the panels of `dashboard.panels`) is a chunk of its own, fetched when the pointer or the focus reaches the switch.
+- The Dashboard view (`Dashboard.tsx`, the panels of `dashboard.panels`) is a chunk of its own, fetched when the pointer or the focus reaches the switch. Its two stylesheets that other pages share (`run/parts.css`, `runs/runs.css`) stay with the page, in the first chunk: rules of `run.css` have the same weight and count on coming after them.
 - An age in a narrow column is `Age` (`5m`, `3h`, `2d` in a `time` element, spelled out for a screen reader).
 
 ## Repository and fleet panels
