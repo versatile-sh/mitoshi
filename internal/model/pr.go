@@ -119,6 +119,9 @@ type RepoCard struct {
 	LastRun       *RunSummary  `json:"last_run,omitempty"`
 	Sparkline     []SparkPoint `json:"sparkline"`
 	Unread        string       `json:"unread,omitempty"`
+
+	Reason  *HealthReason `json:"reason,omitempty"`
+	History *RepoHistory  `json:"history,omitempty"`
 }
 
 // The values of RepoCard.Unread: why a card with no run says nothing about its repository.
@@ -142,6 +145,7 @@ type Overview struct {
 	Summary OverviewSummary `json:"summary"`
 	At      time.Time       `json:"at"`
 	Pending int             `json:"pending,omitempty"`
+	Window  *HistoryWindow  `json:"window,omitempty"`
 }
 
 // PRSource reads pull requests and their checks; every method is read-only.

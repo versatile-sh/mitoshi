@@ -40,7 +40,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/run/diagnosis` | Failures, annotations and delivery issues |
 | `GET /api/run/graph` | Jobs and `needs:` edges of a run |
 | `GET /api/trends` | Duration points per run, oldest first |
-| `GET /api/overview` | Repository cards and a summary; `org=` keeps one organization |
+| `GET /api/overview` | Repository cards and a summary; each card says its health with the rule behind it and what its runs did slot by slot; `org=` keeps one organization |
 | `GET /api/me/preferences`, `PUT /api/me/preferences` | The signed-in person's workspace: organization and favourites |
 | `GET /api/prs`, `GET /api/pr` | Pull requests with check rollups |
 | `GET /api/pr/files`, `GET /api/pr/context` | Changed files with patches; closing issues and review state |

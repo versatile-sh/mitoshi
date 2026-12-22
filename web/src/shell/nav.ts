@@ -39,7 +39,7 @@ export const navGroups: NavGroup[] = [
       {
         id: 'repos',
         label: 'Repositories',
-        description: 'Followed repositories with health, success rate and median duration.',
+        description: 'The state of every followed repository: what is broken and why, and what gets slower.',
         icon: 'repo',
       },
       {

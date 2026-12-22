@@ -306,6 +306,12 @@
   fill-opacity: 1;
   stroke: var(--fg);
 }
+.ch-point-name {
+  fill: var(--fg-soft);
+  font-size: var(--text-micro);
+  dominant-baseline: central;
+  pointer-events: none;
+}
 .ch-scatter .chart-plot:not(.is-pickable) {
   cursor: default;
 }

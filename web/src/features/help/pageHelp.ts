@@ -64,17 +64,24 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   },
   repos: {
     title: 'Repositories',
-    summary: 'The followed repositories, worst health first.',
+    summary: 'What is broken, why, and how every followed repository is doing.',
     panels: [
       {
-        name: 'Health',
-        text: 'Failing, attention or healthy, worked out from the recent runs of each repository.',
+        name: 'Tiles',
+        text: 'Repositories that are failing, that need attention and that get slower, and the share of finished runs that failed. Choose a tile to list its repositories.',
       },
       {
-        name: 'Success rate and duration',
-        text: 'Success rate over 7 days and the median duration, with how it moved against the week before.',
+        name: 'Health',
+        text: 'Failing: the newest finished run of a workflow on the default branch failed. Needs attention: a run failed in the last 24 hours, or fewer than 80% passed in 7 days. The line under it says which.',
       },
-      { name: 'Last run', text: 'The newest run of each repository. Click it to open the run.' },
+      {
+        name: 'Runs, duration and trend',
+        text: 'The finished runs over the time range, the failed ones in red. Duration is the median of the workflow that takes most of the run time, and how its newer runs compare with the older ones.',
+      },
+      {
+        name: 'Slow and fragile',
+        text: 'Every repository by how long it takes and how often it fails. Start with the ones at the top right.',
+      },
     ],
   },
   failures: {

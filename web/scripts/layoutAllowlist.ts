@@ -183,13 +183,6 @@ export const allowlist: Allow[] = [
     reason: 'A compact list that runs edge to edge inside a padded card; rows carry the padding back.',
   },
   {
-    file: 'src/features/repos/repos.css',
-    rule: 'negative-margin',
-    selector: '.rp-pin',
-    reason:
-      'Optical alignment of the pin button inside the cell padding; the row gap keeps it off the next item.',
-  },
-  {
     file: 'src/features/run/run.css',
     rule: 'negative-margin',
     selector: '.cell-body > :is(.jobs, .brief)',

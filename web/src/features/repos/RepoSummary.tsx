@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react'
-import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { href } from '../../app/route'
 import { runLink } from '../../app/runLink'
-import { selectFavourite, toggleFavourite } from '../../app/workspaceSlice'
 import { duration, pct } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { runName } from '../../lib/runName'
@@ -12,7 +10,6 @@ import {
   Badge,
   ClipLink,
   Delta,
-  Icon,
   RepoName,
   RouteLink,
   Sparkline,
@@ -27,9 +24,9 @@ import { RepoMark } from '../fleet/RepoMark'
 import { Age } from '../overview/Age'
 import { sparkLabel, sparkTone } from '../overview/derive'
 import type { RepoCardData } from '../overview/types'
-import { HealthDot, healthText, healthTone, noRuns } from './RepoHealth'
+import { HealthDot, noRuns } from './RepoHealth'
 
-export type RepoSummaryProps = { card: RepoCardData; layout: 'card' | 'row' | 'compact' }
+export type RepoSummaryProps = { card: RepoCardData; layout: 'card' | 'compact' }
 
 const failedOf = (card: RepoCardData): number =>
   card.sparkline.filter((p) => isFailedConclusion(p.conclusion)).length
@@ -96,36 +93,6 @@ const CardStat = ({
     <dd className={tone ?? ''}>{children}</dd>
   </div>
 )
-
-const FavouriteToggle = ({ repo }: { repo: string }) => {
-  const dispatch = useAppDispatch()
-  const favourite = useAppSelector((s) => selectFavourite(s, repo))
-  return (
-    <Tooltip title={favourite ? 'Remove from favourites' : 'Add to favourites'}>
-      {(bind) => (
-        <button
-          type="button"
-          {...bind}
-          className={favourite ? 'rp-pin is-pinned' : 'rp-pin'}
-          aria-pressed={favourite}
-          aria-label={`Favourite ${repo}`}
-          onClick={() => dispatch(toggleFavourite(repo))}
-        >
-          <Icon name="star" size={16} />
-        </button>
-      )}
-    </Tooltip>
-  )
-}
-
-const activity = (card: RepoCardData): string => {
-  if (card.unread) return '–'
-  const parts = [
-    card.running > 0 ? `${card.running} running` : '',
-    card.queued > 0 ? `${card.queued} queued` : '',
-  ].filter(Boolean)
-  return parts.length > 0 ? parts.join(' · ') : card.runs === undefined ? 'Idle' : String(card.runs)
-}
 
 const Card = ({ card }: { card: RepoCardData }) => {
   const failed = failedOf(card)
@@ -210,53 +177,6 @@ const Card = ({ card }: { card: RepoCardData }) => {
   )
 }
 
-const Row = ({ card }: { card: RepoCardData }) => (
-  <tr>
-    <Td className="col-main">
-      <span className="dt-name rp-name">
-        <FavouriteToggle repo={card.repo} />
-        <RepoMark repo={card.repo} size="sm" />
-        <span className="rp-health-dot">
-          <HealthDot health={card.health} />
-        </span>
-        <ClipLink
-          className="rp-repo row-link"
-          tip={card.repo}
-          to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
-        >
-          <RepoName repo={card.repo} />
-        </ClipLink>
-        <span className="rp-health-badge">
-          <Badge tone={healthTone[card.health]}>{healthText[card.health].label}</Badge>
-        </span>
-      </span>
-    </Td>
-    <Td label="Runs">
-      <span className="rp-runs">
-        <span className="mono rp-active">{activity(card)}</span>
-        {card.sparkline.length > 0 ? (
-          <span className="rp-spark">
-            <SparkBars card={card} label={`Last ${card.sparkline.length} runs, ${failedOf(card)} failed`} />
-          </span>
-        ) : null}
-      </span>
-    </Td>
-    <Td label="Success 7 d" className={`col-num mono ${rateTone(card.success_rate_7d)}`}>
-      {pct(card.success_rate_7d)}
-    </Td>
-    <Td label="Median duration · 7d" className="col-num col-figure mono">
-      <Delta pct={card.p50_trend_pct} />
-      <span>{duration(card.p50_duration_s)}</span>
-    </Td>
-    <Td label="Open PRs" className="col-num mono">
-      <OpenPrs card={card} />
-    </Td>
-    <Td label="Last run" className="col-last">
-      <LastRun card={card} />
-    </Td>
-  </tr>
-)
-
 const LastRunAge = ({ run }: { run: RunSummary }) => (
   <Tooltip title={runName(run)}>
     {(bind) => (
@@ -319,8 +239,6 @@ const CompactRow = ({ card }: { card: RepoCardData }) => {
   )
 }
 
-/** One repository with its health, activity, success, median duration, open pull requests and last run, as a card, a table row or a one-line row for the home. */
-export const RepoSummary = ({ card, layout }: RepoSummaryProps) => {
-  if (layout === 'card') return <Card card={card} />
-  return layout === 'compact' ? <CompactRow card={card} /> : <Row card={card} />
-}
+/** One repository with its health, activity, success, median duration and last run, as a card or a one-line row for the home. */
+export const RepoSummary = ({ card, layout }: RepoSummaryProps) =>
+  layout === 'card' ? <Card card={card} /> : <CompactRow card={card} />

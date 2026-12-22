@@ -546,7 +546,7 @@ h1.page-title {
       > :is(.btn, a):not(.btn-icon) ~ :is(.btn, a):not(.btn-icon)
     ) {
     order: 2;
-    inline-size: 100%;
+    flex: 1 1 100%;
     margin-inline-start: 0;
   }
   .cell-head:has(
@@ -760,6 +760,7 @@ h1.page-title {
 }
 .col-num .dt-sort {
   flex-direction: row-reverse;
+  vertical-align: top;
 }
 .dt-sort:hover,
 .dt-sort.is-active {
@@ -794,6 +795,7 @@ h1.page-title {
 }
 .dt th.col-num .tip-anchor {
   justify-content: flex-end;
+  vertical-align: top;
 }
 .dt.is-roomy td {
   padding: var(--space-3) var(--dt-pad);

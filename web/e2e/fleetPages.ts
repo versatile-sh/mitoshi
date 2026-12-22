@@ -63,6 +63,45 @@ const someLogsHere = async (page: Page) => {
   )
 }
 
+type Card = Record<string, unknown> & { repo: string }
+
+type OverviewBody = { repos: Card[] }
+
+const manyRepos = (page: Page) =>
+  demoAnswer<OverviewBody>(page, 'overview.json', (body) => ({
+    ...body,
+    repos: Array.from({ length: 320 }, (_, i) => {
+      const card = body.repos[i % body.repos.length]!
+      return i < body.repos.length ? card : { ...card, repo: `${card.repo}-platform-service-number-${i}` }
+    }),
+  }))
+
+const unreadCard = ({ repo, provider, default_branch }: Card, unread: string): Card => ({
+  repo,
+  provider,
+  default_branch,
+  health: 'unknown',
+  running: 0,
+  queued: 0,
+  failed_24h: 0,
+  runs: 0,
+  failed_runs: 0,
+  success_rate_7d: null,
+  p50_duration_s: null,
+  p50_trend_pct: null,
+  open_prs: 0,
+  sparkline: [],
+  unread,
+})
+
+const someReposUnread = (page: Page) =>
+  demoAnswer<OverviewBody>(page, 'overview.json', (body) => ({
+    ...body,
+    repos: body.repos.map((card, i) =>
+      i < 3 ? card : unreadCard(card, ['pending', 'paused', 'refused'][i % 3]!),
+    ),
+  }))
+
 const openLine = async (page: Page) => {
   await page.locator('.lg-head').first().click()
   await page.locator('.lg-detail').first().waitFor()
@@ -102,4 +141,10 @@ export const fleetPages: PageCase[] = [
   { id: 'logs-one-repository', hash: '#/logs', query: 'var-repo=versatile-sh/web-shop&q=' },
   { id: 'logs-partly-read', hash: '#/logs', mock: someLogsHere },
   { id: 'logs-nothing-read', hash: '#/logs', mock: noLogHere },
+  { id: 'repositories-filtered', hash: '#/repos?health=failing,warn&sort=duration' },
+  { id: 'repositories-slower', hash: '#/repos?slower=1' },
+  { id: 'repositories-no-match', hash: '#/repos?q=nothing-here' },
+  { id: 'repositories-one', hash: '#/repos', query: 'var-repo=versatile-sh/web-shop' },
+  { id: 'repositories-many', hash: '#/repos', mock: manyRepos },
+  { id: 'repositories-partly-read', hash: '#/repos', mock: someReposUnread },
 ]

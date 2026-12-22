@@ -47,7 +47,14 @@ export type ScatterPoint = {
   to?: string
 }
 
-export type ScatterProps = { label: string; x: ScatterAxis; y: ScatterAxis; points: ScatterPoint[] }
+/** `named` writes the label of each point beside it where there is room. */
+export type ScatterProps = {
+  label: string
+  x: ScatterAxis
+  y: ScatterAxis
+  points: ScatterPoint[]
+  named?: boolean | undefined
+}
 
 export type TreemapNode = {
   id: string

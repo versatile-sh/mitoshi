@@ -115,7 +115,7 @@ export type E2ETab = (typeof e2eTabs)[number]
 
 export type Route =
   | { name: 'overview' }
-  | { name: 'repos' }
+  | { name: 'repos'; query?: string }
   | ({ name: 'repo'; repo: string; tab: RepoTab; state?: PrFilter } & WorkflowPick & RunsView)
   | ({ name: 'run'; repo: string; id: number; attempt: number } & RunFocus)
   | { name: 'pr'; repo: string; number: number; tab?: PrTab }
@@ -162,7 +162,6 @@ const positive = (v: string | null): number | null => {
 }
 
 const pages: Record<string, Route> = {
-  repos: { name: 'repos' },
   local: { name: 'local' },
   cost: { name: 'cost' },
 }
@@ -347,6 +346,7 @@ const parseHash = (hash: string): Route => {
   const alias = Object.hasOwn(tabAliases, head) ? tabAliases[head] : undefined
   if ((head === 'prs' || head === 'pulls') && parts.length < 3) return { name: 'prs', ...filtersOf(query) }
   if (head === 'failures' && parts.length < 3) return { name: 'failures', ...filtersOf(query) }
+  if (head === 'repos') return { name: 'repos', ...filtersOf(query) }
   if (head === 'flaky')
     return parts.length >= 3 ? { name: 'flaky', repo: `${parts[1]}/${parts[2]}` } : { name: 'flaky' }
   if (head === 'e2e') return e2eRoute(parts, query)
@@ -456,7 +456,7 @@ export const href = (r: Route): string => {
     case 'overview':
       return '#/'
     case 'repos':
-      return '#/repos'
+      return `#/repos${withFilters(r.query)}`
     case 'repo':
       return repoHref(r.repo, r.tab, r.state, r, r)
     case 'runs':

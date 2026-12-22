@@ -12,15 +12,18 @@ import {
   type Plot,
 } from '../chartKit'
 import { crisp } from '../keys'
+import { textWidth, useFonts } from '../textWidth'
 import { useElementSize } from '../useElementSize'
 import { ChartTip } from './ChartTip'
 import { exact, measured } from './exact'
+import { pointNames } from './pointNames'
 import type { ScatterPoint, ScatterProps } from './types'
 import './forms.css'
 
 /** The most points drawn; past it the largest stay and the rest is counted beside the chart. */
 export const SCATTER_MAX = 1500
 
+const NAME_FONT = "11px 'Noto Sans'"
 const REACH = 28
 const RADIUS = { usual: 5, least: 3, most: 26 }
 
@@ -50,7 +53,7 @@ const numberTicks = (kind: AxisKind, ticks: readonly number[]) =>
   ticks.map((t) => ({ t, label: axisLabel(kind, t), major: false }))
 
 /** One mark per thing by two of its numbers, to find the ones that are both slow and fragile; the nearest mark answers the pointer and the arrow keys walk from left to right. */
-export const Scatter = ({ label, x, y, points }: ScatterProps) => {
+export const Scatter = ({ label, x, y, points, named }: ScatterProps) => {
   const [plot, plotRef] = useElementSize()
   const [at, setAt] = useState<string | null>(null)
   const drawn = useMemo(() => {
@@ -74,6 +77,15 @@ export const Scatter = ({ label, x, y, points }: ScatterProps) => {
     }
   }, [drawn, plot, x.kind, y.kind])
   const ready = plot.w > 0 && plot.h > 0
+  useFonts()
+  const names =
+    named && ready
+      ? pointNames(
+          placed.map((p) => ({ ...p, id: p.point.id, name: p.point.label })),
+          plot,
+          (name) => textWidth(name, NAME_FONT),
+        )
+      : []
   const index = placed.findIndex((p) => p.point.id === at)
   const hit = placed[index]
   const told = (p: ScatterPoint): string =>
@@ -171,6 +183,11 @@ export const Scatter = ({ label, x, y, points }: ScatterProps) => {
               }}
             />
           ))}
+        {names.map((n) => (
+          <text key={n.id} className="ch-point-name" x={n.x.toFixed(1)} y={n.y.toFixed(1)}>
+            {n.name}
+          </text>
+        ))}
       </ChartFrame>
       <p className="ch-axis-name is-x">
         {points.length > drawn.length ? (

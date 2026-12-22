@@ -60,6 +60,7 @@ for (const [hash, panel] of [
   ['#/logs', '#logs-lines'],
   ['#/insights', '#fleet-insights'],
   ['#/failures', '#fleet-failures'],
+  ['#/repos?health=failing,warn', '#repos-table'],
 ] as const)
   test(`the head of ${panel} is two rows on a phone, both from the left edge`, async ({ page }, info) => {
     test.skip(info.project.name !== phone, 'only a phone breaks the head')
@@ -71,6 +72,20 @@ for (const [hash, panel] of [
     const first = await box(head.locator('.cell-actions').locator('button, input, select').first())
     expect(first.x - title.x).toBeLessThan(40)
   })
+
+test('the runs of every repository stand on one line and are drawn in one width', async ({ page }, info) => {
+  test.skip(info.project.name !== '1280x720', 'one size is enough')
+  await open(page, '#/repos')
+  const places = await page.locator('#repos-table tbody tr').evaluateAll((rows) =>
+    rows.map((row) => {
+      const bars = row.querySelector('.rl-bars')?.getBoundingClientRect()
+      const figure = row.querySelector('td.col-num > *')?.getBoundingClientRect()
+      return [bars?.left, bars?.width, figure?.right].map((n) => Math.round(n ?? -1)).join(' ')
+    }),
+  )
+  expect(places.length).toBeGreaterThan(5)
+  expect([...new Set(places)]).toHaveLength(1)
+})
 
 test('a sorted column of figures keeps its label over its figures', async ({ page }, info) => {
   test.skip(info.project.name !== '1280x720', 'one size is enough')

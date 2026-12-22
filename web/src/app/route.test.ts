@@ -196,7 +196,12 @@ describe('repository scope', () => {
     }
   })
   it('keeps the filters of a fleet page in its address', () => {
-    for (const hash of ['#/insights?severity=high&new=1', '#/failures?kind=test', '#/prs?state=ready']) {
+    for (const hash of [
+      '#/insights?severity=high&new=1',
+      '#/failures?kind=test',
+      '#/prs?state=ready',
+      '#/repos?health=failing&sort=runs',
+    ]) {
       expect(href(parseRoute(hash))).toBe(hash)
       expect(canonicalHash(hash)).toBe(hash)
     }
