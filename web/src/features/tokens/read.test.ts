@@ -26,7 +26,12 @@ describe('readTokenList', () => {
         'junk',
         { ...token, id: 't3', owner_kind: 'robot' },
       ],
-      limits: { default_days: 30, max_days: 90, max_tokens: 10, scopes: ['read', 'ingest', 'metrics', 'admin'] },
+      limits: {
+        default_days: 30,
+        max_days: 90,
+        max_tokens: 10,
+        scopes: ['read', 'ingest', 'metrics', 'admin'],
+      },
     })
     expect(got?.tokens).toHaveLength(1)
     expect(got?.tokens[0]).toMatchObject({

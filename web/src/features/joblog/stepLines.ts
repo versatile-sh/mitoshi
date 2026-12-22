@@ -1,82 +1,103 @@
+import { stepLabel } from '../../model/read'
 import type { StepView } from '../../model/types'
-import type { LogLine, LogSection, ParsedLog } from './types'
 
-export type LineRange = { from: number; to: number }
+/** The rows `from` to `to` of a log that one step wrote; without a step the name comes from the row that starts it. */
+export type Cut = { from: number; to: number; title: string; step?: StepView | undefined }
 
-const stamp = /^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/
-const starts = /^(?:##\[group\]Run |Post job cleanup\.$|Cleaning up orphan processes)/
+const GROUP = '##[group]'
+const RUN = '##[group]Run '
+const CLEANUP = 'Post job cleanup.'
+const SETUP = 'Set up job'
+const END = 'Complete job'
+const SLACK_MS = 1000
 
 const wrote = (s: StepView): boolean =>
   s.conclusion !== 'skipped' && !(s.conclusion === 'cancelled' && !s.started_at)
 
-type Start = { row: number; title: string; opens: boolean }
+const isEnd = (row: string): boolean => row.startsWith('Cleaning up orphan processes')
 
-const GROUP = '##[group]'
+const isStop = (row: string): boolean => row.startsWith('Stop and remove container:')
 
-/** The rows outside of any group and composite action that may start a step; `opens` marks the ones GitHub writes for a step. */
-const startsIn = (rows: readonly string[]): Start[] => {
-  const found: Start[] = []
-  let grouped = false
-  let inAction = false
-  for (const [row, raw] of rows.entries()) {
-    const body = raw.replace(/\r$/, '').replace(stamp, '')
-    const group = body.startsWith(GROUP)
-    const opens = starts.test(body)
-    if (row > 0 && !grouped && !inAction && (group || opens))
-      found.push({ row, title: group ? body.slice(GROUP.length) : body, opens })
-    if (group) grouped = true
-    else if (body.startsWith('##[endgroup]')) grouped = false
-    else if (body.startsWith('##[start-action')) inAction = true
-    else if (body.startsWith('##[end-action')) inAction = false
-  }
-  return found
+const mayStart = (row: string): boolean =>
+  row.startsWith(GROUP) || row === CLEANUP || isStop(row) || isEnd(row)
+
+const msOf = (iso: string | undefined): number => (iso ? Date.parse(`${iso.slice(0, 19)}Z`) : Number.NaN)
+
+const kindFits = (row: string, step: StepView, names: ReadonlySet<string>): boolean => {
+  if (step.name === SETUP) return false
+  if (step.name === END) return isEnd(row)
+  if (step.name === 'Initialize containers') return row.startsWith(`${GROUP}Checking docker version`)
+  if (step.name === 'Stop containers') return isStop(row)
+  if (step.name.startsWith('Post ') && names.has(step.name.slice(5))) return row === CLEANUP
+  return row.startsWith(RUN)
 }
 
-type Placed = { step: StepView; row: number }
-
-const inOrder = (found: readonly Start[], later: readonly StepView[]): Placed[] =>
-  later.flatMap((step, i) => {
-    const start = found[i]
-    return start ? [{ step, row: start.row }] : []
-  })
-
-const byName = (found: readonly Start[], later: readonly StepView[]): Placed[] => {
-  const placed: Placed[] = []
-  let at = 0
-  for (const s of found) {
-    const next = later.findIndex((step, i) => i >= at && step.name === s.title)
-    const step = later[next]
-    if (!step) continue
-    placed.push({ step, row: s.row })
-    at = next + 1
+const withoutSteps = (rows: readonly string[]): Cut[] => {
+  const cuts: Cut[] = []
+  for (const [i, row] of rows.entries()) {
+    const title = row.startsWith(RUN)
+      ? stepLabel(row.slice(GROUP.length)).text
+      : row === CLEANUP
+        ? 'Clean up'
+        : isEnd(row)
+          ? END
+          : ''
+    if (title === '' && i > 0) continue
+    const last = cuts.at(-1)
+    if (last) last.to = i
+    cuts.push({ from: i, to: rows.length, title: title || SETUP })
   }
-  return placed
+  return cuts
 }
 
-/** The numbers of the log lines each step wrote, by step number: the steps in their order when the log starts as many as ran, by their names when it does not. */
-export const stepRanges = (text: string, steps: readonly StepView[]): Map<number, LineRange> => {
-  const [first, ...later] = steps.filter(wrote).toSorted((a, b) => a.number - b.number)
-  const rows = text.split('\n')
-  if (rows.at(-1) === '') rows.pop()
-  if (!first || rows.length === 0) return new Map()
-  const found = startsIn(rows)
-  const opened = found.filter((s) => s.opens)
-  const placed = opened.length === later.length ? inOrder(opened, later) : byName(found, later)
-  const all = [{ step: first, row: 0 }, ...placed]
-  return new Map(all.map((p, i) => [p.step.number, { from: p.row + 1, to: all[i + 1]?.row ?? rows.length }]))
-}
-
-/** The part of a parsed log inside `range`, with its own sections and the line numbers of the whole log. */
-export const cutLog = (parsed: ParsedLog, range: LineRange): ParsedLog => {
-  const lines: LogLine[] = []
-  const sections: LogSection[] = []
-  for (const s of parsed.sections) {
-    const kept = parsed.lines.slice(s.from, s.to).filter((l) => l.n >= range.from && l.n <= range.to)
-    if (kept.length === 0) continue
-    const index = sections.length
-    const from = lines.length
-    for (const l of kept) lines.push({ ...l, section: index })
-    sections.push({ index, title: s.title, from, to: lines.length })
+/**
+ * Which rows of a log each step wrote. Steps follow each other; a step starts at the row with its name, else at the
+ * next command that ran at its time. `times` are the first 19 characters of each row's stamp.
+ */
+export const cutSteps = (
+  rows: readonly string[],
+  times: readonly string[],
+  steps: readonly StepView[],
+  headless = false,
+): Cut[] => {
+  const ran = steps.filter(wrote).toSorted((a, b) => a.number - b.number)
+  if (ran.length === 0) return withoutSteps(rows)
+  const names = new Set(steps.map((s) => s.name))
+  const late = (i: number, step: StepView): boolean =>
+    msOf(times[i]) + SLACK_MS < msOf(step.started_at ?? undefined)
+  const next = (i: number, at: number): number => {
+    const row = rows[i] ?? ''
+    const own = row.startsWith(GROUP)
+      ? ran.findIndex((s, k) => k > at && s.name === row.slice(GROUP.length).trim())
+      : -1
+    const fits = ran.findIndex((s, k) => k > at && kindFits(row, s, names) && !late(i, s))
+    return own >= 0 && (fits < 0 || own <= fits || ran[fits]?.name.startsWith('Run ')) ? own : fits
   }
-  return { lines, sections }
+  const first = headless
+    ? Math.max(
+        0,
+        ran.findLastIndex((s) => !late(0, s)),
+      )
+    : 0
+  const cuts: Cut[] = []
+  const open = (from: number, at: number): void => {
+    const last = cuts.at(-1)
+    if (last) last.to = from
+    const step = ran[at]
+    cuts.push({ from, to: rows.length, title: stepLabel(step?.name ?? SETUP).text, step })
+  }
+  open(0, first)
+  let at = first
+  let nested = 0
+  for (const [i, row] of rows.entries()) {
+    if (row.startsWith('##[start-action')) nested += 1
+    else if (row.startsWith('##[end-action')) nested = Math.max(0, nested - 1)
+    else if (i > 0 && nested === 0 && at < ran.length - 1 && mayStart(row)) {
+      const to = next(i, at)
+      if (to < 0) continue
+      at = to
+      open(i, at)
+    }
+  }
+  return cuts.filter((c) => c.to > c.from)
 }

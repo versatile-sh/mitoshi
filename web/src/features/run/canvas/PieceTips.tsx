@@ -2,7 +2,11 @@ import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Tooltip } from '../../../ui'
 import { pieceText, type Piece } from './strip'
 
-export type TipHands = { onPointerOver: (e: PointerEvent<HTMLElement>) => void; onPointerLeave: () => void }
+export type TipHands = {
+  onPointerOver: (e: PointerEvent<HTMLElement>) => void
+  onPointerLeave: () => void
+  onPointerDown: (e: PointerEvent<HTMLElement>) => void
+}
 
 type Words = { title: string; text: string }
 
@@ -36,12 +40,14 @@ export const PieceTips = ({
 }) => {
   const [words, setWords] = useState<Words>({ title: '', text: '' })
   const spot = useRef<HTMLElement>(null)
+  const pressed = useRef({ x: -1, y: -1 })
   return (
     <Tooltip title={words.title} description={words.text}>
       {(bind) => (
         <>
           {children({
             onPointerOver: (e) => {
+              if (e.clientX === pressed.current.x && e.clientY === pressed.current.y) return
               const el =
                 e.target instanceof Element
                   ? e.target.closest<HTMLElement>('[data-piece], [data-full]')
@@ -53,6 +59,10 @@ export const PieceTips = ({
               } else bind.onPointerLeave()
             },
             onPointerLeave: bind.onPointerLeave,
+            onPointerDown: (e) => {
+              pressed.current = { x: e.clientX, y: e.clientY }
+              bind.onPointerLeave()
+            },
           })}
           <i ref={spot} aria-hidden />
         </>

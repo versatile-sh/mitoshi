@@ -51,10 +51,12 @@ export const toneOf = (s: StepView, use: CacheUse | null): Tone => {
 const ran = (s: StepView): boolean =>
   s.status === 'in_progress' || (s.status === 'completed' && s.conclusion !== 'skipped')
 
+const loud: ReadonlySet<Tone> = new Set(['fail', 'miss', 'live'])
+
 const offset = (j: JobView, s: StepView): number =>
   j.started_at && s.started_at ? Math.max(0, (Date.parse(s.started_at) - Date.parse(j.started_at)) / 1000) : 0
 
-/** The pieces of one job; steps shorter than `least` fold into one at the end, except one that failed or still runs. */
+/** The pieces of one job; steps shorter than `least` fold into one at the end, except a failure, a cache miss and what still runs. */
 export const stripOf = (j: JobView, caches: RunCaches | undefined, drift: number, least = 1): Strip => {
   const pieces: Piece[] = []
   const short: StepView[] = []
@@ -63,7 +65,7 @@ export const stripOf = (j: JobView, caches: RunCaches | undefined, drift: number
     const use = caches ? cacheOfStep(caches, j.id, s.number) : null
     const tone = toneOf(s, use)
     const seconds = stepDuration(s, drift)
-    if (seconds < least && tone !== 'fail' && tone !== 'live') short.push(s)
+    if (seconds < least && !loud.has(tone)) short.push(s)
     else pieces.push({ key: s.number, tone, seconds, from: offset(j, s), steps: [s], use })
   }
   const [first] = short
@@ -91,8 +93,6 @@ export const stripOf = (j: JobView, caches: RunCaches | undefined, drift: number
 }
 
 const LEAST_PX = 2.5
-
-const loud: ReadonlySet<Tone> = new Set(['fail', 'miss', 'live'])
 
 const joined = (a: Piece, b: Piece): Piece => ({
   ...(b.seconds > a.seconds ? b : a),
@@ -156,11 +156,18 @@ export const pieceText = (p: Piece): { title: string; text: string } => {
   }
 }
 
-/** The restores of a job, counted by what they gave. */
-export const cacheCount = (caches: RunCaches | undefined, jobId: number): { hit: number; miss: number } => {
-  const tones = (caches?.jobs.find((j) => j.jobId === jobId)?.uses ?? []).map((u) => ofCache[u.result])
-  return {
-    hit: tones.filter((t) => t === 'hit' || t === 'part').length,
-    miss: tones.filter((t) => t === 'miss').length,
-  }
+/** The restores of some jobs, counted by what they gave, and the step of the first one that found nothing. */
+export type CacheCount = { hit: number; miss: number; first: { job: number; step: number } | null }
+
+export const cacheCount = (caches: RunCaches | undefined, jobIds: readonly number[]): CacheCount => {
+  const count: CacheCount = { hit: 0, miss: 0, first: null }
+  for (const id of jobIds)
+    for (const u of caches?.jobs.find((j) => j.jobId === id)?.uses ?? []) {
+      const tone = ofCache[u.result]
+      if (tone === 'hit' || tone === 'part') count.hit++
+      if (tone !== 'miss') continue
+      count.miss++
+      count.first ??= { job: id, step: u.step }
+    }
+  return count
 }

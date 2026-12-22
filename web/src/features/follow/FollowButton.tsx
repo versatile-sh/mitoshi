@@ -58,7 +58,7 @@ export const FollowButton = ({ view }: { view: RunView }) => {
   if (!followed)
     return (
       <Button icon="bell" disabled={!data} onClick={() => void follow(followOf(view))}>
-        Follow
+        <span className="follow-word">Follow</span>
       </Button>
     )
   return (
@@ -70,7 +70,7 @@ export const FollowButton = ({ view }: { view: RunView }) => {
       trigger={
         <>
           <Icon name="bell" />
-          Following
+          <span className="follow-word">Following</span>
         </>
       }
     >

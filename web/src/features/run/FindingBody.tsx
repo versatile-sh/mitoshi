@@ -13,6 +13,7 @@ import {
   placeOf,
   readable,
   savingOf,
+  sentence,
   type Compare,
 } from './insight'
 
@@ -45,8 +46,6 @@ const Line = ({ name, children }: { name: string; children: ReactNode }) => (
 )
 
 const POSITION: ReadonlySet<string> = new Set(['line', 'log_line', 'excerpt_lines'])
-
-const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 const wordsOf = (c: Compare | null): string =>
   c ? [c.now.text, c.ideal.text, c.verdict].filter(Boolean).join(' ') : ''

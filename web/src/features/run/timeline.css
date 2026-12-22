@@ -223,14 +223,6 @@
   font-style: normal;
   white-space: nowrap;
 }
-.tl-miss {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--miss);
-  white-space: nowrap;
-}
 .tl-grid {
   position: absolute;
   inset-block: 0;
@@ -368,7 +360,7 @@
   }
 }
 @container tl (width < 64rem) {
-  .tl-word {
+  .tl-name .note-word {
     display: none;
   }
 }

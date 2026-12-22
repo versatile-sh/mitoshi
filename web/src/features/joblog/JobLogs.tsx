@@ -1,78 +1,72 @@
-import { poll } from '../../api/api'
-import { useLivePollMs } from '../../app/refresh'
 import { useMemo } from 'react'
 import type { LogFocus } from '../../app/route'
-import { toProblem } from '../../lib/problem'
-import type { JobView, RunView, Mode } from '../../model/types'
-import { ErrorState, Skeleton } from '../../ui'
+import type { JobView, RunView, StepView } from '../../model/types'
+import { Empty, Skeleton } from '../../ui'
 import { useDiagnosisQuery } from '../diagnosis/api'
-import { useJobLogQuery } from './api'
+import type { Annotation } from '../diagnosis/types'
+import { formatCount } from '../logs/derive'
+import { neverRan, useJobLog } from './api'
 import { LogView, type LogLink } from './LogView'
-import { NotReady } from './NotReady'
+import { NoLog } from './NoLog'
 import { parseLog } from './parse'
-import { GuidedEmpty, routeAction } from '../onboarding/empty'
 
-export const JobLogs = ({
-  view,
-  job,
-  drift,
-  mode,
-  focus,
-  link,
-}: {
+const NO_STEPS: StepView[] = []
+
+const cutNote = (job: number, skipped: number): Annotation[] =>
+  skipped === 0
+    ? []
+    : [
+        {
+          job_id: job,
+          level: 'notice',
+          message: `This log is very long: only its end is here, from line ${formatCount(skipped + 1)} on.`,
+        },
+      ]
+
+export type JobLogsProps = {
   view: RunView
   job: JobView
-  drift: number
-  mode: Mode
   focus: LogFocus
   link: LogLink
-}) => {
+  onSteps?: () => void
+}
+
+/** The whole log of a job by step, or why there is none yet. */
+export const JobLogs = ({ view, job, focus, link, onSteps }: JobLogsProps) => {
   const runKey = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
-  const running = job.status === 'in_progress'
-  const waiting = job.status !== 'completed'
-  const pollMs = useLivePollMs(5000)
-  const { data, error, isLoading } = useJobLogQuery(
-    { ...runKey, job: job.id },
-    { ...poll(waiting && mode !== 'demo' ? pollMs : 0) },
-  )
+  const { data, error, refetch } = useJobLog(runKey, job)
   const { data: diagnosis } = useDiagnosisQuery(runKey)
-  const parsed = useMemo(() => (data ? parseLog(data.text) : null), [data])
+  const steps = job.step_views ?? NO_STEPS
+  const parsed = useMemo(() => (data ? parseLog(data.text, steps, data.skipped) : null), [data, steps])
   const annotations = useMemo(
-    () => (diagnosis?.annotations ?? []).filter((a) => a.job_id === job.id),
-    [diagnosis, job.id],
+    () => [
+      ...cutNote(job.id, data?.skipped ?? 0),
+      ...(diagnosis?.annotations ?? []).filter((a) => a.job_id === job.id),
+    ],
+    [diagnosis, job.id, data?.skipped],
   )
   const failureLines = useMemo(
     () => (diagnosis?.failures ?? []).flatMap((f) => (f.job_id === job.id && f.log_line ? [f.log_line] : [])),
     [diagnosis, job.id],
   )
 
-  if (isLoading) return <Skeleton lines={8} />
-  if (error) {
-    const problem = toProblem(error)
-    if (problem.code === 'not_ready' || (waiting && problem.status === 404))
-      return <NotReady view={view} job={job} drift={drift} mode={mode} />
-    return <ErrorState error={error} />
-  }
-  if (!parsed) return <Skeleton lines={8} />
-  if (parsed.lines.length === 0)
-    return (
-      <GuidedEmpty
-        title="This log is empty"
-        why="The job produced no output."
-        action={routeAction({ name: 'run', ...runKey, tab: 'jobs' }, 'Open the jobs list')}
-      />
+  if (!parsed)
+    return error || neverRan(job) ? (
+      <NoLog job={job} error={error} onRetry={() => void refetch()} onSteps={onSteps} />
+    ) : (
+      <Skeleton lines={8} />
     )
+  if (parsed.lines.length === 0) return <Empty title="The log is empty">This job wrote no output.</Empty>
   return (
     <LogView
       parsed={parsed}
-      steps={job.step_views ?? []}
       annotations={annotations}
       failureLines={failureLines}
       runKey={runKey}
       jobId={job.id}
       focus={focus}
       link={link}
-      running={running}
+      running={job.status === 'in_progress'}
     />
   )
 }

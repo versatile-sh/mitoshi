@@ -3,7 +3,7 @@ import { groupLook, isFailed, isWaiting, jobDuration, queueOf } from '../derive'
 import type { JobView } from '../../../model/types'
 import type { Flow, Size } from './layout'
 import type { Box } from './plan'
-import { cacheCount, drawnPieces, stripOf, type Piece } from './strip'
+import { cacheCount, drawnPieces, stripOf, type CacheCount, type Piece } from './strip'
 
 export const NODE_WIDTH = 264
 
@@ -31,18 +31,31 @@ const MOST_LEGS = 16
 
 const LONG_WAIT_S = 60
 
-/** What is worth saying about a job besides its time; all zero when nothing is. */
-export type Notes = { hit: number; miss: number; wait: number }
+/** What is worth saying about a node besides its time: its restores, and a wait that was long; of a matrix, the longest of its waits. */
+export type Notes = CacheCount & { wait: number }
 
-export const notesOf = (job: JobView, caches: RunCaches | undefined, drift: number): Notes => {
-  const wait = queueOf(job, drift)
-  return { ...cacheCount(caches, job.id), wait: wait > LONG_WAIT_S ? wait : 0 }
+export const notesOf = (box: Box, caches: RunCaches | undefined, drift: number): Notes => {
+  const wait = Math.max(0, ...box.legs.map((l) => queueOf(l.job, drift)))
+  return {
+    ...cacheCount(
+      caches,
+      box.legs.map((l) => l.job.id),
+    ),
+    wait: wait > LONG_WAIT_S ? wait : 0,
+  }
 }
 
-/** Whether a node keeps a line for its notes: it has one, or it still runs a step that will tell about a cache. */
-export const hasNotes = (job: JobView, notes: Notes): boolean =>
-  notes.hit + notes.miss + notes.wait > 0 ||
-  (job.status !== 'completed' && (job.step_views ?? []).some((s) => s.kind === 'cache'))
+export const hasNotes = ({ hit, miss, wait }: Notes): boolean => hit + miss + wait > 0
+
+const mayTellMore = (job: JobView, caches: RunCaches | undefined): boolean =>
+  job.status !== 'completed' ||
+  (caches
+    ? caches.jobs.find((j) => j.jobId === job.id)?.state === 'pending'
+    : (job.step_views ?? []).some((s) => s.kind === 'cache'))
+
+/** Whether a node keeps a line for its notes: it has one, or one can still come, so that nothing moves when it does. */
+export const keepsNotes = (box: Box, caches: RunCaches | undefined): boolean =>
+  hasNotes(notesOf(box, caches, 0)) || box.legs.some((l) => mayTellMore(l.job, caches))
 
 const SHAPE: Record<Flow, number> = { across: 1.6, down: 0.8 }
 
@@ -65,10 +78,16 @@ export const legWidth = (total: number, longest: number, room: number): number =
   longest > 0 ? Math.max(LEAST_STRIP, (total / longest) * room) : LEAST_STRIP
 
 /** The pieces a node draws for one of its jobs, as many as its strip has room for. */
-export const nodePieces = (box: Box, job: JobView, caches: RunCaches | undefined, drift: number): Piece[] => {
+export const nodePieces = (
+  box: Box,
+  job: JobView,
+  caches: RunCaches | undefined,
+  drift: number,
+  longest = longestOf(box, drift),
+): Piece[] => {
   const strip = stripOf(job, caches, drift)
   const room = stripRoom(box)
-  return drawnPieces(strip, box.legs.length > 1 ? legWidth(strip.total, longestOf(box, drift), room) : room)
+  return drawnPieces(strip, box.legs.length > 1 ? legWidth(strip.total, longest, room) : room)
 }
 
 /** The longest a job of the box takes, with what is still expected of one that runs. */
@@ -79,12 +98,13 @@ export const longestOf = (box: Box, drift: number): number =>
   )
 
 export const sizeOf = (box: Box, notes: boolean, flow: Flow = 'across'): Size => {
-  if (box.legs.length === 1) return { id: box.id, width: NODE_WIDTH, height: ONE + (notes ? NOTES : 0) }
+  const last = notes ? NOTES : 0
+  if (box.legs.length === 1) return { id: box.id, width: NODE_WIDTH, height: ONE + last }
   const columns = legColumns(box.legs.length, flow)
   return {
     id: box.id,
     width: NODE_WIDTH * columns,
-    height: HEAD + Math.ceil(box.legs.length / columns) * LEG + FRAME,
+    height: HEAD + Math.ceil(box.legs.length / columns) * LEG + last + FRAME,
   }
 }
 

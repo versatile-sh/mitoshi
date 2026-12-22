@@ -1,11 +1,13 @@
 import { memo } from 'react'
 import { duration, plural } from '../../../lib/format'
 import { stepLabel } from '../../../model/read'
-import { Icon, StatusIcon, statusLook } from '../../../ui'
+import { StatusIcon, statusLook } from '../../../ui'
 import { Caret } from '../Caret'
 import { readout, type JobRow } from '../chart'
 import { groupLook, jobDuration } from '../derive'
 import { foldedLines, type Entry, type GroupEntry, type JobEntry, type StepEntry } from '../timeline'
+import { MissNote } from './MissNote'
+import type { CacheCount } from './strip'
 
 /** How long a job ran so far, or in a word why it has no time. */
 export const timeText = ({ job, kind }: JobRow, drift: number): string => {
@@ -23,25 +25,16 @@ export const timeText = ({ job, kind }: JobRow, drift: number): string => {
 
 const keepInSight = (row: HTMLElement | null): void => row?.scrollIntoView({ block: 'nearest' })
 
-const Missed = ({ count }: { count: number }) =>
-  count > 0 ? (
-    <span className="tl-miss">
-      <Icon name="bolt" size={12} />
-      {count}
-      <span className="tl-word">miss</span>
-    </span>
-  ) : null
+const missedText = ({ miss }: CacheCount): string =>
+  miss > 0 ? `, ${plural(miss, 'cache miss', 'cache misses')}` : ''
 
-const missedText = (count: number): string =>
-  count > 0 ? `, ${plural(count, 'cache miss', 'cache misses')}` : ''
-
-const GroupName = ({ entry, misses, stop }: { entry: GroupEntry; misses: number; stop: boolean }) => {
+const GroupName = ({ entry, caches, stop }: { entry: GroupEntry; caches: CacheCount; stop: boolean }) => {
   const { lane, open, rows, slowest_s } = entry
   const [first] = rows
   const look = groupLook(lane.jobs)
   const ran = rows.some((r) => r.kind === 'ran')
   const time = ran || !first ? duration(slowest_s) : timeText(first, 0)
-  const text = `${plural(rows.length, 'job')}${ran ? `, the longest took ${time}` : ''}${missedText(misses)}`
+  const text = `${plural(rows.length, 'job')}${ran ? `, the longest took ${time}` : ''}${missedText(caches)}`
   return (
     <li
       className="tl-name is-group"
@@ -69,7 +62,7 @@ const GroupName = ({ entry, misses, stop }: { entry: GroupEntry; misses: number;
           {lane.label}
         </span>
         <span className="tl-count">{rows.length}</span>
-        <Missed count={misses} />
+        <MissNote caches={caches} nameOf={(id) => lane.jobs.find((j) => j.id === id)?.name ?? lane.label} />
         <em className="mono">{time}</em>
       </button>
     </li>
@@ -78,16 +71,16 @@ const GroupName = ({ entry, misses, stop }: { entry: GroupEntry; misses: number;
 
 type JobNameProps = {
   entry: JobEntry
-  misses: number
+  caches: CacheCount
   picked: boolean
   drift: number
   wall: number
   stop: boolean
 }
 
-const JobName = ({ entry, misses, picked, drift, wall, stop }: JobNameProps) => {
+const JobName = ({ entry, caches, picked, drift, wall, stop }: JobNameProps) => {
   const { job, row, name, expandable, expanded } = entry
-  const text = `${readout(row, drift, wall)}${row.critical ? ' · on the longest path' : ''}${missedText(misses)}`
+  const text = `${readout(row, drift, wall)}${row.critical ? ' · on the longest path' : ''}${missedText(caches)}`
   return (
     <li
       className={`tl-name${entry.nested ? ' is-nested' : ''}${picked ? ' is-picked' : ''}`}
@@ -124,7 +117,7 @@ const JobName = ({ entry, misses, picked, drift, wall, stop }: JobNameProps) => 
         <span className="tl-text" data-full={job.name} data-note={text}>
           {name}
         </span>
-        <Missed count={misses} />
+        <MissNote caches={caches} nameOf={() => job.name} />
         <em className="mono">{timeText(row, drift)}</em>
       </button>
     </li>
@@ -158,7 +151,7 @@ const StepName = ({ entry, stop }: { entry: StepEntry; stop: boolean }) => {
 
 export type TimeNameProps = {
   entry: Entry
-  misses: number
+  caches: CacheCount
   picked: boolean
   drift: number
   wall: number
@@ -166,11 +159,11 @@ export type TimeNameProps = {
 }
 
 /** The left cell of one row of the timeline: what ran, how it ended and how long it took. */
-export const TimeName = memo(({ entry, misses, picked, drift, wall, stop }: TimeNameProps) =>
+export const TimeName = memo(({ entry, caches, picked, drift, wall, stop }: TimeNameProps) =>
   entry.type === 'group' ? (
-    <GroupName entry={entry} misses={misses} stop={stop} />
+    <GroupName entry={entry} caches={caches} stop={stop} />
   ) : entry.type === 'job' ? (
-    <JobName entry={entry} misses={misses} picked={picked} drift={drift} wall={wall} stop={stop} />
+    <JobName entry={entry} caches={caches} picked={picked} drift={drift} wall={wall} stop={stop} />
   ) : (
     <StepName entry={entry} stop={stop} />
   ),
