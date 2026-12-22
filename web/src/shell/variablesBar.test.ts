@@ -20,6 +20,7 @@ describe('variablesFor', () => {
 
   it('offers what the rows of a fleet page carry', () => {
     expect(variablesFor({ name: 'pick', tab: 'insights' })).toEqual(['repo', 'workflow'])
+    expect(variablesFor({ name: 'pick', tab: 'logs' })).toEqual(['repo', 'workflow'])
     expect(variablesFor({ name: 'failures' })).toEqual(['repo', 'workflow'])
   })
 

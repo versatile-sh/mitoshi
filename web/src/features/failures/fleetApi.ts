@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { api, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange } from '../../app/range'
-import { useFleetRuns } from '../fleet/api'
+import { matchesRepo, useVariables } from '../../app/variables'
+import { useFleetRuns, useRepoList } from '../fleet/api'
 import { useActiveOrg } from '../workspace/org'
 import { rowsOf } from './fleetCauses'
 import { readFailures, type FailuresReport } from './report'
@@ -20,19 +21,20 @@ const fleetFailuresApi = api.injectEndpoints({
 
 const { useFailuresQuery } = fleetFailuresApi
 
-/** The failed runs on screen with what the server already knows of why they failed; it never makes the server read GitHub. */
-export const useFleetFailures = () => {
-  const fleet = useFleetRuns()
+const useFailuresReport = (skip: boolean) => {
   const time = useTimeRange()
   const org = useActiveOrg()
   const [waiting, setWaiting] = useState(0)
-  const answer = useFailuresQuery(
-    { ...timeQuery(time), org },
-    { skip: fleet.repos.length === 0, ...pendingPoll(waiting) },
-  )
-  const report = answer.data
-  const left = (report?.reading ?? 0) + (report?.pending ?? 0)
+  const answer = useFailuresQuery({ ...timeQuery(time), org }, { skip, ...pendingPoll(waiting) })
+  const left = (answer.data?.reading ?? 0) + (answer.data?.pending ?? 0)
   if (left !== waiting) setWaiting(left)
+  return { answer, report: answer.data, left }
+}
+
+/** The failed runs on screen with what the server already knows of why they failed; it never makes the server read GitHub. */
+export const useFleetFailures = () => {
+  const fleet = useFleetRuns()
+  const { answer, report, left } = useFailuresReport(fleet.repos.length === 0)
   const rows = useMemo(() => rowsOf(fleet.runs, report), [fleet.runs, report])
   return {
     ...fleet,
@@ -48,4 +50,14 @@ export const useFleetFailures = () => {
       refetch: () => void answer.refetch(),
     },
   }
+}
+
+/** How many failed runs of the picked repositories were read, so that their logs are here, and how many are on their way. */
+export const useFailedReads = (): { total: number; read: number; reading: number } => {
+  const repos = useRepoList()
+  const vars = useVariables()
+  const { report, left } = useFailuresReport(repos.length === 0)
+  const runs = (report?.runs ?? []).filter((r) => matchesRepo(r.repo, vars))
+  const read = runs.filter((r) => r.read).length
+  return { total: runs.length, read, reading: Math.min(left, runs.length - read) }
 }

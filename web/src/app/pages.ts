@@ -70,6 +70,10 @@ const pages = {
     () => import('../features/insights/FleetInsightsPage'),
     (m) => m.FleetInsightsPage,
   ),
+  logs: entry(
+    () => import('../features/logs/LogsPage'),
+    (m) => m.LogsPage,
+  ),
   failures: entry(
     () => import('../features/failures/FleetFailuresPage'),
     (m) => m.FleetFailuresPage,
@@ -129,6 +133,7 @@ export const LocalPage = pages.local.Page
 export const PrPage = pages.pr.Page
 export const RepoPicker = pages.pick.Page
 export const FleetInsightsPage = pages.insights.Page
+export const LogsPage = pages.logs.Page
 export const FleetFailuresPage = pages.failures.Page
 export const FleetPrsPage = pages.prs.Page
 export const FlakyPage = pages.flaky.Page

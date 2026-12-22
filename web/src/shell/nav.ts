@@ -153,7 +153,7 @@ export const navGroups: NavGroup[] = [
       {
         id: 'logs',
         label: 'Logs',
-        description: 'Search log lines across runs with filters, facets and a histogram.',
+        description: 'Search the job logs of every followed repository; it opens with the newest errors.',
         icon: 'logs',
       },
     ],

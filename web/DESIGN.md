@@ -201,6 +201,8 @@ Insights, Failures, Logs, Repositories and Pull requests answer for every follow
 | Insights: Savings by detector, Savings by repository | `fill` | two halves of the side column, at most eight bars each and a line for the rest; without room `m` and `grow` |
 | Failures: Causes, Failed runs | `fill`; `grow` without room | one panel with a switch, so the rows of both have the same columns: kind, repository, what failed, how often or when. 50 rows at a time in a frame, 14 without room, 300 at most |
 | Failures: Over time | `fill`; `m` without room | failed runs stacked by kind and day, or a grid of weekday by hour whose cells filter the page |
+| Logs: Matching lines over time | `l` | the histogram of the query, above the frame |
+| Logs: Fields, Lines | `fill`; `grow` without room | the same two panels in a repository and in the fleet. The fleet opens with `level:error`, names the repository of a line without its owner and puts the day before the clock when the lines span more than one |
 | Failures: What fails most | `fill`; `grow` without room | at most eight bars for jobs, steps or tests; the panel's table has the rest |
 
 ## The menu and the tabs

@@ -15,6 +15,7 @@ export type HelpKey =
   | SettingsSection
   | `repo-${RepoTab}`
   | 'insights'
+  | 'logs'
 
 /** The help entry that explains a route; each repository tab has its own. */
 export const helpKeyOf = (route: Route): HelpKey => {
@@ -24,7 +25,7 @@ export const helpKeyOf = (route: Route): HelpKey => {
     case 'runs':
       return 'repo-runs'
     case 'pick':
-      return route.tab === 'insights' ? route.tab : `repo-${route.tab}`
+      return route.tab === 'trends' ? 'repo-trends' : route.tab
     case 'prs':
       return route.repo ? 'repo-prs' : 'prs'
     case 'rules':
@@ -127,6 +128,29 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     ],
     reading:
       'A saving is an estimate of what you would recover, not a measurement. Findings of one workflow can cover the same minutes, so only its largest one counts in the tiles.',
+  },
+  logs: {
+    title: 'Logs',
+    summary: 'Search the job logs of every followed repository. It opens with the newest errors.',
+    panels: [
+      {
+        name: 'Query bar',
+        text: 'Free text plus fields such as repo, workflow, job, step, level and run. Prefix a field with minus to exclude it. Clear the query to see every line.',
+      },
+      {
+        name: 'What it covers',
+        text: 'The search reads the logs Mitoshi already has and never downloads one. The log of a failed job is here once somebody opened its run or asked to read it, ten runs at a time; a team server can store every log.',
+      },
+      { name: 'Histogram', text: 'Matching lines over time, with the share that are errors.' },
+      {
+        name: 'Fields',
+        text: 'The most frequent values of each field, the repository among them. Click one to add or remove it from the query.',
+      },
+      {
+        name: 'Lines',
+        text: 'The newest lines, or Repeated: the loaded lines that say the same thing as one row, whatever their numbers, times and ids.',
+      },
+    ],
   },
   'repo-overview': {
     title: 'Repository overview',
@@ -329,8 +353,12 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       { name: 'Histogram', text: 'Matching lines over time, with the share that are errors.' },
       {
-        name: 'Facets',
+        name: 'Fields',
         text: 'The most frequent values of each field. Click one to add or remove it from the query.',
+      },
+      {
+        name: 'Lines',
+        text: 'The newest lines, or Repeated: the loaded lines that say the same thing as one row, whatever their numbers, times and ids.',
       },
     ],
   },

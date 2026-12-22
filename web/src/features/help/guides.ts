@@ -51,6 +51,7 @@ const forRoute: Record<HelpKey, string> = {
   'repo-insights': '09-detectors-and-diagnosis',
   failures: '09-detectors-and-diagnosis',
   'repo-failures': '09-detectors-and-diagnosis',
+  logs: '03-the-portal',
   'repo-logs': '03-the-portal',
   'repo-trends': '03-the-portal',
   queue: '03-the-portal',

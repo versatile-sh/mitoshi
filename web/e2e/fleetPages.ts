@@ -34,6 +34,40 @@ const someFailuresRead = (page: Page) =>
     coverage: { ...body.coverage, read: 46 },
   }))
 
+type Line = Record<string, unknown>
+
+const searchAnswer = (lines: Line[], coverage: Record<string, unknown>) => ({
+  lines,
+  total: lines.length,
+  histogram: [],
+  fields: {},
+  coverage: {
+    source: 'cache',
+    runs_scanned: 88,
+    jobs_searched: 0,
+    jobs_not_cached: 0,
+    truncated: false,
+    ...coverage,
+  },
+})
+
+const noLogHere = async (page: Page) => {
+  await noFailureRead(page)
+  await demoAnswer<Line[]>(page, 'logs.json', () => searchAnswer([], { jobs_not_cached: 412 }))
+}
+
+const someLogsHere = async (page: Page) => {
+  await someFailuresRead(page)
+  await demoAnswer<Line[]>(page, 'logs.json', (body) =>
+    searchAnswer(body, { jobs_searched: 96, jobs_not_cached: 316, truncated: true }),
+  )
+}
+
+const openLine = async (page: Page) => {
+  await page.locator('.lg-head').first().click()
+  await page.locator('.lg-detail').first().waitFor()
+}
+
 const openRow = async (page: Page) => {
   await page.locator('.ins-toggle').first().click()
   await page.locator('.ins-rows').first().waitFor()
@@ -62,4 +96,10 @@ export const fleetPages: PageCase[] = [
   { id: 'failures-open-cause', hash: '#/failures', prepare: openRow },
   { id: 'failures-partly-read', hash: '#/failures', mock: someFailuresRead },
   { id: 'failures-nothing-read', hash: '#/failures', mock: noFailureRead },
+  { id: 'logs-repeated', hash: '#/logs?view=repeated', prepare: openLine },
+  { id: 'logs-open-line', hash: '#/logs', prepare: openLine },
+  { id: 'logs-no-match', hash: '#/logs', query: 'q=job:nowhere' },
+  { id: 'logs-one-repository', hash: '#/logs', query: 'var-repo=versatile-sh/web-shop&q=' },
+  { id: 'logs-partly-read', hash: '#/logs', mock: someLogsHere },
+  { id: 'logs-nothing-read', hash: '#/logs', mock: noLogHere },
 ]

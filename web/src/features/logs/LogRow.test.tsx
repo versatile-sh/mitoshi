@@ -34,7 +34,19 @@ describe('LogRow', () => {
   it('never uses the native title; the kit tooltip carries the first line and the crumb', () => {
     expect(closed).not.toContain(' title="')
     expect(closed).toContain('aria-describedby=')
-    expect(closed).toContain('o/r / test-shard-2 / Run tests')
+    expect(closed).toContain('test-shard-2 / Run tests')
+  })
+
+  it('names the repository without its owner in a list of several, and the day when asked', () => {
+    const row = renderToStaticMarkup(<LogRow line={line} open={false} onToggle={() => {}} fleet dated />)
+    expect(row).toContain('r / test-shard-2</span>')
+    expect(row).toMatch(/Dec 18 \d\d:00:00/)
+  })
+
+  it('leaves out the marker GitHub puts before an error', () => {
+    const marked = { ...line, text: '##[error]Process completed with exit code 1.' }
+    const row = renderToStaticMarkup(<LogRow line={marked} open={false} onToggle={() => {}} />)
+    expect(row).toContain('truncate">Process completed')
   })
 
   it('shows the whole text once the row is open and drops the tooltip', () => {

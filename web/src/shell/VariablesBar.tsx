@@ -28,7 +28,7 @@ export const readsVariables = (tab: RepoTab): boolean => filtered.has(tab)
 export const variablesFor = (route: Route): VarKey[] => {
   if (route.name === 'repos') return ['repo']
   if (route.name === 'failures') return ['repo', 'workflow']
-  if (route.name === 'pick' && route.tab === 'insights') return ['repo', 'workflow']
+  if (route.name === 'pick' && route.tab !== 'trends') return ['repo', 'workflow']
   if (route.name === 'overview') return [...variableKeys]
   return []
 }
