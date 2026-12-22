@@ -25,6 +25,7 @@ For a team:
   server    the server of a team
   login     sign in to it
   logout    sign out of it
+  auth      test the sign-in providers of a configuration
   access    why somebody can or cannot read a repository
   migrate   apply the pending migrations of its database
   backup    write a backup
@@ -269,6 +270,16 @@ It never fails a job: a wrong flag is an annotation and the exit status is still
 | Flag | Default | Meaning |
 |---|---|---|
 | `--server` | `$MITOSHI_SERVER` | URL of the team server |
+
+## auth
+
+`mitoshi auth check [flags]` tests every sign-in provider of a configuration: the secret, discovery, the keys, the client, the redirect address, the claims, the level and the sign-out. It signs nobody in, prints no secret, and says what to fix and which addresses to register. It exits 0 when all is ready and 1 when something is to fix. The fields of each provider are in [AUTH-PROVIDERS.md](../AUTH-PROVIDERS.md).
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--config` | | Configuration file of the team server |
+| `--provider` | | The `id` of one provider; without it every provider is tested |
+| `--json` | `false` | Print the result as JSON |
 
 ## access
 

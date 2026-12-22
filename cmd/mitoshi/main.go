@@ -52,6 +52,7 @@ func groups() []group {
 			{"server", "the server of a team", server.MainServer},
 			{"login", "sign in to it", server.MainLogin},
 			{"logout", "sign out of it", server.MainLogout},
+			{"auth", "test the sign-in providers of a configuration", server.MainAuth},
 			{"access", "why somebody can or cannot read a repository", server.MainAccess},
 			{"migrate", "apply the pending migrations of its database", server.MainMigrate},
 			{"backup", "write a backup", server.MainBackup},
