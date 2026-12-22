@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { Failure } from '../diagnosis/types'
-import { causeOf, codeParts, failureOf, logLinesOf } from './logLines'
+import { causeOf, failureOf, logLinesOf } from './logLines'
 import type { Cause } from './report'
 
 const failure = (over: Partial<Failure> = {}): Failure => ({
@@ -43,20 +43,5 @@ describe('logLinesOf', () => {
     expect(logLinesOf(cause, undefined).lines).toEqual(['refund_test.go:131: still open'])
     expect(logLinesOf(cause, failure({ excerpt: null })).lines).toEqual(['refund_test.go:131: still open'])
     expect(logLinesOf({ ...cause, message: '' }, undefined).lines).toEqual(['TestRefund failed'])
-  })
-})
-
-describe('codeParts', () => {
-  it('sets what stands between backticks as code', () => {
-    expect(codeParts('Run `go test` alone')).toEqual([
-      { text: 'Run ', code: false },
-      { text: 'go test', code: true },
-      { text: ' alone', code: false },
-    ])
-  })
-
-  it('leaves a single backtick as text', () => {
-    expect(codeParts('a ` b').every((p) => !p.code)).toBe(true)
-    expect(codeParts('plain')).toEqual([{ text: 'plain', code: false }])
   })
 })

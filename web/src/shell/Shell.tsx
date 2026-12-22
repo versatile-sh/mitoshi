@@ -7,6 +7,7 @@ import { href, repoOf, scopeRepoOf, showsFollowed, type Route } from '../app/rou
 import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
 import { FirstReadScope } from '../features/fleet/firstRead'
 import { useFirstRead } from '../features/fleet/useFirstRead'
+import { FollowLayer } from '../features/follow/FollowLayer'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
 import { Drawer, OrgScope, PageHold, PageTools, PageTop, PageViews, Segmented, useFold } from '../ui'
@@ -18,7 +19,7 @@ import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
 import { FirstReadPanel, RefusalNotice } from './FirstReadPanel'
 import { HaltNotice } from './HaltNotice'
-import { frameOf, navModeOf } from './layout'
+import { navModeOf } from './layout'
 import { navRoute, navSwitchOf } from './nav'
 import { PageScrollbar } from './PageScrollbar'
 import { sessionOf } from './session'
@@ -101,7 +102,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
 
   return (
     <OrgScope.Provider value={org}>
-      <div ref={box} className="shell" data-nav={nav} data-frame={frameOf(route)}>
+      <div ref={box} className="shell" data-nav={nav}>
         <button
           type="button"
           className="skip-link"
@@ -149,6 +150,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
         <ShortcutsSheet open={help} onClose={() => dispatch(setHelp(false))} />
         <HelpLayer />
         <SetupLayer />
+        <FollowLayer />
         {ai ? <AssistantLayer /> : null}
       </div>
     </OrgScope.Provider>

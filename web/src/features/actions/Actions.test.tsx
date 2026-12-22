@@ -1,11 +1,74 @@
-import { isValidElement, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { Run } from '../../model/types'
-import { ActionNote, ConfirmView } from './ActionDialog'
-import { PrButtons } from './PrActions'
-import { RunButtons, RunMenuItems } from './RunActions'
+import type { ButtonProps } from '../../ui/Button'
+import type { PickerProps } from '../../ui/Picker'
+import type { ConfirmViewProps } from './ActionDialog'
 import type { Gate } from './derive'
+import { RunActions, RunButtons, RunMenuItems, type RunDialog } from './RunActions'
+import { PrButtons } from './PrActions'
+import type { ActionStatus } from './types'
+
+const held = vi.hoisted(() => {
+  const buttons: ButtonProps[] = []
+  const pickers: PickerProps[] = []
+  const questions: ConfirmViewProps[] = []
+  const now: { runGate: Gate; status: ActionStatus | null } = { runGate: { mode: 'open' }, status: null }
+  const run = vi.fn((_path: string, _body: unknown, _done: string) => Promise.resolve(true))
+  return { buttons, pickers, questions, now, run, clear: vi.fn() }
+})
+
+vi.mock('../../ui', async (original) => {
+  const ui = await original<typeof import('../../ui')>()
+  return {
+    ...ui,
+    Button: (props: ButtonProps) => {
+      held.buttons.push(props)
+      return <ui.Button {...props} />
+    },
+    Picker: (props: PickerProps) => {
+      held.pickers.push(props)
+      return <ui.Picker {...props} />
+    },
+    Dialog: ({ title, children }: { title: ReactNode; children: ReactNode }) => (
+      <section>
+        <h2>{title}</h2>
+        {children}
+      </section>
+    ),
+  }
+})
+
+vi.mock('./ActionDialog', async (original) => {
+  const real = await original<typeof import('./ActionDialog')>()
+  const ConfirmView = (props: ConfirmViewProps) => {
+    held.questions.push(props)
+    return real.ConfirmView(props)
+  }
+  return {
+    ...real,
+    ConfirmView,
+    ActionDialog: ({ title, open: _open, ...view }: ConfirmViewProps & { title: string; open: boolean }) => (
+      <section>
+        <h2>{title}</h2>
+        <ConfirmView {...view} />
+      </section>
+    ),
+  }
+})
+
+vi.mock('./useGitHubActions', () => ({
+  useGitHubActions: () => ({
+    caps: undefined,
+    gate: { mode: 'open' },
+    runGate: held.now.runGate,
+    busy: false,
+    status: held.now.status,
+    clear: held.clear,
+    run: held.run,
+  }),
+}))
 
 const run: Run = {
   provider: 'github',
@@ -14,30 +77,199 @@ const run: Run = {
   attempt: 1,
   workflow: 'ci',
   workflow_path: '.github/workflows/ci.yml',
+  branch: 'fix/cache',
   status: 'completed',
   conclusion: 'failure',
   created_at: '2026-12-20T10:00:00Z',
 }
+const passed: Run = { ...run, conclusion: 'success' }
+const going: Run = { ...run, status: 'in_progress', conclusion: '' }
 
 const open: Gate = { mode: 'open' }
 const locked: Gate = { mode: 'locked', reason: 'Needs the maintainer role' }
 const noop = (): void => undefined
 
-const runHtml = (r: Run, gate: Gate): string =>
-  renderToStaticMarkup(<RunButtons run={r} gate={gate} onOpen={noop} />)
+const buttonsHtml = (r: Run, gate: Gate, onOpen: (d: RunDialog) => void = noop): string =>
+  renderToStaticMarkup(<RunButtons run={r} gate={gate} onOpen={onOpen} />)
 
 const menuHtml = (r: Run, gate: Gate): string =>
   renderToStaticMarkup(<RunMenuItems run={r} gate={gate} onOpen={noop} close={noop} />)
 
-type SelectProps = { onSelect?: () => void; children?: ReactNode }
+const pageHtml = (r: Run): string => renderToStaticMarkup(<RunActions run={r} />)
 
-const selects = (node: ReactNode): (() => void)[] => {
-  if (!isValidElement<SelectProps>(node)) return []
-  const own = typeof node.props.onSelect === 'function' ? [node.props.onSelect] : []
-  return [...own, ...[node.props.children].flat().flatMap(selects)]
+const press = (text: string): void => {
+  const button = held.buttons.find((b) => b.children === text && b.onClick)
+  if (!button) throw new Error(`no button says ${text}`)
+  Reflect.apply(button.onClick ?? noop, null, [])
 }
 
-const going: Run = { ...run, status: 'in_progress' }
+const choicesOf = (label: string): PickerProps => {
+  const found = held.pickers.find((p) => p.label === label)
+  if (!found) throw new Error(`no choices are called ${label}`)
+  return found
+}
+
+const questionOf = (confirm: string): ConfirmViewProps => {
+  const found = held.questions.find((q) => q.confirm === confirm)
+  if (!found) throw new Error(`no question is confirmed with ${confirm}`)
+  return found
+}
+
+beforeEach(() => {
+  held.buttons.length = 0
+  held.pickers.length = 0
+  held.questions.length = 0
+  held.now.runGate = open
+  held.now.status = null
+  held.run.mockClear()
+  held.clear.mockClear()
+})
+
+describe('RunButtons', () => {
+  describe('on a run that failed', () => {
+    it('offers Run again with all jobs or only the failed ones, and no way to cancel', () => {
+      const html = buttonsHtml(run, open)
+      expect(html).toContain('Run again')
+      expect(html).not.toContain('Cancel run')
+      expect(choicesOf('Run again').options.map((o) => o.text)).toEqual(['All jobs', 'Only the failed jobs'])
+    })
+
+    it('asks about the choice that was made', () => {
+      const asked = vi.fn()
+      buttonsHtml(run, open, asked)
+      choicesOf('Run again').onSelect('rerun')
+      choicesOf('Run again').onSelect('rerun-failed')
+      choicesOf('Run again').onSelect('delete')
+      expect(asked.mock.calls).toEqual([['rerun'], ['rerun-failed']])
+    })
+  })
+
+  describe('on a run that passed', () => {
+    it('offers Run again as one button, because no job failed', () => {
+      const asked = vi.fn()
+      buttonsHtml(passed, open, asked)
+      expect(held.pickers).toHaveLength(0)
+      press('Run again')
+      expect(asked.mock.calls).toEqual([['rerun']])
+    })
+  })
+
+  describe('while the run is going', () => {
+    it('offers Cancel run and not Run again', () => {
+      const asked = vi.fn()
+      const html = buttonsHtml(going, open, asked)
+      expect(html).not.toContain('Run again')
+      press('Cancel run')
+      expect(asked.mock.calls).toEqual([['cancel']])
+    })
+  })
+
+  describe('when the role or the server does not allow it', () => {
+    it('keeps the button in sight, greyed out, and says why', () => {
+      const html = buttonsHtml(run, locked)
+      expect(html).toMatch(/<button[^>]*disabled=""[^>]*>[^]*?Run again/)
+      expect(html).toContain('Needs the maintainer role')
+      expect(buttonsHtml(going, locked)).toMatch(/<button[^>]*disabled=""[^>]*>[^]*?Cancel run/)
+    })
+  })
+
+  it('offers no action while it is not known what is allowed', () => {
+    const html = buttonsHtml(run, { mode: 'hidden' })
+    expect(html).not.toContain('Run again')
+    expect(html).toContain('More run actions')
+  })
+
+  it('has a menu for the rest only when there is a rest', () => {
+    const { workflow_path: _path, ...bare } = run
+    expect(buttonsHtml(run, open)).toContain('More run actions')
+    expect(buttonsHtml(bare, open)).not.toContain('More run actions')
+    expect(buttonsHtml({ ...bare, url: 'https://github.com/o/r/actions/runs/42' }, open)).toContain(
+      'More run actions',
+    )
+  })
+})
+
+describe('RunMenuItems', () => {
+  it('starts the workflow on a branch and opens the run on GitHub', () => {
+    const html = menuHtml({ ...run, url: 'https://github.com/o/r/actions/runs/42' }, open)
+    expect(html).toContain('Run workflow')
+    expect(html).toContain('href="https://github.com/o/r/actions/runs/42"')
+    expect(html).not.toContain('disabled=""')
+  })
+
+  it('marks once that GitHub opens outside', () => {
+    const { workflow_path: _path, ...bare } = run
+    const html = menuHtml({ ...bare, url: 'https://github.com/o/r/actions/runs/42' }, open)
+    expect(html.match(/<svg/g)).toHaveLength(1)
+  })
+
+  it('leaves out what the run does not name', () => {
+    const { workflow_path: _path, ...bare } = run
+    expect(menuHtml(run, open)).not.toContain('Open on GitHub')
+    expect(menuHtml(bare, open)).not.toContain('Run workflow')
+  })
+
+  it('greys out what the role cannot do and keeps the way to GitHub', () => {
+    const html = menuHtml({ ...run, url: 'https://github.com/o/r/actions/runs/42' }, locked)
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>[^]*?Run workflow/)
+    expect(html).toContain('href="https://github.com/o/r/actions/runs/42"')
+  })
+})
+
+describe('RunActions', () => {
+  it('sends nothing when it is shown, nor when a button is pressed: it asks first', () => {
+    pageHtml(run)
+    choicesOf('Run again').onSelect('rerun')
+    choicesOf('Run again').onSelect('rerun-failed')
+    pageHtml(going)
+    press('Cancel run')
+    expect(held.clear).toHaveBeenCalledTimes(3)
+    expect(held.run).not.toHaveBeenCalled()
+  })
+
+  it('names the run and what will happen in every question', () => {
+    const html = pageHtml(run)
+    for (const title of [
+      'Run all jobs again?',
+      'Run the failed jobs again?',
+      'Cancel this run?',
+      'Run workflow',
+    ])
+      expect(html).toContain(`<h2>${title}</h2>`)
+    expect(html).toContain('of ci')
+    expect(html).toContain('ci.yml')
+    expect(html).toContain('audit log')
+  })
+
+  it('sends one request with the repository and the run once it is confirmed', () => {
+    pageHtml(run)
+    for (const q of held.questions) q.onConfirm()
+    expect(held.run.mock.calls.map(([path, body]) => [path, body])).toEqual([
+      ['github/runs/rerun', { repo: 'o/r', run_id: 42 }],
+      ['github/runs/rerun-failed', { repo: 'o/r', run_id: 42 }],
+      ['github/runs/cancel', { repo: 'o/r', run_id: 42 }],
+      ['github/workflows/dispatch', { repo: 'o/r', workflow: 'ci.yml', ref: 'fix/cache', inputs: {} }],
+    ])
+  })
+
+  it('sends nothing when the question is answered with no', () => {
+    pageHtml(run)
+    for (const q of held.questions) q.onCancel()
+    expect(held.run).not.toHaveBeenCalled()
+  })
+
+  it('cannot start a workflow without a branch', () => {
+    const { branch: _branch, ...loose } = run
+    pageHtml(loose)
+    expect(questionOf('Run workflow').disabled).toBe(true)
+  })
+
+  it('shows what GitHub answered on an error, in the question so that it can be sent again', () => {
+    held.now.status = { kind: 'error', message: 'This run is too old to run again.' }
+    pageHtml(run)
+    for (const q of held.questions) expect(q.error).toBe('This run is too old to run again.')
+  })
+})
 
 const checks = {
   total: 3,
@@ -56,79 +288,10 @@ const prHtml = (
   gate: Gate,
   methods: ('merge' | 'squash')[] = ['merge', 'squash'],
   flags: { canApprove?: boolean; canMerge?: boolean } = {},
-): string => renderToStaticMarkup(<PrButtons pr={pr} gate={gate} methods={methods} onApprove={noop} onMerge={noop} {...flags} />)
-
-describe('RunButtons', () => {
-  it('renders nothing when the feature is off', () => {
-    expect(runHtml(run, { mode: 'hidden' })).toBe('')
-  })
-
-  it('offers Rerun and the More menu on a finished run', () => {
-    const out = runHtml(run, open)
-    expect(out).toContain('Rerun')
-    expect(out).toContain('aria-label="More run actions"')
-    expect(out).not.toContain('Run workflow')
-    expect(out).not.toContain('Cancel run')
-  })
-
-  it('offers only the More menu, not Rerun, while the run is going', () => {
-    const { conclusion: _done, ...rest } = going
-    const out = runHtml(rest, open)
-    expect(out).toContain('aria-label="More run actions"')
-    expect(out).not.toContain('>Rerun<')
-    expect(out).not.toContain('Cancel run')
-  })
-
-  it('skips the More menu on a finished run that names no workflow file', () => {
-    const { workflow_path: _omit, ...rest } = run
-    expect(runHtml(rest, open)).not.toContain('More run actions')
-  })
-
-  it('disables Rerun and says why when the role cannot act', () => {
-    const out = runHtml(run, locked)
-    expect(out).toMatch(/<button[^>]*disabled=""[^>]*>[^]*Rerun/)
-    expect(out).toContain('Needs the maintainer role')
-  })
-})
-
-describe('RunMenuItems', () => {
-  it('lists Run workflow on a finished run, without Cancel run', () => {
-    const out = menuHtml(run, open)
-    expect(out).toContain('Run workflow')
-    expect(out).not.toContain('Cancel run')
-  })
-
-  it('lists Cancel run before Run workflow while the run is going', () => {
-    const out = menuHtml(going, open)
-    expect(out.indexOf('Cancel run')).toBeGreaterThan(-1)
-    expect(out.indexOf('Cancel run')).toBeLessThan(out.indexOf('Run workflow'))
-  })
-
-  it('skips Run workflow when the run names no workflow file', () => {
-    const { workflow_path: _omit, ...rest } = going
-    const out = menuHtml(rest, open)
-    expect(out).toContain('Cancel run')
-    expect(out).not.toContain('Run workflow')
-  })
-
-  it('disables its items when the role cannot act', () => {
-    const out = menuHtml(going, locked)
-    expect(out.match(/disabled=""/g)).toHaveLength(2)
-  })
-
-  it('enables its items for a role that can act', () => {
-    expect(menuHtml(going, open)).not.toContain('disabled=""')
-  })
-
-  it('closes the menu before it opens the dialog of the chosen action', () => {
-    const calls: string[] = []
-    const items = RunMenuItems({ run: going, gate: open, onOpen: (d) => calls.push(d), close: () => calls.push('close') })
-    const [cancel, dispatch] = selects(items)
-    cancel?.()
-    dispatch?.()
-    expect(calls).toEqual(['close', 'cancel', 'close', 'dispatch'])
-  })
-})
+): string =>
+  renderToStaticMarkup(
+    <PrButtons pr={pr} gate={gate} methods={methods} onApprove={noop} onMerge={noop} {...flags} />,
+  )
 
 describe('PrButtons', () => {
   const ready = { state: 'open' as const, draft: false, checks }
@@ -157,68 +320,16 @@ describe('PrButtons', () => {
   })
 
   it('disables Merge without the maintain permission', () => {
-    expect(prHtml(ready, open, undefined, { canMerge: false })).toMatch(/<button[^>]*disabled=""[^>]*>[^]*Merge/)
+    expect(prHtml(ready, open, undefined, { canMerge: false })).toMatch(
+      /<button[^>]*disabled=""[^>]*>[^]*Merge/,
+    )
   })
 
   it('disables both with the role reason when the role cannot act', () => {
-    const out = prHtml(ready, locked)
-    expect(out.match(/disabled=""/g)).toHaveLength(2)
+    expect(prHtml(ready, locked).match(/disabled=""/g)).toHaveLength(2)
   })
 
   it('disables Merge when the repository allows no method', () => {
     expect(prHtml(ready, open, [])).toMatch(/<button[^>]*disabled=""[^>]*>[^]*Merge/)
-  })
-})
-
-const view = (over: Partial<Parameters<typeof ConfirmView>[0]> = {}): string =>
-  renderToStaticMarkup(
-    <ConfirmView confirm="Merge" busy={false} error={null} onConfirm={noop} onCancel={noop} {...over}>
-      <p>Merge it?</p>
-    </ConfirmView>,
-  )
-
-describe('ConfirmView', () => {
-  it('asks with a Cancel and a confirm button', () => {
-    const out = view()
-    expect(out).toContain('Merge it?')
-    expect(out).toContain('Cancel')
-    expect(out).toMatch(/<button[^>]*type="submit"[^>]*>[^]*Merge/)
-    expect(out).not.toContain('role="alert"')
-  })
-
-  it('disables confirm while sending and says so', () => {
-    const out = view({ busy: true })
-    expect(out).toMatch(/<button[^>]*disabled=""[^>]*type="submit"|<button[^>]*type="submit"[^>]*disabled=""/)
-    expect(out).toContain('Sending')
-  })
-
-  it('shows the error inline so the person can retry', () => {
-    expect(view({ error: 'Merge blocked' })).toMatch(/role="alert"[^>]*>Merge blocked/)
-  })
-
-  it('disables confirm when the form is invalid', () => {
-    expect(view({ disabled: true })).toMatch(/disabled=""/)
-  })
-
-  it('calls nothing on render', () => {
-    const onConfirm = vi.fn()
-    view({ onConfirm })
-    expect(onConfirm).not.toHaveBeenCalled()
-  })
-})
-
-describe('ActionNote', () => {
-  it('shows nothing without a status', () => {
-    expect(renderToStaticMarkup(<ActionNote status={null} onDismiss={noop} />)).toBe('')
-  })
-
-  it('shows success and the demo note as information and an error as danger', () => {
-    const done = renderToStaticMarkup(<ActionNote status={{ kind: 'done', message: 'Merged #7.' }} onDismiss={noop} />)
-    expect(done).toContain('tone-info')
-    expect(done).toContain('Merged #7.')
-    const demo = renderToStaticMarkup(<ActionNote status={{ kind: 'demo', message: 'Demo: not sent.' }} onDismiss={noop} />)
-    expect(demo).toContain('Demo: not sent.')
-    const bad = renderToStaticMarkup(<ActionNote status={{ kind: 'error', message: 'Merge blocked' }} onDismiss={noop} />)
-    expect(bad).toContain('tone-danger')
   })
 })

@@ -20,7 +20,7 @@ test.describe('the CI of a pull request', () => {
     await expect(page.locator('.pr-run[aria-current="true"]')).toContainText('ci')
     await expect(page).toHaveURL(/tab=pipeline&run=50322554217$/)
 
-    await page.locator('#timeline .tl-row').filter({ hasText: 'e2e-browsers' }).first().click()
+    await page.locator('#timeline [data-tl-key]').filter({ hasText: 'e2e-browsers' }).first().click()
     await expect(page).toHaveURL(/#\/run\/.*tab=jobs&job=\d+/)
   })
 
@@ -34,7 +34,7 @@ test.describe('the CI of a pull request', () => {
     await expect(page.getByText(/^The branch conflicts with main, and GitHub starts no/)).toBeVisible()
     await page.getByRole('link', { name: 'Open last pipeline' }).click()
     await expect(page.locator('.pr-run[aria-current="true"]')).toContainText('#1811')
-    await expect(page.locator('#timeline .tl-label').filter({ hasText: 'test-plan' })).toBeVisible()
+    await expect(page.locator('#timeline .tl-text').filter({ hasText: 'test-plan' })).toBeVisible()
 
     await page.goBack()
     await expect(page.getByRole('link', { name: 'Open last pipeline' })).toBeVisible()

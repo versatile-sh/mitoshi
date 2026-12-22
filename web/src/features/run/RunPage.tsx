@@ -4,8 +4,9 @@ import { useLiveRun } from '../../api/live'
 import { poll, useRunAttemptsQuery, useRunQuery } from '../../api/api'
 import { go as navigate } from '../../app/navigate'
 import { useLivePollMs } from '../../app/refresh'
-import { href, replaceHash } from '../../app/route'
+import { href, replaceHash, type JobPane, type LogFocus } from '../../app/route'
 import { duration, plural } from '../../lib/format'
+import { useMedia } from '../../lib/media'
 import { isFailedConclusion, isFailedItem } from '../../model/conclusion'
 import { useNow } from '../../lib/now'
 import {
@@ -15,6 +16,7 @@ import {
   LinkButton,
   Note,
   Page,
+  PageBars,
   PanelSkeleton,
   RouteLink,
   Skeleton,
@@ -26,8 +28,8 @@ import {
 import { DiagnosisCell } from '../diagnosis/DiagnosisCell'
 import { useDiagnosisQuery } from '../diagnosis/api'
 import { JobLogs } from '../joblog/JobLogs'
-import { JobSection } from '../joblog/JobSection'
 import { drift, isFailed, jobs, pickJob } from './derive'
+import { STACKED } from './Detail'
 import { Insights } from './Insights'
 import { JobDetail } from './JobDetail'
 import { JobsList } from './JobsList'
@@ -52,6 +54,7 @@ import {
   withPane,
   withPipelineJob,
   withTab,
+  withoutJob,
   type RunRoute,
   type RunTab,
 } from './tabs'
@@ -79,7 +82,8 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     route.tab === 'compare' && view ? baselineOf(attempts, view.run.attempt, route.vs) : undefined
   useLiveRun({ ...key, attempt: liveAttempt(key.attempt, baseline) })
   const now = useNow(baseline || view?.run.status === 'completed' ? null : 1000)
-  const [withQueue, setWithQueue] = useState(false)
+  const [withQueue, setWithQueue] = useState(true)
+  const stacked = useMedia(STACKED)
   const diagnosisMs = useLivePollMs(15000)
   const diagnosis = useDiagnosisQuery(key, {
     ...poll(!view || view.run.status === 'completed' || mode === 'demo' ? 0 : diagnosisMs),
@@ -122,10 +126,16 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     if (t !== 'compare') go(withTab(route, t, job?.id, opensOnFailures))
   }
   const choose = (id: number) => go(withJob(route, id, paneOf(route, job?.id)))
+  const showPane = (id: number) => (pane: JobPane, at?: Pick<LogFocus, 'step' | 'line'>) =>
+    go(withPane(route, id, pane, at))
   const onAttempt = (n: number, latest: number) => go(attemptRoute(route, n, latest, tab))
   const openJob = (id: number) => go(withJob(route, id))
   const picked = route.job === undefined ? undefined : all.find((j) => j.id === route.job)
-  const pick = (id: number | undefined, step?: number) => replaceHash(href(withPipelineJob(route, id, step)))
+  const pick = (id: number | undefined, step?: number) => {
+    const next = withPipelineJob(route, id, step, paneOf(route, picked?.id))
+    if (picked) replaceHash(href(next))
+    else go(next)
+  }
   const togglePick = (id: number, step?: number) =>
     pick(id === picked?.id && step === undefined ? undefined : id, step)
   const closePick = (e: KeyboardEvent<HTMLElement>) => {
@@ -208,6 +218,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                 onSelect={togglePick}
                 withQueue={withQueue}
                 onQueue={setWithQueue}
+                withCaches
               />
             )}
             {picked ? (
@@ -216,7 +227,11 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                 view={view}
                 job={picked}
                 drift={d}
-                step={route.step}
+                mode={mode}
+                route={route}
+                picked
+                closes
+                onPane={showPane(picked.id)}
                 onClose={() => pick(undefined)}
               />
             ) : null}
@@ -225,17 +240,24 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
       case 'jobs':
         return (
           <div className="panel-frame pane-jobs">
-            <JobsList id="jobs-master" view={view} drift={d} selected={job?.id ?? null} onSelect={choose} />
+            <JobsList
+              id="jobs-master"
+              view={view}
+              drift={d}
+              selected={(stacked ? picked : job)?.id ?? null}
+              onSelect={choose}
+            />
             {job ? (
-              <JobSection
-                key={`${job.id}:${route.step ?? ''}:${route.line ?? ''}`}
+              <JobDetail
+                key={job.id}
                 view={view}
                 job={job}
                 drift={d}
                 mode={mode}
-                focus={route}
-                pane={paneOf(route, job.id)}
-                onPane={(p) => go(withPane(route, job.id, p))}
+                route={route}
+                picked={picked !== undefined}
+                onPane={showPane(job.id)}
+                onClose={() => replaceHash(href(withoutJob(route)))}
               />
             ) : null}
           </div>
@@ -288,8 +310,6 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                   key={`${logJob.id}:${route.step ?? ''}:${route.line ?? ''}`}
                   view={view}
                   job={logJob}
-                  drift={d}
-                  mode={mode}
                   focus={deep ? route : {}}
                   link={{ tab: 'failures' }}
                 />
@@ -338,8 +358,8 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const ids = tabIds(BASE, sectionOf(sections, tab))
 
   return (
-    <>
-      <main className="page run-page">
+    <main className="page run-page">
+      <PageBars>
         <RunHead
           view={view}
           attempts={attempts}
@@ -349,10 +369,10 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
         />
         <RunStale running={view.run.status !== 'completed' && !baseline} />
         <SectionTabs label="Run sections" base={BASE} value={tab} sections={sections} onChange={onTab} />
-        <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="run-panel" key={tab}>
-          {pane}
-        </div>
-      </main>
-    </>
+      </PageBars>
+      <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="run-panel" key={tab}>
+        {pane}
+      </div>
+    </main>
   )
 }

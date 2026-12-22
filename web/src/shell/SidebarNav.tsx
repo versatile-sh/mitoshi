@@ -4,6 +4,7 @@ import { href, useRoute } from '../app/route'
 import { openRepoPalette } from '../app/uiSlice'
 import { toggleFavourite } from '../app/workspaceSlice'
 import { useFavouriteRepos } from '../features/workspace/org'
+import { FollowingNav } from '../features/follow/FollowingNav'
 import type { RepoCardData } from '../features/overview/types'
 import { Badge, Button, Icon, RepoName, RouteLink, Tooltip, useSlide } from '../ui'
 import { navCounts, type NavCount } from './counts'
@@ -179,6 +180,7 @@ export const SidebarNav = ({ expanded, repos, onNavigate }: Props) => {
           </ul>
         </section>
       ))}
+      <FollowingNav expanded={expanded} onNavigate={onNavigate} />
       {favourites.length > 0 ? (
         <FavouritesSection
           expanded={expanded}

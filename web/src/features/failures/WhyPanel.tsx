@@ -1,8 +1,20 @@
 import { useState } from 'react'
 import { plural } from '../../lib/format'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { isNotFound } from '../../lib/problem'
 import { nameOf } from '../../lib/repo'
-import { Button, Cell, Chip, ErrorState, MultiSelect, Segmented, Skeleton, Toolbar } from '../../ui'
+import {
+  Button,
+  Cell,
+  Chip,
+  ErrorState,
+  MultiSelect,
+  Segmented,
+  Skeleton,
+  Toolbar,
+  type PanelAction,
+} from '../../ui'
+import { PickList } from '../fleet/PickList'
 import { ReadMore } from '../fleet/ReadMore'
 import { pageBase } from '../insights/copy'
 import { docsAction, GuidedEmpty, NothingInRange } from '../onboarding/empty'
@@ -19,6 +31,7 @@ import {
   type FailedRow,
   type FailFilter,
 } from './fleetCauses'
+import { causeItem, runItem } from './pickItems'
 
 const PAGE = 50
 const WHOLE = 14
@@ -26,7 +39,8 @@ const MOST_ROWS = 300
 
 const verb = { done: 'read', doing: 'Reading', ask: 'Read' }
 
-type ListProps = {
+/** `one` is for the page of one repository; there `picked` names the row that is open beside the list, and is null where rows open in place. */
+export type WhyPanelProps = {
   rows: FailedRow[]
   shown: FailedRow[]
   causes: CauseRow[]
@@ -36,6 +50,9 @@ type ListProps = {
   room: boolean
   finished: number
   why: ReturnType<typeof useFleetFailures>['why']
+  one?: boolean
+  picked?: string | null
+  more?: readonly PanelAction[]
   onFilter: (next: Partial<FailFilter>) => void
 }
 
@@ -49,7 +66,7 @@ const mostName = (id: string): string => {
   return `${id.slice(at + 1)} in ${nameOf(id.slice(0, at))}`
 }
 
-const Empty = ({ rows, shown, finished, filter, onFilter }: ListProps) => {
+const Empty = ({ rows, shown, finished, filter, one = false, onFilter }: WhyPanelProps) => {
   if (rows.length === 0)
     return (
       <NothingInRange
@@ -57,7 +74,7 @@ const Empty = ({ rows, shown, finished, filter, onFilter }: ListProps) => {
         why={
           finished > 0
             ? `${plural(finished, 'finished run')} in the range, and none failed.`
-            : 'No run of these repositories finished in the time range.'
+            : `No run of ${one ? 'this repository' : 'these repositories'} finished in the time range.`
         }
       />
     )
@@ -84,7 +101,7 @@ const Empty = ({ rows, shown, finished, filter, onFilter }: ListProps) => {
 
 const LEAD = 5
 
-const Lead = ({ causes, shown }: Pick<ListProps, 'causes' | 'shown'>) => {
+const Lead = ({ causes, shown }: Pick<WhyPanelProps, 'causes' | 'shown'>) => {
   const lead = causes.slice(0, LEAD)
   const hit = new Set(lead.flatMap((c) => c.rows)).size
   if (causes.length <= LEAD || hit <= LEAD) return null
@@ -96,7 +113,7 @@ const Lead = ({ causes, shown }: Pick<ListProps, 'causes' | 'shown'>) => {
   )
 }
 
-const Picked = ({ filter, onFilter }: Pick<ListProps, 'filter' | 'onFilter'>) => (
+const Picked = ({ filter, onFilter }: Pick<WhyPanelProps, 'filter' | 'onFilter'>) => (
   <>
     {filter.red ? (
       <Chip removeLabel="Show every failure" onRemove={() => onFilter({ red: false })}>
@@ -116,9 +133,52 @@ const Picked = ({ filter, onFilter }: Pick<ListProps, 'filter' | 'onFilter'>) =>
   </>
 )
 
+type RowsProps = Pick<WhyPanelProps, 'one' | 'picked'> & {
+  asRuns: boolean
+  causes: CauseRow[]
+  runs: FailedRow[]
+}
+
+const Rows = ({ asRuns, causes, runs, one = false, picked = null }: RowsProps) => {
+  const now = useNow(RELATIVE_TICK_MS)
+  if (picked !== null)
+    return asRuns ? (
+      <PickList label="Failed runs" items={runs.map((r) => runItem(r, now))} picked={picked} />
+    ) : (
+      <PickList label="Causes" items={causes.map((c) => causeItem(c, now))} picked={picked} />
+    )
+  if (asRuns) return <FailedRuns rows={runs} one={one} />
+  return (
+    <ol className={one ? 'ins-list is-fleet is-one' : 'ins-list is-fleet'}>
+      {causes.map((c) => (
+        <CauseItem key={c.id} c={c} base={pageBase()} one={one} />
+      ))}
+    </ol>
+  )
+}
+
+/** The switch between the causes and the runs they failed. */
+export const ShowSwitch = ({
+  value,
+  onFilter,
+}: {
+  value: FailFilter['view']
+  onFilter: (next: Partial<FailFilter>) => void
+}) => (
+  <Segmented
+    label="Show"
+    value={value}
+    options={[
+      { value: 'causes', label: 'Causes' },
+      { value: 'runs', label: 'Runs' },
+    ]}
+    onChange={(view) => onFilter({ view })}
+  />
+)
+
 /** The causes of the failed runs, or the runs themselves, with the filters of the page. */
-export const WhyPanel = (p: ListProps) => {
-  const { rows, shown, causes, reading, filter, loading, room, why, onFilter } = p
+export const WhyPanel = (p: WhyPanelProps) => {
+  const { rows, shown, causes, reading, filter, loading, room, why, one = false, picked = null, onFilter } = p
   const asRuns = filter.view === 'runs'
   const total = asRuns ? shown.length : causes.length
   const view = JSON.stringify(filter)
@@ -126,57 +186,63 @@ export const WhyPanel = (p: ListProps) => {
   const pages = more.view === view ? more.pages : 0
   const limit = Math.min(MOST_ROWS, (room ? PAGE : WHOLE) + pages * PAGE)
   const hidden = Math.max(0, total - limit)
-  const base = pageBase()
-  const meta = asRuns
-    ? shown.length === rows.length
-      ? plural(rows.length, 'run')
-      : `${shown.length} of ${rows.length}`
-    : plural(causes.length, 'cause')
+  const read = rows.filter((r) => r.read).length
+  const kinds = failKinds.filter((k) => rows.some((r) => r.kind === k))
+  const narrowed = filter.red || filter.most !== '' || filter.slot !== ''
+  const meta =
+    asRuns && shown.length < rows.length
+      ? `${shown.length} of ${rows.length}`
+      : one
+        ? String(total)
+        : plural(total, asRuns ? 'run' : 'cause')
+  const kind =
+    kinds.length > 1 || filter.kinds.length > 0 ? (
+      <MultiSelect
+        label="Kind"
+        options={kinds}
+        labels={failKindLabel}
+        value={filter.kinds}
+        onChange={(next) => onFilter({ kinds: failKinds.filter((k) => next.includes(k)) })}
+      />
+    ) : null
   return (
     <Cell
       id="fleet-failures"
       size={room ? 'fill' : 'grow'}
       title={asRuns ? 'Failed runs' : 'Causes'}
-      info="Causes are cut out of the logs and counted once per run; the same cause in several jobs or runs is one line. Runner and network errors are one cause across repositories. The one that failed most runs comes first."
+      info={`Causes are cut out of the logs and counted once per run; the same cause in several jobs or runs is one line.${one ? '' : ' Runner and network errors are one cause across repositories.'} The one that failed most runs comes first.`}
       meta={loading ? undefined : meta}
-      metaReserve="00 causes"
+      metaReserve={one ? '00' : '00 causes'}
+      more={p.more}
       actions={
-        <Toolbar>
-          <Segmented
-            label="Show"
-            value={filter.view}
-            options={[
-              { value: 'causes', label: 'Causes' },
-              { value: 'runs', label: 'Runs' },
-            ]}
-            onChange={(v) => onFilter({ view: v })}
-          />
-          <MultiSelect
-            label="Kind"
-            options={failKinds.filter((k) => rows.some((r) => r.kind === k))}
-            labels={failKindLabel}
-            value={filter.kinds}
-            onChange={(next) => onFilter({ kinds: failKinds.filter((k) => next.includes(k)) })}
-          />
-        </Toolbar>
+        one ? (
+          kind
+        ) : (
+          <Toolbar>
+            <ShowSwitch value={filter.view} onFilter={onFilter} />
+            {kind}
+          </Toolbar>
+        )
       }
     >
       {loading ? (
         <Skeleton lines={8} />
       ) : (
         <>
-          {rows.length > 0 ? (
-            <div className="fleet-top">
-              <div className="fail-picks">
-                {filter.red || filter.most || filter.slot ? (
-                  <Picked filter={filter} onFilter={onFilter} />
-                ) : asRuns ? null : (
-                  <Lead causes={causes} shown={shown} />
-                )}
-              </div>
+          {rows.length > 0 && (!one || narrowed || read < rows.length) ? (
+            <div className={picked === null ? 'fleet-top' : 'pick-top'}>
+              {one && !narrowed ? null : (
+                <div className="fail-picks">
+                  {narrowed ? (
+                    <Picked filter={filter} onFilter={onFilter} />
+                  ) : asRuns ? null : (
+                    <Lead causes={causes} shown={shown} />
+                  )}
+                </div>
+              )}
               {why.isError ? null : (
                 <ReadMore
-                  read={rows.filter((r) => r.read).length}
+                  read={read}
                   total={rows.length}
                   reading={reading}
                   noun="failed"
@@ -202,17 +268,17 @@ export const WhyPanel = (p: ListProps) => {
             )
           ) : total === 0 ? (
             <Empty {...p} />
-          ) : asRuns ? (
-            <FailedRuns rows={shown.slice(0, limit)} />
           ) : (
-            <ol className="ins-list is-fleet">
-              {causes.slice(0, limit).map((c) => (
-                <CauseItem key={c.id} c={c} base={base} />
-              ))}
-            </ol>
+            <Rows
+              asRuns={asRuns}
+              causes={asRuns ? [] : causes.slice(0, limit)}
+              runs={asRuns ? shown.slice(0, limit) : []}
+              one={one}
+              picked={picked}
+            />
           )}
           {hidden > 0 ? (
-            <p className="ins-more">
+            <p className={picked === null ? 'ins-more' : 'ins-more pick-more'}>
               {limit < MOST_ROWS ? (
                 <Button onClick={() => setMore({ view, pages: pages + 1 })}>
                   {`Show ${Math.min(PAGE, hidden)} more`}

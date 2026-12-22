@@ -9,9 +9,14 @@
   flex-direction: column;
 }
 #home-fragile .ch {
-  --chart-plot: 5rem;
+  --chart-plot: 9rem;
   flex: 1 1 auto;
   block-size: auto;
+}
+@container page (min-width: 52rem) {
+  #home-fragile .ch {
+    --chart-plot: 4.5rem;
+  }
 }
 .rl-table {
   --dt-cols: minmax(9rem, 1.1fr) minmax(12rem, 1.8fr) 3rem 9rem 5rem 6rem 6rem minmax(12rem, 3fr);
@@ -152,12 +157,8 @@ tr:hover > td > .rl-name > .rl-repo {
 }
 .rl-legend {
   display: flex;
-  flex: none;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
-  margin: var(--space-2) 0 0;
-  color: var(--muted);
-  font-size: var(--text-meta);
 }
 .rl-legend > span {
   display: inline-flex;

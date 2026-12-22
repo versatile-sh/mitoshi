@@ -54,16 +54,20 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
         text: 'One row for each workflow and branch that is still failing, with how many runs failed in a row and since when; then what has passed since.',
       },
       {
-        name: 'Charts',
-        text: 'Runs by result, failure rate and run duration over the range. The duration line is the median and its band reaches up to the 95th percentile.',
+        name: 'Trends',
+        text: 'Runs by result, failure rate, run duration and queue wait over the range. The duration line is the median and its band reaches up to the 95th percentile.',
       },
       {
-        name: 'When runs start',
-        text: 'Runs by weekday and hour. It is there for a range of at least one week with 50 runs or more.',
+        name: 'Health',
+        text: 'The repositories that need a look, what is failing first, beside the ones that are both slow and fragile and the slowest workflows.',
+      },
+      {
+        name: 'Breakdown',
+        text: 'How the runs ended, workflow by workflow, how long they take and when they start. The last one is there for a range of at least one week with 50 runs or more.',
       },
       {
         name: 'Dashboard',
-        text: 'The second view: the panels set under dashboard.panels in the configuration.',
+        text: 'The panels set under dashboard.panels in the configuration.',
       },
     ],
     reading:

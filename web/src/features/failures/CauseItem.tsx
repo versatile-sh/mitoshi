@@ -1,25 +1,36 @@
-import { useId, useState } from 'react'
-import { href } from '../../app/route'
+import { useId, useState, type ReactNode } from 'react'
+import { href, runHref } from '../../app/route'
 import { plural, relative } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
+import { runMeta, runName, runWorkflowLine } from '../../lib/runName'
 import type { RunSummary } from '../../model/types'
 import {
   Badge,
   Button,
+  ClipLink,
   Collapse,
   CopyButton,
   Icon,
-  ListOption,
   RelativeTime,
   RepoName,
   Tooltip,
 } from '../../ui'
 import { ago } from '../fleet/ago'
 import { ClipText } from '../fleet/ClipText'
-import { FailureLog, OpenRun, Said } from './FailureLog'
-import { causeName, failKindLabel, failKindTone, type CauseRow, type FailedRow } from './fleetCauses'
-import '../fleet/openRow.css'
+import { Fact } from '../fleet/Fact'
+import { Said } from '../fleet/Said'
+import { FailureLog, OpenRun } from './FailureLog'
+import {
+  causeName,
+  failKindLabel,
+  failKindTone,
+  fileInRepo,
+  runKey,
+  type CauseRow,
+  type FailedRow,
+} from './fleetCauses'
+import '../bounded.css'
 
 const RUNS = 6
 const OLDER = 20
@@ -71,8 +82,6 @@ export const causeMarkdown = (c: CauseRow, base: string): string => {
   ].join('\n\n')
 }
 
-const keyOf = ({ run }: FailedRow): string => `${run.repo}/${run.id}/${run.attempt}`
-
 const runLabel = (r: RunSummary): string => (r.number ? `${r.workflow} #${r.number}` : r.workflow)
 
 const Facts = ({ c, now }: { c: CauseRow; now: number }) => {
@@ -81,66 +90,61 @@ const Facts = ({ c, now }: { c: CauseRow; now: number }) => {
   const oldest = rows.at(-1)
   return (
     <dl className="open-facts">
-      {cause.test && cause.title !== cause.test ? (
-        <>
-          <dt>What</dt>
-          <dd>{cause.title}</dd>
-        </>
-      ) : null}
+      {cause.test && cause.title !== cause.test ? <Fact name="What">{cause.title}</Fact> : null}
       {cause.file ? (
-        <>
-          <dt>File</dt>
-          <dd className="mono">{cause.file}</dd>
-        </>
+        <Fact name="File">
+          <span className="mono">{fileInRepo(cause.file)}</span>
+        </Fact>
       ) : null}
-      <dt>{jobs.length === 1 ? 'Job' : 'Jobs'}</dt>
-      <dd>{jobs.length > 0 ? names(jobs, 6) : 'No job named it'}</dd>
-      {repos.length > 1 ? (
-        <>
-          <dt>Where</dt>
-          <dd>{names(repos.map(nameOf), 6)}</dd>
-        </>
-      ) : null}
+      <Fact name={jobs.length === 1 ? 'Job' : 'Jobs'}>
+        {jobs.length > 0 ? names(jobs, 6) : 'No job named it'}
+      </Fact>
+      {repos.length > 1 ? <Fact name="Where">{names(repos.map(nameOf), 6)}</Fact> : null}
       {newest && oldest ? (
-        <>
-          <dt>Seen</dt>
-          <dd>
-            {rows.length > 1
-              ? `${reachOf(c)}. First ${ago(oldest.at, now)}, last ${ago(newest.at, now)}`
-              : `Once, ${ago(newest.at, now)}`}
-          </dd>
-        </>
+        <Fact name="Seen">
+          {rows.length > 1
+            ? `${reachOf(c)}. First ${ago(oldest.at, now)}, last ${ago(newest.at, now)}`
+            : `Once, ${ago(newest.at, now)}`}
+        </Fact>
       ) : null}
       {cause.hint ? (
-        <>
-          <dt>Next</dt>
-          <dd>
-            <Said text={cause.hint} />
-          </dd>
-        </>
+        <Fact name="Next">
+          <Said text={cause.hint} />
+        </Fact>
       ) : null}
     </dl>
   )
 }
 
-type RunPickerProps = { rows: FailedRow[]; picked: FailedRow; now: number; onPick: (key: string) => void }
+const whereOf = ({ run }: FailedRow, several: boolean): string =>
+  several ? nameOf(run.repo) : (run.branch ?? '')
 
-const RunPicker = ({ rows, picked, now, onPick }: RunPickerProps) => {
+const RunRows = ({ c, now }: { c: CauseRow; now: number }) => {
   const [most, setMost] = useState(RUNS)
-  const older = rows.length - most
+  const label = useId()
+  const older = c.rows.length - most
   return (
     <div className="fail-runs">
-      <h4>Runs it failed</h4>
-      <ul>
-        {rows.slice(0, most).map((r) => (
-          <li key={keyOf(r)}>
-            <ListOption
-              selected={r === picked}
-              trailing={<span className="muted">{relative(r.at, now)}</span>}
-              onClick={() => onPick(keyOf(r))}
+      <p id={label}>Runs it failed</p>
+      <ul aria-labelledby={label}>
+        {c.rows.slice(0, most).map((r) => (
+          <li key={runKey(r)}>
+            <ClipLink
+              className="row-link"
+              to={runHref({ repo: r.run.repo, id: r.run.id, attempt: r.run.attempt }, { tab: 'failures' })}
+              tip={
+                <span className="ln-tip">
+                  <span>{runName(r.run)}</span>
+                  <span className="ln-tip-meta">
+                    {[runWorkflowLine(r.run) ?? r.run.workflow, ...runMeta(r.run)].join(' · ')}
+                  </span>
+                </span>
+              }
             >
-              {runLabel(r.run)} <span className="muted">{r.run.branch}</span>
-            </ListOption>
+              {runName(r.run)}
+            </ClipLink>
+            <span className="muted clip">{whereOf(r, c.repos.length > 1)}</span>
+            <span className="muted">{relative(r.at, now)}</span>
           </li>
         ))}
       </ul>
@@ -153,18 +157,30 @@ const RunPicker = ({ rows, picked, now, onPick }: RunPickerProps) => {
   )
 }
 
-const Body = ({ c, base, now }: { c: CauseRow; base: string; now: number }) => {
+/** Puts a cause on the clipboard as a prompt. */
+export const CopyCause = ({ c, base }: { c: CauseRow; base: string }) => (
+  <CopyButton
+    text={() => causeMarkdown(c, base)}
+    subject="this cause for AI"
+    label="Copy for AI"
+    variant="secondary"
+  />
+)
+
+/** What is known of a cause: the log lines of the newest run it failed, its facts and the runs it failed; `children` stand between the two. */
+export const CauseBody = ({ c, now, children }: { c: CauseRow; now: number; children?: ReactNode }) => {
   const { cause, rows } = c
-  const [key, setKey] = useState('')
-  const row = rows.find((r) => keyOf(r) === key) ?? rows[0]
-  if (!row) return null
-  const { run, at } = row
+  const [newest] = rows
+  if (!newest) return null
+  const { run, at } = newest
   return (
     <div className="open-row">
       <section className="fail-log" aria-label={`Log lines of ${runLabel(run)}`}>
         <header className="fail-log-head">
-          <b>{runLabel(run)}</b>
-          <ClipText className="muted">{run.branch ?? run.repo}</ClipText>
+          <b>{runName(run)}</b>
+          <ClipText className="muted">
+            {[runWorkflowLine(run), run.branch ?? run.repo].filter(Boolean).join(' · ')}
+          </ClipText>
           <span className="muted">
             <RelativeTime at={at} now={now} />
           </span>
@@ -174,28 +190,18 @@ const Body = ({ c, base, now }: { c: CauseRow; base: string; now: number }) => {
       </section>
       <div className="open-side">
         <Facts c={c} now={now} />
-        <CopyButton
-          text={() => causeMarkdown(c, base)}
-          subject="this cause for AI"
-          label="Copy for AI"
-          variant="secondary"
-        />
-        {rows.length > 1 ? <RunPicker rows={rows} picked={row} now={now} onPick={setKey} /> : null}
+        {children}
+        {rows.length > 1 ? <RunRows c={c} now={now} /> : null}
       </div>
     </div>
   )
 }
 
+/** `one` is for a list of one repository, whose rows do not name it. */
+export type CauseItemProps = { c: CauseRow; base: string; one?: boolean; defaultOpen?: boolean }
+
 /** One cause as a line with its kind, repository and reach, which opens in place to its log lines, the facts of it and the runs it failed. */
-export const CauseItem = ({
-  c,
-  base,
-  defaultOpen = false,
-}: {
-  c: CauseRow
-  base: string
-  defaultOpen?: boolean
-}) => {
+export const CauseItem = ({ c, base, one = false, defaultOpen = false }: CauseItemProps) => {
   const now = useNow(RELATIVE_TICK_MS)
   const [open, setOpen] = useState(defaultOpen)
   const [opened, setOpened] = useState(defaultOpen)
@@ -221,13 +227,15 @@ export const CauseItem = ({
             >
               <Icon name="chevron-down" className={open ? 'row-caret' : 'row-caret is-closed'} />
               <Badge tone={failKindTone[c.kind]}>{failKindLabel[c.kind]}</Badge>
-              <span className="ins-repo clip">
-                {c.repos.length === 1 && c.repos[0] ? (
-                  <RepoName repo={c.repos[0]} />
-                ) : (
-                  `${c.repos.length} repositories`
-                )}
-              </span>
+              {one ? null : (
+                <span className="ins-repo clip">
+                  {c.repos.length === 1 && c.repos[0] ? (
+                    <RepoName repo={c.repos[0]} />
+                  ) : (
+                    `${c.repos.length} repositories`
+                  )}
+                </span>
+              )}
               <span className="ins-name clip">{causeName(cause)}</span>
             </button>
           )}
@@ -238,7 +246,11 @@ export const CauseItem = ({
         </span>
       </h3>
       <Collapse open={open} id={bodyId}>
-        {opened ? <Body c={c} base={base} now={now} /> : null}
+        {opened ? (
+          <CauseBody c={c} now={now}>
+            <CopyCause c={c} base={base} />
+          </CauseBody>
+        ) : null}
       </Collapse>
     </li>
   )

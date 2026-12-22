@@ -63,3 +63,13 @@ export const totals = (repos: RepoCardData[]): Totals => ({
   success_rate_7d: meanOrNull(nonNull(repos.map((r) => r.success_rate_7d))),
   p50_duration_s: medianOrNull(nonNull(repos.map((r) => r.p50_duration_s))),
 })
+
+const NAMED = 3
+
+const listed = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
+
+/** The names of a few repositories, and of many the first ones and how many more. */
+export const someOf = (names: readonly string[]): string =>
+  listed.format(
+    names.length > NAMED ? [...names.slice(0, NAMED - 1), `${names.length - NAMED + 1} more`] : names,
+  )

@@ -70,6 +70,10 @@ export const listenHands = (host: HTMLElement, hands: Hands): (() => void) => {
   }
   const onMove = (e: PointerEvent): void => {
     if (!from || !down.has(e.pointerId)) return
+    if (e.buttons === 0) {
+      onUp(e)
+      return
+    }
     const spread = spreadOf([...down.values()])
     down.set(e.pointerId, { x: e.clientX, y: e.clientY })
     const spots = [...down.values()]

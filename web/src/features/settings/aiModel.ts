@@ -191,28 +191,71 @@ export const toPut = (version: number, d: AiDraft): AiPut | null => {
   }
 }
 
-export const isDirty = (doc: AiDoc, d: AiDraft): boolean => {
-  const next = toPut(doc.version, d)
-  const base = toPut(doc.version, draftOf(doc.setting))
-  return next === null || JSON.stringify(next) !== JSON.stringify(base)
+const fieldsOf = (d: AiDraft): Record<string, string> => ({
+  enabled: String(d.enabled),
+  provider: d.provider,
+  model: d.model,
+  classes: dataClasses.filter((c) => d.classes.includes(c)).join(),
+  userUsd: String(parseUsd(d.userUsd)),
+  tenantUsd: String(parseUsd(d.tenantUsd)),
+  retention: String(parseDays(d.retention)),
+  audit: d.audit,
+})
+
+/** The names of the fields that differ from the saved setting. */
+export const changedFields = (doc: AiDoc, d: AiDraft): string[] => {
+  const base = fieldsOf(draftOf(doc.setting))
+  return Object.entries(fieldsOf(d)).flatMap(([k, v]) => (v === base[k] ? [] : [k]))
+}
+
+const budgetError = (text: string, limit: number): string => {
+  const v = parseUsd(text)
+  if (v === null) return 'Type an amount in US dollars, or leave it empty.'
+  return limit > 0 && v > limit ? `At most ${limit / MICRO}, the budget of this server.` : ''
+}
+
+/** What is wrong with the number fields of a draft, by field; empty when all of them can be sent. */
+export const draftErrors = (doc: AiDoc, d: AiDraft): Partial<Record<keyof AiDraft, string>> => {
+  const { userDayMicroUsd, tenantDayMicroUsd } = doc.operator
+  const days = parseDays(d.retention)
+  const found = {
+    userUsd: budgetError(d.userUsd, userDayMicroUsd),
+    tenantUsd: budgetError(d.tenantUsd, tenantDayMicroUsd),
+    retention:
+      days === null || days < 1 || days > doc.retentionMax ? `From 1 to ${doc.retentionMax} days.` : '',
+    model: d.enabled && (d.provider === '' || d.model === '') ? 'Choose the model that answers.' : '',
+  }
+  return Object.fromEntries(Object.entries(found).filter(([, text]) => text !== ''))
 }
 
 /** A private provider keeps prompts inside the operator's network, so every data class reaches it. */
 export const reachesAll = (operator: AiOperator, providerId: string): boolean =>
   operator.providers.find((p) => p.id === providerId)?.locality === 'private'
 
-/** The models the operator offers for a provider. */
-export const modelsOf = (operator: AiOperator, providerId: string): string[] =>
-  operator.providers.find((p) => p.id === providerId)?.models ?? []
+export type ModelChoice = { value: string; text: string; provider: string; model: string }
 
-/** The model a provider switch lands on: the current one if offered, else the operator default if offered, else the first. */
-export const modelAfterSwitch = (operator: AiOperator, providerId: string, current: string): string => {
-  const models = modelsOf(operator, providerId)
-  if (models.includes(current)) return current
-  if (providerId === operator.defaultProvider && models.includes(operator.defaultModel))
-    return operator.defaultModel
-  return models[0] ?? ''
-}
+/** The value of a model in the list, which names its provider too. */
+export const modelChoice = (provider: string, model: string): string =>
+  model === '' ? '' : `${provider} / ${model}`
+
+/** Every model the operator offers, under the name of its provider. */
+export const modelChoices = (operator: AiOperator): ModelChoice[] =>
+  operator.providers.flatMap((p) =>
+    p.models.map((model) => ({
+      value: modelChoice(p.id, model),
+      text: modelChoice(p.id, model),
+      provider: p.id,
+      model,
+    })),
+  )
+
+/** Where the questions go with a provider, in one sentence. */
+export const localityText = (locality: string): string =>
+  locality === 'private'
+    ? 'Questions stay in the network of this server.'
+    : locality === 'external'
+      ? 'Questions leave the network of this server.'
+      : 'It is not known where the questions go.'
 
 /** The organization the portal asks the server about; empty lets a server with one organization answer for it. */
 export const tenantParam = (org: string, localOrg: string): string =>

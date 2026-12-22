@@ -14,23 +14,27 @@ import type { RunView } from '../../../model/types'
 import { useExternalStore } from '../../../lib/externalStore'
 import { focusedByKeyboard } from '../../../lib/keyboardFocus'
 import { Cell, Empty } from '../../../ui'
+import { ClipText } from '../../fleet/ClipText'
 import type { RunCaches } from '../../performance/cacheUses'
 import { jobs } from '../derive'
 import { CanvasNode } from './CanvasNode'
 import { NO_GRAPH } from './graph'
 import { useRunGraphQuery } from './graphApi'
+import { headlineOf } from './headline'
 import { layoutOf, type Flow, type Gaps, type Layout, type Wire } from './layout'
 import { marksOf } from './legend'
 import { Legend } from './Legend'
 import { isArrow, jobTowards, spotsOf } from './moves'
-import { hasNotes, isMoving, legWidth, longestOf, notesOf, sizeOf, stripRoom } from './node'
+import { isMoving, keepsNotes, longestOf, nodePieces, sizeOf } from './node'
 import { PieceTips } from './PieceTips'
 import { chainOf, planOf, type Box } from './plan'
 import { createStage } from './stage'
-import { drawnPieces, stripOf } from './strip'
+import { stepOfPiece } from './strip'
 import { useRunCaches } from './useRunCaches'
 import { ZoomTools } from './ZoomTools'
 import './canvas.css'
+
+const TITLE = 'What each job waits for'
 
 const GAPS: Record<Flow, Gaps> = {
   across: { across: 84, down: 16, beside: 28 },
@@ -107,10 +111,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
   const layout = useMemo(
     () =>
       layoutOf(
-        plan.boxes.map((b) => {
-          const [only] = b.legs
-          return sizeOf(b, only !== undefined && hasNotes(only.job, notesOf(only.job, caches, 0)), flow)
-        }),
+        plan.boxes.map((b) => sizeOf(b, keepsNotes(b, caches), flow)),
         plan.links,
         GAPS[flow],
         flow,
@@ -138,16 +139,19 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
     )
   }, [plan])
   const marks = useMemo(() => {
-    const drawn = plan.boxes.flatMap((b) => {
-      const longest = longestOf(b, 0)
-      const room = stripRoom(b)
-      return b.legs.flatMap((l) => {
-        const strip = stripOf(l.job, caches, 0)
-        return drawnPieces(strip, b.legs.length > 1 ? legWidth(strip.total, longest, room) : room)
-      })
-    })
     const path = layout.wires.some((w) => crit.has(w.to) && [...w.from].some((id) => crit.has(id)))
-    return marksOf(drawn, path && layout.wires.length > 1 ? ['crit'] : [])
+    return marksOf(
+      plan.boxes.flatMap((b) => {
+        const longest = longestOf(b, 0)
+        return b.legs.flatMap((l) => nodePieces(b, l.job, caches, 0, longest))
+      }),
+      [
+        ...(path && layout.wires.length > 1 ? (['crit'] as const) : []),
+        ...(plan.boxes.some((b) => b.legs.some((l) => (l.job.progress?.eta_s ?? 0) > 0))
+          ? (['left'] as const)
+          : []),
+      ],
+    )
   }, [plan, layout, caches, crit])
 
   useLayoutEffect(
@@ -167,18 +171,19 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
 
   const stop = picked ?? at ?? spots[0]?.job ?? null
 
+  const pieceOf = (id: number, key: number) => {
+    const box = plan.boxes.find((b) => b.legs.some((l) => l.job.id === id))
+    const job = box?.legs.find((l) => l.job.id === id)?.job
+    return box && job ? nodePieces(box, job, caches, drift).find((p) => p.key === key) : undefined
+  }
+
   const press = (e: MouseEvent<HTMLElement>) => {
     if (!(e.target instanceof Element)) return
     const job = e.target.closest<HTMLElement>('[data-job]')
     if (!job) return
     const id = Number(job.dataset.job)
     const piece = e.target.closest<HTMLElement>('[data-piece]')
-    const key = piece ? Number(piece.dataset.piece) : 0
-    const target = key ? all.find((j) => j.id === id) : undefined
-    const alone = target
-      ? stripOf(target, caches, 0).pieces.find((p) => p.key === key)?.steps.length === 1
-      : false
-    onPick(id, alone ? key : undefined)
+    onPick(id, piece ? stepOfPiece(pieceOf(id, Number(piece.dataset.piece))) : undefined)
   }
   const move = (e: KeyboardEvent<HTMLElement>) => {
     if (!isArrow(e.key) || e.ctrlKey || e.metaKey || e.altKey || !(e.target instanceof HTMLElement)) return
@@ -187,7 +192,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
     e.preventDefault()
     const next = jobTowards(id, e.key, spots, plan.links)
     setAt(next)
-    ;[...e.currentTarget.querySelectorAll<HTMLElement>(`[data-job="${next}"]`)]
+    ;[...e.currentTarget.querySelectorAll<HTMLElement>(`button[data-job="${next}"]`)]
       .at(-1)
       ?.focus({ preventScroll: true })
   }
@@ -205,9 +210,11 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
     setOver(e.target.closest<HTMLElement>('[data-box]')?.dataset.box ?? null)
   }
 
+  const headline = headlineOf(plan.boxes)
+
   if (all.length === 0)
     return (
-      <Cell id="run-canvas" title="Jobs" size="fill">
+      <Cell id="run-canvas" title={TITLE} size="fill">
         <Empty title="No jobs reported yet" />
       </Cell>
     )
@@ -215,12 +222,13 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
   return (
     <Cell
       id="run-canvas"
-      title="Jobs"
+      title={TITLE}
+      meta={headline ? <ClipText tabbable={false}>{headline}</ClipText> : undefined}
       size="fill"
       actions={<ZoomTools percent={stage.percent} zoom={stage.zoom} fit={stage.fit} />}
       menu={{ data: { boxes: plan.boxes.map((b) => b.name), links: plan.links } }}
     >
-      <PieceTips view={view} caches={caches} drift={drift}>
+      <PieceTips pieceOf={pieceOf}>
         {(tips) => (
           <div
             className="cv-stage"
@@ -237,6 +245,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
               setOver(null)
               tips.onPointerLeave()
             }}
+            onPointerDown={tips.onPointerDown}
           >
             <div
               className="cv-world"
@@ -267,7 +276,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
           </div>
         )}
       </PieceTips>
-      <footer className="cv-foot">
+      <footer className="pane-foot">
         <Legend marks={marks} />
       </footer>
     </Cell>

@@ -2,19 +2,21 @@ import { useContext, useMemo } from 'react'
 import { href } from '../../app/route'
 import { runLink } from '../../app/runLink'
 import { dateTime, relativeShort } from '../../lib/format'
+import { useMedia } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { shortRepo } from '../../lib/repo'
 import { runName, runWorkflowLine } from '../../lib/runName'
 import type { RunSummary } from '../../model/types'
-import { capped, Cell, ClipLink, OrgScope, RouteLink, StatusIcon } from '../../ui'
+import { capped, Cell, ClipLink, OrgScope, StatusIcon } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { NothingInRange } from '../onboarding/empty'
 import { Age } from './Age'
 import { needsAttention, type Trouble } from './attention'
 import { Held } from './Held'
+import { MoreLine } from './MoreLine'
 import type { FleetView } from './useFleetView'
 
-const LIMIT = 25
+const MOST = { room: 25, narrow: 6 }
 
 /** Where a run ran, without what its name already says. */
 export const placeOf = (run: RunSummary, repo = ''): string =>
@@ -65,8 +67,9 @@ export const TroubleRow = ({ trouble, place }: { trouble: Trouble; place: string
 export const NeedsAttention = ({ fleet }: { fleet: FleetView }) => {
   const { runs, held, first } = fleet
   const org = useContext(OrgScope)
+  const most = useMedia('(min-width: 64rem)') ? MOST.room : MOST.narrow
   const all = useMemo(() => needsAttention(runs, held), [runs, held])
-  const { rows } = useMemo(() => capped(all, LIMIT), [all])
+  const { rows, hidden } = useMemo(() => capped(all, most), [all, most])
   const failing = all.filter((t) => t.open).length
   return (
     <Cell
@@ -77,7 +80,7 @@ export const NeedsAttention = ({ fleet }: { fleet: FleetView }) => {
       title="Needs attention"
       info="One row for each workflow and branch with a failed or timed-out run in the range. What is still failing comes first, the default branch before the others, then what has passed since. A row opens the newest failed run."
       meta={first || all.length === 0 ? undefined : failing ? `${failing} still failing` : 'All passed since'}
-      actions={<RouteLink to={href({ name: 'runs', status: 'failed' })}>All failures</RouteLink>}
+      seeAll={{ to: href({ name: 'failures' }), label: 'All failures' }}
       data={all.map(({ run, open, streak, since }) => ({
         repo: run.repo,
         workflow: run.workflow,
@@ -96,11 +99,14 @@ export const NeedsAttention = ({ fleet }: { fleet: FleetView }) => {
             why="No run failed or timed out in this time range. A failure lands here as it happens."
           />
         ) : (
-          <ul className="hm-list" aria-label="Runs that need attention">
-            {rows.map((t) => (
-              <TroubleRow key={t.key} trouble={t} place={placeOf(t.run, shortRepo(t.run.repo, org))} />
-            ))}
-          </ul>
+          <>
+            <ul className="hm-list" aria-label="Runs that need attention">
+              {rows.map((t) => (
+                <TroubleRow key={t.key} trouble={t} place={placeOf(t.run, shortRepo(t.run.repo, org))} />
+              ))}
+            </ul>
+            <MoreLine hidden={hidden} to={href({ name: 'failures' })} />
+          </>
         )}
       </Held>
     </Cell>

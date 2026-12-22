@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { microUsd } from '../../lib/format'
 import {
+  changedFields,
+  draftErrors,
   draftOf,
-  isDirty,
   isStale,
-  modelAfterSwitch,
+  modelChoice,
+  modelChoices,
   readAiDoc,
   reachesAll,
   tenantParam,
@@ -117,12 +119,27 @@ describe('draft and put', () => {
     expect(toPut(1, { ...draftOf(doc.setting), retention: '' })).toBeNull()
   })
 
-  it('is dirty only when a field differs from the saved setting', () => {
+  it('names the fields that differ from the saved setting, whatever way they are written', () => {
     const draft = draftOf(doc.setting)
-    expect(isDirty(doc, draft)).toBe(false)
-    expect(isDirty(doc, { ...draft, enabled: false })).toBe(true)
-    expect(isDirty(doc, { ...draft, classes: ['findings'] })).toBe(true)
-    expect(isDirty(doc, { ...draft, retention: 'x' })).toBe(true)
+    expect(changedFields(doc, draft)).toEqual([])
+    expect(changedFields(doc, { ...draft, classes: draft.classes.toReversed(), userUsd: '2.0' })).toEqual([])
+    expect(changedFields(doc, { ...draft, enabled: false, classes: ['findings'], retention: 'x' })).toEqual([
+      'enabled',
+      'classes',
+      'retention',
+    ])
+  })
+
+  it('says what is wrong with a number before it is sent', () => {
+    const draft = draftOf(doc.setting)
+    expect(draftErrors(doc, draft)).toEqual({})
+    expect(draftErrors(doc, { ...draft, userUsd: 'abc' }).userUsd).toContain('US dollars')
+    expect(draftErrors(doc, { ...draft, userUsd: '9999' }).userUsd).toContain('At most')
+    expect(draftErrors(doc, { ...draft, retention: '0' }).retention).toContain('From 1 to')
+    expect(draftErrors(doc, { ...draft, provider: '', model: '' }).model).toBe(
+      'Choose the model that answers.',
+    )
+    expect(draftErrors(doc, { ...draft, enabled: false, provider: '', model: '' })).toEqual({})
   })
 })
 
@@ -136,11 +153,14 @@ describe('provider helpers', () => {
     expect(reachesAll(doc.operator, 'nobody')).toBe(false)
   })
 
-  it('keeps the model when the new provider offers it, else the operator default, else the first', () => {
-    expect(modelAfterSwitch(doc.operator, 'anthropic', 'm-big')).toBe('m-big')
-    expect(modelAfterSwitch(doc.operator, 'anthropic', 'llama')).toBe('m-small')
-    expect(modelAfterSwitch(doc.operator, 'ollama', 'm-big')).toBe('llama')
-    expect(modelAfterSwitch(doc.operator, '', 'm-big')).toBe('')
+  it('offers every model under the name of its provider', () => {
+    const choices = modelChoices(doc.operator)
+    expect(choices.map((c) => c.value)).toContain('anthropic / m-big')
+    expect(choices.find((c) => c.value === 'ollama / llama')).toMatchObject({
+      provider: 'ollama',
+      model: 'llama',
+    })
+    expect(modelChoice('', '')).toBe('')
   })
 })
 

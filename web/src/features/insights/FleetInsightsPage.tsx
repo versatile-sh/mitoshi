@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { setVariable, useVariables } from '../../app/variables'
 import { RankBars } from '../../lib/chart'
 import { duration, plural, usd } from '../../lib/format'
-import { useRoomForLists } from '../../lib/media'
+import { useMedia, useRoomForLists } from '../../lib/media'
 import { useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
 import {
@@ -20,11 +20,12 @@ import {
   Switch,
   Toolbar,
   useFirstLoad,
+  type PanelAction,
 } from '../../ui'
 import { useRepoList } from '../fleet/api'
 import { saveCsv } from '../fleet/csv'
 import { ReadMore } from '../fleet/ReadMore'
-import { ROOM_ROWS } from '../fleet/room'
+import { NARROW_BAR, ROOM_ROWS } from '../fleet/room'
 import { useHashQuery } from '../fleet/useHashQuery'
 import { docsAction, GuidedEmpty, NoFollowedRepos } from '../onboarding/empty'
 import { useInsights } from './api'
@@ -213,11 +214,13 @@ type RankingProps = {
   coverage: FindingsCoverage
   loading: boolean
   room: boolean
+  more: PanelAction[] | undefined
   onFilter: (next: Partial<InsightFilter>) => void
   onClear: () => void
 }
 
-const Ranking = ({ insights, shown, filter, coverage, loading, room, onFilter, onClear }: RankingProps) => {
+const Ranking = (props: RankingProps) => {
+  const { insights, shown, filter, coverage, loading, room, onFilter, onClear } = props
   const view = JSON.stringify(filter)
   const [more, setMore] = useState({ view, pages: 0 })
   const pages = more.view === view ? more.pages : 0
@@ -235,6 +238,7 @@ const Ranking = ({ insights, shown, filter, coverage, loading, room, onFilter, o
       id="fleet-insights"
       size={room ? 'fill' : 'grow'}
       title="By impact"
+      more={props.more}
       info="Ranked by the time they cost per week, or by the time seen in the range when less than a day was observed; critical ones come first. Savings of different insights can overlap, so they are not added up. New ones were not in the runs analysed for the week before."
       meta={
         loading
@@ -329,6 +333,11 @@ export const FleetInsightsPage = () => {
   const byRepo = useMemo(() => rankSavings(everywhere, (g) => g.repo), [everywhere])
   const coverage = data?.coverage ?? noCoverage
   const onFilter = (next: Partial<InsightFilter>): void => change((q) => writeInsightFilter(q, next))
+  const tight = useMedia(NARROW_BAR)
+  const disabled = shown.length === 0
+  const save = (): void =>
+    saveCsv(`mitoshi-insights-${new Date(now).toISOString().slice(0, 10)}.csv`, insightsCsv(shown))
+  const told = (): string => insightsMarkdown(shown, { base: pageBase(), runs: coverage.runs_analysed })
 
   if (followed.length === 0 || (isError && data === undefined))
     return (
@@ -343,25 +352,25 @@ export const FleetInsightsPage = () => {
   return (
     <Shell
       actions={
-        <>
-          <Button
-            variant="ghost"
-            icon="download"
-            disabled={shown.length === 0}
-            aria-label="Save the insights as CSV"
-            onClick={() =>
-              saveCsv(`mitoshi-insights-${new Date(now).toISOString().slice(0, 10)}.csv`, insightsCsv(shown))
-            }
-          >
-            CSV
-          </Button>
-          <CopyButton
-            text={() => insightsMarkdown(shown, { base: pageBase(), runs: coverage.runs_analysed })}
-            subject={isFiltered(filter) ? 'the insights shown, for AI' : 'every insight, for AI'}
-            label="Copy all for AI"
-            disabled={shown.length === 0}
-          />
-        </>
+        tight ? null : (
+          <>
+            <Button
+              variant="ghost"
+              icon="download"
+              disabled={disabled}
+              aria-label="Save the insights as CSV"
+              onClick={save}
+            >
+              CSV
+            </Button>
+            <CopyButton
+              text={told}
+              subject={isFiltered(filter) ? 'the insights shown, for AI' : 'every insight, for AI'}
+              label="Copy all for AI"
+              disabled={disabled}
+            />
+          </>
+        )
       }
     >
       <div className="page-body fill-host">
@@ -380,6 +389,14 @@ export const FleetInsightsPage = () => {
             coverage={coverage}
             loading={loading}
             room={room}
+            more={
+              tight
+                ? [
+                    { label: 'Save as CSV', icon: 'download', disabled, run: save },
+                    { label: 'Copy all for AI', icon: 'copy', disabled, copy: told },
+                  ]
+                : undefined
+            }
             onFilter={onFilter}
             onClear={() => onFilter(noFilter)}
           />

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { panelParam } from '../lib/panelLink'
 import { PanelHead, type SeeAll } from './PanelHead'
-import { PanelMenu } from './PanelMenu'
+import { PanelMenu, type PanelAction } from './PanelMenu'
 import { RunPanelMenu, type PanelTools } from './RunPanelMenu'
 
 export type PanelSize = 's' | 'm' | 'l' | 'fill' | 'grow'
@@ -16,6 +16,7 @@ export type CellProps = PanelSizing & {
   info?: ReactNode
   actions?: ReactNode
   data?: unknown
+  more?: readonly PanelAction[] | undefined
   menu?: PanelTools
   seeAll?: SeeAll
   span?: 'wide' | 'full' | 'narrow'
@@ -34,6 +35,7 @@ export const Cell = ({
   info,
   actions,
   data,
+  more,
   menu,
   seeAll,
   size = 'l',
@@ -55,7 +57,7 @@ export const Cell = ({
     menu ? (
       <RunPanelMenu id={id} title={title} target={ref} tools={menu} />
     ) : (
-      <PanelMenu id={id} title={title} target={ref} data={data}>
+      <PanelMenu id={id} title={title} target={ref} data={data} more={more}>
         {children}
       </PanelMenu>
     )

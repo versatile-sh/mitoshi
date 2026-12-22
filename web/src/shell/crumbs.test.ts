@@ -57,6 +57,13 @@ describe('crumbsOf', () => {
     expect(label({})).toBe('Run')
   })
 
+  it('has a short name for a phone, where the page shows the whole one under the bar', () => {
+    const opened = crumbsOf({ name: 'run', repo: 'o/r', id: 9, attempt: 0 }, run)
+    const pull = crumbsOf({ name: 'pr', repo: 'o/r', number: 4 }, { prTitle: 'Add a cache' })
+    expect(opened.at(-1)).toMatchObject({ label: 'Fix the cache key', short: 'Run' })
+    expect(pull.at(-1)).toMatchObject({ label: '#4 Add a cache', short: '#4' })
+  })
+
   it('says the same with a job open as without, so opening one never moves the bar', () => {
     const route: Route = { name: 'run', repo: 'o/r', id: 9, attempt: 0 }
     expect(crumbsOf({ ...route, tab: 'jobs', job: 3 }, run)).toEqual(crumbsOf(route, run))

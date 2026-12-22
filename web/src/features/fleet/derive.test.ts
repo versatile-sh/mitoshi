@@ -5,6 +5,7 @@ import {
   facets,
   isFailed,
   isLocalRepo,
+  joinLists,
   rateTone,
   recentFailures,
   scopeRuns,
@@ -29,6 +30,35 @@ const run = (over: Partial<RunSummary>): RunSummary => ({
   jobs_total: 1,
   findings: 0,
   ...over,
+})
+
+describe('joinLists', () => {
+  const failure = { status: 502 }
+
+  it('keeps the runs that came, newest first, and names the repositories without an answer', () => {
+    const old = run({ id: 1, created_at: '2026-12-17T10:00:00Z' })
+    const recent = run({ id: 2, repo: 'o/b' })
+    expect(
+      joinLists([
+        { repo: 'o/a', runs: [old] },
+        { repo: 'o/c', runs: null, error: failure },
+        { repo: 'o/b', runs: [recent] },
+      ]),
+    ).toEqual({ data: { runs: [recent, old], unreachable: ['o/c'] } })
+  })
+
+  it('is what went wrong when no repository answered, never an empty list', () => {
+    expect(
+      joinLists([
+        { repo: 'o/a', runs: null, error: failure },
+        { repo: 'o/b', runs: null, error: { status: 500 } },
+      ]),
+    ).toEqual({ error: failure })
+  })
+
+  it('is empty when there is nothing to ask for', () => {
+    expect(joinLists([])).toEqual({ data: { runs: [], unreachable: [] } })
+  })
 })
 
 describe('isLocalRepo', () => {
