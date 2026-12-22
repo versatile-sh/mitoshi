@@ -96,7 +96,9 @@ test.describe('browser tests', () => {
     expect(text).toContain('## Checkout › pays with a saved card')
     expect(text).toMatch(/- First failing commit: [0-9a-f]{7,}/)
     expect(text).toContain('- Failed step: Check the payment status › Expect "toHaveText"')
-    expect(text).toContain('> 27 |   await expect(status)')
+    expect(text).toContain(
+      "> 27 |       await expect(page.getByRole('status')).toHaveText('Payment accepted')",
+    )
   })
 
   test('show the whole name of a failed step on a phone', async ({ page }) => {

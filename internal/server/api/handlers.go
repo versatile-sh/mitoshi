@@ -213,7 +213,7 @@ func New(cfg Config) *Handlers {
 		cardSem:   make(chan struct{}, overviewWorkers),
 	}
 	if h.e2e == nil {
-		h.e2e = e2e.New(e2e.Config{Source: cfg.Source, Store: cfg.Store, Branches: cfg.Branches, Globs: func() []string { return h.actions().TestArtifactGlobs() }, Media: func() bool { return h.actions().TestMedia() }, Log: cfg.Log, Now: cfg.Now})
+		h.e2e = e2e.New(e2e.Config{Source: cfg.Source, Store: cfg.Store, Branches: cfg.Branches, Globs: func() []string { return h.actions().TestArtifactGlobs() }, Readers: func() string { return h.extensions().Digest() }, Media: func() bool { return h.actions().TestMedia() }, Log: cfg.Log, Now: cfg.Now})
 	}
 	h.e2eCache = memo.NewCache[e2eOfRepo](memo.APICacheTTL, cfg.Now).Within(keptBytes, sizeOfRepoE2E)
 	h.e2eRuns = memo.NewCache[model.E2ERunReport](memo.APICacheTTL, cfg.Now).Within(keptBytes, sizeOfRunE2E)

@@ -122,6 +122,7 @@ POST /api/assistant/chat
 GET /api/assistant/conversations
 GET /api/assistant/conversations/{id}
 DELETE /api/assistant/conversations/{id}
+GET /api/github/budget
 GET /healthz
 GET /readyz
 GET /metrics
@@ -250,6 +251,7 @@ POST /api/assistant/chat
 GET /api/assistant/conversations
 GET /api/assistant/conversations/{id}
 DELETE /api/assistant/conversations/{id}
+GET /api/github/budget
 GET /healthz
 GET /readyz
 GET /metrics
@@ -400,6 +402,7 @@ POST /api/assistant/chat
 GET /api/assistant/conversations
 GET /api/assistant/conversations/{id}
 DELETE /api/assistant/conversations/{id}
+GET /api/github/budget
 GET /healthz
 GET /readyz
 GET /metrics
@@ -567,6 +570,7 @@ POST /api/assistant/chat
 GET /api/assistant/conversations
 GET /api/assistant/conversations/{id}
 DELETE /api/assistant/conversations/{id}
+GET /api/github/budget
 GET /healthz
 GET /readyz
 GET /metrics
@@ -719,6 +723,7 @@ POST /api/assistant/chat
 GET /api/assistant/conversations
 GET /api/assistant/conversations/{id}
 DELETE /api/assistant/conversations/{id}
+GET /api/github/budget
 GET /healthz
 GET /readyz
 GET /metrics
