@@ -3,7 +3,7 @@ import { Provider } from 'react-redux'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../../app/store'
 import type { JobView } from '../../model/types'
-import { JobsList, type JobsListProps } from './JobsList'
+import { JobsList, jobsMeta, type JobsListProps } from './JobsList'
 import { job, view } from './testViews'
 
 vi.mock('../../app/route', async (original) => ({
@@ -44,11 +44,19 @@ describe('JobsList', () => {
       expect(html).not.toContain('jobs-scroll')
     })
 
-    it('names completion coverage and elapsed scope before the rows', () => {
-      expect(html).toContain('3 of 3 jobs finished')
-      expect(html).toContain('wall time')
-      expect(html).toContain('Duration')
-      expect(html).toContain('Completed</span>')
+    it('says how many jobs there are and how long the run took in its head, once', () => {
+      expect(jobsMeta(view(jobs, 'completed'), 200)).toBe('3 jobs · took 3m 20s')
+      expect(html.match(/3 jobs/g)).toHaveLength(1)
+    })
+
+    it('writes the outcome of a job only when its icon does not tell it', () => {
+      expect(html).not.toContain('job-outcome')
+      expect(render([job({ id: 1, status: 'queued', conclusion: '' })])).not.toContain('job-outcome')
+      expect(render([job({ id: 1, conclusion: 'cancelled' })])).toContain('>Cancelled</span>')
+    })
+
+    it('says critical path in words, not with a dot alone', () => {
+      expect(html.match(/>critical path</g)).toHaveLength(1)
     })
 
     it('has one row per job and the header outside the list', () => {
@@ -65,6 +73,22 @@ describe('JobsList', () => {
     })
   })
 
+  describe('its head', () => {
+    const v = view([
+      job({ id: 1 }),
+      job({ id: 2, conclusion: 'failure' }),
+      job({ id: 3, status: 'in_progress' }),
+    ])
+
+    it('counts what ended and what failed while the run is going', () => {
+      expect(jobsMeta(v, 65)).toBe('2 of 3 jobs done · 1 failed · running for 1m 05s')
+    })
+
+    it('has one job, not one jobs', () => {
+      expect(jobsMeta(view([job({ id: 1 })]), 0)).toBe('1 job')
+    })
+  })
+
   describe('as a preview, on a Summary with no room for the list', () => {
     const failed = job({ id: 4, name: 'deploy', conclusion: 'failure' })
     const html = render([...jobs, failed], { rows: 2, to: '#/jobs' })
@@ -76,7 +100,7 @@ describe('JobsList', () => {
     })
 
     it('counts every job and links to the whole list', () => {
-      expect(html).toContain('4 of 4 jobs finished')
+      expect(html).toContain('4 jobs · 1 failed')
       expect(html).toContain('href="#/jobs"')
       expect(html).toContain('All 4')
     })

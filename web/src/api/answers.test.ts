@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../app/store'
 import type { LiveEvent } from '../model/types'
-import { readAgain, readTold, takeTold } from './answers'
+import { hearNews, readAgain, readTold, takeTold } from './answers'
 import { api, setTransport } from './api'
 import { createTransport } from './transport'
 
@@ -11,6 +11,7 @@ type Answer = { status?: number; body: unknown; after?: Promise<void> }
 const probe = api.injectEndpoints({
   endpoints: (b) => ({
     probe: b.query<Record<string, unknown>, string>({ query: (path) => ({ path }) }),
+    probeOfFollows: b.query<unknown, void>({ query: () => ({ path: 'follows' }), providesTags: ['Follows'] }),
     probeOfTwo: b.query<string, string>({
       queryFn: async (path, _, __, ask) => {
         await ask({ path })
@@ -155,6 +156,24 @@ describe('an answer that was checked and is still right', () => {
     if (one) store.dispatch(takeTold([one]))
     await settle()
     expect(dataOf(store, 'pr')).toEqual({ at: '2026-12-22T10:00:00Z' })
+  })
+})
+
+describe('what every stream tells', () => {
+  it('is taken here when it is about an answer or the followed runs, and left to the page otherwise', async () => {
+    const store = createStore()
+    await open(store, 'pr')
+    await store.dispatch(probe.endpoints.probeOfFollows.initiate())
+    seen.length = 0
+    const news = hearNews(store.dispatch)
+    expect(news.take(event('follows', null))).toBe(true)
+    expect(news.take(event('runs', []))).toBe(false)
+    await settle()
+    expect(seen).toEqual([{ path: 'follows', read: null }])
+    expect(news.take(event('answer', { path: 'pr', changed: true }))).toBe(true)
+    await settle()
+    expect(seen.slice(1)).toEqual([{ path: 'pr', read: 'held' }])
+    news.stop()
   })
 })
 

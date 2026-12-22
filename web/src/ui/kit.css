@@ -267,6 +267,7 @@ button.segmented-item {
   inline-size: max-content;
   max-inline-size: 18rem;
   padding: var(--space-2) var(--space-3);
+  overflow-wrap: anywhere;
   border-radius: var(--radius-key);
   background: var(--tip-bg);
   color: var(--tip-fg);
@@ -611,6 +612,9 @@ button.segmented-item {
 .section-tabs.has-tools {
   flex-wrap: wrap;
 }
+.page > .tabs {
+  padding-inline-start: calc(var(--gutter-page) - var(--space-3));
+}
 .section-tabs > .tabs {
   flex: 1 1 auto;
   align-items: flex-end;
@@ -753,6 +757,12 @@ button.segmented-item {
 }
 .switch input:checked + .switch-track .switch-thumb {
   transform: translateX(0.75rem);
+}
+.switch:has(input:disabled) {
+  cursor: default;
+}
+.switch input:disabled + .switch-track {
+  opacity: 0.45;
 }
 .switch input[data-keyboard-focus]:focus-visible + .switch-track {
   outline: 2px solid var(--focus);

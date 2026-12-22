@@ -3,15 +3,9 @@ import type { Conclusion, StepView } from '../../model/types'
 import { openByDefault } from './openSections'
 import type { LogSection } from './types'
 
-const sections: LogSection[] = [
-  { index: 0, title: 'Set up job', from: 0, to: 3 },
-  { index: 1, title: 'Run tests', from: 3, to: 9 },
-  { index: 2, title: 'Post checkout', from: 9, to: 11 },
-]
-
-const step = (number: number, name: string, conclusion: Conclusion): StepView => ({
+const step = (number: number, conclusion: Conclusion): StepView => ({
   number,
-  name,
+  name: `Step ${number}`,
   status: 'completed',
   conclusion,
   duration_s: 1,
@@ -19,41 +13,29 @@ const step = (number: number, name: string, conclusion: Conclusion): StepView =>
   kind: 'other',
 })
 
+const sections = (...ended: Conclusion[]): LogSection[] =>
+  ended.map((c, i) => ({ index: i, title: `Step ${i + 1}`, from: i, to: i + 1, step: step(i + 1, c) }))
+
+const NONE: ReadonlySet<number> = new Set()
+
 describe('openByDefault', () => {
-  describe('with a section that holds a failing line', () => {
-    it('opens only the flagged sections', () => {
-      const open = openByDefault({ sections, steps: [], flagged: new Set([1]), lineCount: 11 })
-      expect(open).toEqual([false, true, false])
-    })
+  it('opens only the steps that hold a failing line or a note', () => {
+    expect(openByDefault(sections('success', 'failure', 'success'), new Set([2]))).toEqual([
+      false,
+      false,
+      true,
+    ])
   })
 
-  describe('with no flagged line and a failed step', () => {
-    const steps = [step(1, 'Set up job', 'success'), step(2, 'Run tests', 'failure'), step(3, 'Post checkout', 'success')]
-
-    it('opens the first failed step even in a long log', () => {
-      const open = openByDefault({ sections, steps, flagged: new Set(), lineCount: 5000 })
-      expect(open).toEqual([false, true, false])
-    })
-
-    it('opens only the failed step in a short log too', () => {
-      const open = openByDefault({ sections, steps, flagged: new Set(), lineCount: 11 })
-      expect(open).toEqual([false, true, false])
-    })
-
-    it('opens the first one when two steps failed', () => {
-      const two = [step(1, 'Set up job', 'failure'), step(2, 'Run tests', 'failure'), step(3, 'Post checkout', 'success')]
-      const open = openByDefault({ sections, steps: two, flagged: new Set(), lineCount: 11 })
-      expect(open).toEqual([true, false, false])
-    })
+  it('opens the first failed step when no line reads as a failure', () => {
+    expect(openByDefault(sections('success', 'failure', 'failure'), NONE)).toEqual([false, true, false])
   })
 
-  describe('with nothing flagged and no failed step', () => {
-    it('opens every section of a short log', () => {
-      expect(openByDefault({ sections, steps: [], flagged: new Set(), lineCount: 11 })).toEqual([true, true, true])
-    })
+  it('keeps the steps of a green log closed, so that the list of steps comes first', () => {
+    expect(openByDefault(sections('success', 'success'), NONE)).toEqual([false, false])
+  })
 
-    it('keeps every section of a long log closed', () => {
-      expect(openByDefault({ sections, steps: [], flagged: new Set(), lineCount: 5000 })).toEqual([false, false, false])
-    })
+  it('opens a log that has one part only', () => {
+    expect(openByDefault(sections('success'), NONE)).toEqual([true])
   })
 })

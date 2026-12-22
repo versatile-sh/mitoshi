@@ -6,7 +6,7 @@ import { applyEvent } from '../features/livetests/derive'
 import { readBatch, type TestBatch } from '../features/livetests/types'
 import { gather, type Gather } from '../lib/gather'
 import type { LiveEvent } from '../model/types'
-import { gatherTold, readAgain, readTold } from './answers'
+import { hearNews, readAgain } from './answers'
 import { api, currentTransport, type RunKey } from './api'
 import { openStream, type LiveState } from './stream'
 
@@ -16,12 +16,10 @@ const useStream = (url: string | null, accept: (e: LiveEvent) => void): LiveStat
   const onEvent = useEffectEvent(accept)
   useEffect(
     function syncEventStream() {
-      const told = gatherTold(dispatch)
+      const news = hearNews(dispatch)
       const stop = openStream(url, {
         onEvent: (e) => {
-          const one = readTold(e)
-          if (one) told.add(one)
-          else onEvent(e)
+          if (!news.take(e)) onEvent(e)
         },
         onState: (s) => {
           setState(s)
@@ -31,7 +29,7 @@ const useStream = (url: string | null, accept: (e: LiveEvent) => void): LiveStat
       })
       return () => {
         stop()
-        told.stop()
+        news.stop()
         dispatch(setLive({ state: 'connecting', at: null }))
       }
     },

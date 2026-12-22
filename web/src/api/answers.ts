@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
 import type { AppDispatch, RootState } from '../app/store'
-import { gather, type Gather } from '../lib/gather'
+import { gather } from '../lib/gather'
 import { askersOf, readAs, type ReadMode } from '../lib/reads'
 import { isRecord } from '../lib/record'
 import type { LiveEvent } from '../model/types'
@@ -111,9 +111,20 @@ export const readAgain =
       if (!live.has(key) && (seen?.getSubscriptionCount(key) ?? 0) > 0) void dispatch(askAgain(key, how))
   }
 
-/** Gathers what a stream tells of the answers of this page, and takes it a few times a second at most. */
-export const gatherTold = (dispatch: AppDispatch): Gather<Told> =>
-  gather<Told>(TOLD_MS, (all) => dispatch(takeTold(all)))
+/** Takes what every stream tells besides the data of its page: a change of the followed runs, and the answers that were checked, a few times a second at most. `take` is false for anything else. */
+export const hearNews = (dispatch: AppDispatch): { take: (e: LiveEvent) => boolean; stop: () => void } => {
+  const told = gather<Told>(TOLD_MS, (all) => dispatch(takeTold(all)))
+  const take = (e: LiveEvent): boolean => {
+    if (e.type === 'follows') {
+      dispatch(api.util.invalidateTags(['Follows']))
+      return true
+    }
+    const one = readTold(e)
+    if (one) told.add(one)
+    return one !== null
+  }
+  return { take, stop: () => told.stop() }
+}
 
 const onVisibility = (listen: () => void): (() => void) => {
   document.addEventListener('visibilitychange', listen)
@@ -142,21 +153,18 @@ export const useAnswers = (): void => {
         return undefined
       }
       catchUp()
-      const told = gatherTold(dispatch)
+      const news = hearNews(dispatch)
       let close = () => {}
       const timer = setTimeout(() => {
         close = openStream(url, {
-          onEvent: (e) => {
-            const one = readTold(e)
-            if (one) told.add(one)
-          },
+          onEvent: (e) => void news.take(e),
           onReconnect: () => dispatch(readAgain()),
         })
       }, OPEN_AFTER_MS)
       return () => {
         clearTimeout(timer)
         close()
-        told.stop()
+        news.stop()
       }
     },
     [dispatch, url, follows, visible],

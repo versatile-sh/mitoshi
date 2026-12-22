@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
-import { filterHits, Filters, filterSummary, type FilterField } from './Filters'
+import { filterHint, filterHits, Filters, filterSummary, type FilterField } from './Filters'
 
 const branch: FilterField = {
   key: 'branch',
@@ -38,6 +38,13 @@ describe('filterHits', () => {
   it('shows a few options per field, so no field hides the others', () => {
     const many = { ...branch, options: Array.from({ length: 40 }, (_, i) => `feat/${i}`) }
     expect(filterHits([many], 'feat')[0]?.options).toHaveLength(8)
+  })
+})
+
+describe('filterHint', () => {
+  it('names the filters that are there, so the box never offers one that is not', () => {
+    expect(filterHint([branch, event])).toBe('Branch, event')
+    expect(filterHint([event, branch, kind, branch])).toBe('Event, branch, branch type…')
   })
 })
 

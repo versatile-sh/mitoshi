@@ -12,6 +12,7 @@ const Segment = ({ crumb, current }: { crumb: Crumb; current: boolean }) => {
     <>
       {crumb.state ? <StatusIcon {...crumb.state} /> : current ? null : <Icon name={crumb.icon} size={14} />}
       <span className="crumb-text">{crumb.label}</span>
+      {crumb.short ? <span className="crumb-short">{crumb.short}</span> : null}
     </>
   )
   return current || !crumb.href ? (

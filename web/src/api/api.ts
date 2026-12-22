@@ -80,7 +80,7 @@ export const api = createApi({
   keepUnusedDataFor: 300,
   refetchOnMountOrArgChange: SEEN_LATELY_S,
   refetchOnReconnect: true,
-  tagTypes: ['Live', 'Access', 'Chats', 'Flaky', 'Tokens', 'Accounts'],
+  tagTypes: ['Live', 'Access', 'Chats', 'Flaky', 'Follows', 'Tokens', 'Accounts'],
   endpoints: (b) => ({
     runs: b.query<RunSummary[], { repo: string }>({
       query: ({ repo }) => ({ path: 'runs', params: { repo, limit: 50 } }),

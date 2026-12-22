@@ -45,19 +45,34 @@
   vertical-align: top;
 }
 .tk-secret {
-  display: grid;
-  gap: var(--space-2);
+  align-items: start;
 }
 .tk-secret-row {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+.tk-secret-acts {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-2);
 }
 .tk-secret-value {
   min-inline-size: 0;
   overflow-wrap: anywhere;
   user-select: all;
+}
+.tk-table {
+  --dt-cols: minmax(10rem, 2fr) minmax(5rem, 1fr) minmax(8rem, 1.5fr) 6rem 6rem 11rem;
+  --col-gap: var(--space-4);
+}
+.tk-table.has-owner {
+  --dt-cols: minmax(9rem, 2fr) minmax(6rem, 1fr) minmax(5rem, 1fr) minmax(7rem, 1.5fr) 6rem 6rem 11rem;
+}
+.tk-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
 }
 .tk-mint {
   display: grid;
