@@ -333,7 +333,7 @@ readers:
 		}
 	}
 	got, err := s.Read(context.Background(), model.ReportFile{Repo: "o/r", RunID: 7, Artifact: "probe-1", Name: "x.probe.json", Content: []byte(`[{"n": "a", "s": "ok"}, {"n": "b", "s": "maybe"}]`)})
-	if err != nil || len(got) != 1 || got[0].Source != "probe" || s.Digest() == "" || !slices.Equal(s.Extra.Artifacts, []string{"probe-*"}) {
+	if err != nil || len(got) != 1 || got[0].Source != "extension:probe" || s.Digest() == "" || !slices.Equal(s.Extra.Artifacts, []string{"probe-*"}) {
 		t.Errorf("results = %+v, %v", got, err)
 	}
 	if did := h.View().List[0].Did; did.Reports != 1 || did.Results != 1 || !strings.Contains(did.Recent[0].Error, "maybe") || did.Recent[0].Repo != "o/r" {
@@ -449,7 +449,7 @@ func TestPanelsCount(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 			continue
 		}
-		if got := text(p.Answer(rowsFor(p), sampleTime(), 0)); got != tc.want {
+		if got := text(p.Answer(slices.Values(rowsFor(p)), sampleTime(), 0)); got != tc.want {
 			t.Errorf("%s:\n%s\nwant\n%s", name, got, tc.want)
 		}
 	}
@@ -457,7 +457,7 @@ func TestPanelsCount(t *testing.T) {
 	if err := checkPanel(&p.ManifestPanel); err != nil {
 		t.Fatal(err)
 	}
-	a := p.Answer(rowsFor(p), sampleTime(), 2*time.Hour)
+	a := p.Answer(slices.Values(rowsFor(p)), sampleTime(), 2*time.Hour)
 	if len(a.Rows) != 7 || len(a.Cols) != 24 || *a.Values[3][11] != 1 || *a.Values[3][9] != 0 || a.Counted != 5 {
 		t.Errorf("heat = %+v", a)
 	}

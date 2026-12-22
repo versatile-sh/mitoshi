@@ -109,6 +109,9 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 	if signedIn {
 		doc["features"] = dto.FeaturesView{Features: ac.Features, AI: s.opt.AI.Assistant()}
 		doc["dashboard"] = ac.Dashboard
+		if x := s.extensionsView(); x != nil {
+			doc["extensions"] = x
+		}
 		if live, ok := s.settings.LiveDashboard(); ok {
 			doc["dashboard"] = live
 		}

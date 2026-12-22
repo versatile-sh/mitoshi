@@ -33,6 +33,8 @@ func (s *Handlers) testSource(repo string) (sources.TestReportSource, bool) {
 type runTests struct {
 	Run   model.Run
 	Tests model.RunTests
+
+	readers string
 }
 
 type testScan struct {
@@ -116,19 +118,22 @@ func (s *Handlers) scanOne(ctx context.Context, ref scanRef) (runTests, error) {
 	run := model.Run{RunRef: ref.rs.RunRef, Workflow: ref.rs.Workflow}
 	src, ok := s.testSource(ref.repo)
 	if !ok {
-		return runTests{Run: run, Tests: model.RunTests{Cases: []model.TestCase{}}}, nil
+		return runTests{Run: run, Tests: model.RunTests{Cases: []model.TestCase{}}, readers: s.extensions().Digest()}, nil
 	}
 	if got, err := s.loader.one(ctx, ref); err == nil {
 		run = got.Run
 	}
+	readers := s.extensions().Digest()
 	t, err := s.runTestsOf(ctx, src, ref, s.actions().TestArtifactGlobs())
 	if err != nil {
 		return runTests{}, err
 	}
-	return runTests{Run: run, Tests: t}, nil
+	return runTests{Run: run, Tests: t, readers: readers}, nil
 }
 
 func (s *Handlers) scanTestsLoaded(ctx context.Context, refs []scanRef) (out []runTests, failed, pending int) {
+	readers := s.extensions().Digest()
+	s.testLoader.drop(func(t runTests) bool { return t.readers != readers })
 	return s.testLoader.gather(ctx, refs, s.lightWait)
 }
 
@@ -297,7 +302,7 @@ func topTests(all []model.TestStat, keep func(model.TestStat) bool, order func(a
 }
 
 func (s *Handlers) runTestsOf(ctx context.Context, src sources.TestReportSource, ref scanRef, globs []string) (model.RunTests, error) {
-	key := ref.repo + "#" + strconv.FormatInt(ref.rs.ID, 10) + "#" + strings.Join(globs, ",")
+	key := ref.repo + "#" + strconv.FormatInt(ref.rs.ID, 10) + "#" + strings.Join(globs, ",") + "#" + s.extensions().Digest()
 	if model.EveryJobTests(ctx) {
 		key += "#every#" + strconv.Itoa(ref.rs.Attempt)
 	}

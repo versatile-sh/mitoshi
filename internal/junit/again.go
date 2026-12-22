@@ -1,6 +1,14 @@
 package junit
 
-import "github.com/versatile-sh/mitoshi/internal/model"
+import (
+	"path"
+	"strings"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+// Reads reports whether ParseZip looks into the file called name.
+func Reads(name string) bool { return safeName(name) && reportExt[strings.ToLower(path.Ext(name))] }
 
 // Merge makes one result of the results of one test, as inside one report: a test that failed and then passed is flaky.
 func Merge(cases []model.TestCase) []model.TestCase {

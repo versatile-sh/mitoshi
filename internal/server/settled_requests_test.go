@@ -33,6 +33,7 @@ type countedGitHub struct {
 	mu      sync.Mutex
 	runs    []map[string]any
 	charged map[string]int
+	uploads []upload
 }
 
 func newCountedGitHub(t *testing.T) *countedGitHub {
@@ -70,6 +71,9 @@ var requestKinds = []struct {
 }
 
 func (g *countedGitHub) serve(w http.ResponseWriter, r *http.Request) {
+	if g.download(w, r) {
+		return
+	}
 	kind, id := "other", ""
 	for _, k := range requestKinds {
 		if m := k.path.FindStringSubmatch(r.URL.Path); m != nil {
@@ -123,7 +127,8 @@ func (g *countedGitHub) body(kind, id string) []byte {
 	case "annotations":
 		out = []any{}
 	case "artifact list":
-		out = map[string]any{"total_count": 0, "artifacts": []any{}}
+		list := g.artifactsOf(id)
+		out = map[string]any{"total_count": len(list), "artifacts": list}
 	case "check runs":
 		out = map[string]any{"total_count": 0, "check_runs": []any{}}
 	case "job log":
@@ -167,7 +172,7 @@ func oneCompletedRun(t *testing.T, actionsYAML, conclusion string) map[string]in
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
-	act, err := loadActions(ctx, path, ".", io.Discard)
+	act, err := loadActions(ctx, path, ".", extensionsPlace{}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

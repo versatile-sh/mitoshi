@@ -17,3 +17,6 @@ type ReportReaders interface {
 	Wants(artifact, name string) bool
 	Read(ctx context.Context, f ReportFile) ([]TestCase, error)
 }
+
+// SourceExtension starts the source of a test result that the reader of an extension made; the name of the extension follows.
+const SourceExtension = "extension:"

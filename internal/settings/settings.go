@@ -25,6 +25,8 @@ const (
 	KeyAI        = "ai"
 	KeyCost      = "cost"
 	KeyOrgScope  = "org_scope"
+
+	KeyExtensions = "extensions"
 )
 
 const maxBody = 1 << 20

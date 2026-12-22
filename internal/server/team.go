@@ -65,6 +65,16 @@ type rotating struct {
 	source  *github.DiagSource
 	samples model.SampleSource
 	prs     model.PRSource
+	readers func() model.ReportReaders
+}
+
+func (r *rotating) setReaders(now func() model.ReportReaders) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.readers = now
+	if r.source != nil {
+		r.source.SetReaders(now)
+	}
 }
 
 func (r *rotating) get(ctx context.Context) (*github.DiagSource, model.SampleSource, error) {
@@ -79,6 +89,7 @@ func (r *rotating) get(ctx context.Context) (*github.DiagSource, model.SampleSou
 		r.client = github.NewClient(t, r.apiURL)
 		r.client.SetGovernor(r.gov)
 		r.source = github.NewDiagSource(github.NewSource(r.client), r.client, r.app)
+		r.source.SetReaders(r.readers)
 		r.samples = sampler.GitHubSamples(r.client)
 		r.prs = github.NewPRSource(r.client)
 	}
@@ -529,26 +540,29 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	rt.Start(ctx)
 	retr.EnqueueFanout(ctx)
-	act, err := loadActions(ctx, cfg.ActionsConfig, ".", stderr)
-	if err != nil {
-		say(stderr, "mitoshi:", err)
-		return 2
-	}
-	defer act.close()
-	ctx, reread, stop := hangups(ctx)
-	defer stop()
 	ps, err := openPlatformState(ctx, cfg, secrets, st, rt)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1
 	}
+	act, err := loadActions(ctx, cfg.ActionsConfig, ".", extensionsPlace{team: true, store: ps.settings}, stderr)
+	if err != nil {
+		say(stderr, "mitoshi:", err)
+		return 2
+	}
+	defer act.close()
+	src.setReaders(act.readers)
+	ctx, reread, stop := hangups(ctx)
+	defer stop()
 	fileCfg := act.cfg
 	var settingsVersions map[string]int
 	if ps.settings != nil {
-		if act.cfg, settingsVersions, err = settingsapi.LoadSettings(ctx, ps.settings, fileCfg, os.Getenv); err != nil {
+		var stored *config.Config
+		if stored, settingsVersions, err = settingsapi.LoadSettings(ctx, ps.settings, fileCfg, os.Getenv); err != nil {
 			say(stderr, "mitoshi: settings:", err)
 			return 2
 		}
+		act.use(stored)
 	}
 	shared, runSrc, err := openSharedRuns(cfg, st, rt, src)
 	if err != nil {
@@ -599,7 +613,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	opt := Options{
 		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, PublicURL: cfg.PublicURL, Auth: authn,
 		OIDC:           &oidc.OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
-		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, SCIMRoles: cfg.Identity.SCIMGroupRoles, Current: act.current, Retention: sweeper,
+		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, SCIMRoles: cfg.Identity.SCIMGroupRoles, Current: act.current, Extensions: act.ext.host.Current, Retention: sweeper,
 		AI: core.AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores, Org: strings.Join(cfg.Org, ","), TokenDefaultTTL: cfg.Tokens.Default(), TokenMaxTTL: cfg.Tokens.Max(), GitHubWrite: cfg.GitHub.Actions.Write, GitHubApprove: cfg.GitHub.Actions.Approve, GitHubApp: cfg.GitHub.AppID != 0,
 	}
 	if ps.settings != nil {
@@ -628,8 +642,9 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 			}
 			return settingsapi.GitHubProbe(c)(ctx)
 		},
-		StoreDSN:  cfg.Store,
-		Retention: sweeper,
+		StoreDSN:   cfg.Store,
+		Retention:  sweeper,
+		Extensions: act.extensionHooks(ps.stores.Notify),
 	}
 	if cfg.GitHub.AppID != 0 {
 		hooks.TokenSource = "app"
@@ -704,6 +719,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		go orgScope.Run(ctx, orgScopeRefresh, func(err error) { log.Warn("organization scope reload failed", "err", err.Error()) })
 	}
 	go srv.followConfig(ctx, act, reread)
+	go act.followSwitches(ctx, ps.stores.Notify, func(err error) { log.Warn("the switches of the extensions were not read", "err", err.Error()) })
 	go srv.settings.Watch(ctx, func(err error) { log.Warn("settings reload failed", "err", err.Error()) })
 	if authn.Bindings != nil {
 		go authn.Bindings.Watch(ctx, ps.stores.Notify, func(err error) { log.Warn("bindings reload failed", "err", err.Error()) })

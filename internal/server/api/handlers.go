@@ -11,6 +11,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/export"
+	"github.com/versatile-sh/mitoshi/internal/extension"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/logs"
@@ -73,6 +74,7 @@ type opt struct {
 	Org          string
 	GitHubWrite  bool
 	GitHubReason string
+	Extensions   func() *extension.Set
 }
 
 // Config carries the collaborators of Handlers; Hub is required.
@@ -118,6 +120,7 @@ type Config struct {
 	Org           string
 	GitHubActions bool
 	GitHubReason  string
+	Extensions    func() *extension.Set
 }
 
 // Handlers are the dashboard endpoints: reads, and the audited quarantine of flaky tests.
@@ -169,6 +172,7 @@ func New(cfg Config) *Handlers {
 		opt: opt{
 			Mode: cfg.Mode, Repos: cfg.OptRepos, Actions: cfg.Actions, Auth: cfg.Auth, Retention: cfg.Retention,
 			LocalUser: cfg.LocalUser, LocalRuns: cfg.LocalRuns, OIDCEnabled: cfg.OIDCEnabled, IngestToken: cfg.IngestToken, AI: cfg.AI, Org: cfg.Org, GitHubWrite: cfg.GitHubActions, GitHubReason: cfg.GitHubReason,
+			Extensions: cfg.Extensions,
 		},
 		repos:     cfg.Repos,
 		cache:     cfg.Cache,
@@ -207,6 +211,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	}
 	mux.HandleFunc("GET /api/config", s.Config)
 	mux.HandleFunc("GET /api/alerting", s.Alerting)
+	mux.HandleFunc("GET /api/panel", s.Panel)
 	mux.HandleFunc("GET /api/runs", s.Runs)
 	mux.HandleFunc("GET /api/sync", s.Sync)
 	mux.HandleFunc("GET /api/run", s.Run)

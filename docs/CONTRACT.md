@@ -14,6 +14,7 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | `internal/e2ebase` | The search for the run that browser tests are compared with, one rule for the server and for `analyze` | `model`, `e2estats` |
 | `internal/live` | The adaptive poller, the per-run state with a monotonic revision and the event fan-out used by SSE | `model`, `engine` |
 | `internal/detect` | Every detector and `detect.All()`; the default `model.Config` and the price table | `model` |
+| `internal/extension` | The extensions: a look at their directory, the check of a manifest and of what it names, and an immutable `Set` of the ones in force (detectors, test readers, sinks, panels, prices, links) with their states and what they did | `config`, `detect`, `notify`, `program`, `secret`, `settings` |
 | `internal/program` | Runs one program of somebody else for a detector or a reader: no shell, a scrubbed environment, a process group that is ended as a whole, and limits on time, output and programs at once | standard library only |
 | `internal/secret` | A credential that is named and never written: a variable, or a file that is read at each use | standard library only |
 | `internal/diag` | `diag.Diagnose`: the log text and the job and step metadata of a failed job in, `[]model.Failure` out; step splitting, one parser per tool, flaky detection, inferred delivery issues; pure, no network | `model` |
@@ -55,7 +56,7 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | `internal/server/accessapi` | The admin access API: users, bindings, resolve, revoke |
 | `internal/server/governance` | Admin audit view, verify and export, compliance (SBOM, provenance, build info), policy check and rules |
 | `internal/server/intake` | Sampler ingest and the GitHub webhook, with delivery de-duplication |
-| `internal/server/settingsapi` | Settings read, patch and rollback, tokens, caches, preferences, the retention view, the settings controller |
+| `internal/server/settingsapi` | Settings read, patch and rollback, the extensions, tokens, caches, preferences, the retention view, the settings controller |
 | `internal/server/api` | The dashboard read API: config, runs, samples, analysis, trends, overview, logs, diagnosis, findings, stats, cost, tests, pull requests, graph, setup, alerting |
 | `internal/server/mcpapi` | The MCP HTTP endpoint, client sessions and registry, setup snippets and tool dispatch |
 | `internal/server/aiapi` | AI administration and the assistant chat with its SSE stream |
@@ -120,7 +121,30 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mito
 | Intervals, budget, repositories | `live.Poller.SetTuning`, `fleet.Fleet.SetTuning`, `github.Governor.SetPercent`, and the follow and unfollow of the poller |
 | Everything read at a request (features, dashboard, badges, issues, artifact patterns, Grafana address) | `core.Options.Current`, a function that answers with the configuration in force |
 
+| Extensions | `extension.Host.Look`, see below; what they add comes in through `config.Config.With` and then goes the ways above |
+
 `settingsapi.Handlers.ApplyFile` is the one door: it overlays the stored settings, names the keys that wait for a start (`config.NeedsRestart`) or lose to a flag, applies, and audits `settings.file`. A save of the Settings page goes through it first, so that it never writes over a change of the file it has not read.
+
+### Extensions
+
+`extension.Host` holds the directory. `Host.Stamp` tells one state of it from another by names, sizes, times and modes; when two looks a second apart agree on a new one, `Host.Look` reads the folders that changed, checks them and answers with a `Found`: the next `Set`, what happened (`Event`) and which programs were copied. Nothing is in force yet. `actions.apply` lets the detectors, the notifier and the exporter prepare with `Config.With(set.Extra)`, and only then `Found.Keep` makes the set the current one, or `Found.Drop` forgets it. A reader of the set takes `Host.Current()` once and works with what it got: a request, a run or a message that began with a version ends with it, and the copies of its programs are deleted after the last of them.
+
+- **What an extension is** is its content. The digest is the SHA-256 of the names, the contents and the executable bits of its files, and it is what the pins, the audit log and `Analysis.config` hold on to. A program runs from a private copy of the content that was checked (`<state>/extensions-run`, a folder of mode `0700`; the temporary directory on a team server), so writing to the folder while it runs changes nothing.
+- **States**: `ok`, `broken` (the last good version goes on, `running` names it), `refused` (by the operator: programs that are not allowed, a digest that is not the pinned one) and `off`. A refused or a switched-off extension has no part in force, whatever it had before.
+- **Names**: a panel, a sink and a link are called `<extension>:<id>`, a detector program `EXT:<extension>:<id>`, and the results of a reader have the source `extension:<extension>:<id>`. The rules keep the ids they have, so one that a built-in detector or another extension has is a mistake.
+- **Test readers** come after the formats that Mitoshi reads itself: a reader gets a file that none of them took. The results are stored under the digest of the readers, and with another one the artifacts are read again from the store, not from GitHub.
+- **Panels** ask over the rows Mitoshi has (`runs`, `jobs`, `findings`, `tests`) with a measure, at most two groups and equality filters. The manifest is data: there is no expression language. The answer is made by the server from the repositories the caller may read.
+- **Links** are filled in by the browser, every value percent-encoded; no value can change the scheme or the host.
+- **Sinks** are `notify.Spec` of type `http`, so they have the queue, the retries, the signature and the deliveries of every other sink.
+
+| Method and path | Returns |
+| --- | --- |
+| `GET /api/extensions` | Needs `admin_settings`. `{enabled, dir, exists, secrets, programs, pinned_only, kept, looked_at, problem?, extensions:[{name, version, description, state, digest, loaded_at, adds:[{kind, id, title?, program?}], programs, problems:[{file?, line?, message}], running?:{version, digest}, pinned, did:{runs, findings, messages, reports, results, errors, ms, recent:[{at, kind, part, repo, run_id, what, count, ms, error?}]}}], templates:[{kind, program, files:[{name, text, exec?}]}]}`. `did` counts since the start of this process, and `recent` leaves out the repositories the caller may not read. `kept` says that a switch outlives the process |
+| `POST /api/extensions/reload` | Reads every file of the directory again, also when nothing about it seems to have changed, and answers like the `GET`. Audit: `extension.reload` |
+| `PATCH /api/extensions/{name}` | Body `{enabled}`: switches one off or on, on every replica, and answers like the `GET`. 404 for a name that is not in the directory. Audit: `extension.switch`, written before the switch |
+| `GET /api/panel?panel=<extension>:<id>[&repo=o/r[&id=N&attempt=A]][&org=][&zone_min=]` | What a panel draws: `{unit, since, until, time?, step_s?, rows, cols, values, bins?, counted, left_out?, coverage}`. Without `repo` it is the panel on Home, with it the one on the repository, with `id` the one on the run. `zone_min` is the offset of the browser from UTC in minutes, for days and hours. `values[i][j]` is the value of row `i` in column `j`, `null` when nothing was counted; with `time` the columns are instants, `step_s` apart. A histogram has `bins:[{from, to, count}]`. `left_out` counts the names that `limit` left out. Needs `read_runs`, and `read_analysis` for findings; a repository without them is left out |
+
+`GET /api/config` has `extensions:{panels:[{id, extension, title, on, chart, from, measure, by, since_s}], links:[{id, extension, title, on, url}]}` while an extension adds one.
 
 ## Token
 

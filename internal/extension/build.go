@@ -275,7 +275,7 @@ func (r *reader) read(ctx context.Context, f model.ReportFile) ([]model.TestCase
 	}
 	r.act.add(deed, r.now().Sub(start), "")
 	for i := range cases {
-		cases[i].Source = r.ext
+		cases[i].Source = model.SourceExtension + r.ext
 	}
 	return cases, err
 }

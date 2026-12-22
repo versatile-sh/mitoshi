@@ -54,7 +54,12 @@ func hangups(ctx context.Context) (context.Context, <-chan struct{}, func()) {
 }
 
 func (s *Server) followConfig(ctx context.Context, act *actions, force <-chan struct{}) {
-	config.Watch(ctx, configEvery, act.from.Stamp, act.stamp, force, func(bool) { s.readConfig(ctx, act.from) })
+	act.ext.listen(s.tellExtension(ctx))
+	stamp := func() string { return act.from.Stamp() + act.ext.host.Stamp() }
+	config.Watch(ctx, configEvery, stamp, act.stamp, force, func(forced bool) {
+		s.readConfig(ctx, act.from)
+		s.readExtensions(act, forced)
+	})
 }
 
 func (s *Server) readConfig(ctx context.Context, from config.Source) {

@@ -186,7 +186,8 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		say(stderr, "mitoshi: a non-loopback --addr needs --allow-remote")
 		return 2
 	}
-	act, err := loadActions(ctx, f.configPath, ".", stderr)
+	stateDir := local.StateDir(os.Getenv, os.UserHomeDir)
+	act, err := loadActions(ctx, f.configPath, ".", extensionsPlace{state: stateDir}, stderr)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
 		return 2
@@ -214,7 +215,6 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	defer func() { _ = ln.Close() }()
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
 	f.repos = settingsapi.MergeRepos(f.repos, act.cfg.Repos)
-	stateDir := local.StateDir(os.Getenv, os.UserHomeDir)
 	orgs, err := fleet.LoadOrgTokens(stateDir, f.apiURL)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
@@ -281,7 +281,9 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 			probe = settingsapi.ProbeFromStatus(ghStatus)
 		}
 		identity = fleet.IdentityOf(orgs, source, token != "", client.RateRemaining)
-		remoteSrc, remoteSamples, rate = github.NewDiagSource(github.NewSource(client), client, nil), sampler.GitHubSamples(client), client.RateRemaining
+		diag := github.NewDiagSource(github.NewSource(client), client, nil)
+		diag.SetReaders(act.readers)
+		remoteSrc, remoteSamples, rate = diag, sampler.GitHubSamples(client), client.RateRemaining
 		prs = github.NewPRSource(client)
 	}
 	src := sources.Mux{Local: localSrc, Remote: remoteSrc}
@@ -316,7 +318,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		_ = act.configure(e)
 		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: fast, Slow: slow, Settler: act.settler, OnSettled: act.settled(e)})
 	})
-	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: httpx.RandomToken(24), LocalRuns: true, Current: act.current, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv), GitHubWrite: act.cfg.GitHub.Actions.Write, GitHubApprove: act.cfg.GitHub.Actions.Approve}
+	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: httpx.RandomToken(24), LocalRuns: true, Current: act.current, Extensions: act.ext.host.Current, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv), GitHubWrite: act.cfg.GitHub.Actions.Write, GitHubApprove: act.cfg.GitHub.Actions.Approve}
 	if loopback {
 		opt.HostPort = port
 	}
@@ -372,6 +374,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		StoreDSN:        dsn,
 		PublishToken:    func(t string) (string, error) { return tokenFile.Path, tokenFile.Publish(t) },
 		IngestTokenPath: tokenPath,
+		Extensions:      act.extensionHooks(nil),
 	}
 	if orgScope != nil {
 		hooks.OrgScope, hooks.OrgPersisted = orgScope, true

@@ -104,10 +104,22 @@ func (h *Host) Stamp() string {
 	}
 	var b strings.Builder
 	for _, name := range names[:min(len(names), maxFolders+1)] {
-		fmt.Fprintf(&b, "%s|%x|%s\n", name, stamp(filepath.Join(p.Dir, name)), stampSecrets(entries[name].secrets()))
+		stampLine(&b, name, stamp(filepath.Join(p.Dir, name))+stampSecrets(entries[name].secrets()))
 	}
 	return b.String()
 }
+
+// Seen is the Stamp of the folder as the last look saw it, so what changed since then makes another one.
+func (h *Host) Seen() string {
+	_, entries := h.now()
+	var b strings.Builder
+	for _, name := range sortedKeys(entries) {
+		stampLine(&b, name, entries[name].stamp)
+	}
+	return b.String()
+}
+
+func stampLine(b *strings.Builder, name, stamp string) { fmt.Fprintf(b, "%s|%x\n", name, stamp) }
 
 func stampSecrets(files []string) string {
 	out := ""
@@ -304,13 +316,16 @@ func (h *Host) touch(dir string) {
 
 func assemble(entries map[string]*entry, now *Set) *Set {
 	out := &Set{}
-	var id, readers []string
+	var id, readers, analysis []string
 	for _, name := range sortedKeys(entries) {
 		v := entries[name].live
 		if v == nil {
 			continue
 		}
 		id = append(id, name, v.digest, v.from)
+		if len(v.detectors)+len(v.manifest.Prices) > 0 {
+			analysis = append(analysis, name, v.digest, v.from)
+		}
 		out.Extra.Detectors = append(out.Extra.Detectors, v.detectors...)
 		out.Extra.Sinks = append(out.Extra.Sinks, v.sinks...)
 		for label, price := range v.manifest.Prices {
@@ -333,6 +348,9 @@ func assemble(entries map[string]*entry, now *Set) *Set {
 	}
 	if len(readers) > 0 {
 		out.digest = digestText(readers...)
+	}
+	if len(analysis) > 0 {
+		out.Extra.Digest = digestText(analysis...)
 	}
 	if out.id = digestText(id...); out.id == now.id || len(id) == 0 && now.id == "" {
 		return now

@@ -14,6 +14,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/export"
+	"github.com/versatile-sh/mitoshi/internal/extension"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
@@ -80,7 +81,7 @@ type Deps struct {
 	PlatformMetrics func(w io.Writer)
 }
 
-// Options select the mode and the security posture of a Server. Current returns the configuration in force; Actions is one that never changes, for a caller without it.
+// Options select the mode and the security posture of a Server. Current returns the configuration in force and Extensions what the extensions add to it; Actions is one that never changes, for a caller without Current.
 type Options struct {
 	Mode            string
 	Repos           []string
@@ -102,6 +103,7 @@ type Options struct {
 	LocalRuns       bool
 	Actions         *config.Config
 	Current         func() *config.Config
+	Extensions      func() *extension.Set
 	Retention       *retention.Sweeper
 	LocalUser       string
 	AI              core.AIOptions
@@ -457,6 +459,7 @@ func (s *Server) newAPI() *api.Handlers {
 		Rediscover:    s.deps.Rediscover,
 		Listing:       s.deps.Listing,
 		E2E:           s.deps.E2E,
+		Extensions:    s.opt.Extensions,
 	}
 	if id := s.deps.Identity; id != nil {
 		cfg.Identity = func(ctx context.Context, repo string) (string, *int) {

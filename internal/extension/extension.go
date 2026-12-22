@@ -138,6 +138,9 @@ type Panel struct {
 	config.ManifestPanel
 }
 
+// Name returns the name of the panel, which no panel of another extension has.
+func (p Panel) Name() string { return p.Extension + ":" + p.ID }
+
 // Link is a link of an extension, with places such as {run_id} in its address.
 type Link struct {
 	ID        string   `json:"id"`
@@ -156,6 +159,15 @@ type Set struct {
 	readers []*reader
 	digest  string
 	id      string
+}
+
+// Panel returns the panel that is called id, as in "my-extension:failures", when it stands on the page called on.
+func (s *Set) Panel(id, on string) (Panel, bool) {
+	i := slices.IndexFunc(s.Panels, func(p Panel) bool { return p.Name() == id && slices.Contains(p.On, on) })
+	if i < 0 {
+		return Panel{}, false
+	}
+	return s.Panels[i], true
 }
 
 // Digest tells one set of test readers from the next; it is empty when there is none.

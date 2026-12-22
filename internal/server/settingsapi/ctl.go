@@ -71,6 +71,8 @@ type Hooks struct {
 	Applied func(*config.Config)
 
 	StartOnly func() []config.Restart
+
+	Extensions *Extensions
 }
 
 // FlagWins is a key of the file that a flag of this process overrides, so a change of the file waits for a start without the flag.

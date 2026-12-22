@@ -2,6 +2,7 @@
 POST /api/refresh
 GET /api/config
 GET /api/alerting
+GET /api/panel
 GET /api/runs
 GET /api/sync
 GET /api/run
@@ -75,6 +76,9 @@ GET /api/settings/cost
 PUT /api/settings/cost
 GET /api/settings/orgs
 PUT /api/settings/orgs
+GET /api/extensions
+POST /api/extensions/reload
+PATCH /api/extensions/{name}
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -96,6 +100,7 @@ GET /
 # server-auth
 GET /api/config
 GET /api/alerting
+GET /api/panel
 GET /api/runs
 GET /api/sync
 GET /api/run
@@ -169,6 +174,9 @@ GET /api/settings/cost
 PUT /api/settings/cost
 GET /api/settings/orgs
 PUT /api/settings/orgs
+GET /api/extensions
+POST /api/extensions/reload
+PATCH /api/extensions/{name}
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -211,6 +219,7 @@ GET /
 # server-auth-scim
 GET /api/config
 GET /api/alerting
+GET /api/panel
 GET /api/runs
 GET /api/sync
 GET /api/run
@@ -284,6 +293,9 @@ GET /api/settings/cost
 PUT /api/settings/cost
 GET /api/settings/orgs
 PUT /api/settings/orgs
+GET /api/extensions
+POST /api/extensions/reload
+PATCH /api/extensions/{name}
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -343,6 +355,7 @@ GET /
 # server-auth-device
 GET /api/config
 GET /api/alerting
+GET /api/panel
 GET /api/runs
 GET /api/sync
 GET /api/run
@@ -416,6 +429,9 @@ GET /api/settings/cost
 PUT /api/settings/cost
 GET /api/settings/orgs
 PUT /api/settings/orgs
+GET /api/extensions
+POST /api/extensions/reload
+PATCH /api/extensions/{name}
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -460,6 +476,7 @@ GET /
 # server-auth-idp
 GET /api/config
 GET /api/alerting
+GET /api/panel
 GET /api/runs
 GET /api/sync
 GET /api/run
@@ -533,6 +550,9 @@ GET /api/settings/cost
 PUT /api/settings/cost
 GET /api/settings/orgs
 PUT /api/settings/orgs
+GET /api/extensions
+POST /api/extensions/reload
+PATCH /api/extensions/{name}
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup

@@ -12,6 +12,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/cost"
+	"github.com/versatile-sh/mitoshi/internal/extension"
 	"github.com/versatile-sh/mitoshi/internal/orgscope"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
@@ -26,6 +27,8 @@ func Validators(env config.Env) map[string]func(scope string, body []byte) error
 		settings.KeyBindings: rbac.ValidateBindingsDocument,
 		settings.KeyCost:     cost.ValidateDocument,
 		settings.KeyOrgScope: orgscope.ValidateDocument,
+
+		settings.KeyExtensions: extension.ValidateSwitches,
 	}
 	for _, key := range config.SettingKeys() {
 		check[key] = func(_ string, body []byte) error { return config.ValidateSetting(key, body, env) }

@@ -114,6 +114,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("POST /api/settings/cache/clear", s.handleClearCache)
 	s.MountCost(mux)
 	s.MountOrgs(mux)
+	s.MountExtensions(mux)
 }
 
 func (s *Handlers) caches() []cacheView {

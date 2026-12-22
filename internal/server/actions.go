@@ -27,6 +27,7 @@ type actions struct {
 	settler  *live.Settler
 	branches *model.BranchBook
 	from     config.Source
+	ext      *extensions
 	stamp    string
 
 	changing sync.Mutex
@@ -35,24 +36,33 @@ type actions struct {
 	engines  []*engine.Engine
 }
 
-func loadActions(ctx context.Context, path, dir string, stderr io.Writer) (*actions, error) {
+func loadActions(ctx context.Context, path, dir string, at extensionsPlace, stderr io.Writer) (*actions, error) {
 	from := config.Source{Path: path, Dir: dir, Env: os.Getenv}
 	stamp := from.Stamp()
-	cfg, err := from.Open()
+	file, err := from.Open()
 	if err != nil {
 		return nil, err
 	}
-	n, err := cfg.Notifier(ctx, notify.Options{Getenv: os.Getenv, Now: time.Now, Logger: newLogger(stderr)})
+	ext, err := openExtensions(ctx, at, stderr)
 	if err != nil {
+		return nil, err
+	}
+	found := ext.host.Look(ext.policy(file), true)
+	cfg := file.With(found.Set().Extra)
+	n, err := cfg.Notifier(ctx, notify.Options{Getenv: os.Getenv, Now: time.Now, Logger: newLogger(stderr), OnDelivery: ext.host.Delivered})
+	if err != nil {
+		ext.host.Close()
 		return nil, sinkError(cfg, err)
 	}
 	branches := &model.BranchBook{}
 	x, err := cfg.Exporter(ctx, export.Options{Getenv: os.Getenv, Now: time.Now, Logger: newLogger(stderr), DefaultBranch: branches.Get, Live: true})
 	if err != nil {
 		n.Close()
+		ext.host.Close()
 		return nil, cfg.At("exports", err)
 	}
-	a := &actions{cfg: cfg, n: n, x: x, branches: branches, from: from, stamp: stamp}
+	ext.said(found.Keep())
+	a := &actions{cfg: cfg, n: n, x: x, branches: branches, from: from, ext: ext, stamp: stamp + ext.host.Seen()}
 	a.settler = live.NewSettler(live.SettlerOptions{Needs: func(run model.Run) bool { return n.Wants(run) || x.Wants(run) }, Log: newLogger(stderr)})
 	return a, nil
 }
@@ -96,11 +106,31 @@ func (a *actions) settled(e *engine.Engine) func(model.RunView) {
 	}
 }
 
-var engineKeys = []string{"thresholds", "disable", "rules", "detectors", "cost"}
+func (a *actions) use(file *config.Config) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.cfg = file.With(a.ext.host.Current().Extra)
+}
 
 func (a *actions) reconfigure(next *config.Config) error {
 	a.changing.Lock()
 	defer a.changing.Unlock()
+	return a.apply(next, false)
+}
+
+func (a *actions) apply(next *config.Config, all bool) error {
+	found := a.ext.host.Look(a.ext.policy(next), all)
+	if next != a.current() || found.Changed() {
+		if err := a.put(next.With(found.Set().Extra)); err != nil {
+			found.Drop()
+			return err
+		}
+	}
+	a.ext.said(found.Keep())
+	return nil
+}
+
+func (a *actions) put(next *config.Config) error {
 	ds, err := next.DetectorSet()
 	if err != nil {
 		return next.At("detectors", err)
@@ -119,7 +149,7 @@ func (a *actions) reconfigure(next *config.Config) error {
 	sinks()
 	exports()
 	a.mu.Lock()
-	stale := slices.ContainsFunc(a.cfg.Changed(next), func(key string) bool { return slices.Contains(engineKeys, key) })
+	stale := a.cfg.AnalysisDigest() != next.AnalysisDigest()
 	a.cfg = next
 	engines := slices.Clone(a.engines)
 	a.mu.Unlock()
@@ -136,4 +166,5 @@ func (a *actions) reconfigure(next *config.Config) error {
 func (a *actions) close() {
 	a.n.Close()
 	a.x.Close()
+	a.ext.host.Close()
 }

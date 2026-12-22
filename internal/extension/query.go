@@ -3,6 +3,7 @@ package extension
 import (
 	"cmp"
 	"fmt"
+	"iter"
 	"maps"
 	"math"
 	"slices"
@@ -308,14 +309,22 @@ func (p Panel) takes(r Row) bool {
 func (p Panel) Window(now time.Time) (since, until time.Time) { return now.Add(-p.Since), now }
 
 // Answer counts rows. Days and hours begin where they do offset east of UTC.
-func (p Panel) Answer(rows []Row, now time.Time, offset time.Duration) Answer {
+func (p Panel) Answer(rows iter.Seq[Row], now time.Time, offset time.Duration) Answer {
 	since, until := p.Window(now)
 	zone := time.FixedZone("", int(offset.Seconds()))
 	out := Answer{Unit: unitOf(p.Measure), Since: since, Until: until, Rows: []string{}, Cols: []string{}, Values: [][]*float64{}}
-	rows = slices.DeleteFunc(slices.Clone(rows), func(r Row) bool { return !p.takes(r) })
-	out.Counted = len(rows)
 	if p.Chart == "histogram" {
-		out.Bins = bins(rows, p.Measure)
+		var values []float64
+		for r := range rows {
+			if !p.takes(r) {
+				continue
+			}
+			out.Counted++
+			if v, ok := r.Number[p.Measure]; ok && v >= 0 {
+				values = append(values, v)
+			}
+		}
+		out.Bins = bins(values)
 		return out
 	}
 	by := slices.Clone(p.By)
@@ -330,7 +339,11 @@ func (p Panel) Answer(rows []Row, now time.Time, offset time.Duration) Answer {
 	}
 	span, _, _ := strings.Cut(p.Measure, "_")
 	cells, totals := map[[2]string]*cell{}, [2]map[string]*cell{{}, {}}
-	for _, r := range rows {
+	for r := range rows {
+		if !p.takes(r) {
+			continue
+		}
+		out.Counted++
 		at := [2]string{nameOf(r, by[0], zone), nameOf(r, by[1], zone)}
 		for _, c := range []*cell{into(cells, at), into(totals[0], at[0]), into(totals[1], at[1])} {
 			c.add(r, span)
@@ -344,6 +357,7 @@ func (p Panel) Answer(rows []Row, now time.Time, offset time.Duration) Answer {
 	out.Rows, left[0] = p.names(by[0], totals[0], since, until, zone, limit)
 	out.Cols, left[1] = p.names(by[1], totals[1], since, until, zone, limit)
 	out.LeftOut = left[0] + left[1]
+	out.Rows, out.Cols = append([]string{}, out.Rows...), append([]string{}, out.Cols...)
 	for _, row := range out.Rows {
 		line := make([]*float64, len(out.Cols))
 		for i, col := range out.Cols {
@@ -452,13 +466,7 @@ func (p Panel) names(by string, totals map[string]*cell, since, until time.Time,
 	return out[:len(out)-left], left
 }
 
-func bins(rows []Row, span string) []Bin {
-	var values []float64
-	for _, r := range rows {
-		if v, ok := r.Number[span]; ok && v >= 0 {
-			values = append(values, v)
-		}
-	}
+func bins(values []float64) []Bin {
 	if len(values) == 0 {
 		return []Bin{}
 	}

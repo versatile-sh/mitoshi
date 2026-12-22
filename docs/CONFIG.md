@@ -359,6 +359,48 @@ After a start, or when a repository is read again after a long pause, Mitoshi do
 - A run that ended more than 6 hours before the server came back gets no alert and no export, now or later. Its browser results are stored when somebody opens it.
 - After a restart the sinks and the exports take no run that ended before the start, however recent. Of a run that ended while the server was off, only the browser results are caught up, and with them `broken_test` and `flaky_rate`.
 
+## extensions
+
+An extension is a folder with a file `extension.yaml` that adds detectors, test readers, sinks, panels, runner prices or links; the schema of that file is [`extension.schema.json`](extension.schema.json). `mitoshi serve` and `mitoshi server` look at one directory once a second. A folder that is put there works about two seconds later, one that changed is exchanged as a whole, and one that is taken away leaves nothing behind. This section says where the directory is and what an extension may do:
+
+```yaml
+extensions:
+  dir: /etc/mitoshi/extensions
+  secrets: /etc/mitoshi/extension-secrets
+  programs: true
+  pins:
+    our-chat: "sha256:5f0c7f1b3a0e2a7d7f1a3f6f1e0d9c8b7a69584736251403f2e1d0c9b8a79685"
+  pinned_only: false
+```
+
+| Key | Meaning |
+| --- | --- |
+| `enabled` | `false` loads no extension at all |
+| `dir` | The directory. Without it: `extensions` beside the configuration of the user (`$XDG_CONFIG_HOME/mitoshi/extensions`) for `serve`, and `extensions` beside the file that `actions_config` names for `server` |
+| `secrets` | The directory of the files that an extension may name for an address or a header. Default: `extension-secrets` beside `dir` |
+| `programs` | Whether an extension may bring programs of its own. Default: `true` for `serve`, where the person who put the folder there is the one who runs the server, and `false` for `server` |
+| `pins` | The SHA-256 that the extension of a name must have, as Settings, Extensions shows it. Another content is refused |
+| `pinned_only` | `true` refuses every extension that `pins` does not hold |
+
+- The directory is never the one of a repository. A `mitoshi.yaml` that was found by its name in the working directory and has this section is refused, as one with `detectors` is; pass it with `--config`.
+- The digest covers the names, the sizes and the contents of all the files of the folder, and whether each one may be executed. Files and folders whose names start with a dot are not part of an extension. A link that leaves the folder is refused.
+- An extension with a mistake is not applied. Its last good version stays in force, and the log and Settings, Extensions say the file, the line and what is wrong. Another extension is not touched by it.
+- One that was switched off in Settings stays off, also when its folder is replaced or comes back, until it is switched on there. The switch is kept in `extensions.json` of the state directory of `serve`, and in the settings of a team server (`platform.settings: database`; without a database it lasts as long as the process).
+- An extension reads only the variables whose names start with `MITOSHI_EXT_`, and only for what its manifest names. Its programs get an empty environment, as the ones of [`detectors`](#detectors-external) do.
+- On a team server every load, change, removal and refusal is an entry of the audit log with the digest: `extension.load`, `extension.change`, `extension.remove`, `extension.broken`, `extension.refuse` and `extension.off` by `system`, and `extension.switch` and `extension.reload` by the person.
+
+| Limit | Value |
+| --- | --- |
+| Extensions in the directory | 64 |
+| Files of one extension | 256, at most 4 folders deep, 64 MiB together |
+| Things that one extension adds, of each kind | 50 |
+| A detector program | 5 s and 1 MiB of output for each run |
+| A test reader | 16 MiB for a report and 20,000 results of it; a program has 10 s and 4 MiB of output |
+| The body of a message | 64 KiB for the template, 256 KiB for what it writes |
+| Programs at once, of all extensions and external detectors | 4 |
+
+Only `serve`, `watch` and `server` load extensions; `analyze`, `tui`, `mcp` and the GitHub Action do not.
+
 ## repos and polling
 
 `polling.sync` (`on-demand`, the default, or `background`; the flag `--sync` wins) decides whether a local `serve` or `watch` polls GitHub on a timer. On demand, nothing is read in the background: GitHub is read when a view has no stored data, when the person presses refresh, or when they pick an auto-refresh interval in the UI (default off), and `fast_s`, `slow_s`, `reconcile_s`, `idle_max_s` apply only to `background`. A refresh of a repository within 5 seconds of its last sync is answered from the store. `GET /api/config` reports the mode as `sync` on a local server (absent on the team server, which keeps webhooks plus reconcile polling). `repos` lists the repositories a local `serve` follows (at most 200, `owner/name`), merged with `--repo`. `polling` sets `fast_s` (running runs) and `slow_s` (idle repositories), each 1 to 3600 with `fast_s` not above `slow_s`; the flags `--fast` and `--slow` win. `reconcile_s` (default 600) is the only poll of a repository whose webhook is healthy, and `idle_max_s` (default 300) is where the idle backoff of a polled repository stops; `hook_window_s` (default 900) is how long a repository stays webhook-fed after its last verified delivery before polling resumes; all three are 1 to 3600 and `reconcile_s` and `idle_max_s` are not below `fast_s`. See "Data path" in [CONTRACT.md](CONTRACT.md#data-path).
@@ -374,6 +416,7 @@ The Settings page edits `repos`, `polling`, `thresholds` and `disable` of the fi
 - `GET /api/settings`: `{mode, writable, read_only_reason, file, file_exists, general{repos, can_follow, polling{fast_s,slow_s,max_s}, history_runs{value,default,min,max}}, detectors[{id,name,enabled,thresholds[{key,default,min,max,min_open,integer,value,custom}]}], data{store{kind,path}, retention|null, caches[{name,entries,ttl_s}]}, tokens{github{source,configured,scopes,scopes_known,rate_remaining,rate_limit,rate_reset_at,error}, ingest{configured,path,can_rotate}}, config{file,digest,loaded_at,changed,restart[{key,why}],flags[{key,flag}],errors[{line,message}],failed_at}}`. Token values are never returned. `config` is the last reading of the file: `digest` is the one in force, `changed` the keys that reading brought, `restart` the keys that wait for one, `flags` the keys a flag overrides, and `errors` with `failed_at` why a newer file is not in force.
 - `PATCH /api/settings` (JSON): `{general:{repos:{add,remove}, polling:{fast_s,slow_s}, history_runs}, detectors:{ID:{enabled, thresholds:{key:number|null}}}}`; `null` resets a threshold. A new repository is checked against GitHub access first. Errors are `422` problem+json with `errors[{field,message}]`; `409` when the file is read only or managed by the file, or when the file has an error that must be fixed first. A save reads the file before it writes, so a change made in an editor a moment ago is kept.
 - `POST /api/settings/ingest-token/rotate`, `POST /api/settings/cache/clear`: JSON content type required.
+- `GET /api/extensions`, `PATCH /api/extensions/{name}` and `POST /api/extensions/reload`: the [extensions](#extensions) of this server, the switch of one, and a look at the folder now. See [CONTRACT.md](CONTRACT.md#extensions).
 - Team `server` mode: needs the `admin_settings` action (role `admin`), every change is audited, repository edits are refused and detector edits need an `actions_config` file.
 - `GET /api/integrations`: MCP status, connected clients, setup snippets, GitHub App and webhook status, sinks. `POST /api/mcp/report` takes session reports from `mitoshi mcp` with the ingest bearer token (`--no-report` or an unreachable server turns it off).
 
