@@ -174,6 +174,8 @@ Open a downloaded trace with `npx playwright show-trace trace.zip`.
 - **What is not known is not a zero.** When a shard or an artifact is missing, or the run is still going, a list says "at least 3", and the removed tests are left out because they may only be late or lost. The page names what is missing.
 - A JUnit file does not tell retries, so flaky tests cannot be compared with one.
 
+Scripts read the same from `GET /api/run/e2e/compare` and `GET /api/pr/e2e` ([contract](../CONTRACT.md#a-browser-suite-and-its-base)), and agents from the tool `get_e2e_comparison` ([the way to a repair](17-agent-task-guides.md#repair-the-browser-tests-that-a-change-broke)).
+
 ## In the pull request
 
 [`mitoshi analyze`](10-cli-tui-mcp.md#analyze) brings the comparison to GitHub: `--comment` keeps one comment on the pull request up to date, and `--status` sets a commit status that a branch rule can require. It needs no server. Add one last job to the workflow that runs the suite:
@@ -263,4 +265,4 @@ jobs:
 
 ## API and agents
 
-The routes are `GET /api/run/e2e`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/compare`, `/api/run/e2e/media`, `/api/pr/e2e`, `/api/e2e`, `/api/e2e/specs`, `/api/e2e/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)). Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history` and `get_e2e_comparison` ([agents](15-agents.md)).
+The routes are `GET /api/run/e2e`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/media`, `/api/e2e`, `/api/e2e/specs`, `/api/e2e/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)). Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test` and `get_e2e_history` ([agents](15-agents.md)).
