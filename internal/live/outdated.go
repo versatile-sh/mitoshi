@@ -20,10 +20,10 @@ func (p *Poller) outdated(v model.RunView) bool {
 // remake returns v, or the view of w made again from what is held of its run when v was made under other settings.
 // While w is being read it returns v: that read makes the view again.
 func (p *Poller) remake(ctx context.Context, r *repoState, w *watch, v model.RunView) model.RunView {
-	if !p.outdated(v) || !w.fetch.TryLock() {
+	if !p.outdated(v) || !w.fetch.try() {
 		return v
 	}
-	defer w.fetch.Unlock()
+	defer w.fetch.give()
 	if err := p.fetchWatch(trail.Without(ctx), r, w, modeKnown); err != nil {
 		p.noteError(r, err)
 		return v

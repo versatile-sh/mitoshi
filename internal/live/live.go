@@ -112,7 +112,7 @@ type watchKey struct {
 type watch struct {
 	key watchKey
 
-	fetch        sync.Mutex
+	fetch        turn
 	run          model.Run
 	view         model.RunView
 	has          bool
@@ -130,8 +130,12 @@ type watch struct {
 	readers      int
 	lookedAt     time.Time
 	askedAt      time.Time
+	glancedAt    time.Time
+	wholeAt      time.Time
 	keptAt       time.Time
 }
+
+func newWatch(key watchKey) *watch { return &watch{key: key, fetch: newTurn()} }
 
 type jobCounts struct {
 	done, total int
@@ -945,8 +949,10 @@ func isRateLimit(err error) bool {
 }
 
 func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode int) error {
-	w.fetch.Lock()
-	defer w.fetch.Unlock()
+	if err := w.fetch.take(ctx); err != nil {
+		return err
+	}
+	defer w.fetch.give()
 	return p.fetchWatch(ctx, r, w, mode)
 }
 
@@ -967,14 +973,21 @@ func (p *Poller) fetchWatch(ctx context.Context, r *repoState, w *watch, mode in
 	}
 	run, ended := w.run, w.done
 	fetched := !skip && (asked || look || !w.done || !w.has)
-	if fetched && !asked && w.has && !w.stale && (light || w.pushed) {
+	if fetched && !asked && w.has && !w.stale && (light || w.pushed) || asked && p.now().Sub(w.glancedAt) < p.opt.MinGap {
 		fetched = false
 	}
-	pushed := w.pushed
+	pushed, known, whole := w.pushed, w.has && run.Status != model.StatusCompleted, w.wholeAt
 	w.dirty, w.pushed = false, false
 	r.mu.Unlock()
 	if fetched {
-		got, err := p.opt.Source.GetRun(ctx, r.name, w.key.id, w.key.attempt)
+		var got model.Run
+		var err error
+		if asked && known {
+			got, whole, err = p.askAgain(ctx, r, w.key, run, whole)
+		} else {
+			got, err = p.opt.Source.GetRun(ctx, r.name, w.key.id, w.key.attempt)
+			whole = p.now()
+		}
 		if err != nil {
 			return err
 		}
@@ -1024,10 +1037,10 @@ func (p *Poller) fetchWatch(ctx context.Context, r *repoState, w *watch, mode in
 	}
 	if fetched {
 		w.stale, w.stored = false, false
-		w.lastFetch = p.now()
+		w.lastFetch, w.wholeAt = p.now(), whole
 	}
 	if asked {
-		w.askedAt = w.lastFetch
+		w.askedAt = p.now()
 	}
 	if !w.pushed {
 		w.run = run
@@ -1142,7 +1155,7 @@ func (p *Poller) watchFor(r *repoState, id int64, attempt int) *watch {
 	defer r.mu.Unlock()
 	w := r.watchOfLocked(id, attempt)
 	if w == nil {
-		w = &watch{key: watchKey{id, attempt}}
+		w = newWatch(watchKey{id, attempt})
 		r.watches[w.key] = w
 	}
 	w.lastWant = p.now()

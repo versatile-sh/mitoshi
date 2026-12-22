@@ -295,7 +295,7 @@ func (p *Poller) viewWatch(r *repoState, id int64, attempt int) *watch {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if w = r.watches[key]; w == nil {
-		w = &watch{key: key}
+		w = newWatch(key)
 		if best := r.watchOfLocked(id, 0); best != nil && best.has && best.run.Attempt >= latest {
 			if !best.done {
 				best.lastWant = p.now()

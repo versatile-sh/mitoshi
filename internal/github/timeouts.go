@@ -115,6 +115,13 @@ func WithoutDefs(ctx context.Context) context.Context {
 	return context.WithValue(ctx, noDefsKey{}, true)
 }
 
+type noJobsKey struct{}
+
+// WithoutJobs makes GetRun under ctx ask GitHub for the run only: one request, and no jobs in the answer.
+func WithoutJobs(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noJobsKey{}, true)
+}
+
 type listedKey struct{}
 
 // WithListed tells GetRun under ctx that run was just listed, so it asks GitHub only for its jobs.

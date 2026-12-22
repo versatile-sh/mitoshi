@@ -211,6 +211,11 @@ func (s *source) GetRun(ctx context.Context, repo string, id int64, attempt int)
 	if w.RunAttempt == 0 {
 		w.RunAttempt = 1
 	}
+	if ctx.Value(noJobsKey{}) != nil {
+		run := convertRun(w, s.now())
+		run.Repo = repo
+		return run, nil
+	}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	setTimeouts := s.askTimeouts(ctx, model.Run{RunRef: model.RunRef{Repo: repo}, WorkflowPath: w.workflowPath(), SHA: w.HeadSHA})

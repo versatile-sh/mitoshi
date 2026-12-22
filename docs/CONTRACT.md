@@ -642,6 +642,27 @@ The sink events of browser tests (`broken_test`, `flaky_rate`) have no table of 
 
 Both paths pause for a minute while `X-RateLimit-Remaining` is under 100, and after a rate-limit error until its reset. A `Hook` is the parsed delivery (`github.ParseHook`); `live.Poller.ApplyHook` applies it and `live.Poller.Sources` reports, per repository, `Source` (`webhook` or `polling`), the last delivery, the interval now and the poller's API calls per hour (a sliding hour, scaled while younger than an hour). A view of a run is recomputed without refetching the run when samples arrive, and a run that is in progress and has pushed samples no longer reads the check-run series back from GitHub; the history of a run is cached for 5 minutes. With a store (the default for `serve`), every GitHub read goes through one client cache that persists bodies and ETags: a completed run, its jobs, its job logs and a workflow file at a commit are stored once and never fetched again, and an unchanged resource costs a free conditional request (304). `billed_calls_per_hour` counts requests that returned a fresh body (these use the quota), `conditional_hits_per_hour` counts 304s (free), `cache_hits_per_hour` counts reads served from the store with no request, and `api_calls_per_hour` is the sum of the first two. The run list, the views of completed runs and the repository metadata are warm-started from the store, so `/api/runs` and `/api/overview` answer after a restart before GitHub is asked. What a page is answered with while GitHub is asked behind the answer, and what is never asked for again, is in [GitHub client](#github-client). `GET /metrics` exposes `mitoshi_github_requests_total{class,result}`: every request this process sent to GitHub by endpoint class (`runs_list`, `run`, `jobs`, `logs`, `artifacts`, `pulls`, `other`) and result (`billed` or `conditional`, a 304 that does not count against the primary limit). The first listing of repositories that have no stored runs starts at most four at a time, except a repository somebody is watching.
 
+### Following a run
+
+A person can follow a run: its state goes on changing for them, and they hear how it ends. `internal/follow` looks at each followed run by itself, also when no page is open and also on a server that reads on demand. One look (`live.Poller.Glance`) serves everybody who follows the run and every open page of it: what a look finds is shown on those pages and in the list of runs, and what the refresh of a page has just read answers the next look, so that following a run whose page is open asks GitHub nothing more.
+
+A look is one conditional request for the jobs of the run. The run itself is asked for too while none of its jobs runs, because then it may wait, have ended or have begun again, and once every five minutes. A look never reads anything else: no list of runs, no log, no check, no artifact. When nothing changed, GitHub answers `304`, which it does not count against the limit when the request is authorized ([its documentation](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api)).
+
+| When | Pause between two looks |
+| --- | --- |
+| The run goes on | 15 seconds |
+| Around the expected end (a tenth of the expected time before it and after it, at most 5 minutes each), and for 2 minutes after the last job ended | 5 seconds |
+| Nothing changed for more than 10 minutes, for example while the run waits for an approval | A fortieth of that time, at most 10 minutes |
+| The run is over; a new attempt is followed as well | 1 minute for 10 minutes, 5 minutes for the rest of the hour, then 30 minutes; one request each |
+| More than half of the server's share of the requests is spent | The pauses above made longer, up to 20 times |
+| Fewer than 100 requests are left | At least 1 minute |
+| The server's share is spent | Nothing is asked before GitHub counts anew |
+| Webhooks tell of the repository | What they told is shown within 5 seconds, and GitHub is asked once every 5 minutes |
+| GitHub does not answer | 15 seconds, doubled with each failure up to 5 minutes |
+| GitHub does not show the run any more | 10 minutes, for a day |
+
+The expected time is the median length of the last ten passed runs of the same workflow among those the server holds. Following a run of 30 minutes with 28 jobs takes about 150 requests, and GitHub counts only those that found a change; a test holds that number.
+
 ### Shared runs (`platform.mode: ha`)
 
 With `platform.mode: ha` several replicas serve the same repositories and runs are persisted (migration `0018_run_revisions.sql`, no new table):
