@@ -70,8 +70,13 @@ web_build() {
   ) 9>"$logdir/web-build.lock"
 }
 
+still_web() {
+  [ "${web_moves:-0}" = 0 ] || web_build
+}
+
 job_check() {
   test -z "$(gofmt -l .)" || { gofmt -l .; return 1; }
+  still_web
   go vet ./...
   python3 tools/release/verify-actions.py --form
   go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
@@ -81,6 +86,7 @@ job_check() {
 
 job_cross() {
   local os arch
+  still_web
   for os in linux darwin windows; do
     for arch in amd64 arm64; do
       echo "build $os/$arch"
@@ -189,6 +195,10 @@ if [ -n "$run_one" ]; then
   exit 0
 fi
 
+export web_moves=0
+for j in "${jobs_to_run[@]}"; do
+  case "$j" in web|layout-integrity|lighthouse-portal) web_moves=1 ;; esac
+done
 for j in "${jobs_to_run[@]}"; do
   case "$j" in lighthouse-*) continue ;; esac
   while [ "$(jobs -rp | wc -l)" -ge "$lanes" ]; do wait -n || true; done
