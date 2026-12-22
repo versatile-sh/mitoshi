@@ -15,6 +15,9 @@
 .e2e-vs-top > .dt-wrap {
   margin-block-end: 0;
 }
+.e2e-vs > .dt-wrap {
+  margin-block-start: 0;
+}
 .e2e-vs-facts {
   display: flex;
   flex-wrap: wrap;
