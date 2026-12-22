@@ -5,6 +5,7 @@ import type { RunSummary } from '../../model/types'
 import { Cell, ErrorState, Skeleton } from '../../ui'
 import { NothingInRange } from '../onboarding/empty'
 import { durationBins } from './metrics'
+import './overview.css'
 
 export type DurationDistributionProps = {
   id: string

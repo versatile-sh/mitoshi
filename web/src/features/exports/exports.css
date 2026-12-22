@@ -4,11 +4,9 @@
   align-items: center;
   gap: var(--space-2) var(--space-3);
   min-inline-size: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-key);
-  background: var(--sunken);
+  padding: calc(var(--space-3) / 2) var(--gutter-page);
   color: var(--fg-soft);
+  box-shadow: 0 1px 0 var(--line);
   font-size: var(--text-label);
 }
 .ex-note > svg {
