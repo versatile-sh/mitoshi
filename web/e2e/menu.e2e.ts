@@ -10,10 +10,27 @@ const title = (page: Page) => page.getByRole('heading', { level: 1 })
 
 const hashOf = (page: Page) => page.evaluate(() => location.hash)
 
-const boxOf = async (page: Page, selector: string) => {
-  const box = await page.locator(selector).first().boundingBox()
-  return box ? [box.x, box.y, box.height].map(Math.round) : null
-}
+const boxesOf = (page: Page, ...selectors: string[]) =>
+  page.evaluate(
+    (all) =>
+      all.map((selector) => {
+        const box = document.querySelector(selector)?.getBoundingClientRect()
+        return box ? [box.x, box.y, box.height].map(Math.round) : null
+      }),
+    selectors,
+  )
+
+const HEAD = ['.page-title', '.page-views']
+
+const watchHead = (page: Page) =>
+  page.evaluate((all) => {
+    const look = () => {
+      for (const selector of all)
+        if (!document.querySelector(selector)) document.documentElement.dataset['lost'] = selector
+      requestAnimationFrame(look)
+    }
+    look()
+  }, HEAD)
 
 test.beforeEach(({}, info) => {
   test.skip(
@@ -26,7 +43,8 @@ test.describe('the pages behind one menu entry', () => {
   test('share a title and a switch that stay where they are', async ({ page }) => {
     await open(page, '#/e2e')
     await expect(title(page)).toHaveText('Tests')
-    const before = [await boxOf(page, '.page-title'), await boxOf(page, '.page-views')]
+    await watchHead(page)
+    const before = await boxesOf(page, ...HEAD)
     for (const [view, hash] of [
       ['Flaky', '#/flaky'],
       ['Profile', '#/profile'],
@@ -35,8 +53,11 @@ test.describe('the pages behind one menu entry', () => {
       await choose('Tests: view', view)(page)
       await expect.poll(() => hashOf(page)).toBe(hash)
       await expect(title(page)).toHaveText('Tests')
-      expect([await boxOf(page, '.page-title'), await boxOf(page, '.page-views')]).toEqual(before)
+      await expect.poll(() => boxesOf(page, ...HEAD)).toEqual(before)
     }
+    await expect(page.locator('html'), 'a frame without the title or the switch').not.toHaveAttribute(
+      'data-lost',
+    )
   })
 
   test('keep the repository on screen and answer to the back button', async ({ page }) => {
@@ -52,12 +73,12 @@ test.describe('the tabs of a run', () => {
   test('hold their place when a tab has views and when it has none', async ({ page }) => {
     await open(page, `#/run/${RUN}`)
     const strip = '.section-tabs [role="tablist"]'
-    const before = await boxOf(page, strip)
+    const before = await boxesOf(page, strip)
     for (const name of [/^Jobs/, /^Failures/, /^Insights/]) {
       const tab = page.getByRole('tab', { name })
       await tab.click()
       await expect(tab).toHaveAttribute('aria-selected', 'true')
-      expect(await boxOf(page, strip)).toEqual(before)
+      expect(await boxesOf(page, strip)).toEqual(before)
     }
   })
 
