@@ -64,7 +64,7 @@ export const OutcomeIcon = ({ outcome, size = 16 }: { outcome: Outcome; size?: n
 )
 
 type RowNameProps = {
-  to: string | undefined
+  to: string | null
   tip: ReactNode
   lead?: string
   trail?: string
@@ -73,9 +73,9 @@ type RowNameProps = {
   children: ReactNode
 }
 
-/** The name of a row, which opens it unless it has no `to`: `lead`, the name and `trail` on one line, where the lead is cut before the name, and on a narrow page the name alone with `sub` under it, for all that does not fit there. A fleet row names its `repo` under it while the Repository column is hidden. */
+/** The name of a row, which opens it unless `to` is null: `lead`, the name and `trail` on one line, where the lead is cut before the name, and on a narrow page the name alone with `sub` under it, for all that does not fit there. A fleet row names its `repo` under it while the Repository column is hidden. */
 export const RowName = ({ to, tip, lead, trail, repo, sub, children }: RowNameProps) => {
-  const line = (
+  const name = (
     <>
       {lead ? <span className="e2e-name-lead">{lead}</span> : null}
       {lead ? <span className="e2e-name-sep"> › </span> : null}
@@ -85,17 +85,17 @@ export const RowName = ({ to, tip, lead, trail, repo, sub, children }: RowNamePr
   )
   return (
     <span className="e2e-name">
-      {to === undefined ? (
+      {to === null ? (
         <Tooltip title={tip}>
           {(bind) => (
-            <span {...bind} tabIndex={0} className="clip ln-name is-plain">
-              {line}
+            <span className="ln-name clip" tabIndex={0} {...bind}>
+              {name}
             </span>
           )}
         </Tooltip>
       ) : (
         <ClipLink className="ln-name row-link" to={to} tip={tip}>
-          {line}
+          {name}
         </ClipLink>
       )}
       <span className="e2e-name-sub ln-quiet">

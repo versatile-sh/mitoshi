@@ -47,7 +47,7 @@
 .live-test {
   padding-inline-start: calc(var(--icon-status) + var(--space-2));
 }
-.ln-name.is-plain:hover {
+span.ln-name:hover {
   color: inherit;
 }
 

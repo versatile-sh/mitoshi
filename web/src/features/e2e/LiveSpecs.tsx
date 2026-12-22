@@ -24,7 +24,7 @@ const TestRow = ({ test: t, to }: { test: LiveTrouble; to: Links }) => {
         <span className="dt-cell live-test">
           <OutcomeIcon outcome={t.outcome} />
           <RowName
-            to={t.test === null ? undefined : to.test(t.test)}
+            to={t.test === null ? null : to.test(t.test)}
             {...(suite ? { lead: suite } : {})}
             trail={about.join(', ')}
             sub={[suite, ...about].filter(Boolean).join(' · ')}
@@ -57,7 +57,7 @@ const WholeRow = ({ job, to }: { job: number; to: Links }) => (
       <span className="dt-cell live-test">
         <OutcomeIcon outcome="failed" />
         <RowName
-          to={job > 0 ? to.log(job) : undefined}
+          to={job > 0 ? to.log(job) : null}
           tip="No test of this file is the reason. The log of its job tells more."
           sub="Read the log of its job"
         >
@@ -84,7 +84,7 @@ const SpecGroup = ({ spec: s, now, to }: SpecProps) => (
       <Td label="Spec">
         <span className="dt-cell">
           <OutcomeIcon outcome={s.outcome} />
-          <RowName to={undefined} tip={s.spec} sub={s.machine}>
+          <RowName to={null} tip={s.spec} sub={s.machine}>
             {s.spec}
           </RowName>
         </span>

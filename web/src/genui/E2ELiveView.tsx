@@ -62,7 +62,7 @@ const TestRow = ({ test: t }: { test: E2ELiveTest }) => {
         <span className="dt-cell">
           <OutcomeIcon outcome={t.outcome} />
           <RowName
-            to={undefined}
+            to={null}
             tip={[t.title, ...place].filter(Boolean).join(' · ')}
             {...(suite && !t.whole_spec ? { lead: suite } : {})}
             trail={place.join(' · ')}
