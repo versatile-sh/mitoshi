@@ -144,6 +144,14 @@ describe('the lists over time', () => {
       trend: [{ flaky_rate: null }],
     })
   })
+
+  it('keep the size of a day without a whole report unknown', () => {
+    const trend = [
+      { day: 'd', tests: 26, specs: 5 },
+      { day: 'e', tests: null, specs: null },
+    ]
+    expect(readFleet({ trend }).trend).toMatchObject(trend)
+  })
 })
 
 describe('readHistory', () => {

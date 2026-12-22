@@ -351,7 +351,8 @@ type E2ETimeline struct {
 	Truncated     int        `json:"truncated,omitempty"`
 }
 
-// E2ERunSummary is one tool's result in one run attempt, as the list pages show it.
+// E2ERunSummary is one tool's result in one run attempt, as the list pages show it. Specs counts the spec files of the report.
+// Partial says tests are missing from it: a shard left no report, or the report lists failures only.
 type E2ERunSummary struct {
 	Repo       string     `json:"repo"`
 	RunID      int64      `json:"run_id"`
@@ -370,6 +371,8 @@ type E2ERunSummary struct {
 	Projects   []string   `json:"projects"`
 	Shards     *E2EShards `json:"shards"`
 	Totals     E2ETotals  `json:"totals"`
+	Specs      int        `json:"specs"`
+	Partial    bool       `json:"partial,omitempty"`
 }
 
 // E2ECoverage says what a list was computed over; Truncated means older runs of the window were left out.
@@ -384,12 +387,15 @@ type E2ECoverage struct {
 }
 
 // E2ETrendPoint totals the runs of one UTC day; rates are nil when nothing could be measured.
+// Tests and Specs are the median size of a run attempt with all its tools, nil when every run of the day was partial.
 type E2ETrendPoint struct {
 	Day       string   `json:"day"`
 	Runs      int      `json:"runs"`
 	PassRate  *float64 `json:"pass_rate"`
 	FlakyRate *float64 `json:"flaky_rate"`
 	P50MS     *int64   `json:"p50_ms"`
+	Tests     *int     `json:"tests"`
+	Specs     *int     `json:"specs"`
 }
 
 // E2EFleet is the answer of GET /api/e2e: the runs newest first, their totals and the daily trend.
@@ -603,6 +609,14 @@ func (r E2ERecord) Summary(run E2ERun) E2ERunSummary {
 	for _, p := range run.Projects {
 		s.Projects = append(s.Projects, p.Name)
 	}
+	files := map[string]bool{}
+	for _, spec := range run.Specs {
+		files[spec.Path] = true
+	}
+	s.Specs = len(files)
+	s.Partial = run.Shards != nil && len(run.Shards.Missing) > 0 || slices.ContainsFunc(r.Coverage, func(n CoverageNote) bool {
+		return n.Reason == SkipOnlyFailures && (n.Framework == "" || n.Framework == run.Framework)
+	})
 	return s
 }
 

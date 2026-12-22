@@ -31,9 +31,10 @@ import {
 } from './e2eApi'
 import './e2e.css'
 import { setUpReports } from './parts'
+import { grownText, suiteSize } from './size'
 import { RunRows, SpecStatRows, TestStatRows } from './StatRows'
 import { TestHistory } from './TestHistory'
-import type { Coverage, E2EFleet } from './types'
+import type { Coverage, E2EFleet, TrendDay } from './types'
 
 const ALL = ''
 const BASE = 'e2e'
@@ -94,6 +95,32 @@ const spark = (values: (number | null)[], label: string, kind: 'line' | 'bars' =
 
 const none = 'Not available: no run in this range could tell.'
 
+const sizeInfo =
+  'How many tests and spec files a run has: the middle run of the newest day, without the runs that miss a part of their report.'
+
+const Size = ({ repo, days, loaded }: { repo: string; days: readonly TrendDay[]; loaded: boolean }) => {
+  const size = suiteSize(days)
+  const grown = repo && size ? grownText(size) : undefined
+  return (
+    <Stat
+      id="e2e-size"
+      title="Tests in a run"
+      info={`${sizeInfo} ${repo ? 'The number with a sign is the change since the first day of the time range.' : 'The runs of all repositories count together: pick one to see if its suite grows.'}`}
+      {...(loaded && !size
+        ? { off: 'Not available: no run in this range has a whole report.' }
+        : {
+            value: size ? String(size.tests) : '–',
+            sub: size ? plural(size.specs, 'spec file') : '–',
+            spark: spark(
+              days.map((d) => d.tests),
+              'Tests in a run by day',
+            ),
+            ...(grown ? { delta: { text: grown, tone: 'neutral' as const } } : {}),
+          })}
+    />
+  )
+}
+
 const Overall = ({ repo }: { repo: string }) => {
   const data: E2EFleet | undefined = useE2eFleetInfiniteQuery(useE2EScope(repo)).data?.pages[0]
   const days = data?.trend ?? []
@@ -142,6 +169,7 @@ const Overall = ({ repo }: { repo: string }) => {
                 ),
               })}
         />
+        <Size repo={repo} days={days} loaded={data !== undefined} />
         <Stat
           id="e2e-runs"
           title="Runs"

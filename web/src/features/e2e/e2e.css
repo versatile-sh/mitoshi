@@ -819,10 +819,27 @@
   --frame-cols: minmax(0, 5fr) minmax(0, 4fr);
 }
 .e2e-trend .stat {
+  display: flex;
+  flex-direction: column;
   min-block-size: 5.5rem;
 }
+.e2e-trend :has(+ .spark) {
+  margin-block-end: var(--space-1);
+}
 .e2e-trend .spark {
-  margin-block-start: var(--space-1);
+  flex: none;
+  margin-block-start: auto;
+}
+.e2e-trend > .stat-tiles {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+@container page (max-width: 56rem) {
+  .e2e-trend > .stat-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .e2e-trend .stat:last-child {
+    grid-column: 1 / -1;
+  }
 }
 .e2e-flag {
   display: inline-flex;

@@ -206,12 +206,15 @@ export type RunRow = {
   totals: Totals
 }
 
+/** The runs of one UTC day; `tests` and `specs` are the median size of a run, null when every run of the day misses a part. */
 export type TrendDay = {
   day: string
   runs: number
   pass_rate: number | null
   flaky_rate: number | null
   p50_ms: number | null
+  tests: number | null
+  specs: number | null
 }
 
 export type E2EFleet = {

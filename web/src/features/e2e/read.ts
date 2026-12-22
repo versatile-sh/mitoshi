@@ -270,6 +270,8 @@ export const readFleet = (body: unknown): E2EFleet => {
       pass_rate: numOrNull(d['pass_rate']),
       flaky_rate: numOrNull(d['flaky_rate']),
       p50_ms: numOrNull(d['p50_ms']),
+      tests: numOrNull(d['tests']),
+      specs: numOrNull(d['specs']),
     })),
     coverage: coverage(o['coverage']),
     next: str(o['next']),
