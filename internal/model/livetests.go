@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -49,8 +50,28 @@ type TestResult struct {
 // Key identifies the test inside a repository's history.
 func (r TestResult) Key() string { return r.Pkg + "\x00" + r.Name }
 
+// TrimResults cuts rs in place to limit and returns how many results it left out. The oldest go first,
+// and what goes last is a failure or, in a browser suite, the result of a whole spec file.
+func TrimResults(rs []TestResult, limit int, suite bool) ([]TestResult, int) {
+	over := len(rs) - limit
+	if over <= 0 {
+		return rs, 0
+	}
+	left := over
+	kept := rs[:0]
+	for _, r := range rs {
+		if left > 0 && r.Outcome != OutcomeFail && (!suite || r.Name != "") {
+			left--
+			continue
+		}
+		kept = append(kept, r)
+	}
+	clear(rs[len(kept):])
+	return slices.Delete(kept, 0, left), over
+}
+
 // TestBatch is what a sampler sends for one job every couple of seconds: the full set of running tests, the tests that finished since the previous batch and the counters.
-// Dropped counts finished results the sampler left out to stay inside its caps; RunningMore counts running tests beyond MaxLiveRunning.
+// Dropped counts finished results left out to stay inside the caps, RunningMore running tests beyond MaxLiveRunning; with a Suite, Running and the counters are spec files.
 type TestBatch struct {
 	JobID       int64        `json:"job_id"`
 	Seq         int64        `json:"seq"`
@@ -63,9 +84,10 @@ type TestBatch struct {
 	RunningMore int          `json:"running_more,omitempty"`
 	Finished    []TestResult `json:"finished,omitempty"`
 	Dropped     int          `json:"dropped,omitempty"`
+	Suite       *SuiteState  `json:"suite,omitempty"`
 }
 
-// JobTests is the live per-test state of one job as the server holds it.
+// JobTests is the live per-test state of one job as the server holds it; SilentS is how long ago, by its clock, the last message came.
 type JobTests struct {
 	JobID       int64        `json:"job_id"`
 	Seq         int64        `json:"seq"`
@@ -78,11 +100,14 @@ type JobTests struct {
 	RunningMore int          `json:"running_more,omitempty"`
 	Finished    []TestResult `json:"finished"`
 	Dropped     int          `json:"dropped,omitempty"`
+	Suite       *SuiteState  `json:"suite,omitempty"`
+	SilentS     float64      `json:"silent_s,omitempty"`
 }
 
-// RunLiveTests is the answer of GET /api/run/tests: the live or stored per-test state of every job of a run.
+// RunLiveTests is the answer of GET /api/run/tests: the live or stored per-test state of every job of one run attempt.
 type RunLiveTests struct {
-	Jobs []JobTests `json:"jobs"`
+	RunAttempt int        `json:"run_attempt"`
+	Jobs       []JobTests `json:"jobs"`
 }
 
 // EventRunTests is the live stream event whose data is a TestBatch of one job.

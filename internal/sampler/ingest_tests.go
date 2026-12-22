@@ -52,14 +52,7 @@ func mergeBatch(have *model.TestBatch, b model.TestBatch) *model.TestBatch {
 	}
 	finished := append(have.Finished, b.Finished...)
 	*have = b
-	have.Finished = finished
-	for len(have.Finished) > testsMaxQueue {
-		i := slices.IndexFunc(have.Finished, func(t model.TestResult) bool { return t.Outcome != model.OutcomeFail })
-		if i < 0 {
-			i = 0
-		}
-		have.Finished = slices.Delete(have.Finished, i, i+1)
-	}
+	have.Finished, _ = model.TrimResults(finished, testsMaxQueue, b.Suite != nil)
 	return have
 }
 

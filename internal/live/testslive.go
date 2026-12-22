@@ -62,18 +62,8 @@ func (s *testStore) apply(ref model.RunRef, b model.TestBatch) error {
 			st.Finished = append(st.Finished, r)
 		}
 	}
-	trimFinished(st)
+	st.Finished, _ = model.TrimResults(st.Finished, model.MaxLiveFinished, st.Suite != nil)
 	return nil
-}
-
-func trimFinished(st *model.JobTests) {
-	for len(st.Finished) > model.MaxLiveFinished {
-		i := slices.IndexFunc(st.Finished, func(r model.TestResult) bool { return r.Outcome != model.OutcomeFail })
-		if i < 0 {
-			i = 0
-		}
-		st.Finished = slices.Delete(st.Finished, i, i+1)
-	}
 }
 
 func (s *testStore) evictLocked(keep sampleKey) {
