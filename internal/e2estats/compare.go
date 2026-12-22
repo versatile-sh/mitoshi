@@ -22,14 +22,11 @@ type Changes struct {
 	Whole bool
 }
 
-var losesTests = []string{
-	model.SkipMissingShard, model.SkipFailed, model.SkipExpired, model.SkipTooLarge, model.SkipTooManyArtifacts, model.SkipTooManyEntries,
-	model.SkipTruncated, model.SkipUnknownFormat, model.SkipUnknownVersion, model.SkipOnlyFailures,
-}
+var keepsTests = []string{model.SkipDuplicateTest, model.SkipJUnitOnly, model.SkipOtherAttempt, model.SkipOtherNames}
 
-// Hides reports whether a coverage note means that tests of one tool may be missing from a report.
+// Hides reports whether a coverage note means that tests of one tool may be missing from a report. A reason that is not known to be harmless does.
 func Hides(n model.CoverageNote, framework string) bool {
-	return (n.Framework == "" || n.Framework == framework) && slices.Contains(losesTests, n.Reason)
+	return (n.Framework == "" || n.Framework == framework) && !slices.Contains(keepsTests, n.Reason)
 }
 
 // AllShards reports whether the report itself proves that every shard of the tool is in.

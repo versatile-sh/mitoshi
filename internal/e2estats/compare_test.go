@@ -306,6 +306,7 @@ func TestGapsNameWhatHidesTests(t *testing.T) {
 		"a shard left nothing":         {done, left, []model.CoverageNote{note(model.SkipMissingShard, model.E2EPlaywright), note(model.SkipMissingShard, model.E2EPlaywright)}, []string{model.SkipMissingShard}},
 		"the other tool lacks a shard": {done, nil, []model.CoverageNote{note(model.SkipMissingShard, model.E2ECypress)}, nil},
 		"an artifact nobody read":      {done, whole, []model.CoverageNote{note(model.SkipTooLarge, ""), note(model.SkipFailed, "")}, []string{model.SkipTooLarge, model.SkipFailed}},
+		"a reason nobody judged yet":   {done, whole, []model.CoverageNote{note("a_new_reason", "")}, []string{"a_new_reason"}},
 		"left by a later attempt":      {done, nil, []model.CoverageNote{note(model.SkipOtherAttempt, "")}, nil},
 		"the failed jobs again":        {again, nil, []model.CoverageNote{note(model.SkipOtherAttempt, "")}, []string{model.SkipOtherAttempt}},
 		"every job again":              {again, whole, []model.CoverageNote{note(model.SkipOtherAttempt, "")}, nil},
