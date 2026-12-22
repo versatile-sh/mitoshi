@@ -3,6 +3,7 @@ import type { JobTests, LiveTest } from '../livetests/types'
 import {
   foundIn,
   momentOf,
+  openedIn,
   sameFile,
   senderOf,
   specsOfJob,
@@ -12,7 +13,7 @@ import {
   type SuiteJob,
 } from './liveResults'
 import type { MachineReport, Unsent, UnsentSpec } from './machines'
-import type { E2EReport, Totals } from './types'
+import type { E2EReport, E2ERun, Totals } from './types'
 
 /** After this long without a word from its sampler a machine counts as silent: a check run speaks every 30 seconds and is read some time later. */
 export const SILENT_MS = 120_000
@@ -27,7 +28,7 @@ export type RunJob = Pick<Job, 'id' | 'name' | 'status' | 'completed_at'>
 /** Spec files by what became of them, for the bar of a machine. */
 export type SpecCounts = { passed: number; failed: number; not_run: number; running: number; left: number }
 
-/** One machine of a suite: what its job sends live, what its report told, or that nobody heard from it yet. `heard_at` is null without a sampler, `over_at` is when its job ended, and `failed` counts its failed tests and the spec files that failed as a whole. */
+/** One machine of a suite: what its job sends live, what its report told, or that nobody heard from it yet. `heard_at` is null without a sampler, `over_at` is when its job ended, `missing` says that the report of the whole run lacks it and is null until that one is here, and `failed` counts its failed tests and the spec files that failed as a whole. */
 export type LiveMachine = {
   key: string
   name: string
@@ -39,6 +40,7 @@ export type LiveMachine = {
   over: boolean
   over_at: number | null
   reported: boolean
+  missing: boolean | null
   planned: number | null
   specs: SpecCounts
   carried: number
@@ -58,7 +60,9 @@ export type LiveTotals = {
   unsure: number
 }
 
+/** `final` says that the report of the whole run is here. */
 export type LiveView = {
+  final: boolean
   machines: LiveMachine[]
   specs: LiveSpec[]
   totals: LiveTotals
@@ -71,6 +75,7 @@ export type MachineState =
   | 'between'
   | 'silent'
   | 'ended'
+  | 'closed'
   | 'reported'
   | 'unreported'
   | 'lost'
@@ -198,6 +203,7 @@ const quiet: Omit<LiveMachine, 'key' | 'name' | 'shard' | 'shards'> = {
   over: false,
   over_at: null,
   reported: false,
+  missing: null,
   planned: null,
   specs: { passed: 0, failed: 0, not_run: 0, running: 0, left: 0 },
   carried: 0,
@@ -208,10 +214,17 @@ const quiet: Omit<LiveMachine, 'key' | 'name' | 'shard' | 'shards'> = {
 
 type Part = { job: SuiteJob; name: string; cover: Cover; tests: Counts; specs: LiveSpec[] }
 
+/** Whether the report of the whole run has nothing from the shard of a job; a job without shards cannot be told from another one of its tool. */
+const isMissing = ({ runner, suite }: SuiteJob, runs: readonly E2ERun[]): boolean =>
+  runs
+    .filter((r) => runner === 'spec' || r.framework === runner)
+    .every((r) => r.shards?.missing.includes(suite.shard) ?? false)
+
 const machineOf = (
   { job, name, cover, tests, specs }: Part,
   info: RunJob | undefined,
   over: boolean,
+  whole: readonly E2ERun[] | null,
 ): LiveMachine => {
   const { suite } = job
   const { late } = cover
@@ -230,6 +243,7 @@ const machineOf = (
     over: done,
     over_at: momentOf(info?.completed_at),
     reported: cover.reported,
+    missing: whole && isMissing(job, whole),
     planned: job.total ? Math.max(job.total, ended) : null,
     specs: {
       passed: Math.max(0, job.done - job.failed - suite.not_run) + late.passed,
@@ -345,6 +359,7 @@ export const liveView = ({
 }): LiveView => {
   const reports = report?.machines ?? []
   const runs = { runs: report?.runs ?? [] }
+  const whole = over && report && report.machines === undefined ? report.runs : null
   const parts = partsOf(suites, jobs, runs, reports)
   const alone = reports.filter(isAlone).map((m, i) => aloneOf(m, runs, i))
   const live = parts.map((p) =>
@@ -352,9 +367,16 @@ export const liveView = ({
       p,
       jobs.find((j) => j.id === p.job.job_id),
       over,
+      whole,
     ),
   )
-  const specs = [...parts, ...alone].flatMap((p) => p.specs).toSorted(newestFirst)
+  const came = [...parts, ...alone].flatMap((p) => p.specs).toSorted(newestFirst)
+  const specs = whole
+    ? openedIn(
+        came,
+        whole.flatMap((r) => r.tests),
+      )
+    : came
   const counts = addAll([...parts.map((p) => p.tests), ...alone.map((a) => countsOf(a.part.totals))])
   const ended = sum([
     ...parts.map(({ job, cover }) =>
@@ -363,6 +385,7 @@ export const liveView = ({
     ...alone.map((a) => a.part.specs - a.machine.specs.not_run),
   ])
   return {
+    final: whole !== null,
     machines: [
       ...live.toSorted(byName),
       ...alone.map((a) => a.machine).toSorted(byName),
@@ -398,7 +421,10 @@ export const stateOf = (m: LiveMachine, now: number): MachineState => {
   const busy = m.specs.running > 0 && !m.ended
   if (m.reported && !busy) return 'reported'
   if (m.heard_at === null) return 'unheard'
-  if (isDone(m)) return isLate(m, now) ? 'unreported' : 'ended'
+  if (isDone(m)) {
+    if (m.missing === false) return 'closed'
+    return m.missing || isLate(m, now) ? 'unreported' : 'ended'
+  }
   if (wasSilent(m, now)) return 'silent'
   if (m.over) return 'lost'
   if (busy) return 'running'

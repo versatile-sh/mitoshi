@@ -78,7 +78,11 @@ const titleKey = (titles: readonly string[]): string => titles.join('\u0000')
 
 const NTH = / #\d+$/
 
-const isSameTest = (live: SuiteTest, title: string, t: E2ETest): boolean => {
+const isSameTest = (
+  live: Pick<SuiteTest, 'spec' | 'title' | 'project'>,
+  title: string,
+  t: E2ETest,
+): boolean => {
   if (!sameFile(live.spec, t.spec)) return false
   if (live.title.length === 0) return t.title_path.length === 1 && sameFile(t.title_path[0] ?? '', live.spec)
   return title === titleKey(t.title_path) && (!live.project || live.project === t.project)
@@ -165,6 +169,28 @@ export const specsOfJob = (
   for (const { test, at } of found)
     under(specs, test.spec, () => blank(test.spec, machine, key, at)).tests.push(reportedTest(test))
   return [...specs.values()].map(judged)
+}
+
+/** The specs that came live, with the tests that the report of the whole run has as well: they open there, and the rest stays as it came. */
+export const openedIn = (specs: readonly LiveSpec[], tests: readonly E2ETest[]): LiveSpec[] => {
+  const named = new Map<string, E2ETest[]>()
+  for (const t of tests) {
+    const title = titleKey(t.title_path)
+    const same = named.get(title)
+    if (same) same.push(t)
+    else named.set(title, [t])
+  }
+  return specs.map((s) => ({
+    ...s,
+    tests: s.tests.map((t) => {
+      const live = { spec: s.spec, title: t.title_path, project: t.project }
+      const title = titleKey(t.title_path)
+      const hit = [title, title.replace(NTH, '')]
+        .flatMap((n) => named.get(n)?.filter((r) => isSameTest(live, n, r)) ?? [])
+        .at(0)
+      return hit ? { ...t, test: hit.id, pictures: hit.pictures } : t
+    }),
+  }))
 }
 
 /** The specs of a report that no job sent live. */

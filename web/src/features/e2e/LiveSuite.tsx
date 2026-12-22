@@ -58,12 +58,12 @@ const flakyText = (t: LiveTotals): string => {
 
 const NO_TESTS = 'Not available: its specs came without a list of their tests.'
 
-const Ended = ({ machines, over, when }: { machines: LiveMachine[]; over: boolean; when: string }) => {
+const Ended = ({ machines, over }: { machines: LiveMachine[]; over: boolean }) => {
   const { value, sub } = specsText(machines, over, useLiveClock(over))
   return (
     <Stat
       id="live-done"
-      title={`Specs ended ${when}`}
+      title={over ? 'Specs that ended' : 'Specs ended so far'}
       info="Spec files that ended, of those the machines were given. A plus sign means that a machine nobody heard from yet can add more. A spec that was not run does not count as ended. Earlier means that an attempt before this one ran it."
       value={value}
       sub={sub}
@@ -104,7 +104,7 @@ const Totals = ({ view, over, when }: { view: LiveView; over: boolean; when: str
           info="Tests that passed on their first attempt, of every test that a spec which ended told. A spec without tests ended, but its runner did not list them."
           {...(untold ? { off: NO_TESTS } : { value: String(t.passed), sub: passedText(t) })}
         />
-        <Ended machines={view.machines} over={over} when={when} />
+        <Ended machines={view.machines} over={over} />
       </StatGrid>
     </div>
   )
@@ -160,11 +160,11 @@ export const LiveSuite = ({
     () => ({
       test: (id) => runHref(route, { tab: 'tests', tests: { ...focus, test: id } }),
       log: (job) => href(withPane(route, job, 'logs')),
-      pending: over
+      pending: view.final
         ? 'No report has it, so its error is not known here.'
         : 'It opens once the report of its machine is here.',
     }),
-    [route, focus, over],
+    [route, focus, view.final],
   )
   return (
     <>

@@ -51,6 +51,7 @@ const machine = (over: Partial<LiveMachine> = {}): LiveMachine => ({
   together: false,
   ended: false,
   reported: false,
+  missing: null,
   over: false,
   over_at: null,
   heard_at: NOW,
@@ -108,6 +109,7 @@ const draw = ({ over = false, focus = {}, sync, ...view }: Drawn = {}): string =
     <ConfigProvider value={{ mode: 'server', repos: ['o/r'], ...(sync ? { sync } : {}) }}>
       <LiveSuite
         view={{
+          final: false,
           machines: [machine()],
           specs: [],
           totals: totals(),
@@ -333,6 +335,14 @@ describe('LiveSuite', () => {
       expect(doing({ ...ended, over: true, heard_at: NOW - 600_000 }, true)).toContain(
         'Suite ended and left no report',
       )
+    })
+
+    it('says no more than that it ended once the report of the whole run is here', () => {
+      const ended = { ended: true, over: true, specs: counts({ passed: 4 }), heard_at: NOW - 600_000 }
+      const text = doing({ ...ended, missing: false }, true)
+      expect(text).toContain('4 of 4 specs Suite ended')
+      expect(text).not.toMatch(/Suite ended(,| and) /)
+      expect(doing({ ...ended, missing: true }, true)).toContain('Suite ended and left no report')
     })
 
     it('asks for a refresh when nothing else reads the report of a suite that ended', () => {

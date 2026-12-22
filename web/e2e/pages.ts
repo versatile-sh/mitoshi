@@ -206,9 +206,9 @@ export const crowdOf = (jobs: number, specs: number, shards: number) => async (p
   })(page)
 }
 
-const endedWithoutReport = async (page: Page) => {
+const endedWith = (report: Record<string, unknown>) => async (page: Page) => {
   const ended = { status: 'completed', conclusion: 'failure', completed_at: '2026-12-18T15:14:00Z' }
-  await patched('run/e2e-live', { runs: [], coverage: [], machines: undefined })(page)
+  await patched('run/e2e-live', { ...report, machines: undefined })(page)
   await edited('run-live', (body) => ({
     ...body,
     run: Object.assign(body['run'] as object, ended),
@@ -247,7 +247,13 @@ const runTests: PageCase[] = [
   { id: 'run-tests-live-start', hash: RUN_TESTS, query: 'run=live', mock: noSpecYet },
   { id: 'run-tests-live-no-report', hash: `${RUN_TESTS}&tool=report`, query: 'run=live', mock: noReportYet },
   { id: 'run-tests-live-reported', hash: `${RUN_TESTS}&tool=playwright`, query: 'run=live' },
-  { id: 'run-tests-live-ended', hash: RUN_TESTS, query: 'run=live', mock: endedWithoutReport },
+  {
+    id: 'run-tests-live-ended',
+    hash: RUN_TESTS,
+    query: 'run=live',
+    mock: endedWith({ runs: [], coverage: [] }),
+  },
+  { id: 'run-tests-live-over', hash: `${RUN_TESTS}&tool=live`, query: 'run=live', mock: endedWith({}) },
   { id: 'run-tests-live-on-demand', hash: RUN_TESTS, query: 'run=live&sync=on-demand' },
   {
     id: 'run-tests-live-crowd',

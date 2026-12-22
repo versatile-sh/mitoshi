@@ -84,6 +84,7 @@ const said: Record<
   together: { icon: 'clock', tone: 'neutral', text: 'No result yet, they may come all at once' },
   between: { icon: 'clock', tone: 'neutral', text: 'Waiting for the next spec' },
   ended: { icon: 'clock', tone: 'neutral', text: 'Suite ended, waiting for its report' },
+  closed: { icon: 'check', tone: 'neutral', text: 'Suite ended' },
   reported: { icon: 'check', tone: 'ok', text: 'Its report is here' },
   unreported: { icon: 'alert', tone: 'warn', text: 'Suite ended and left no report' },
   lost: { icon: 'alert', tone: 'warn', text: 'The job ended before its suite did' },

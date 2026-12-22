@@ -564,6 +564,60 @@ describe('liveView', () => {
     expect(of(1, 1)).toEqual(['e2e, shard 1 #1', 'e2e, shard 1 #2'])
   })
 
+  describe('once the report of the whole run is here', () => {
+    const card = bad('tests/pay.spec.ts', ['Pay', 'by card'], 2)
+    const tax = bad('tests/tax.spec.ts', ['Tax'], 3)
+    const suites = suitesOf(
+      readRunTests(
+        {
+          jobs: [
+            job(1, { done: 4, running: [], suite: suite({ ended: true, trouble: [card] }) }),
+            job(2, { done: 4, running: [], suite: suite({ ended: true, shard: 2, trouble: [tax] }) }),
+          ],
+        },
+        NOW,
+      ).jobs,
+    )
+    const over = (runs: ReturnType<typeof e2eRun>[], machines?: MachineReport[]) =>
+      liveView({
+        suites,
+        report: { runs, ...(machines ? { machines } : {}) },
+        jobs: named({ status: 'completed', completed_at: at(10) }),
+        attempt: 1,
+        over: true,
+      })
+    const statesIn = (seen: ReturnType<typeof over>) => seen.machines.map((m) => stateOf(m, NOW))
+    const last = e2eRun({
+      tests: [pay({ pictures: 2, duration_ms: 1, outcome: 'flaky' })],
+      shards: { total: 2, reported: [1], missing: [2] },
+    })
+
+    it('opens the tests it has, and leaves every result as it came', () => {
+      const { final, specs, totals: sums } = over([last])
+      expect(final).toBe(true)
+      expect(specs.flatMap((s) => s.tests)).toMatchObject([
+        { title_path: ['Tax'], test: null, pictures: null, outcome: 'failed' },
+        { title_path: ['Pay', 'by card'], test: 'pay', pictures: 2, outcome: 'failed', duration_ms: null },
+      ])
+      expect(sums).toMatchObject({ tests: 12, failed: 2 })
+    })
+
+    it('names the machine it lacks, and no longer says that a report is due', () => {
+      expect(statesIn(over([last]))).toEqual(['closed', 'unreported'])
+      expect(statesIn(over([e2eRun()]))).toEqual(['closed', 'closed'])
+    })
+
+    it('knows at once that nothing reported', () => {
+      expect(statesIn(over([]))).toEqual(['unreported', 'unreported'])
+    })
+
+    it('still waits while only some reports were read', () => {
+      const seen = over([last], [])
+      expect(seen.final).toBe(false)
+      expect(statesIn(seen)).toEqual(['ended', 'ended'])
+    })
+  })
+
   it('shows no spec at work once the job or the run is over', () => {
     const jobs = named({ status: 'completed', completed_at: at(9) })
     for (const over of [{ jobs }, { over: true }])
@@ -598,6 +652,7 @@ describe('stateOf', () => {
     over: false,
     over_at: null,
     reported: false,
+    missing: null,
     planned: 4,
     specs: { passed: 1, failed: 0, not_run: 0, running: 0, left: 3 },
     carried: 0,
