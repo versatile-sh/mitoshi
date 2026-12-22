@@ -246,6 +246,30 @@ func (f Finder) Find(ctx context.Context, run model.Run, to Target, tools []mode
 	return out, ctx.Err()
 }
 
+func (b Base) summary() *model.E2EBase {
+	return &model.E2EBase{
+		RunID: b.Run.ID, RunAttempt: b.Run.Attempt, RunNumber: b.Run.Number, SHA: b.Run.SHA, At: startOf(b.Run), DurationMS: b.Tool.DurationMS, Totals: b.Tool.Totals,
+		Gaps: e2estats.Gaps(b.Run, b.Report, b.Tool),
+	}
+}
+
+func lost(rep model.E2ERunReport, bases map[string]Base) (out []Base) {
+	seen := map[string]bool{}
+	for _, tool := range rep.Runs {
+		seen[tool.Framework] = true
+	}
+	for _, tool := range rep.Runs {
+		b := bases[tool.Framework]
+		for _, other := range b.Report.Runs {
+			if !seen[other.Framework] {
+				seen[other.Framework] = true
+				out = append(out, Base{Run: b.Run, Report: b.Report, Tool: other})
+			}
+		}
+	}
+	return out
+}
+
 // Compare puts the comparison of a run together. The failure states of rep must come from the results that bases or Window select.
 // A nil changed means that the run has no pull request or that its files are unknown.
 func Compare(run model.Run, rep model.E2ERunReport, to Target, bases map[string]Base, changed *e2estats.Changes) model.E2EComparison {
@@ -262,12 +286,18 @@ func Compare(run model.Run, rep model.E2ERunReport, to Target, bases map[string]
 			out.Runs = append(out.Runs, c)
 			continue
 		}
-		base := e2estats.Side{Run: b.Tool, Gaps: e2estats.Gaps(b.Run, b.Report, b.Tool)}
-		c := e2estats.Compare(here, &base, changed)
-		c.Base = &model.E2EBase{
-			RunID: b.Run.ID, RunAttempt: b.Run.Attempt, RunNumber: b.Run.Number, SHA: b.Run.SHA, At: startOf(b.Run), DurationMS: b.Tool.DurationMS, Totals: b.Tool.Totals, Gaps: base.Gaps,
+		if e2estats.Broke(run) && e2estats.LacksProject(tool, b.Tool) {
+			here.Gaps = append(here.Gaps, model.E2EGapProject)
 		}
+		before := b.summary()
+		c := e2estats.Compare(here, &e2estats.Side{Run: b.Tool, Gaps: before.Gaps}, changed)
+		c.Base = before
 		out.Runs = append(out.Runs, c)
+	}
+	if e2estats.Broke(run) {
+		for _, b := range lost(rep, bases) {
+			out.Runs = append(out.Runs, model.E2EToolComparison{Framework: b.Tool.Framework, Base: b.summary(), Gaps: []string{model.E2EGapReport}})
+		}
 	}
 	return out
 }

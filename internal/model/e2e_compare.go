@@ -14,10 +14,14 @@ const (
 	E2ENoBaseFormat   = "other_format"
 )
 
-// What else may hide tests of a run besides the reasons of its coverage notes: it is not over, or a job of it was cancelled or timed out.
+// What else may hide tests of a run besides the reasons of its coverage notes: it is not over, a job or the tool was stopped, or the tool hit an
+// error outside the tests. The last two need a run that did not succeed: a project of the base has no test here, or the whole tool no report.
 const (
 	E2EGapRunning = "still_running"
 	E2EGapStopped = "stopped"
+	E2EGapErrors  = "global_errors"
+	E2EGapProject = "missing_project"
+	E2EGapReport  = "no_report"
 )
 
 // E2EComparedTest is one test of a comparison: Outcome is empty when only the base has it, BaseOutcome when the base has no result of it.
@@ -78,7 +82,7 @@ type E2EBase struct {
 }
 
 // E2EToolComparison compares the tests of one tool. Base is nil when there is nothing to compare with: NoBase says why, and Looked how many
-// earlier runs were looked at. Gaps names what may hide tests of this run. Changed is nil without a pull request or when its files are unknown.
+// earlier runs were looked at. Gaps names what may hide tests of this run; with no_report there are no totals and no lists to read.
 type E2EToolComparison struct {
 	Framework  string         `json:"framework"`
 	Base       *E2EBase       `json:"base"`
@@ -124,7 +128,8 @@ type E2EComparison struct {
 }
 
 // E2EPullReport is the answer of GET /api/pr/e2e: the comparison of each run of the head commit that has browser tests, empty when none has.
-// Reading counts the runs known to have such tests that are still being read, Looking the others, and NotRead the runs nobody looked into.
+// A run without a tool belongs to a workflow that had such tests before, and is still going or failed without a report. Reading counts the runs
+// known to have such tests that are still being read, Looking the others, and NotRead the runs nobody looked into.
 type E2EPullReport struct {
 	Repo    string          `json:"repo"`
 	Number  int             `json:"number"`

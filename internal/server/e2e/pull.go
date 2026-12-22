@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/versatile-sh/mitoshi/internal/e2ebase"
+	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -62,7 +63,8 @@ func pick(runs []model.Run, known map[string]bool) (picked []pullRun, left int) 
 }
 
 // Pull compares the newest run of each workflow on the head commit of a pull request, when it has browser tests, by the name of the workflow.
-// It looks into every workflow known to have such tests and at most 8 others, and what ctx leaves no time for is counted for the next call.
+// It looks into every workflow known to have such tests and at most 8 others, and counts what ctx leaves no time for. A known workflow that is
+// still going, or that failed and left no report, comes back without any tool.
 func (s *Service) Pull(ctx context.Context, pr model.PRSummary) (model.E2EPullReport, error) {
 	out := model.E2EPullReport{Repo: pr.Repo, Number: pr.Number, SHA: pr.HeadSHA, Runs: []model.E2EComparison{}}
 	src := s.bases(pr.Repo)
@@ -97,7 +99,7 @@ func (s *Service) Pull(ctx context.Context, pr model.PRSummary) (model.E2EPullRe
 		case p.err != nil:
 			left++
 			s.cfg.Log.WarnContext(ctx, "browser tests of a pull request unavailable", "repo", pr.Repo, "run", p.run.ID, "err", p.err.Error())
-		case len(p.got.Runs) > 0 || (p.known && p.got.Running):
+		case len(p.got.Runs) > 0 || (p.known && (p.got.Running || e2estats.Broke(p.run))):
 			out.Runs = append(out.Runs, p.got)
 		}
 	}

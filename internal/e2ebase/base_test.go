@@ -244,3 +244,38 @@ func TestCompareNamesTheBaseAndThePullRequest(t *testing.T) {
 		t.Errorf("facts = %+v", facts)
 	}
 }
+
+func TestAJobThatDiedLeavesNoRemovedTests(t *testing.T) {
+	t.Parallel()
+	in := func(project string) model.E2ETest {
+		return model.E2ETest{ID: project, Project: project, Outcome: model.E2EPassed}
+	}
+	both, one := tool(model.E2EPlaywright, model.E2ESourcePlaywrightBlob, in("chromium"), in("firefox")), tool(model.E2EPlaywright, model.E2ESourcePlaywrightBlob, in("chromium"))
+	cy := tool(model.E2ECypress, model.E2ESourceCypress, in("electron"))
+	bases := map[string]Base{model.E2EPlaywright: {Run: done(9, 1, "success"), Report: report(cy, both), Tool: both}}
+	for name, c := range map[string]struct {
+		how  model.Conclusion
+		gaps []string
+		lost bool
+	}{"every job succeeded": {"success", []string{}, false}, "a job failed": {"failure", []string{model.E2EGapProject}, true}} {
+		got := Compare(done(10, 0, c.how), report(one), Target{Branch: "main"}, bases, nil)
+		pw := got.Runs[0]
+		if !slices.Equal(pw.Gaps, c.gaps) || (pw.Removed == nil) != c.lost || (!c.lost && pw.Removed.Count != 1) {
+			t.Errorf("%s: gaps %v removed %+v", name, pw.Gaps, pw.Removed)
+		}
+		if (len(got.Runs) == 2) != c.lost {
+			t.Errorf("%s: %d tools", name, len(got.Runs))
+			continue
+		}
+		if c.lost {
+			if gone := got.Runs[1]; gone.Framework != model.E2ECypress || !slices.Equal(gone.Gaps, []string{model.E2EGapReport}) || gone.Base == nil || gone.Base.Totals.Tests != 1 || len(gone.Lists()) != 0 {
+				t.Errorf("%s: the tool without a report = %+v", name, gone)
+			}
+		}
+	}
+	going := done(10, 0, "")
+	going.Status, going.Jobs = model.StatusInProgress, []model.Job{{Conclusion: model.ConclusionFailure}}
+	if got := Compare(going, report(one), Target{Branch: "main"}, bases, nil); len(got.Runs) != 1 || !slices.Equal(got.Runs[0].Gaps, []string{model.E2EGapRunning}) {
+		t.Errorf("a run that is not over = %+v", got.Runs)
+	}
+}

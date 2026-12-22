@@ -294,6 +294,15 @@ func TestAPullRequestShowsEachWorkflowWithBrowserTests(t *testing.T) {
 		t.Error("the pull request is known, nobody has to look for it")
 	}
 
+	for conclusion, listed := range map[model.Conclusion]int{model.ConclusionFailure: 1, model.ConclusionSuccess: 0} {
+		died := at(runOn(25, "smoke", "pull_request", "topic", 7), string(conclusion))
+		died.Conclusion = conclusion
+		src.runs = append(src.runs, died)
+		if got, err = s.Pull(t.Context(), model.PRSummary{Repo: "o/r", Number: 7, Base: "main", HeadSHA: string(conclusion)}); err != nil || len(got.Runs) != listed {
+			t.Errorf("a known workflow that ended in %s without a report = %+v, %v", conclusion, got.Runs, err)
+		}
+	}
+
 	src.hold = make(chan struct{})
 	defer close(src.hold)
 	src.runs = append(src.runs, at(runOn(30, "smoke", "pull_request", "topic", 6), "next"), at(runOn(31, "unit", "pull_request", "topic", 6), "next"), at(skipped, "next"))

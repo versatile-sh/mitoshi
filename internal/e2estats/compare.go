@@ -35,15 +35,19 @@ func Hides(n model.CoverageNote, framework string) bool {
 // AllShards reports whether the report itself proves that every shard of the tool is in.
 func AllShards(tool model.E2ERun) bool { return tool.Shards != nil && len(tool.Shards.Missing) == 0 }
 
-// Gaps names what may hide tests of one tool: the run is not over, a job was stopped, a shard left nothing, an artifact was not read or cut.
+// Gaps names what may hide tests of one tool: the run is not over, a job or the tool was stopped, a shard left nothing, an artifact was not read.
 // An artifact of another attempt hides tests only in a later attempt, which runs the failed jobs again and leaves the others out.
 func Gaps(run model.Run, rep model.E2ERunReport, tool model.E2ERun) []string {
 	out := []string{}
 	if run.Status != model.StatusCompleted {
 		out = append(out, model.E2EGapRunning)
 	}
-	if !AllShards(tool) && stopped(run) {
+	cut := tool.Status == model.E2EAttemptTimedOut || tool.Status == model.E2EAttemptInterrupted
+	if cut || (!AllShards(tool) && ended(run, model.ConclusionCancelled, model.ConclusionTimedOut)) {
 		out = append(out, model.E2EGapStopped)
+	}
+	if tool.Errors > 0 {
+		out = append(out, model.E2EGapErrors)
 	}
 	for _, n := range rep.Coverage {
 		rerun := n.Reason == model.SkipOtherAttempt && run.Attempt > 1 && !AllShards(tool)
@@ -54,9 +58,22 @@ func Gaps(run model.Run, rep model.E2ERunReport, tool model.E2ERun) []string {
 	return out
 }
 
-func stopped(run model.Run) bool {
-	cut := func(c model.Conclusion) bool { return c == model.ConclusionCancelled || c == model.ConclusionTimedOut }
-	return cut(run.Conclusion) || slices.ContainsFunc(run.Jobs, func(j model.Job) bool { return cut(j.Conclusion) })
+func ended(run model.Run, how ...model.Conclusion) bool {
+	return slices.Contains(how, run.Conclusion) || slices.ContainsFunc(run.Jobs, func(j model.Job) bool { return slices.Contains(how, j.Conclusion) })
+}
+
+// Broke reports whether the run is over and a job of it did not succeed, so a report that is not there may have been lost with that job.
+func Broke(run model.Run) bool {
+	return run.Status == model.StatusCompleted && ended(run, model.ConclusionFailure, model.ConclusionCancelled, model.ConclusionTimedOut)
+}
+
+// LacksProject reports whether a project that base has left no test at all in here.
+func LacksProject(here, base model.E2ERun) bool {
+	mine := map[string]bool{}
+	for _, t := range here.Tests {
+		mine[t.Project] = true
+	}
+	return slices.ContainsFunc(base.Tests, func(t model.E2ETest) bool { return !mine[t.Project] })
 }
 
 // Comparable reports whether the tests of two reports have the same identity. A JUnit file of Cypress joins the titles of a test into one text.

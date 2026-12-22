@@ -317,6 +317,26 @@ func TestGapsNameWhatHidesTests(t *testing.T) {
 	}
 }
 
+func TestASuiteThatWasCutShortHidesTests(t *testing.T) {
+	t.Parallel()
+	done := model.Run{Status: model.StatusCompleted, Conclusion: model.ConclusionFailure}
+	whole := &model.E2EShards{Total: 1, Reported: []int{1}, Missing: []int{}}
+	for name, c := range map[string]struct {
+		tool model.E2ERun
+		want []string
+	}{
+		"it failed":                  {model.E2ERun{Status: "failed", Shards: whole}, nil},
+		"it ran out of time":         {model.E2ERun{Status: model.E2EAttemptTimedOut, Shards: whole}, []string{model.E2EGapStopped}},
+		"somebody interrupted it":    {model.E2ERun{Status: model.E2EAttemptInterrupted}, []string{model.E2EGapStopped}},
+		"a spec file did not load":   {model.E2ERun{Status: "failed", Errors: 1, Shards: whole}, []string{model.E2EGapErrors}},
+		"it has no status to report": {model.E2ERun{}, nil},
+	} {
+		if got := Gaps(done, model.E2ERunReport{}, c.tool); !slices.Equal(got, append([]string{}, c.want...)) {
+			t.Errorf("%s: gaps = %v, want %v", name, got, c.want)
+		}
+	}
+}
+
 func TestOnlyReportsWithTheSameNamesAreCompared(t *testing.T) {
 	t.Parallel()
 	run := func(framework, source string) model.E2ERun { return model.E2ERun{Framework: framework, Source: source} }
