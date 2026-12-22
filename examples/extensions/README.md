@@ -1,6 +1,6 @@
 # Example extensions
 
-Five small extensions. Copy a folder into the `extensions` folder beside your `mitoshi.yaml` and it is in force a few seconds later, with no restart. Take the folder away and nothing of it stays.
+Five small extensions. Copy a folder into `~/.config/mitoshi/extensions`, or on a team server into `extensions` beside the file that `actions_config` names, and it is in force a few seconds later, with no restart. Take the folder away and nothing of it stays.
 
 | Folder | Kind | What it does |
 | --- | --- | --- |

@@ -3,12 +3,13 @@ import { useConfig } from '../../app/config'
 import { go } from '../../app/navigate'
 import { timeLabel, useTimeRange } from '../../app/range'
 import { href, type HomeTab } from '../../app/route'
-import { Cell, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
+import { Cell, Empty, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
 import { ExportsBanner } from '../exports/ExportsBanner'
 import { ExtensionPanels } from '../extensions/ExtensionPanels'
+import { useExtensionParts } from '../extensions/parts'
 import { useFleetRuns } from '../fleet/api'
 import { OrgScopePrompt } from './OrgScopePrompt'
-import { SetupGuide } from '../onboarding/SetupGuide'
+import { FirstSetup, SetupGuide, useFirstStart } from '../onboarding/SetupGuide'
 import { usePanelsQuery } from './api'
 import { FleetPanels } from './FleetPanels'
 import '../repos/fleetRepos.css'
@@ -31,6 +32,9 @@ const tabs: TabItem<HomeView>[] = [
   { value: 'breakdown', label: 'Breakdown' },
 ]
 
+const dashboardTab: TabItem<HomeView> = { value: 'dashboard', label: 'Dashboard' }
+const extensionsTab: TabItem<HomeView> = { value: 'extensions', label: 'Extensions' }
+
 const Dashboard = lazy(() => import('./Dashboard').then((m) => ({ default: m.Dashboard })))
 
 const FleetExports = () => <ExportsBanner runs={useFleetRuns().runs} />
@@ -51,6 +55,8 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
   const panels = usePanels()
   const time = useTimeRange()
   const custom = panels !== defaultPanels
+  const extended = useExtensionParts().panels.some((p) => p.on.includes('home'))
+  const first = useFirstStart()
   const shown = tab === 'dashboard' && !custom ? 'overview' : tab
   const ids = tabIds(BASE, shown)
   return (
@@ -63,7 +69,11 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
           label="Home sections"
           base={BASE}
           value={shown}
-          tabs={custom ? [...tabs, { value: 'dashboard', label: 'Dashboard' }] : tabs}
+          tabs={[
+            ...tabs,
+            ...(custom ? [dashboardTab] : []),
+            ...(extended || shown === 'extensions' ? [extensionsTab] : []),
+          ]}
           onChange={open}
         />
       }
@@ -75,7 +85,7 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
         id={ids.panel}
         aria-labelledby={ids.tab}
       >
-        {shown === 'overview' ? (
+        {shown === 'overview' && !first ? (
           <div className="home-top">
             <SetupGuide />
             <OrgScopePrompt />
@@ -83,7 +93,9 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
             <Tiles />
           </div>
         ) : null}
-        {shown === 'dashboard' ? (
+        {shown === 'overview' && first ? (
+          <FirstSetup />
+        ) : shown === 'dashboard' ? (
           <Suspense
             fallback={
               <Cell title="Dashboard" body="list">
@@ -93,10 +105,17 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
           >
             <Dashboard panels={panels ?? defaultPanels} />
           </Suspense>
+        ) : shown === 'extensions' ? (
+          extended ? (
+            <ExtensionPanels on="home" />
+          ) : (
+            <Empty title="No extension adds a panel to Home">
+              An extension that is switched on in Settings can put its panels here.
+            </Empty>
+          )
         ) : (
           <FleetPanels view={shown} />
         )}
-        <ExtensionPanels on="home" />
       </div>
     </Page>
   )

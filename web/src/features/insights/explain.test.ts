@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { Finding, Metric } from '../../model/types'
-import { costOf, fixOf, happenedOf, matterOf } from './explain'
+import { costOf, fixOf, happenedOf, matterOf, titleOf } from './explain'
 
 const finding = (
   detector: string,
@@ -73,6 +73,29 @@ describe('happenedOf', () => {
   })
 })
 
+const said = (title: string): string => titleOf({ occurrence: null, title })
+
+describe('titleOf', () => {
+  it('counts one as one and tells time as the rest of the page does', () => {
+    expect(said('1 jobs waited for a runner: 334 s in total')).toBe(
+      '1 job waited for a runner: 5m 34s in total',
+    )
+    expect(said('11 jobs waited for a runner: 45 s in total')).toBe(
+      '11 jobs waited for a runner: 45s in total',
+    )
+  })
+
+  it('says how often the same step ran', () => {
+    expect(said('12x the same install step: 1177 s of runner time')).toBe(
+      'The same install step 12 times, 19m 37s in all',
+    )
+  })
+
+  it('never says a word twice', () => {
+    expect(said('shards shards are unbalanced')).toBe('Shards are unbalanced')
+  })
+})
+
 describe('matterOf', () => {
   it('has a reason for each built-in detector and none for others', () => {
     for (const id of ['PAR001', 'PAR005', 'RES003', 'REL003', 'REG001']) {
@@ -94,12 +117,12 @@ describe('costOf', () => {
       {},
       { savings: { seconds: 518, usd: 0.4, method: 'to the mean' } },
     )
-    expect(costOf(f)).toEqual({ text: '9 min of time and $0.40', method: 'to the mean' })
+    expect(costOf(f)).toEqual({ text: '8m 38s of time and $0.40', method: 'to the mean' })
   })
 
   it('names runner time for duplicate work', () => {
     const f = finding('PAR005', 'share_step_result', {}, { savings: { seconds: 600, usd: null } })
-    expect(costOf(f)?.text).toBe('10 min of runner time')
+    expect(costOf(f)?.text).toBe('10m 00s of runner time')
   })
 })
 

@@ -1,6 +1,7 @@
 import { Fragment, useRef } from 'react'
 import { useRunQuery } from '../api/api'
 import { useCurrentRoute } from '../app/hooks'
+import { usePrQuery } from '../features/prs/api'
 import { runName } from '../lib/runName'
 import { Icon, RouteLink, StatusIcon, useFlip } from '../ui'
 import { crumbsOf, pageName, type Crumb } from './crumbs'
@@ -29,13 +30,13 @@ export const Breadcrumbs = () => {
   const route = useCurrentRoute()
   const key = route.name === 'run' ? { repo: route.repo, id: route.id, attempt: route.attempt } : null
   const { currentData } = useRunQuery(key ?? { repo: '', id: 0, attempt: 0 }, { skip: key === null })
-  const jobId = route.name === 'run' ? route.job : undefined
-  const jobName = jobId === undefined ? undefined : currentData?.jobs?.find((j) => j.id === jobId)?.name
   const run = currentData?.run
+  const pull = route.name === 'pr' ? { repo: route.repo, number: route.number } : null
+  const { currentData: opened } = usePrQuery(pull ?? { repo: '', number: 0 }, { skip: pull === null })
   const crumbs = crumbsOf(route, {
-    jobName,
     runName: run ? runName(run) : undefined,
     runState: run,
+    prTitle: opened?.pr.title,
   })
   const list = useRef<HTMLOListElement>(null)
   useFlip(

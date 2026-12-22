@@ -14,22 +14,27 @@ const detail = (r: RunSummary): string =>
 
 const Took = ({ run }: { run: RunSummary }) => duration(useElapsed(run))
 
-/** Runs as one-line rows (status, title, workflow, started, duration, findings) that end in an ellipsis; the full title and the branch, event and number open in the tooltip. */
-export const RunLines = ({
-  runs,
-  label,
-  status = true,
-}: {
+export type RunLinesProps = {
   runs: RunSummary[]
   label: string
   status?: boolean
-}) => {
+  workflow?: boolean
+  branch?: boolean
+}
+
+const classOf = (workflow: boolean, branch: boolean): string =>
+  ['ln-table', branch ? 'has-branch' : '', workflow ? '' : 'no-flow'].filter(Boolean).join(' ')
+
+/** Runs as one-line rows that end in an ellipsis; the full title, branch, event and number open in the tooltip.
+ * `branch` adds the branch where the panel is wide; `workflow` off leaves out a workflow that every row shares. */
+export const RunLines = ({ runs, label, status = true, workflow = true, branch = false }: RunLinesProps) => {
   return (
-    <Table className="ln-table" label={label} sticky>
+    <Table className={classOf(workflow, branch)} label={label} sticky>
       <thead>
         <tr>
           <Th>Run</Th>
-          <Th className="ln-w-flow ln-opt-flow">Workflow</Th>
+          {branch ? <Th className="ln-w-branch ln-opt-branch">Branch</Th> : null}
+          {workflow ? <Th className="ln-w-flow ln-opt-flow">Workflow</Th> : null}
           <Th num className="ln-w-age">
             Started
           </Th>
@@ -63,11 +68,18 @@ export const RunLines = ({
                   </ClipLink>
                 </span>
               </Td>
-              <Td label="Workflow" className="ln-opt-flow">
-                <ClipText className="ln-quiet" tip={detail(r)}>
-                  {r.workflow}
-                </ClipText>
-              </Td>
+              {branch ? (
+                <Td label="Branch" className="ln-opt-branch">
+                  <ClipText className="ln-quiet mono">{r.branch ?? '–'}</ClipText>
+                </Td>
+              ) : null}
+              {workflow ? (
+                <Td label="Workflow" className="ln-opt-flow">
+                  <ClipText className="ln-quiet" tip={detail(r)}>
+                    {r.workflow}
+                  </ClipText>
+                </Td>
+              ) : null}
               <Td label="Started" className="col-num mono">
                 <Age at={r.created_at} />
               </Td>

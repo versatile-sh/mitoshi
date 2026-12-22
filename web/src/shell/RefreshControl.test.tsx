@@ -31,17 +31,18 @@ const render = (config: AppConfig, read: FirstRead | null = null): string =>
   )
 
 describe('RefreshControl', () => {
-  it('on an on-demand server shows the data age, the GitHub refresh and auto refresh off', () => {
+  it('on an on-demand server shows the data age and the GitHub refresh, with no interval beside it', () => {
     const out = render({ mode: 'local', repos: [], sync: 'on-demand' })
     expect(out).toContain('Not synced yet')
     expect(out).toContain('aria-label="Refresh from GitHub"')
-    expect(out).toContain('Auto off')
+    expect(out).toContain('aria-label="Refresh interval')
+    expect(out).not.toContain('topbar-btn-text')
   })
 
   it('on a team server shows no data age and keeps auto refresh every minute', () => {
     const out = render({ mode: 'server', repos: [] })
     expect(out).not.toContain('Synced')
     expect(out).toContain('aria-label="Refresh now"')
-    expect(out).toContain('Auto 1m')
+    expect(out).toContain('<span class="topbar-btn-text">1m</span>')
   })
 })

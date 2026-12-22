@@ -153,6 +153,28 @@ func TestClientSendsRequestsEvenWhenTheBackgroundShareIsSpent(t *testing.T) {
 	}
 }
 
+func TestAskingGitHubForTheLimitIsNotSpent(t *testing.T) {
+	t.Parallel()
+	srv := newRateServer(1000, 900)
+	defer srv.Close()
+	g := NewGovernor(20, nil)
+	c := NewClient("tok", srv.URL)
+	c.SetGovernor(g)
+	for _, step := range []struct {
+		path string
+		want int
+	}{{"/rate_limit", 0}, {"/repos/o/r", 1}, {"/rate_limit", 1}, {"/repos/o/rate_limit/pulls", 2}} {
+		resp, err := c.Get(t.Context(), step.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if s := g.Snapshot(); s.Spent != step.want {
+			t.Errorf("after %s: %d spent, want %d", step.path, s.Spent, step.want)
+		}
+	}
+}
+
 func TestClientRefusesOnlyWhenGitHubItselfIsExhausted(t *testing.T) {
 	t.Parallel()
 	srv := newRateServer(1000, inflightMargin+1)

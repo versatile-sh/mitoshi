@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../../app/store'
-import { IssueChoices, IssueMenu, type EvidenceState } from './IssueMenu'
+import { IssueChoices, type EvidenceState } from './IssueMenu'
+import { TestActions, TestMenu } from './TestMenu'
 import { e2eTest } from './testData'
 import type { JiraProject } from './types'
 
@@ -34,10 +35,31 @@ const links = (markup: string): string[] =>
     return address ?? ''
   })
 
-const menu = (repo: string): string =>
+const menu = (repo: string, shown = test): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
-      <IssueMenu run={{ repo, id: 9, attempt: 1 }} test={test} attempts={[]} jira={null} evidence="read" />
+      <TestActions
+        run={{ repo, id: 9, attempt: 1 }}
+        test={shown}
+        attempts={[]}
+        jira={null}
+        evidence="closed"
+        close={() => {}}
+        onQuarantine={() => {}}
+      />
+    </Provider>,
+  )
+
+const drawn = (outcome: 'passed' | 'failed') =>
+  renderToStaticMarkup(
+    <Provider store={createStore()}>
+      <TestMenu
+        run={{ repo: 'o/r', id: 9, attempt: 1 }}
+        test={e2eTest({ outcome })}
+        attempts={[]}
+        jira={null}
+        evidence="read"
+      />
     </Provider>,
   )
 
@@ -58,9 +80,15 @@ describe('the places of a new issue', () => {
   })
 })
 
-describe('the action of a failed test', () => {
-  it('is there for a repository of GitHub and not for one of this machine', () => {
-    expect(menu('o/r')).toContain('New issue')
-    expect(menu('local/app')).toBe('')
+describe('the menu of an opened test', () => {
+  it('offers a quarantine only for a test that failed or is flaky', () => {
+    expect(menu('o/r')).toContain('Quarantine this test')
+    expect(menu('o/r', e2eTest({ outcome: 'flaky' }))).toContain('Quarantine this test')
+    expect(menu('o/r', e2eTest({ outcome: 'passed' }))).not.toContain('Quarantine')
+  })
+
+  it('is absent when a test has nothing to offer', () => {
+    expect(drawn('passed')).toBe('')
+    expect(drawn('failed')).toContain('More about this test')
   })
 })

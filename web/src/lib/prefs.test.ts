@@ -12,6 +12,7 @@ describe('readPrefs', () => {
       durationFormat: 'short',
       range: null,
       refresh: null,
+      requests: 'shown',
     })
   })
 
@@ -24,6 +25,7 @@ describe('readPrefs', () => {
         [PREF_KEYS.durationFormat]: 'clock',
         [PREF_KEYS.range]: '7d',
         [PREF_KEYS.refresh]: '30s',
+        [PREF_KEYS.requests]: 'hidden',
       }),
     )
     expect(prefs).toEqual({
@@ -33,6 +35,7 @@ describe('readPrefs', () => {
       durationFormat: 'clock',
       range: '7d',
       refresh: '30s',
+      requests: 'hidden',
     })
   })
 
@@ -43,6 +46,7 @@ describe('readPrefs', () => {
         [PREF_KEYS.timezone]: 'Mars/Olympus',
         [PREF_KEYS.numberLocale]: 'xx-XX',
         [PREF_KEYS.durationFormat]: 'words',
+        [PREF_KEYS.requests]: 'maybe',
       }),
     )
     expect(prefs).toMatchObject({
@@ -50,6 +54,7 @@ describe('readPrefs', () => {
       timezone: 'local',
       numberLocale: 'auto',
       durationFormat: 'short',
+      requests: 'shown',
     })
   })
 })

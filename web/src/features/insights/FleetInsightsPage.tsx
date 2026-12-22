@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { setVariable, useVariables } from '../../app/variables'
 import { RankBars } from '../../lib/chart'
-import { approx, duration, plural, usd } from '../../lib/format'
+import { duration, plural, usd } from '../../lib/format'
 import { useRoomForLists } from '../../lib/media'
 import { useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
@@ -24,6 +24,7 @@ import {
 import { useRepoList } from '../fleet/api'
 import { saveCsv } from '../fleet/csv'
 import { ReadMore } from '../fleet/ReadMore'
+import { ROOM_ROWS } from '../fleet/room'
 import { useHashQuery } from '../fleet/useHashQuery'
 import { docsAction, GuidedEmpty, NoFollowedRepos } from '../onboarding/empty'
 import { useInsights } from './api'
@@ -50,7 +51,7 @@ import './fleetInsights.css'
 
 const PAGE = 50
 const WHOLE = 14
-const BARS = 8
+const BARS = 50
 
 const bandLabels = { high: 'High', medium: 'Medium', low: 'Low' }
 
@@ -71,7 +72,7 @@ const Figures = ({ insights, bars, groups, followed, loading }: FiguresProps) =>
   const fresh = insights.filter((i) => i.isNew).length
   const touched = new Set(insights.map((i) => i.repo)).size
   const top = bars[0]
-  const per = head.weekly ? 'per week' : 'in the range, too short to tell a week'
+  const per = head.weekly ? 'a week' : 'in the range, too short to tell a week'
   const without = head.short.length
     ? `, without ${plural(head.short.length, 'repository', 'repositories')} seen for under a day`
     : ''
@@ -123,55 +124,36 @@ type BarsProps = {
   title: string
   info: string
   rows: SavingsRow[]
-  noun: [one: string, many: string]
+  noun: string
   picked: string[]
-  weekly: boolean
   loading: boolean
   size: 'fill' | 'm' | 'grow'
   labelOf: (id: string) => string
   onPick: (id: string) => void
 }
 
-const SavingsBars = ({
-  id,
-  title,
-  info,
-  rows,
-  noun,
-  picked,
-  weekly,
-  loading,
-  size,
-  labelOf,
-  onPick,
-}: BarsProps) => {
-  const { rows: drawn, hidden } = capped(rows, BARS)
+const SavingsBars = ({ id, title, info, rows, noun, picked, loading, size, labelOf, onPick }: BarsProps) => {
+  const { rows: drawn } = capped(rows, BARS)
   return (
     <Cell
       id={id}
       title={title}
       info={info}
       size={size}
-      meta={weekly ? 'per week' : 'in the range'}
-      data={rows.map((r) => ({ [noun[0]]: r.id, saves_s: r.seconds, saves_usd: r.usd }))}
+      data={rows.map((r) => ({ [noun]: r.id, saves_s: r.seconds, saves_usd: r.usd }))}
     >
       {loading ? (
         <Skeleton lines={5} />
       ) : rows.length === 0 ? (
         <GuidedEmpty title="No time savings reported" why="No finding of these runs carries an estimate." />
       ) : (
-        <>
-          <RankBars
-            label={title}
-            kind="seconds"
-            rows={drawn.map((r) => ({ id: r.id, label: labelOf(r.id), value: r.seconds }))}
-            picked={picked}
-            onPick={onPick}
-          />
-          {hidden > 0 ? (
-            <p className="fleet-rest">{`${hidden} more ${hidden === 1 ? noun[0] : noun[1]} save less.`}</p>
-          ) : null}
-        </>
+        <RankBars
+          label={title}
+          kind="seconds"
+          rows={drawn.map((r) => ({ id: r.id, label: labelOf(r.id), value: r.seconds }))}
+          picked={picked}
+          onPick={onPick}
+        />
       )}
     </Cell>
   )
@@ -183,8 +165,8 @@ const toggled = (list: readonly string[], id: string): string[] =>
 const Lead = ({ top }: { top: Insight | undefined }) =>
   top ? (
     <p className="fleet-lead">
-      Start with <b>{nameOf(top.repo)}</b>: {detectorNames[top.detector]?.toLowerCase() ?? top.detector},
-      about <b>{approx(top.impactS)}</b> {top.perWeekS === null ? 'in the range' : 'per week'}.
+      Start with <b>{nameOf(top.repo)}</b>: {(detectorNames[top.detector] ?? top.detector).toLowerCase()},
+      about <b>{duration(top.impactS)}</b> {top.perWeekS === null ? 'in the range' : 'a week'}.
     </p>
   ) : null
 
@@ -245,7 +227,7 @@ const Ranking = ({ insights, shown, filter, coverage, loading, room, onFilter, o
     [insights],
   )
   const names = useMemo(
-    () => Object.fromEntries(detectors.map((d) => [d, [d, detectorNames[d]].filter(Boolean).join(' ')])),
+    () => Object.fromEntries(detectors.map((d) => [d, detectorNames[d] ?? d])),
     [detectors],
   )
   return (
@@ -278,7 +260,7 @@ const Ranking = ({ insights, shown, filter, coverage, loading, room, onFilter, o
             value={filter.detectors}
             onChange={(next) => onFilter({ detectors: next })}
           />
-          <Switch label="New" checked={filter.fresh} onChange={(fresh) => onFilter({ fresh })} />
+          <Switch label="Only new" checked={filter.fresh} onChange={(fresh) => onFilter({ fresh })} />
         </Toolbar>
       }
     >
@@ -334,7 +316,7 @@ const Shell = ({ actions, children }: { actions?: ReactNode; children: ReactNode
 export const FleetInsightsPage = () => {
   const followed = useRepoList()
   const vars = useVariables()
-  const room = useRoomForLists()
+  const room = useRoomForLists(ROOM_ROWS)
   const now = useNow(null)
   const { data, everywhere, isLoading, isError, error, refetch } = useInsights()
   const loading = useFirstLoad(isLoading, data !== undefined)
@@ -358,7 +340,6 @@ export const FleetInsightsPage = () => {
         </div>
       </Shell>
     )
-  const head = headlineOf(groups)
   return (
     <Shell
       actions={
@@ -391,7 +372,7 @@ export const FleetInsightsPage = () => {
           followed={vars.repo.length || followed.length}
           loading={loading}
         />
-        <div className={`panel-frame fleet-frame${room ? '' : ' is-whole'}`}>
+        <div className={`panel-frame fleet-frame ins-frame${room ? '' : ' is-whole'}`}>
           <Ranking
             insights={insights}
             shown={shown}
@@ -406,24 +387,22 @@ export const FleetInsightsPage = () => {
             <SavingsBars
               id="insights-by-detector"
               title="Savings by detector"
-              info="What the largest finding of each detector in each workflow would win back. Detectors can point at the same minutes, so read each bar alone. Choose one to see only its insights."
+              info="What the largest finding of each detector in each workflow would win back a week, or in the range when less than a day was seen. Detectors can point at the same minutes, so read each bar alone. Choose one to see only its insights."
               rows={byDetector}
-              noun={['detector', 'detectors']}
+              noun="detector"
               picked={filter.detectors}
-              weekly={head.weekly}
               loading={loading}
               size={room ? 'fill' : 'm'}
-              labelOf={(id) => [id, detectorNames[id]].filter(Boolean).join(' ')}
+              labelOf={(id) => detectorNames[id] ?? id}
               onPick={(id) => onFilter({ detectors: toggled(filter.detectors, id) })}
             />
             <SavingsBars
               id="insights-by-repository"
               title="Savings by repository"
-              info="What the largest finding of each workflow would win back, by repository. Choose one to narrow the page to it."
+              info="What the largest finding of each workflow would win back a week, by repository, or in the range when less than a day was seen. Choose one to narrow the page to it."
               rows={byRepo}
-              noun={['repository', 'repositories']}
+              noun="repository"
               picked={vars.repo}
-              weekly={head.weekly}
               loading={loading}
               size={room ? 'fill' : 'grow'}
               labelOf={nameOf}

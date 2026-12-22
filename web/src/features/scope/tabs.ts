@@ -1,5 +1,8 @@
 import { repoTabs, type RepoTab } from '../../app/route'
-import type { IconName, TabSection } from '../../ui'
+import type { TabSection } from '../../ui'
+
+/** The base of the ids that tie the tabs of a repository to their panel. */
+export const SCOPE = 'scope'
 
 export const repoTabLabel: Record<RepoTab, string> = {
   overview: 'Overview',
@@ -12,24 +15,13 @@ export const repoTabLabel: Record<RepoTab, string> = {
   trends: 'Trends',
 }
 
-export const repoTabIcon: Record<RepoTab, IconName> = {
-  overview: 'home',
-  runs: 'workflow',
-  workflows: 'code',
-  prs: 'pr',
-  insights: 'spark',
-  failures: 'x-circle',
-  logs: 'logs',
-  trends: 'trend',
-}
-
 export const tabsOf = (repo: string): RepoTab[] =>
   repoTabs.filter((t) => t !== 'prs' || !repo.startsWith('local/'))
 
 const plain = (value: RepoTab): TabSection<RepoTab> => ({ value, label: repoTabLabel[value] })
 
-/** The tabs of a repository; its workflows are a view of its runs. */
-export const sectionsOf = (repo: string): TabSection<RepoTab>[] => [
+/** The tabs of a repository, with how many pull requests are open; its workflows are a view of its runs. */
+export const sectionsOf = (repo: string, openPrs?: number): TabSection<RepoTab>[] => [
   plain('overview'),
   {
     ...plain('runs'),
@@ -38,7 +30,7 @@ export const sectionsOf = (repo: string): TabSection<RepoTab>[] => [
       { value: 'workflows', label: 'By workflow' },
     ],
   },
-  ...(tabsOf(repo).includes('prs') ? [plain('prs')] : []),
+  ...(tabsOf(repo).includes('prs') ? [{ ...plain('prs'), count: openPrs }] : []),
   plain('failures'),
   plain('insights'),
   plain('trends'),

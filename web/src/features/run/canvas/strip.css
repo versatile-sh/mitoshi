@@ -1,0 +1,120 @@
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 1.5px;
+  block-size: calc(var(--line-size, 6px) + 4px);
+  min-inline-size: 0;
+}
+.piece {
+  position: relative;
+  flex: 1 1 0;
+  min-inline-size: 2px;
+  block-size: var(--line-size, 6px);
+  border-radius: 1.5px;
+  background: var(--piece);
+}
+.piece::after {
+  content: '';
+  position: absolute;
+  inset: -0.5rem -1px;
+}
+.piece.is-work {
+  --piece: var(--work);
+}
+.piece.is-idle {
+  --piece: var(--idle);
+}
+.piece.is-hit {
+  --piece: var(--hit);
+}
+.piece.is-part {
+  --piece: repeating-linear-gradient(
+    135deg,
+    var(--hit) 0 3px,
+    color-mix(in srgb, var(--hit) 35%, transparent) 3px 5px
+  );
+}
+.piece.is-miss {
+  --piece: var(--miss);
+}
+.piece.is-fail {
+  --piece: var(--danger);
+  min-inline-size: 5px;
+  block-size: 100%;
+}
+.piece.is-live {
+  --piece: var(--running);
+  animation: piece-breathe var(--duration-pulse) ease-in-out infinite;
+}
+.piece.is-left {
+  --piece: var(--line);
+}
+@keyframes piece-breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .piece.is-live {
+    animation: none;
+  }
+}
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+.marks li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.marks-swatch {
+  flex: none;
+  inline-size: 12px;
+  block-size: 6px;
+  border-radius: 1.5px;
+  background: var(--piece);
+}
+.marks-swatch.is-work {
+  --piece: var(--work);
+}
+.marks-swatch.is-idle {
+  --piece: var(--idle);
+}
+.marks-swatch.is-hit {
+  --piece: var(--hit);
+}
+.marks-swatch.is-part {
+  --piece: repeating-linear-gradient(
+    135deg,
+    var(--hit) 0 3px,
+    color-mix(in srgb, var(--hit) 35%, transparent) 3px 5px
+  );
+}
+.marks-swatch.is-miss {
+  --piece: var(--miss);
+}
+.marks-swatch.is-fail {
+  --piece: var(--danger);
+  inline-size: 6px;
+  block-size: 10px;
+}
+.marks-swatch.is-live {
+  --piece: var(--running);
+}
+.marks-swatch.is-wait {
+  --piece: var(--queued);
+  block-size: 2px;
+}
+.marks-swatch.is-crit {
+  --piece: var(--fg-soft);
+  inline-size: 16px;
+  block-size: 1.5px;
+}

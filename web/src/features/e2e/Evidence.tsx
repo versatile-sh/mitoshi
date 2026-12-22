@@ -268,7 +268,7 @@ export type EvidenceProps = {
   onAttempt: (i: number) => void
 }
 
-/** The attempts of a test and the one on screen. A panel is drawn only for what the attempt has: the error over the steps and the pictures over the details, or the pictures in the wide column when there are no steps. */
+/** The attempts of a test, when it had several, and the one on screen. A panel is drawn only for what the attempt has: the error over the steps and the pictures over the details, or the pictures in the wide column when there are no steps. */
 export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt }: EvidenceProps) => {
   const attempt = attempts[at]
   if (!attempt || isIdle(test, attempts)) {
@@ -282,6 +282,7 @@ export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt
       </div>
     )
   }
+  const several = attempts.length > 1
   const { comparisons, views, files } = splitMedia(attempt.media)
   const told = { run: report, test, attempts, specMedia }
   const said = [absentText(told), ...missedText(told, attempt)].filter(Boolean)
@@ -297,7 +298,7 @@ export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt
       id="e2e-facts"
       size="flow"
       reason="The details end level with the panels beside them."
-      title="Attempt details"
+      title={several ? 'Attempt details' : 'Details'}
     >
       <div className="e2e-facts">
         <KeyValueList items={factsOf(test, attempt, attempts)} />
@@ -310,18 +311,18 @@ export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt
   )
   return (
     <>
-      <AttemptStrip
-        label="Attempts of this test"
-        base={BASE}
-        value={String(at)}
-        attempts={attempts.map(stripItem)}
-        onChange={(v) => onAttempt(Number(v))}
-      />
+      {several ? (
+        <AttemptStrip
+          label="Attempts of this test"
+          base={BASE}
+          value={String(at)}
+          attempts={attempts.map(stripItem)}
+          onChange={(v) => onAttempt(Number(v))}
+        />
+      ) : null}
       <div
         className="e2e-attempt fill-host"
-        role="tabpanel"
-        id={ids.panel}
-        aria-labelledby={ids.tab}
+        {...(several ? { role: 'tabpanel', id: ids.panel, 'aria-labelledby': ids.tab } : {})}
         key={at}
       >
         {comparisons.length > 0 ? (

@@ -10,11 +10,9 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gutter-card);
 }
-.ci-baseline {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
 .ci-metrics .stat > .spark {
   margin-block-start: var(--space-2);
+}
+.ci-metrics > .stat-strip > .stat {
+  min-block-size: 6.5rem;
 }

@@ -1,16 +1,15 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo } from 'react'
 import { dateTime, duration, pct, plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
-import { Cell, Empty, Meter, Table, Th, RelativeTime } from '../../ui'
+import { Cell, Empty, Meter, RelativeTime, Table, Th } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
-import { defaultHealth, flakyOf, inFlightOf, MIN_EPISODES, redEpisodes, timeToGreen, wasteOf } from './ci'
+import { defaultHealth, flakyOf, MIN_EPISODES, redEpisodes, timeToGreen, wasteOf } from './ci'
 import { MIN_FINISHED } from './compare'
-import { Note } from './parts'
 
-const SPELLS = 6
+const PERIODS = 20
 
-type Fact = { label: string; value: string; sub?: ReactNode; tone?: 'ok' | 'danger' }
+type Fact = { label: string; value: string; sub: string; tone?: 'ok' | 'danger' }
 
 const Facts = ({ items }: { items: Fact[] }) => (
   <dl className="tr-facts">
@@ -18,26 +17,44 @@ const Facts = ({ items }: { items: Fact[] }) => (
       <div key={f.label} className="tr-fact">
         <dt>{f.label}</dt>
         <dd className={`mono${f.tone ? ` tone-${f.tone}` : ''}`}>{f.value}</dd>
-        {f.sub ? <dd className="tr-fact-sub">{f.sub}</dd> : null}
+        <dd className="tr-fact-sub">{f.sub}</dd>
       </div>
     ))}
   </dl>
 )
 
-const HealthCell = ({ runs }: { runs: RunSummary[] }) => {
+const stateOf = (red: boolean | null, since: number | null): Fact => {
+  const label = 'State now'
+  if (red === null) return { label, value: '–', sub: 'no finished run' }
+  if (!red) return { label, value: 'Passing', tone: 'ok', sub: 'the last run of each workflow passed' }
+  return { label, value: 'Failing', tone: 'danger', sub: since === null ? '' : `since ${dateTime(since)}` }
+}
+
+const recoveryOf = ({ closed, medianS, enough }: ReturnType<typeof timeToGreen>): Fact => {
+  const label = 'Time to green'
+  if (enough)
+    return { label, value: duration(medianS), sub: `median of ${plural(closed, 'recovery', 'recoveries')}` }
+  if (closed === 0) return { label, value: '–', sub: 'no recovery yet' }
+  return {
+    label,
+    value: '–',
+    sub: `${plural(closed, 'recovery', 'recoveries')} so far, a median needs ${MIN_EPISODES}`,
+  }
+}
+
+const DefaultBranch = ({ runs }: { runs: RunSummary[] }) => {
   const now = useNow(60_000)
   const health = useMemo(() => defaultHealth(runs), [runs])
   const green = useMemo(() => timeToGreen(runs), [runs])
-  const spells = useMemo(() => redEpisodes(runs).toReversed().slice(0, SPELLS), [runs])
-  const state = health.red === null ? '–' : health.red ? 'Red' : 'Green'
+  const periods = useMemo(() => redEpisodes(runs).toReversed().slice(0, PERIODS), [runs])
   return (
     <Cell
       id="trends-health"
-      title="Default-branch health"
-      span="full"
-      info="How the default branch fared in the range: the share of finished runs that passed, whether it is green now, and how long red spells lasted before the next success."
-      meta={plural(health.finished, 'finished run', 'finished runs')}
-      data={{ health, green, spells }}
+      size="fill"
+      title="Default branch"
+      info="How the default branch did in the range: how many of its finished runs passed, whether it passes now, and how long it stayed red before the next success. A median needs two recoveries."
+      meta={plural(health.finished, 'finished run')}
+      data={{ health, green, periods }}
     >
       <div className="tr-panel">
         <Facts
@@ -45,112 +62,81 @@ const HealthCell = ({ runs }: { runs: RunSummary[] }) => {
             {
               label: 'Success rate',
               value: pct(health.ratePct, 0),
-              sub:
-                health.finished === 0
-                  ? 'No finished default-branch run'
-                  : `${health.green} of ${health.finished} passed`,
+              sub: health.finished === 0 ? 'no finished run' : `${health.green} of ${health.finished} passed`,
             },
+            stateOf(health.red, health.redSince),
+            recoveryOf(green),
             {
-              label: 'State now',
-              value: state,
-              ...(health.red === null ? {} : { tone: health.red ? ('danger' as const) : ('ok' as const) }),
-              sub:
-                health.red && health.redSince !== null
-                  ? `since ${dateTime(health.redSince)}`
-                  : health.red === false
-                    ? 'latest run of each workflow passed'
-                    : undefined,
-            },
-            {
-              label: 'Time to green',
-              value: green.enough ? duration(green.medianS) : '–',
-              sub: green.enough
-                ? `median of ${plural(green.closed, 'spell', 'spells')}`
-                : `not enough episodes: ${green.closed} of ${MIN_EPISODES}`,
-            },
-            {
-              label: 'Longest spell',
+              label: 'Longest time red',
               value: green.longestS === null ? '–' : duration(green.longestS),
-              sub: green.open > 0 ? `${green.open} still red` : undefined,
+              sub: green.open > 0 ? `${green.open} still red` : '',
             },
           ]}
         />
-        {spells.length === 0 ? (
-          <Empty title="No red spell on the default branch in this range" />
+        {periods.length === 0 ? (
+          <Empty title="The default branch was never red in this range" />
         ) : (
-          <Table label="Red spells of the default branch">
+          <Table label="When the default branch was red">
             <thead>
               <tr>
-                <th scope="col">Workflow</th>
-                <th scope="col">Went red</th>
-                <Th num>Back to green</Th>
+                <Th>Workflow</Th>
+                <Th num>Went red</Th>
+                <Th num>Back to green after</Th>
               </tr>
             </thead>
             <tbody>
-              {spells.map((e) => (
+              {periods.map((e) => (
                 <tr key={`${e.repo}/${e.workflow}/${e.startedAt}`}>
                   <td className="trends-name">
                     <ClipText className="trends-label">{e.workflow}</ClipText>
                   </td>
-                  <td className="mono"><RelativeTime at={new Date(e.startedAt).toISOString()} now={now} /></td>
-                  <td className="col-num mono">{e.seconds === null ? 'still red' : duration(e.seconds)}</td>
+                  <td className="col-num mono">
+                    <RelativeTime at={new Date(e.startedAt).toISOString()} now={now} />
+                  </td>
+                  <td className="col-num mono">
+                    {e.seconds === null ? <span className="tr-red">still red</span> : duration(e.seconds)}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </Table>
         )}
-        <Note
-          means="A spell starts at the first failed run of a workflow on the default branch and ends at its next success."
-          good="Short spells and a green state now. The figure needs two closed spells before it is a median."
-        />
       </div>
     </Cell>
   )
 }
 
-const FlakyCell = ({ runs }: { runs: RunSummary[] }) => {
+const Flaky = ({ runs }: { runs: RunSummary[] }) => {
   const flaky = useMemo(() => flakyOf(runs), [runs])
   const few = flaky.finished > 0 && flaky.finished < MIN_FINISHED
   return (
     <Cell
       id="trends-flaky"
+      size="fill"
       title="Flaky runs"
-      info="Finished runs that passed only on a rerun, as a share of finished runs; the pull requests they hit, and the run time the reruns used."
-      meta={plural(flaky.finished, 'finished run', 'finished runs')}
+      info="Finished runs that passed only when they were run again, as a share of all finished runs."
+      meta={plural(flaky.finished, 'finished run')}
       data={flaky}
     >
       <div className="tr-panel">
         <Facts
           items={[
             {
-              label: 'Flake rate',
+              label: 'Flaky',
               value: pct(flaky.ratePct, 1),
-              sub:
-                flaky.finished === 0
-                  ? 'No finished run'
-                  : `${flaky.flaky} of ${flaky.finished} finished runs`,
+              sub: few
+                ? `${flaky.flaky} of ${flaky.finished}, too few to judge`
+                : `${flaky.flaky} of ${plural(flaky.finished, 'finished run')}`,
             },
-            { label: 'Pull requests hit', value: String(flaky.prsHit), sub: 'distinct head branches' },
-            {
-              label: 'Rerun minutes',
-              value: duration(flaky.rerunMinutes * 60),
-              sub: 'run time of every attempt above 1',
-            },
+            { label: 'Pull requests hit', value: String(flaky.prsHit), sub: 'with a flaky run' },
           ]}
         />
-        {few ? (
-          <p className="muted tr-none">
-            Only {plural(flaky.finished, 'finished run')}: too few for the rate to mean much.
-          </p>
-        ) : null}
-        {flaky.top.length === 0 ? (
-          <Empty title="No run passed only on a rerun in this range" />
-        ) : (
-          <ul className="tr-rank" aria-label="Workflows that flake most">
+        {flaky.top.length === 0 ? null : (
+          <ul className="tr-rank" aria-label="Workflows with the most flaky runs">
             {flaky.top.map((w) => (
               <li key={w.workflow}>
                 <ClipText className="tr-rank-name">{w.workflow}</ClipText>
-                <Meter label={`${w.workflow} flake rate`} value={w.ratePct} tone="warn" />
+                <Meter label={`${w.workflow}, share of flaky runs`} value={w.ratePct} tone="warn" />
                 <span className="mono">
                   {w.flaky} of {w.finished}
                 </span>
@@ -158,61 +144,48 @@ const FlakyCell = ({ runs }: { runs: RunSummary[] }) => {
             ))}
           </ul>
         )}
-        <Note
-          means="A run counts as flaky when its attempt is above 1 and it ended in success."
-          good="Near 0%. A workflow that keeps reappearing here is where retries hide a real problem."
-        />
       </div>
     </Cell>
   )
 }
 
-const WasteCell = ({ runs }: { runs: RunSummary[] }) => {
+const Waste = ({ runs }: { runs: RunSummary[] }) => {
   const waste = useMemo(() => wasteOf(runs), [runs])
-  const flight = useMemo(() => inFlightOf(runs), [runs])
   return (
     <Cell
       id="trends-waste"
-      title="Waste and queue"
-      info="Run time spent without a result: cancelled runs and reruns, the skipped runs that cost nothing, and what is queued or running now."
-      meta={plural(runs.length, 'run', 'runs')}
-      data={{ ...waste, ...flight }}
+      size="fill"
+      title="Waste"
+      info="Run time that ended without a new result: runs that were cancelled and runs that were started again. A skipped run costs nothing."
+      meta={plural(runs.length, 'run')}
+      data={waste}
     >
-      <div className="tr-panel">
-        <Facts
-          items={[
-            {
-              label: 'Cancelled',
-              value: String(waste.cancelled),
-              sub: `${duration(waste.cancelledMinutes * 60)} of run time`,
-            },
-            { label: 'Skipped', value: String(waste.skipped), sub: 'they bill nothing' },
-            {
-              label: 'Rerun minutes',
-              value: duration(waste.rerunMinutes * 60),
-              sub: 'run time of every attempt above 1',
-            },
-            {
-              label: 'In flight now',
-              value: String(flight.queued + flight.running),
-              sub: `${flight.running} running · ${flight.queued} queued`,
-            },
-          ]}
-        />
-        <Note
-          means="Cancelled minutes are the duration of runs that ended cancelled; skipped runs never started a job."
-          good="Few cancelled minutes and a short queue. A long queue with nothing running points at runner capacity."
-        />
-      </div>
+      <Facts
+        items={[
+          {
+            label: 'Cancelled runs',
+            value: String(waste.cancelled),
+            sub: `${duration(waste.cancelledMinutes * 60)} of run time`,
+          },
+          {
+            label: 'Time in reruns',
+            value: duration(waste.rerunMinutes * 60),
+            sub: 'every attempt after the first',
+          },
+          { label: 'Skipped runs', value: String(waste.skipped), sub: 'cost nothing' },
+        ]}
+      />
     </Cell>
   )
 }
 
-/** The reliability panels of the Trends tab: default-branch health and time to green, flaky runs, waste and what is in flight. */
+/** The health of a repository on one screen: its default branch at the side of its flaky runs and its waste. */
 export const Reliability = ({ runs }: { runs: RunSummary[] }) => (
-  <div className="tr-grid">
-    <HealthCell runs={runs} />
-    <FlakyCell runs={runs} />
-    <WasteCell runs={runs} />
+  <div className="panel-frame tr-health">
+    <DefaultBranch runs={runs} />
+    <div>
+      <Flaky runs={runs} />
+      <Waste runs={runs} />
+    </div>
   </div>
 )

@@ -1,59 +1,57 @@
 .attempts {
   display: flex;
-  gap: var(--space-2);
   overflow-x: auto;
   scrollbar-width: thin;
+  box-shadow: inset 0 -1px 0 var(--line);
 }
 .attempt {
-  display: grid;
-  flex: 1 1 10rem;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-content: start;
-  column-gap: var(--space-2);
-  min-inline-size: 9rem;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-key);
-  background: var(--raised);
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: min(100%, 24rem);
+  block-size: calc(var(--control-height) + var(--space-2));
+  padding-inline: var(--space-4);
+  border: 0;
+  border-inline-end: 1px solid var(--line);
+  background: transparent;
   color: var(--fg-soft);
+  font-size: var(--text-label);
   text-align: start;
+  white-space: nowrap;
   cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-settle),
-    border-color var(--duration-fast) var(--ease-settle);
+  transition: background-color var(--duration-fast) var(--ease-settle);
 }
 .attempt:hover {
-  border-color: var(--line-strong);
+  background: var(--wash);
 }
-.attempt:focus-visible {
+.attempt[data-keyboard-focus]:focus-visible {
   outline-offset: -2px;
 }
 .attempt[aria-selected='true'] {
-  border-color: var(--accent-line);
   background: var(--accent-soft);
-  box-shadow: var(--ring-accent);
-}
-.attempt > .status-icon {
-  align-items: center;
-  block-size: 1lh;
-  font-size: var(--text-label);
+  color: var(--fg);
 }
 .attempt-label {
-  display: -webkit-box;
+  min-inline-size: 0;
   overflow: hidden;
-  font-size: var(--text-label);
   font-weight: 600;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+  text-overflow: ellipsis;
 }
 .attempt-detail {
-  grid-column: 2;
+  flex: none;
   color: var(--muted);
   font-size: var(--text-meta);
   font-variant-numeric: tabular-nums;
+}
+@container page (max-width: 30rem) {
+  .attempt {
+    flex: 1 0 auto;
+    padding-inline: var(--space-3);
+  }
+  .attempt-detail {
+    display: none;
+  }
 }
 
 .media-box {
@@ -102,9 +100,9 @@
   display: grid;
   gap: var(--space-2);
   inline-size: 100%;
-  padding: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-key);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-inner);
   background: transparent;
   color: var(--fg-soft);
   font-size: var(--text-label);
@@ -118,7 +116,6 @@
 }
 .media-open.is-off {
   gap: var(--space-1);
-  padding: var(--space-3);
 }
 .media-open > .media-off {
   max-inline-size: none;
@@ -127,12 +124,18 @@
 .media-more {
   margin-block-start: var(--space-2);
 }
+.media-open > .media-box {
+  box-shadow: 0 0 0 1px var(--line);
+  transition: box-shadow var(--duration-fast) var(--ease-settle);
+}
 button.media-open {
-  cursor: pointer;
-  transition: border-color var(--duration-fast) var(--ease-settle);
+  cursor: zoom-in;
 }
 button.media-open:hover {
-  border-color: var(--accent-line);
+  color: var(--fg);
+}
+button.media-open:hover > .media-box {
+  box-shadow: 0 0 0 1px var(--line-strong);
 }
 .media-name {
   display: flex;
@@ -158,7 +161,7 @@ button.media-open:hover {
   place-content: safe center;
   overflow: auto;
 }
-.media-box.is-actual:focus-visible {
+.media-box.is-actual[data-keyboard-focus]:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -279,7 +282,7 @@ button.media-open:hover {
   border-radius: var(--radius-round);
   background: var(--accent-fill);
 }
-.ic-slider > input:focus-visible {
+.ic-slider > input[data-keyboard-focus]:focus-visible {
   border-radius: var(--radius-inner);
   outline: 2px solid var(--focus);
   outline-offset: 2px;

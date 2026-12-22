@@ -3,10 +3,26 @@ import { href } from '../../app/route'
 import { plural, relative } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
-import { Badge, Collapse, CopyButton, Icon, RelativeTime, RepoName, RouteLink, Tooltip } from '../../ui'
-import { causeName, failKindLabel, failKindTone, type CauseRow } from './fleetCauses'
+import type { RunSummary } from '../../model/types'
+import {
+  Badge,
+  Button,
+  Collapse,
+  CopyButton,
+  Icon,
+  ListOption,
+  RelativeTime,
+  RepoName,
+  Tooltip,
+} from '../../ui'
+import { ago } from '../fleet/ago'
+import { ClipText } from '../fleet/ClipText'
+import { FailureLog, OpenRun, Said } from './FailureLog'
+import { causeName, failKindLabel, failKindTone, type CauseRow, type FailedRow } from './fleetCauses'
+import '../fleet/openRow.css'
 
 const RUNS = 6
+const OLDER = 20
 
 const names = (list: readonly string[], most: number): string =>
   list.length > most ? `${list.slice(0, most).join(', ')} and ${list.length - most} more` : list.join(', ')
@@ -55,7 +71,122 @@ export const causeMarkdown = (c: CauseRow, base: string): string => {
   ].join('\n\n')
 }
 
-/** One cause as a line with its kind, repository and reach, which opens to the message, how to reproduce it and the runs it failed. */
+const keyOf = ({ run }: FailedRow): string => `${run.repo}/${run.id}/${run.attempt}`
+
+const runLabel = (r: RunSummary): string => (r.number ? `${r.workflow} #${r.number}` : r.workflow)
+
+const Facts = ({ c, now }: { c: CauseRow; now: number }) => {
+  const { cause, rows, repos, jobs } = c
+  const newest = rows[0]
+  const oldest = rows.at(-1)
+  return (
+    <dl className="open-facts">
+      {cause.test && cause.title !== cause.test ? (
+        <>
+          <dt>What</dt>
+          <dd>{cause.title}</dd>
+        </>
+      ) : null}
+      {cause.file ? (
+        <>
+          <dt>File</dt>
+          <dd className="mono">{cause.file}</dd>
+        </>
+      ) : null}
+      <dt>{jobs.length === 1 ? 'Job' : 'Jobs'}</dt>
+      <dd>{jobs.length > 0 ? names(jobs, 6) : 'No job named it'}</dd>
+      {repos.length > 1 ? (
+        <>
+          <dt>Where</dt>
+          <dd>{names(repos.map(nameOf), 6)}</dd>
+        </>
+      ) : null}
+      {newest && oldest ? (
+        <>
+          <dt>Seen</dt>
+          <dd>
+            {rows.length > 1
+              ? `${reachOf(c)}. First ${ago(oldest.at, now)}, last ${ago(newest.at, now)}`
+              : `Once, ${ago(newest.at, now)}`}
+          </dd>
+        </>
+      ) : null}
+      {cause.hint ? (
+        <>
+          <dt>Next</dt>
+          <dd>
+            <Said text={cause.hint} />
+          </dd>
+        </>
+      ) : null}
+    </dl>
+  )
+}
+
+type RunPickerProps = { rows: FailedRow[]; picked: FailedRow; now: number; onPick: (key: string) => void }
+
+const RunPicker = ({ rows, picked, now, onPick }: RunPickerProps) => {
+  const [most, setMost] = useState(RUNS)
+  const older = rows.length - most
+  return (
+    <div className="fail-runs">
+      <h4>Runs it failed</h4>
+      <ul>
+        {rows.slice(0, most).map((r) => (
+          <li key={keyOf(r)}>
+            <ListOption
+              selected={r === picked}
+              trailing={<span className="muted">{relative(r.at, now)}</span>}
+              onClick={() => onPick(keyOf(r))}
+            >
+              {runLabel(r.run)} <span className="muted">{r.run.branch}</span>
+            </ListOption>
+          </li>
+        ))}
+      </ul>
+      {older > 0 ? (
+        <Button onClick={() => setMost(most + OLDER)}>
+          {`Show ${plural(Math.min(older, OLDER), 'older run')}`}
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
+const Body = ({ c, base, now }: { c: CauseRow; base: string; now: number }) => {
+  const { cause, rows } = c
+  const [key, setKey] = useState('')
+  const row = rows.find((r) => keyOf(r) === key) ?? rows[0]
+  if (!row) return null
+  const { run, at } = row
+  return (
+    <div className="open-row">
+      <section className="fail-log" aria-label={`Log lines of ${runLabel(run)}`}>
+        <header className="fail-log-head">
+          <b>{runLabel(run)}</b>
+          <ClipText className="muted">{run.branch ?? run.repo}</ClipText>
+          <span className="muted">
+            <RelativeTime at={at} now={now} />
+          </span>
+          <OpenRun run={run} cause={cause} />
+        </header>
+        <FailureLog run={run} cause={cause} />
+      </section>
+      <div className="open-side">
+        <Facts c={c} now={now} />
+        <CopyButton
+          text={() => causeMarkdown(c, base)}
+          subject="this cause for AI"
+          label="Copy for AI"
+          variant="secondary"
+        />
+        {rows.length > 1 ? <RunPicker rows={rows} picked={row} now={now} onPick={setKey} /> : null}
+      </div>
+    </div>
+  )
+}
+
+/** One cause as a line with its kind, repository and reach, which opens in place to its log lines, the facts of it and the runs it failed. */
 export const CauseItem = ({
   c,
   base,
@@ -71,7 +202,6 @@ export const CauseItem = ({
   const bodyId = useId()
   const { cause, rows } = c
   const newest = rows[0]
-  const oldest = rows.at(-1)
   const toggle = (): void => {
     setOpened(true)
     setOpen((o) => !o)
@@ -79,7 +209,7 @@ export const CauseItem = ({
   return (
     <li className="ins cause">
       <h3 className="ins-title">
-        <Tooltip title={cause.title}>
+        <Tooltip title={cause.title} disabled={open}>
           {(bind) => (
             <button
               type="button"
@@ -102,87 +232,13 @@ export const CauseItem = ({
             </button>
           )}
         </Tooltip>
-        <CopyButton
-          text={() => causeMarkdown(c, base)}
-          subject="this cause for AI"
-          label="Copy for AI"
-          className="ins-copy"
-        />
         <span className="cause-reach" onClick={toggle}>
           <b>{plural(rows.length, 'run')}</b>
           {newest ? <RelativeTime at={newest.at} now={now} /> : null}
         </span>
       </h3>
       <Collapse open={open} id={bodyId}>
-        {opened ? (
-          <div className="ins-body">
-            <dl className="ins-rows">
-              <dt>What</dt>
-              <dd>
-                <p className="cause-line">{cause.title}</p>
-                {cause.message ? <code className="cause-message">{cause.message}</code> : null}
-              </dd>
-              <dt>Where</dt>
-              <dd>
-                {cause.file ? <p className="cause-line mono">{cause.file}</p> : null}
-                <p className="cause-line">
-                  {c.jobs.length
-                    ? `${c.jobs.length === 1 ? 'Job' : 'Jobs'} ${names(c.jobs, 6)}`
-                    : 'No job named it'}
-                  {cause.tool ? <span className="muted">, read by {cause.tool}</span> : null}
-                </p>
-              </dd>
-              <dt>Reach</dt>
-              <dd>
-                <p className="cause-line">
-                  {reachOf(c)}
-                  {c.repos.length > 1 ? ` in ${names(c.repos.map(nameOf), 4)}` : ''}
-                </p>
-                {oldest && newest ? (
-                  <p className="cause-line muted">
-                    {rows.length > 1
-                      ? `First ${relative(oldest.at, now)}, last ${relative(newest.at, now)}`
-                      : `Once, ${relative(newest.at, now)}`}
-                  </p>
-                ) : null}
-              </dd>
-              {cause.hint ? (
-                <>
-                  <dt>Next</dt>
-                  <dd>{cause.hint}</dd>
-                </>
-              ) : null}
-              <dt>Runs</dt>
-              <dd>
-                <ul className="cause-runs">
-                  {rows.slice(0, RUNS).map(({ run, at }) => (
-                    <li key={`${run.repo}/${run.id}/${run.attempt}`}>
-                      <RouteLink
-                        className="row-link"
-                        to={href({
-                          name: 'run',
-                          repo: run.repo,
-                          id: run.id,
-                          attempt: run.attempt,
-                          tab: 'failures',
-                        })}
-                      >
-                        {run.number ? `${run.workflow} #${run.number}` : run.workflow}
-                      </RouteLink>{' '}
-                      <span className="muted">
-                        {run.branch ? `${run.branch}, ` : ''}
-                        {relative(at, now)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {rows.length > RUNS ? (
-                  <p className="cause-line muted">{`and ${plural(rows.length - RUNS, 'older run')}`}</p>
-                ) : null}
-              </dd>
-            </dl>
-          </div>
-        ) : null}
+        {opened ? <Body c={c} base={base} now={now} /> : null}
       </Collapse>
     </li>
   )

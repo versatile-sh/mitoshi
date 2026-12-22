@@ -2,6 +2,7 @@ import { ExtensionLinks } from '../extensions/ExtensionLinks'
 import { runValues } from '../extensions/read'
 import { baselineOf, type Attempt } from './attempts'
 import { shortSha } from '../../lib/format'
+import { branchWeb, commitWeb } from '../../lib/githubWeb'
 import { useMedia } from '../../lib/media'
 import { runName, runWorkflowLine } from '../../lib/runName'
 import type { RunView } from '../../model/types'
@@ -53,10 +54,12 @@ const Attempts = ({ view, attempts, baseline, onCompare, onAttempt }: RunHeadPro
   )
 }
 
+const OUT = { className: 'goes', target: '_blank', rel: 'noreferrer' } as const
+
 /** What a run is and what can be done with it: beside its name in the top bar when the window is wide, in a row of its own under it otherwise. */
 export const RunHead = (props: RunHeadProps) => {
   const { run, analysis } = props.view
-  const wide = useMedia('(min-width: 100rem)')
+  const wide = useMedia('(min-width: 112rem)')
   const running = run.status !== 'completed'
   const look = statusLook(run.status, run.conclusion)
   const pct = Math.round(overallPct(props.view))
@@ -68,10 +71,35 @@ export const RunHead = (props: RunHeadProps) => {
           {look.label}
           {run.status === 'in_progress' ? <span className="mono"> {pct}%</span> : null}
         </span>
-        {line ? <span className="run-fact">{line}</span> : null}
-        {run.branch ? <Chip icon="branch">{run.branch}</Chip> : null}
-        {run.sha ? <Chip icon="commit">{shortSha(run.sha)}</Chip> : null}
-        {run.actor ? <span className="run-fact">{run.actor}</span> : null}
+        {line && run.url ? (
+          <a {...OUT} className="run-fact goes" href={run.url} title={`${line}: open on GitHub`}>
+            {line}
+          </a>
+        ) : line ? (
+          <span className="run-fact" title={line}>
+            {line}
+          </span>
+        ) : null}
+        {run.branch ? (
+          <a
+            {...OUT}
+            className="run-branch goes"
+            href={branchWeb(run, run.branch)}
+            title="Open the branch on GitHub"
+          >
+            <Chip icon="branch">{run.branch}</Chip>
+          </a>
+        ) : null}
+        {run.sha ? (
+          <a {...OUT} href={commitWeb(run, run.sha)} title="Open the commit on GitHub">
+            <Chip icon="commit">{shortSha(run.sha)}</Chip>
+          </a>
+        ) : null}
+        {run.actor ? (
+          <span className="run-fact" title={run.actor}>
+            {run.actor}
+          </span>
+        ) : null}
         <Attempts {...props} />
       </div>
       <div className="run-actions">

@@ -9,6 +9,7 @@ export type LogFocus = { job?: number; step?: number; line?: number }
 
 export const runTabs = [
   'summary',
+  'canvas',
   'graph',
   'jobs',
   'insights',
@@ -118,7 +119,7 @@ export const e2eTabs = ['overview', 'suites', 'runs', 'specs', 'tests', 'flaky',
 /** What the results of the test suites show; the overview is the default and is not written. */
 export type E2ETab = (typeof e2eTabs)[number]
 
-export const homeTabs = ['trends', 'health', 'breakdown', 'dashboard'] as const
+export const homeTabs = ['trends', 'health', 'breakdown', 'dashboard', 'extensions'] as const
 /** The tabs of the home after its overview, which is the default and is not written. */
 export type HomeTab = (typeof homeTabs)[number]
 
@@ -352,7 +353,7 @@ const tabAliases: Record<string, RepoTab> = {
   trends: 'trends',
 }
 
-const runTabParam = (v: string | null): string | null => (v === 'pipeline' ? 'graph' : v)
+const runTabParam = (v: string | null): string | null => (v === 'pipeline' ? 'canvas' : v)
 
 const isPickTab = (v: string): v is PickTab => pickTabs.some((t) => t === v)
 

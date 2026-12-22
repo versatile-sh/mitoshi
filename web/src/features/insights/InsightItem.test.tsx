@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
-import { InsightItem } from './InsightItem'
+import { impactOf, InsightItem } from './InsightItem'
 import type { Insight } from './types'
 
 const insight: Insight = {
@@ -50,7 +50,7 @@ describe('InsightItem', () => {
 
   it('keeps the evidence mounted but inert while closed and never uses a native title', () => {
     const html = renderToStaticMarkup(<InsightItem i={insight} />)
-    expect(html).toContain('Worst run id 1')
+    expect(html).toContain('Open the worst run')
     expect(html).not.toContain('title="')
   })
 
@@ -62,8 +62,32 @@ describe('InsightItem', () => {
   })
 
   it('mounts the details of a fleet row only once it is opened', () => {
-    expect(renderToStaticMarkup(<InsightItem i={insight} fleet />)).not.toContain('Worst run')
+    expect(renderToStaticMarkup(<InsightItem i={insight} fleet />)).not.toContain('worst run')
     const open = renderToStaticMarkup(<InsightItem i={insight} fleet defaultOpen />)
-    expect(open).toContain('href="#/r/o/a/insights"')
+    expect(open).toContain('2 times in 2 runs of ci')
+  })
+
+  it('leaves the page by one link only, which says so', () => {
+    const open = renderToStaticMarkup(<InsightItem i={insight} fleet defaultOpen />)
+    expect(open.match(/href=/g)).toHaveLength(1)
+    expect(open).toMatch(/<a [^>]*href=[^>]*>Open the worst run<\/a>/)
+  })
+
+  it('keeps the code of the detector out of the row', () => {
+    const row = renderToStaticMarkup(<InsightItem i={insight} fleet />)
+    expect(row).not.toContain('PAR001')
+    expect(row).toContain('<b class="mono">10m 00s</b> <span class="muted">a week</span>')
+  })
+})
+
+describe('impactOf', () => {
+  it('says over what it was measured, in the singular for one day', () => {
+    expect(impactOf(insight).basis).toBe('That is 10m 00s a week at the rate of the last 7 days.')
+    expect(impactOf({ ...insight, basisDays: 1 }).basis).toContain('at the rate of the last day.')
+    expect(impactOf({ ...insight, perWeekS: null, runs: 1 })).toMatchObject({
+      value: '1m 40s',
+      unit: 'in 1 run',
+    })
+    expect(impactOf({ ...insight, perWeekS: null, savingS: 0 }).unit).toBe('No estimate')
   })
 })

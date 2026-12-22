@@ -13,6 +13,7 @@ import { Drawer, OrgScope, PageHold, PageTools, PageTop, PageViews, Segmented, u
 import { AssistantLayer } from '../features/assistant/AssistantLayer'
 import { openAssistant } from '../features/assistant/panel'
 import { HelpLayer } from '../features/help/HelpLayer'
+import { SetupLayer } from '../features/onboarding/SetupLayer'
 import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
 import { FirstReadPanel, RefusalNotice } from './FirstReadPanel'
@@ -147,6 +148,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
         <CommandPalette />
         <ShortcutsSheet open={help} onClose={() => dispatch(setHelp(false))} />
         <HelpLayer />
+        <SetupLayer />
         {ai ? <AssistantLayer /> : null}
       </div>
     </OrgScope.Provider>

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/e2ereport"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -155,5 +157,78 @@ func TestReadersHaveLimits(t *testing.T) {
 	d.SetReaders(func() model.ReportReaders { return &lineReaders{digest: "1"} })
 	if got, err := d.RunTests(t.Context(), "o/r", 7, []string{"*"}); err != nil || len(got.Cases) != maxReaderOpens || !strings.Contains(skippedText(got), "too_many_artifacts 1") {
 		t.Errorf("%d results, left out %s, %v", len(got.Cases), skippedText(got), err)
+	}
+}
+
+func TestTheReportOfARunHasWhatTheReadersFind(t *testing.T) {
+	t.Parallel()
+	junit := `<testsuite name="s"><testcase name="a" classname="s"/></testsuite>`
+	srv, _ := artifactHost(t, map[string][]byte{
+		"tests-1": zipOf(t, map[string]string{"x.rows": "one passed\none failed\ntwo skipped\n", "cut-rows.json": `{"numTotalTests":`, "r.xml": junit}),
+		"bare-2":  []byte("three failed\n"),
+	})
+	c := NewClient("tok", srv.URL)
+	c.SetCache(&memCache{})
+	d, by := NewDiagSource(nopSource{}, c, nil), &lineReaders{digest: "1"}
+	read := func() (model.E2ERecord, map[string]string) {
+		t.Helper()
+		rec, err := d.E2EReport(t.Context(), model.Run{RunRef: model.RunRef{Repo: "o/r", ID: 7, Attempt: 1}, Status: model.StatusCompleted}, []string{"tests-*", "bare-*"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tools := map[string]string{}
+		for _, r := range rec.Runs {
+			for _, test := range r.Run.Tests {
+				tools[r.Run.Framework] += strings.Join(test.TitlePath, " ") + ":" + string(test.Outcome) + " "
+			}
+		}
+		return rec, tools
+	}
+	left := func(rec model.E2ERecord) string { return skippedText(model.RunTests{Skipped: rec.Coverage}) }
+	rec, tools := read()
+	if len(tools) != 1 || by.reads.Load() != 0 || rec.Artifacts != 2 || left(rec) != "bare-2 failed 1, tests-1 failed 1" && left(rec) != "tests-1 failed 1, bare-2 failed 1" {
+		t.Fatalf("without readers: %v, %d artifacts, left out %s", tools, rec.Artifacts, left(rec))
+	}
+	d.SetReaders(func() model.ReportReaders { return by })
+	rec, tools = read()
+	for _, want := range []string{"one:failed ", "two:skipped ", "three:failed "} {
+		if !strings.Contains(tools["rows"], want) || tools["junit"] != "a:passed " || left(rec) != "" {
+			t.Errorf("with readers: %v lacks %s, left out %s", tools, want, left(rec))
+		}
+	}
+	if _, again := read(); by.reads.Load() != 3 || !maps.Equal(again, tools) {
+		t.Errorf("a second look: %d files read, %v", by.reads.Load(), again)
+	}
+	by.digest, by.fail = "2", errors.New("no")
+	if rec, tools = read(); len(tools) != 1 || !strings.Contains(left(rec), "tests-1 failed 2") || !strings.Contains(left(rec), "bare-2 failed 1") {
+		t.Errorf("a reader that fails: %v, left out %s", tools, left(rec))
+	}
+}
+
+type stuckReaders struct{ lineReaders }
+
+func (*stuckReaders) Read(ctx context.Context, _ model.ReportFile) ([]model.TestCase, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestAReaderThatHangsDoesNotHoldTheReportOfARun(t *testing.T) {
+	t.Parallel()
+	body := zipOf(t, map[string]string{"x.rows": "one failed\n"})
+	srv, _ := artifactHost(t, map[string][]byte{"tests-1": body})
+	d := NewDiagSource(nopSource{}, NewClient("tok", srv.URL), nil)
+	d.SetReaders(func() model.ReportReaders { return &stuckReaders{lineReaders{digest: "1"}} })
+	base, err := repoPath("o/r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := d.readerPass("o/r", base, 7, maxE2EReads)
+	p.until = time.Now().Add(50 * time.Millisecond)
+	got := artifactRead{E2E: &e2ereport.Artifact{Name: "tests-1", Files: []e2ereport.Entry{{Name: "x.rows"}}}}
+	if err := p.extend(t.Context(), wireRunArtifact{ID: 1, Name: "tests-1", Size: int64(len(body))}, &got, nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := got.E2E.Notes; len(n) != 1 || n[0].Reason != model.SkipFailed || len(got.E2E.Reports) != 0 {
+		t.Errorf("notes %+v, %d reports", n, len(got.E2E.Reports))
 	}
 }

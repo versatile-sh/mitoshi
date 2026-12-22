@@ -16,6 +16,7 @@ const (
 
 type recentItem struct {
 	key   string
+	by    string
 	rec   *model.E2ERecord
 	size  int
 	until time.Time
@@ -36,7 +37,7 @@ func (r *recent) drop(key string) {
 	r.items = slices.DeleteFunc(r.items, func(it recentItem) bool { return it.key == key || !now.Before(it.until) })
 }
 
-func (r *recent) get(key string) (*model.E2ERecord, bool) {
+func (r *recent) get(key, by string) (*model.E2ERecord, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.drop("")
@@ -44,11 +45,15 @@ func (r *recent) get(key string) (*model.E2ERecord, bool) {
 	if i < 0 {
 		return nil, false
 	}
+	if r.items[i].by != by {
+		r.items = slices.Delete(r.items, i, i+1)
+		return nil, false
+	}
 	return r.items[i].rec, true
 }
 
-func (r *recent) put(key string, rec *model.E2ERecord, ttl time.Duration) {
-	it := recentItem{key: key, rec: rec, until: r.now().Add(ttl)}
+func (r *recent) put(key, by string, rec *model.E2ERecord, ttl time.Duration) {
+	it := recentItem{key: key, by: by, rec: rec, until: r.now().Add(ttl)}
 	if rec != nil {
 		it.size = e2ereport.Weight(*rec)
 	}

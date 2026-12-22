@@ -149,9 +149,6 @@ export const TrendTiles = ({
           {...(drill.flight ? { flight: drill.flight } : {})}
         />
       </StatGrid>
-      {prev && scope !== 'trends' ? (
-        <p className="ci-baseline">Changes vs. previous period · {plural(prev.finished, 'finished run')}</p>
-      ) : null}
     </div>
   )
 }
