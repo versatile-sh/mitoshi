@@ -2,19 +2,21 @@ import { describe, expect, it } from 'vite-plus/test'
 import { href, type Route } from '../app/route'
 import { crumbsOf, pageName, type CrumbContext } from './crumbs'
 
+const run = { runName: 'Fix the cache key' }
+
 const linked = (route: Route): string[] =>
-  crumbsOf(route, {}).flatMap((c) => (c.href === undefined ? [] : [c.href]))
+  crumbsOf(route, run).flatMap((c) => (c.href === undefined ? [] : [c.href]))
 
 const labels = (route: Route, ctx: CrumbContext = {}): string[] => crumbsOf(route, ctx).map((c) => c.label)
 
 describe('pageName', () => {
-  it('names the page', () => {
+  it('is the name of a page of the menu', () => {
     expect(pageName(crumbsOf({ name: 'repos' }, {}))).toBe('Repositories')
   })
 
   it('goes from the most specific crumb to the least', () => {
     const route: Route = { name: 'run', repo: 'o/r', id: 9, attempt: 0 }
-    expect(pageName(crumbsOf(route, { runName: 'Fix the cache key' }))).toBe('Fix the cache key · r')
+    expect(pageName(crumbsOf(route, run))).toBe('Fix the cache key · r')
   })
 
   it('names a settings section under Settings', () => {
@@ -34,6 +36,20 @@ describe('crumbsOf', () => {
     expect(labels(route, { prTitle: 'Speed up the shards' }).at(-1)).toBe('#4 Speed up the shards')
   })
 
+  it('is one name on a page of the menu, which already says where it is', () => {
+    const routes: Route[] = [{ name: 'overview' }, { name: 'repos' }, { name: 'prs' }, { name: 'local' }]
+    for (const route of routes) expect(crumbsOf(route, {})).toHaveLength(1)
+    expect(crumbsOf({ name: 'overview' }, {})[0]?.label).toBe('Home')
+  })
+
+  it('starts with the repository on a page inside of one', () => {
+    const routes: Route[] = [
+      { name: 'run', repo: 'o/r', id: 9, attempt: 0 },
+      { name: 'pr', repo: 'o/r', number: 4 },
+    ]
+    for (const route of routes) expect(crumbsOf(route, {})[0]).toMatchObject({ label: 'r', owner: 'o/' })
+  })
+
   it('names the run crumb after the loaded run, and plainly while it loads', () => {
     const route: Route = { name: 'run', repo: 'o/r', id: 9, attempt: 0 }
     const label = (c: { runName?: string }) => crumbsOf(route, c).find((crumb) => crumb.key === 'run')?.label
@@ -43,7 +59,6 @@ describe('crumbsOf', () => {
 
   it('says the same with a job open as without, so opening one never moves the bar', () => {
     const route: Route = { name: 'run', repo: 'o/r', id: 9, attempt: 0 }
-    const run = { runName: 'Fix the cache key' }
     expect(crumbsOf({ ...route, tab: 'jobs', job: 3 }, run)).toEqual(crumbsOf(route, run))
   })
 
@@ -75,7 +90,7 @@ describe('crumbsOf', () => {
       tab: 'tests',
       tests: { test: 'ab12', replay: { step: 3 } },
     }
-    expect(labels(route, { runName: 'Fix the cache key' })).toEqual(['r', 'Fix the cache key', 'Replay'])
+    expect(labels(route, run)).toEqual(['r', 'Fix the cache key', 'Replay'])
     expect(linked(route)).toEqual(['#/r/o/r', '#/run/o/r/9/1'])
   })
 

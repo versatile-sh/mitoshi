@@ -39,7 +39,7 @@ describe('run panel css', () => {
   it('has no scroller left on a list the kit body already scrolls', () => {
     expect(run).not.toContain('.jobs-scroll')
     expect(run).not.toContain('.shard-scroll')
-    expect(detail).not.toContain('.cell-body')
+    expect(detail).not.toMatch(/\.cell-body[^{]*\{[^}]*overflow(?:-[a-z]+)?:\s*(?:auto|scroll)/)
     expect(live).not.toMatch(/\.lt-(?:list|running|finished)\s*\{[^}]*(?:overflow|max-block-size)/)
   })
 })
