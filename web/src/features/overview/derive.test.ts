@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { filterRepos, healthCounts, sparkTone, totals } from './derive'
+import { filterRepos, healthCounts, someOf, sparkTone, totals } from './derive'
 import { defaultPanels, readPanels } from './panelConfig'
 import { runAt } from '../repos/runAt.fixture'
 import type { Health, RepoCardData } from './types'
@@ -21,6 +21,18 @@ const card = (repo: string, health: Health, extra: Partial<RepoCardData> = {}): 
 })
 
 const repos = [card('o/ok', 'ok'), card('o/bad', 'failing'), card('o/meh', 'warn'), card('o/new', 'unknown')]
+
+describe('someOf', () => {
+  it('names up to three repositories', () => {
+    expect(someOf(['vtc'])).toBe('vtc')
+    expect(someOf(['vtc', 'vxc', 'mitoshi'])).toBe('vtc, vxc, and mitoshi')
+  })
+
+  it('names two of many and counts the rest, so that the line stays one line', () => {
+    const fleet = Array.from({ length: 1000 }, (_, i) => `service-${i}`)
+    expect(someOf(fleet)).toBe('service-0, service-1, and 998 more')
+  })
+})
 
 describe('filterRepos', () => {
   it('sorts by the most recent run, never-run last', () => {

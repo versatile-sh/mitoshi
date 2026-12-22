@@ -17,13 +17,6 @@
 .scope-frame .cell-body:has(> .hm-list) {
   scrollbar-gutter: auto;
 }
-.scope-frame .hm-name {
-  text-decoration: underline;
-  text-decoration-color: var(--line-strong);
-}
-.scope-frame .hm-name:hover {
-  text-decoration-color: currentcolor;
-}
 .scope-slower {
   color: var(--warn);
   font-weight: 600;

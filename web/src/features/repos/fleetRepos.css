@@ -152,12 +152,8 @@ tr:hover > td > .rl-name > .rl-repo {
 }
 .rl-legend {
   display: flex;
-  flex: none;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
-  margin: var(--space-2) 0 0;
-  color: var(--muted);
-  font-size: var(--text-meta);
 }
 .rl-legend > span {
   display: inline-flex;

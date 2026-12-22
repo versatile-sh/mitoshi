@@ -1,21 +1,41 @@
 import type { Series, TimeBucket } from '../../lib/chart'
 import type { RunSummary } from '../../model/types'
+import type { ShareDatum, Tone } from '../../ui'
 import { outcomeOf, type OutcomeKey } from './outcomes'
 
-type Result = { key: string; label: string; color: string; of: readonly OutcomeKey[]; always: boolean }
+type Result = {
+  key: string
+  label: string
+  color: string
+  tone: Tone
+  of: readonly OutcomeKey[]
+  always: boolean
+}
 
 const RESULTS: readonly Result[] = [
-  { key: 'failed', label: 'Failed', color: 'var(--failure)', of: ['failed'], always: true },
+  { key: 'failed', label: 'Failed', color: 'var(--failure)', tone: 'danger', of: ['failed'], always: true },
   {
     key: 'other',
     label: 'Cancelled or skipped',
     color: 'var(--muted)',
+    tone: 'neutral',
     of: ['cancelled', 'skipped', 'neutral'],
     always: false,
   },
-  { key: 'passed', label: 'Passed', color: 'var(--chart-passed)', of: ['passed'], always: true },
-  { key: 'running', label: 'Running', color: 'var(--running)', of: ['running'], always: false },
+  { key: 'passed', label: 'Passed', color: 'var(--chart-passed)', tone: 'ok', of: ['passed'], always: true },
+  { key: 'running', label: 'Running', color: 'var(--running)', tone: 'info', of: ['running'], always: false },
 ]
+
+/** Runs counted by how they ended, in the order of the chart: failures first, so that they start on one line. */
+export const resultShares = (runs: readonly RunSummary[]): ShareDatum[] => {
+  const ended = runs.map(outcomeOf)
+  return RESULTS.map(({ key, label, tone, of }) => ({
+    key,
+    label,
+    tone,
+    value: ended.filter((outcome) => of.includes(outcome)).length,
+  }))
+}
 
 /** Runs per interval by how they ended, for a stack: failures on the baseline, where their heights compare, and the runs still going on top. Buckets are in order of time. */
 export const resultSeries = (runs: readonly RunSummary[], buckets: readonly TimeBucket[]): Series[] => {
