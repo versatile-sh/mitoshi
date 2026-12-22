@@ -8,6 +8,7 @@ import { Table } from '../Table'
 import type { OpenOnMount } from '../lazy'
 import type { PanelMenuProps } from '../PanelMenu'
 import { Segmented } from '../Segmented'
+import { SaveItems, TableItem, useChartTools, useNote } from './chartTools'
 import { Dialog } from './Dialog'
 import './sdk.css'
 
@@ -75,6 +76,7 @@ const Item = ({ value, icon, children }: { value: string; icon: IconName; childr
 export const PanelMenu = ({
   id,
   title,
+  target,
   data,
   openOnMount = false,
   children,
@@ -82,16 +84,13 @@ export const PanelMenu = ({
   const viewing = new URLSearchParams(useSearch()).get('viewPanel') === id
   const [inspect, setInspect] = useState(false)
   const [view, setView] = useState<InspectView>('data')
-  const [note, setNote] = useState('')
+  const [note, say] = useNote()
+  const charts = useChartTools(title, target, say)
   const rows = flatten(data)
   const hasData = data !== undefined
 
-  const flash = (text: string) => {
-    setNote(text)
-    setTimeout(() => setNote(''), 1600)
-  }
   const copy = (text: string, done: string) => {
-    void copyText(text).then((ok) => flash(ok ? done : 'Copy failed'))
+    void copyText(text).then((ok) => say(ok ? done : 'Copy failed'))
   }
   const act = (value: string) => {
     if (value === 'view') replaceSearch((q) => q.set('viewPanel', id))
@@ -99,6 +98,7 @@ export const PanelMenu = ({
     else if (value === 'ai')
       copy(JSON.stringify({ panel: title, id, at: new Date().toISOString(), data }, null, 2), 'Copied for AI')
     else if (value === 'link') copy(shareUrl(id), 'Link copied')
+    else charts.act(value)
   }
 
   return (
@@ -111,6 +111,7 @@ export const PanelMenu = ({
           <Item value="view" icon="expand">
             View
           </Item>
+          <TableItem panel={target} />
           {hasData ? (
             <Item value="inspect" icon="code">
               Inspect
@@ -124,6 +125,7 @@ export const PanelMenu = ({
           <Item value="link" icon="link">
             Share link
           </Item>
+          <SaveItems panel={target} />
         </MenuContent>
       </Menu>
       {note ? (
@@ -134,6 +136,7 @@ export const PanelMenu = ({
       <Dialog open={viewing} onClose={closeView} title={title} size="lg">
         {viewing ? children : null}
       </Dialog>
+      {charts.table}
       <Dialog open={inspect} onClose={() => setInspect(false)} title={`Inspect: ${title}`} size="lg">
         {inspect ? (
           <>

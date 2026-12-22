@@ -6,6 +6,7 @@ import { Button } from '../Button'
 import { Icon } from '../Icon'
 import type { OpenOnMount } from '../lazy'
 import type { PanelTools, RunPanelMenuProps } from '../RunPanelMenu'
+import { SaveItems, TableItem, useChartTools, useNote } from './chartTools'
 import { Dialog } from './Dialog'
 import './sdk.css'
 
@@ -24,9 +25,11 @@ export const RunPanelMenu = ({
   const [aiCopied, copyAi] = useClipboard()
   const [linkCopied, copyLink] = useClipboard()
   const [jsonCopied, copyJson] = useClipboard()
+  const [saved, say] = useNote()
+  const charts = useChartTools(title, target, say)
   const full = document.fullscreenElement !== null && document.fullscreenElement === target.current
   const aiText = tools.ai ?? `${title}\n${json(tools.data)}`
-  const copied = aiCopied || linkCopied
+  const note = saved || (aiCopied ? 'Copied for AI' : linkCopied ? 'Link copied' : '')
 
   const act = (value: string) => {
     if (value === 'full') {
@@ -35,19 +38,21 @@ export const RunPanelMenu = ({
     } else if (value === 'inspect') setInspecting(true)
     else if (value === 'ai') void copyAi(aiText)
     else if (value === 'link') void copyLink(shareLink(id))
+    else charts.act(value)
   }
 
   return (
     <span className="panel-menu">
       <Menu onAction={act} defaultOpen={openOnMount}>
         <MenuTrigger className="btn btn-ghost btn-icon" aria-label={`Panel menu: ${title}`}>
-          <Icon name={copied ? 'check' : 'more'} />
+          <Icon name={note ? 'check' : 'more'} />
         </MenuTrigger>
         <MenuContent aria-label={`${title} actions`} align="end">
           <MenuItem value="full">
             <Icon name="expand" />
             {full ? 'Exit fullscreen' : 'View fullscreen'}
           </MenuItem>
+          <TableItem panel={target} />
           <MenuItem value="inspect">
             <Icon name="code" />
             Inspect data
@@ -60,13 +65,15 @@ export const RunPanelMenu = ({
             <Icon name="link" />
             Share link
           </MenuItem>
+          <SaveItems panel={target} />
         </MenuContent>
       </Menu>
-      {copied ? (
+      {note ? (
         <span className="visually-hidden" role="status">
-          {aiCopied ? 'Copied for AI' : 'Link copied'}
+          {note}
         </span>
       ) : null}
+      {charts.table}
       <Dialog open={inspecting} onClose={() => setInspecting(false)} title={`Inspect ${title}`} size="lg">
         <div data-slot="inspect-actions">
           <Button

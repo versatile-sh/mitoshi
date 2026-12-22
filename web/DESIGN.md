@@ -89,6 +89,13 @@ What every form does, so a page does not have to:
 - **Marks move from the old value to the new one** (see [Movement](#movement)), and the previous chart stays while new data is on the way.
 - **A range with nothing in it** says so inside the plot. A panel whose chart could not have data at all shows an empty state in place of the chart.
 
+### The menu of a panel with a chart
+
+The menu offers **Show as table**, **Download picture** (PNG and SVG) and **Download CSV** for whatever chart stands in the panel. A chart says what it draws with `useChartSource`, which every form does and a chart that a feature draws itself has to do (the footprint of a job, the histogram of the logs). Without that call a panel has no such entries.
+
+- The table and the CSV hold every value the chart has, also of a series that is switched off. A table writes a value as the tooltip does. A CSV has plain numbers with their unit in the header, times in UTC, an empty cell where nothing was measured and an apostrophe before a text that a spreadsheet would run as a formula.
+- The picture is the chart as it stands, with its title and its legend, in the colors of the theme. It is drawn from the marks on the page: nothing is asked from the server or from anywhere else, and the SVG needs no style sheet and no font file. Series that are off, the crosshair and the tooltip are not in it.
+
 ## Movement
 
 Nothing on a page is swapped without a movement, and no movement is something to look at. It says what a change did: this came, this left, this is the same row in another place. The kit does it, so a page moves because it is built from the parts of the kit, and never with an animation of its own.
