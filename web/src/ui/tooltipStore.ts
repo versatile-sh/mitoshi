@@ -27,6 +27,12 @@ const disarm = () => {
   removeEventListener('pointerdown', dismiss, true)
 }
 
+const forget = () => {
+  clearTimeout(openTimer)
+  pendingId = null
+  if (openId === null) removeEventListener('pointerdown', dismiss, true)
+}
+
 const set = (id: string | null) => {
   if (openId === id) return
   if (openId === null) arm()
@@ -46,13 +52,14 @@ export const subscribeTooltip = (cb: () => void): (() => void) => {
 /** Whether the tooltip with this id is the one currently shown. */
 export const isTooltipOpen = (id: string): boolean => openId === id
 
-/** Schedules the tooltip to open after the open delay, cancelling a pending close. */
+/** Schedules the tooltip to open after the open delay, cancelling a pending close; a press in between calls it off. */
 export const requestOpen = (id: string): void => {
   clearTimeout(closeTimer)
   if (openId === id) return
   if (pendingId === id) return
   clearTimeout(openTimer)
   pendingId = id
+  addEventListener('pointerdown', dismiss, true)
   openTimer = setTimeout(() => {
     pendingId = null
     set(id)
@@ -61,10 +68,7 @@ export const requestOpen = (id: string): void => {
 
 /** Schedules the tooltip to close after the close delay, or cancels its pending open. */
 export const requestClose = (id: string): void => {
-  if (pendingId === id) {
-    clearTimeout(openTimer)
-    pendingId = null
-  }
+  if (pendingId === id) forget()
   if (openId !== id) return
   clearTimeout(closeTimer)
   closeTimer = setTimeout(() => {
@@ -74,8 +78,7 @@ export const requestClose = (id: string): void => {
 
 /** Closes whatever is open and drops any pending open at once. */
 export function closeNow(): void {
-  clearTimeout(openTimer)
   clearTimeout(closeTimer)
-  pendingId = null
+  forget()
   set(null)
 }
