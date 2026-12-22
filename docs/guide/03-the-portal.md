@@ -20,6 +20,18 @@ Branch type follows the `ref_class` the server puts on each run. A run cached be
 
 **Compare to previous period** is a switch in the header of a repository's Trends page (address `compare=prev`). It sets the selected range against the range of the same length that ends where it starts. See [Trends](#trends).
 
+## Charts and panels
+
+Point at a chart to read it, or focus it and use the arrow keys; `Esc` leaves. The charts of a page that cover the same time show the same moment together. In a chart with a legend, press an entry to take it out of the plot and again to bring it back.
+
+The menu at the right of a panel head opens the panel large, copies its data for an AI assistant or copies a link to it. A panel with a chart also has:
+
+| Entry | What you get |
+|---|---|
+| **Show as table** | Every value of the chart, one row per interval, group or name |
+| **Download picture** | The chart as it stands, with its title and legend, as PNG or SVG in the colours of your theme. Your browser draws it; nothing is sent anywhere |
+| **Download CSV** | Every value as a plain number with its unit in the header, and times in UTC |
+
 ## Help and setup
 
 The **?** button in the top bar opens Help on the right. It explains the page you are on and how to read it, defines the terms (shard imbalance, critical path, saturation, queue time, gate failure, flaky) and shows these guides, which are bundled into the binary and work offline. A picker in the drawer switches between every guide page.
@@ -37,7 +49,7 @@ Ten entries, in three groups. Pages that answer the same question share one entr
 
 | Entry | What it shows |
 |---|---|
-| **Home** | Tiles for runs, failure rate, median duration, queue time and cost in the time range, and for the default branch (success rate and green or red now), time to green and runs in flight; a note on how far Grafana and OTLP export reaches when exports are on; an attention list; panels you configure under `dashboard.panels` ([config](08-configuration.md#dashboard-and-features)) |
+| **Home** | Tiles for runs, failure rate, median duration, queue time and cost in the time range, and for the default branch (success rate and green or red now), time to green and runs in flight; a note on how far Grafana and OTLP export reaches when exports are on; **Needs attention**, one row for each workflow and branch that is still failing with how many runs failed in a row and since when, then what has passed since; runs by result, failure rate and run duration (median with a band up to p95) over time; the health of six repositories, the slowest workflows, how durations spread, and the hours of the week in which runs start (from a range of one week and 50 runs). **Dashboard** switches to the panels you configure under `dashboard.panels` ([config](08-configuration.md#dashboard-and-features)) |
 | **Repositories** | Followed repositories, worst health first: success rate over 7 days, median duration and how it moved against the week before |
 | **Pull requests** | Pull requests with the state of their checks, wall time and resources. A pull request page lists its workflows, what the change did to the [browser tests](27-end-to-end-tests.md#what-a-change-did), top findings and failing checks. Its **Files changed** tab shows the diff; above 1,000 lines only the rows near the screen are in the page, so the find of your browser sees only those, and **Filter files** still covers every file name. Disabled by `features.prs: false` |
 | **Runs**, CI | Workflow runs of every followed repository, or of one repository from its Runs tab, live, newest first, with duration and a trend against earlier runs, jobs done and findings |

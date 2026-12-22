@@ -10,14 +10,14 @@ export const TOURS: Record<TourId, TourStop[]> = {
       text: 'Runs, failure rate, median duration, queue time and cost, for the time range in the top bar. Change the range and every number follows.',
     },
     {
-      selectors: ['section[aria-label="Needs attention"]'],
+      selectors: ['#home-attention'],
       title: 'Start here when something broke',
-      text: 'The newest failures and the slowest workflows. Open a row to land on that run with its findings.',
+      text: 'Each workflow and branch that is still failing, and for how long. Open a row to land on that run with its findings.',
     },
     {
-      selectors: ['section[aria-label="Workspace"]'],
-      title: 'Your workspace',
-      text: 'Repository health, pull requests and recent runs, as set in dashboard.panels in the configuration.',
+      selectors: ['#home-health'],
+      title: 'Your repositories',
+      text: 'The six that need a look, worst health first. Open one for its runs, pull requests and trends.',
     },
     {
       selectors: ['#help-button'],

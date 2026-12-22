@@ -49,11 +49,19 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       {
         name: 'Needs attention',
-        text: 'The newest failed or timed-out runs, and the slowest workflows ranked by the median duration of their finished runs.',
+        text: 'One row for each workflow and branch that is still failing, with how many runs failed in a row and since when; then what has passed since.',
       },
       {
-        name: 'Workspace',
-        text: 'The panels set under dashboard.panels in the configuration: repository health, pull requests, recent runs and trends.',
+        name: 'Charts',
+        text: 'Runs by result, failure rate and run duration over the range. The duration line is the median and its band reaches up to the 95th percentile.',
+      },
+      {
+        name: 'When runs start',
+        text: 'Runs by weekday and hour. It is there for a range of at least one week with 50 runs or more.',
+      },
+      {
+        name: 'Dashboard',
+        text: 'The second view: the panels set under dashboard.panels in the configuration.',
       },
     ],
     reading:

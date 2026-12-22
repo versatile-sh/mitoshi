@@ -1,17 +1,32 @@
 import type { TimeBucket } from '../buckets'
 import type { Axis, AxisKind } from '../chartKit'
 
-/** One named line, area, bar or stack segment: a value per bucket, null where nothing was measured; `color` is a CSS value. */
-export type Series = { key: string; label: string; color: string; values: (number | null)[] }
+/** One named line, area, bar or stack segment: a value per bucket, null where nothing was measured; `color` is a CSS value.
+ * `total` is its figure over the whole range, said in the legend. `before` is for the values of an earlier period: a thin dotted line over the rest, put last. */
+export type Series = {
+  key: string
+  label: string
+  color: string
+  values: (number | null)[]
+  total?: string | undefined
+  before?: boolean | undefined
+}
 
 export type SeriesForm = 'line' | 'area' | 'bars' | 'stack'
 
-export type SeriesBand = { label: string; low: (number | null)[]; high: (number | null)[] }
+/** `top` names the upper edge alone, for a band that starts at a series of the chart: a tooltip and a table then say the lower edge once. */
+export type SeriesBand = {
+  label: string
+  low: (number | null)[]
+  high: (number | null)[]
+  top?: string | undefined
+}
 
 export type SeriesLimit = { value: number; label: string }
 
 export type SeriesMark = { t: number; label: string }
 
+/** `floor` is the least top of the value axis, so a tiny value does not fill the plot; `note` is what the tooltip adds about a bucket. */
 export type TimeSeriesProps = {
   label: string
   axis: Axis
@@ -22,6 +37,8 @@ export type TimeSeriesProps = {
   band?: SeriesBand | undefined
   limit?: SeriesLimit | undefined
   marks?: SeriesMark[] | undefined
+  floor?: number | undefined
+  note?: ((index: number) => string | null | undefined) | undefined
   picked?: TimeBucket | undefined
   onPick?: ((bucket: TimeBucket) => void) | undefined
 }

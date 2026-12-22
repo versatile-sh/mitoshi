@@ -37,11 +37,13 @@ describe('OutcomesPanel', () => {
     expect(out).toContain('Run outcomes: Passed 2 runs (50%), Failed 1 runs (25%), Cancelled 1 runs (25%)')
     expect(out).toContain('href="#/runs?status=success"')
     expect(out).toContain('href="#/runs?status=failed"')
-    expect(out).toContain('4 runs')
+    expect(out).toContain('<span class="donut-big mono">4</span><span class="donut-cap">runs</span>')
   })
 
   it('opens the repository runs when scoped to one', () => {
-    const out = html(<OutcomesPanel id="t" loading={false} stale={false} repo="o/r" runs={[run(1, 'failure')]} />)
+    const out = html(
+      <OutcomesPanel id="t" loading={false} stale={false} repo="o/r" runs={[run(1, 'failure')]} />,
+    )
     expect(out).toContain('href="#/r/o/r/runs?status=failed"')
   })
 
@@ -51,6 +53,8 @@ describe('OutcomesPanel', () => {
   })
 
   it('says so when no run started in the range', () => {
-    expect(html(<OutcomesPanel id="t" loading={false} stale={false} runs={[]} />)).toContain('No runs in this range')
+    expect(html(<OutcomesPanel id="t" loading={false} stale={false} runs={[]} />)).toContain(
+      'No runs in this range',
+    )
   })
 })

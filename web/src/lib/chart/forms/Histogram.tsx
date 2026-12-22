@@ -3,11 +3,15 @@ import { ChartFrame } from '../ChartFrame'
 import { axisLabel, innerHeight, innerWidth, niceScale, PAD_X, placeTicks, yScale } from '../chartKit'
 import { stepTarget } from '../keys'
 import { columnsPath, mixScene, sceneOrigin, type Layer, type Scene } from '../scene'
+import { useChartSource } from '../source'
 import { useElementSize } from '../useElementSize'
 import { useMorph } from '../useMorph'
 import { ChartTip } from './ChartTip'
 import { exact } from './exact'
+import { namedEdges } from './grid'
+import { histogramSource } from './sources'
 import type { HistogramBin, HistogramProps } from './types'
+import { Vacant } from './Vacant'
 import './forms.css'
 
 const GAP = 2
@@ -18,7 +22,9 @@ const USUAL = 'var(--accent)'
 const colorsOf = (bins: readonly HistogramBin[]): string[] => [...new Set(bins.map((b) => b.color ?? USUAL))]
 
 /** How many of the measured things fall in each span of a value, the shape an average hides; hover, tap or the arrow keys read a span with its share of the whole. */
-export const Histogram = ({ label, kind, bins }: HistogramProps) => {
+export const Histogram = (props: HistogramProps) => {
+  const { label, kind, bins } = props
+  const figure = useChartSource(() => histogramSource(props))
   const [plot, plotRef] = useElementSize()
   const [at, setAt] = useState<number | null>(null)
   const paths = useRef(new Map<string, SVGPathElement>())
@@ -48,9 +54,11 @@ export const Histogram = ({ label, kind, bins }: HistogramProps) => {
     return { scale: top, scene: drawn }
   }, [bins, plot])
   const ticks = useMemo(() => {
-    const edges = [...bins.map((b) => b.from), ...(count > 0 ? [bins[count - 1]!.to] : [])]
+    const end = bins[count - 1]?.to
+    const edges = [...bins.map((b) => b.from), ...(end === undefined ? [] : [end])]
+    const labels = edges.map((v) => (Number.isFinite(v) ? axisLabel(kind, v) : 'more'))
     return placeTicks(
-      edges.map((v, i) => ({ t: i, label: Number.isFinite(v) ? axisLabel(kind, v) : 'more', major: false })),
+      namedEdges(labels, slot, end === Infinity).map((i) => ({ t: i, label: labels[i]!, major: false })),
       (i) => PAD_X + i * slot,
       plot.w,
     )
@@ -101,7 +109,7 @@ export const Histogram = ({ label, kind, bins }: HistogramProps) => {
   }
   const middle = at === null ? 0 : PAD_X + (at + 0.5) * slot
   return (
-    <figure className="ch ch-histogram">
+    <figure className="ch ch-histogram" ref={figure}>
       <ChartFrame
         size={plot}
         plotRef={plotRef}
@@ -128,7 +136,9 @@ export const Histogram = ({ label, kind, bins }: HistogramProps) => {
                 },
               ]}
             />
-          ) : null
+          ) : (
+            <Vacant when={total === 0}>No data in this range</Vacant>
+          )
         }
       >
         {bin ? (

@@ -1,10 +1,13 @@
 import { useMemo, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
-import { axisLabel, CHAR_PX } from '../chartKit'
+import { axisLabel } from '../chartKit'
+import { useChartSource } from '../source'
 import { useElementSize } from '../useElementSize'
 import { ChartTip } from './ChartTip'
 import { exact, measured } from './exact'
-import { cellStep, HEAT_MAX, hottest, peakOf, shade, strideOf, type Cell } from './grid'
+import { cellStep, HEAT_MAX, hottest, labelLeft, peakOf, shade, strideOf, type Cell } from './grid'
+import { gridSource } from './sources'
 import type { HeatGridProps } from './types'
+import { Vacant } from './Vacant'
 import './forms.css'
 
 const STEPS = [0.2, 0.4, 0.6, 0.8, 1]
@@ -12,7 +15,9 @@ const STEPS = [0.2, 0.4, 0.6, 0.8, 1]
 const same = (a: Cell | null, b: Cell): boolean => a?.row === b.row && a.col === b.col
 
 /** A value for every pair of a row and a column as the strength of one hue, for a rhythm such as weekday by hour; hover, tap or the arrow keys read a cell. */
-export const HeatGrid = ({ label, rows: allRows, cols: allCols, values, kind, onPick }: HeatGridProps) => {
+export const HeatGrid = (props: HeatGridProps) => {
+  const { label, rows: allRows, cols: allCols, values, kind, onPick } = props
+  const figure = useChartSource(() => gridSource(props))
   const [plot, plotRef] = useElementSize()
   const [at, setAt] = useState<Cell | null>(null)
   const rows = allRows.slice(0, HEAT_MAX.rows)
@@ -58,7 +63,7 @@ export const HeatGrid = ({ label, rows: allRows, cols: allCols, values, kind, on
   }
 
   return (
-    <figure className="ch ch-heat">
+    <figure className="ch ch-heat" ref={figure}>
       <div className="ch-heat-body">
         <ul className="ch-heat-rows" aria-hidden>
           {rows.map((r, i) => (
@@ -114,6 +119,7 @@ export const HeatGrid = ({ label, rows: allRows, cols: allCols, values, kind, on
               ) : null}
             </svg>
           ) : null}
+          <Vacant when={ready && !values.some((row) => row.some(measured))}>No data in this range</Vacant>
           {ready && at ? (
             <ChartTip
               x={(at.col + 0.5) * w}
@@ -134,9 +140,7 @@ export const HeatGrid = ({ label, rows: allRows, cols: allCols, values, kind, on
                   <span
                     key={i}
                     className="chart-xtick mono"
-                    style={{
-                      insetInlineStart: `${Math.min(Math.max(0, (i + 0.5) * w - (c.length * CHAR_PX) / 2), plot.w - c.length * CHAR_PX)}px`,
-                    }}
+                    style={{ insetInlineStart: `${labelLeft(i, c, w, plot.w)}px` }}
                   >
                     {c}
                   </span>

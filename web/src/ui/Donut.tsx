@@ -10,6 +10,7 @@ import {
   type RefObject,
 } from 'react'
 import { go } from '../app/navigate'
+import { useChartSource } from '../lib/chart/source'
 import { lerp, useMorph } from '../lib/chart/useMorph'
 import { placeholder } from './crossfade'
 import { arcPath, layoutShares, shareText, summaryOf, type ShareDatum, type ShareSlice } from './donutMath'
@@ -205,9 +206,18 @@ export const Donut = ({
   const alone = layout.slices.length === 1
   const ring = useRef<SVGSVGElement>(null)
   useSweep(ring, planOf(layout.slices))
+  const figure = useChartSource(() => ({
+    label,
+    columns: [
+      { label: 'Segment', kind: 'text' },
+      { label: 'Value', kind: 'count', say: format },
+      { label: 'Share', kind: 'percent' },
+    ],
+    rows: layout.slices.map((s) => [s.label, s.value, s.tenths / 10]),
+  }))
   const summary = summaryOf(label, layout, (v) => `${format(v)}${unit ? ` ${unit}` : ''}`)
   return (
-    <div className="donut" data-empty={layout.total === 0 ? '' : undefined}>
+    <div ref={figure} className="donut" data-empty={layout.total === 0 ? '' : undefined}>
       <div className="donut-plot">
         <svg
           ref={ring}

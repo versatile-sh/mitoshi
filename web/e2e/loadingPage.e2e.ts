@@ -3,16 +3,17 @@ import { layoutChecks } from './layoutChecks'
 import { RUN } from './pages'
 
 const FIRST = [
-  { name: 'a page of a group', hash: '#/tests/flaky', file: /\/assets\/FlakyPage-[^/]+\.js$/ },
+  { name: 'a page of a group', title: 'Tests', hash: '#/tests/flaky', file: /\/assets\/FlakyPage-[^/]+\.js$/ },
   {
     name: 'a tab of a run',
+    title: 'Run',
     hash: `#/run/${RUN}?tab=failures`,
     file: /\/assets\/FailuresTab-[^/]+\.js$/,
   },
 ]
 
-for (const { name, hash, file } of FIRST)
-  test(`${name} obeys the layout of every page while its files arrive`, async ({ page }) => {
+for (const { name, title, hash, file } of FIRST)
+  test(`${name} obeys the layout of every page and has its name while its files arrive`, async ({ page }) => {
     let arrive = () => {}
     const held = new Promise<void>((resolve) => {
       arrive = resolve
@@ -22,8 +23,9 @@ for (const { name, hash, file } of FIRST)
       await route.continue()
     })
     await page.goto(`/?demo${hash}`)
-    const waiting = page.getByText('Fetching the page.')
+    const waiting = page.locator('.page.is-opening')
     await expect(waiting).toBeVisible()
+    await expect(waiting.getByRole('heading')).toHaveText([title])
     const { violations } = await page.evaluate(layoutChecks)
     expect(violations.map((v) => `${v.check} ${v.px}px ${v.selector} ${v.detail}`)).toEqual([])
     arrive()

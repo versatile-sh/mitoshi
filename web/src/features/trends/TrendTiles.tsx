@@ -20,6 +20,8 @@ export type TrendTilesProps = {
 
 const NO_DRILL: NonNullable<TrendTilesProps['drill']> = {}
 
+type Trend = { values: (number | null)[]; color: string; kind?: 'line' | 'bars' }
+
 const rateTone = (rate: number | null): StatTone =>
   rate === null ? 'neutral' : rate <= 10 ? 'ok' : rate <= 30 ? 'warn' : 'danger'
 
@@ -42,20 +44,20 @@ export const TrendTiles = ({
   const prefix = scope === 'trends' ? 'trends-tile' : scope
   const { buckets } = frame
   const missing = (text: string) => (jobsPending ? 'Reading the jobs…' : text)
-  const common = (
-    title: string,
-    value: string,
-    sub: string,
-    series?: (number | null)[],
-    kind: 'line' | 'bars' = 'line',
-  ) => ({
+  const common = (title: string, value: string, sub: string, trend?: Trend) => ({
     title,
     value: loading ? '–' : value,
     sub: loading ? 'Loading…' : sub,
     stale,
     menu: { data: { title, value, detail: sub } },
-    ...(!loading && series
-      ? { spark: { values: series, kind, label: `${title} by interval, oldest first` } }
+    ...(trend
+      ? {
+          spark: {
+            ...trend,
+            values: loading ? [] : trend.values,
+            label: `${title} by interval, oldest first`,
+          },
+        }
       : {}),
   })
   const prev = loading ? null : previous
@@ -71,8 +73,7 @@ export const TrendTiles = ({
             'Workflow runs',
             String(s.runs),
             `${s.runs - s.running} completed · ${s.running} active`,
-            s.runs ? buckets.map((b) => b.runs) : undefined,
-            'bars',
+            { values: s.runs ? buckets.map((b) => b.runs) : [], color: 'var(--accent)', kind: 'bars' },
           )}
           {...deltaOf(moveOf(s.runs, prev?.runs ?? null, 'neutral'))}
         />
@@ -85,8 +86,11 @@ export const TrendTiles = ({
             'Failure rate',
             pct(s.failureRate, 1),
             s.finished ? `${s.failed} of ${s.finished} failed` : 'No finished runs',
-            buckets.map((b) => (b.finished ? (100 * b.failed) / b.finished : null)),
-            'bars',
+            {
+              values: buckets.map((b) => (b.finished ? (100 * b.failed) / b.finished : null)),
+              color: 'var(--failure)',
+              kind: 'bars',
+            },
           )}
           {...deltaOf(moveOf(s.failureRate, prev?.failureRate ?? null, 'lower'))}
         />
@@ -97,7 +101,7 @@ export const TrendTiles = ({
             'Median duration',
             duration(s.p50),
             s.p95 === null ? 'No finished runs' : `p95 ${duration(s.p95)} · ${plural(s.finished, 'run')}`,
-            buckets.map((b) => b.p50),
+            { values: buckets.map((b) => b.p50), color: 'var(--viz-1)' },
           )}
           {...deltaOf(moveOf(s.p50, prev?.p50 ?? null, 'lower'))}
         />
@@ -105,7 +109,7 @@ export const TrendTiles = ({
           id={`${prefix}-queue`}
           info={
             fleetTotals
-              ? 'Median runner wait reported by the server for the entire fleet.'
+              ? 'Median runner wait reported by the server for the entire fleet. The line shows the median of the runs read here.'
               : `Median positive wait reported by completed runs. Missing and zero values are excluded.${baseline}`
           }
           {...common(
@@ -116,7 +120,7 @@ export const TrendTiles = ({
               : fleetTotals
                 ? 'Across the fleet'
                 : 'Runs with a recorded wait',
-            fleetTotals ? undefined : buckets.map((b) => b.queueP50),
+            { values: buckets.map((b) => b.queueP50), color: 'var(--chart-queue)' },
           )}
           {...deltaOf(fleetTotals ? null : moveOf(s.queueP50, prev?.queueP50 ?? null, 'lower'))}
         />

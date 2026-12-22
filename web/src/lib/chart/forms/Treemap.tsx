@@ -2,13 +2,16 @@ import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type Po
 import { go } from '../../../app/navigate'
 import { fitText, textWidth, useFonts } from '../textWidth'
 import { stepTarget } from '../keys'
+import { useChartSource } from '../source'
 import { useElementSize } from '../useElementSize'
 import { lerp, useMorph } from '../useMorph'
 import { ChartTip } from './ChartTip'
 import { exact } from './exact'
 import type { Box } from './squarify'
+import { treemapSource } from './sources'
 import { isRest, tileAt, tilesOf, type Tile } from './treemapLayout'
 import type { TreemapProps } from './types'
+import { Vacant } from './Vacant'
 import './forms.css'
 
 const NAME_FONT = "600 12px 'Noto Sans'"
@@ -76,7 +79,9 @@ const Tag = ({ tile, text }: { tile: Tile; text: string }) => {
 }
 
 /** A whole cut into boxes as large as their share, with one level of groups; hover, tap or the arrow keys read a box and a click opens it. */
-export const Treemap = ({ label, kind, nodes, onPick }: TreemapProps) => {
+export const Treemap = (props: TreemapProps) => {
+  const { label, kind, nodes, onPick } = props
+  const figure = useChartSource(() => treemapSource(props))
   useFonts()
   const [plot, plotRef] = useElementSize()
   const [at, setAt] = useState<string | null>(null)
@@ -134,7 +139,7 @@ export const Treemap = ({ label, kind, nodes, onPick }: TreemapProps) => {
   const opens = onPick !== undefined || tiles.some((t) => t.to)
   const middle = hit ? hit.box.y + hit.box.h / 2 : 0
   return (
-    <figure className="ch ch-treemap">
+    <figure className="ch ch-treemap" ref={figure}>
       <div
         ref={plotRef}
         className={`chart-plot${opens && hit && !isRest(hit.id) ? ' is-pickable' : ''}`}
@@ -170,6 +175,7 @@ export const Treemap = ({ label, kind, nodes, onPick }: TreemapProps) => {
             ))}
           </svg>
         ) : null}
+        <Vacant when={ready && tiles.length === 0}>No data in this range</Vacant>
         {ready && hit ? (
           <ChartTip
             x={hit.box.x + hit.box.w / 2}
