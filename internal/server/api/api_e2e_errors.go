@@ -46,6 +46,10 @@ func (s *Handlers) hideE2EErrorText(r *http.Request, repos []string, list []mode
 
 // E2EErrors serves the causes of the failures of the window, most frequent first; their text needs the export permission on the repository.
 func (s *Handlers) E2EErrors(w http.ResponseWriter, r *http.Request) {
+	asCSV, ok := csvFormat(w, r)
+	if !ok {
+		return
+	}
 	scan, ok := s.e2eScan(w, r, e2eRangeRuns)
 	if !ok {
 		return
@@ -56,6 +60,10 @@ func (s *Handlers) E2EErrors(w http.ResponseWriter, r *http.Request) {
 	}
 	e2estats.SortErrors(all.errors)
 	out := model.E2EErrors{Total: len(all.errors), CanReadText: s.hideE2EErrorText(r, scan.repos, all.errors), Coverage: scan.coverage(all.runs, all.more)}
+	if asCSV {
+		writeCSV(w, "e2e-errors", e2eErrorCSV, all.errors)
+		return
+	}
 	for _, e := range all.errors {
 		out.Failures += e.Count
 	}
@@ -74,6 +82,10 @@ func (s *Handlers) E2EErrorTests(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "repo and error are required, and error must be the id of an error")
 		return
 	}
+	asCSV, ok := csvFormat(w, r)
+	if !ok {
+		return
+	}
 	scan, ok := s.e2eScan(w, r, e2eRangeRuns)
 	if !ok {
 		return
@@ -84,6 +96,10 @@ func (s *Handlers) E2EErrorTests(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tests := e2estats.ErrorTests(list, id)
+	if asCSV {
+		writeCSV(w, "e2e-error-tests", e2eErrorTestCSV(repo, id), tests)
+		return
+	}
 	out := model.E2EErrorTests{Total: len(tests), Coverage: scan.coverage(summariesOf(list), more)}
 	stats := e2estats.Errors(repo, list)
 	if i := slices.IndexFunc(stats, func(e model.E2EErrorStat) bool { return e.ID == id }); i >= 0 {

@@ -2,8 +2,10 @@ package server
 
 import (
 	"context"
+	"encoding/csv"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -35,6 +37,15 @@ func putAll(t *testing.T, st model.Store, list ...model.E2ERecord) {
 
 func groupOf(id, message string, count int, took *int64) model.E2EFailureGroup {
 	return model.E2EFailureGroup{ID: id, Rule: 2, Message: message, Count: count, DurationMS: took, Tests: []string{payID}}
+}
+
+func csvRows(t *testing.T, body string) [][]string {
+	t.Helper()
+	rows, err := csv.NewReader(strings.NewReader(body)).ReadAll()
+	if err != nil {
+		t.Fatalf("%v in %q", err, body)
+	}
+	return rows
 }
 
 func TestBrowserErrorsAreCountedOverTheRange(t *testing.T) {
@@ -71,7 +82,7 @@ func TestBrowserErrorsAreCountedOverTheRange(t *testing.T) {
 		t.Errorf("an error of no run = %+v", none)
 	}
 	for target, want := range map[string]int{
-		"/api/e2e/errors?cursor=eA": http.StatusBadRequest, "/api/e2e/errors?repo=o/other": http.StatusNotFound,
+		"/api/e2e/errors?cursor=eA": http.StatusBadRequest, "/api/e2e/errors?format=xml": http.StatusBadRequest, "/api/e2e/errors?repo=o/other": http.StatusNotFound,
 		"/api/e2e/errors/tests?error=" + totalError:                    http.StatusBadRequest,
 		"/api/e2e/errors/tests?repo=o/r&error=../x":                    http.StatusBadRequest,
 		"/api/e2e/errors/tests?repo=o/other&error=" + totalError:       http.StatusNotFound,
@@ -94,7 +105,7 @@ func TestBrowserErrorTextNeedsExport(t *testing.T) {
 	f.allow("alice", "o/web")
 	f.allow("carol", "o/web")
 	routes := []string{
-		"/api/e2e/errors?repo=o/web", "/api/e2e/errors/tests?repo=o/web&error=" + totalError,
+		"/api/e2e/errors?repo=o/web", "/api/e2e/errors?repo=o/web&format=csv", "/api/e2e/errors/tests?repo=o/web&error=" + totalError, "/api/run/e2e?repo=o/web&id=1&format=csv",
 	}
 	for _, target := range routes {
 		if code := do(f.h, http.MethodGet, target, nil).Code; code != http.StatusUnauthorized {
@@ -113,6 +124,80 @@ func TestBrowserErrorTextNeedsExport(t *testing.T) {
 	}
 	if body := f.get("/api/e2e/errors?repo=o/web", carol).Body.String(); !strings.Contains(body, `"can_read_text":false`) || !strings.Contains(body, `"count":2`) {
 		t.Errorf("the counts stay without the text: %s", body)
+	}
+}
+
+func TestEveryBrowserListIsSavedWhole(t *testing.T) {
+	t.Parallel()
+	st, use := withMemory(t)
+	const evil = "=HYPERLINK(\"http://x\")"
+	var list []model.E2ERecord
+	for i := range 3 {
+		rec := failedRun("o/r", int64(100+i), time.Duration(9-i)*time.Hour, groupOf(totalError, "\n=1+1", 2, nil), groupOf(strconv.Itoa(i)+totalError[1:], "@sum", 1, nil))
+		rec.Branch, rec.Workflow = evil, "-1"
+		tests := rec.Runs[0].Run.Tests
+		tests[1].Spec, tests[1].TitlePath, tests[1].Project, tests[1].DurationMS, tests[1].Retries = "+a.spec.ts", []string{evil, "a, \"b\""}, "@all", nil, nil
+		rec.Runs[0].Run.Totals.Flaky = nil
+		list = append(list, rec)
+	}
+	putAll(t, st, list...)
+	h := browserServer(t, newBrowserFake(t), use)
+	for _, want := range []struct {
+		target, name string
+		rows         int
+		cell         string
+	}{
+		{"/api/e2e?limit=1", "e2e-runs", 3, "'-1"},
+		{"/api/e2e?limit=1&since=8h", "e2e-runs", 2, "'" + evil},
+		{"/api/e2e/specs?limit=1", "e2e-specs", 2, "'+a.spec.ts"},
+		{"/api/e2e/tests?limit=1", "e2e-tests", 2, "'@all"},
+		{"/api/e2e/tests?spec=e2e/pay.spec.ts", "e2e-tests", 1, payID},
+		{"/api/e2e/tests?sort=flaky&limit=1", "e2e-flaky", 2, "'" + evil + " > a, \"b\""},
+		{"/api/e2e/tests?sort=slowest&limit=1", "e2e-slowest", 2, "'+a.spec.ts"},
+		{"/api/e2e/errors?limit=1", "e2e-errors", 4, "'\n=1+1"},
+		{"/api/e2e/errors?since=1h", "e2e-errors", 0, ""},
+		{"/api/e2e/errors/tests?repo=o/r&error=" + totalError, "e2e-error-tests", 1, payID},
+		{"/api/e2e/errors/tests?repo=o/r&error=cccccccccccccccc", "e2e-error-tests", 0, ""},
+		{"/api/e2e/history?repo=o/r&test=" + payID, "e2e-history", 3, "'-1"},
+		{"/api/run/e2e?repo=o/r&id=1", "e2e-run-1", 2, "secret text"},
+	} {
+		target := want.target
+		sep := "?"
+		if strings.Contains(target, "?") {
+			sep = "&"
+		}
+		rec := do(h, http.MethodGet, target+sep+"format=csv", nil)
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/csv; charset=utf-8" || rec.Header().Get("Cache-Control") != "no-store" ||
+			rec.Header().Get("Content-Disposition") != `attachment; filename="`+want.name+`.csv"` {
+			t.Errorf("%s: %d %v", target, rec.Code, rec.Header())
+			continue
+		}
+		rows := csvRows(t, rec.Body.String())
+		if len(rows) != want.rows+1 {
+			t.Errorf("%s: %d rows, want %d and the names of the columns", target, len(rows), want.rows)
+			continue
+		}
+		found := want.cell == ""
+		for i, row := range rows {
+			for _, cell := range row {
+				found = found || i > 0 && cell == want.cell
+				if cell != "" && strings.ContainsAny(cell[:1], "=+-@\t\r\n") {
+					t.Errorf("%s: %q would run as a formula", target, cell)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s has no cell %q:\n%v", target, want.cell, rows)
+		}
+	}
+	rows := csvRows(t, do(h, http.MethodGet, "/api/e2e?format=csv", nil).Body.String())
+	if at := slices.Index(rows[0], "flaky"); at < 0 || rows[len(rows)-1][at] != "" {
+		t.Errorf("a count the report cannot tell must be an empty cell: %v", rows)
+	}
+	for _, target := range []string{"/api/e2e?format=xml", "/api/e2e/specs?format=xml", "/api/e2e/tests?format=xml", "/api/e2e/history?repo=o/r&format=xml&test=" + payID, "/api/run/e2e?repo=o/r&id=1&format=xml"} {
+		if code := do(h, http.MethodGet, target, nil).Code; code != http.StatusBadRequest {
+			t.Errorf("%s: %d", target, code)
+		}
 	}
 }
 

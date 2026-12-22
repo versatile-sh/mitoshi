@@ -47,6 +47,10 @@ func (s *Handlers) e2eProblem(w http.ResponseWriter, r *http.Request, run model.
 
 // RunE2E serves the browser tests of one run attempt; the text of errors stays out without the export permission.
 func (s *Handlers) RunE2E(w http.ResponseWriter, r *http.Request) {
+	asCSV, ok := csvFormat(w, r)
+	if !ok {
+		return
+	}
 	v, ok := s.view(w, r, rbac.ActionReadRuns)
 	if !ok {
 		return
@@ -65,6 +69,10 @@ func (s *Handlers) RunE2E(w http.ResponseWriter, r *http.Request) {
 				rep.Runs[i].FailureGroups[j].Message = ""
 			}
 		}
+	}
+	if asCSV {
+		writeCSV(w, "e2e-run-"+csvID(v.Run.ID), e2eRunTestCSV(v.Run.RunRef), e2eRunTests(rep))
+		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
@@ -306,6 +314,10 @@ func parseRunCursor(raw string) (model.E2ERunSummary, bool) {
 
 // E2E serves the stored runs with browser tests, their totals and the daily trend.
 func (s *Handlers) E2E(w http.ResponseWriter, r *http.Request) {
+	asCSV, ok := csvFormat(w, r)
+	if !ok {
+		return
+	}
 	scan, ok := s.e2eScan(w, r, e2eRangeRuns)
 	if !ok {
 		return
@@ -322,6 +334,10 @@ func (s *Handlers) E2E(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slices.SortFunc(all.runs, compareE2ERuns)
+	if asCSV {
+		writeCSV(w, "e2e-runs", e2eRunCSV, all.runs)
+		return
+	}
 	rep := e2estats.Fleet(all.runs)
 	rep.Coverage = scan.coverage(all.runs, all.more)
 	if scan.cursor != "" {
@@ -367,6 +383,10 @@ func e2eSort(w http.ResponseWriter, r *http.Request, def string) (string, bool) 
 
 // E2ESpecs serves the spec files ranked over the window.
 func (s *Handlers) E2ESpecs(w http.ResponseWriter, r *http.Request) {
+	asCSV, ok := csvFormat(w, r)
+	if !ok {
+		return
+	}
 	sort, ok := e2eSort(w, r, e2estats.SortSlowest)
 	if !ok {
 		return
@@ -380,6 +400,10 @@ func (s *Handlers) E2ESpecs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e2estats.SortSpecs(all.specs, sort)
+	if asCSV {
+		writeCSV(w, "e2e-specs", e2eSpecCSV, all.specs)
+		return
+	}
 	page, next, ok := pageOf(all.specs, scan)
 	if !ok {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid cursor")
@@ -390,6 +414,10 @@ func (s *Handlers) E2ESpecs(w http.ResponseWriter, r *http.Request) {
 
 // E2ETests serves the tests ranked over the window, optionally of one spec file.
 func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
+	asCSV, ok := csvFormat(w, r)
+	if !ok {
+		return
+	}
 	sort, ok := e2eSort(w, r, e2estats.SortFailing)
 	if !ok {
 		return
@@ -408,6 +436,10 @@ func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
 	}
 	s.markE2EQuarantined(r.Context(), scan.repos, tests)
 	e2estats.SortTests(tests, sort)
+	if asCSV {
+		writeCSV(w, e2eTestCSVName[sort], e2eTestCSV, tests)
+		return
+	}
 	page, next, ok := pageOf(tests, scan)
 	if !ok {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid cursor")
@@ -434,10 +466,18 @@ func (s *Handlers) E2EHistory(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "test must be a test id")
 		return
 	}
+	asCSV, ok := csvFormat(w, r)
+	if !ok {
+		return
+	}
 	if !s.Authorize(w, r, repo, rbac.ActionReadRuns) {
 		return
 	}
-	h, found, err := s.e2eHistory(r.Context(), repo, id)
+	limit := e2eHistoryLimit
+	if asCSV {
+		limit = e2eHistoryRuns
+	}
+	h, found, err := s.e2eHistory(r.Context(), repo, id, limit)
 	switch {
 	case err != nil:
 		s.e2eHistoryProblem(w, r, repo, err)
@@ -448,11 +488,15 @@ func (s *Handlers) E2EHistory(w http.ResponseWriter, r *http.Request) {
 		if i := slices.IndexFunc(h.Projects, func(t model.E2ETestStat) bool { return t.ID == id }); i >= 0 {
 			h.Test = h.Projects[i]
 		}
+		if asCSV {
+			writeCSV(w, "e2e-history", e2eHistoryCSV(h.Test), h.Results)
+			return
+		}
 		httpx.WriteJSON(w, http.StatusOK, h)
 	}
 }
 
-func (s *Handlers) e2eHistory(ctx context.Context, repo, id string) (model.E2EHistory, bool, error) {
+func (s *Handlers) e2eHistory(ctx context.Context, repo, id string, limit int) (model.E2EHistory, bool, error) {
 	facts, more, err := s.e2e.Facts(ctx, repo, model.E2EWindow{Tests: []string{id}, Runs: e2eHistoryRuns})
 	if err != nil || len(facts) == 0 {
 		return model.E2EHistory{}, false, err
@@ -475,7 +519,7 @@ func (s *Handlers) e2eHistory(ctx context.Context, repo, id string) (model.E2EHi
 			return model.E2EHistory{}, false, err
 		}
 	}
-	h, found := e2estats.History(repo, id, facts, e2eHistoryLimit)
+	h, found := e2estats.History(repo, id, facts, limit)
 	h.Truncated = h.Truncated || more
 	return h, found, nil
 }

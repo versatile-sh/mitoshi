@@ -1,0 +1,11 @@
+repo,framework,test,spec,project,title,runs,failed,flaky,mixed_commits,skipped,failure_rate,flaky_rate,p50_ms,p95_ms,broken,quarantined,last_outcome,last_at,last_run_id,last_run_attempt
+versatile-sh/vtc,playwright,ea9c3f6d3e0c34f917334f1b7ab7a895,tests/checkout.spec.ts,chromium,Checkout > pays with a saved card,20,7,0,0,0,0.35,0,8259,24155,true,false,failed,2026-12-18T15:08:00Z,50322554217,1
+versatile-sh/vtc,playwright,3894cdafc802da9e7090e580471f10a5,tests/home.visual.spec.ts,chromium,Home page > matches the reference image,20,7,0,0,0,0.35,0,2517,7057,false,false,failed,2026-12-18T15:08:00Z,50322554217,1
+versatile-sh/shinsoku,cypress,d878d56625f0375c46785f8a2136db04,cypress/e2e/profile.cy.ts,chrome,Profile > uploads a picture,20,7,0,0,0,0.35,0,4396,12756,false,false,failed,2026-12-18T15:08:00Z,50322554217,1
+versatile-sh/vtc,playwright,03c9f2358c7d915b1c5d5a2d7a96eb50,tests/sign-in.spec.ts,chromium,Sign in > keeps the session after a reload,20,2,4,0,0,0.1,0.2,2218,2515,false,false,passed,2026-12-18T15:08:00Z,50322554217,1
+versatile-sh/vtc,playwright,b0e0e015639b9209a06e57e807589c76,tests/cart.spec.ts,chromium,Cart > applies a discount code,20,2,0,0,0,0.1,0,2432,2710,false,false,passed,2026-12-18T15:08:00Z,50322554217,1
+versatile-sh/vtc,playwright,bd72db8b21e8680f5b11d4b7d41d5fb7,tests/orders.spec.ts,chromium,Orders > lists the newest order first,20,2,4,0,0,0.1,0.2,2030,2229,false,false,passed,2026-12-18T15:08:00Z,50322554217,1
+versatile-sh/vtc,playwright,9dfa2ec86c9f9c35a6307b106fa2df0d,tests/cart.spec.ts,firefox,Cart > applies a discount code,20,2,5,2,0,0.1,0.25,4212,9317,false,true,flaky,2026-12-18T15:08:00Z,50322554217,1
+versatile-sh/vtc,playwright,d56c49664bc60037daaf78046333d44d,tests/cart.spec.ts,firefox,Cart > keeps the items after sign in,20,2,0,0,0,0.1,0,3882,4150,false,false,passed,2026-12-18T15:08:00Z,50322554217,1
+versatile-sh/shinsoku,cypress,7adc8e9764d9ed630ac7d8d556d4f1ac,cypress/e2e/search.cy.ts,chrome,Search > finds a product by name,20,2,0,0,0,0.1,0,1358,1487,false,false,passed,2026-12-18T15:08:00Z,50322554217,1
+versatile-sh/shinsoku,cypress,0131f2a639693e4f9487e88b70dee2e8,cypress/e2e/profile.cy.ts,chrome,Profile > changes the display name,20,2,5,2,0,0.1,0.25,3154,6139,false,false,flaky,2026-12-18T15:08:00Z,50322554217,1
