@@ -96,6 +96,10 @@ tr:hover > td > .rp-name > .rp-repo {
 @container dt (max-width: 52rem) {
   .rp-table .col-last {
     grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rp-table .col-last > .repo-run {
+    justify-self: stretch;
   }
   .rp-health-dot {
     display: none;

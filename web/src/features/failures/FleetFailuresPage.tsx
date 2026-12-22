@@ -19,6 +19,7 @@ import {
   useFirstLoad,
 } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
+import { ClipText } from '../fleet/ClipText'
 import { RepoMark } from '../fleet/RepoMark'
 import { NoFollowedRepos, NothingInRange } from '../onboarding/empty'
 import { failedRuns, failedAt } from './fleetDerive'
@@ -83,7 +84,7 @@ const FailureRows = ({ runs }: { runs: RunSummary[] }) => {
               {r.branch ? <Chip icon="branch">{r.branch}</Chip> : <span className="muted">–</span>}
             </Td>
             <Td label="Actor">
-              {r.actor ? <span className="truncate">{r.actor}</span> : <span className="muted">–</span>}
+              {r.actor ? <ClipText>{r.actor}</ClipText> : <span className="muted">–</span>}
             </Td>
             <Td label="Failed" className="col-num mono muted">
               {relative(failedAt(r), now)}

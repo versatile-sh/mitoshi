@@ -23,6 +23,9 @@
   padding: 0;
   list-style: none;
 }
+.ins-more {
+  margin: var(--space-3) 0 0;
+}
 .ins {
   min-inline-size: 0;
   border-block-end: 1px solid var(--line);
