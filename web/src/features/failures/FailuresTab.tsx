@@ -1,165 +1,159 @@
-import { useMemo } from 'react'
-import { plural } from '../../lib/format'
-import { runIdLabel } from '../../lib/runName'
-import { runLink } from '../../app/runLink'
+import { useMemo, useState } from 'react'
+import { useMedia } from '../../lib/media'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { usePrefs } from '../../lib/prefs'
+import { runName, runWorkflowLine } from '../../lib/runName'
+import { AtTabsEnd, Cell, ErrorState, Skeleton, useFirstLoad } from '../../ui'
+import { saveCsv } from '../fleet/csv'
+import { OPEN, usePicked } from '../fleet/pick'
+import { BESIDE } from '../fleet/room'
+import { useHashQuery } from '../fleet/useHashQuery'
+import { pageBase } from '../insights/copy'
+import { SCOPE } from '../scope/tabs'
+import { CauseBody, CopyCause } from './CauseItem'
+import { OpenFailedRun, RunBody } from './FailedRuns'
+import { useFleetFailures } from './fleetApi'
 import {
-  Badge,
-  Cell,
-  Donut,
-  DonutSkeleton,
-  ErrorState,
-  Meter,
-  Skeleton,
-  useFirstLoad,
-  RouteLink,
-} from '../../ui'
-import { ClipText } from '../fleet/ClipText'
-import { kindLabel } from '../diagnosis/derive'
-import { useFleetRuns } from '../fleet/api'
-import { recentFailures } from '../fleet/derive'
-import { RunLines } from '../runs/RunLines'
-import { useFailureDiagnosis } from './api'
-import { causeShares, groupCauses } from './derive'
-import './failures.css'
-import { GuidedEmpty, docsAction, routeAction } from '../onboarding/empty'
+  causeName,
+  causesCsv,
+  causesOf,
+  failedRunsCsv,
+  failKindLabel,
+  filterRows,
+  readFailFilter,
+  writeFailFilter,
+  type CauseRow,
+  type FailedRow,
+  type FailFilter,
+} from './fleetCauses'
+import { causeKey, failedKey } from './pickItems'
+import { ShowSwitch, WhyPanel } from './WhyPanel'
+import '../run/parts.css'
+import '../fleet/fleetPage.css'
+import '../insights/insights.css'
+import '../insights/fleetInsights.css'
+import './fleetFailures.css'
 
-const LIMIT = 20
-
-/** Failed runs of the open repository and the causes found in their logs. */
-export function FailuresTab() {
-  const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
-  const first = useFirstLoad(isLoading, data !== undefined)
-  const diagnosis = useFailureDiagnosis()
-  const causes = useMemo(() => groupCauses(diagnosis.results), [diagnosis.results])
-  const shares = useMemo(() => causeShares(causes), [causes])
-  const failures = useMemo(() => recentFailures(runs, LIMIT), [runs])
-  const firstDiagnosis = useFirstLoad(diagnosis.isLoading, causes.length > 0 || diagnosis.runs > 0)
-  const failedTotal = useMemo(() => recentFailures(runs, runs.length).length, [runs])
-
-  const completed = runs.filter((run) => run.status === 'completed').length
-  const failureRate = completed > 0 ? (100 * failedTotal) / completed : 0
-
+const OpenCause = ({ c }: { c: CauseRow }) => {
+  const now = useNow(RELATIVE_TICK_MS)
   return (
-    <div className="failures-body fill-grid">
-      <Cell
-        id="failures-recent"
-        size="fill"
-        body="list"
-        stale={isError && data !== undefined}
-        scroll
-        title="Recent failures"
-        info="Runs that failed or timed out, newest first, for the repositories, workflows and time range selected above."
-        meta={first ? undefined : `${plural(failedTotal, 'failure')} · ${plural(completed, 'completed run')}`}
-        metaReserve="00 of 00"
-        data={failures.map((r) => ({
-          repo: r.repo,
-          run: r.id,
-          workflow: r.workflow,
-          branch: r.branch,
-          conclusion: r.conclusion,
-          created_at: r.created_at,
-          findings: r.findings,
-        }))}
-      >
-        {isError && data === undefined ? (
-          <ErrorState error={error} onRetry={() => void refetch()} />
-        ) : first ? (
-          <Skeleton lines={LIMIT} />
-        ) : failures.length === 0 ? (
-          <GuidedEmpty
-            title={completed > 0 ? 'No failed runs in this range' : 'No completed runs in this range'}
-            why={
-              completed > 0
-                ? `${plural(completed, 'completed run')} checked for failures and timeouts.`
-                : 'Failures appear after runs finish. Open the overview to check current activity.'
-            }
-            action={routeAction({ name: 'overview' }, 'Open the overview')}
-          />
-        ) : (
-          <>
-            <div className="failures-summary">
-              <Badge tone="danger">{failureRate.toFixed(0)}% failed</Badge>
-              <span className="muted">
-                {failedTotal} of {plural(completed, 'completed run')} in the selected range
-              </span>
-              <Meter
-                value={failureRate}
-                tone="danger"
-                label="Share of completed runs that failed or timed out"
-              />
-            </div>
-            <RunLines runs={failures} label="Recent failures" status={false} />
-          </>
-        )}
+    <Cell
+      id="failure"
+      size="fill"
+      title={causeName(c.cause)}
+      data={{ ...c.cause, kind: failKindLabel[c.kind], jobs: c.jobs, runs: c.rows.map((r) => r.run.id) }}
+      actions={<CopyCause c={c} base={pageBase()} />}
+    >
+      <div className="pick-open">
+        <CauseBody c={c} now={now} />
+      </div>
+    </Cell>
+  )
+}
+
+const OpenRow = ({ row }: { row: FailedRow }) => (
+  <Cell
+    id="failure"
+    size="fill"
+    title={runName(row.run)}
+    meta={runWorkflowLine(row.run)}
+    data={row}
+    actions={<OpenFailedRun row={row} />}
+  >
+    <div className="pick-open">
+      <RunBody row={row} />
+    </div>
+  </Cell>
+)
+
+const Opening = () => (
+  <Cell id="failure" size="fill" title="What failed">
+    <Skeleton lines={8} />
+  </Cell>
+)
+
+const useView = (loading: boolean, rows: readonly FailedRow[], asked: boolean): FailFilter['view'] | null => {
+  const [start, setStart] = useState<FailFilter['view'] | null>(null)
+  if (start === null && !loading && rows.length > 0)
+    setStart(rows.some((r) => r.hits.length > 0) ? 'causes' : 'runs')
+  return asked ? null : start
+}
+
+/** Why the open repository fails: the causes of its failed runs, or the runs, with the chosen one open beside the list; a window without room for two opens it in its row. The runs come first while none of them was read. */
+export const FailuresTab = () => {
+  const { data, runs, rows, reading, why, isLoading, isError, error, refetch } = useFleetFailures()
+  const first = useFirstLoad(isLoading, data !== undefined)
+  const loading = first || (why.isLoading && rows.length > 0)
+  const both = useMedia(BESIDE)
+  const now = useNow(null)
+  const { timezone } = usePrefs()
+  const [query, change] = useHashQuery()
+  const start = useView(loading, rows, query.has('view'))
+  const filter = useMemo(() => {
+    const asked = readFailFilter(query)
+    return start ? { ...asked, view: start } : asked
+  }, [query, start])
+  const shown = useMemo(() => filterRows(rows, filter, timezone), [rows, filter, timezone])
+  const causes = useMemo(() => causesOf(shown), [shown])
+  const finished = useMemo(() => runs.filter((r) => r.status === 'completed').length, [runs])
+  const cause = usePicked(causes, causeKey)
+  const run = usePicked(shown, failedKey)
+  const asRuns = filter.view === 'runs'
+  const onFilter = (next: Partial<FailFilter>): void =>
+    change((q) => {
+      writeFailFilter(q, next)
+      if (!next.view) return
+      q.set('view', next.view)
+      q.delete(OPEN)
+    })
+
+  if (isError && data === undefined)
+    return (
+      <Cell id="fleet-failures" size="fill" title="Causes">
+        <ErrorState error={error} onRetry={() => void refetch()} />
       </Cell>
-      <Cell
-        id="failures-diagnosis"
-        size="fill"
-        body="list"
-        stale={diagnosis.isError && causes.length > 0}
-        scroll
-        title="Diagnosis"
-        info="The causes found in the logs of the most recent failing runs, grouped by kind and title. A cause that repeats across runs comes first."
-        meta={diagnosis.isLoading || diagnosis.runs === 0 ? undefined : `from ${diagnosis.runs} runs`}
-        metaReserve={diagnosis.isLoading ? 'from 00 runs' : undefined}
-        data={causes.map((c) => ({
-          kind: c.kind,
-          title: c.title,
-          occurrences: c.occurrences,
-          runs: c.runs.map((r) => r.id),
-          flaky: c.flaky,
-        }))}
-      >
-        {diagnosis.isError && causes.length === 0 ? (
-          <GuidedEmpty
-            title="Diagnosis unavailable"
-            why="The server could not diagnose the failing runs."
-            action={docsAction('DIAGNOSIS.md', 'Read how failures are diagnosed')}
-          />
-        ) : firstDiagnosis ? (
-          <>
-            <DonutSkeleton />
-            <Skeleton lines={3} />
-          </>
-        ) : causes.length === 0 ? (
-          <GuidedEmpty
-            title="No cause found"
-            why={
-              diagnosis.runs === 0
-                ? 'Failing runs are diagnosed here as they happen.'
-                : 'The logs of the failing runs did not name a cause.'
-            }
-            action={docsAction('DIAGNOSIS.md', 'Read how failures are diagnosed')}
-          />
+    )
+  const picked = asRuns ? run && failedKey(run) : cause && causeKey(cause)
+  return (
+    <div className="fill-host">
+      <AtTabsEnd base={SCOPE}>
+        <ShowSwitch value={filter.view} onFilter={onFilter} />
+      </AtTabsEnd>
+      <div className="panel-frame pick-frame">
+        <WhyPanel
+          rows={rows}
+          shown={shown}
+          causes={causes}
+          reading={reading}
+          filter={filter}
+          loading={loading}
+          room
+          finished={finished}
+          why={why}
+          one
+          picked={both ? (picked ?? '') : null}
+          more={[
+            {
+              label: 'Save as CSV',
+              icon: 'download',
+              disabled: picked === undefined,
+              run: () =>
+                saveCsv(
+                  `mitoshi-${asRuns ? 'failed-runs' : 'causes'}-${new Date(now).toISOString().slice(0, 10)}.csv`,
+                  asRuns ? failedRunsCsv(shown) : causesCsv(causes),
+                ),
+            },
+          ]}
+          onFilter={onFilter}
+        />
+        {!both ? null : loading ? (
+          <Opening />
+        ) : asRuns ? (
+          run && <OpenRow key={picked} row={run} />
         ) : (
-          <>
-            <Donut data={shares} label="Failure causes by kind" unit="failures" />
-            <ul className="failures-list fill-grid" aria-label="Failure causes">
-              {causes.map((c) => (
-                <li key={`${c.kind}#${c.title}`} className="failures-cause">
-                  <span className="failures-cause-head">
-                    <Badge tone={c.flaky ? 'warn' : 'danger'}>{c.flaky ? 'flaky' : kindLabel[c.kind]}</Badge>
-                    <ClipText className="failures-name">{c.title}</ClipText>
-                    <span className="mono muted">{plural(c.runs.length, 'run')}</span>
-                  </span>
-                  {c.hint ? <ClipText className="failures-hint muted">{c.hint}</ClipText> : null}
-                  <span className="failures-runs">
-                    {c.runs.slice(0, 4).map((r) => (
-                      <RouteLink
-                        key={r.id}
-                        className="mono"
-                        to={runLink({ ...r, status: 'completed', conclusion: 'failure' })}
-                      >
-                        {runIdLabel(r.id)}
-                      </RouteLink>
-                    ))}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
+          cause && <OpenCause key={picked} c={cause} />
         )}
-      </Cell>
+      </div>
     </div>
   )
 }
