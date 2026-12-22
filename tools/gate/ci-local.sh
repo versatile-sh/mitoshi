@@ -133,16 +133,9 @@ job_layout_integrity() {
 }
 
 lhci_run() {
-  local dir=$1 preset=$2 cfg=$3 args attempt
-  args=(--config="$cfg" "--upload.outputDir=.lighthouseci/$preset")
-  [ "$preset" = desktop ] && args+=(--collect.settings.preset=desktop)
+  local dir=$1 preset=$2 cfg=$3
   cd "$dir"
-  for attempt in 1 2 3; do
-    if CHROME_PATH=$chromium npx --yes @lhci/cli@0.15.1 autorun "${args[@]}" 2>&1 | tee "$logdir/lhci.out"; then return 0; fi
-    grep -q NO_NAVSTART "$logdir/lhci.out" || return 1
-    echo "Chrome did not record the trace (NO_NAVSTART), attempt $attempt of 3"
-  done
-  return 1
+  CHROME_PATH=$chromium bash "$root/.github/actions/lhci/run.sh" "$preset" "$cfg"
 }
 
 job_lighthouse_portal() {
