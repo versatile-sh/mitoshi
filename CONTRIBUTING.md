@@ -42,6 +42,9 @@ mise run ci-local -- --skip lighthouse-site
 (the system Chromium) to Playwright; `web/playwright.config.ts` must read them, otherwise the job needs port 7788 free.
 Docker and Chromium must be installed.
 
+Both Lighthouse jobs measure the machine with one trial run and set the CPU multiplier of the phone from its
+`benchmarkIndex` (4 at 3260), so a slow runner and a fast one test the same phone (`.github/actions/lhci`).
+
 ## Layout
 
 [docs/CONTRACT.md](docs/CONTRACT.md) is binding: it lists every package, the signatures they share, the commands, the
