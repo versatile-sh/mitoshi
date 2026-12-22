@@ -3,14 +3,14 @@ import { go } from '../../app/navigate'
 import { href, replaceHash, runHref } from '../../app/route'
 import { approx, usd } from '../../lib/format'
 import { useMedia } from '../../lib/media'
-import type { Finding, RunView } from '../../model/types'
+import type { Finding, RunView, Severity } from '../../model/types'
 import { Cell, CopyButton, Empty, Icon, LinkButton, RouteLink, SeverityBadge, Tooltip } from '../../ui'
 import { findingMarkdown, findingsMarkdown, pageBase } from '../insights/copy'
 import { happenedOf } from '../insights/explain'
 import { detectorNames } from '../insights/types'
 import { Detail, STACKED } from './Detail'
 import { FindingBody } from './FindingBody'
-import { byImpact, findingTitle, gapsOf, placeOf, plainTitle, savingShort } from './insight'
+import { byImpact, findingTitle, gapsOf, placeOf, plainTitle, savingShort, sentence } from './insight'
 import { SAMPLER_DOCS } from './RunStats'
 import { withFinding, type RunRoute } from './tabs'
 import './findings.css'
@@ -59,7 +59,6 @@ const FindingRow = ({ f, open, onOpen }: { f: Finding; open: boolean; onOpen: (i
         aria-current={open ? 'true' : undefined}
         onClick={() => onOpen(f.id)}
       >
-        <SeverityBadge severity={f.severity} />
         <span className="finding-name">
           <span className="finding-title">{findingTitle(f)}</span>
           <span className="finding-place">{place}</span>
@@ -69,6 +68,15 @@ const FindingRow = ({ f, open, onOpen }: { f: Finding; open: boolean; onOpen: (i
     </li>
   )
 }
+
+type Level = { severity: Severity; list: Finding[] }
+
+const SEVERITIES: readonly Severity[] = ['critical', 'high', 'medium', 'low', 'info']
+
+const levelsOf = (ranked: readonly Finding[]): Level[] =>
+  SEVERITIES.map((severity) => ({ severity, list: ranked.filter((f) => f.severity === severity) })).filter(
+    (l) => l.list.length > 0,
+  )
 
 const named = (check: string): string =>
   /^[A-Z][a-z]/.test(check) ? check.charAt(0).toLowerCase() + check.slice(1) : check
@@ -139,16 +147,21 @@ export const Insights = ({ view, route }: { view: RunView; route: RunRoute }) =>
           />
         }
       >
-        <ul className="finding-list">
-          {list.map((f) => (
-            <FindingRow
-              key={f.id}
-              f={f}
-              open={f === (stacked ? picked : open)}
-              onOpen={(id) => go(href(withFinding(route, id)))}
-            />
-          ))}
-        </ul>
+        {levelsOf(list).map((level) => (
+          <section key={level.severity} aria-label={`Severity: ${level.severity}`}>
+            <h3 className={`finding-group is-${level.severity}`}>{sentence(level.severity)}</h3>
+            <ul className="finding-list">
+              {level.list.map((f) => (
+                <FindingRow
+                  key={f.id}
+                  f={f}
+                  open={f === (stacked ? picked : open)}
+                  onOpen={(id) => go(href(withFinding(route, id)))}
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
         <NotChecked view={view} />
       </Cell>
       <Detail

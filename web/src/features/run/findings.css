@@ -5,9 +5,32 @@
   padding: 0;
   list-style: none;
 }
-.finding-row {
+.finding-group {
+  margin-block: var(--space-4) var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: 500;
+}
+.cell-body > :first-child > .finding-group {
+  margin-block-start: 0;
+}
+.finding-group + .finding-list {
+  margin-block-start: 0;
+}
+.finding-group:is(.is-critical, .is-high) {
+  color: var(--danger);
+}
+.finding-group.is-medium {
+  color: var(--warn);
+}
+.finding-group > span {
+  margin-inline-start: var(--space-1);
+  font-weight: 400;
+}
+.finding-row,
+.noticed {
   display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-0) var(--space-3);
   inline-size: 100%;
@@ -17,6 +40,12 @@
   background: transparent;
   font-size: var(--text-label);
   text-align: start;
+}
+.finding-row.has-mark,
+.noticed {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.finding-row {
   cursor: pointer;
 }
 .finding-row:hover {
@@ -28,8 +57,31 @@
 .finding-row[data-keyboard-focus]:focus-visible {
   outline-offset: -2px;
 }
-.finding-row > .badge {
-  justify-self: start;
+.finding-mark {
+  align-self: start;
+  margin-block-start: calc((1lh - 14px) / 2);
+  color: var(--muted);
+}
+.finding-mark.is-failed {
+  color: var(--failure);
+}
+.finding-mark.is-warned,
+.finding-flaky {
+  color: var(--warn);
+}
+.finding-flaky,
+.finding-aside {
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+.finding-aside {
+  align-self: start;
+  color: var(--muted);
+}
+.noticed-text {
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-wrap: pretty;
 }
 .finding-name {
   display: grid;
@@ -63,6 +115,58 @@
 }
 .finding-gaps .icon {
   vertical-align: -0.125em;
+}
+.failure .popover-trigger {
+  margin-block: calc((1lh - var(--control-height)) / 2);
+}
+.failure-job {
+  overflow: hidden;
+  min-inline-size: 0;
+  color: var(--fg);
+  text-overflow: ellipsis;
+}
+.failure-causes > p {
+  margin-block-end: var(--space-2);
+}
+.failure-causes > .finding-list {
+  margin-block: 0;
+}
+.cell-body:has(> .failure + .logs) {
+  overflow-y: auto;
+}
+.cell-body:has(> .logs) > .failure {
+  flex: none;
+  max-inline-size: none;
+  padding: var(--space-2) var(--pad-card) var(--space-4);
+  border-block-end: 1px solid var(--line);
+}
+.failure-said {
+  display: grid;
+  gap: var(--space-2) var(--space-6);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+.failure-said > p {
+  max-inline-size: var(--measure);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.failure-said b {
+  font-weight: 600;
+}
+.failure + .logs {
+  flex: 1 0 14rem;
+}
+.failure + .excerpt,
+.failure-kept {
+  margin-block-start: var(--space-4);
+}
+.drawer-body > .excerpt {
+  margin-inline: var(--space-5);
+}
+.failure-kept > p {
+  margin-block: var(--space-2) 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
 }
 .finding {
   container: finding / inline-size;
@@ -164,12 +268,8 @@
   gap: var(--space-4);
 }
 @container (max-width: 26rem) {
-  .finding-row {
-    grid-template-columns: 4rem minmax(0, 1fr);
-    align-items: start;
-  }
-  .finding-save {
-    grid-column: 2;
+  .finding-row:not(.has-mark) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @container finding (max-width: 34rem) {
