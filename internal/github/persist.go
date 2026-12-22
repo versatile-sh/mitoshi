@@ -276,25 +276,27 @@ func (c *Client) markDone(ctx context.Context, raw string, body []byte) {
 	if json.Unmarshal(body, &list) != nil {
 		return
 	}
+	for _, r := range list.Runs {
+		if r.Status == "completed" && r.Conclusion != "" {
+			c.finished(ctx, m[1], r.ID, max(r.Attempt, 1))
+		}
+	}
+}
+
+func (c *Client) finished(ctx context.Context, repo string, id int64, attempt int) {
+	key := doneMarker + c.base + "/repos/" + repo + "/actions/runs/" + strconv.FormatInt(id, 10) + "/attempts/" + strconv.Itoa(attempt)
+	if _, ok := c.lookup(ctx, key); ok {
+		return
+	}
 	c.mu.Lock()
 	p := c.persist
 	c.mu.Unlock()
-	for _, r := range list.Runs {
-		if r.Status != "completed" || r.Conclusion == "" {
-			continue
-		}
-		attempt := max(r.Attempt, 1)
-		key := doneMarker + c.base + "/repos/" + m[1] + "/actions/runs/" + strconv.FormatInt(r.ID, 10) + "/attempts/" + strconv.Itoa(attempt)
-		if _, ok := c.lookup(ctx, key); ok {
-			continue
-		}
-		e := cacheEntry{body: []byte("1"), immutable: true, fresh: true}
-		if p == nil {
-			c.remember(key, e)
-			continue
-		}
-		_ = p.PutCache(ctx, cacheKindHTTP, key, model.CacheEntry{Immutable: true, Body: e.body, At: c.now()})
+	e := cacheEntry{body: []byte("1"), immutable: true, fresh: true}
+	if p == nil {
+		c.remember(key, e)
+		return
 	}
+	_ = p.PutCache(ctx, cacheKindHTTP, key, model.CacheEntry{Immutable: true, Body: e.body, At: c.now()})
 }
 
 // Saved returns the persisted blob stored under key of a derived-data kind such as a job log.

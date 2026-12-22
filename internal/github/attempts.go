@@ -114,6 +114,9 @@ func (h *attempts) list(ctx context.Context, attempt int) jobList {
 	if len(h.lists) == maxJobLists {
 		return jobList{err: errTooManyReads}
 	}
+	if attempt < h.run.Attempt {
+		h.src.c.finished(ctx, h.run.Repo, h.run.ID, attempt)
+	}
 	var l jobList
 	raw, err := h.src.jobs(ctx, h.run.Repo, h.run.ID, attempt)
 	if err == nil {

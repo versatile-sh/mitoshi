@@ -274,8 +274,8 @@ func TestManyAttemptsAskForFewJobLists(t *testing.T) {
 			t.Errorf("pass %d: %d results, notes %+v", pass, len(got), rec.Coverage)
 		}
 	}
-	if n := r.lists.Load(); n > 2*maxJobLists {
-		t.Errorf("%d job lists for two reads without a cache, want at most %d each time", n, maxJobLists)
+	if n := r.lists.Load(); n > maxJobLists {
+		t.Errorf("%d job lists for two reads, want at most %d and none of them twice", n, maxJobLists)
 	}
 	if n := r.zips.Load(); n != 2*shards {
 		t.Errorf("%d downloads for two reads without a cache, want the %d newest uploads each time", n, shards)
