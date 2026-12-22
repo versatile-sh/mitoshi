@@ -44,6 +44,15 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
       ]
     case 'run': {
       const run: Crumb = { key: 'run', label: ctx.runName ?? 'Run', icon: 'workflow' }
+      if (route.tests?.replay) {
+        const { repo, id, attempt } = route
+        return [
+          ws,
+          repoCrumb(repo),
+          { ...run, href: href({ name: 'run', repo, id, attempt }) },
+          { key: 'replay', label: 'Replay', icon: 'play' },
+        ]
+      }
       const job: Crumb[] = ctx.jobName ? [{ key: 'job', label: ctx.jobName, icon: 'cpu' }] : []
       const linked =
         job.length > 0

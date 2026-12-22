@@ -121,7 +121,7 @@ export type E2EStep = {
   error: string
 }
 
-export type MediaKind = 'image' | 'video' | 'trace' | 'other'
+export type MediaKind = 'image' | 'video' | 'trace' | 'replay' | 'other'
 export type MediaRole = 'expected' | 'actual' | 'diff'
 
 export type E2EMedia = {
@@ -133,6 +133,7 @@ export type E2EMedia = {
   size_bytes: number
   inline: boolean
   available: boolean
+  replay: boolean
   reason: string
   expires_at: string
 }

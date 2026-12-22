@@ -376,6 +376,41 @@ The list of runs, the figures above the lists and the errors read more: the newe
 
 A test is identified by its repository, tool, project, file and full title. Renaming a test, or moving it to another file, starts a new history; moving it to another line does not.
 
+## Replay a test
+
+**Replay** on the page of a test opens the recording of an attempt: the page of the application as it was at each step, with the console, the network and the source of the same moment. The button is there when the attempt left a recording. A list of attempts stands above it when the test ran more than once.
+
+It opens at the step that failed.
+
+- **Page** shows the page after the step, or before it, with a mark on what the step acted on. A page wider than the panel is made smaller to fit; **Actual size** shows it pixel for pixel.
+- **The time line** under it has the pictures of the screen, a bar for each step and a mark for each error and failed request. Press or drag it to go to a moment. Play goes on by itself and cuts long waits short.
+- **Steps, Error, Console, Network and Source** follow the moment; a message or a request that came later is muted. Choose a row to go there; a message or a request then opens in full.
+- **Compare with** puts a second attempt beside the first, step by step. **Differences** lists what one of them did, printed or received and the other did not.
+- **The address** keeps the step, the list and the second attempt, so a link shows a colleague the same moment. Back returns to the test.
+
+| Key | Does |
+| --- | --- |
+| `←` `→` | The step before or after that acts on the page or checks it |
+| `↑` `↓` | In a list, the row above or below |
+| `Home` `End` | The first or the last step |
+| `Space` | Play or pause |
+| `b` | The page before the step, or after it |
+
+### Where a recording comes from
+
+| Suite | What to keep |
+| --- | --- |
+| Playwright 1.49 to 1.66 | The trace: `trace: 'on-first-retry'` or `'retain-on-failure'`, in the blob report or attached to a JUnit file. Its options `snapshots`, `screenshots` and `sources` give the pages, the pictures and the source; all three are on unless your configuration turns them off |
+| Cypress | The [recorder](#record-the-steps-of-a-cypress-test) in the support file |
+| Any other browser suite | The [same script](../REPLAY.md#record-any-other-suite), started by the suite itself |
+
+- **Another version of Playwright** may write a trace this server cannot read. The page then says which version it is and offers the download, which `npx playwright show-trace trace.zip` opens.
+- **What the recording does not have** is said in its place, with the option that adds it.
+- **Size.** A file of up to 32 MB is fetched from GitHub once and kept in the private cache of the server for a while. A larger one is read in place, only the parts a step needs, when the artifact was uploaded with `compression-level: 0`; the traces are compressed already, so that costs little space. In a compressed artifact it has to be fetched whole, once.
+- **How long.** A recording opens until GitHub deletes the artifact.
+
+The pages come from a test, so they are shown as pictures that can be read and selected: no script runs in them, they load nothing from any address, and a click in them does nothing ([how](../SECURITY-MODEL.md#pages-of-a-replay)).
+
 ## Over time
 
 **Tests** in the sidebar, on its **Browser** view, shows every followed repository, or the one you pick, over the time range of the page: the runs, the spec files, the tests and the errors. The tests have three orders: those that fail most, the flaky ones and the slowest.
@@ -429,7 +464,7 @@ A badge shows how the browser tests of the newest completed run ended, to anybod
 
 Results need `read_runs`. Error text, steps and media need `export` as well, like job logs, because a screen can show data that GitHub does not mask. Every download of a trace is audited. Media are served only from the artifact of the run that was asked for, images and videos are recognised by their bytes, and anything else, a page included, is a download. Set [`tests.media: off`](../CONFIG.md#tests) to serve none.
 
-Open a downloaded trace with `npx playwright show-trace trace.zip`.
+A [replay](#replay-a-test) needs the same permissions as the trace it comes from, and opening one is audited like a download. A downloaded trace opens with `npx playwright show-trace trace.zip`.
 
 ## What a change did
 
@@ -540,4 +575,4 @@ jobs:
 
 ## API and agents
 
-The routes are `GET /api/run/e2e`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/media`, `/api/e2e`, `/api/e2e/specs`, `/api/e2e/tests`, `/api/e2e/errors`, `/api/e2e/errors/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)); the lists take `format=csv`. Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history`, `list_e2e_errors` and `get_e2e_machines` ([agents](15-agents.md)).
+The routes are `GET /api/run/e2e`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/media`, `/api/run/e2e/replay`, `/api/e2e`, `/api/e2e/specs`, `/api/e2e/tests`, `/api/e2e/errors`, `/api/e2e/errors/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)); the lists take `format=csv`. Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history`, `list_e2e_errors` and `get_e2e_machines` ([agents](15-agents.md)).

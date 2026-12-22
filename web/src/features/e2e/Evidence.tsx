@@ -30,6 +30,7 @@ import {
   type Comparison,
 } from './derive'
 import { mediaUrl } from './e2eApi'
+import { replayHref } from '../replay/entry'
 import { ErrorBlock } from './ErrorBlock'
 import { absentText, errorLines, missedText } from './evidence'
 import { fullReportFor, Missing, outcomeIcon } from './parts'
@@ -62,9 +63,9 @@ const Compared = ({ run, c }: { run: RunKey; c: Comparison }) => (
   />
 )
 
-const FileRow = ({ run, file }: { run: RunKey; file: E2EMedia }) => {
+const FileRow = ({ run, file, replay }: { run: RunKey; file: E2EMedia; replay: string }) => {
   const trace = file.kind === 'trace'
-  const name = trace ? 'Trace' : file.name
+  const name = trace ? 'Trace' : file.kind === 'replay' ? 'Recording' : file.name
   if (!file.available)
     return (
       <Note icon="info">
@@ -75,6 +76,11 @@ const FileRow = ({ run, file }: { run: RunKey; file: E2EMedia }) => {
     <div className="e2e-file">
       <div className="e2e-file-head">
         <span className="clip">{name}</span>
+        {file.replay ? (
+          <LinkButton href={replay} icon="play" variant="secondary">
+            Replay
+          </LinkButton>
+        ) : null}
         <LinkButton
           href={mediaUrl(run, file)}
           icon="download"
@@ -84,7 +90,7 @@ const FileRow = ({ run, file }: { run: RunKey; file: E2EMedia }) => {
           Download
         </LinkButton>
       </div>
-      {trace ? (
+      {trace && !file.replay ? (
         <CodeBlock code={`npx playwright show-trace ${TRACE_FILE}`} label="command that opens the trace" />
       ) : null}
     </div>
@@ -292,7 +298,7 @@ export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt
       <div className="e2e-facts">
         <KeyValueList items={factsOf(test, attempt, attempts)} />
         {files.map((f) => (
-          <FileRow key={f.id} run={run} file={f} />
+          <FileRow key={f.id} run={run} file={f} replay={replayHref(run, test.id, at)} />
         ))}
         {said.length > 0 ? <Note icon="info">{said.join(' ')}</Note> : null}
       </div>

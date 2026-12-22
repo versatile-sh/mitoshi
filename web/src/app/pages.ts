@@ -102,6 +102,10 @@ const pages = {
     () => import('../features/run/RunPage'),
     (m) => m.RunPage,
   ),
+  replay: entry(
+    () => import('../features/replay/ReplayPage'),
+    (m) => m.ReplayPage,
+  ),
   queue: entry(
     () => import('../features/queue/FleetQueuePage'),
     (m) => m.FleetQueuePage,
@@ -134,13 +138,15 @@ export const ReposPage = pages.repos.Page
 export const FleetQueuePage = pages.queue.Page
 export const RepoScope = pages.repo.Page
 export const RunPage = pages.run.Page
+export const ReplayPage = pages.replay.Page
 export const SettingsPage = pages.settings.Page
 
 const isPage = (name: string): name is keyof typeof pages => Object.hasOwn(pages, name)
 
 /** Loads the code of the page a route opens and keeps it, so the swap mounts the page and not a placeholder. */
 export const preload = async (route: Route): Promise<void> => {
-  if (!isPage(route.name)) return
+  const name = route.name === 'run' && route.tests?.replay ? 'replay' : route.name
+  if (!isPage(name)) return
   const section = route.name === 'settings' && route.tab && isPage(route.tab) ? route.tab : null
-  await Promise.all([pages[route.name].warm(), section ? pages[section].warm() : null])
+  await Promise.all([pages[name].warm(), section ? pages[section].warm() : null])
 }

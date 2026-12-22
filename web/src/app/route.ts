@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import { own } from '../lib/own'
 import { LAST_REPO_KEY, readStored, writeStored } from './persist'
+import { replayFocus, replayQuery, type ReplayFocus } from './replayFocus'
 
 export type LogFocus = { job?: number; step?: number; line?: number }
 
@@ -34,8 +35,14 @@ export type TestFilter = {
   q?: string
 }
 
-/** What the Tests tab of a run is showing: its view, its filters and the open test with the attempt on screen. */
-export type TestsFocus = TestFilter & { tool?: string; view?: TestView; test?: string; retry?: number }
+/** What the Tests tab of a run is showing: its view, its filters and the open test with the attempt on screen, or the replay of that attempt. */
+export type TestsFocus = TestFilter & {
+  tool?: string
+  view?: TestView
+  test?: string
+  retry?: number
+  replay?: ReplayFocus
+}
 
 /** Timeline selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
 export type RunFocus = LogFocus & {
@@ -236,6 +243,7 @@ const testsFocus = (query: URLSearchParams): TestsFocus | null => {
     ...(q ? { q } : {}),
     ...(test ? { test } : {}),
     ...(test && retry !== null ? { retry } : {}),
+    ...(test ? replayFocus(query) : {}),
   }
   return Object.keys(focus).length ? focus : null
 }
@@ -247,6 +255,7 @@ const testsQuery = (f: TestsFocus, q: URLSearchParams): void => {
   if (f.q) q.set('q', f.q)
   if (f.test) q.set('test', f.test)
   if (f.test && f.retry !== undefined) q.set('retry', String(f.retry))
+  if (f.test && f.replay) replayQuery(f.replay, q)
 }
 
 const e2eRoute = (parts: string[], query: URLSearchParams): Route => {

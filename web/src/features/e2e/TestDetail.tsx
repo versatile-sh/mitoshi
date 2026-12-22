@@ -27,6 +27,7 @@ import {
   titleOf,
 } from './derive'
 import { useE2ETest, useE2eHistoryQuery } from './e2eApi'
+import { recordingOf, replayHref } from '../replay/entry'
 import { Evidence } from './Evidence'
 import { IssueMenu } from './IssueMenu'
 import { OutcomeIcon, TestMarks, Waiting } from './parts'
@@ -162,6 +163,11 @@ export const TestDetail = ({
   const attempts = currentData?.attempts ?? []
   const at = retry !== undefined && retry < attempts.length ? retry : openingAttempt(attempts)
   const unread = isError && !currentData && !reading
+  const replay = recordingOf(attempts[at])?.available ? (
+    <LinkButton href={replayHref(run, test.id, at)} icon="play" variant="secondary">
+      Replay
+    </LinkButton>
+  ) : null
   const tools =
     test.outcome === 'failed' || test.outcome === 'flaky' ? (
       <div className="e2e-head-actions">
@@ -180,7 +186,19 @@ export const TestDetail = ({
       <span className="visually-hidden" role="status">
         {frameworkLabel[report.framework]} test {titleOf(test)}, {outcomeLabel[test.outcome].toLowerCase()}
       </span>
-      <Head run={run} report={report} test={test} back={back} link={link} tools={tools} />
+      <Head
+        run={run}
+        report={report}
+        test={test}
+        back={back}
+        link={link}
+        tools={
+          <>
+            {replay}
+            {tools}
+          </>
+        }
+      />
       {!canRead ? (
         <Cell id="e2e-facts" title="Details are not open to you" size="grow">
           <Empty title="You can see the result, not the evidence">

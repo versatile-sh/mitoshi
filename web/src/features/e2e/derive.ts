@@ -594,6 +594,7 @@ const mediaWord: Record<MediaKind, string> = {
   image: 'screenshot',
   video: 'video',
   trace: 'trace',
+  replay: 'recording',
   other: 'file',
 }
 
