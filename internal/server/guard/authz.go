@@ -11,12 +11,19 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
+// ReadSource is what a route asks for, after read_runs, when it returns source text or a discussion of the repository.
+// No policy names it: it holds when read_runs does and the person's own GitHub account reads the repository.
+const ReadSource rbac.Action = "read_source"
+
+const viaApp = "github-app"
+
 // ActionAuthorizer decides one action on one repository and explains the decision.
 type ActionAuthorizer interface {
 	Authorize(ctx context.Context, user auth.User, repo string, action rbac.Action) (rbac.Decision, error)
 }
 
 // PolicyAuthorizer allows an action only when GitHub lets the user's own token read the repository and the policy allows it.
+// A repository that a binding opens without a GitHub account is the one exception: the binding and the read of the GitHub App take the place of the token.
 type PolicyAuthorizer struct {
 	Auth   *auth.Auth
 	Policy *rbac.Policy
@@ -24,21 +31,45 @@ type PolicyAuthorizer struct {
 
 // SubjectOf maps a signed-in user to the policy subject.
 func SubjectOf(u auth.User) rbac.Subject {
-	return rbac.Subject{Login: u.Login, Email: u.Email, Groups: u.Groups, Claims: u.Claims, Grants: u.Grants}
+	return rbac.Subject{Login: u.Login, Email: u.Email, Groups: u.Groups, Claims: u.Claims, Grants: u.Grants, WithoutGitHub: u.WithoutGitHub}
 }
 
 // Authorize applies the live GitHub permission first, then the policy; both must allow.
 // A service account has no GitHub identity, so only the policy and its role binding decide.
 func (p *PolicyAuthorizer) Authorize(ctx context.Context, u auth.User, repo string, action rbac.Action) (rbac.Decision, error) {
+	owner, name, _ := strings.Cut(repo, "/")
 	if u.Service {
-		owner, name, _ := strings.Cut(repo, "/")
-		return p.Policy.Decide(SubjectOf(u), rbac.Resource{Owner: strings.ToLower(owner), Name: name}, action), nil
+		return p.Policy.Decide(SubjectOf(u), rbac.Resource{Owner: strings.ToLower(owner), Name: name}, inPolicy(action)), nil
 	}
-	meta, ok := p.Auth.RepoInfo(ctx, u, repo)
+	if meta, ok := p.Auth.RepoInfo(ctx, u, repo); ok {
+		return p.Policy.Decide(SubjectOf(u), rbac.Resource(meta), inPolicy(action)), nil
+	}
+	if by := rbac.OpenedBy(u.Grants, owner, name); by != "" {
+		return p.withoutGitHub(ctx, u, repo, action, by), nil
+	}
+	if u.WithoutGitHub {
+		return rbac.Decision{Rule: rbac.RuleWithoutGitHub, Reason: "no binding opens this repository without a GitHub account"}, nil
+	}
+	return rbac.Decision{Rule: "github-permission", Reason: "repository not readable with the user token"}, nil
+}
+
+func (p *PolicyAuthorizer) withoutGitHub(ctx context.Context, u auth.User, repo string, action rbac.Action, by string) rbac.Decision {
+	meta, ok := p.Auth.AppRepoInfo(ctx, repo)
 	if !ok {
-		return rbac.Decision{Rule: "github-permission", Reason: "repository not readable with the user token"}, nil
+		return rbac.Decision{Rule: "github-permission", Reason: "repository not readable with the GitHub App", Via: viaApp}
 	}
-	return p.Policy.Decide(SubjectOf(u), rbac.Resource(meta), action), nil
+	s := SubjectOf(u)
+	s.WithoutGitHub = true
+	d := p.Policy.Decide(s, rbac.Resource(meta), action)
+	d.Reason, d.Via = d.Reason+", opened by "+by, viaApp
+	return d
+}
+
+func inPolicy(a rbac.Action) rbac.Action {
+	if a == ReadSource {
+		return rbac.ActionReadRuns
+	}
+	return a
 }
 
 // CanRead reports whether the user may read the runs of repo.
@@ -55,6 +86,9 @@ func (g *Guard) AuditDecision(ctx context.Context, u auth.User, action rbac.Acti
 	} else if !g.cfg.DenyLimit.Allow(auth.ActorOf(u) + "\x00" + string(action)) {
 		g.cfg.Metrics.AuditDropped.Add(1)
 		return
+	}
+	if d.Via != "" {
+		verdict += " via=" + d.Via
 	}
 	g.Audit(ctx, auth.ActorOf(u), string(action), target, verdict+" rule="+d.Rule+" reason="+d.Reason)
 }
@@ -76,7 +110,7 @@ func (g *Guard) CheckWith(r *http.Request, repo string, audit bool, actions ...r
 		}
 		return http.StatusUnauthorized, "login required"
 	}
-	if !sess.Linked() {
+	if !sess.Admitted() {
 		return http.StatusForbidden, MsgLinkRequired
 	}
 	if !g.cfg.Repos.Allows(repo) {
@@ -111,6 +145,9 @@ func (g *Guard) CheckWith(r *http.Request, repo string, audit bool, actions ...r
 		}
 		if audit {
 			g.AuditDecision(r.Context(), user, a, repo, d)
+		}
+		if !d.Allow && a == ReadSource && sess.WithoutGitHub() {
+			return http.StatusForbidden, MsgLinkRequired
 		}
 		if !d.Allow {
 			return http.StatusNotFound, "not found"
@@ -154,7 +191,7 @@ func (g *Guard) AdminDecision(r *http.Request, action rbac.Action, target string
 	switch {
 	case !ok:
 		return "", http.StatusUnauthorized
-	case g.cfg.Policy == nil || !sess.Linked():
+	case g.cfg.Policy == nil || !sess.Admitted():
 		return "", http.StatusNotFound
 	}
 	if !g.tokenAllows(r, sess, "", action) {

@@ -119,6 +119,15 @@ describe('NoFollowedRepos', () => {
     })
   })
 
+  describe('on a team server that opened no repository to a person without a GitHub account', () => {
+    const out = html(server({ empty_reason: 'nothing_opened', user: 'tess@acme.test', without_github: true }))
+
+    it('says who can open one and offers the link', () => {
+      expect(out).toContain('No repository is open to you')
+      expect(out).toMatch(/<a class="btn[^>]*href="\/auth\/link"/)
+    })
+  })
+
   describe('with a reason this build does not know', () => {
     it('shows the generic team server text', () => {
       const out = html(server({ empty_reason: 'a_newer_reason' }))

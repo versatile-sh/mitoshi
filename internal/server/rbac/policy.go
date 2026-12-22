@@ -62,12 +62,14 @@ const (
 )
 
 // Subject is the verified identity a decision is made for.
+// WithoutGitHub says that no GitHub permission stands behind it: only what a binding opens without an account is left.
 type Subject struct {
-	Login  string
-	Email  string
-	Groups []string
-	Claims map[string]string
-	Grants []Grant
+	Login         string
+	Email         string
+	Groups        []string
+	Claims        map[string]string
+	Grants        []Grant
+	WithoutGitHub bool
 }
 
 // Resource describes a repository by the attributes GitHub reports for it.
@@ -79,11 +81,12 @@ type Resource struct {
 	Complete   bool
 }
 
-// Decision is the outcome of Decide with the rule that produced it.
+// Decision is the outcome of Decide with the rule that produced it; Via names what read the repository when it was not the person's own GitHub account.
 type Decision struct {
 	Allow  bool
 	Rule   string
 	Reason string
+	Via    string
 }
 
 // SubjectMatch holds the user conditions of a rule; every present field must match, any value of a field may.
@@ -267,6 +270,9 @@ func (p *Policy) Decide(s Subject, r Resource, a Action) Decision {
 	if p == nil {
 		return Decision{Rule: "no-policy", Reason: "no policy loaded"}
 	}
+	if s.WithoutGitHub && !s.reaches(r, a) {
+		return Decision{Rule: RuleWithoutGitHub, Reason: "this needs a GitHub account"}
+	}
 	if !ValidAction(a) {
 		return Decision{Rule: "invalid-action", Reason: "unknown action"}
 	}
@@ -278,7 +284,7 @@ func (p *Policy) Decide(s Subject, r Resource, a Action) Decision {
 	}
 	allow := ""
 	for _, rule := range p.Rules {
-		if !rule.covers(a, roles) || !rule.Subject.matches(s, roles) || !rule.Resource.matches(r, rule.Effect == "deny") {
+		if !rule.covers(a, roles) || !rule.Subject.matches(s, roles, rule.Effect == "deny") || !rule.Resource.matches(r, rule.Effect == "deny") {
 			continue
 		}
 		if rule.Effect == "deny" {
@@ -312,7 +318,8 @@ func (r Rule) covers(a Action, roles []string) bool {
 	return false
 }
 
-func (m SubjectMatch) matches(s Subject, roles []string) bool {
+func (m SubjectMatch) matches(s Subject, roles []string, unknownMatches bool) bool {
+	unnamed := unknownMatches && s.WithoutGitHub && s.Login == ""
 	if len(m.Roles) > 0 && !slices.ContainsFunc(m.Roles, func(r string) bool { return slices.Contains(roles, r) }) {
 		return false
 	}
@@ -325,7 +332,7 @@ func (m SubjectMatch) matches(s Subject, roles []string) bool {
 	if len(m.EmailDomains) > 0 && !slices.Contains(m.EmailDomains, emailDomain(s.Email)) {
 		return false
 	}
-	if len(m.Logins) > 0 && !slices.Contains(m.Logins, strings.ToLower(s.Login)) {
+	if len(m.Logins) > 0 && !unnamed && !slices.Contains(m.Logins, strings.ToLower(s.Login)) {
 		return false
 	}
 	for name, want := range m.Claims {

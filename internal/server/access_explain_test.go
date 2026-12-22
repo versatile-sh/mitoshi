@@ -84,3 +84,22 @@ func TestMainAccessBeforeSetupPointsToSetup(t *testing.T) {
 		t.Fatalf("exit %d: %s", got, errOut.String())
 	}
 }
+
+func TestExplainAccessNamesWhoReadsWithoutGitHub(t *testing.T) {
+	t.Parallel()
+	cfg := explainCfg(t, `, "repos": ["acme/web", "acme/api"], "auth": {
+    "providers": [{"kind": "github"}, {"kind": "okta", "tenant": "acme.okta.com", "client_id": "c", "client_secret_env": "OKTA_SECRET"}],
+    "bindings": [{"provider": "github", "github_org": "acme", "role": "viewer"},
+      {"provider": "okta", "group": "testers", "role": "viewer", "repos": ["acme/web"]}]}`)
+	cfg.Auth.Bindings[1].WithoutGitHub = true
+	const opened = "binding 2 also opens acme/web, read only, to people of okta who have no GitHub account (group=testers)"
+	for repo, want := range map[string]bool{"acme/web": true, "acme/api": false} {
+		ex, err := ExplainAccess(context.Background(), cfg, "bob", repo, ghAnswer(true, true))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(strings.Join(ex.Steps, "\n"), opened); got != want {
+			t.Errorf("%s: %s", repo, strings.Join(ex.Steps, "\n"))
+		}
+	}
+}

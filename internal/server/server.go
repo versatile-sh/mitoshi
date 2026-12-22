@@ -204,7 +204,7 @@ func New(deps Deps, opt Options) *Server {
 		s.tokenH = tokenapi.New(tokenapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Tokens: s.tokenSvc, Log: s.log, Now: s.now})
 		opt.Auth.OnLoginEnded = s.revokeTokensOf
 	}
-	s.accessH = accessapi.New(accessapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Policy: opt.Policy, Metrics: s.metrics, Log: s.log})
+	s.accessH = accessapi.New(accessapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Policy: opt.Policy, Repos: s.repos, Metrics: s.metrics, Log: s.log})
 	s.erasureH = s.newErasure()
 	s.govH = governance.New(governance.Config{Guard: s.guard, Sessions: s.authH, Policy: opt.Policy, Store: deps.Store})
 	s.scimH = s.newSCIM()

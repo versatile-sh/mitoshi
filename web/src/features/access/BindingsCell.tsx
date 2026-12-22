@@ -1,6 +1,18 @@
 import { useState } from 'react'
-import { Badge, Button, Cell, ChipList, ErrorState, Note, SelectField, Table, TextField } from '../../ui'
+import {
+  Badge,
+  Button,
+  Cell,
+  ChipList,
+  ErrorState,
+  Note,
+  SelectField,
+  Switch,
+  Table,
+  TextField,
+} from '../../ui'
 import { useSaveBindingsMutation } from './api'
+import { mayOpen, openingProblem } from './opening'
 import { bindingKinds } from './read'
 import type { Access, BindingKind, BindingRow } from './types'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
@@ -56,7 +68,10 @@ const BindingsTable = ({ access, draft, onChange }: DraftProps) =>
               <span className="mono">{b.value}</span>
             </td>
             <td>
-              <Badge tone={b.role === 'admin' ? 'accent' : 'neutral'}>{b.role}</Badge>
+              <span className="ac-badges">
+                <Badge tone={b.role === 'admin' ? 'accent' : 'neutral'}>{b.role}</Badge>
+                {b.withoutGitHub ? <Badge tone="warn">No GitHub account needed</Badge> : null}
+              </span>
             </td>
             <td>{b.repos.length > 0 ? <ChipList values={b.repos} /> : <span className="muted">All</span>}</td>
             {access.editable ? (
@@ -81,11 +96,23 @@ const AddForm = ({ access, draft, onChange }: DraftProps) => {
   const [value, setValue] = useState('')
   const [role, setRole] = useState('viewer')
   const [repos, setRepos] = useState('')
-  const ready = provider !== '' && value.trim() !== ''
+  const [open, setOpen] = useState(false)
+  const openable = mayOpen(kind, access.providers.find((p) => p.id === provider)?.kind ?? '')
+  const row: BindingRow = {
+    provider,
+    kind,
+    value: value.trim(),
+    role,
+    repos: splitGlobs(repos),
+    withoutGitHub: openable && open,
+  }
+  const problem = openingProblem(row, access.appReads)
+  const ready = provider !== '' && row.value !== '' && problem === null
   const add = () => {
-    onChange([...draft, { provider, kind, value: value.trim(), role, repos: splitGlobs(repos) }])
+    onChange([...draft, row])
     setValue('')
     setRepos('')
+    setOpen(false)
   }
   return (
     <form
@@ -115,14 +142,23 @@ const AddForm = ({ access, draft, onChange }: DraftProps) => {
         onChange={setRole}
       />
       <TextField
-        label="Repositories (globs, optional)"
+        label={row.withoutGitHub ? 'Repositories (full names)' : 'Repositories (globs, optional)'}
         value={repos}
         onChange={setRepos}
-        placeholder="acme/*"
+        placeholder={row.withoutGitHub ? 'acme/site, acme/api' : 'acme/*'}
       />
+      {openable ? <Switch label="Open without a GitHub account" checked={open} onChange={setOpen} /> : null}
       <Button type="submit" icon="plus" disabled={!ready}>
         Add
       </Button>
+      {row.withoutGitHub ? (
+        <div className="ac-wide" aria-live="polite">
+          <Note>
+            {problem ??
+              'These people read runs, timings, tests and diagnosis of the named repositories through the GitHub App. They get no source text, raw logs, exports or actions, and each read is audited.'}
+          </Note>
+        </div>
+      ) : null}
     </form>
   )
 }

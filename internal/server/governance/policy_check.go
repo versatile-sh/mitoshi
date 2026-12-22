@@ -95,7 +95,7 @@ func (s *Handlers) linkedSession(w http.ResponseWriter, r *http.Request) (*auth.
 	switch {
 	case !ok:
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
-	case !sess.Linked():
+	case !sess.Admitted():
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 	default:
 		return sess, true

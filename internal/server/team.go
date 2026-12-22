@@ -581,6 +581,14 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if policy == nil && authn.Bindings != nil {
 		policy = rbac.BindingsPolicy()
 	}
+	if cfg.GitHub.AppID != 0 {
+		authn.AppReader = func(ctx context.Context) (core.RepoReader, error) { return src.apiClient(ctx) }
+	}
+	if authn.Bindings != nil {
+		for _, bad := range cfg.OpenedProblems(authn.Bindings.List()) {
+			log.Warn("a repository stays closed to people without a GitHub account", "why", bad.Error())
+		}
+	}
 	policy = applySimpleAccess(cfg, authn, policy)
 	opt := Options{
 		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, PublicURL: cfg.PublicURL, Auth: authn,

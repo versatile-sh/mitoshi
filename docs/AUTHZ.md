@@ -4,7 +4,7 @@ This page describes who may see what in `mitoshi server`: sign-in, account link,
 
 ## Model in one paragraph
 
-A person signs in with GitHub OAuth, or with a company identity provider (Okta, Keycloak, Entra ID, Google Workspace, or any OpenID Connect issuer; SAML through the provider's OIDC bridge). With an identity provider the person must also link one GitHub login. A repository is served only when **both** checks pass on every request: GitHub says the linked login can read the repository (checked with that user's own token, cached at most 60 s), and the organization policy allows the action. The GitHub App installation token is never used to answer a user request. The default answer is no.
+A person signs in with GitHub OAuth, or with a company identity provider (Okta, Keycloak, Entra ID, Google Workspace, or any OpenID Connect issuer; SAML through the provider's OIDC bridge). With an identity provider the person must also link one GitHub login. A repository is served only when **both** checks pass on every request: GitHub says the linked login can read the repository (checked with that user's own token, cached at most 60 s), and the organization policy allows the action. The GitHub App installation token never answers for a person, with one exception that is off until a binding asks for it: [people without a GitHub account](#people-without-a-github-account). The default answer is no.
 
 ## Simple mode
 
@@ -49,10 +49,50 @@ Register two redirect URIs: the provider gets `<public_url>/auth/callback`; the 
 2. `GET /auth/callback` exchanges the code (client secret and PKCE verifier) and verifies the ID token: signature (RS256 or ES256 with the keys of `jwks_uri`, rotation supported, no key under 2048 bits), `iss`, `aud` (and `azp` when several audiences), `exp`, `nbf`, `iat`, the `nonce`, a present `sub`, `auth_time` not older than 12 h, and the level of `require` when the provider has one ([AUTH.md](AUTH.md#a-second-factor)). The result is a **pre-link session** that lasts 10 minutes and reads nothing.
 3. `GET /auth/link` starts a GitHub OAuth step bound to that pre-link session; `GET /auth/link/callback` finishes it. The server records the pair (IdP subject, GitHub login) and issues a new **linked session** with a new id. A subject can never be linked to a second login and a login can never be claimed by a second subject until the process restarts. `links` in the policy file pins pairs ahead of time (key: IdP subject or verified email; value: GitHub login).
 4. Until the link exists every repository endpoint answers `403 account link required`, before the repository is looked at. `/api/config` reports `"linked": false`.
+5. Somebody whom a binding with `without_github` matches skips the link: they go to the dashboard with a whole session and see what that binding opens, and nothing else. When other bindings that need GitHub match them as well, the server offers the link first, and those roles wait for it.
 
 The session lives at most 12 h (`session.ttl_minutes` changes it) and never beyond the IdP authentication time plus 12 h (`min(now + 12 h, auth_time + 12 h)`); after that the person signs in again. `require.max_age_minutes` makes both shorter. A sign-out, here or at the provider ([AUTH.md](AUTH.md#sign-out)), drops the session and purges that user's permission cache.
 
 Email is used by the policy only when the token carries `email_verified: true`. Entra ID does not send that claim for most tenants, so write Entra rules on groups or on a claim you control, not on `email_domains`.
+
+## People without a GitHub account
+
+Testers and managers often have a company account and no GitHub seat. By default they see nothing, because the permission of GitHub is the ceiling and there is no GitHub account to ask about. A binding can make an exception for them:
+
+```json
+{ "provider": "okta", "group": "testers", "role": "viewer", "repos": ["acme/site", "acme/checkout"], "without_github": true }
+```
+
+**The decision.** For the repositories that this binding names, and only for those, the binding and a read of the GitHub App take the place of the read of the person. Everything else stays as it is: the `repos` allowlist, the policy with its deny rules, the audit trail, the limits.
+
+| Rule | Why |
+| --- | --- |
+| Off by default, on per binding | Nobody gets in this way because of an upgrade. A review of the configuration finds every exception by the word `without_github` |
+| Only for a `group` or an `email_domain` of a company provider | A GitHub team or organization needs a GitHub account anyway |
+| Role `viewer` and no other: `read_runs`, `read_samples`, `read_analysis` | The rest changes something, leaves the server or costs money. No policy rule can widen it: the engine refuses every other action before it reads the rules |
+| Every repository by its full name, no globs | A glob would open repositories that do not exist yet |
+| The GitHub App reads the repository, at most 60 s ago, under the same name | An App that lost a repository, or a repository that was renamed, closes it. Without an App (`github.app_id`) the configuration is refused |
+| No source text: pull request diffs and discussions, workflow files | That is what a GitHub seat is for. These routes answer `403 account link required` |
+| No raw logs, no exports, no media of browser tests | They need `export`, which a viewer does not have |
+| No API token, no `mitoshi login`, no MCP, no assistant, no action on GitHub | Each one acts with a GitHub account |
+| An administrator opens in the dashboard only a repository that their own GitHub account reads | An administrator of Mitoshi must not reach past GitHub by editing a binding. The person who edits the configuration file already holds the key of the App |
+| `via=github-app` on every decision in the audit log, `access=without-github` on the sign-in | An auditor finds each of these reads, and the binding that opened it |
+
+An `auditor` can have the option too, without `repos`: they read the audit log, the compliance page and the policy rules, which are data of this server and not of GitHub, and no repository.
+
+A session without a GitHub account lives as long as any other one ([AUTH.md](AUTH.md#session-lifetime-rotation-and-logout)) and ends when the binding goes away, when SCIM deactivates the person, when an administrator signs them out, or when the provider sends a back-channel logout. If the person links a GitHub account later, their other bindings start to count, and for the named repositories the binding stays enough even when GitHub refuses them.
+
+**What you accept when you turn it on:**
+
+- GitHub no longer has the last word for these repositories. Whoever fills the group at the identity provider decides who reads them. Put the group under the same review as an access list.
+- Job names, test names, failure messages and the log lines around a failure can quote source code or data. A viewer sees them. Do not open a repository whose tests print what these people may not read.
+- Removing somebody from a group takes effect at their next sign-in, not within a minute as with GitHub. Bound the session with `require.max_age_minutes`, or send the change with SCIM deactivation or a back-channel logout.
+- A name is not an identity. If a repository is deleted and another one takes its name, the binding opens the new one. Remove the binding with the repository.
+- A deny rule that lists `logins` cannot be compared with somebody who has no login, so it refuses them. That is on purpose.
+
+**What was rejected.** One shared GitHub account for all of them: the audit log would name nobody. A new action in the policy for source text: explicit policies that exist would lose the diff for everybody. Repositories by glob, or a role above viewer: each one turns an exception into a second permission system next to GitHub.
+
+`mitoshi access explain --config <file> --user <login> --repo <owner/name>` also says which bindings open the repository to people without a GitHub account.
 
 ## Policy file
 
@@ -83,6 +123,8 @@ The role `admin` also grants `admin_settings` (`PATCH /api/settings`, token rota
 | `admin_access` | `/api/admin/access*`: read and change providers, bindings and sessions; see [AUTH.md](AUTH.md) |
 | `admin_erasure` | `/api/admin/erasure/*`: preview and run the erasure of a person, a repository or an organisation; see [GOVERNANCE.md](GOVERNANCE.md#data-erasure) |
 | `act_github` | `/api/github/*`: rerun, cancel, dispatch, approve and merge on GitHub; off unless `github.actions.write` (approve also needs `github.actions.approve`), see [CONFIG.md](CONFIG.md#github-actions) |
+
+The audit log also has decisions on `read_source`, for `/api/pr/files`, `/api/pr/context` and `/api/run/workflow`. It is not an action of the policy: it follows `read_runs`, and is refused to somebody whose own GitHub account does not read the repository.
 
 `/api/stream` carries samples and analysis, so it needs `read_runs`, `read_samples` and `read_analysis` together.
 
@@ -156,7 +198,7 @@ The role `auditor` grants `admin_audit` and nothing else, so an auditor reads `/
 
 ## Route authorization matrix
 
-Every route the team server registers, what it requires and who gets through. "Session" means a valid, unexpired session that is re-resolved against the live bindings; "linked" means the person has a GitHub login attached. A person who is refused sees `404` on repository and admin routes (the route does not reveal itself) and `401` without a session. Roles come from the bindings (`viewer`, `maintainer`, `admin`, `auditor`) or from the `roles` map of the policy file; a custom role name maps to the same actions through the policy rules.
+Every route the team server registers, what it requires and who gets through. "Session" means a valid, unexpired session that is re-resolved against the live bindings; "linked" means the person has a GitHub login attached, or holds a binding with [`without_github`](#people-without-a-github-account), which then reaches the three read actions on the repositories it names and nothing more. A person who is refused sees `404` on repository and admin routes (the route does not reveal itself) and `401` without a session. Roles come from the bindings (`viewer`, `maintainer`, `admin`, `auditor`) or from the `roles` map of the policy file; a custom role name maps to the same actions through the policy rules.
 
 | Action | Granted to |
 | --- | --- |
@@ -179,7 +221,8 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /badge/{owner}/{repo}.svg` | none | none | the repositories the configuration lists under [`badges`](CONFIG.md#badges); every other address gets the same `404` | no |
 | `GET /api/config` | optional session | none | repositories listed are the ones the person may read | no |
 | `GET /api/auth/providers` | none | none | none | no |
-| `GET /api/runs`, `/api/trends`, `/api/prs`, `/api/prs/page`, `/api/prs/counts`, `/api/pr`, `/api/pr/files`, `/api/pr/context`, `/api/run/workflow`, `/api/run/artifacts`, `/api/run/annotations`, `/api/run/diagnosis`, `/api/run/graph` | session, linked | `read_runs` | one repository, per request | decisions |
+| `GET /api/runs`, `/api/trends`, `/api/prs`, `/api/prs/page`, `/api/prs/counts`, `/api/pr`, `/api/run/artifacts`, `/api/run/annotations`, `/api/run/diagnosis`, `/api/run/graph` | session, linked | `read_runs` | one repository, per request | decisions |
+| `GET /api/pr/files`, `/api/pr/context`, `/api/run/workflow` | session, linked | `read_runs`, and the person's own GitHub account reads the repository (`read_source`) | one repository, per request | decisions |
 | `GET /api/run` | session, linked | `read_runs`; the analysis block also needs `read_analysis` | one repository | decisions |
 | `GET /api/run/attempts` | session, linked | `read_runs` | one repository | decisions |
 | `GET /api/run/samples` | session, linked | `read_samples` | one repository; the job must belong to the run | decisions |
@@ -209,12 +252,12 @@ Every route the team server registers, what it requires and who gets through. "S
 | `POST /api/assistant/chat` | session, linked, same-origin, JSON | `read_runs` and `use_ai` on the context repository, then the AI policy decision | the conversation's tenant; every tool call re-checks the repository through the caller's own session | yes: `ai.turn`, `ai.denied`, `ai.budget`, and `mcp.tool_call` / `mcp.read` with `via=assistant` |
 | `GET /api/assistant/conversations`, `GET /api/assistant/conversations/{id}` | session, linked | `use_ai` per tenant | the caller's own conversations only | no |
 | `DELETE /api/assistant/conversations/{id}` | session, linked, same-origin | `use_ai` per tenant, owner only | one conversation | yes, `ai.conversation.delete`; fails when the audit row cannot be written |
-| `GET /api/admin/audit`, `/api/admin/audit/verify` | session | `admin_audit` | tenants the person may audit | decisions |
-| `GET /api/admin/audit/export` | session | `admin_audit` and `export` | tenants the person may audit | yes |
-| `GET /api/admin/policy/rules`, `/api/admin/compliance` | session | `admin_audit` | none | decisions |
-| `POST /api/admin/policy/check` | session, same-origin | `admin_audit` | none | yes |
+| `GET /api/admin/audit`, `/api/admin/audit/verify` | session, linked | `admin_audit` | tenants the person may audit | decisions |
+| `GET /api/admin/audit/export` | session, linked | `admin_audit` and `export` | tenants the person may audit | yes |
+| `GET /api/admin/policy/rules`, `/api/admin/compliance` | session, linked | `admin_audit` | none | decisions |
+| `POST /api/admin/policy/check` | session, linked, same-origin | `admin_audit` | none | yes |
 | `GET /api/admin/access`, `/api/admin/access/resolve` | session | `admin_access` | none | decisions, resolve is audited |
-| `PUT /api/admin/access/bindings`, `POST /api/admin/access/revoke` | session, same-origin | `admin_access` | none | yes, with digests |
+| `PUT /api/admin/access/bindings`, `POST /api/admin/access/revoke` | session, same-origin | `admin_access`; opening a repository without a GitHub account also needs the administrator's own GitHub read of it | none | yes, with digests; `access.bindings.refused` |
 | `POST /api/ingest/tests` | ingest bearer token, or the job's Actions OIDC token | none | same as `POST /api/ingest` | denials |
 | `POST /api/admin/erasure/user`, `/repo`, `/org` | session, same-origin, JSON | `admin_erasure` | none (checked against `_system`) | yes: `erasure.<scope>.preview` for a dry run; `.start`, then `.done` or `.failed` for a real run, counts only; a failed `.start` write refuses the erasure |
 | `POST /api/ingest` | ingest bearer token, or the job's Actions OIDC token | none | the repository must be allowlisted; with OIDC it must equal the token's repository, run and attempt | denials |
@@ -237,7 +280,7 @@ Findings of the last review, all closed: `/api/alerting` answered without a sess
 
 Every repository read decision (allow and deny) is written to the audit store with the actor (`<idp subject>/<github login>`), the action, the repository as target and `allow|deny rule=<id> reason=<text>` as detail. Sign-in, failed sign-in, link, refused link, logout, session revocation and rotation, webhook purges, SCIM deprovisioning, audit reads, every admin change and retention sweeps are written too. An entry written while a request is handled ends with `req=<request id> ip=<client address>`; entries written outside a request, such as retention sweeps, have no such suffix. Denied attempts are written as well, rate limited per person or address so a flood cannot fill the log: policy denials, unauthenticated probes (`authz.unauthenticated`), repositories outside the allowlist (`authz.repo-not-allowed`), refused cross-site writes (`csrf.denied`), throttled sign-in traffic (`ratelimit.auth`) and bad machine credentials (`ingest.denied`, `webhook.denied`, `mcp.report.denied`, `scim.denied`, `authz.metrics`). `mitoshi_audit_denials_dropped_total` counts the events the limit dropped. A failed audit write is logged and does not block the request.
 
-`GET /api/admin/audit?tenant=<owner>&limit=<n>` (at most 500, newest first, cursor pages) needs `admin_audit` on that tenant; without `tenant` it returns the tenants the caller may audit. A caller without the right gets `404`. Filters, export, the hash chain and its verification are in [GOVERNANCE.md](GOVERNANCE.md). It does not require the GitHub link, because audit data belongs to this server and not to GitHub.
+`GET /api/admin/audit?tenant=<owner>&limit=<n>` (at most 500, newest first, cursor pages) needs `admin_audit` on that tenant; without `tenant` it returns the tenants the caller may audit. A caller without the right gets `404`. Filters, export, the hash chain and its verification are in [GOVERNANCE.md](GOVERNANCE.md). It needs a linked GitHub account, or a binding with the role `auditor` and `without_github`.
 
 ## SCIM provisioning (optional)
 
@@ -279,7 +322,9 @@ Every write is audited with the actor `scim`: `scim.user.create`, `scim.user.upd
 | Attempt | Why it fails |
 | --- | --- |
 | Forged `repo` parameter: other owner, other case, `..`, extra path, NUL, glob characters | The value must match a strict owner/name pattern (`.` and `..` refused, `400`); the allowlist and the policy compare lower case; a repository outside `repos` is `404`; GitHub is asked with the user's own token and refuses what that user cannot read; the policy runs on attributes GitHub returned, never on parameters |
-| Reading with the App installation token | User requests never use it. A request without a valid session is `401` whatever `Authorization` header it carries (installation token, SCIM token, Basic) |
+| Reading with the App installation token | A request without a valid session is `401` whatever `Authorization` header it carries (installation token, SCIM token, Basic). The server itself uses the App for a person only on a repository that a binding with `without_github` names, for the three read actions, and writes `via=github-app` in the audit log |
+| Widening a binding that needs no GitHub account | Its shape is checked when it is loaded and when it is saved: role `viewer`, full names, a company provider. The policy engine refuses every other action and every other repository before it reads the rules, so neither a role from another binding nor an allow rule adds to it |
+| An administrator who opens a repository that GitHub refuses them | The edit is refused, and is in the audit log, unless their own GitHub account reads every repository that it opens |
 | Stale permission cache | Entries live at most 60 s; they are purged on `member`, `membership`, `repository` and `installation_repositories` webhooks, on logout, and on SCIM deprovisioning. Negative answers are cached for the same 60 s only |
 | IdP group spoofing | Groups come only from the verified ID token (signature, issuer, audience, nonce), never from a request parameter, header or cookie. The session cookie holds an opaque id and a signature, not groups; the groups stay on the server. A user removed from a group at the provider keeps the old groups until the session ends (at most 12 h, or `require.max_age_minutes`), the provider signs them out, or SCIM takes the group away |
 | Unverified email claims | The email enters the policy only with `email_verified: true` and is never exposed as a plain claim |

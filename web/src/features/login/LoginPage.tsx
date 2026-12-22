@@ -90,8 +90,8 @@ export const LoginPage = ({ said }: { said: LoginSaid }) => {
           <Body linkPending={config.user === 'sso'} />
         )}
         <p className="lg-note muted">
-          You see the repositories your GitHub account can read, and nothing else. From a terminal, run{' '}
-          <code className="mono">mitoshi login --server {location.origin}</code>.
+          You see the repositories your GitHub account can read, and those that an administrator opened to
+          you. From a terminal, run <code className="mono">mitoshi login --server {location.origin}</code>.
         </p>
       </section>
     </main>

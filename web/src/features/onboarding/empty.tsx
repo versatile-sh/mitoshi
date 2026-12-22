@@ -173,6 +173,14 @@ const ReasonEmpty = ({ config, reason }: { config: AppConfig; reason: EmptyReaso
           action={docsAction('CONFIG.md', 'Read the configuration reference')}
         />
       )
+    case 'nothing_opened':
+      return (
+        <GuidedEmpty
+          title="No repository is open to you"
+          why="Your account has no GitHub login, and no repository that this server follows is open to it. Ask an administrator, or link a GitHub account to see what it can read."
+          action={{ kind: 'link', href: '/auth/link', label: 'Link GitHub account' }}
+        />
+      )
     default:
       return (
         <GuidedEmpty

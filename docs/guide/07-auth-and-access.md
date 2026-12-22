@@ -24,7 +24,7 @@ Provider fields, binding fields, session refresh and session lifetime are specif
 
 ## How access is decided
 
-A repository is served only when both checks pass on every request. GitHub must say the signed-in person can read it (checked with that person's own token, cached at most 60 s), and the policy must allow the action. The App installation token never answers a user request. The default answer is no.
+A repository is served only when both checks pass on every request. GitHub must say the signed-in person can read it (checked with that person's own token, cached at most 60 s), and the policy must allow the action. The App installation token does not answer for a person, except on the repositories that a binding opens to [people without a GitHub account](#people-without-a-github-account). The default answer is no.
 
 ## Providers
 
@@ -92,6 +92,16 @@ A binding gives one role to everyone who matches one condition at one provider.
 ```
 
 A person gets the roles of every matching binding, and GitHub read access is still required for each repository. Bindings are re-evaluated at most every 5 minutes, so a removed team member loses the session on the next request after that. Fields and rules: [AUTH.md](../AUTH.md#bindings).
+
+### People without a GitHub account
+
+Testers and managers often have no GitHub seat. Add `"without_github": true` to a binding, or tick **Open without a GitHub account** on **Settings, Access**, and the people it matches read the runs of the repositories it names:
+
+```json
+{"provider": "okta", "group": "testers", "role": "viewer", "repos": ["acme/site"], "without_github": true}
+```
+
+It is off by default. It needs the GitHub App, a company provider, the role `viewer` and each repository by its full name. They read runs, timings, tests and diagnosis. They do not get source text, raw logs, exports, API tokens or any action, and each read is in the audit log with `via=github-app`. An administrator can open only a repository that their own GitHub account reads. Read what you accept before you turn it on: [AUTHZ.md](../AUTHZ.md#people-without-a-github-account).
 
 ## Terminal sign-in
 

@@ -115,7 +115,7 @@ func (g *Guard) tokenAllows(r *http.Request, sess *auth.Session, repo string, ac
 	if id == nil {
 		return true
 	}
-	if !id.AllowsAction(action) {
+	if !id.AllowsAction(inPolicy(action)) {
 		g.tokenDenied(r, tokenActor(*id), repo, "reason=scope action="+string(action))
 		return false
 	}

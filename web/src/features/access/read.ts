@@ -68,6 +68,7 @@ const readBinding = (v: unknown): BindingRow | null => {
     value: str(v[kind]),
     role,
     repos: typeof repos === 'string' ? [repos] : strings(repos),
+    withoutGitHub: v['without_github'] === true,
   }
 }
 
@@ -77,11 +78,17 @@ export const bindingToWire = (b: BindingRow): Record<string, unknown> => ({
   [b.kind]: b.value.trim(),
   role: b.role,
   ...(b.repos.length > 0 ? { repos: b.repos } : {}),
+  ...(b.withoutGitHub ? { without_github: true } : {}),
 })
 
 const readGrant = (v: unknown): GrantRow | null =>
   isPlainRecord(v) && str(v['role'])
-    ? { role: str(v['role']), repos: strings(v['repos']), source: str(v['source']) }
+    ? {
+        role: str(v['role']),
+        repos: strings(v['repos']),
+        source: str(v['source']),
+        withoutGitHub: v['without_github'] === true,
+      }
     : null
 
 const readGrants = (v: unknown): GrantRow[] =>
@@ -100,6 +107,7 @@ const readUser = (v: unknown): UserRow | null => {
     roles: strings(v['roles']),
     grants: readGrants(v['grants']),
     since: str(v['since']),
+    withoutGitHub: v['without_github'] === true,
   }
 }
 
@@ -118,6 +126,7 @@ export const readAccess = (body: unknown): Access | null => {
     editable: body['editable'] === true,
     persistent: body['persistent'] === true,
     version: typeof body['version'] === 'number' ? body['version'] : 0,
+    appReads: body['app_reads'] === true,
   }
 }
 

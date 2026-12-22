@@ -201,7 +201,8 @@
               "github_org": { "type": "string" },
               "email_domain": { "type": "string" },
               "role": { "enum": ["viewer", "maintainer", "admin", "auditor"] },
-              "repos": { "description": "One repository glob or a list; empty covers every repository.", "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] }
+              "repos": { "description": "One repository glob or a list; empty covers every repository.", "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] },
+              "without_github": { "type": "boolean", "default": false, "description": "Opens the repositories that repos names in full, read only and through the GitHub App, to people who have no GitHub account. Only for a group or an email_domain, with the role viewer; or with the role auditor and no repos." }
             }
           }
         },

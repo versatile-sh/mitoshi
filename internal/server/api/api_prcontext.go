@@ -9,6 +9,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
@@ -21,7 +22,7 @@ var headSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 func (s *Handlers) prTarget(w http.ResponseWriter, r *http.Request) (repo string, number int, ok bool) {
 	q := r.URL.Query()
 	repo = q.Get("repo")
-	if !s.Authorize(w, r, repo, rbac.ActionReadRuns) {
+	if !s.Authorize(w, r, repo, rbac.ActionReadRuns, guard.ReadSource) {
 		return "", 0, false
 	}
 	number, err := strconv.Atoi(q.Get("number"))
@@ -101,7 +102,7 @@ func workflowURL(run model.Run) string { return blobURL(run, run.WorkflowPath) }
 
 // RunWorkflow serves the workflow file of a run at the commit it ran on.
 func (s *Handlers) RunWorkflow(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.view(w, r, rbac.ActionReadRuns)
+	v, ok := s.view(w, r, rbac.ActionReadRuns, guard.ReadSource)
 	if !ok {
 		return
 	}

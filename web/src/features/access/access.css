@@ -44,6 +44,14 @@
   gap: var(--space-3);
   padding-block-start: var(--space-3);
 }
+.ac-wide {
+  flex-basis: 100%;
+}
+.ac-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
 .ac-result {
   display: grid;
   gap: var(--space-3);

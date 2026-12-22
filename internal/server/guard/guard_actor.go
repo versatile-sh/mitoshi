@@ -13,6 +13,9 @@ import (
 
 // RolesOf lists the roles of a session from its grants and the policy group roles; never nil.
 func (g *Guard) RolesOf(sess *auth.Session) []string {
+	if sess.WithoutGitHub() {
+		return rbac.RoleSummary(rbac.OnlyWithoutGitHub(sess.Grants()))
+	}
 	roles := rbac.RoleSummary(sess.Grants())
 	if g.cfg.Policy != nil {
 		for _, r := range g.cfg.Policy.RolesOf(sess.Groups()) {

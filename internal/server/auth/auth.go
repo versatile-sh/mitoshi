@@ -45,6 +45,7 @@ const (
 )
 
 // Auth runs the GitHub OAuth web flow; sessions, pending sign-ins and links live in State, in memory unless a shared store is set.
+// AppReader reads as the GitHub App, only for what a binding opens to people without a GitHub account; nil refuses all of it.
 type Auth struct {
 	Keys         *secrets.Ring
 	ClientID     string
@@ -55,6 +56,7 @@ type Auth struct {
 	HTTP         *http.Client
 	Now          func() time.Time
 	NewClient    func(token string) core.RepoReader
+	AppReader    func(ctx context.Context) (core.RepoReader, error)
 	Secure       bool
 	IDP          IdentityProvider
 	IDPs         map[string]IdentityProvider
@@ -142,6 +144,11 @@ type Identity struct {
 	SID      string
 	Token    string
 }
+
+const (
+	pathHome = "/"
+	pathLink = "/auth/link"
+)
 
 const (
 	maxIDPAge  = 12 * time.Hour
@@ -428,14 +435,15 @@ func (a *Auth) dropSession(r *http.Request) (actor, login string) {
 
 // User identifies a logged-in person and carries the token of their own session.
 type User struct {
-	Login   string
-	Sub     string
-	Email   string
-	Groups  []string
-	Claims  map[string]string
-	Grants  []rbac.Grant
-	Service bool
-	token   string
+	Login         string
+	Sub           string
+	Email         string
+	Groups        []string
+	Claims        map[string]string
+	Grants        []rbac.Grant
+	Service       bool
+	WithoutGitHub bool
+	token         string
 }
 
 // Authorizer decides whether a user may read a repository; OIDC, RBAC or ABAC plug in here.
@@ -451,7 +459,13 @@ func (a *Auth) CanRead(ctx context.Context, u User, repo string) (bool, error) {
 
 // RepoInfo reads the repository with the user's own token; ok is false when GitHub refuses it. Cached for 60 s.
 func (a *Auth) RepoInfo(ctx context.Context, u User, repo string) (RepoMeta, bool) {
-	key := u.Login + "\x00" + strings.ToLower(repo)
+	if u.Login == "" {
+		return RepoMeta{}, false
+	}
+	return a.repoInfo(ctx, u.Login+"\x00"+strings.ToLower(repo), repo, false, func() (core.RepoReader, error) { return a.readerFor(u.token), nil })
+}
+
+func (a *Auth) repoInfo(ctx context.Context, key, repo string, sameName bool, reader func() (core.RepoReader, error)) (RepoMeta, bool) {
 	a.Init()
 	a.mu.Lock()
 	now := a.now()
@@ -461,12 +475,16 @@ func (a *Auth) RepoInfo(ctx context.Context, u User, repo string) (RepoMeta, boo
 	}
 	a.mu.Unlock()
 	var out struct {
+		FullName   string    `json:"full_name"`
 		Private    *bool     `json:"private"`
 		Visibility string    `json:"visibility"`
 		Topics     *[]string `json:"topics"`
 	}
-	err := a.readerFor(u.token).GetJSON(ctx, "/repos/"+repo, &out)
-	ok := err == nil
+	r, err := reader()
+	if err == nil {
+		err = r.GetJSON(ctx, "/repos/"+repo, &out)
+	}
+	ok := err == nil && (!sameName || strings.EqualFold(out.FullName, repo))
 	owner, name, _ := strings.Cut(repo, "/")
 	meta := RepoMeta{Owner: strings.ToLower(owner), Name: name}
 	if ok {
@@ -686,25 +704,31 @@ func (a *Auth) admit(ctx context.Context, s *Session) error {
 	return nil
 }
 
-func (a *Auth) finishIDP(ctx context.Context, w http.ResponseWriter, r *http.Request, idp IdentityProvider, id string) (string, error) {
+type arrival struct {
+	who, next string
+	access    string
+}
+
+func (a *Auth) finishIDP(ctx context.Context, w http.ResponseWriter, r *http.Request, idp IdentityProvider, id string) (arrival, error) {
 	p, q, err := a.takePending(w, r, kindIDP)
 	if err != nil {
-		return "", err
+		return arrival{}, err
 	}
 	if p.provider != id {
-		return "", &Refusal{Code: ReasonState}
+		return arrival{}, &Refusal{Code: ReasonState}
 	}
 	ident, err := idp.Exchange(ctx, q.Get("code"), p.verifier, p.nonce)
 	if err != nil {
-		return "", err
+		return arrival{}, err
 	}
 	now, level := a.now(), idp.Level()
 	if err := level.Check(ident, now); err != nil {
-		return "", err
+		return arrival{}, err
 	}
 	if a.isRevoked(ctx, ident.Subject, ident.Email) {
-		return "", &Refusal{Code: ReasonBlocked}
+		return arrival{}, &Refusal{Code: ReasonBlocked}
 	}
+	in := arrival{who: ident.Subject, next: pathLink}
 	s := &Session{
 		sub: ident.Subject, email: ident.Email, groups: ident.Groups, claims: ident.Claims, provider: id,
 		cap: minTime(now.Add(a.ttl()), ident.AuthTime.Add(level.Life())), exp: now.Add(oauthTTL),
@@ -712,16 +736,17 @@ func (a *Auth) finishIDP(ctx context.Context, w http.ResponseWriter, r *http.Req
 	}
 	if a.Bindings != nil {
 		if s.grants = a.resolveGrants(ctx, s); len(s.grants) == 0 && !a.Bindings.NeedsGitHub(id) {
-			return ident.Subject, &noAccess{groups: len(ident.Groups)}
+			return in, &noAccess{groups: len(ident.Groups)}
 		}
 	}
+	s.settle(&in)
 	value, exp, err := a.putSession(ctx, s)
 	if err != nil {
 		a.logger().Warn("session not stored", "err", err.Error())
-		return ident.Subject, &Refusal{Code: ReasonStore}
+		return in, &Refusal{Code: ReasonStore}
 	}
 	a.setSessionCookie(w, value, exp)
-	return ident.Subject, nil
+	return in, nil
 }
 
 func minTime(a, b time.Time) time.Time {
@@ -1030,25 +1055,21 @@ func (h *Handlers) Callback(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "unknown provider")
 		return
 	}
-	var who string
+	in := arrival{next: pathHome}
 	var err error
 	if viaIDP {
-		who, err = a.finishIDP(r.Context(), w, r, idp, id)
+		in, err = a.finishIDP(r.Context(), w, r, idp, id)
 	} else {
 		id = GitHubProvider
-		who, err = a.finish(r.Context(), w, r)
+		in.who, err = a.finish(r.Context(), w, r)
 	}
 	if err != nil {
-		h.loginFailed(w, r, who, id, err)
+		h.loginFailed(w, r, in.who, id, err)
 		return
 	}
 	h.Auth.dropSession(r)
-	h.Audit.Audit(r.Context(), who, "login", "", signInDetail(id, ""))
-	if viaIDP {
-		http.Redirect(w, r, "/auth/link", http.StatusSeeOther)
-		return
-	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	h.Audit.Audit(r.Context(), in.who, "login", "", signInDetail(id, "")+in.access)
+	http.Redirect(w, r, in.next, http.StatusSeeOther)
 }
 
 // Link starts linking a GitHub account to an identity provider session.

@@ -141,6 +141,7 @@ A binding gives one role to everyone who matches one condition at one provider.
 | exactly one of `group`, `github_team`, `github_org`, `email_domain` | `group`: exact, case-sensitive IdP group, from the token or from SCIM. `github_team`: `org/team-slug`, case-insensitive. `github_org`: organization login. `email_domain`: exact domain of a **verified** email; GitHub emails are never treated as verified |
 | `role` | `viewer`, `maintainer`, `admin` or `auditor` ([AUTHZ.md](AUTHZ.md#policy-file)) |
 | `repos` | Optional glob or list of globs. With a `/` it is matched against `owner/name`, without it against the name only. Omitted means every repository |
+| `without_github` | `true` opens the repositories to people who have no GitHub account, read only, through the GitHub App. Off by default. Needs `group` or `email_domain`, the role `viewer` and full `owner/name` in `repos`, or the role `auditor` and no `repos`. The rules and the risks: [AUTHZ.md](AUTHZ.md#people-without-a-github-account) |
 
 Rules:
 
@@ -150,7 +151,7 @@ Rules:
 - With a GitHub App client id (`Iv1.`), `scope` is ignored: team bindings need the App's organization Members read permission, organization bindings need Organization read.
 - An OIDC binding on `github_team` or `github_org` is evaluated after the GitHub link, so the person passes the provider sign-in first and is refused at the link when nothing matches.
 - Bindings feed the same engine as [AUTHZ.md](AUTHZ.md): they become the roles of the subject. With a `policy_file`, its rules decide (write `subject.roles` rules, and any deny rule wins). With bindings and no policy file, each role simply allows its actions on every repository the binding covers.
-- GitHub read access is still required for every repository. A binding never opens a repository GitHub hides from that person.
+- GitHub read access is still required for every repository. A binding never opens a repository GitHub hides from that person, except when it says `without_github` and names the repository.
 
 ### Session refresh
 
@@ -219,7 +220,7 @@ A file that became empty, too short or unreadable is not taken: the last good va
 
 Admins edit bindings at **Settings, Access** (`#/settings/access`) or through `PUT /api/admin/access/bindings`. The page lists the providers, the bindings, the signed-in people with their resolved role and the binding that gave it, and a dry run: enter a provider, groups, teams, organizations or a verified email (and a repository) to see who would get what without signing anyone in.
 
-`auth.bindings_file` makes edits survive a restart: the server writes it atomically with mode `0600`, and when the file exists it replaces `auth.bindings`. Without it, edits last until the process restarts. Every write is audited (`access.bindings.replace`, `access.revoke`, `access.resolve`), needs the `admin_access` action (the `admin` role), is refused with `403` without a same-origin `Origin` header, and is refused with `409` when it would remove the caller's own admin binding.
+`auth.bindings_file` makes edits survive a restart: the server writes it atomically with mode `0600`, and when the file exists it replaces `auth.bindings`. Without it, edits last until the process restarts. Every write is audited (`access.bindings.replace`, `access.revoke`, `access.resolve`), needs the `admin_access` action (the `admin` role), is refused with `403` without a same-origin `Origin` header, and is refused with `409` when it would remove the caller's own admin binding. An edit that opens a repository with `without_github` is refused with `403` when the administrator's own GitHub account does not read that repository, and with `400` when the server has no GitHub App or the edit opens more than 100 repositories.
 
 ## API tokens
 

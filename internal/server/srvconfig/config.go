@@ -446,6 +446,9 @@ func (c Config) validate() error {
 	if err := c.Auth.validate(c.Identity.Provider); err != nil {
 		return err
 	}
+	if err := c.validateOpened(); err != nil {
+		return err
+	}
 	if err := c.Identity.validate(policySource != "" || c.Auth.Enforced()); err != nil {
 		return err
 	}

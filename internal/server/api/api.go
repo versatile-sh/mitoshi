@@ -29,13 +29,16 @@ const (
 	EmptyNoGitHubAccess  = "no_github_access"
 	EmptyNothingFollowed = "nothing_followed"
 	EmptyNotLinked       = "not_linked"
+	EmptyNothingOpened   = "nothing_opened"
 )
 
-func emptyReasonOf(visible, candidates int, linked bool) string {
+func emptyReasonOf(visible, candidates int, sess *auth.Session) string {
 	switch {
 	case visible > 0:
 		return ""
-	case !linked:
+	case sess.WithoutGitHub():
+		return EmptyNothingOpened
+	case !sess.Linked():
 		return EmptyNotLinked
 	case candidates == 0:
 		return EmptyNothingFollowed
@@ -46,7 +49,7 @@ func emptyReasonOf(visible, candidates int, linked bool) string {
 // Config serves the dashboard configuration for the caller.
 func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 	var user any
-	linked := true
+	linked, withoutGitHub := true, false
 	repos := s.configRepos()
 	roles := []string{}
 	var providers []auth.ProviderInfo
@@ -60,15 +63,15 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 		emptyReason = EmptySignedOut
 		if sess, ok := s.live(r); ok {
 			signedIn = true
-			user, linked = sess.Login(), sess.Linked()
-			if !sess.Linked() {
+			user, linked, withoutGitHub = sess.Named(), sess.Linked(), sess.WithoutGitHub()
+			if !sess.Admitted() {
 				user = "sso"
 			}
 			roles = s.G.RolesOf(sess)
 			discovery = s.discovery.Mode(sess)
 			var candidates int
 			repos, candidates = s.visibleReposOf(r, false, "")
-			emptyReason = emptyReasonOf(len(repos), candidates, linked)
+			emptyReason = emptyReasonOf(len(repos), candidates, sess)
 		}
 	} else if s.opt.LocalUser != "" {
 		user = s.opt.LocalUser
@@ -86,6 +89,9 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 		"providers":   providers,
 		"sampler":     s.G.IngestToken() != "" || s.opt.OIDCEnabled,
 		"preferences": s.settings.PreferencesAvailable(),
+	}
+	if withoutGitHub {
+		doc["without_github"] = true
 	}
 	if discovery != "" {
 		doc["discovery"] = discovery

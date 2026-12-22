@@ -64,7 +64,7 @@ func (s *Handlers) preferenceOwner(w http.ResponseWriter, r *http.Request) (pref
 	case !ok:
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return preferenceOwner{}, false
-	case !sess.Linked():
+	case !sess.Admitted():
 		httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, guard.MsgLinkRequired)
 		return preferenceOwner{}, false
 	}
