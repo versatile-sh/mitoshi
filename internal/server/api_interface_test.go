@@ -126,16 +126,18 @@ func TestTheInterfaceOverTimeReadsWhatIsStored(t *testing.T) {
 	if other := browserJSON[model.UIFleet](t, h, "/api/interface?repo=o/r&ref=pr"); other.Repos[0].Latest.RunID != 13 {
 		t.Errorf("pull requests = %+v", other.Repos)
 	}
-	for target, want := range map[string]struct {
-		rows  int
-		first string
+	for _, want := range []struct {
+		target string
+		rows   int
+		first  string
 	}{
-		"/api/interface?repo=o/r&format=csv":            {3, "repo,run_id,run_attempt"},
-		"/api/interface?repo=o/r&format=csv&list=views": {2, "repo,workflow,run_id,run_attempt,view"},
-		"/api/interface?repo=o/r&format=csv&list=rules": {2, "repo,workflow,rule,tool"},
-		interfaceRoutes("o/r")[0] + "&format=csv":       {4, "repo,run_id,run_attempt,view"},
-		interfaceRoutes("o/r")[2] + "&format=csv":       {3, "repo,run_id,run_attempt,rule"},
+		{"/api/interface?repo=o/r&format=csv", 3, "repo,run_id,run_attempt"},
+		{"/api/interface?repo=o/r&format=csv&list=views", 2, "repo,workflow,run_id,run_attempt,view"},
+		{"/api/interface?repo=o/r&format=csv&list=rules", 2, "repo,workflow,rule,tool"},
+		{interfaceRoutes("o/r")[0] + "&format=csv", 4, "repo,run_id,run_attempt,view"},
+		{interfaceRoutes("o/r")[2] + "&format=csv", 3, "repo,run_id,run_attempt,rule"},
 	} {
+		target := want.target
 		rec := do(h, http.MethodGet, target, nil)
 		rows := csvRows(t, rec.Body.String())
 		if rec.Code != http.StatusOK || len(rows) != want.rows || !strings.HasPrefix(strings.Join(rows[0], ","), want.first) {

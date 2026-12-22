@@ -85,7 +85,7 @@ export const pageAt = (address, options) => {
   const document = { baseURI: address, body: {}, documentElement: { scrollWidth: 10, scrollHeight: 20 }, querySelectorAll: () => [], addEventListener: none }
   const win = { document, location, performance, innerWidth: 10, innerHeight: 10, addEventListener: none }
   win.parent = win
-  observe({ views: [], names: {}, skip: '', hosts: [], trusted: true, ...options }, win)
+  observe({ views: [], names: {}, shared: '', skip: '', hosts: [], trusted: true, ...options }, win)
   win.__mitoshiInterface?.()
 }
 export { record }

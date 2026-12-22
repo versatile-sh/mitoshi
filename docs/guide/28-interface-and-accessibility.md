@@ -158,6 +158,7 @@ The collector folds what changes from one test to the next: `/orders/1042` and `
 | --- | --- | --- |
 | `views` | `['/shop/:product', '/reports?tab']` | Routes that hold a name, which would otherwise be one view for each name, and parameters that open another view. Every other parameter is left out |
 | `names` | `{ '.result > button': 'Open a result' }` | A name for controls that are called after their data, or that change their name when they are used, such as "Pay" and "Paid" |
+| `shared` | `'.product-header, .skip-link'` | Parts that several views have in common, besides the navigation and the header of the page. Their controls count once, and not again on each view |
 | `skip` | `'#chat, .cookie-banner'` | A selector of what is not yours to test |
 | `hosts` | `['shop.example', 'admin.example']` | The hosts of your application, when it has more than the one of the base URL. A page of any other host is not observed |
 
@@ -267,7 +268,7 @@ mitoshi analyze "$RUN_URL" --min-interface-coverage 60 --max-new-a11y 0
 
 - **The share** is the number of controls that at least one test used, divided by the number of controls that at least one test had in front of it. It says nothing about a view that no test opened; those are listed apart, when a link leads there.
 - **A control** is known by its view, its role and its accessible name; a link by where it leads. Without a name the test id counts, and then its place in the page. Ten rows with the button "Open" are one control, not ten.
-- **Header, navigation, side and foot** of the page: a control that stands there on several views counts once for the application.
+- **Header, navigation, side and foot** of the page: a control that stands there on several views counts once for the application. So does a tab, and what the rule `shared` names.
 - **A dialog, menu or popover** is part of the view it opens on. Its controls count apart from those of the page below.
 - **An accessibility problem** is one rule about one element. The same element on ten views is one problem on ten views.
 - **Severity** is the word of the tool: critical, serious, moderate and minor from axe; error, warning and notice from pa11y. Mitoshi adds no score of its own.
@@ -297,13 +298,14 @@ The same file for both tools. Change only `rules`.
  * What only you know, and all of it is optional.
  * views: routes that hold a name, such as '/shop/:product', and the parameters that open another view, such as '/reports?tab'.
  * names: a name for controls that are called after their data, such as { '.result > button': 'Open a result' }.
+ * shared: a selector of parts that several views have in common, such as '.product-header'.
  * skip: a selector of what is not yours to test, such as '#chat'.
  * hosts: the hosts of your application, when it has more than the one of the base URL.
  */
-export const rules = { views: [], names: {}, skip: '', hosts: [] }
+export const rules = { views: [], names: {}, shared: '', skip: '', hosts: [] }
 
 /** Runs inside the page: sends each control when it is first on the screen, and once more when an action reaches it. */
-export function observe({ views, names, skip, hosts, trusted, channel, send }, win = window) {
+export function observe({ views, names, shared, skip, hosts, trusted, channel, send }, win = window) {
   const { document, location, performance } = win
   const mark = '__mitoshiInterface'
   const attempt = (run) => {
@@ -443,6 +445,7 @@ export function observe({ views, names, skip, hosts, trusted, channel, send }, w
   const holderOf = (el) => {
     const layer = closest(parentOf(el), layers)
     if (layer) return flat(`${attr(layer, 'role') || (layer.localName === 'dialog' ? 'dialog' : 'popover')} ${nameOf(layer, 'layer')}`)
+    if (shared && closest(el, shared)) return 'shared'
     const area = closest(el, landmarks)
     if (!area || (/^(header|footer)$/.test(area.localName) && area.closest('main,article,section'))) return ''
     return attr(area, 'role') || landmark[area.localName]

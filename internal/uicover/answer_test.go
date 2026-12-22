@@ -86,7 +86,7 @@ func TestCoverageOfAControlThatBecameShared(t *testing.T) {
 	used := strings.Replace(home, `"count":1`, `"count":1,"used":true`, 1)
 	before := Base{Run: runOf(1), Report: reportOf(t, nil, lineOf("/cart", "x", used))}
 	got := Coverage(runOf(2), reportOf(t, nil, lineOf("/cart", "x", home), lineOf("/", "x", home)), before, false)
-	if row := got.Controls[0]; row.State != model.UIKnown || !row.Lost || row.View != "" || row.Views != 2 {
+	if row := got.Controls[0]; row.State != model.UIKnown || !row.Lost || row.View != "" || row.Views != 2 || row.On != "/" {
 		t.Errorf("a link that stands on one more view now = %+v", row)
 	}
 }
@@ -157,6 +157,26 @@ func TestAProblemOnManyViewsCountsOnce(t *testing.T) {
 	}
 	if row := Record(runOf(2), "", reportOf(t, []a11y.Check{brokenButton("/", "Menu"), brokenButton("/a", "Menu")})).Summary; row.Problems[model.A11ySerious] != 1 || row.Checked != 2 {
 		t.Errorf("summary = %+v", row)
+	}
+}
+
+func TestViewShowsASharedControlWhereItStandsThere(t *testing.T) {
+	t.Parallel()
+	short := strings.Replace(help, "[0,1900,60,20]", "[0,700,60,20]", 1)
+	hidden := strings.Replace(help, `"box":[0,1900,60,20],`, "", 1)
+	here := reportOf(t, nil, lineOf("/", "a", help), lineOf("/short", "a", short), lineOf("/hidden", "a", hidden))
+	if c := here.Coverage; len(c.Shared) != 1 || len(c.Shared[0].Places) != 0 {
+		t.Fatalf("shared = %+v, want one control without a place of its own", c.Shared)
+	}
+	for view, want := range map[string][]model.UIPlace{
+		"/":       {{Box: model.UIBox{0, 1900, 60, 20}, Look: true}},
+		"/short":  {{Box: model.UIBox{0, 700, 60, 20}, Look: true}},
+		"/hidden": {},
+	} {
+		got, _ := View(here, Base{Why: model.E2ENoBaseRun}, Base{Why: model.E2ENoBaseRun}, view)
+		if len(got.Controls) != 1 || !got.Controls[0].Shared || !slices.Equal(got.Controls[0].Places, want) {
+			t.Errorf("%s has %+v, want it at %+v", view, got.Controls, want)
+		}
 	}
 }
 

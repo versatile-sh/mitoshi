@@ -22,7 +22,7 @@ func (b *Builder) Build() *model.UICoverage {
 	in := map[string]int{}
 	for _, v := range out.Views {
 		for _, c := range v.Controls {
-			if isFrame(c.In) {
+			if isFrame(c.In) || c.Role == "tab" {
 				in[keyOf(c)]++
 			}
 		}
@@ -32,7 +32,7 @@ func (b *Builder) Build() *model.UICoverage {
 	for i := range out.Views {
 		v := &out.Views[i]
 		own := []model.UIControl{}
-		v.Shared = []int{}
+		v.Shared = []model.UIShared{}
 		for _, c := range v.Controls {
 			key := keyOf(c)
 			c.Tests, c.Places = append([]int{}, c.Tests...), append([]model.UIPlace{}, c.Places...)
@@ -47,9 +47,10 @@ func (b *Builder) Build() *model.UICoverage {
 				shared[key] = at
 				c.ID = idOf("", key)
 				out.Shared = append(out.Shared, c)
+				out.Shared[at].Places = []model.UIPlace{}
 			}
 			out.Shared[at] = join(out.Shared[at], c)
-			v.Shared = append(v.Shared, at)
+			v.Shared = append(v.Shared, model.UIShared{Control: at, Places: c.Places})
 		}
 		v.Controls, v.Tests = own, append([]int{}, v.Tests...)
 	}
@@ -71,11 +72,6 @@ func join(a, b model.UIControl) model.UIControl {
 	a.Count, a.Off = max(a.Count, b.Count), a.Off && b.Off
 	for _, t := range b.Tests {
 		a.Tests = addTo(a.Tests, t)
-	}
-	for _, p := range b.Places {
-		if !hasPlace(a.Places, p.Screen) {
-			a.Places = append(a.Places, p)
-		}
 	}
 	return a
 }
@@ -103,8 +99,8 @@ func unopened(c *model.UICoverage) []model.UIUnopened {
 		for _, own := range v.Controls {
 			add(own.To, v.View)
 		}
-		for _, at := range v.Shared {
-			add(c.Shared[at].To, v.View)
+		for _, s := range v.Shared {
+			add(c.Shared[s.Control].To, v.View)
 		}
 	}
 	out := make([]model.UIUnopened, 0, len(from))
@@ -174,7 +170,7 @@ func point(c *model.UICoverage, scan *model.A11yScan) {
 			see(o)
 		}
 		for _, s := range c.Views[n].Shared {
-			see(c.Shared[s])
+			see(c.Shared[s.Control])
 		}
 	}
 }
@@ -217,6 +213,9 @@ func Weight(r *model.UIReport) int {
 		controls(c.Shared)
 		for _, v := range c.Views {
 			n += sizeView + sizeRef*(len(v.Tests)+len(v.Shared))
+			for _, s := range v.Shared {
+				n += sizePlace * len(s.Places)
+			}
 			controls(v.Controls)
 		}
 	}

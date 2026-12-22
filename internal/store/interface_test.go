@@ -24,10 +24,10 @@ func uiRecord(repo string, id int64, name string) model.UIRecord {
 			Coverage: &model.UICoverage{
 				Tools: []string{"playwright"}, Screens: []model.UISize{{1280, 720}}, Tests: []model.UITest{{ID: "t1", Tool: "playwright", TitlePath: []string{"pays"}}},
 				Views: []model.UIView{{
-					View: "/cart", Screens: []model.UIScreen{{Page: model.UISize{1280, 2000}}}, Tests: []int{0}, Shared: []int{},
+					View: "/cart", Screens: []model.UIScreen{{Page: model.UISize{1280, 2000}}}, Tests: []int{0}, Shared: []model.UIShared{{Control: 0, Places: []model.UIPlace{{Box: model.UIBox{1, 2, 3, 4}}}}},
 					Controls: []model.UIControl{{ID: "c1", Role: "button", Name: name + " <&>\u2028", Count: 1, Places: []model.UIPlace{{Box: model.UIBox{1, 2, 3, 4}}}, Tests: []int{0}}},
 				}},
-				Shared: []model.UIControl{}, Unopened: []model.UIUnopened{{View: "/help", From: []string{"/cart"}}}, Shards: &model.E2EShards{Total: 2, Reported: []int{1}, Missing: []int{2}},
+				Shared: []model.UIControl{{ID: "s1", Role: "link", Name: "Home", In: "banner", Count: 1, Places: []model.UIPlace{}, Tests: []int{}}}, Unopened: []model.UIUnopened{{View: "/help", From: []string{"/cart"}}}, Shards: &model.E2EShards{Total: 2, Reported: []int{1}, Missing: []int{2}},
 			},
 			Notes: []model.CoverageNote{{Reason: model.SkipExpired, Artifact: "old", Count: 1}}, Sources: []string{"ui"}, Failed: 3,
 		},

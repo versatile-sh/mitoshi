@@ -15,7 +15,13 @@ type Control = {
   used?: boolean
 }
 type View = { view: string; viewport: number[]; size: number[]; elements: Control[] }
-type Rules = { views?: string[]; names?: Record<string, string>; skip?: string; hosts?: string[] }
+type Rules = {
+  views?: string[]
+  names?: Record<string, string>
+  shared?: string
+  skip?: string
+  hosts?: string[]
+}
 type Part = Omit<View, 'elements'> & { elements: Control[] }
 type Collector = {
   observe: (options: object) => void
@@ -46,6 +52,7 @@ const collect = async (
   await page.addInitScript(observe, {
     views: [],
     names: {},
+    shared: '',
     skip: '',
     hosts: ['shop.test'],
     ...rules,
@@ -288,6 +295,19 @@ test.describe('the collector of the guide', () => {
       },
     )
     expect(named(views)).toEqual([['button', 'Open a result']])
+  })
+
+  test('says which part of a page several views share', async ({ page }) => {
+    const views = await collect(
+      page,
+      '<main><div class="product-head"><button>Buy</button></div><button>Write a review</button></main>',
+      nothing,
+      { shared: '.product-head' },
+    )
+    expect(views.flatMap((v) => v.elements).map((e) => [e.name, e.in])).toEqual([
+      ['Buy', 'shared'],
+      ['Write a review', undefined],
+    ])
   })
 
   test('is silent when it fails', async ({ page }) => {

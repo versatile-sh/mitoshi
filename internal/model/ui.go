@@ -37,10 +37,12 @@ type UITest struct {
 	TitlePath []string `json:"title_path"`
 }
 
-// UIPlace is where a control stood on a screen, which is an index of UICoverage.Screens.
+// UIPlace is where a control stood on a screen, which is an index of UICoverage.Screens. Look says that it stood there in the one look at the view that
+// had the most controls: the boxes of a look fit together, while those of other tests may lie over them.
 type UIPlace struct {
 	Screen int   `json:"screen"`
 	Box    UIBox `json:"box"`
+	Look   bool  `json:"look,omitempty"`
 }
 
 // UIControl is one link, button, field or other thing a person can reach on a view. ID names it across runs. To is the view that a link opens and
@@ -59,19 +61,26 @@ type UIControl struct {
 	Tests    []int     `json:"tests"`
 }
 
-// UIScreen is one view at one size of the window; Page is the size of the whole page.
+// UIScreen is one view at one size of the window. Most is how many controls stood on the page in its fullest look, and Page is the size it had then.
 type UIScreen struct {
 	Screen int    `json:"screen"`
 	Page   UISize `json:"page"`
+	Most   int    `json:"most,omitempty"`
 }
 
-// UIView is one address of the application with the controls that are only there; Shared are indexes of UICoverage.Shared.
+// UIView is one address of the application with the controls that are only there, and those that it has in common with other views.
 type UIView struct {
 	View     string      `json:"view"`
 	Screens  []UIScreen  `json:"screens"`
 	Tests    []int       `json:"tests"`
 	Controls []UIControl `json:"controls"`
-	Shared   []int       `json:"shared"`
+	Shared   []UIShared  `json:"shared"`
+}
+
+// UIShared is where a control that several views have stands on one of them. Control is an index of UICoverage.Shared, which has no places itself.
+type UIShared struct {
+	Control int       `json:"control"`
+	Places  []UIPlace `json:"places"`
 }
 
 // Count counts the own controls of the view.
@@ -93,8 +102,8 @@ type UIUnopened struct {
 	From []string `json:"from"`
 }
 
-// UICoverage is which controls the tests of one run used. Shared are those that stand in the header, the navigation, the side or the foot
-// of several views: each counts once for the application, not once for each view.
+// UICoverage is which controls the tests of one run used. Shared are the controls of several views that count once for the application: what stands in the
+// header, the navigation, the side or the foot, the tabs, and what a person named as shared.
 type UICoverage struct {
 	Tools    []string     `json:"tools"`
 	Screens  []UISize     `json:"screens"`

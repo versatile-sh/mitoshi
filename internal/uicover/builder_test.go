@@ -82,7 +82,7 @@ func TestBuilderJoinsMachinesAndTests(t *testing.T) {
 	if len(payed.Tests) != 1 || c.Tests[payed.Tests[0]].TitlePath[1] != "pays" {
 		t.Errorf("Pay was used by %v of %+v", payed.Tests, c.Tests)
 	}
-	if want := []model.UIPlace{{Screen: 0, Box: model.UIBox{10, 21, 100, 40}}}; !reflect.DeepEqual(payed.Places, want) {
+	if want := []model.UIPlace{{Screen: 0, Box: model.UIBox{10, 21, 100, 40}, Look: true}}; !reflect.DeepEqual(payed.Places, want) {
 		t.Errorf("Pay stands at %+v, want %+v", payed.Places, want)
 	}
 	if want := []model.UIUnopened{{View: "/help", From: []string{"/", "/cart"}}}; !reflect.DeepEqual(c.Unopened, want) {
@@ -103,6 +103,61 @@ func TestBuilderJoinsMachinesAndTests(t *testing.T) {
 	}
 	if !slices.Equal(ids(c), ids(again)) {
 		t.Error("a control changed its id with the order of the files")
+	}
+}
+
+func TestBuilderCountsWhatViewsShareOnce(t *testing.T) {
+	t.Parallel()
+	tab := `{"role":"tab","name":"Reviews","box":[10,60,80,30],"count":1}`
+	buy := `{"role":"button","name":"Buy","in":"shared","box":[900,10,80,30],"count":1}`
+	save := `{"role":"button","name":"Save","box":[900,60,80,30],"count":1}`
+	c, _ := build(t, strings.Join([]string{
+		lineOf("/shoes/:id", "buys", tab, strings.Replace(buy, `"count":1`, `"count":1,"used":true`, 1), save),
+		lineOf("/shoes/:id?tab=reviews", "reads", tab, buy, save),
+		lineOf("/login", "signs in", save),
+	}, "\n"))
+	if got := names(c.Shared); !slices.Equal(got, []string{"Buy", "Reviews"}) {
+		t.Errorf("shared are %v: a tab and a part that a person named count once, a button with the same name on two views does not", got)
+	}
+	if got := c.Count(); got != (model.UICount{Controls: 5, Used: 1}) {
+		t.Errorf("count = %+v", got)
+	}
+}
+
+func TestBuilderKeepsOneLookOfAViewThatFitsTogether(t *testing.T) {
+	t.Parallel()
+	button := func(name string, y int, in string) string {
+		return fmt.Sprintf(`{"role":"button","name":%q,"in":%q,"box":[10,%d,80,20],"count":1}`, name, in, y)
+	}
+	tall := func(line string) string { return strings.Replace(line, `"size":[1280,2000]`, `"size":[1280,5000]`, 1) }
+	files := []string{
+		tall(lineOf("/", "opens it empty", button("Add", 10, ""), button("Learn more", 40, ""))),
+		lineOf("/", "opens it with orders", button("Add", 300, ""), button("Order 1", 40, ""), button("Order 2", 70, ""), button("Order 2", 90, "")),
+		tall(lineOf("/", "opens a dialog", button("Add", 500, ""), button("Close", 1, "dialog New"), button("Save", 2, "dialog New"), button("Name", 3, "dialog New"), button("Help", 4, "dialog New"))),
+	}
+	for name, list := range map[string][]string{
+		"one after the other": files,
+		"in one file":         {strings.Join(files, "\n")},
+		"the fullest first":   {files[1], files[0], files[2]},
+		"the fullest last":    {files[2], files[0], files[1]},
+	} {
+		c, _ := build(t, list...)
+		v := viewOf(t, c, "/")
+		look := map[string]model.UIBox{}
+		for _, o := range v.Controls {
+			if len(o.Places) != 1 {
+				t.Fatalf("%s: %s stands at %+v", name, o.Name, o.Places)
+			}
+			if o.Places[0].Look {
+				look[o.Name] = o.Places[0].Box
+			}
+		}
+		if want := (map[string]model.UIBox{"Add": {10, 300, 80, 20}, "Order 1": {10, 40, 80, 20}, "Order 2": {10, 70, 80, 20}}); !reflect.DeepEqual(look, want) {
+			t.Errorf("%s: the look is %v, want %v", name, look, want)
+		}
+		if want := []model.UIScreen{{Page: model.UISize{1280, 2000}, Most: 4}}; !reflect.DeepEqual(v.Screens, want) {
+			t.Errorf("%s: screens are %+v, want %+v", name, v.Screens, want)
+		}
 	}
 }
 

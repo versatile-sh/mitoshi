@@ -176,7 +176,7 @@ func Coverage(run model.Run, r model.UIReport, base Base, every bool) model.UIRu
 		out.Base = new(startOf(base.Run))
 		out.Base.Total, out.Base.Partial = new(b.Count()), Partial(base.Report)
 	}
-	views := make([]int, len(c.Shared))
+	views, on := make([]int, len(c.Shared)), make([]string, len(c.Shared))
 	problems := problemsOf(r.Access)
 	for _, v := range c.Views {
 		out.Views = append(out.Views, viewRow(v, x, problems))
@@ -184,12 +184,14 @@ func Coverage(run model.Run, r model.UIReport, base Base, every bool) model.UIRu
 			out.Controls = append(out.Controls, rowOf(v.View, o, x))
 		}
 		for _, s := range v.Shared {
-			views[s]++
+			if views[s.Control]++; views[s.Control] == 1 {
+				on[s.Control] = v.View
+			}
 		}
 	}
 	for i, o := range c.Shared {
 		row := rowOf("", o, x)
-		row.Views = views[i]
+		row.Views, row.On = views[i], on[i]
 		out.Controls = append(out.Controls, row)
 		out.Shared.Controls++
 		if row.Tests > 0 {
@@ -292,7 +294,9 @@ func View(r model.UIReport, cover, access Base, name string) (model.UIViewMap, b
 		add(name, o)
 	}
 	for _, s := range v.Shared {
-		add("", c.Shared[s])
+		o := c.Shared[s.Control]
+		o.Places = s.Places
+		add("", o)
 	}
 	out.Opened = tests.pick(v.Tests)
 	out.Tests = tests.list

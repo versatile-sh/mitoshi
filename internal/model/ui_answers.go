@@ -27,12 +27,13 @@ type UIBase struct {
 	Problems   *int      `json:"problems,omitempty"`
 }
 
-// UIControlRow is one control in a list. View is empty for a control that several views share, Tests is how many tests used it, State is new or known,
-// and Lost says that a test used it in the base and none does here.
+// UIControlRow is one control in a list. View is empty for a control that several views share, which On names the first of; Tests is how many tests used it,
+// State is new or known, and Lost says that a test used it in the base and none does here.
 type UIControlRow struct {
 	ID       string `json:"id"`
 	View     string `json:"view,omitempty"`
 	Views    int    `json:"views,omitempty"`
+	On       string `json:"on,omitempty"`
 	Role     string `json:"role"`
 	Name     string `json:"name,omitempty"`
 	To       string `json:"to,omitempty"`

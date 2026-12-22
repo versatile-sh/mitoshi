@@ -31,6 +31,7 @@ const (
 type view struct {
 	model.UIView
 	index map[string]int
+	looks map[int][]int
 }
 
 // Builder joins interface files in bounded memory. What does not fit is left out and counted in Notes.
@@ -95,15 +96,18 @@ func (b *Builder) text(s string, limit int) string {
 }
 
 func isFrame(in string) bool {
-	return in == "banner" || in == "navigation" || in == "contentinfo" || in == "complementary"
+	return in == "banner" || in == "navigation" || in == "contentinfo" || in == "complementary" || in == "shared"
+}
+
+func layerOf(in string) string {
+	if isFrame(in) {
+		return ""
+	}
+	return in
 }
 
 func keyOf(c model.UIControl) string {
-	layer := c.In
-	if isFrame(layer) {
-		layer = ""
-	}
-	return strings.Join([]string{layer, c.Role, c.Name, c.To, c.TestID, c.Selector}, "\x00")
+	return strings.Join([]string{layerOf(c.In), c.Role, c.Name, c.To, c.TestID, c.Selector}, "\x00")
 }
 
 func (b *Builder) test(t model.UITest) int {
@@ -137,7 +141,7 @@ func (b *Builder) screen(size model.UISize) int {
 func (b *Builder) view(name string) *view {
 	v := b.views[name]
 	if v == nil && b.take(sizeView+len(name)) {
-		v = &view{UIView: model.UIView{View: name}, index: map[string]int{}}
+		v = &view{UIView: model.UIView{View: name}, index: map[string]int{}, looks: map[int][]int{}}
 		b.views[name] = v
 		b.order = append(b.order, v)
 	}
@@ -165,21 +169,47 @@ func addTo(list []int, n int) []int {
 	return append(list, n)
 }
 
-func hasPlace(list []model.UIPlace, screen int) bool {
-	return slices.ContainsFunc(list, func(p model.UIPlace) bool { return p.Screen == screen })
-}
-
 func (v *view) seen(screen int, page model.UISize) {
 	if screen < 0 {
 		return
 	}
-	i := slices.IndexFunc(v.Screens, func(s model.UIScreen) bool { return s.Screen == screen })
-	if i < 0 {
+	if !slices.ContainsFunc(v.Screens, func(s model.UIScreen) bool { return s.Screen == screen }) {
 		v.Screens = append(v.Screens, model.UIScreen{Screen: screen, Page: page})
-		return
 	}
-	s := &v.Screens[i]
-	s.Page = model.UISize{max(s.Page[0], page[0]), max(s.Page[1], page[1])}
+}
+
+// fuller says if a look at the view has more controls than the one that is kept, which then makes room for it.
+func (v *view) fuller(screen, controls int, page model.UISize) bool {
+	i := slices.IndexFunc(v.Screens, func(s model.UIScreen) bool { return s.Screen == screen })
+	if i < 0 || controls <= v.Screens[i].Most {
+		return false
+	}
+	v.Screens[i].Most, v.Screens[i].Page = controls, page
+	for _, at := range v.looks[screen] {
+		for j := range v.Controls[at].Places {
+			if p := &v.Controls[at].Places[j]; p.Screen == screen {
+				p.Look = false
+			}
+		}
+	}
+	v.looks[screen] = v.looks[screen][:0]
+	return true
+}
+
+func (b *Builder) place(v *view, control int, p model.UIPlace) {
+	c := &v.Controls[control]
+	i := slices.IndexFunc(c.Places, func(o model.UIPlace) bool { return o.Screen == p.Screen })
+	switch {
+	case i < 0 && !b.take(sizePlace), i >= 0 && (!p.Look || c.Places[i].Look):
+		return
+	case i < 0:
+		c.Places = append(c.Places, p)
+	default:
+		c.Places[i] = p
+	}
+	if p.Look {
+		v.looks[p.Screen] = append(v.looks[p.Screen], control)
+	}
 }
 
 func (b *Builder) control(v *view, c model.UIControl) bool {
@@ -206,11 +236,20 @@ func (b *Builder) control(v *view, c model.UIControl) bool {
 		}
 	}
 	for _, p := range c.Places {
-		if !hasPlace(old.Places, p.Screen) && b.take(sizePlace) {
-			old.Places = append(old.Places, p)
-		}
+		b.place(v, at, p)
 	}
 	return true
+}
+
+func hasBox(e element) bool { return e.Box != nil && e.Box[2] > 0 && e.Box[3] > 0 }
+
+func standing(list []element) (n int) {
+	for _, e := range list {
+		if hasBox(e) && layerOf(e.In) == "" {
+			n++
+		}
+	}
+	return n
 }
 
 func (b *Builder) add(l *line) {
@@ -233,7 +272,7 @@ func (b *Builder) add(l *line) {
 	test, screen := b.test(who), b.screen(sizeOf(l.Viewport))
 	v.Tests = addTo(v.Tests, test)
 	v.seen(screen, sizeOf(l.Size))
-	cut := l.Elements.cut
+	cut, look := l.Elements.cut, v.fuller(screen, standing(l.Elements.list), sizeOf(l.Size))
 	for _, e := range l.Elements.list {
 		c := model.UIControl{
 			Role: b.text(e.Role, maxRole), Name: b.text(e.Name, maxName), To: b.text(e.To, maxView), TestID: b.text(e.TestID, maxName),
@@ -245,8 +284,9 @@ func (b *Builder) add(l *line) {
 		if e.Used {
 			c.Tests = []int{test}
 		}
-		if e.Box != nil && screen >= 0 && e.Box[2] > 0 && e.Box[3] > 0 {
-			c.Places = []model.UIPlace{{Screen: screen, Box: model.UIBox{pixels(e.Box[0]), pixels(e.Box[1]), pixels(e.Box[2]), pixels(e.Box[3])}}}
+		if screen >= 0 && hasBox(e) {
+			box := model.UIBox{pixels(e.Box[0]), pixels(e.Box[1]), pixels(e.Box[2]), pixels(e.Box[3])}
+			c.Places = []model.UIPlace{{Screen: screen, Box: box, Look: look && layerOf(c.In) == ""}}
 		}
 		if !b.control(v, c) {
 			cut++
@@ -314,8 +354,11 @@ func (b *Builder) Merge(part *model.UICoverage) {
 		for _, t := range pv.Tests {
 			v.Tests = addTo(v.Tests, at(tests, t))
 		}
+		looks := map[int]bool{}
 		for _, s := range pv.Screens {
-			v.seen(at(screens, s.Screen), s.Page)
+			screen := at(screens, s.Screen)
+			v.seen(screen, s.Page)
+			looks[screen] = v.fuller(screen, s.Most, s.Page)
 		}
 		for _, c := range pv.Controls {
 			used, places := c.Tests, c.Places
@@ -325,7 +368,7 @@ func (b *Builder) Merge(part *model.UICoverage) {
 			}
 			for _, p := range places {
 				if s := at(screens, p.Screen); s >= 0 {
-					c.Places = append(c.Places, model.UIPlace{Screen: s, Box: p.Box})
+					c.Places = append(c.Places, model.UIPlace{Screen: s, Box: p.Box, Look: p.Look && looks[s]})
 				}
 			}
 			if !b.control(v, c) {
