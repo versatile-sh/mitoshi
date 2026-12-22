@@ -11,6 +11,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/notify"
 	"github.com/versatile-sh/mitoshi/internal/server/api"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 )
 
 func TestDetectorCatalogIsDescribed(t *testing.T) {
@@ -108,6 +109,49 @@ func TestAlertingWithoutConfigListsTheCatalog(t *testing.T) {
 	for _, d := range out.Detectors {
 		if d.State == "needs_samples" {
 			t.Fatalf("%s must not wait for samples when the sampler is on", d.ID)
+		}
+	}
+}
+
+func TestASinkOfARepositoryAPersonCannotReadIsNotShown(t *testing.T) {
+	t.Setenv("MITOSHI_TEST_ALERT_URL", "https://hooks.example.com/services/secret")
+	ac := config.Default()
+	ac.Sinks = []notify.Spec{
+		{Type: notify.TypeSlack, Name: "everything", URLEnv: "MITOSHI_TEST_ALERT_URL", On: []string{"failure"}},
+		{Type: notify.TypeSlack, Name: "shared", URLEnv: "MITOSHI_TEST_ALERT_URL", On: []string{"failure"}, Repos: []string{"o/web", "o/secret"}},
+		{Type: notify.TypeSlack, Name: "hidden", URLEnv: "MITOSHI_TEST_ALERT_URL", On: []string{"failure"}, Repos: []string{"o/secret", "other/*"}},
+		{Type: notify.TypeSlack, Name: "owner", URLEnv: "MITOSHI_TEST_ALERT_URL", On: []string{"failure"}, Repos: []string{"o/*"}},
+	}
+	f := newSSOFixtureTweaked(t, ssoPolicy, func(_ *auth.Auth, o *Options) {
+		o.Actions, o.Repos = ac, []string{"o/web", "o/secret"}
+	})
+	alice := f.signIn(t, "alice", []string{"platform"}, "alice")
+	f.allow("alice", "o/web")
+	body := f.get("/api/alerting", alice).Body.String()
+	var view struct {
+		Sinks []struct {
+			ID     string   `json:"id"`
+			Repos  []string `json:"repos"`
+			Hidden int      `json:"repos_hidden"`
+			YAML   string   `json:"yaml"`
+		} `json:"sinks"`
+	}
+	if err := json.Unmarshal([]byte(body), &view); err != nil {
+		t.Fatal(err)
+	}
+	if len(view.Sinks) != 3 || view.Sinks[0].ID != "everything" || view.Sinks[1].ID != "shared" || view.Sinks[2].ID != "owner" {
+		t.Fatalf("sinks = %+v", view.Sinks)
+	}
+	if shared := view.Sinks[1]; !slices.Equal(shared.Repos, []string{"o/web"}) || shared.Hidden != 1 || !strings.Contains(shared.YAML, `repos: ["o/web"]`) {
+		t.Errorf("shared = %+v", shared)
+	}
+	page := f.get("/api/config", alice).Body.String()
+	if !strings.Contains(page, `"id":"shared"`) || strings.Contains(page, `"id":"hidden"`) {
+		t.Errorf("config = %s", page)
+	}
+	for _, doc := range []string{body, page} {
+		if strings.Contains(doc, "o/secret") || strings.Contains(doc, "other/") {
+			t.Errorf("a repository the person cannot read is named: %s", doc)
 		}
 	}
 }

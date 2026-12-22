@@ -69,6 +69,7 @@ type Spec struct {
 	RoutingKeyEnv string
 	On            []string
 	Name          string
+	Repos         []string
 }
 
 // Validate checks the shape of s without reading the environment.
@@ -97,7 +98,7 @@ func (s Spec) Validate() error {
 			return err
 		}
 	}
-	return nil
+	return s.validateRepos()
 }
 
 func parseOn(o string) (kind, sev string, err error) {
@@ -415,6 +416,9 @@ func (n *Notifier) Wants(run model.Run) bool {
 		return false
 	}
 	for _, s := range n.sinks {
+		if !s.spec.Takes(run.Repo) {
+			continue
+		}
 		for kind := range s.kinds {
 			if kind != EventFailure || failed(run) {
 				return true
@@ -435,6 +439,9 @@ func (n *Notifier) Observe(v model.RunView) {
 	}
 	now := n.opt.Now()
 	for _, s := range n.sinks {
+		if !s.spec.Takes(v.Run.Repo) {
+			continue
+		}
 		if s.incident() {
 			n.enqueueAll(s, n.incidentJobs(s, v, now))
 			continue
@@ -465,6 +472,9 @@ func (n *Notifier) Send(ctx context.Context, v model.RunView) {
 	}
 	now := n.opt.Now()
 	for _, s := range n.sinks {
+		if !s.spec.Takes(v.Run.Repo) {
+			continue
+		}
 		if s.incident() {
 			for _, j := range n.incidentJobs(s, v, now) {
 				if err := n.send(ctx, s, j); err != nil {

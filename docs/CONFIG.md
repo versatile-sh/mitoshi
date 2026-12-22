@@ -130,7 +130,16 @@ detectors:
 | `routing_key_env` | `pagerduty`: variable with the Events v2 routing key, required |
 | `secret_env` | webhook only: variable with the signing secret, default `<url_env>_SECRET`. Start-up fails when it is empty |
 | `on` | `failure` (conclusion failure or timed out), `regression` (a REG001 finding), `finding:<severity>` (a finding at or above it); default `failure` |
+| `repos` | the repositories the sink is told about, at most 200: `owner/name`, or `owner/*` for every repository of an owner. Without it the sink takes every repository the server follows, whichever organization owns it. An empty list is an error |
 | `name` | label in logs |
+
+A server that follows several organizations keeps them apart with `repos`: a run never reaches a sink that does not name its repository, and it does not count toward what that sink makes Mitoshi read.
+
+```yaml
+sinks:
+  - { type: slack, url_env: ACME_SLACK_URL, on: [failure], repos: ["acme/*"] }
+  - { type: slack, url_env: BETA_SLACK_URL, on: [failure], repos: [beta/shop, beta/api] }
+```
 
 Delivery:
 

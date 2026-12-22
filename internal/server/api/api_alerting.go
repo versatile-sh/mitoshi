@@ -61,6 +61,8 @@ type alertSink struct {
 	Kind    string   `json:"kind"`
 	Target  string   `json:"target"`
 	On      []string `json:"on"`
+	Repos   []string `json:"repos"`
+	Hidden  int      `json:"repos_hidden,omitempty"`
 	URLEnv  string   `json:"url_env"`
 	Summary string   `json:"summary"`
 	Enabled bool     `json:"enabled"`
@@ -101,14 +103,27 @@ func (s *Handlers) Alerting(w http.ResponseWriter, r *http.Request) {
 	if ac.Path != "" {
 		file = filepath.Base(ac.Path)
 	}
+	var visible []string
+	if slices.ContainsFunc(ac.Sinks, func(sp notify.Spec) bool { return len(sp.Repos) > 0 }) {
+		visible = s.visibleRepos(r, false, "")
+	}
 	httpx.WriteJSON(w, http.StatusOK, AlertingView{
 		ConfigFile: file,
 		Sampler:    sampler,
 		Detectors:  alertDetectors(ac, sampler),
 		Rules:      alertRules(ac),
 		External:   alertExternals(ac),
-		Sinks:      alertSinks(ac),
+		Sinks:      alertSinks(ac, s.sinkReader(visible)),
 	})
+}
+
+func (s *Handlers) sinkReader(visible []string) func(repo string) bool {
+	if s.opt.Auth == nil {
+		return dto.AllSinks
+	}
+	return func(repo string) bool {
+		return slices.ContainsFunc(visible, notify.Spec{Repos: []string{repo}}.Takes)
+	}
 }
 
 func alertDetectors(ac *config.Config, sampler bool) []AlertDetector {
@@ -247,27 +262,34 @@ func alertExternals(ac *config.Config) []alertExternal {
 	return out
 }
 
-func alertSinks(ac *config.Config) []alertSink {
-	views := dto.MaskSinks(ac.Sinks)
+func yamlList(items []string) string {
+	quoted := make([]string, len(items))
+	for i, it := range items {
+		quoted[i] = strconv.Quote(it)
+	}
+	return "[" + strings.Join(quoted, ", ") + "]"
+}
+
+func alertSinks(ac *config.Config, readable func(repo string) bool) []alertSink {
+	views := dto.MaskSinks(ac.Sinks, readable)
 	out := make([]alertSink, 0, len(views))
-	for i, v := range views {
-		sp := ac.Sinks[i]
-		on := make([]string, len(v.On))
-		for j, e := range v.On {
-			on[j] = strconv.Quote(e)
-		}
+	for _, v := range views {
+		sp := v.Spec
 		parts := []string{"type: " + sp.Type}
 		for _, kv := range [][2]string{{"url_env", sp.URLEnv}, {"token_env", sp.TokenEnv}, {"routing_key_env", sp.RoutingKeyEnv}} {
 			if kv[1] != "" {
 				parts = append(parts, kv[0]+": "+kv[1])
 			}
 		}
-		parts = append(parts, "on: ["+strings.Join(on, ", ")+"]")
+		parts = append(parts, "on: "+yamlList(v.On))
+		if len(v.Repos) > 0 {
+			parts = append(parts, "repos: "+yamlList(v.Repos))
+		}
 		if sp.Name != "" {
 			parts = append(parts, "name: "+strconv.Quote(sp.Name))
 		}
 		out = append(out, alertSink{
-			ID: v.ID, Kind: v.Kind, Target: v.Target, On: v.On, URLEnv: sp.URLEnv, Summary: sinkSummary[sp.Type],
+			ID: v.ID, Kind: v.Kind, Target: v.Target, On: v.On, Repos: v.Repos, Hidden: v.Hidden, URLEnv: sp.URLEnv, Summary: sinkSummary[sp.Type],
 			Enabled: v.Enabled, YAML: "sinks:\n  - { " + strings.Join(parts, ", ") + " }",
 		})
 	}

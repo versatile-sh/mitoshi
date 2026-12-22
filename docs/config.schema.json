@@ -171,6 +171,13 @@
           "on": {
             "type": "array",
             "items": { "type": "string", "pattern": "^(failure|regression|finding:(critical|high|medium|low|info))$" }
+          },
+          "repos": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/(\\*|[A-Za-z0-9_.-]+)$" },
+            "description": "The only repositories this sink is told about: owner/name, or owner/* for every repository of an owner. Without it, every repository."
           }
         }
       }

@@ -763,7 +763,7 @@ func (d *decoder) sinks(p pair, c *Config) {
 		return
 	}
 	for _, it := range items {
-		f := d.fields(it, "a sink", "type", "url_env", "secret_env", "token_env", "routing_key_env", "on", "name")
+		f := d.fields(it, "a sink", "type", "url_env", "secret_env", "token_env", "routing_key_env", "on", "name", "repos")
 		var s notify.Spec
 		for key, dst := range map[string]*string{"type": &s.Type, "url_env": &s.URLEnv, "secret_env": &s.SecretEnv, "token_env": &s.TokenEnv, "routing_key_env": &s.RoutingKeyEnv, "name": &s.Name} {
 			if fp, ok := f[key]; ok {
@@ -774,6 +774,11 @@ func (d *decoder) sinks(p pair, c *Config) {
 		}
 		if fp, ok := f["on"]; ok {
 			s.On = d.texts(fp, "sink on")
+		}
+		if fp, ok := f["repos"]; ok {
+			if s.Repos = d.texts(fp, "sink repos"); len(s.Repos) == 0 {
+				d.fail(fp.line, "sink: repos must list at least one owner/name or owner/*")
+			}
 		}
 		if err := s.Validate(); err != nil {
 			d.fail(it.line, "sink: %v", err)

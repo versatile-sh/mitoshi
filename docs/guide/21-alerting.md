@@ -19,7 +19,7 @@ sinks:
   - { type: slack, url_env: SLACK_WEBHOOK_URL, on: [failure, "finding:high"] }
 ```
 
-`on` takes `failure`, `regression` and `finding:<severity>`. The URL must be `https` and is read from the variable named by `url_env`. Each event is sent once per sink and run attempt, when the run completes and whether or not somebody has it open; a local `mitoshi serve` reads on demand by default and reports the runs you open, unless it runs with `--sync background`. Incident tools (`incident_io`, `pagerduty`, `opsgenie`), Prometheus metrics and OTLP are set up as in [export](../EXPORT.md). The body format and retries are in [CONFIG.md](../CONFIG.md#sinks).
+`on` takes `failure`, `regression` and `finding:<severity>`. The URL must be `https` and is read from the variable named by `url_env`. `repos` limits a sink to some repositories (`owner/name` or `owner/*`); without it the sink takes the runs of every repository the server follows. Each event is sent once per sink and run attempt, when the run completes and whether or not somebody has it open; a local `mitoshi serve` reads on demand by default and reports the runs you open, unless it runs with `--sync background`. Incident tools (`incident_io`, `pagerduty`, `opsgenie`), Prometheus metrics and OTLP are set up as in [export](../EXPORT.md). The body format and retries are in [CONFIG.md](../CONFIG.md#sinks).
 
 `mitoshi analyze` never sends notifications.
 

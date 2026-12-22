@@ -105,7 +105,7 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 		if live, ok := s.settings.LiveDashboard(); ok {
 			doc["dashboard"] = live
 		}
-		doc["sinks"] = dto.MaskSinks(ac.Sinks)
+		doc["sinks"] = dto.MaskSinks(ac.Sinks, s.sinkReader(repos))
 		doc["github_actions"] = s.githubActionsView(roles)
 		if s.opt.Retention != nil {
 			doc["retention"] = s.opt.Retention.View()
