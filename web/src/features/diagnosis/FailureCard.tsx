@@ -1,6 +1,6 @@
 import { runHref } from '../../app/route'
 import { Badge, CopyButton, LinkButton, RouteLink } from '../../ui'
-import { Said } from '../failures/FailureLog'
+import { Said } from '../fleet/Said'
 import { failureMarkdown, jobsOf, kindOfFailure, locator } from './derive'
 import { Excerpt } from './Excerpt'
 import type { Failure } from './types'
