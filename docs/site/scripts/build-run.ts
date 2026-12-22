@@ -1,9 +1,11 @@
 import { join } from 'node:path';
 
 type Stamped = { name: string; started_at?: string; completed_at?: string; conclusion?: string };
-type Fixture = { created_at: string; jobs: (Stamped & { created_at: string; steps: Stamped[] })[] };
+type Fixture = { created_at: string; jobs: (Stamped & { id: number; created_at: string; steps: Stamped[] })[] };
+type Reading = { t: string; cpu_pct: number; mem_used: number; mem_total: number };
 
 const root = join(import.meta.dir, '../../..');
+const demo = join(root, 'web/public/demo');
 const fixture: Fixture = await Bun.file(join(root, 'internal/model/testdata/vtc-675-attempt1.run.json')).json();
 const zero = Date.parse(fixture.created_at);
 const at = (stamp: string) => Math.round((Date.parse(stamp) - zero) / 1000);
@@ -31,7 +33,19 @@ const jobs = fixture.jobs
       .map((step) => [index(step.name), step.from, step.to]),
   ]);
 
-const out = join(import.meta.dir, '../src/run.json');
-const rows = jobs.map((job) => `    ${JSON.stringify(job)}`).join(',\n');
-await Bun.write(out, `{\n  "names": ${JSON.stringify(names)},\n  "jobs": [\n${rows}\n  ]\n}\n`);
-console.log(`${jobs.length} jobs, ${names.length} step names -> ${out}`);
+const slowest = fixture.jobs.reduce((a, b) => (at(b.completed_at!) - at(b.started_at!) > at(a.completed_at!) - at(a.started_at!) ? b : a));
+const samples: Reading[] = await Bun.file(join(demo, `samples/${slowest.id}.json`)).json();
+const readings = samples
+  .filter((_, i) => i % 2 === 0)
+  .map((sample, i) => {
+    const pair = [sample, samples[i * 2 + 1] ?? sample];
+    const mean = (of: (reading: Reading) => number) => Math.round((of(pair[0]!) + of(pair[1]!)) / 2);
+    return [at(sample.t), mean((r) => r.cpu_pct), mean((r) => (r.mem_used / r.mem_total) * 100)];
+  });
+
+const rows = (list: unknown[]) => list.map((item) => `    ${JSON.stringify(item)}`).join(',\n');
+await Bun.write(join(import.meta.dir, '../src/run.json'), `{\n  "names": ${JSON.stringify(names)},\n  "jobs": [\n${rows(jobs)}\n  ]\n}\n`);
+await Bun.write(join(import.meta.dir, '../src/readings.json'), `${JSON.stringify(readings)}\n`);
+
+
+console.log(`${jobs.length} jobs, ${readings.length} readings`);
