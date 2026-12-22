@@ -42,7 +42,8 @@ export const momentOf = (iso: string | null | undefined): number | null => {
 }
 
 /** Whether two names mean one file, also when one of them starts from another folder. */
-export const sameFile = (a: string, b: string): boolean => a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`)
+export const sameFile = (a: string, b: string): boolean =>
+  a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`)
 
 const outcomeOf: Record<TestResult['outcome'], Outcome> = { pass: 'passed', fail: 'failed', skip: 'not_run' }
 

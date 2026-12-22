@@ -130,6 +130,10 @@ const textOf = (html: string): string =>
 
 const said = (over: Drawn): string => textOf(draw(over))
 
+const ranOn = (row = ''): string => textOf(row.split('live-opt-where').at(1)?.split('</td>')[0] ?? '')
+
+const rowsIn = (html: string): number => html.split('<tr').length - 2
+
 const panel = (id: string, over: Drawn): string =>
   textOf(
     draw(over)
@@ -267,7 +271,6 @@ describe('LiveSuite', () => {
       const [, file, test] = draw({ specs: [spec()] })
         .split('<tr>')
         .slice(-3)
-      const ranOn = (row = '') => textOf(row.split('live-opt-where').at(1)?.split('</td>')[0] ?? '')
       expect(ranOn(file)).toContain('e2e (1)')
       expect(ranOn(test)).toContain('chromium, 3 attempts')
       expect(ranOn(test)).not.toContain('e2e (1)')
@@ -277,12 +280,11 @@ describe('LiveSuite', () => {
       const many = Array.from({ length: 3000 }, (_, i) =>
         spec({ key: `${i}`, spec: `s${i}.spec.ts`, tests: [trouble({ key: `${i}` })] }),
       )
-      const rows = (html: string) => html.split('<tr').length - 2
       const first = draw({ specs: many })
-      expect(rows(first)).toBe(100)
+      expect(rowsIn(first)).toBe(100)
       expect(textOf(first)).toContain('Show 100 more of 5900 rows')
       const crowd = [spec({ tests: Array.from({ length: 900 }, (_, i) => trouble({ key: `${i}` })) })]
-      expect(rows(draw({ specs: crowd }))).toBe(100)
+      expect(rowsIn(draw({ specs: crowd }))).toBe(100)
     })
 
     it('says how many results the list leaves out', () => {

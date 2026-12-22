@@ -377,10 +377,10 @@ export const stateOf = (m: LiveMachine, now: number): MachineState => {
   return m.together ? 'together' : 'between'
 }
 
-const working: readonly MachineState[] = ['running', 'between', 'together']
+const working: ReadonlySet<MachineState> = new Set(['running', 'between', 'together'])
 
 /** Whether a machine still works on its suite, as far as anyone heard. */
-export const isAtWork = (m: LiveMachine, now: number): boolean => working.includes(stateOf(m, now))
+export const isAtWork = (m: LiveMachine, now: number): boolean => working.has(stateOf(m, now))
 
 /** Whether the report of a job that sent its suite live may still arrive: the suite or the job ended, and it is not here yet. */
 export const isDue = (
