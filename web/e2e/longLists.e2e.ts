@@ -10,7 +10,7 @@ const MOST_NODES = 20_000
 type Row = Record<string, unknown>
 type Answer = Record<string, Row[]>
 
-const answer = (page: Page, path: string, edit: (body: Answer) => Answer) =>
+const answer = (page: Page, path: string, edit: (body: Answer) => unknown) =>
   demoAnswer(page, `${path}.json*`, edit)
 
 /** Answers with one page after another of rows like the first one of the sample. */
