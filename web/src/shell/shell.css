@@ -743,6 +743,14 @@
   gap: var(--space-3);
   min-inline-size: 0;
 }
+.topbar:has(> .topbar-page > .head-bar) > .crumbs {
+  flex: 99 0 12rem;
+  max-inline-size: max-content;
+}
+.topbar-page:has(> .head-bar) {
+  flex: 1 1 auto;
+  max-inline-size: none;
+}
 .crumb-list {
   display: flex;
   align-items: center;
@@ -911,7 +919,7 @@ a.crumb:hover {
   min-block-size: var(--vars-height);
   padding: var(--space-2) var(--gutter-page);
 }
-.page-tools > .vars {
+:is(.page-tools, .section-tools) > .vars {
   inline-size: auto;
   max-inline-size: none;
   margin: 0;

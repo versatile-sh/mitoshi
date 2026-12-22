@@ -1,29 +1,33 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { setCompare, useCompare } from '../../app/compare'
 import { useConfig } from '../../app/config'
-import { timeLabel, useTimeRange } from '../../app/range'
+import { useTimeRange } from '../../app/range'
 import { dateTime, duration, pct, plural, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
+import { panelParam } from '../../lib/panelLink'
 import type { RunSummary } from '../../model/types'
-import { Cell, Delta, ErrorState, Meter, Segmented, Skeleton, Table, useFirstLoad } from '../../ui'
+import {
+  Cell,
+  Delta,
+  ErrorState,
+  Icon,
+  Meter,
+  Segmented,
+  Skeleton,
+  Switch,
+  Table,
+  Th,
+  Tip,
+  useFirstLoad,
+} from '../../ui'
 import { ExportsBanner } from '../exports/ExportsBanner'
+import { ExtensionPanels } from '../extensions/ExtensionPanels'
+import { useExtensionParts } from '../extensions/parts'
 import { ClipText } from '../fleet/ClipText'
-import { useJobsPending } from '../fleet/useJobsPending'
+import { docsAction, GuidedEmpty, NothingInRange, routeAction } from '../onboarding/empty'
+import { DurationDistribution } from '../overview/DurationDistribution'
 import { RUN_LIMIT, useRepoRuns } from './api'
 import { overlayValues } from './compare'
-import { Jobs } from './Jobs'
-import { Queue } from './Queue'
-import {
-  CostChart,
-  DurationChart,
-  FailureRateChart,
-  Note,
-  RunsChart,
-  WaitChart,
-  type Previous,
-} from './parts'
-import { Reliability } from './Reliability'
-import { TrendTiles } from './TrendTiles'
-import { useComparison, type Comparison } from './useComparison'
 import {
   bucketsFor,
   summarize,
@@ -33,27 +37,19 @@ import {
   type Frame,
   type Summary,
 } from './derive'
+import { Jobs, Runners } from './Jobs'
+import { CostChart, DurationChart, FailureRateChart, RunsChart, WaitChart, type Previous } from './parts'
+import { Queue } from './Queue'
+import { Reliability } from './Reliability'
+import { trendsViews, viewOfPanel } from './repoViews'
+import { useComparison, type Comparison } from './useComparison'
 import './trends.css'
-import { GuidedEmpty, NothingInRange, docsAction, routeAction } from '../onboarding/empty'
-
-type View = 'charts' | 'workflows' | 'health' | 'jobs' | 'queue'
-
-const Waiting = ({ summary, repo }: { summary: Summary; repo: string }) => (
-  <GuidedEmpty
-    title="No run has finished yet"
-    why={`${plural(summary.runs, 'run is', 'runs are')} in this range and still running. This chart fills in as soon as one completes.`}
-    action={routeAction({ name: 'repo', repo, tab: 'runs' }, 'Watch the running runs')}
-  />
-)
 
 type Metric = {
   id: string
   title: string
-  meta: string
+  meta?: string
   info: string
-  means: string
-  wide?: boolean
-  needsFinished: boolean
   chart: ReactNode
 }
 
@@ -75,217 +71,238 @@ const overlayOf = (frame: Frame, comparison: Comparison): Partial<Overlay> => {
   }
 }
 
-const metricsOf = (
-  frame: Frame,
-  runs: readonly RunSummary[],
-  summary: Summary,
-  over: Partial<Overlay>,
-): Metric[] => [
-  {
-    id: 'trends-runs',
-    title: 'Runs',
-    meta: `${summary.runs} in range`,
-    info: 'How many runs were created in each interval, by how they ended. Failures stand at the base, so their heights compare.',
-    means: 'The activity behind the other charts: how many runs each interval holds, and how they ended.',
-    wide: true,
-    needsFinished: false,
-    chart: <RunsChart frame={frame} runs={runs} previous={over.runs} />,
-  },
-  {
-    id: 'trends-duration',
-    title: 'Run duration',
-    meta: `p50 ${duration(summary.p50)} · p95 ${duration(summary.p95)}`,
-    info: 'How long finished runs took in each interval: the line is the median (p50) and the band reaches up to the slow tail (p95).',
-    means:
-      'The line is the typical run and runs on over intervals without one. The band ends at p95, the slow tail that one run in twenty reaches.',
-    needsFinished: true,
-    chart: <DurationChart frame={frame} summary={summary} previous={over.p50} />,
-  },
-  {
-    id: 'trends-failures',
-    title: 'Failure rate',
-    meta: `${pct(summary.failureRate)} overall`,
-    info: 'Failed and timed-out runs over finished runs in each interval. Cancelled runs are left out.',
-    means:
-      'The share of finished runs that failed in each interval. A gap is an interval without a finished run.',
-    needsFinished: true,
-    chart: <FailureRateChart frame={frame} summary={summary} previous={over.failure} />,
-  },
-  {
-    id: 'trends-queue',
-    title: 'Queue time',
-    meta: `p50 ${duration(summary.queueP50)}`,
-    info: 'Median reported wait per completed run in each interval. Zero and missing waits are excluded.',
-    means:
-      'Only runs with a positive reported wait are included. The line runs on over intervals without one.',
-    needsFinished: true,
-    chart: <WaitChart frame={frame} />,
-  },
-  {
-    id: 'trends-cost',
-    title: 'Estimated cost · USD',
-    meta: `${usd(summary.costUsd)} in range`,
-    info: 'Estimated billed runner cost of the runs created in each interval, from list prices.',
-    means:
-      'What the runs of each interval cost, from list prices. A gap is an interval without a priced run.',
-    needsFinished: false,
-    chart: <CostChart frame={frame} />,
-  },
-]
+const Waiting = ({ summary, repo }: { summary: Summary; repo: string }) => (
+  <GuidedEmpty
+    title="No run has finished yet"
+    why={`${plural(summary.runs, 'run is', 'runs are')} in this range and still running. This chart fills in as soon as one completes.`}
+    action={routeAction({ name: 'repo', repo, tab: 'runs' }, 'Watch the running runs')}
+  />
+)
 
-const Charts = ({
-  frame,
-  runs,
-  summary,
-  repo,
-  comparison,
-}: {
+const noPrice = (
+  <GuidedEmpty
+    title="No priced runs"
+    why={
+      <>
+        Cost needs a runner label with a known price. Set <code>cost.prices</code> in mitoshi.yaml for custom
+        runners.
+      </>
+    }
+    action={docsAction('CONFIG.md', 'Read the cost settings', '#cost')}
+  />
+)
+
+const noWait = (
+  <NothingInRange
+    title="No wait was reported"
+    why="The wait shows once the jobs of a finished run were read."
+  />
+)
+
+type ChartsProps = {
   frame: Frame
   runs: readonly RunSummary[]
   summary: Summary
   repo: string
   comparison: Comparison
-}) => {
-  const priced = frame.buckets.some((b) => b.costUsd !== null)
+  stale: boolean
+}
+
+const metricsOf = ({ frame, runs, summary, repo }: ChartsProps, over: Partial<Overlay>): Metric[] => {
+  const waiting = summary.finished === 0 ? <Waiting summary={summary} repo={repo} /> : null
+  return [
+    {
+      id: 'trends-runs',
+      title: 'Runs by result',
+      info: 'Runs by the interval they started in, stacked by how they ended. Failures stand on the baseline, so their heights compare. Failed includes timed-out runs.',
+      chart: <RunsChart frame={frame} runs={runs} previous={over.runs} />,
+    },
+    {
+      id: 'trends-failures',
+      title: 'Failure rate',
+      ...(waiting ? {} : { meta: `${summary.failed} of ${summary.finished} failed` }),
+      info: 'Failed and timed-out runs as a share of the finished runs of each interval. Cancelled and skipped runs are left out, and a gap is an interval without a finished run.',
+      chart: waiting ?? <FailureRateChart frame={frame} summary={summary} previous={over.failure} />,
+    },
+    {
+      id: 'trends-duration',
+      title: 'Run duration',
+      ...(waiting ? {} : { meta: `p95 ${duration(summary.p95)}` }),
+      info: 'How long the finished runs of each interval took: the line is the median and the band reaches up to the 95th percentile, which one run in twenty exceeds.',
+      chart: waiting ?? <DurationChart frame={frame} summary={summary} previous={over.p50} />,
+    },
+    {
+      id: 'trends-wait',
+      title: 'Queue wait',
+      ...(summary.queueP50 === null ? {} : { meta: `median ${duration(summary.queueP50)}` }),
+      info: 'Median time the runs of each interval waited for a runner. Runs without a reported wait are left out.',
+      chart: waiting ?? (summary.queueP50 === null ? noWait : <WaitChart frame={frame} />),
+    },
+    {
+      id: 'trends-cost',
+      title: 'Estimated cost',
+      ...(summary.costUsd === null ? {} : { meta: `${usd(summary.costUsd)} in range` }),
+      info: 'Estimated billed runner cost of the runs that started in each interval, in USD at list prices. A gap is an interval without a priced run.',
+      chart: summary.costUsd === null ? noPrice : <CostChart frame={frame} />,
+    },
+  ]
+}
+
+const Charts = (props: ChartsProps) => {
+  const { frame, runs, comparison, stale } = props
   const over = useMemo(() => overlayOf(frame, comparison), [frame, comparison])
-  const metrics = metricsOf(frame, runs, summary, over)
+  const panels = metricsOf(props, over).map((m) => (
+    <Cell
+      key={m.id}
+      id={m.id}
+      size="fill"
+      body="chart"
+      title={m.title}
+      info={m.info}
+      meta={m.meta}
+      stale={stale}
+      data={frame.buckets.map((b) => ({
+        from: new Date(b.start).toISOString(),
+        runs: b.runs,
+        finished: b.finished,
+        failed: b.failed,
+        p50_s: b.p50,
+        p95_s: b.p95,
+        queue_p50_s: b.queueP50,
+        cost_usd: b.costUsd,
+      }))}
+    >
+      <div className="hm-chart">{m.chart}</div>
+    </Cell>
+  ))
   return (
-    <div className="tr-grid">
-      {metrics.map((m) => (
-        <Cell
-          key={m.id}
-          id={m.id}
-          size="m"
-          title={m.title}
-          info={m.info}
-          meta={m.meta}
-          span={m.wide ? 'full' : 'narrow'}
-          data={frame.buckets.map((b) => ({
-            from: new Date(b.start).toISOString(),
-            runs: b.runs,
-            finished: b.finished,
-            failed: b.failed,
-            p50_s: b.p50,
-            p95_s: b.p95,
-            queue_p50_s: b.queueP50,
-            cost_usd: b.costUsd,
-          }))}
-        >
-          <div className={`tr-metric${m.wide ? ' is-slim' : ''}`}>
-            {m.id === 'trends-cost' && !priced ? (
-              <GuidedEmpty
-                title="No priced runs"
-                why={
-                  <>
-                    Cost needs a runner label with a known price. Set <code>cost.prices</code> in mitoshi.yaml
-                    for custom runners.
-                  </>
-                }
-                action={docsAction('CONFIG.md', 'Read the cost settings', '#cost')}
-              />
-            ) : summary.finished === 0 && m.needsFinished ? (
-              <Waiting summary={summary} repo={repo} />
-            ) : (
-              m.chart
-            )}
-            <p className="muted tr-coverage">{m.means}</p>
-          </div>
-        </Cell>
-      ))}
+    <div className="panel-frame tr-charts">
+      {panels.slice(0, 3)}
+      <DurationDistribution id="trends-bands" size="fill" runs={runs} loading={false} stale={stale} />
+      {panels.slice(3)}
     </div>
   )
 }
 
-const Workflows = ({ runs }: { runs: RunSummary[] }) => {
+const Workflows = ({ runs, stale }: { runs: RunSummary[]; stale: boolean }) => {
   const stats = useMemo(() => workflowStats(runs), [runs])
   const top = Math.max(1, ...stats.map((s) => s.p95 ?? 0))
   return (
     <Cell
       id="trends-workflows"
-      title="Slowest workflows"
-      info="Workflows ranked by the median duration of their finished runs in the range. The move compares the older half of their runs with the newer half."
-      meta={plural(stats.length, 'workflow', 'workflows')}
+      size="fill"
+      title="Workflows"
+      info="Every workflow with a run in the range, the slowest first by the median duration of its finished runs."
+      meta={`${stats.length}`}
       data={stats}
+      stale={stale}
     >
-      {stats.length === 0 ? (
-        <NothingInRange
-          title="No workflows in this range"
-          why="Workflows appear here as soon as they run inside the selected time range."
-        />
-      ) : (
-        <>
-          <Table sticky>
-            <thead>
-              <tr>
-                <th scope="col">Workflow</th>
-                <th scope="col" className="col-num">
-                  Runs
-                </th>
-                <th scope="col">Duration p50 and p95</th>
-                <th scope="col" className="col-num">
-                  Failed
-                </th>
-                <th scope="col" className="col-num">
-                  Move
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {stats.map((s) => (
-                <tr key={s.workflow}>
-                  <td className="trends-name">
-                    <ClipText className="trends-label">{s.workflow}</ClipText>
-                  </td>
-                  <td className="col-num mono">{s.runs}</td>
-                  <td className="trends-bar-cell">
-                    <span className="trends-bar">
-                      <Meter label={`p95 ${duration(s.p95)}`} value={(100 * (s.p95 ?? 0)) / top} />
-                      <span className="mono">
-                        {duration(s.p50)} · {duration(s.p95)}
-                      </span>
-                    </span>
-                  </td>
-                  <td className="col-num mono">{s.finished === 0 ? '–' : `${s.failed} of ${s.finished}`}</td>
-                  <td className="col-num">
-                    <Delta pct={s.trendPct} floor={TREND_MIN_PCT} steady />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-          <Note
-            means="The bar is the p95. The numbers beside it are p50 and p95."
-            good="A short bar and a move that is steady or pointing down."
-          />
-        </>
-      )}
+      <Table label="Workflows, the slowest first" className="tr-lines" sticky>
+        <thead>
+          <tr>
+            <Th>Workflow</Th>
+            <Th num className="tr-w-count">
+              Runs
+            </Th>
+            <Th num className="tr-w-count" tip="Failed and timed-out runs of all the finished ones.">
+              Failed
+            </Th>
+            <Th
+              className="tr-w-time is-wide"
+              tip="The bar reaches the 95th percentile, on one scale for every row. The figures are the median and the 95th percentile."
+            >
+              Duration, median and p95
+            </Th>
+            <Th
+              num
+              className="tr-w-count tr-opt"
+              tip="The median of the newer half of the runs against the older half. It needs four finished runs."
+            >
+              Change
+            </Th>
+          </tr>
+        </thead>
+        <tbody>
+          {stats.map((s) => (
+            <tr key={s.workflow}>
+              <td>
+                <ClipText className="trends-label">{s.workflow}</ClipText>
+              </td>
+              <td className="col-num mono">{s.runs}</td>
+              <td className="col-num mono">{s.finished === 0 ? '–' : `${s.failed} of ${s.finished}`}</td>
+              <td>
+                <span className="trends-bar is-pair">
+                  <Meter
+                    label={`${s.workflow}, 95th percentile ${duration(s.p95)}`}
+                    value={(100 * (s.p95 ?? 0)) / top}
+                    tone="neutral"
+                  />
+                  <span className="mono">
+                    {duration(s.p50)} · {duration(s.p95)}
+                  </span>
+                </span>
+              </td>
+              <td className="col-num tr-opt">
+                <Delta pct={s.trendPct} floor={TREND_MIN_PCT} steady />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
     </Cell>
   )
 }
 
-const CompareNote = ({ comparison }: { comparison: Comparison }) => {
-  if (comparison.state === 'off') return null
-  const text =
-    comparison.state === 'loading'
-      ? 'Loading the previous period.'
-      : comparison.state === 'blocked'
-        ? `Comparison is off. ${comparison.reason}`
-        : `Dotted lines and arrows compare with the previous period: ${dateTime(comparison.span.from)} to ${dateTime(comparison.span.to)}, ${comparison.summary.finished} finished runs.`
+const Compared = ({ comparison }: { comparison: Comparison }) => {
+  switch (comparison.state) {
+    case 'loading':
+      return 'Reading the previous period'
+    case 'blocked':
+      return (
+        <>
+          Not compared
+          <Tip tip={comparison.reason} placement="below" align="start">
+            <Icon name="info" size={14} label="Why the periods are not compared" />
+          </Tip>
+        </>
+      )
+    case 'ready':
+      return (
+        <ClipText>{`Dotted: ${dateTime(comparison.span.from)} to ${dateTime(comparison.span.to)}`}</ClipText>
+      )
+    default:
+      return null
+  }
+}
+
+const Compare = ({ comparison }: { comparison: Comparison }) => {
+  const compare = useCompare()
   return (
-    <p className="tr-compare muted" role="status">
-      {text}
-    </p>
+    <div className="tr-compare">
+      <Switch label="Compare with the previous period" checked={compare} onChange={setCompare} />
+      <span className="tr-compare-state" role="status">
+        <Compared comparison={comparison} />
+      </span>
+    </div>
   )
 }
 
-/** Repository performance and reliability across the selected range. */
+const countOf = (summary: Summary, cutOff: boolean): string =>
+  [
+    plural(summary.runs, 'run'),
+    `${summary.finished} finished`,
+    ...(cutOff ? [`the newest ${RUN_LIMIT} of the range`] : []),
+  ].join(' · ')
+
+/** How a repository moves over the selected range: its charts on one screen, its workflows, and the views that explain them. */
 export const TrendsTab = ({ repo }: { repo: string }) => {
   const { mode } = useConfig()
   const time = useTimeRange()
   const now = useNow(60_000)
-  const [view, setView] = useState<View>('charts')
+  const [wanted, setWanted] = useState(() => viewOfPanel(panelParam()))
+  const extended = useExtensionParts().panels.some((p) => p.on.includes('repository'))
+  const view = wanted === 'extensions' && !extended ? 'charts' : wanted
   const { data, runs, held, isLoading, isError, error, refetch } = useRepoRuns(repo)
-  const jobsPending = useJobsPending(repo)
   const first = useFirstLoad(isLoading, data !== undefined)
   const summary = useMemo(() => summarize(runs), [runs])
   const cutOff = held >= RUN_LIMIT
@@ -294,70 +311,54 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
     [runs, time, mode, cutOff, now],
   )
   const comparison = useComparison(repo, runs, frame.sizeMs)
-
-  if (isError && data === undefined)
-    return (
-      <Cell id="trends-error" size="m" title="Trends" body="chart">
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      </Cell>
-    )
-  if (first)
-    return (
-      <Cell id="trends-loading" size="m" title="Trends" body="chart" data={[]}>
-        <Skeleton lines={6} />
-      </Cell>
-    )
-  return (
-    <div className="tr-root">
-      <ExportsBanner runs={runs} repo={repo} />
-      <TrendTiles
-        frame={frame}
-        jobsPending={jobsPending}
-        runs={runs}
-        summary={summary}
-        previous={comparison.state === 'ready' ? comparison.summary : null}
-      />
-      <CompareNote comparison={comparison} />
-      <div className="tr-bar">
-        <p className="tr-count">
-          <strong className="mono">{summary.runs}</strong> {summary.runs === 1 ? 'run' : 'runs'} in range
-          <span className="muted">
-            {' '}
-            · {timeLabel(time).toLowerCase()} · {summary.finished} finished, {summary.failed} failed
-            {summary.running > 0 ? `, ${summary.running} running` : ''}
-            {cutOff ? ` · the newest ${RUN_LIMIT} runs of the range` : ''}
-          </span>
-        </p>
-        <Segmented
-          label="Trends view"
-          value={view}
-          options={[
-            { value: 'charts', label: 'Charts' },
-            { value: 'workflows', label: 'Workflows' },
-            { value: 'health', label: 'Health' },
-            { value: 'jobs', label: 'Jobs' },
-            { value: 'queue', label: 'Queue' },
-          ]}
-          onChange={setView}
-        />
-      </div>
-      {view === 'jobs' ? (
-        <Jobs repo={repo} />
-      ) : view === 'queue' ? (
-        <Queue repo={repo} runs={runs} />
-      ) : runs.length === 0 ? (
-        <Cell id="trends-empty" title="Trends" data={[]}>
+  const stale = isError && data !== undefined
+  const body = (): ReactNode => {
+    if (view === 'extensions') return <ExtensionPanels on="repository" repo={repo} />
+    if (view === 'jobs') return <Jobs repo={repo} />
+    if (view === 'runners') return <Runners repo={repo} />
+    if (view === 'queue') return <Queue repo={repo} runs={runs} />
+    if (isError && data === undefined)
+      return (
+        <Cell id="trends-error" size="fill" title="Trends">
+          <ErrorState error={error} onRetry={() => void refetch()} />
+        </Cell>
+      )
+    if (first)
+      return (
+        <Cell id="trends-loading" size="fill" title="Trends" data={[]}>
+          <Skeleton lines={8} />
+        </Cell>
+      )
+    if (runs.length === 0)
+      return (
+        <Cell id="trends-empty" size="fill" title="Trends" data={[]}>
           <NothingInRange
             title="No runs in this range"
-            why="This repository has no run inside the selected time range and variables."
+            why="This repository has no run inside the selected time range and filters."
           />
         </Cell>
-      ) : view === 'charts' ? (
-        <Charts frame={frame} runs={runs} summary={summary} repo={repo} comparison={comparison} />
-      ) : view === 'health' ? (
-        <Reliability runs={runs} />
+      )
+    if (view === 'workflows') return <Workflows runs={runs} stale={stale} />
+    if (view === 'health') return <Reliability runs={runs} />
+    return (
+      <Charts frame={frame} runs={runs} summary={summary} repo={repo} comparison={comparison} stale={stale} />
+    )
+  }
+  const scrolls = view === 'queue' || view === 'extensions'
+  return (
+    <div className="fill-host tr-root">
+      <div className="tr-bar">
+        <p className="tr-count">{first ? 'Reading the runs' : countOf(summary, cutOff)}</p>
+        {mode === 'demo' ? null : <Compare comparison={comparison} />}
+        <Segmented label="Trends view" value={view} options={trendsViews(extended)} onChange={setWanted} />
+      </div>
+      <ExportsBanner runs={runs} repo={repo} />
+      {scrolls ? (
+        <div key={view} className="tr-view">
+          {body()}
+        </div>
       ) : (
-        <Workflows runs={runs} />
+        body()
       )}
     </div>
   )

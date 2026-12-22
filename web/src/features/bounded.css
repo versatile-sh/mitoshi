@@ -9,6 +9,7 @@
   --ln-time: 5.5rem;
   --ln-find: 6rem;
   --ln-flow: 10rem;
+  --ln-branch: 15rem;
   table-layout: fixed;
 }
 .ln-table td {
@@ -34,6 +35,9 @@
 .ln-w-flow {
   inline-size: var(--ln-flow);
 }
+.ln-w-branch {
+  inline-size: var(--ln-branch);
+}
 .ln-table col.ln-col-time {
   inline-size: var(--ln-time);
 }
@@ -58,7 +62,6 @@
 .ln-name {
   font-size: var(--text-label);
   font-weight: 600;
-  text-decoration: none;
 }
 .ln-quiet {
   color: var(--fg-soft);
@@ -79,8 +82,22 @@
 }
 .ln-table .ln-opt-time,
 .ln-table .ln-opt-find,
-.ln-table .ln-opt-flow {
+.ln-table .ln-opt-flow,
+.ln-table .ln-opt-branch {
   display: none;
+}
+.dt-wrap:has(> .has-branch) {
+  container: lines / inline-size;
+}
+@container lines (min-width: 60rem) {
+  .ln-table .ln-opt-branch {
+    display: table-cell;
+  }
+}
+@container lines (min-width: 44rem) {
+  .ln-table.no-flow .ln-opt-branch {
+    display: table-cell;
+  }
 }
 @container page (min-width: 40rem) {
   .ln-table .ln-opt-time {

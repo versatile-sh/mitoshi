@@ -1,104 +1,30 @@
-.scope {
-  --fit-rows: auto auto minmax(min-content, 1fr);
-  --fit-body-rows: auto;
-  --fit-body-align: start;
+.scope-frame {
+  --frame-cols: repeat(4, minmax(0, 1fr));
 }
-.page-head.scope-head {
-  display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
-  grid-template-rows: minmax(var(--control-height), auto) auto;
-  grid-template-areas:
-    'name tools'
-    'facts facts';
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  padding-block-end: 0;
-}
-.scope-title {
-  grid-area: name;
-  min-inline-size: 0;
-}
-.scope-tools {
-  grid-area: tools;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2) var(--space-3);
-  min-inline-size: 0;
-}
-.scope-filters {
-  display: flex;
-  min-inline-size: 0;
-  transition: opacity var(--duration-in) var(--ease-settle);
-}
-.scope-filters[data-applies='false'] {
-  opacity: 0.6;
-}
-.scope-filters .vars {
-  inline-size: auto;
-  max-inline-size: none;
-  min-block-size: auto;
-  margin: 0;
-  padding: 0;
-  justify-content: flex-end;
-}
-.scope-facts {
-  grid-area: facts;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-4);
-  margin: 0;
-  padding: 0;
-  color: var(--fg-soft);
-  font-size: var(--text-label);
-  list-style: none;
-}
-.scope-facts li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-inline-size: 0;
-}
-@container page (max-width: 56rem) {
-  .page-head.scope-head {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-    grid-template-areas: none;
-  }
-  .scope-title,
-  .scope-tools,
-  .scope-facts {
-    grid-area: auto;
-  }
-  .scope-tools,
-  .scope-filters .vars {
-    justify-content: flex-start;
+@container page (min-width: 52rem) {
+  .scope-frame > .cell {
+    grid-column: span 2;
   }
 }
-.scope-tabs {
-  min-inline-size: 0;
-}
-.scope-body {
-  position: relative;
-}
-.scope-overview {
-  display: grid;
-  grid-template-rows: auto auto;
-  gap: var(--gutter-card);
-  min-inline-size: 0;
-}
-.scope-panels {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--gutter-card);
-}
-@container page (min-width: 56rem) {
-  .scope-panels {
-    grid-template-columns: minmax(0, 1.85fr) minmax(22rem, 1fr);
+@container page (min-width: 84rem) {
+  .scope-frame > .cell:first-child {
+    grid-column: span 3;
   }
-  .scope-charts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .scope-frame > .cell:last-child {
+    grid-column: span 1;
   }
+}
+.scope-frame .cell-body:has(> .hm-list) {
+  scrollbar-gutter: auto;
+}
+.scope-frame .hm-name {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+}
+.scope-frame .hm-name:hover {
+  text-decoration-color: currentcolor;
+}
+.scope-slower {
+  color: var(--warn);
+  font-weight: 600;
 }
