@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { LiveSpec, LiveTrouble } from './liveResults'
-import { cutRows, MAX_ROWS, rowsIn, sizeOf, STEP } from './liveRows'
+import { cutRows, isSameSpec, MAX_ROWS, rowsIn, sizeOf, STEP } from './liveRows'
 
 const test = (key: string): LiveTrouble => ({
   key,
@@ -68,5 +68,18 @@ describe('sizeOf', () => {
 
   it('stops at the most rows a page may hold', () => {
     expect(sizeOf(90_000, 0)).toBe(MAX_ROWS)
+  })
+})
+
+describe('isSameSpec', () => {
+  it('knows a result that came again, and any part of it that changed', () => {
+    const seen = spec('a', 2)
+    const [first, second] = spec('a', 2).tests
+    expect(isSameSpec(seen, spec('a', 2))).toBe(true)
+    expect(isSameSpec(seen, { ...seen, duration_ms: 12 })).toBe(false)
+    expect(first && isSameSpec(seen, { ...seen, tests: [first] })).toBe(false)
+    expect(first && second && isSameSpec(seen, { ...seen, tests: [{ ...first, test: 'x' }, second] })).toBe(
+      false,
+    )
   })
 })

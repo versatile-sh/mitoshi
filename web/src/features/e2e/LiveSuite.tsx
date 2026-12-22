@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { href, runHref, type TestsFocus } from '../../app/route'
 import { plural } from '../../lib/format'
 import { useMedia, useRoomForLists } from '../../lib/media'
@@ -6,7 +6,7 @@ import { Cell, Empty, Segmented, Stat, StatGrid } from '../../ui'
 import { withPane, type RunRoute } from '../run/tabs'
 import { useLiveClock } from './liveClock'
 import { LiveMachines } from './LiveMachines'
-import { LiveSpecs, NotListed } from './LiveSpecs'
+import { LiveSpecs, NotListed, type Links } from './LiveSpecs'
 import { isAtWork, type LiveMachine, type LiveTotals, type LiveView } from './liveView'
 import './liveSuite.css'
 
@@ -156,6 +156,16 @@ export const LiveSuite = ({
   const shown = kept === 'causes' ? bad : view.specs
   const when = over ? 'while it ran' : 'so far'
   const hidden = kept === 'causes' ? { specs: 0, tests: view.hidden.tests } : view.hidden
+  const to = useMemo<Links>(
+    () => ({
+      test: (id) => runHref(route, { tab: 'tests', tests: { ...focus, test: id } }),
+      log: (job) => href(withPane(route, job, 'logs')),
+      pending: over
+        ? 'No report has it, so its error is not known here.'
+        : 'It opens once the report of its machine is here.',
+    }),
+    [route, focus, over],
+  )
   return (
     <>
       <Totals view={view} over={over} when={when} />
@@ -187,19 +197,7 @@ export const LiveSuite = ({
           }
         >
           {shown.length > 0 ? (
-            <LiveSpecs
-              key={kept}
-              specs={shown}
-              hidden={hidden}
-              newest={view.specs[0]?.at ?? 0}
-              to={{
-                test: (id) => runHref(route, { tab: 'tests', tests: { ...focus, test: id } }),
-                log: (job) => href(withPane(route, job, 'logs')),
-                pending: over
-                  ? 'No report has it, so its error is not known here.'
-                  : 'It opens once the report of its machine is here.',
-              }}
-            />
+            <LiveSpecs key={kept} specs={shown} hidden={hidden} newest={view.specs[0]?.at ?? 0} to={to} />
           ) : (
             <>
               <Nothing kept={kept} over={over} />

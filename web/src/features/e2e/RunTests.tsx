@@ -60,6 +60,7 @@ import { outcomes, type E2EReport, type E2ERun, type E2ETest } from './types'
 import { UnitTests } from './UnitTests'
 
 const DUE_POLL_MS = 30_000
+const NO_FOCUS: TestsFocus = {}
 
 const viewLabel: Record<TestView, string> = {
   causes: 'Causes',
@@ -405,7 +406,7 @@ const useSources = ({ run, state, jobs }: Omit<RunTestsProps, 'route'>) => {
 /** The Tests tab of a run: what broke and if it is new, then the specs, the tests and the work of each machine, with one test opened in place. While the run goes it opens on what its browser suites send live, and unit tests reported by the jobs are a source beside both. */
 export const RunTests = ({ run, state, route, jobs }: RunTestsProps) => {
   const { over, report, live, watched, hasLive, unit, asking } = useSources({ run, state, jobs })
-  const focus = route.tests ?? {}
+  const focus = route.tests ?? NO_FOCUS
   const data = report.currentData
   const runs = data?.runs ?? []
   const onFocus = (next: TestsFocus) => replaceHash(runHref(route, { tab: 'tests', tests: next }))

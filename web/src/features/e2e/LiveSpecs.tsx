@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { useConfig } from '../../app/config'
 import { plural } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
@@ -6,11 +6,12 @@ import { Button, RelativeTime, Table, Td, Th } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { suiteOf, titleOf } from './derive'
 import type { LiveSpec, LiveTrouble } from './liveResults'
-import { cutRows, MAX_ROWS, rowsIn, sizeOf, STEP } from './liveRows'
+import { cutRows, isSameSpec, MAX_ROWS, rowsIn, sizeOf, STEP } from './liveRows'
 import type { LiveView } from './liveView'
 import { OutcomeIcon, PicturesMark, RowName, Took } from './parts'
 
-type Links = { test: (id: string) => string; log: (job: number) => string; pending: string }
+/** Where the rows of the live list lead, and what a test says that no report has yet. */
+export type Links = { test: (id: string) => string; log: (job: number) => string; pending: string }
 
 const attemptsOf = (t: LiveTrouble): string => (t.retries ? plural(t.retries + 1, 'attempt') : '')
 
@@ -75,7 +76,9 @@ const Ended = ({ spec: s, now }: { spec: LiveSpec; now: number }) => {
   return s.at === null ? '–' : <RelativeTime at={new Date(s.at).toISOString()} now={now} short />
 }
 
-const SpecGroup = ({ spec: s, now, to }: { spec: LiveSpec; now: number; to: Links }) => (
+type SpecProps = { spec: LiveSpec; now: number; to: Links }
+
+const SpecGroup = ({ spec: s, now, to }: SpecProps) => (
   <tbody>
     <tr>
       <Td label="Spec">
@@ -102,6 +105,11 @@ const SpecGroup = ({ spec: s, now, to }: { spec: LiveSpec; now: number; to: Link
     ))}
   </tbody>
 )
+
+const isSameGroup = (a: SpecProps, b: SpecProps): boolean =>
+  a.now === b.now && a.to === b.to && isSameSpec(a.spec, b.spec)
+
+const KeptGroup = memo(SpecGroup, isSameGroup)
 
 /** Says how many results a list leaves out, and nothing when it has them all. */
 export const NotListed = ({ specs, tests }: LiveView['hidden']) => {
@@ -153,7 +161,7 @@ export const LiveSpecs = ({
           </tr>
         </thead>
         {shown.map((s) => (
-          <SpecGroup key={s.key} spec={s} now={now} to={to} />
+          <KeptGroup key={s.key} spec={s} now={now} to={to} />
         ))}
       </Table>
       {next > 0 ? (

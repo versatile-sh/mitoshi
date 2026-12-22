@@ -13,6 +13,10 @@ const headsOf = (s: LiveSpec): number => (s.whole ? 2 : 1)
 
 const testsIn = (specs: readonly LiveSpec[]): number => specs.reduce((n, s) => n + s.tests.length, 0)
 
+/** Whether two results of a spec file draw the same rows. */
+export const isSameSpec = (a: LiveSpec, b: LiveSpec): boolean =>
+  a === b || (a.key === b.key && JSON.stringify(a) === JSON.stringify(b))
+
 /** The rows a list of specs takes: one for each spec file, each file that failed as a whole and each test. */
 export const rowsIn = (specs: readonly LiveSpec[]): number =>
   specs.reduce((n, s) => n + headsOf(s), testsIn(specs))
