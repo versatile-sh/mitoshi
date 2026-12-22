@@ -808,6 +808,9 @@ a.crumb:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.crumb-short {
+  display: none;
+}
 .crumb[aria-current] > .icon {
   color: var(--muted);
 }
@@ -986,6 +989,12 @@ a.crumb:hover {
     line-height: var(--leading-tight);
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+  .shell:has(.head-name:not(.is-short)) .crumb[aria-current]:has(> .crumb-short) > .crumb-text {
+    display: none;
+  }
+  .shell:has(.head-name:not(.is-short)) .crumb[aria-current] > .crumb-short {
+    display: inline;
   }
 }
 @media (max-width: 30rem) {

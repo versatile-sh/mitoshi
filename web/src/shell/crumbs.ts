@@ -8,9 +8,11 @@ import { navPage, navPageOf } from './nav'
 /** The state of a run, drawn in place of the icon of its crumb. */
 export type CrumbState = Pick<Run, 'status' | 'conclusion'>
 
+/** One place in the path; `short` stands for the label on a phone when the page has its whole name under the bar. */
 export type Crumb = {
   key: string
   label: string
+  short?: string
   icon: IconName
   href?: string
   owner?: string
@@ -53,6 +55,7 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
       const run: Crumb = {
         key: 'run',
         label: ctx.runName ?? 'Run',
+        short: 'Run',
         icon: 'workflow',
         ...(ctx.runState ? { state: ctx.runState } : {}),
       }
@@ -78,6 +81,7 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
         {
           key: 'pr',
           label: ctx.prTitle ? `#${route.number} ${ctx.prTitle}` : `#${route.number}`,
+          short: `#${route.number}`,
           icon: 'pr',
         },
       ]
