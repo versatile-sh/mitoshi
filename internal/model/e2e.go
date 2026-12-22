@@ -140,9 +140,8 @@ type E2ECarried struct {
 	Tests       int   `json:"tests"`
 }
 
-// E2ESpec is one spec file under one project; DurationMS sums its tests and StartedAt is nil when the report has no times.
-// NotRunReason is why no machine started the spec, so it has no result; empty for a spec that ran.
-// Runs is set for a tool that times specs and not attempts; DurationMS is then the longest of them.
+// E2ESpec is one spec file under one project; DurationMS sums its tests, or is the longest of Runs, set by a tool that times specs only.
+// StartedAt is nil when the report has no times; NotRunReason is why no machine started the spec, which then has no result.
 type E2ESpec struct {
 	Path       string       `json:"path"`
 	Project    string       `json:"project"`
