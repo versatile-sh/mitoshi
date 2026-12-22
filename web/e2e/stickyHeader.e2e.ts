@@ -36,10 +36,43 @@ const probe = (page: Page): Promise<Probe[]> =>
     return out
   })
 
+/** What shows over a pinned header while its rows go by under it. */
+const showsThrough = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const body = [...document.querySelectorAll<HTMLElement>('.cell-body')].find(
+      (b) => b.querySelector('.dt.is-sticky th') && b.scrollHeight > b.clientHeight + 1,
+    )
+    if (!body) return ['no panel with a pinned header scrolls']
+    const heads = [...body.querySelectorAll<HTMLElement>('.dt.is-sticky th')]
+    const seen = new Set<string>()
+    for (let top = 0; top < 240; top += 4) {
+      body.scrollTop = top
+      for (const th of heads) {
+        const box = th.getBoundingClientRect()
+        for (let x = box.left + 4; x < box.right; x += 8)
+          for (let y = box.top + 4; y < box.bottom; y += 8) {
+            const hit = document.elementFromPoint(x, y)
+            if (hit && !th.contains(hit)) seen.add(`${hit.tagName} ${hit.getAttribute('class') ?? ''}`)
+          }
+      }
+    }
+    return [...seen]
+  })
+
 test.describe('sticky table header', () => {
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== '1280x720', 'one desktop size is enough for a scroll position check')
   })
+
+  for (const hash of ['#/runs', '#/e2e?tab=tests', '#/e2e?tab=errors']) {
+    test(`hides the rows that go by under it on ${hash}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: HEIGHT })
+      await page.goto(`/?demo${hash}`)
+      await page.waitForLoadState('networkidle')
+      await page.locator('.dt.is-sticky th').first().waitFor()
+      expect(await showsThrough(page)).toEqual([])
+    })
+  }
 
   for (const [hash, minStuck] of PAGES) {
     test(`pins to the top of its panel body on ${hash}`, async ({ page }) => {

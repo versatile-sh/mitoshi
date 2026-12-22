@@ -819,7 +819,7 @@
 .dt.is-sticky th {
   position: sticky;
   inset-block-start: calc(var(--dt-sticky-top, 0px) + var(--bar-h, 0px));
-  z-index: var(--z-float);
+  z-index: var(--z-lift);
   background: var(--sunken);
 }
 .dt .dt-group td {
@@ -872,7 +872,7 @@
   .dt.is-stack.is-sticky thead {
     position: sticky;
     inset-block-start: calc(var(--dt-sticky-top, 0px) + var(--bar-h, 0px));
-    z-index: var(--z-float);
+    z-index: var(--z-lift);
     background: var(--raised);
   }
 }
