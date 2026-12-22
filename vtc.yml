@@ -8,5 +8,5 @@ gates:
         run: npx playwright test --trace retain-on-failure
         split:
           by: playwright
-          shards: 6
+          shards: 8
           args: ["--trace", "retain-on-failure"]
