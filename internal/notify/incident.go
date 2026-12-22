@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -43,37 +42,42 @@ func (s Spec) incidentType() bool {
 
 func (s Spec) urlOptional() bool { return s.Type == TypePagerDuty || s.Type == TypeOpsgenie }
 
-// Endpoint is the address the sink posts to: the value of its variable, or the one of the service when it names no variable. It is a secret.
+// Endpoint is the address the sink posts to: the value of its variable or file, or the one of the service when it names neither. It is a secret.
 func (s Spec) Endpoint(getenv func(string) string) string {
+	v, _ := s.address(getenv)
+	return v
+}
+
+func (s Spec) address(getenv func(string) string) (string, error) {
 	switch {
-	case s.URLEnv != "":
-		return getenv(s.URLEnv)
+	case s.url().Set():
+		return s.url().Read(getenv)
 	case s.Type == TypePagerDuty:
-		return pagerDutyURL
+		return pagerDutyURL, nil
 	case s.Type == TypeOpsgenie:
-		return opsgenieURL
+		return opsgenieURL, nil
 	}
-	return ""
+	return "", nil
 }
 
 func (s Spec) validateCredentials() error {
 	switch s.Type {
 	case TypeIncidentIO, TypeOpsgenie:
-		if !envName.MatchString(s.TokenEnv) {
-			return errors.New("token_env must name an environment variable that holds the API token")
+		if !s.token().Set() {
+			return errors.New("token_env must name an environment variable that holds the API token, or token_file a file")
 		}
-		if s.RoutingKeyEnv != "" {
+		if s.routingKey().Set() {
 			return errors.New("routing_key_env only applies to pagerduty sinks")
 		}
 	case TypePagerDuty:
-		if !envName.MatchString(s.RoutingKeyEnv) {
-			return errors.New("routing_key_env must name an environment variable that holds the routing key")
+		if !s.routingKey().Set() {
+			return errors.New("routing_key_env must name an environment variable that holds the routing key, or routing_key_file a file")
 		}
-		if s.TokenEnv != "" {
+		if s.token().Set() {
 			return errors.New("token_env does not apply to pagerduty sinks")
 		}
 	default:
-		if s.TokenEnv != "" || s.RoutingKeyEnv != "" {
+		if s.token().Set() || s.routingKey().Set() {
 			return errors.New("token_env and routing_key_env only apply to incident_io, pagerduty and opsgenie sinks")
 		}
 	}
@@ -81,37 +85,6 @@ func (s Spec) validateCredentials() error {
 }
 
 func (s *sink) incident() bool { return s.spec.incidentType() }
-
-func (s *sink) loadCredentials(getenv func(string) string) error {
-	switch s.spec.Type {
-	case TypeIncidentIO, TypeOpsgenie:
-		if s.token = getenv(s.spec.TokenEnv); s.token == "" {
-			return fmt.Errorf("environment variable %s is empty", s.spec.TokenEnv)
-		}
-	case TypePagerDuty:
-		if s.route = getenv(s.spec.RoutingKeyEnv); s.route == "" {
-			return fmt.Errorf("environment variable %s is empty", s.spec.RoutingKeyEnv)
-		}
-	}
-	return nil
-}
-
-func (s *sink) auth() (name, value string) {
-	switch s.spec.Type {
-	case TypeIncidentIO:
-		return "Authorization", "Bearer " + s.token
-	case TypeOpsgenie:
-		return "Authorization", "GenieKey " + s.token
-	}
-	return "", ""
-}
-
-func (s *sink) target(j job) string {
-	if s.spec.Type == TypeOpsgenie && j.alert.resolve {
-		return strings.TrimRight(s.url, "/") + "/" + url.PathEscape(j.alert.key) + "/close?identifierType=alias"
-	}
-	return s.url
-}
 
 func dedupKey(parts ...string) string {
 	k := "mitoshi:" + strings.Join(parts, ":")
@@ -127,7 +100,7 @@ func (n *Notifier) enqueueAll(s *sink, js []job) {
 		select {
 		case s.queue <- j:
 		default:
-			n.opt.Logger.Warn("notification dropped: queue full", "sink", s.name, "event", j.kind)
+			n.dropped(s, j, j.kind)
 		}
 	}
 }
@@ -136,7 +109,7 @@ func (s *sink) alertsOf(v model.RunView) []alert {
 	byKey := map[string]alert{}
 	for kind, sev := range s.kinds {
 		fs, ok := raised(kind, sev, v)
-		if !ok {
+		if !ok || !s.hears(kind, v.Run) {
 			continue
 		}
 		if kind == EventFailure {
@@ -172,7 +145,7 @@ func (s *sink) alertsOf(v model.RunView) []alert {
 }
 
 func (n *Notifier) incidentJobs(s *sink, v model.RunView, now time.Time) []job {
-	if !n.markSeen(fmt.Sprintf("%s|%s|%d|%d|incident", s.name, v.Run.Repo, v.Run.ID, v.Run.Attempt)) {
+	if !n.markSeen(fmt.Sprintf("%s|%s|%d|%d|incident", s.id, v.Run.Repo, v.Run.ID, v.Run.Attempt)) {
 		return nil
 	}
 	raisedNow := s.alertsOf(v)
@@ -270,12 +243,12 @@ func details(j job) map[string]any {
 	return d
 }
 
-func incidentBody(s *sink, j job) []byte {
+func incidentBody(typ, route string, j job) []byte {
 	a, p := j.alert, j.payload
 	var out any
-	switch s.spec.Type {
+	switch typ {
 	case TypePagerDuty:
-		m := map[string]any{"routing_key": s.route, "dedup_key": a.key, "event_action": "trigger"}
+		m := map[string]any{"routing_key": route, "dedup_key": a.key, "event_action": "trigger"}
 		if a.resolve {
 			m["event_action"] = "resolve"
 		} else {

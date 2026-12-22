@@ -26,6 +26,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/httpretry"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/secret"
 	"github.com/versatile-sh/mitoshi/internal/textx"
 )
 
@@ -39,6 +40,8 @@ const (
 	TypeIncidentIO = "incident_io"
 	TypePagerDuty  = "pagerduty"
 	TypeOpsgenie   = "opsgenie"
+
+	TypeHTTP = "http"
 )
 
 // Event kinds.
@@ -46,6 +49,7 @@ const (
 	EventFailure    = "failure"
 	EventRegression = "regression"
 	EventFinding    = "finding"
+	EventTest       = "test"
 )
 
 // Schema is the value of Payload.Schema.
@@ -61,7 +65,8 @@ const (
 
 var envName = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 
-// Spec declares one sink; the URL and the signing secret live in the environment variables it names.
+// Spec declares one sink; the address and the secrets live in the variables or the files that it names.
+// HTTP is the request of a sink of type http and Extension the extension that brought the sink.
 type Spec struct {
 	Type          string
 	URLEnv        string
@@ -71,6 +76,14 @@ type Spec struct {
 	On            []string
 	Name          string
 	Repos         []string
+
+	URLFile        string
+	SecretFile     string
+	TokenFile      string
+	RoutingKeyFile string
+
+	HTTP      *HTTP
+	Extension string
 }
 
 // Validate checks the shape of s without reading the environment.
@@ -78,21 +91,33 @@ func (s Spec) Validate() error {
 	switch s.Type {
 	case TypeWebhook, TypeSlack, TypeTeams, TypeGeneric, TypeIncidentIO, TypePagerDuty, TypeOpsgenie:
 	default:
-		return fmt.Errorf("type %q must be webhook, slack, teams, generic, incident_io, pagerduty or opsgenie", s.Type)
+		if s.Type != TypeHTTP || s.HTTP == nil {
+			return fmt.Errorf("type %q must be webhook, slack, teams, generic, incident_io, pagerduty or opsgenie", s.Type)
+		}
 	}
-	if (s.URLEnv != "" || !s.urlOptional()) && !envName.MatchString(s.URLEnv) {
-		return errors.New("url_env must name an environment variable such as MITOSHI_HOOK_URL")
+	if s.URLFile == "" && (s.URLEnv != "" || !s.urlOptional()) && !envName.MatchString(s.URLEnv) {
+		return errors.New("url_env must name an environment variable such as MITOSHI_HOOK_URL, or url_file a file")
 	}
-	if s.SecretEnv != "" {
+	if s.SecretEnv != "" || s.SecretFile != "" {
 		if s.Type != TypeWebhook {
 			return errors.New("secret_env only applies to webhook sinks")
 		}
-		if !envName.MatchString(s.SecretEnv) {
-			return errors.New("secret_env must name an environment variable")
+	}
+	for _, r := range []struct {
+		key string
+		ref secret.Ref
+	}{{"url", s.url()}, {"secret", secret.Ref{Env: s.SecretEnv, File: s.SecretFile}}, {"token", s.token()}, {"routing_key", s.routingKey()}} {
+		if err := r.ref.Check(r.key); err != nil {
+			return err
 		}
 	}
 	if err := s.validateCredentials(); err != nil {
 		return err
+	}
+	if s.HTTP != nil {
+		if err := s.HTTP.validate(); err != nil {
+			return err
+		}
 	}
 	for _, o := range s.On {
 		if _, _, err := parseOn(o); err != nil {
@@ -125,13 +150,6 @@ func wider(kind, a, b string) bool {
 		return number(a) < number(b)
 	}
 	return model.SeverityRank(a) < model.SeverityRank(b)
-}
-
-func (s Spec) secretName() string {
-	if s.SecretEnv != "" {
-		return s.SecretEnv
-	}
-	return s.URLEnv + "_SECRET"
 }
 
 // RunInfo is the run part of a Payload.
@@ -206,7 +224,7 @@ func VerifyAt(secret []byte, timestamp string, body []byte, signature string, no
 	return Verify(secret, timestamp, body, signature)
 }
 
-// Options tune a Notifier; the zero value is production behaviour.
+// Options tune a Notifier; the zero value is production behaviour. OnDelivery hears of every message, delivered or not, and must not block.
 type Options struct {
 	Getenv   func(string) string
 	Client   *http.Client
@@ -216,6 +234,8 @@ type Options struct {
 	Backoff  time.Duration
 	Attempts int
 	Queue    int
+
+	OnDelivery func(Delivery)
 }
 
 type job struct {
@@ -225,29 +245,18 @@ type job struct {
 	alert   alert
 }
 
-type sink struct {
-	spec   Spec
-	name   string
-	url    string
-	secret []byte
-	kinds  map[string]string
-	queue  chan job
-	token  string
-	route  string
-	open   map[string]openAlert
-	green  map[string]time.Time
-	tests  map[string]map[string]time.Time
-}
-
 // Notifier fans completed runs out to its sinks; Observe never blocks and never fails.
 type Notifier struct {
-	sinks   []*sink
-	opt     Options
-	started time.Time
+	opt  Options
+	ctx  context.Context
+	list sync.RWMutex
+
+	sinks []*sink
 
 	mu    sync.Mutex
 	seen  map[string]struct{}
 	order []string
+	log   []Delivery
 
 	cancel   context.CancelFunc
 	wg       sync.WaitGroup
@@ -287,65 +296,13 @@ func New(ctx context.Context, specs []Spec, o Options) (*Notifier, error) {
 	if o.Logger == nil {
 		o.Logger = slog.New(slog.DiscardHandler)
 	}
-	n := &Notifier{opt: o, started: o.Now(), seen: map[string]struct{}{}, stop: make(chan struct{})}
-	for i, sp := range specs {
-		if err := sp.Validate(); err != nil {
-			return nil, fmt.Errorf("sink %d: %w", i+1, err)
-		}
-		s, err := newSink(i, sp, o)
-		if err != nil {
-			return nil, err
-		}
-		n.sinks = append(n.sinks, s)
-	}
-	ctx, cancel := context.WithCancel(ctx)
-	n.cancel = cancel
-	for _, s := range n.sinks {
-		n.wg.Add(1)
-		go func() {
-			defer n.wg.Done()
-			n.deliver(ctx, s)
-		}()
+	n := &Notifier{opt: o, seen: map[string]struct{}{}, stop: make(chan struct{})}
+	n.ctx, n.cancel = context.WithCancel(ctx)
+	if err := n.Reconfigure(specs); err != nil {
+		n.cancel()
+		return nil, err
 	}
 	return n, nil
-}
-
-func newSink(i int, sp Spec, o Options) (*sink, error) {
-	name := sp.Name
-	if name == "" {
-		name = sp.Type + "-" + strconv.Itoa(i+1)
-	}
-	raw := sp.Endpoint(o.Getenv)
-	if sp.URLEnv != "" {
-		if raw == "" {
-			return nil, fmt.Errorf("sink %s: environment variable %s is empty", name, sp.URLEnv)
-		}
-		if err := sp.checkURL(raw); err != nil {
-			return nil, fmt.Errorf("sink %s: %s: %w", name, sp.URLEnv, err)
-		}
-	}
-	s := &sink{spec: sp, name: name, url: raw, kinds: map[string]string{}, queue: make(chan job, o.Queue), open: map[string]openAlert{}, green: map[string]time.Time{}, tests: map[string]map[string]time.Time{}}
-	if err := s.loadCredentials(o.Getenv); err != nil {
-		return nil, fmt.Errorf("sink %s: %w", name, err)
-	}
-	on := sp.On
-	if len(on) == 0 {
-		on = []string{EventFailure}
-	}
-	for _, e := range on {
-		k, limit, _ := parseOn(e)
-		if cur, ok := s.kinds[k]; !ok || wider(k, limit, cur) {
-			s.kinds[k] = limit
-		}
-	}
-	if sp.Type == TypeWebhook {
-		sec := o.Getenv(sp.secretName())
-		if sec == "" {
-			return nil, fmt.Errorf("sink %s: webhook sinks are signed; set the secret in %s", name, sp.secretName())
-		}
-		s.secret = []byte(sec)
-	}
-	return s, nil
 }
 
 // CheckURL accepts an https URL without credentials, or http only for loopback.
@@ -428,15 +385,17 @@ func payloadOf(kind string, v model.RunView, fs []model.Finding, at time.Time) P
 
 // Wants reports whether a sink needs what the detectors say of run: any completed run for a regression or finding sink, a failed one for a failure sink.
 func (n *Notifier) Wants(run model.Run) bool {
-	if n == nil || run.Status != model.StatusCompleted || completedAt(run).Before(n.started) {
+	if n == nil || run.Status != model.StatusCompleted {
 		return false
 	}
+	n.list.RLock()
+	defer n.list.RUnlock()
 	for _, s := range n.sinks {
 		if !s.spec.Takes(run.Repo) {
 			continue
 		}
 		for kind := range s.kinds {
-			if kind == EventRegression || kind == EventFinding || kind == EventFailure && failed(run) {
+			if s.hears(kind, run) && (kind == EventRegression || kind == EventFinding || kind == EventFailure && failed(run)) {
 				return true
 			}
 		}
@@ -448,23 +407,27 @@ func failed(run model.Run) bool {
 	return run.Conclusion == model.ConclusionFailure || run.Conclusion == model.ConclusionTimedOut
 }
 
-// Observe queues the notifications a view raises; only a run that completed after the notifier started can raise one, and each (run, event, sink) is sent once.
+// Observe queues the notifications a view raises; only a run that completed after the sink was there can raise one, and each (run, event, sink) is sent once.
 func (n *Notifier) Observe(v model.RunView) {
-	if n == nil || v.Run.Status != model.StatusCompleted || completedAt(v.Run).Before(n.started) {
+	if n == nil || v.Run.Status != model.StatusCompleted {
 		return
 	}
 	now := n.opt.Now()
+	n.list.RLock()
+	defer n.list.RUnlock()
 	for _, s := range n.sinks {
 		if !s.spec.Takes(v.Run.Repo) {
 			continue
 		}
 		if s.incident() {
-			n.enqueueAll(s, n.incidentJobs(s, v, now))
+			if s.hearsAny(v.Run) {
+				n.enqueueAll(s, n.incidentJobs(s, v, now))
+			}
 			continue
 		}
 		for kind, sev := range s.kinds {
 			fs, ok := raised(kind, sev, v)
-			if !ok {
+			if !ok || !s.hears(kind, v.Run) {
 				continue
 			}
 			n.offer(s, job{key: jobKey(s, v, kind, sev), kind: kind, payload: payloadOf(kind, v, fs, now)}, eventName(kind, sev))
@@ -480,7 +443,7 @@ func (n *Notifier) offer(s *sink, j job, event string) {
 	case s.queue <- j:
 	default:
 		n.forget(j.key)
-		n.opt.Logger.Warn("notification dropped: queue full", "sink", s.name, "event", event)
+		n.dropped(s, j, event)
 	}
 }
 
@@ -490,7 +453,7 @@ func (n *Notifier) Send(ctx context.Context, v model.RunView) {
 		return
 	}
 	now := n.opt.Now()
-	for _, s := range n.sinks {
+	for _, s := range n.current() {
 		if !s.spec.Takes(v.Run.Repo) {
 			continue
 		}
@@ -523,7 +486,7 @@ func eventName(kind, sev string) string {
 }
 
 func jobKey(s *sink, v model.RunView, kind, sev string) string {
-	return fmt.Sprintf("%s|%s|%d|%d|%s", s.name, v.Run.Repo, v.Run.ID, v.Run.Attempt, eventName(kind, sev))
+	return fmt.Sprintf("%s|%s|%d|%d|%s", s.id, v.Run.Repo, v.Run.ID, v.Run.Attempt, eventName(kind, sev))
 }
 
 func raised(kind, sev string, v model.RunView) ([]model.Finding, bool) {
@@ -552,33 +515,6 @@ func raised(kind, sev string, v model.RunView) ([]model.Finding, bool) {
 	}
 }
 
-func (n *Notifier) deliver(ctx context.Context, s *sink) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-n.stop:
-			n.drain(ctx, s)
-			return
-		case j := <-s.queue:
-			n.deliverOne(ctx, s, j)
-		}
-	}
-}
-
-func (n *Notifier) drain(ctx context.Context, s *sink) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case j := <-s.queue:
-			n.deliverOne(ctx, s, j)
-		default:
-			return
-		}
-	}
-}
-
 func (n *Notifier) deliverOne(ctx context.Context, s *sink, j job) {
 	if err := n.send(ctx, s, j); err != nil && ctx.Err() == nil {
 		if j.alert.key == "" {
@@ -588,14 +524,16 @@ func (n *Notifier) deliverOne(ctx context.Context, s *sink, j job) {
 	}
 }
 
-func deliveryBody(s *sink, j job) ([]byte, error) {
+func deliveryBody(s *sink, c credentials, j job) ([]byte, error) {
 	switch {
 	case s.incident():
-		return incidentBody(s, j), nil
+		return incidentBody(s.spec.Type, c.route, j), nil
 	case s.spec.Type == TypeSlack:
 		return json.Marshal(map[string]string{"text": slackText(j.payload)})
 	case s.spec.Type == TypeTeams:
 		return teamsBody(j.payload)
+	case s.spec.HTTP != nil && s.spec.HTTP.Body != nil:
+		return s.spec.HTTP.Body(j.payload)
 	}
 	return json.Marshal(j.payload)
 }
@@ -618,42 +556,58 @@ func retryable(err error) bool {
 }
 
 func (n *Notifier) send(ctx context.Context, s *sink, j job) error {
-	body, err := deliveryBody(s, j)
-	if err != nil {
-		return fmt.Errorf("%w: %w", errNotRetryable, err)
-	}
-	delivery := sha256.Sum256([]byte(j.key))
-	wait := n.opt.Backoff
-	for attempt := 1; attempt <= n.opt.Attempts; attempt++ {
-		var after time.Duration
-		after, err = n.post(ctx, s, j, body, hex.EncodeToString(delivery[:8]))
-		if err == nil {
-			return nil
-		}
-		if !retryable(err) || attempt == n.opt.Attempts || ctx.Err() != nil {
-			break
-		}
-		d := wait
-		if after > d {
-			d = after
-		}
-		if d > maxBackoff {
-			d = maxBackoff
-		}
-		if n.opt.Sleep(ctx, d) != nil {
-			break
-		}
-		wait *= 2
-	}
+	_, err := n.try(ctx, s, j, n.opt.Attempts)
 	return err
 }
 
-func (n *Notifier) post(ctx context.Context, s *sink, j job, body []byte, delivery string) (time.Duration, error) {
+func (n *Notifier) try(ctx context.Context, s *sink, j job, attempts int) (Delivery, error) {
+	began := time.Now()
+	var a answer
+	tries := 0
+	c, err := s.spec.credentials(n.opt.Getenv)
+	if err != nil {
+		err = fmt.Errorf("%w: %w", ErrUnusable, err)
+	} else {
+		var body []byte
+		if body, err = deliveryBody(s, c, j); err != nil {
+			err = fmt.Errorf("%w: %w", ErrBody, err)
+		} else {
+			a, tries, err = n.attempts(ctx, s, c, j, body, attempts)
+		}
+	}
+	return n.record(s, j, a.status, tries, time.Since(began), err), err
+}
+
+type answer struct {
+	status int
+	after  time.Duration
+}
+
+func (n *Notifier) attempts(ctx context.Context, s *sink, c credentials, j job, body []byte, most int) (answer, int, error) {
+	delivery := sha256.Sum256([]byte(j.key))
+	wait := n.opt.Backoff
+	for attempt := 1; ; attempt++ {
+		a, err := n.post(ctx, s, c, j, body, hex.EncodeToString(delivery[:8]))
+		if err == nil || !retryable(err) || attempt >= most || ctx.Err() != nil {
+			return a, attempt, err
+		}
+		if n.opt.Sleep(ctx, min(max(wait, a.after), maxBackoff)) != nil {
+			return a, attempt, err
+		}
+		wait *= 2
+	}
+}
+
+func (n *Notifier) post(ctx context.Context, s *sink, c credentials, j job, body []byte, delivery string) (answer, error) {
 	rctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(rctx, http.MethodPost, s.target(j), bytes.NewReader(body))
+	method := http.MethodPost
+	if s.spec.HTTP != nil && s.spec.HTTP.Method != "" {
+		method = s.spec.HTTP.Method
+	}
+	req, err := http.NewRequestWithContext(rctx, method, c.target(s.spec.Type, j), bytes.NewReader(body))
 	if err != nil {
-		return 0, fmt.Errorf("%w: request could not be built", errNotRetryable)
+		return answer{}, fmt.Errorf("%w: request could not be built", errNotRetryable)
 	}
 	req.Header.Set("Content-Type", contentJSON)
 	req.Header.Set("User-Agent", "mitoshi")
@@ -661,13 +615,13 @@ func (n *Notifier) post(ctx context.Context, s *sink, j job, body []byte, delive
 		req.Header.Set(HeaderEvent, j.kind)
 		req.Header.Set(HeaderDelivery, delivery)
 	}
-	if name, value := s.auth(); name != "" {
-		req.Header.Set(name, value)
+	for k, v := range c.headers {
+		req.Header[k] = v
 	}
-	if s.secret != nil {
+	if c.secret != nil {
 		ts := strconv.FormatInt(n.opt.Now().Unix(), 10)
 		req.Header.Set(HeaderTimestamp, ts)
-		req.Header.Set(HeaderSignature, Sign(s.secret, ts, body))
+		req.Header.Set(HeaderSignature, Sign(c.secret, ts, body))
 	}
 	resp, err := n.opt.Client.Do(req)
 	if err != nil {
@@ -675,14 +629,14 @@ func (n *Notifier) post(ctx context.Context, s *sink, j job, body []byte, delive
 		if errors.As(err, &ue) {
 			err = ue.Err
 		}
-		return 0, fmt.Errorf("request failed: %w", err)
+		return answer{}, fmt.Errorf("request failed: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, errorBodyCap))
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-		return 0, nil
+		return answer{status: resp.StatusCode}, nil
 	}
-	return httpretry.After(resp.Header, n.opt.Now()), httpStatusError{resp.StatusCode}
+	return answer{resp.StatusCode, httpretry.After(resp.Header, n.opt.Now())}, httpStatusError{resp.StatusCode}
 }
 
 var slackEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
@@ -694,6 +648,9 @@ func slackClean(s string, max int) string {
 }
 
 func slackText(p Payload) string {
+	if p.Event == EventTest {
+		return testNote
+	}
 	head := fmt.Sprintf("*%s* %s #%d", slackClean(p.Event, 40), slackClean(p.Run.Repo, 140), p.Run.ID)
 	if p.Run.Workflow != "" {
 		head += " " + slackClean(p.Run.Workflow, 100)

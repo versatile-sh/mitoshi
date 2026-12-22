@@ -19,6 +19,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/notify"
+	"github.com/versatile-sh/mitoshi/internal/secret"
 )
 
 var (
@@ -34,7 +35,7 @@ const (
 	MaxFlushS     = 3600
 )
 
-// OTLPSpec declares the OTLP/HTTP export; the endpoint and the headers live in the environment variables it names.
+// OTLPSpec declares the OTLP/HTTP export; the endpoint and the headers live in the environment variables or the files it names.
 type OTLPSpec struct {
 	EndpointEnv string
 	HeadersEnv  string
@@ -42,6 +43,22 @@ type OTLPSpec struct {
 	Metrics     bool
 	Batch       int
 	FlushS      int
+
+	EndpointFile string
+	HeadersFile  string
+}
+
+func (s OTLPSpec) endpoint() secret.Ref { return secret.Ref{Env: s.EndpointEnv, File: s.EndpointFile} }
+func (s OTLPSpec) headers() secret.Ref  { return secret.Ref{Env: s.HeadersEnv, File: s.HeadersFile} }
+
+// In returns s with its relative files resolved from dir.
+func (s Spec) In(dir string) Spec {
+	if s.OTLP != nil {
+		o := *s.OTLP
+		o.EndpointFile, o.HeadersFile = secret.Resolve(dir, o.EndpointFile), secret.Resolve(dir, o.HeadersFile)
+		s.OTLP = &o
+	}
+	return s
 }
 
 // Spec declares every opt-in export; the zero value exports nothing.
@@ -65,11 +82,11 @@ func CheckGrafanaURL(raw string) error {
 
 // Validate checks the shape of s without reading the environment.
 func (s OTLPSpec) Validate() error {
-	if !envName.MatchString(s.EndpointEnv) {
-		return errors.New("otlp endpoint_env must name an environment variable such as MITOSHI_OTLP_ENDPOINT")
+	if s.EndpointFile == "" && !envName.MatchString(s.EndpointEnv) {
+		return errors.New("otlp endpoint_env must name an environment variable such as MITOSHI_OTLP_ENDPOINT, or endpoint_file a file")
 	}
-	if s.HeadersEnv != "" && !envName.MatchString(s.HeadersEnv) {
-		return errors.New("otlp headers_env must name an environment variable")
+	if err := errors.Join(s.endpoint().Check("otlp endpoint"), s.headers().Check("otlp headers")); err != nil {
+		return err
 	}
 	if !s.Traces && !s.Metrics {
 		return errors.New("otlp needs traces or metrics turned on")
@@ -106,6 +123,7 @@ func ParseHeaders(raw string) (http.Header, error) {
 
 // Options tune an Exporter; the zero value is production behaviour apart from Now, which is required.
 // DefaultBranch names the default branch of a repository for the ref class and must never block; Prices prices the runner series.
+// Live keeps an exporter that exports nothing, for a server where Reconfigure may turn an export on.
 type Options struct {
 	Getenv        func(string) string
 	Client        *http.Client
@@ -117,6 +135,7 @@ type Options struct {
 	Queue         int
 	DefaultBranch func(repo string) string
 	Prices        cost.Table
+	Live          bool
 }
 
 // InFlight is how many runs of one repository are queued and running now.
@@ -135,33 +154,43 @@ type Status struct {
 
 // Exporter turns completed runs into Prometheus series and OTLP traces and metrics; Observe never blocks and never fails.
 type Exporter struct {
-	spec    Spec
 	opt     Options
-	ci      *CI
-	started time.Time
+	ctx     context.Context
+	dropped atomic.Uint64
 
-	endpoint string
-	headers  http.Header
-	queue    chan []Span
-	observed atomic.Uint64
-	dropped  atomic.Uint64
+	swap sync.RWMutex
+	on   *exporting
 
 	mu     sync.Mutex
 	seen   map[string]struct{}
 	order  []string
 	rates  func() map[string]int
 	flight func() []InFlight
+}
 
+type exporting struct {
+	spec     Spec
+	ci       *CI
+	started  time.Time
+	observed *atomic.Uint64
+	pipe     *pipe
+}
+
+type pipe struct {
+	spec   OTLPSpec
+	queue  chan []Span
 	cancel context.CancelFunc
-	wg     sync.WaitGroup
+	done   chan struct{}
 }
 
 const seenCap = 8192
 
-// New validates spec against the environment and starts the OTLP worker when it is enabled; it returns nil when spec exports nothing.
+func (s Spec) idle() bool { return !s.Prometheus && s.OTLP == nil }
+
+// New validates spec against the environment and starts the OTLP worker when it is enabled; it returns nil when spec exports nothing, unless Options.Live asks for one.
 // It fails when the endpoint variable is empty or not an https URL, or the headers are malformed.
 func New(ctx context.Context, spec Spec, o Options) (*Exporter, error) {
-	if !spec.Prometheus && spec.OTLP == nil {
+	if spec.idle() && !o.Live {
 		return nil, nil
 	}
 	if o.Now == nil {
@@ -191,39 +220,100 @@ func New(ctx context.Context, spec Spec, o Options) (*Exporter, error) {
 	if o.Logger == nil {
 		o.Logger = slog.New(slog.DiscardHandler)
 	}
-	x := &Exporter{spec: spec, opt: o, started: o.Now(), seen: map[string]struct{}{}}
-	x.ci = NewCI(x.started)
-	x.ci.SetDefaultBranch(o.DefaultBranch)
-	x.ci.SetPrices(o.Prices)
-	if spec.OTLP == nil {
-		return x, nil
-	}
-	if err := spec.OTLP.Validate(); err != nil {
+	x := &Exporter{opt: o, ctx: ctx, seen: map[string]struct{}{}}
+	put, err := x.Prepare(spec, o.Prices)
+	if err != nil {
 		return nil, err
 	}
-	x.endpoint = strings.TrimRight(o.Getenv(spec.OTLP.EndpointEnv), "/")
-	if x.endpoint == "" {
-		return nil, fmt.Errorf("otlp: environment variable %s is empty", spec.OTLP.EndpointEnv)
-	}
-	if err := notify.CheckURL(x.endpoint); err != nil {
-		return nil, fmt.Errorf("otlp: %s: %w", spec.OTLP.EndpointEnv, err)
-	}
-	if spec.OTLP.HeadersEnv != "" {
-		h, err := ParseHeaders(o.Getenv(spec.OTLP.HeadersEnv))
-		if err != nil {
-			return nil, fmt.Errorf("otlp: %s: %w", spec.OTLP.HeadersEnv, err)
-		}
-		x.headers = h
-	}
-	x.queue = make(chan []Span, o.Queue)
-	wctx, cancel := context.WithCancel(ctx)
-	x.cancel = cancel
-	x.wg.Add(1)
-	go func() {
-		defer x.wg.Done()
-		x.run(wctx)
-	}()
+	put()
 	return x, nil
+}
+
+func (s OTLPSpec) target(getenv func(string) string) (string, http.Header, error) {
+	raw, err := s.endpoint().Read(getenv)
+	if err != nil {
+		return "", nil, fmt.Errorf("otlp: %w", err)
+	}
+	raw = strings.TrimRight(raw, "/")
+	if err := notify.CheckURL(raw); err != nil {
+		return "", nil, fmt.Errorf("otlp: %s: %w", s.endpoint().Name(), err)
+	}
+	if !s.headers().Set() {
+		return raw, nil, nil
+	}
+	v := ""
+	if s.HeadersFile == "" {
+		v = getenv(s.HeadersEnv)
+	} else if v, err = s.headers().Read(getenv); err != nil {
+		return "", nil, fmt.Errorf("otlp: %w", err)
+	}
+	h, err := ParseHeaders(v)
+	if err != nil {
+		return "", nil, fmt.Errorf("otlp: %s: %w", s.headers().Name(), err)
+	}
+	return raw, h, nil
+}
+
+// Prepare checks spec and returns the function that puts it to work with prices. The series go on while an export stays on, and what an OTLP worker held is sent before it ends.
+func (x *Exporter) Prepare(spec Spec, prices cost.Table) (put func(), err error) {
+	if spec.OTLP != nil {
+		if err := spec.OTLP.Validate(); err != nil {
+			return nil, err
+		}
+		if on := x.current(); on == nil || on.pipe == nil || on.pipe.spec != *spec.OTLP {
+			if _, _, err := spec.OTLP.target(x.opt.Getenv); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return func() { x.replace(spec, prices) }, nil
+}
+
+func (x *Exporter) replace(spec Spec, prices cost.Table) {
+	x.swap.Lock()
+	defer x.swap.Unlock()
+	old := x.on
+	if spec.idle() {
+		x.on = nil
+		old.end()
+		return
+	}
+	next := &exporting{spec: spec, started: x.opt.Now(), observed: &atomic.Uint64{}}
+	if old != nil {
+		next.ci, next.started, next.observed = old.ci, old.started, old.observed
+	} else {
+		next.ci = NewCI(next.started)
+		next.ci.SetDefaultBranch(x.opt.DefaultBranch)
+	}
+	next.ci.SetPrices(prices)
+	x.on = next
+	switch {
+	case spec.OTLP == nil:
+		old.end()
+	case old != nil && old.pipe != nil && old.pipe.spec == *spec.OTLP:
+		next.pipe = old.pipe
+	default:
+		old.end()
+		ctx, cancel := context.WithCancel(x.ctx)
+		p := &pipe{spec: *spec.OTLP, queue: make(chan []Span, x.opt.Queue), cancel: cancel, done: make(chan struct{})}
+		next.pipe = p
+		go func() {
+			defer close(p.done)
+			x.run(ctx, next, p)
+		}()
+	}
+}
+
+func (e *exporting) end() {
+	if e != nil && e.pipe != nil {
+		e.pipe.cancel()
+	}
+}
+
+func (x *Exporter) current() *exporting {
+	x.swap.RLock()
+	defer x.swap.RUnlock()
+	return x.on
 }
 
 func sleep(ctx context.Context, d time.Duration) error {
@@ -273,8 +363,8 @@ func (x *Exporter) hasInFlight() bool {
 	return x.flight != nil
 }
 
-func (x *Exporter) snapshot() Snapshot {
-	s := x.ci.Snapshot()
+func (x *Exporter) snapshot(on *exporting) Snapshot {
+	s := on.ci.Snapshot()
 	x.mu.Lock()
 	f := x.flight
 	x.mu.Unlock()
@@ -297,23 +387,29 @@ func (x *Exporter) Status() Status {
 	if x == nil {
 		return Status{}
 	}
+	on := x.current()
+	if on == nil {
+		return Status{}
+	}
 	return Status{
-		Prometheus: x.spec.Prometheus,
-		OTLP:       x.spec.OTLP != nil,
-		Since:      x.started,
-		Observed:   x.observed.Load(),
+		Prometheus: on.spec.Prometheus,
+		OTLP:       on.spec.OTLP != nil,
+		Since:      on.started,
+		Observed:   on.observed.Load(),
 	}
 }
 
 // PrometheusEnabled reports whether the CI series are part of /metrics.
-func (x *Exporter) PrometheusEnabled() bool { return x != nil && x.spec.Prometheus }
+func (x *Exporter) PrometheusEnabled() bool { return x.Status().Prometheus }
 
 // WritePrometheus appends the CI series to a /metrics response; it writes nothing unless Prometheus export is on.
 func (x *Exporter) WritePrometheus(w io.Writer) {
-	if !x.PrometheusEnabled() {
+	if x == nil {
 		return
 	}
-	WritePrometheus(w, x.snapshot(), x.currentRates())
+	if on := x.current(); on != nil && on.spec.Prometheus {
+		WritePrometheus(w, x.snapshot(on), x.currentRates())
+	}
 }
 
 func (x *Exporter) markSeen(key string) bool {
@@ -338,35 +434,43 @@ func completedAt(r model.Run) time.Time {
 	return r.UpdatedAt
 }
 
-// Wants reports whether run is one Observe counts, so its findings and footprints are worth reading.
-func (x *Exporter) Wants(run model.Run) bool {
-	return x != nil && run.Status == model.StatusCompleted && !completedAt(run).Before(x.started)
+func (e *exporting) wants(run model.Run) bool {
+	return e != nil && run.Status == model.StatusCompleted && !completedAt(run).Before(e.started)
 }
+
+// Wants reports whether run is one Observe counts, so its findings and footprints are worth reading.
+func (x *Exporter) Wants(run model.Run) bool { return x != nil && x.current().wants(run) }
 
 // Observe records a view; only a run that completed after the exporter started counts, and each run attempt counts once.
 // costUSD is the run price in dollars, nil when unpriced.
 func (x *Exporter) Observe(v model.RunView, costUSD *float64) {
-	if !x.Wants(v.Run) {
+	if x == nil {
+		return
+	}
+	x.swap.RLock()
+	defer x.swap.RUnlock()
+	on := x.on
+	if !on.wants(v.Run) {
 		return
 	}
 	if !x.markSeen(v.Run.Repo + "|" + strconv.FormatInt(v.Run.ID, 10) + "|" + strconv.Itoa(v.Run.Attempt)) {
 		return
 	}
-	x.ci.Observe(v, costUSD)
-	x.observed.Add(1)
-	if x.spec.OTLP == nil || !x.spec.OTLP.Traces {
+	on.ci.Observe(v, costUSD)
+	on.observed.Add(1)
+	if on.pipe == nil || !on.pipe.spec.Traces {
 		return
 	}
 	select {
-	case x.queue <- Spans(v, costUSD):
+	case on.pipe.queue <- Spans(v, costUSD):
 	default:
 		x.dropped.Add(1)
 		x.opt.Logger.Warn("trace export dropped: queue full")
 	}
 }
 
-func (x *Exporter) run(ctx context.Context) {
-	spec := x.spec.OTLP
+func (x *Exporter) run(ctx context.Context, on *exporting, p *pipe) {
+	spec := p.spec
 	tick := time.NewTicker(time.Duration(spec.FlushS) * time.Second)
 	defer tick.Stop()
 	var batch [][]Span
@@ -377,15 +481,15 @@ func (x *Exporter) run(ctx context.Context) {
 			for _, b := range batch {
 				spans = append(spans, b...)
 			}
-			if err := x.post(ctx, "/v1/traces", TracesBody(spans), attempts); err != nil && ctx.Err() == nil {
+			if err := x.post(ctx, spec, "/v1/traces", TracesBody(spans), attempts); err != nil && ctx.Err() == nil {
 				x.opt.Logger.Warn("trace export failed", "runs", len(batch), "error", err.Error())
 			}
 			batch = batch[:0]
 		}
 		if spec.Metrics {
-			if n := x.observed.Load(); n != pushed || x.hasInFlight() {
-				body := MetricsBody(x.snapshot(), x.currentRates(), x.opt.Now())
-				if err := x.post(ctx, "/v1/metrics", body, attempts); err != nil {
+			if n := on.observed.Load(); n != pushed || x.hasInFlight() {
+				body := MetricsBody(x.snapshot(on), x.currentRates(), x.opt.Now())
+				if err := x.post(ctx, spec, "/v1/metrics", body, attempts); err != nil {
 					if ctx.Err() == nil {
 						x.opt.Logger.Warn("metric export failed", "error", err.Error())
 					}
@@ -401,7 +505,7 @@ func (x *Exporter) run(ctx context.Context) {
 			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 			for drained := false; !drained; {
 				select {
-				case s := <-x.queue:
+				case s := <-p.queue:
 					batch = append(batch, s)
 				default:
 					drained = true
@@ -410,7 +514,7 @@ func (x *Exporter) run(ctx context.Context) {
 			flush(fctx, 1)
 			cancel()
 			return
-		case s := <-x.queue:
+		case s := <-p.queue:
 			batch = append(batch, s)
 			if len(batch) >= spec.Batch {
 				flush(ctx, x.opt.Attempts)
@@ -433,12 +537,15 @@ func retryable(err error) bool {
 	return true
 }
 
-func (x *Exporter) post(ctx context.Context, path string, body []byte, attempts int) error {
-	var err error
+func (x *Exporter) post(ctx context.Context, spec OTLPSpec, path string, body []byte, attempts int) error {
+	endpoint, headers, err := spec.target(x.opt.Getenv)
+	if err != nil {
+		return err
+	}
 	wait := x.opt.Backoff
 	for attempt := 1; attempt <= attempts; attempt++ {
 		var after time.Duration
-		after, err = x.once(ctx, path, body)
+		after, err = x.once(ctx, endpoint+path, headers, body)
 		if err == nil {
 			return nil
 		}
@@ -457,14 +564,14 @@ func (x *Exporter) post(ctx context.Context, path string, body []byte, attempts 
 	return err
 }
 
-func (x *Exporter) once(ctx context.Context, path string, body []byte) (time.Duration, error) {
+func (x *Exporter) once(ctx context.Context, address string, headers http.Header, body []byte) (time.Duration, error) {
 	rctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(rctx, http.MethodPost, x.endpoint+path, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(rctx, http.MethodPost, address, bytes.NewReader(body))
 	if err != nil {
 		return 0, errors.New("request could not be built")
 	}
-	for k, vs := range x.headers {
+	for k, vs := range headers {
 		for _, v := range vs {
 			req.Header.Add(k, v)
 		}
@@ -493,9 +600,11 @@ func (x *Exporter) once(ctx context.Context, path string, body []byte) (time.Dur
 
 // Close stops the OTLP worker after one last delivery attempt of what is buffered.
 func (x *Exporter) Close() {
-	if x == nil || x.cancel == nil {
+	if x == nil {
 		return
 	}
-	x.cancel()
-	x.wg.Wait()
+	if on := x.current(); on != nil && on.pipe != nil {
+		on.pipe.cancel()
+		<-on.pipe.done
+	}
 }

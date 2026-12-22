@@ -231,6 +231,34 @@ func TestIdleBackoffDoublesToCeilingAndResets(t *testing.T) {
 	}
 }
 
+func TestSetTuningChangesTheNextWait(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	p := New(Options{Repos: []string{repo}, Slow: 10 * time.Second, IdleMax: 80 * time.Second, Reconcile: 10 * time.Minute, HookTTL: time.Hour})
+	p.now = func() time.Time { return now }
+	r := p.repo(repo)
+	for range 5 {
+		p.nextWait(r, false)
+	}
+	p.SetTuning(Tuning{IdleMax: 20 * time.Second, Reconcile: 5 * time.Minute, HookTTL: 2 * time.Minute})
+	if w := p.nextWait(r, false); w != 20*time.Second {
+		t.Fatalf("idle wait = %v, want the new ceiling", w)
+	}
+	r.reconciled = now
+	p.ApplyHook(github.Hook{Event: "push", Repo: repo})
+	if w := p.nextWait(r, false); w != 5*time.Minute {
+		t.Fatalf("wait of a repository with a webhook = %v", w)
+	}
+	now = now.Add(3 * time.Minute)
+	if got := p.Sources()[0].Source; got != SourcePolling {
+		t.Fatalf("source after the new window = %s", got)
+	}
+	p.SetTuning(Tuning{})
+	if got := *p.tuning.Load(); got.Reconcile != defaultReconcile || got.HookTTL != defaultHookTTL {
+		t.Fatalf("defaults = %+v", got)
+	}
+}
+
 func TestIdleBackoffCappedWhileWatchedByBrowser(t *testing.T) {
 	t.Parallel()
 	p := New(Options{Repos: []string{repo}, Slow: 10 * time.Second, IdleMax: 10 * time.Minute})

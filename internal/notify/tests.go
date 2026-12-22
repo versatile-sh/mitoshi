@@ -82,7 +82,7 @@ type testNews struct {
 
 // TakesTests reports whether a sink wants to know about the browser tests of repo.
 func (n *Notifier) TakesTests(repo string) bool {
-	return n != nil && slices.ContainsFunc(n.sinks, func(s *sink) bool {
+	return n != nil && slices.ContainsFunc(n.current(), func(s *sink) bool {
 		_, broken := s.kinds[EventBrokenTest]
 		_, flaky := s.kinds[EventFlakyRate]
 		return (broken || flaky) && s.spec.Takes(repo)
@@ -100,6 +100,8 @@ func (n *Notifier) ObserveTests(v TestsView) {
 		}
 		return v.Flaky()
 	})
+	n.list.RLock()
+	defer n.list.RUnlock()
 	for _, s := range n.sinks {
 		for _, kind := range testEvents {
 			limit, wanted := s.kinds[kind]
@@ -112,7 +114,7 @@ func (n *Notifier) ObserveTests(v TestsView) {
 			} else {
 				news = flakyNews(v, number(limit), worst)
 			}
-			j := job{key: fmt.Sprintf("%s|%s|%d|%d|%s", s.name, v.Run.Repo, v.Run.ID, v.Run.Attempt, kind), kind: kind}
+			j := job{key: fmt.Sprintf("%s|%s|%d|%d|%s", s.id, v.Run.Repo, v.Run.ID, v.Run.Attempt, kind), kind: kind}
 			raised := len(news.raised) > 0
 			if s.incident() {
 				j.alert = n.trackTests(s, v, kind, news)

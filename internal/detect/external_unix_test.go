@@ -40,3 +40,30 @@ func TestExternalTimeoutKillsGrandchildren(t *testing.T) {
 	}
 	t.Fatalf("grandchild %d survived the timeout", pid)
 }
+
+func TestTryReportsAFailureOnceAndRunsInItsFolder(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "check.sh")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\necho x >>calls\ncat >/dev/null\nexit 4\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	e, err := detect.NewExternal("EXT:check", path, nil, os.Getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := ruleRun()
+	in := model.Input{Run: r, Now: r.ObservedAt}
+	for range 2 {
+		if fs, err := e.In(dir).Try(t.Context(), in); err == nil || err.Error() != "exit status 4" || len(fs) != 0 {
+			t.Fatalf("%v %v", fs, err)
+		}
+	}
+	if fs := e.Detect(in); len(fs) != 1 || fs[0].Severity != model.SeverityInfo {
+		t.Fatalf("findings = %+v", fs)
+	}
+	calls, err := os.ReadFile(filepath.Join(dir, "calls"))
+	if err != nil || string(calls) != "x\n" {
+		t.Fatalf("calls = %q, %v: the same input was asked twice", calls, err)
+	}
+}

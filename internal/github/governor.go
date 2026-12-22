@@ -17,10 +17,10 @@ const (
 
 // Governor keeps Mitoshi's own background spending inside a share of the hourly limit, counting only the billed requests it sent in the current rate-limit window.
 type Governor struct {
-	percent int
-	now     func() time.Time
+	now func() time.Time
 
 	mu        sync.Mutex
+	percent   int
 	limit     int
 	remaining int
 	reset     time.Time
@@ -47,7 +47,21 @@ func NewGovernor(percent int, now func() time.Time) *Governor {
 }
 
 // Percent is the share of the hourly limit Mitoshi may spend.
-func (g *Governor) Percent() int { return g.percent }
+func (g *Governor) Percent() int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.percent
+}
+
+// SetPercent changes the share from now on, with what was already spent still counted; a value outside 1 to 100 means DefaultBudgetPercent.
+func (g *Governor) SetPercent(percent int) {
+	if percent < 1 || percent > 100 {
+		percent = DefaultBudgetPercent
+	}
+	g.mu.Lock()
+	g.percent = percent
+	g.mu.Unlock()
+}
 
 // Observe records the rate headers of one response and counts it as spent when billed; a conditional answer is free.
 func (g *Governor) Observe(limit, remaining int, reset time.Time, billed bool) {

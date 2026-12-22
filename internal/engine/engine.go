@@ -112,6 +112,21 @@ func (e *Engine) Reconfigure(ds []model.Detector, cfg model.Config) {
 	}
 }
 
+// SetPrices replaces the runner prices of the next View and Summary; it is safe while views are being built.
+func (e *Engine) SetPrices(t cost.Table) {
+	e.detMu.Lock()
+	e.Prices = t
+	e.detMu.Unlock()
+}
+
+// Price is what run cost with the prices of now, nil when it has none.
+func (e *Engine) Price(run model.Run, now time.Time) *float64 {
+	e.detMu.RLock()
+	t := e.Prices
+	e.detMu.RUnlock()
+	return t.Run(run, now)
+}
+
 // View fetches history and samples for run, runs every detector and builds the RunView.
 // A failing source is recorded in Coverage.Skipped and passed to OnSourceError; View fails only when ctx ends.
 func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error) {
@@ -154,7 +169,7 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 			e.sourceError("store", err)
 		}
 	}
-	e.latest.put(run.RunRef, analysis, e.Prices.Run(run, e.now()))
+	e.latest.put(run.RunRef, analysis, e.Price(run, e.now()))
 	rv := view.Build(in, analysis.Findings)
 	rv.Analysis = analysis
 	rv.Diagnosis = in.Diagnosis
@@ -192,7 +207,7 @@ func (e *Engine) Summary(run model.Run) model.RunSummary {
 		s.Findings, s.TopSeverity, s.CostUSD = v.findings, v.top, v.cost
 	}
 	if len(run.Jobs) > 0 {
-		s.CostUSD = e.Prices.Run(run, now)
+		s.CostUSD = e.Price(run, now)
 	}
 	return s
 }

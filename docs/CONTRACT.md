@@ -14,6 +14,8 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | `internal/e2ebase` | The search for the run that browser tests are compared with, one rule for the server and for `analyze` | `model`, `e2estats` |
 | `internal/live` | The adaptive poller, the per-run state with a monotonic revision and the event fan-out used by SSE | `model`, `engine` |
 | `internal/detect` | Every detector and `detect.All()`; the default `model.Config` and the price table | `model` |
+| `internal/program` | Runs one program of somebody else for a detector or a reader: no shell, a scrubbed environment, a process group that is ended as a whole, and limits on time, output and programs at once | standard library only |
+| `internal/secret` | A credential that is named and never written: a variable, or a file that is read at each use | standard library only |
 | `internal/diag` | `diag.Diagnose`: the log text and the job and step metadata of a failed job in, `[]model.Failure` out; step splitting, one parser per tool, flaky detection, inferred delivery issues; pure, no network | `model` |
 | `internal/view` | `view.Build(in model.Input, findings []model.Finding) model.RunView`: job and step durations, % of job (0-100), progress level, footprint per step, trends against history, shard sets, critical path | `model`, `detect` |
 | `internal/engine` | `Engine.View` and `Engine.Summary`, joining source, samples, detectors and view | `model`, `detect`, `view` |
@@ -101,7 +103,7 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mito
 | `internal/sampler` | `Main`, `GitHubSamples`, `ResolveJobID`, `NewCheckRunRelay`, `NewIngestRelay`, `NewTokenSource`, `EncodeText`, `DecodeText`, `ReadNDJSON`, `Downsample`, `Summarize` |
 | `internal/progress` | `NewTailer`, `Tailer.Poll` |
 | `internal/config` | `Open`, `Load`, `Parse`, `Find`, `Default`, `Config.Apply`, `Config.DetectorSet`, `Config.Configure`, `Config.Notifier`, `Errors` |
-| `internal/notify` | `New`, `Notifier.Observe`, `Notifier.Close`, `Spec`, `Sign`, `Verify` |
+| `internal/notify` | `New`, `Notifier.Observe`, `Notifier.Prepare`, `Notifier.Reconfigure`, `Notifier.Test`, `Notifier.Recent`, `Notifier.Close`, `Spec`, `Sign`, `Verify` |
 | `internal/report` | `Main`, `Markdown`, `Marker` |
 | `internal/mcp` | `Main`, `NewCore`, `Core.Handle`, `Core.Tools`, `Core.Call`, `Register`, `Spec`, `Annotations`, `Backend`, `RunLister`, `RunViewer`, `Observer`, `Negotiate`, `SupportedVersions`, `Tools`, `ServerVersion` |
 | `internal/remote` | `Open`, `New`, `Client.Repos`, `Client.Runs`, `Client.RunView`, `Client.PullRequests`, `Client.PullRequest`, `Client.Logout`, `Client.Token`, `LoadCredential`, `DeleteCredential`, `CredentialDir`, `NormalizeServer`, `StatusError`, `ErrUnauthorized` |

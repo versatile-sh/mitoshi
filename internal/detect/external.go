@@ -3,20 +3,19 @@ package detect
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/program"
 )
 
 // External limits: the time one run of the subprocess may take, and the bytes and findings it may print.
@@ -28,10 +27,7 @@ const (
 	externalMaxField    = 400
 	externalCacheCap    = 64
 	externalMaxInput    = 8 << 20
-	externalMaxParallel = 4
 )
-
-var externalSlots = make(chan struct{}, externalMaxParallel)
 
 var (
 	externalDetectorID = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.:-]{0,39}$`)
@@ -56,12 +52,18 @@ type External struct {
 	id     string
 	path   string
 	args   []string
+	dir    string
 	budget time.Duration
 	env    []string
 
 	mu    sync.Mutex
-	cache map[string][]model.Finding
+	cache map[string]externalAnswer
 	order []string
+}
+
+type externalAnswer struct {
+	findings []model.Finding
+	err      error
 }
 
 // NewExternal returns the detector for the program at path; id names it in coverage and in failure findings.
@@ -78,8 +80,8 @@ func NewExternal(id, path string, args []string, getenv func(string) string) (*E
 	}
 	return &External{
 		id: id, path: path, args: append([]string(nil), args...), budget: ExternalBudget,
-		env:   scrubbedEnv(getenv),
-		cache: map[string][]model.Finding{},
+		env:   program.Env(getenv),
+		cache: map[string]externalAnswer{},
 	}, nil
 }
 
@@ -93,19 +95,15 @@ func ExternalID(path string) string {
 	return "EXT:" + clean
 }
 
-func scrubbedEnv(get func(string) string) []string {
-	env := []string{"MITOSHI_EXTERNAL=1"}
-	for _, k := range []string{"PATH", "LANG", "LC_ALL", "TZ", "SYSTEMROOT"} {
-		if v := get(k); v != "" {
-			env = append(env, k+"="+v)
-		}
-	}
-	return env
-}
-
 // WithBudget sets how long one run of the program may take and returns e.
 func (e *External) WithBudget(d time.Duration) *External {
 	e.budget = d
+	return e
+}
+
+// In sets the working folder of the program and returns e.
+func (e *External) In(dir string) *External {
+	e.dir = dir
 	return e
 }
 
@@ -114,22 +112,6 @@ func (e *External) ID() string { return e.id }
 
 // Needs returns the inputs the program needs: only the jobs.
 func (e *External) Needs() []string { return []string{"jobs"} }
-
-type limitedBuffer struct {
-	buf     bytes.Buffer
-	max     int
-	hit     atomic.Bool
-	onLimit func()
-}
-
-func (l *limitedBuffer) Write(p []byte) (int, error) {
-	if l.buf.Len()+len(p) > l.max {
-		l.hit.Store(true)
-		l.onLimit()
-		return 0, errors.New("output limit")
-	}
-	return l.buf.Write(p)
-}
 
 func (e *External) failure(in model.Input, why string) []model.Finding {
 	f := newFinding(in, e.id, "detector", "External detector "+e.id+" failed: "+why, model.SeverityInfo, "high")
@@ -149,7 +131,7 @@ func (e *External) key(in model.Input) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-func (e *External) remember(k string, fs []model.Finding) {
+func (e *External) remember(k string, a externalAnswer) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if _, ok := e.cache[k]; !ok {
@@ -159,75 +141,59 @@ func (e *External) remember(k string, fs []model.Finding) {
 		}
 		e.order = append(e.order, k)
 	}
-	e.cache[k] = fs
+	e.cache[k] = a
 }
 
-func (e *External) recall(k string) ([]model.Finding, bool) {
+func (e *External) recall(k string) (externalAnswer, bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	fs, ok := e.cache[k]
-	return append([]model.Finding(nil), fs...), ok
+	a, ok := e.cache[k]
+	return a, ok
 }
 
 // Detect runs the program once per distinct input; a timeout, a failed exit or invalid output yields one info finding and nothing else.
 func (e *External) Detect(in model.Input) []model.Finding {
+	fs, err := e.Try(context.Background(), in)
+	if err != nil {
+		return e.failure(in, err.Error())
+	}
+	return fs
+}
+
+// Try is Detect for a caller that reports a failure by itself; what failed is asked again only for another input.
+func (e *External) Try(ctx context.Context, in model.Input) ([]model.Finding, error) {
 	payload, err := json.Marshal(ExternalInput{Schema: ExternalSchema, Run: in.Run, History: in.History, Samples: in.Samples, Now: in.Now, Config: in.Config})
 	if err != nil {
-		return e.failure(in, "input could not be encoded")
+		return nil, errors.New("input could not be encoded")
 	}
 	if len(payload) > externalMaxInput {
-		return e.failure(in, "input above "+itoa(externalMaxInput)+" bytes")
+		return nil, errors.New("input above " + itoa(externalMaxInput) + " bytes")
 	}
 	k, err := e.key(in)
 	if err != nil {
-		return e.failure(in, "input could not be encoded")
+		return nil, errors.New("input could not be encoded")
 	}
-	if fs, ok := e.recall(k); ok {
-		return fs
+	if a, ok := e.recall(k); ok {
+		return append([]model.Finding(nil), a.findings...), a.err
 	}
-	fs := e.run(in, append(payload, '\n'))
-	e.remember(k, fs)
-	return append([]model.Finding(nil), fs...)
+	fs, err := e.run(ctx, in, append(payload, '\n'))
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	e.remember(k, externalAnswer{fs, err})
+	return append([]model.Finding(nil), fs...), err
 }
 
-func (e *External) run(in model.Input, payload []byte) []model.Finding {
-	cmd := exec.Command(e.path, e.args...)
-	cmd.Env = e.env
-	setProcessGroup(cmd)
-	cmd.Stdin = bytes.NewReader(payload)
-	out := &limitedBuffer{max: externalMaxOutput, onLimit: func() { killProcess(cmd) }}
-	cmd.Stdout = out
-	cmd.Stderr = io.Discard
-	cmd.WaitDelay = 200 * time.Millisecond
-	externalSlots <- struct{}{}
-	defer func() { <-externalSlots }()
-	if err := cmd.Start(); err != nil {
-		return e.failure(in, "could not start")
-	}
-	var late atomic.Bool
-	timer := time.AfterFunc(e.budget, func() {
-		late.Store(true)
-		killProcess(cmd)
-	})
-	err := cmd.Wait()
-	timer.Stop()
-	switch {
-	case late.Load():
-		return e.failure(in, "no answer within "+f0(e.budget.Seconds())+" s")
-	case out.hit.Load():
-		return e.failure(in, "output above "+itoa(externalMaxOutput)+" bytes")
-	case err != nil:
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
-			return e.failure(in, "exit status "+itoa(ee.ExitCode()))
-		}
-		return e.failure(in, "did not finish cleanly")
-	}
-	fs, line, err := e.parse(in, out.buf.Bytes())
+func (e *External) run(ctx context.Context, in model.Input, payload []byte) ([]model.Finding, error) {
+	out, err := program.Run(ctx, program.Spec{Path: e.path, Args: e.args, Dir: e.dir, Env: e.env, Timeout: e.budget, MaxOutput: externalMaxOutput}, bytes.NewReader(payload))
 	if err != nil {
-		return e.failure(in, fmt.Sprintf("invalid output at line %d: %v", line, err))
+		return nil, err
 	}
-	return fs
+	fs, line, err := e.parse(in, out)
+	if err != nil {
+		return nil, fmt.Errorf("invalid output at line %d: %w", line, err)
+	}
+	return fs, nil
 }
 
 func clip(s string) string {
