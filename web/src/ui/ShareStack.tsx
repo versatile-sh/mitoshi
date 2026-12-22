@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { layoutShares, shareText, summaryOf, type ShareDatum } from './donutMath'
+import { layoutShares, MAX_SEGMENTS, shareText, summaryOf, type ShareDatum } from './donutMath'
 import { useShares } from './useShares'
 
 export type ShareStackProps = {
@@ -7,13 +7,20 @@ export type ShareStackProps = {
   label: string
   format?: (value: number) => string
   legend?: boolean
+  inOrder?: boolean
 }
 
 const plainCount = (v: number): string => String(Math.round(v))
 
-/** One stacked horizontal bar of shares for tight spaces: the same segments, colours and "Other" folding as the donut, an optional inline legend, and a text summary for screen readers. */
-export const ShareStack = ({ data, label, format = plainCount, legend = true }: ShareStackProps) => {
-  const layout = layoutShares(data)
+/** One stacked horizontal bar of shares for tight spaces: the same segments, colours and "Other" folding as the donut, an optional inline legend, and a text summary for screen readers. `inOrder` keeps the order of `data`, so that the first segments of several bars start on one line. */
+export const ShareStack = ({
+  data,
+  label,
+  format = plainCount,
+  legend = true,
+  inOrder = false,
+}: ShareStackProps) => {
+  const layout = layoutShares(data, MAX_SEGMENTS, inOrder)
   const summary = summaryOf(label, layout, format)
   const bar = useRef<HTMLSpanElement>(null)
   useShares(bar, layout.slices)
