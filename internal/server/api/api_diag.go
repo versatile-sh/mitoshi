@@ -142,7 +142,7 @@ func (s *Handlers) diagnoseJob(ctx context.Context, src diagSource, repo string,
 		s.log.WarnContext(ctx, "diagnosis log failed", "repo", repo, "job", job.ID, "err", err.Error())
 		out.limited = out.limited || s.retryAfter(err) > 0
 	}
-	anns, err := src.Annotations(ctx, repo, job.ID)
+	anns, err := src.Annotations(model.WithEnded(ctx, job.CompletedAt), repo, job.ID)
 	if err != nil {
 		s.log.WarnContext(ctx, "diagnosis annotations failed", "repo", repo, "job", job.ID, "err", err.Error())
 		out.limited = out.limited || s.retryAfter(err) > 0

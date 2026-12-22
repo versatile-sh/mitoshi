@@ -155,7 +155,7 @@ func (e *Engine) diagnoseJob(ctx context.Context, src diagSource, repo string, j
 	var anns []model.Annotation
 	var annErr error
 	var wg sync.WaitGroup
-	wg.Go(func() { anns, annErr = src.Annotations(ctx, repo, job.ID) })
+	wg.Go(func() { anns, annErr = src.Annotations(model.WithEnded(ctx, job.CompletedAt), repo, job.ID) })
 	jl, logErr := src.JobLog(ctx, repo, job.ID, true)
 	wg.Wait()
 	in := diag.Input{Job: job, Annotations: anns}

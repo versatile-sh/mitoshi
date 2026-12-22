@@ -1,6 +1,7 @@
 package github
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -23,6 +24,7 @@ const (
 	graphQLBackoff = 10 * time.Minute
 	graphQLRetry   = time.Minute
 	maxGQLOwners   = 256
+	prListGap      = 30 * time.Second
 )
 
 type batchKey struct {
@@ -42,17 +44,16 @@ type prSource struct {
 
 	window time.Duration
 
-	mu      sync.Mutex
-	req     map[string]requiredEntry
-	waiting map[batchKey]*pendingBatch
-	noGQL   map[string]time.Time
-	files   filesCache
-	ctxs    contextCache
+	mu       sync.Mutex
+	noAnswer map[string]time.Time
+	waiting  map[batchKey]*pendingBatch
+	noGQL    map[string]time.Time
+	files    filesCache
 }
 
 // NewPRSource returns the model.PRSource for GitHub backed by c.
 func NewPRSource(c *Client) model.PRSource {
-	return &prSource{c: c, now: time.Now, window: batchWindow, req: map[string]requiredEntry{}, noGQL: map[string]time.Time{}, waiting: map[batchKey]*pendingBatch{}}
+	return &prSource{c: c, now: time.Now, window: batchWindow, noAnswer: map[string]time.Time{}, noGQL: map[string]time.Time{}, waiting: map[batchKey]*pendingBatch{}}
 }
 
 type wirePR struct {
@@ -61,6 +62,7 @@ type wirePR struct {
 	State     string     `json:"state"`
 	Draft     bool       `json:"draft"`
 	MergedAt  *time.Time `json:"merged_at"`
+	ClosedAt  *time.Time `json:"closed_at"`
 	HTMLURL   string     `json:"html_url"`
 	UpdatedAt time.Time  `json:"updated_at"`
 	User      struct {
@@ -127,48 +129,43 @@ func (p *prSource) PullRequests(ctx context.Context, repo, state string, limit i
 	return r.PRs, err
 }
 
-func (p *prSource) firstPage(ctx context.Context, repo, state string, limit int) (model.PRBatchResult, error) {
-	state, limit, err := normalizePRQuery(state, limit)
-	if err != nil {
-		return model.PRBatchResult{}, err
-	}
-	if _, err := repoPath(repo); err != nil {
-		return model.PRBatchResult{}, err
-	}
-	b := p.join(batchKey{state, limit}, repo)
-	select {
-	case <-b.done:
-	case <-ctx.Done():
-		return model.PRBatchResult{}, ctx.Err()
-	}
-	r := b.res[repo]
-	return r, r.Err
+func (p *prSource) firstPage(ctx context.Context, repo, state string, limit int) (model.PRPage, error) {
+	return p.keptPage(ctx, repo, state, limit, "", func(ctx context.Context, state string, limit int) (model.PRBatchResult, error) {
+		b := p.join(batchKey{state, limit}, repo)
+		select {
+		case <-b.done:
+			return b.res[repo], nil
+		case <-ctx.Done():
+			return model.PRBatchResult{}, ctx.Err()
+		}
+	})
 }
 
 func (p *prSource) PullRequestsPage(ctx context.Context, repo, state string, limit int, cursor string) (model.PRPage, error) {
-	var r model.PRBatchResult
-	var err error
 	if cursor == "" {
-		r, err = p.firstPage(ctx, repo, state, limit)
-	} else {
-		r, err = p.laterPage(ctx, repo, state, limit, cursor)
+		return p.firstPage(ctx, repo, state, limit)
 	}
+	return p.keptPage(ctx, repo, state, limit, cursor, func(ctx context.Context, state string, limit int) (model.PRBatchResult, error) {
+		return p.batch(ctx, []string{repo}, state, limit, cursor)[repo], nil
+	})
+}
+
+func (p *prSource) keptPage(ctx context.Context, repo, state string, limit int, cursor string, read func(ctx context.Context, state string, limit int) (model.PRBatchResult, error)) (model.PRPage, error) {
+	state, limit, err := normalizePRQuery(state, limit)
 	if err != nil {
 		return model.PRPage{}, err
 	}
-	return model.PRPage{PRs: r.PRs, HasMore: r.HasMore, Next: r.Next}, nil
-}
-
-func (p *prSource) laterPage(ctx context.Context, repo, state string, limit int, cursor string) (model.PRBatchResult, error) {
-	state, limit, err := normalizePRQuery(state, limit)
-	if err != nil {
-		return model.PRBatchResult{}, err
-	}
 	if _, err := repoPath(repo); err != nil {
-		return model.PRBatchResult{}, err
+		return model.PRPage{}, err
 	}
-	r := p.batch(ctx, []string{repo}, state, limit, cursor)[repo]
-	return r, r.Err
+	key := strings.Join([]string{"pulls", strings.ToLower(repo), state, strconv.Itoa(limit), cursor}, "|")
+	return keep(ctx, p.c, kept[model.PRPage]{key: key, repo: repo, every: prListGap, ask: func(ctx context.Context) (model.PRPage, error) {
+		r, err := read(ctx, state, limit)
+		if err = cmp.Or(err, r.Err); err != nil {
+			return model.PRPage{}, err
+		}
+		return model.PRPage{PRs: r.PRs, HasMore: r.HasMore, Next: r.Next}, nil
+	}})
 }
 
 func (p *prSource) join(key batchKey, repo string) *pendingBatch {
@@ -311,6 +308,12 @@ func (p *prSource) OpenPRCount(ctx context.Context, repo string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	return keep(ctx, p.c, kept[int]{key: "open-pulls|" + strings.ToLower(repo), repo: repo, every: prListGap, ask: func(ctx context.Context) (int, error) {
+		return p.countOpen(ctx, repo, root)
+	}})
+}
+
+func (p *prSource) countOpen(ctx context.Context, repo, root string) (int, error) {
 	n, ok, err := p.openCountGraphQL(ctx, repo)
 	if err != nil || ok {
 		return n, err
@@ -356,6 +359,12 @@ func (p *prSource) PRCounts(ctx context.Context, repo string) (model.PRCounts, e
 	if _, err := repoPath(repo); err != nil {
 		return model.PRCounts{}, err
 	}
+	return keep(ctx, p.c, kept[model.PRCounts]{key: "pull-counts|" + strings.ToLower(repo), repo: repo, every: prListGap, ask: func(ctx context.Context) (model.PRCounts, error) {
+		return p.countAll(ctx, repo)
+	}})
+}
+
+func (p *prSource) countAll(ctx context.Context, repo string) (model.PRCounts, error) {
 	owner, name, _ := strings.Cut(repo, "/")
 	if p.graphQLOff(owner) {
 		return model.PRCounts{}, errCountsUnavailable

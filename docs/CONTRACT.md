@@ -7,7 +7,8 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | Package | Owns | Depends on |
 | --- | --- | --- |
 | `internal/model` | The CI-neutral types, the `Analysis` and `Event` JSON contracts, the `Source`, `SampleSource`, `Detector` and `Store` interfaces | standard library only |
-| `internal/github` | The GitHub REST client, the `model.Source` for GitHub, conversion from API JSON to `model.Run`, webhook HMAC verification, GitHub App JWT and installation tokens, token discovery | `model` |
+| `internal/github` | The GitHub REST client, the `model.Source` for GitHub, conversion from API JSON to `model.Run`, webhook HMAC verification, GitHub App JWT and installation tokens, token discovery | `model`, `trail` |
+| `internal/trail` | Which pieces each answer of the server was made from, and one event for its reader once the checks behind it are done: `New`, `Board.Open`, `Board.Checked`, `Board.Subscribe`, `Used`, `Checking`, `Age` | standard library only |
 | `internal/zipfetch` | Zip archives read over byte ranges with block caching and hard limits | standard library only |
 | `internal/e2ereport` | Decoders of the Playwright blob and JSON, Cypress and browser JUnit reports, test identity, error fingerprints and the merge of the shards of a run | `model`, `zipfetch` |
 | `internal/e2estats` | Rankings, history, errors, failure states and timeline of stored end-to-end results, the comparison of a run with its base, and the forecast of another number of machines; pure, no I/O | `model`, `flaky` |
@@ -122,7 +123,31 @@ func (c *Client) Send(ctx context.Context, method, path string, body, v any) err
 func (c *Client) RateRemaining() int
 ```
 
-`GetJSON` keeps an ETag per path and returns the cached body on `304 Not Modified`. Every call honours `Retry-After`, `x-ratelimit-remaining` and `x-poll-interval`. `apiURL` defaults to `https://api.github.com` and accepts a GitHub Enterprise Server URL.
+`GetJSON` keeps every body with its ETag, in the store when there is one, and returns the held body on `304 Not Modified`. Every call honours `Retry-After`, `x-ratelimit-remaining` and `x-poll-interval`. `apiURL` defaults to `https://api.github.com` and accepts a GitHub Enterprise Server URL.
+
+How a read uses what is held depends on its context:
+
+| Context | What is held | GitHub |
+| --- | --- | --- |
+| none, or `github.Waiting` | returned after GitHub confirmed it | asked before the answer; what a poller wants |
+| `github.WithStale` | returned at once, however old, also after a restart | asked behind the answer, at most once every 10 seconds per address |
+| `github.WithHeld` | returned at once | not asked, except for what is missing or known to be outdated |
+| `github.WithAsk` | not used, and remembered refusals are forgotten | asked before the answer; what a person who presses refresh wants |
+
+The questions behind answers run four at a time with 30 seconds each, at most 256 wait, an address waits once however many pages want it, none starts while the budget is paused, and all end with the context given to `Client.Bind`. `Client.OnChecked` hears what each one found. `Client.Outdated(repo)` says that something of a repository changed, as a webhook tells: what is held of it is asked for again at its next use. Values that are not the body of one address (the pages and counts of pull requests, the context of a pull request, required checks, run counts, the connection) follow the same rules under a name of their own.
+
+What cannot change is asked for once. The rest has a rule of its own:
+
+| What | Asked again | Because |
+| --- | --- | --- |
+| A completed attempt of a run and its jobs, the log of a completed job, a file at a commit | never | A new attempt has an address of its own. The run itself is always checked, which is how a new attempt is found |
+| The annotations of a job (`model.WithEnded`) | until they were confirmed 2 minutes after the job ended | They can arrive late |
+| The artifact list of a run (`model.WithEnded`) | until it was confirmed 10 minutes after the attempt ended, and again once one of its artifacts expired | Uploads arrive late, and artifacts expire |
+| The check suites and check runs of a commit | always | A commit can get more of them at any time |
+| A pull request | always | It can be opened again |
+| The context of a closed pull request and the runs of its branch, which are its commits | once an hour when they were confirmed after it was closed and every run had ended; at the usual pace again once it is open | A review or a new attempt is rare, but possible |
+| A run that was deleted, or anything the token may no longer read (403) | after 10 minutes behind a page, after an hour (403: 10 minutes) by a poller | What was read of it stays readable |
+| `404` and `410` of any other address | after 10 minutes behind a page, after an hour by a poller | The refusal is remembered per address and credential, also across restarts |
 
 ## HTTP API
 
@@ -381,7 +406,7 @@ A completed run is reported once, whether or not a page has it open. `live.Settl
 
 The sink events of browser tests (`broken_test`, `flaky_rate`) have no table of what was sent. The results of a run on the default branch are stored in one step per repository (`model.E2EStepper`: a transaction under the advisory lock of `PutE2E`, a mutex in the memory and file stores) that first reads the newest 200 runs of that branch, and `e2estats.Change` compares the history without and with the run. A test is reported only when it failed in this run, was not broken before and is now, so a restart, a second pod, a run that is stored again and a pass that is read late send nothing. The notifier is told after the step (`Notifier.ObserveTests`).
 
-Both paths pause for a minute while `X-RateLimit-Remaining` is under 100, and after a rate-limit error until its reset. A `Hook` is the parsed delivery (`github.ParseHook`); `live.Poller.ApplyHook` applies it and `live.Poller.Sources` reports, per repository, `Source` (`webhook` or `polling`), the last delivery, the interval now and the poller's API calls per hour (a sliding hour, scaled while younger than an hour). A view of a run is recomputed without refetching the run when samples arrive, and a run that is in progress and has pushed samples no longer reads the check-run series back from GitHub; the history of a run is cached for 5 minutes. With a store (the default for `serve`), every GitHub read goes through one client cache that persists bodies and ETags: a completed run, its jobs, its job logs and a workflow file at a commit are stored once and never fetched again, and an unchanged resource costs a free conditional request (304). `billed_calls_per_hour` counts requests that returned a fresh body (these use the quota), `conditional_hits_per_hour` counts 304s (free), `cache_hits_per_hour` counts reads served from the store with no request, and `api_calls_per_hour` is the sum of the first two. A 404 is remembered for an hour. The run list, the views of completed runs and the repository metadata are warm-started from the store, so `/api/runs` and `/api/overview` answer after a restart before GitHub is asked; the first read of a persisted entry revalidates it in the background. `GET /metrics` exposes `mitoshi_github_requests_total{class,result}`: every request this process sent to GitHub by endpoint class (`runs_list`, `run`, `jobs`, `logs`, `artifacts`, `pulls`, `other`) and result (`billed` or `conditional`, a 304 that does not count against the primary limit). The first listing of repositories that have no stored runs starts at most four at a time, except a repository somebody is watching.
+Both paths pause for a minute while `X-RateLimit-Remaining` is under 100, and after a rate-limit error until its reset. A `Hook` is the parsed delivery (`github.ParseHook`); `live.Poller.ApplyHook` applies it and `live.Poller.Sources` reports, per repository, `Source` (`webhook` or `polling`), the last delivery, the interval now and the poller's API calls per hour (a sliding hour, scaled while younger than an hour). A view of a run is recomputed without refetching the run when samples arrive, and a run that is in progress and has pushed samples no longer reads the check-run series back from GitHub; the history of a run is cached for 5 minutes. With a store (the default for `serve`), every GitHub read goes through one client cache that persists bodies and ETags: a completed run, its jobs, its job logs and a workflow file at a commit are stored once and never fetched again, and an unchanged resource costs a free conditional request (304). `billed_calls_per_hour` counts requests that returned a fresh body (these use the quota), `conditional_hits_per_hour` counts 304s (free), `cache_hits_per_hour` counts reads served from the store with no request, and `api_calls_per_hour` is the sum of the first two. The run list, the views of completed runs and the repository metadata are warm-started from the store, so `/api/runs` and `/api/overview` answer after a restart before GitHub is asked. What a page is answered with while GitHub is asked behind the answer, and what is never asked for again, is in [GitHub client](#github-client). `GET /metrics` exposes `mitoshi_github_requests_total{class,result}`: every request this process sent to GitHub by endpoint class (`runs_list`, `run`, `jobs`, `logs`, `artifacts`, `pulls`, `other`) and result (`billed` or `conditional`, a 304 that does not count against the primary limit). The first listing of repositories that have no stored runs starts at most four at a time, except a repository somebody is watching.
 
 ### Shared runs (`platform.mode: ha`)
 

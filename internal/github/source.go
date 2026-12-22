@@ -22,6 +22,7 @@ const (
 	maxHistory      = 20
 	earlierAtOnce   = 4
 	historyPatience = 20 * time.Second
+	countGap        = 5 * time.Minute
 )
 
 type source struct {
@@ -139,8 +140,15 @@ func (s *source) total(ctx context.Context, repo string, q url.Values) (int, err
 }
 
 // CountRuns reads total_count of the runs created at or after since, plus the failed and timed-out ones, in three one-run requests sent together that GitHub answers 304 while nothing changed.
-// GitHub stops counting at 1000 runs for a created filter.
+// GitHub stops counting at 1000 runs for a created filter; the count of a span such as the last 24 hours is kept under the length of the span, which stays while its start moves.
 func (s *source) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
+	span := s.c.now().Sub(since).Truncate(countGap)
+	return keep(ctx, s.c, kept[model.RunCount]{key: "run-counts|" + strings.ToLower(repo) + "|" + span.String(), repo: repo, every: countGap, ask: func(ctx context.Context) (model.RunCount, error) {
+		return s.countRuns(ctx, repo, since)
+	}})
+}
+
+func (s *source) countRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
 	created := ">=" + since.UTC().Format(time.RFC3339)
 	asks := []url.Values{
 		{"created": {created}},

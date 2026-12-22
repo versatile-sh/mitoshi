@@ -77,7 +77,7 @@ func (s *Handlers) artifactJobs(ctx context.Context, v model.RunView, have map[i
 	if !missing || !ok {
 		return nil
 	}
-	actx, cancel := context.WithTimeout(model.WithEveryJobTests(ctx), logSearchBudget)
+	actx, cancel := context.WithTimeout(model.WithEnded(model.WithEveryJobTests(ctx), v.Run.CompletedAt), logSearchBudget)
 	defer cancel()
 	var t model.RunTests
 	var err error

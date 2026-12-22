@@ -53,7 +53,7 @@ func (e *Engine) vtcRecords(ctx context.Context, run model.Run) []model.VTCRun {
 	}
 	ctx, cancel := context.WithTimeout(ctx, vtcTimeout)
 	defer cancel()
-	got, err := src.RunTests(ctx, run.Repo, run.ID, nil)
+	got, err := src.RunTests(model.WithEnded(ctx, run.CompletedAt), run.Repo, run.ID, nil)
 	if err != nil {
 		return nil
 	}

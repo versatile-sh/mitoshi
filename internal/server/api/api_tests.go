@@ -120,7 +120,7 @@ func (s *Handlers) scanOne(ctx context.Context, ref scanRef) (runTests, error) {
 	if got, err := s.loader.one(ctx, ref); err == nil {
 		run = got.Run
 	}
-	t, err := s.runTestsOf(ctx, src, ref, s.opt.Actions.TestArtifactGlobs())
+	t, err := s.runTestsOf(model.WithEnded(ctx, run.CompletedAt), src, ref, s.opt.Actions.TestArtifactGlobs())
 	if err != nil {
 		return runTests{}, err
 	}
@@ -149,7 +149,7 @@ func (s *Handlers) scanTests(ctx context.Context, refs []scanRef, globs []string
 			if got, err := s.loader.one(ctx, refs[i]); err == nil {
 				run = got.Run
 			}
-			t, err := s.runTestsOf(ctx, src, refs[i], globs)
+			t, err := s.runTestsOf(model.WithEnded(ctx, run.CompletedAt), src, refs[i], globs)
 			if err != nil {
 				return
 			}
