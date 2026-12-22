@@ -92,13 +92,16 @@ export function describe(text: string, limit = 158): string {
 
 export type Registry = Map<string, string>;
 
-/** Maps a link written in a repository file to its page on the site, or to the file on GitHub. */
+const served = 'docs/site/public/';
+
+/** Maps a link written in a repository file to its page on the site, to a file the site serves, or to the file on GitHub. */
 export function siteLink(href: string, from: string, registry: Registry): string {
   if (/^([a-z][a-z0-9+.-]*:|#|\/)/i.test(href)) return href;
   const [path, anchor] = href.split('#') as [string, string | undefined];
   const target = decodeURI(new URL(path, `file:///${from}`).pathname.slice(1));
   const route = registry.get(target);
   if (route) return anchor ? `${route}#${anchor}` : route;
+  if (target.startsWith(served)) return `/${target.slice(served.length)}`;
   return `${repoBlob}${target}${anchor ? `#${anchor}` : ''}`;
 }
 
