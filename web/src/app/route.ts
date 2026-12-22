@@ -47,7 +47,7 @@ export type RunFocus = LogFocus & {
   tests?: TestsFocus
 }
 
-export const prTabs = ['files'] as const
+export const prTabs = ['pipeline', 'files'] as const
 /** The sections of a pull request page after its overview, kept in the hash query. */
 export type PrTab = (typeof prTabs)[number]
 
@@ -118,7 +118,7 @@ export type Route =
   | { name: 'repos' }
   | ({ name: 'repo'; repo: string; tab: RepoTab; state?: PrFilter } & WorkflowPick & RunsView)
   | ({ name: 'run'; repo: string; id: number; attempt: number } & RunFocus)
-  | { name: 'pr'; repo: string; number: number; tab?: PrTab }
+  | { name: 'pr'; repo: string; number: number; tab?: PrTab; run?: number }
   | { name: 'local' }
   | { name: 'cost' }
   | { name: 'alerting'; tab?: AlertingTab }
@@ -354,8 +354,15 @@ const parseHash = (hash: string): Route => {
   if (head === 'pr' && parts.length >= 4) {
     const number = positive(parts[3] ?? null)
     const tab = oneOf(prTabs, query.get('tab'))
+    const run = tab === 'pipeline' ? positive(query.get('run')) : null
     if (number !== null)
-      return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number, ...(tab === null ? {} : { tab }) }
+      return {
+        name: 'pr',
+        repo: `${parts[1]}/${parts[2]}`,
+        number,
+        ...(tab === null ? {} : { tab }),
+        ...(run === null ? {} : { run }),
+      }
   }
   if (head === 'queue') {
     const only = query.get('repo')
@@ -393,6 +400,11 @@ export const parseRoute = (hash: string): Route => {
   const route = parseHash(hash)
   last = { hash, route }
   return route
+}
+
+const prQuery = (r: { tab?: PrTab; run?: number }): string => {
+  if (!r.tab) return ''
+  return `?tab=${r.tab}${r.tab === 'pipeline' && r.run ? `&run=${r.run}` : ''}`
 }
 
 const focusQuery = (f: RunFocus): string => {
@@ -471,7 +483,7 @@ export const href = (r: Route): string => {
     case 'run':
       return `#/run/${r.repo}/${r.id}/${r.attempt}${focusQuery(r)}`
     case 'pr':
-      return `#/pr/${r.repo}/${r.number}${r.tab ? `?tab=${r.tab}` : ''}`
+      return `#/pr/${r.repo}/${r.number}${prQuery(r)}`
     case 'notfound':
       return '#/'
     case 'local':

@@ -17,6 +17,7 @@ import {
   selectPrs,
   statCells,
   topFindings,
+  treeSummary,
   workflowTree,
   type StatCell,
 } from './derive'
@@ -160,6 +161,13 @@ describe('groupChecks', () => {
     expect(groups.map((g) => g.label)).toEqual(['ci', 'release', 'Codecov'])
     expect(groups[0]?.checks.map((c) => c.name)).toEqual(['test', 'lint'])
     expect(groups[0]?.failing).toBe(1)
+  })
+  it('keeps the run of a check that this server does not follow, so its jobs open here', () => {
+    const groups = groupChecks([check(1, 'a', { run_id: 5 }), check(2, 'b', { run_id: 6 })], [])
+    expect(groups.map((g) => [g.key, g.runId, g.run])).toEqual([
+      ['run:5', 5, null],
+      ['run:6', 6, null],
+    ])
   })
 })
 
@@ -346,6 +354,49 @@ describe('workflowTree', () => {
   })
   it('is empty with no workflows and no checks', () => {
     expect(workflowTree(detail())).toEqual([])
+  })
+  it('lists a run that has no job, because it waits or did not start', () => {
+    const tree = workflowTree(detail({ runs: [run(10, 'ci')], checks: [check(1, 'build', { run_id: 10 })] }))
+    expect(tree).toHaveLength(1)
+    const broken = { ...run(20, 'release'), conclusion: 'startup_failure' as const }
+    const both = workflowTree(
+      detail({ runs: [run(10, 'ci'), broken], checks: [check(1, 'build', { run_id: 10 })] }),
+    )
+    expect(both.map((w) => [w.name, w.runId, w.failing, w.jobsTotal])).toEqual([
+      ['release', 20, 1, 0],
+      ['ci', 10, 0, 1],
+    ])
+  })
+  it('puts a skipped workflow after the ones that ran', () => {
+    const skipped = { ...run(1, 'bench'), conclusion: 'skipped' as const }
+    expect(workflowTree(detail({ runs: [skipped, run(2, 'ci')] })).map((w) => w.name)).toEqual([
+      'ci',
+      'bench',
+    ])
+  })
+})
+
+describe('treeSummary', () => {
+  it('counts runs and jobs apart from the checks of other apps', () => {
+    const tree = workflowTree(
+      detail({
+        runs: [run(10, 'ci')],
+        checks: [
+          check(1, 'a', { run_id: 10 }),
+          check(2, 'b', { run_id: 10 }),
+          check(3, 'c', { app: 'Codecov' }),
+        ],
+      }),
+    )
+    expect(treeSummary(tree)).toBe('1 run · 2 jobs · 1 other check')
+  })
+  it('never calls the check of an app a run', () => {
+    expect(treeSummary(workflowTree(detail({ checks: [check(3, 'c', { app: 'Dependabot' })] })))).toBe(
+      '1 other check',
+    )
+  })
+  it('is absent when there is nothing to count', () => {
+    expect(treeSummary([])).toBeUndefined()
   })
 })
 

@@ -1,4 +1,5 @@
 import type { Tone } from '../../ui'
+import { inConflict } from './pipeline'
 import type { CheckRollup, PrContext, PrSummary } from './types'
 
 /** How one merge condition stands: `ok` passes, `fail` and `warn` stand in the way, `wait` is not decided yet, `none` does not apply. */
@@ -29,11 +30,20 @@ const n = (count: number, one: string, many = `${one}s`): string => `${count} ${
 const people = (names: string[]): string =>
   names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
 
-/** The checks condition: required failures block, other failures warn, running checks wait. */
-export const checksCondition = (r: CheckRollup): Condition => {
+const others = (r: CheckRollup): string => {
+  if (r.total === 0) return ''
+  return r.success === r.total
+    ? ` · ${n(r.total, 'other check')} passed`
+    : ` · ${r.success} of ${n(r.total, 'other check')} passed`
+}
+
+/** The checks condition: required failures block, other failures warn, running checks wait. `silent` says that no workflow ran on the latest commit, which the checks of other apps must not hide. */
+export const checksCondition = (r: CheckRollup, silent = false): Condition => {
   const base = { key: 'checks' as const, label: 'Checks' }
   const pending = r.running + r.queued
   const passed = `${r.success} of ${r.total} passed`
+  if (silent && r.required_failing.length === 0)
+    return { ...base, state: 'warn', text: `No CI run on this commit${others(r)}`, blocking: false }
   if (r.total === 0) return { ...base, state: 'wait', text: 'No checks reported yet', blocking: false }
   const required = r.required_failing.length
   if (required > 0)
@@ -122,8 +132,7 @@ export const branchCondition = (pr: PrSummary, c: PrContext | undefined, explain
     return { ...base, state: 'warn', text: 'Draft: mark it ready for review to merge', blocking: true }
   if (c === undefined) return { ...base, state: 'wait', text: 'Reading the merge state', blocking: false }
   if (!c.available) return { ...base, state: 'none', text: 'Merge state unavailable', blocking: false }
-  if (c.mergeable === 'CONFLICTING' || c.merge_state === 'DIRTY')
-    return { ...base, state: 'fail', text: `Conflicts with ${pr.base}`, blocking: true }
+  if (inConflict(c)) return { ...base, state: 'fail', text: `Conflicts with ${pr.base}`, blocking: true }
   if (c.merge_state === 'BEHIND')
     return { ...base, state: 'warn', text: `Behind ${pr.base}: update the branch`, blocking: true }
   if (c.merge_state === 'BLOCKED' && !explained)
@@ -143,8 +152,8 @@ const sentence = (parts: string[]): string => {
 }
 
 /** Whether the pull request can merge now, and the conditions that say why; `context` is undefined while it loads. One that is over has no branch condition, because GitHub stops looking for conflicts. */
-export const verdictOf = (pr: PrSummary, context: PrContext | undefined): Verdict => {
-  const checks = checksCondition(pr.checks)
+export const verdictOf = (pr: PrSummary, context: PrContext | undefined, silent = false): Verdict => {
+  const checks = checksCondition(pr.checks, silent)
   const review = reviewCondition(context)
   const over = [checks, review]
   if (pr.state === 'merged')

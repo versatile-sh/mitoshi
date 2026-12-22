@@ -82,6 +82,18 @@ describe('parseRoute', () => {
     expect(parseRoute(href(files))).toEqual(files)
     expect(parseRoute('#/pr/o/r/12?tab=nope')).toEqual({ name: 'pr', repo: 'o/r', number: 12 })
   })
+  it('round-trips the pipeline tab of a pull request with the run it shows', () => {
+    const pipeline: Route = { name: 'pr', repo: 'o/r', number: 12, tab: 'pipeline', run: 501 }
+    expect(href(pipeline)).toBe('#/pr/o/r/12?tab=pipeline&run=501')
+    expect(parseRoute(href(pipeline))).toEqual(pipeline)
+    expect(parseRoute('#/pr/o/r/12?tab=pipeline&run=x')).toEqual({
+      name: 'pr',
+      repo: 'o/r',
+      number: 12,
+      tab: 'pipeline',
+    })
+    expect(parseRoute('#/pr/o/r/12?run=501')).toEqual({ name: 'pr', repo: 'o/r', number: 12 })
+  })
   it('round-trips the workflow file tab of a run', () => {
     const wf: Route = { name: 'run', repo: 'o/r', id: 9, attempt: 1, tab: 'workflow' }
     expect(parseRoute(href(wf))).toEqual(wf)

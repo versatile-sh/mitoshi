@@ -1,0 +1,112 @@
+.pane-pipeline {
+  --frame-cols: minmax(18rem, 5fr) minmax(0, 11fr);
+}
+@media (max-height: 46rem) {
+  .pane-pipeline .tl-keys {
+    display: none;
+  }
+}
+.pr-commits {
+  display: grid;
+  justify-items: stretch;
+  padding-block-end: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+}
+.pr-commits > .btn {
+  justify-self: start;
+  margin-block-start: var(--space-2);
+}
+.pr-commit .btn {
+  margin-block-end: var(--space-2);
+  margin-inline-start: calc(var(--space-3) + 1rem - var(--space-1));
+}
+.pr-commit {
+  min-inline-size: 0;
+  border-block-end: 1px solid var(--line);
+}
+.pr-commit-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--z-raise);
+  display: flex;
+  align-items: center;
+  margin: 0;
+  background: var(--raised);
+  font-family: inherit;
+  font-size: var(--text-label);
+  font-weight: 400;
+}
+.pr-commit-toggle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  min-block-size: var(--row-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.pr-commit-toggle:hover {
+  background: var(--sunken);
+}
+.pr-commit-toggle:focus-visible {
+  outline-offset: -2px;
+}
+.pr-commit-toggle > :is(.mono, .badge) {
+  flex: none;
+}
+.pr-commit-subject {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+.pr-commit-time {
+  flex: none;
+  padding-inline: var(--space-2) var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.pr-run-list {
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  list-style: none;
+}
+.pr-run {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 4.5rem;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  padding-inline: calc(var(--space-3) + 1rem) var(--space-2);
+  border-radius: var(--radius-key);
+  color: inherit;
+  font-size: var(--text-label);
+  text-decoration: none;
+}
+.pr-run:hover {
+  background: var(--sunken);
+}
+.pr-run:focus-visible {
+  outline-offset: -2px;
+}
+.pr-run.is-selected {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent-line);
+}
+.pr-run-number,
+.pr-run-time {
+  font-size: var(--text-meta);
+  text-align: end;
+  white-space: nowrap;
+}
+.pr-norun {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding: var(--space-1) var(--space-4) var(--space-4) calc(var(--space-3) + 1rem + var(--space-2));
+  grid-template-columns: minmax(0, 1fr);
+}

@@ -105,6 +105,12 @@ export type PrDetail = {
   findings?: PrFinding[]
 }
 
+/** One commit of the branch of a pull request with the runs it started, newest first; `head` marks the latest commit. */
+export type PrCommit = { sha: string; subject?: string; head: boolean; runs: RunSummary[] }
+
+/** The runs of the branch of a pull request: the latest commit first, even when nothing ran on it; `more` when GitHub has older ones. */
+export type PrRuns = { branch: string; commits: PrCommit[]; more: boolean }
+
 export type FileStatus = 'added' | 'removed' | 'modified' | 'renamed' | 'copied' | 'changed' | 'unchanged'
 
 /** One changed file of a pull request; `patch` is absent for binary or oversized files. */

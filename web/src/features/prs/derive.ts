@@ -1,5 +1,5 @@
 import type { Tone } from '../../ui'
-import { bytes, duration, pct, usd } from '../../lib/format'
+import { bytes, duration, pct, plural, usd } from '../../lib/format'
 import { isFailedItem } from '../../model/conclusion'
 import type { Conclusion, Severity, RunSummary, Status } from '../../model/types'
 import {
@@ -127,6 +127,7 @@ export const rollupSummary = (r: CheckRollup): string => {
 export type CheckGroup = {
   key: string
   label: string
+  runId: number | null
   run: RunSummary | null
   checks: Check[]
   failing: number
@@ -134,7 +135,7 @@ export type CheckGroup = {
 
 /** True when a finished status and conclusion mean the job failed. */
 export const isFailingState = (status: Status, conclusion?: Conclusion): boolean =>
-  isFailedItem({ status, conclusion })
+  isFailedItem({ status, conclusion }) || (status === 'completed' && conclusion === 'startup_failure')
 
 const isFailing = (c: Check): boolean => isFailingState(c.status, c.conclusion)
 
@@ -142,10 +143,11 @@ export const groupChecks = (checks: Check[], runs: RunSummary[]): CheckGroup[] =
   const byRun = new Map(runs.map((r) => [r.id, r]))
   const groups = new Map<string, CheckGroup>()
   for (const c of checks) {
-    const run = c.run_id === undefined ? null : (byRun.get(c.run_id) ?? null)
-    const key = run ? `run:${run.id}` : `app:${c.app}`
+    const runId = c.run_id ?? null
+    const run = runId === null ? null : (byRun.get(runId) ?? null)
+    const key = runId === null ? `app:${c.app}` : `run:${runId}`
     const label = run ? run.workflow : c.app || 'Other checks'
-    const g = groups.get(key) ?? { key, label, run, checks: [], failing: 0 }
+    const g = groups.get(key) ?? { key, label, runId, run, checks: [], failing: 0 }
     g.checks.push(c)
     if (isFailing(c)) g.failing += 1
     groups.set(key, g)
@@ -256,6 +258,7 @@ export type JobNode = {
 export type WorkflowNode = {
   key: string
   runId: number | null
+  number: number | undefined
   attempt: number
   name: string
   status: Status
@@ -285,7 +288,11 @@ const sortJobs = (jobs: JobNode[]): JobNode[] =>
     (a, b) => jobRank(a.status, a.conclusion) - jobRank(b.status, b.conclusion) || byName(a.name, b.name),
   )
 
-const workflowRank = (w: WorkflowNode): number => (w.failing > 0 ? 0 : w.status === 'in_progress' ? 1 : 2)
+const workflowRank = (w: WorkflowNode): number => {
+  if (w.failing > 0) return 0
+  if (w.status === 'in_progress') return 1
+  return w.conclusion === 'skipped' ? 3 : 2
+}
 
 const sortWorkflows = (nodes: WorkflowNode[]): WorkflowNode[] =>
   nodes.toSorted((a, b) => workflowRank(a) - workflowRank(b) || byName(a.name, b.name))
@@ -318,7 +325,8 @@ const fromChecks = (detail: PrDetail): WorkflowNode[] =>
     const jobsDone = g.checks.filter((c) => c.status === 'completed').length
     return {
       key: g.key,
-      runId: g.run?.id ?? null,
+      runId: g.runId,
+      number: g.run?.number,
       attempt: g.run?.attempt ?? 0,
       name: g.label,
       status,
@@ -332,10 +340,31 @@ const fromChecks = (detail: PrDetail): WorkflowNode[] =>
     }
   })
 
-/** Workflow runs with their jobs, failing first; falls back to the checks when the server sends no tree. */
+const jobless = (r: RunSummary): WorkflowNode => ({
+  key: `run:${r.id}`,
+  runId: r.id,
+  number: r.number,
+  attempt: r.attempt,
+  name: r.workflow,
+  status: r.status,
+  conclusion: r.conclusion,
+  duration_s: r.duration_s,
+  jobsDone: 0,
+  jobsTotal: 0,
+  progressPct: null,
+  failing: isFailingState(r.status, r.conclusion) ? 1 : 0,
+  jobs: [],
+})
+
+const withEveryRun = (nodes: WorkflowNode[], runs: RunSummary[]): WorkflowNode[] => {
+  const known = new Set(nodes.map((n) => n.runId))
+  return sortWorkflows([...nodes, ...runs.filter((r) => !known.has(r.id)).map(jobless)])
+}
+
+/** Workflow runs with their jobs, failing first; falls back to the checks when the server sends no tree. A run without a job, because it waits or failed to start, has its place too. */
 export const workflowTree = (detail: PrDetail): WorkflowNode[] => {
-  if (!detail.workflows) return sortWorkflows(fromChecks(detail))
-  return sortWorkflows(
+  if (!detail.workflows) return withEveryRun(fromChecks(detail), detail.runs)
+  return withEveryRun(
     detail.workflows.map((w) => {
       const jobs = sortJobs(
         w.jobs.map((j) => ({
@@ -352,6 +381,7 @@ export const workflowTree = (detail: PrDetail): WorkflowNode[] => {
       return {
         key: `run:${w.run_id}`,
         runId: w.run_id,
+        number: detail.runs.find((r) => r.id === w.run_id)?.number,
         attempt: w.attempt,
         name: w.workflow,
         status: w.status,
@@ -364,7 +394,20 @@ export const workflowTree = (detail: PrDetail): WorkflowNode[] => {
         jobs,
       }
     }),
+    detail.runs,
   )
+}
+
+/** What the workflow list holds: the runs with their jobs, then the checks of other apps. */
+export const treeSummary = (nodes: WorkflowNode[]): string | undefined => {
+  const runs = nodes.filter((n) => n.runId !== null)
+  const count = (of: WorkflowNode[]) => of.reduce((n, w) => n + w.jobsTotal, 0)
+  const others = count(nodes.filter((n) => n.runId === null))
+  const parts = [
+    ...(runs.length > 0 ? [plural(runs.length, 'run'), plural(count(runs), 'job')] : []),
+    ...(others > 0 ? [plural(others, 'other check')] : []),
+  ]
+  return parts.length > 0 ? parts.join(' · ') : undefined
 }
 
 /** Splits sorted jobs into the rows always shown and the passing ones folded behind a button. */

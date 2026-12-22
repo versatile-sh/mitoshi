@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { runHref, useHash } from '../../app/route'
 import { duration, plural, ratio } from '../../lib/format'
 import { isFailedConclusion } from '../../model/conclusion'
@@ -9,7 +9,7 @@ import { Caret } from './Caret'
 import { tickLabel } from '../../lib/chart/tickLabel'
 import { buildChart, orderedLanes, readout, type Chart, type JobRow, type Span } from './chart'
 import { groupLook, jobDuration, lanes as lanesOf, wallOf } from './derive'
-import { flipGroup, groupOpen, groupsOf, writeGroups } from './groups'
+import { flipGroup, groupOpen, groupsOf, writeGroups, type Groups } from './groups'
 import {
   entriesOf,
   jobKey,
@@ -416,11 +416,27 @@ export type TimelineProps = {
   onSelect: (id: number) => void
   withQueue: boolean
   onQueue: (on: boolean) => void
+  title?: string
+  actions?: ReactNode
+  groups?: Groups
+  onGroups?: (groups: Groups) => void
 }
 
-/** The jobs of a run on one time axis: matrix groups fold, a job opens its steps, a row opens the job detail, and the arrow keys move between rows. */
-export const Timeline = ({ view, drift, selected, onSelect, withQueue, onQueue }: TimelineProps) => {
-  const groups = groupsOf(useHash())
+/** The jobs of a run on one time axis: matrix groups fold, a job opens its steps, a row opens the job detail, and the arrow keys move between rows. Its open groups live in the address of the run page unless `groups` holds them. */
+export const Timeline = ({
+  view,
+  drift,
+  selected,
+  onSelect,
+  withQueue,
+  onQueue,
+  title = 'Timeline',
+  actions,
+  groups: held,
+  onGroups = writeGroups,
+}: TimelineProps) => {
+  const inAddress = groupsOf(useHash())
+  const groups = held ?? inAddress
   const [steps, setSteps] = useState<ReadonlySet<number>>(NO_STEPS)
   const [remembered, setRemembered] = useState<string | null>(null)
   const chart = buildChart(view, drift, withQueue)
@@ -445,15 +461,20 @@ export const Timeline = ({ view, drift, selected, onSelect, withQueue, onQueue }
       return next
     })
   const flip = (entry: GroupEntry) =>
-    writeGroups(flipGroup(groups, entry.lane.key, groupOpen(groups, entry.lane, selected)))
+    onGroups(flipGroup(groups, entry.lane.key, groupOpen(groups, entry.lane, selected)))
 
   return (
     <Cell
       id="timeline"
-      title="Timeline"
+      title={title}
       size="fill"
       body="list"
-      actions={<Switch label="Include queue" checked={withQueue} onChange={onQueue} />}
+      actions={
+        <>
+          <Switch label="Include queue" checked={withQueue} onChange={onQueue} />
+          {actions}
+        </>
+      }
       meta={`${plural(count, 'job')} · ${duration(chart.span)} ${withQueue ? 'from the first queued job' : 'from the first start'}`}
       info="When each job ran, on one time axis. The bar is the job, coloured by what its steps did, a red ring marks a failure, a hatched bar was cancelled, and the black-outlined bars are the critical path: they set when the run ends. Queue time is the number left of the bar, or a grey lead segment when Include queue is on. Open a job's steps with its arrow, a matrix group with its row, and click a bar for the job detail."
       menu={{
@@ -472,7 +493,11 @@ export const Timeline = ({ view, drift, selected, onSelect, withQueue, onQueue }
       </p>
       {count === 0 ? (
         <div className="tl-empty">
-          <Empty title="No jobs yet">GitHub reports the jobs of a run a moment after it starts.</Empty>
+          {view.run.status === 'completed' ? (
+            <Empty title="No jobs">This run ended before a job started.</Empty>
+          ) : (
+            <Empty title="No jobs yet">GitHub reports the jobs of a run a moment after it starts.</Empty>
+          )}
         </div>
       ) : (
         <div className="tl-frame">

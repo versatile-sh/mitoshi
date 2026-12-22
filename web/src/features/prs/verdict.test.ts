@@ -73,6 +73,31 @@ describe('checksCondition', () => {
   })
 })
 
+describe('checksCondition of a commit without CI', () => {
+  it('says so instead of counting the checks of other apps as a pass', () => {
+    const c = checksCondition(rollup({ total: 1, success: 1 }), true)
+    expect(c).toMatchObject({ state: 'warn', blocking: false })
+    expect(c.text).toBe('No CI run on this commit · 1 other check passed')
+  })
+  it('counts the other checks that did not pass', () => {
+    expect(checksCondition(rollup({ total: 3, success: 2, failure: 1 }), true).text).toBe(
+      'No CI run on this commit · 2 of 3 other checks passed',
+    )
+  })
+  it('has nothing to add when no app reported', () => {
+    expect(checksCondition(rollup({ total: 0, success: 0 }), true).text).toBe('No CI run on this commit')
+  })
+  it('still blocks on a required check that failed', () => {
+    const c = checksCondition(rollup({ total: 1, success: 0, failure: 1, required_failing: ['a'] }), true)
+    expect(c).toMatchObject({ state: 'fail', blocking: true })
+  })
+  it('does not call the pull request ready to merge', () => {
+    expect(verdictOf(pr({ checks: rollup({ total: 1, success: 1 }) }), context(), true).kind).toBe(
+      'attention',
+    )
+  })
+})
+
 describe('reviewCondition', () => {
   it('names who asked for changes and blocks', () => {
     const c = reviewCondition(
