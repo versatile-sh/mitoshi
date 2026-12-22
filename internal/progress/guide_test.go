@@ -1,6 +1,9 @@
 package progress
 
 import (
+	"archive/zip"
+	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -13,6 +16,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/e2ereport"
+	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/zipfetch"
 )
@@ -251,17 +255,49 @@ func TestThePlaywrightReporterOfTheGuideTellsEachSpec(t *testing.T) {
 
 func recorded(t *testing.T, name string) []byte {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("testdata", name))
+	raw, err := os.ReadFile(filepath.Join("testdata", filepath.FromSlash(name)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return raw
 }
 
+func packed(t *testing.T, dir string, names ...string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	for _, name := range names {
+		w, err := z.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(recorded(t, dir+"/"+name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
 func TestTheProgressFileOfARealSuiteAgreesWithItsReport(t *testing.T) {
 	t.Parallel()
-	raw := recorded(t, "playwright-report.zip")
-	a := &e2ereport.Artifact{ID: 1, Name: "blob-report-1", Size: int64(len(raw))}
+	t.Run("playwright", func(t *testing.T) {
+		t.Parallel()
+		wantTheSame(t, "playwright", recorded(t, "playwright/report.zip"), 7, 3, 10)
+	})
+	for dir, failed := range map[string]int{"vtc-attempt-1": 1, "vtc-attempt-2": 0} {
+		t.Run(dir, func(t *testing.T) {
+			t.Parallel()
+			wantTheSame(t, dir, packed(t, dir, "record.json", "results.json", "progress.ndjson"), 2, failed, failed)
+		})
+	}
+}
+
+func wantTheSame(t *testing.T, dir string, raw []byte, specs, failed, trouble int) {
+	t.Helper()
+	a := &e2ereport.Artifact{ID: 1, Name: "report-1", Size: int64(len(raw))}
 	if err := e2ereport.Collect(zipfetch.NewRemote(t.Context(), a.Size, func(_ context.Context, from, to int64) ([]byte, error) { return raw[from : to+1], nil }), a); err != nil {
 		t.Fatal(err)
 	}
@@ -275,22 +311,26 @@ func TestTheProgressFileOfARealSuiteAgreesWithItsReport(t *testing.T) {
 			want = append(want, fmt.Sprintln(x.Spec, x.Project, x.TitlePath, x.Outcome, *x.Retries, *x.DurationMS))
 		}
 	}
-	b, _ := newReplay(t).until([]string{string(recorded(t, "playwright-progress.ndjson"))}, `"type":"end"`)
+	b, _ := newReplay(t).until([]string{string(recorded(t, dir+"/progress.ndjson"))}, `"type":"end"`)
 	var got []string
 	for _, x := range b.Suite.Trouble {
 		if len(x.Title) == 0 {
 			t.Errorf("%s has a failed test, yet it failed as a whole", x.Spec)
 			continue
 		}
-		got = append(got, fmt.Sprintln(x.Spec, x.Project, x.Title, x.Outcome, *x.Retries, *x.DurationMS))
+		got = append(got, fmt.Sprintln(x.Spec, cmp.Or(x.Project, "electron"), x.Title, x.Outcome, *x.Retries, *x.DurationMS))
 	}
 	slices.Sort(got)
 	slices.Sort(want)
-	if len(want) == 0 || !slices.Equal(got, want) {
+	if len(want) != trouble || !slices.Equal(got, want) {
 		t.Errorf("live:\n%s\nreport:\n%s", strings.Join(got, ""), strings.Join(want, ""))
 	}
 	if live, told := countsIn(b.Suite.Tests), countsIn(runs[0].Run.Totals); live != told {
 		t.Errorf("live %s, report %s", live, told)
 	}
-	wantCounts(t, b, 7, 7, 3)
+	wantCounts(t, b, specs, specs, failed)
+	list := e2estats.Machines(model.E2ERecord{Runs: runs}, []model.JobTests{{JobID: 5, Runner: b.Runner, Finished: b.Finished, Suite: b.Suite}})
+	if len(list) != 1 || len(list[0].Jobs) != 1 || list[0].Jobs[0].Specs != specs || list[0].Jobs[0].Totals.Tests != b.Suite.Tests.Tests {
+		t.Errorf("the report covers %+v of %d specs that came live", list, specs)
+	}
 }

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "plan": "03c61c075f2bac18",
+  "run": "GXSBNLRXOI6OSAX2KZEL2VJJB7",
+  "task": "once",
+  "splitter": "cypress",
+  "runner_version": "16.6.0",
+  "shard": 1,
+  "of": 2,
+  "listing_digest": "6d63af3504494a86b616f550c25e3c827c7b47b5e30a49fb5dfaf1c27e0bb7de",
+  "exit_code": 0,
+  "wall_ms": 10569,
+  "empty": false,
+  "results_sha256": "121d7e419ea6c0b84b6d2a479dd111b27beb943cc46fda95f7ed9358c4e1ab14",
+  "attempt": 2,
+  "commit": "e27fd7ec65b98f3cd26666cae96240033b09a0af"
+}
