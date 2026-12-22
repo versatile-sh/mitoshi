@@ -1,4 +1,4 @@
-import type { Machines } from './forecast'
+import type { ForecastAnswer } from './forecast'
 
 export const outcomes = ['failed', 'flaky', 'not_run', 'skipped', 'passed'] as const
 /** The final result of one test after its retries, worst first. */
@@ -180,7 +180,7 @@ export type E2ETimeline = {
   unavailable: boolean
   lanes: Lane[]
   truncated: number
-  machines: Machines[]
+  machines: ForecastAnswer[]
 }
 
 export type Coverage = {

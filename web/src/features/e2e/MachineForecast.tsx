@@ -9,8 +9,8 @@ import {
   noForecastText,
   someChoices,
   type Forecast,
+  type ForecastAnswer,
   type MachineChoice,
-  type Machines as Answer,
 } from './forecast'
 
 const Figure = ({ value, from }: { value: number; from: number | null }) => (
@@ -108,7 +108,7 @@ const Choices = ({ forecast: f }: { forecast: Forecast }) => {
 }
 
 /** What another number of machines would change for a run: one sentence, and every number behind a button. */
-export const Machines = ({ answer }: { answer: Answer | undefined }) => {
+export const MachineForecast = ({ answer }: { answer: ForecastAnswer | undefined }) => {
   const [open, setOpen] = useState(false)
   if (!answer) return null
   const f = answer.forecast

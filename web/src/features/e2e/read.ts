@@ -1,5 +1,5 @@
 import { asRecord, list, num, numOrNull, str, texts, type Json } from '../../model/read'
-import { readMachines } from './forecast'
+import { readForecast } from './forecast'
 import {
   attemptStatuses,
   failureAges,
@@ -224,7 +224,7 @@ export const readTimeline = (body: unknown): E2ETimeline => {
       })),
     })),
     truncated: num(o['truncated']),
-    machines: list(o['machines']).map((m) => readMachines(framework(m['framework']), m)),
+    machines: list(o['machines']).map((m) => readForecast(framework(m['framework']), m)),
   }
 }
 

@@ -32,7 +32,7 @@ export type Forecast = {
 }
 
 /** The answer for one tool: a forecast, or the reason why there is none. */
-export type Machines = { framework: Framework; reason: string; forecast: Forecast | null }
+export type ForecastAnswer = { framework: Framework; reason: string; forecast: Forecast | null }
 
 const choice = (v: unknown): MachineChoice => {
   const o = asRecord(v)
@@ -57,7 +57,7 @@ const limit = (v: unknown): MachineLimit | null => {
 }
 
 /** Reads the forecast of one tool; an answer without choices counts as none. */
-export const readMachines = (framework: Framework, o: Json): Machines => {
+export const readForecast = (framework: Framework, o: Json): ForecastAnswer => {
   const f = asRecord(o['forecast'])
   const choices = list(f['choices']).map(choice)
   const forecast = choices.length
