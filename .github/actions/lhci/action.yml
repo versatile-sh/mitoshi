@@ -1,20 +1,25 @@
 name: lhci
-description: One Lighthouse CI run of a config, with the phone calibrated to the speed of the runner
+description: Measures one part of the pages of a Lighthouse config, with the phone calibrated to the speed of the runner
 
 inputs:
   working-directory:
     description: Folder that holds lighthouserc.json
     required: true
-  preset:
-    description: mobile or desktop
+  part:
+    description: The part this job measures, from 0
+    required: true
+  parts:
+    description: How many jobs share the pages
     required: true
 
 runs:
   using: composite
   steps:
-    - name: Lighthouse ${{ inputs.preset }}
+    - uses: ./.github/actions/lhci/cli
+    - name: Lighthouse, part ${{ inputs.part }} of ${{ inputs.parts }}
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
-        PRESET: ${{ inputs.preset }}
-      run: bash "$GITHUB_ACTION_PATH/run.sh" "$PRESET" lighthouserc.json
+        PART: ${{ inputs.part }}
+        PARTS: ${{ inputs.parts }}
+      run: bash "$GITHUB_ACTION_PATH/measure.sh" lighthouserc.json "$PART" "$PARTS"

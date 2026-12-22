@@ -1,5 +1,5 @@
 name: web-setup
-description: Node, pnpm with a cached store, and the frozen install of web/
+description: Node, pnpm and the frozen install of web/
 
 runs:
   using: composite
@@ -9,17 +9,15 @@ runs:
         node-version: "24"
     - name: Enable pnpm
       shell: bash
-      run: corepack enable
-    - name: Locate the pnpm store
-      id: store
-      shell: bash
-      working-directory: web
-      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      run: |
+        corepack enable
+        echo "COREPACK_HOME=$HOME/.cache/corepack" >> "$GITHUB_ENV"
+    - uses: ./.github/actions/cache
       with:
-        path: ${{ steps.store.outputs.path }}
-        key: pnpm-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
-        restore-keys: pnpm-${{ runner.os }}-
+        path: |
+          ~/.cache/corepack
+          web/node_modules
+        key: web-packages-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/package.json') }}
     - name: Install
       shell: bash
       working-directory: web
