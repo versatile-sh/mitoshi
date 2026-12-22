@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { rolls, weigh } from './roll'
-import { wayOf } from './Swap'
 
 describe('weigh', () => {
   it('reads a duration by its units', () => {
@@ -27,15 +26,5 @@ describe('rolls', () => {
   it('has nothing to roll for the same figure or for words', () => {
     expect(rolls('14', '14')).toEqual([null, null])
     expect(rolls('14', '–')).toEqual([null])
-  })
-})
-
-describe('wayOf', () => {
-  it('goes forward and back along the order, and nowhere without one', () => {
-    const order = ['a', 'b', 'c']
-    expect(wayOf('a', 'c', order)).toBe(1)
-    expect(wayOf('c', 'b', order)).toBe(-1)
-    expect(wayOf('a', 'z', order)).toBe(0)
-    expect(wayOf('a', 'b', undefined)).toBe(0)
   })
 })

@@ -1,4 +1,5 @@
 import { EASE, MOTION, prefersReducedMotion } from '../lib/motion'
+import { enter } from './ghost'
 
 const PARTS = /\d[\d.,]*|[^\d]+/g
 
@@ -69,13 +70,17 @@ const wrap = (copy: HTMLElement, plan: (string | null)[]): Column[] => {
 
 const running = new WeakMap<HTMLElement, () => void>()
 
-/** Rolls the digits of a figure that changed from their old value, up for more and down for less.
+/** Rolls the digits of a figure that changed from their old value, up for more and down for less; a first value fades in.
  * A copy laid over the figure does the moving, so the text itself is right, selectable and readable from the first frame. */
 export const roll = (figure: HTMLElement, before: string): void => {
   running.get(figure)?.()
   const next = figure.textContent
   const host = figure.parentElement
   if (!host || before === next || prefersReducedMotion() || typeof figure.animate !== 'function') return
+  if (!/\d/.test(before)) {
+    enter(figure, 0)
+    return
+  }
   const plan = rolls(before, next)
   if (plan.every((p) => p === null)) return
   const copy = figure.cloneNode(true)

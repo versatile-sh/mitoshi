@@ -5,7 +5,7 @@ import { parseRoute, type Route } from './route'
 
 type Transition = { finished: Promise<unknown> }
 type TransitionDocument = Document & {
-  startViewTransition?: (update: () => Promise<void>) => Transition
+  startViewTransition?: (update: () => void) => Transition
 }
 
 const MARK = 'data-vt'
@@ -28,6 +28,26 @@ const pageOf = (r: Route): string => {
   }
 }
 
+const depthOf = (r: Route): number => {
+  switch (r.name) {
+    case 'run':
+    case 'pr':
+      return 2
+    case 'repo':
+      return 1
+    case 'e2e':
+      return r.test ? 2 : r.repo ? 1 : 0
+    default:
+      return 'repo' in r && r.repo ? 1 : 0
+  }
+}
+
+/** Which way the reader goes: `in` to a part of what is shown, `out` to what holds it, `over` to a page beside it. */
+export const wayTo = (from: Route, to: Route): 'in' | 'out' | 'over' => {
+  const by = depthOf(to) - depthOf(from)
+  return by > 0 ? 'in' : by < 0 ? 'out' : 'over'
+}
+
 const commit = (to: string): void => {
   const oldURL = location.href
   flushSync(() => {
@@ -36,9 +56,9 @@ const commit = (to: string): void => {
   })
 }
 
-const markCrossfade = (): void => {
+const markCrossfade = (way: string): void => {
   crossfading += 1
-  document.documentElement.setAttribute(MARK, '')
+  document.documentElement.setAttribute(MARK, way)
 }
 
 const releaseCrossfade = (): void => {
@@ -46,36 +66,36 @@ const releaseCrossfade = (): void => {
   if (crossfading === 0) document.documentElement.removeAttribute(MARK)
 }
 
-/** Goes to a hash route, cross-fading the content region when the page changes.
- * The page code loads first, so the swap mounts the page and never a placeholder. */
+/** Goes to a hash route, cross-fading the content region toward where the reader goes when the page changes.
+ * The page code loads first, with the page on screen still in use, so the swap mounts the page and never a placeholder. */
 export const go = (to: string): void => {
   if (to === location.hash) return
   latest += 1
   const turn = latest
   const current = (): boolean => turn === latest
   const doc: TransitionDocument = document
+  const from = parseRoute(location.hash)
   const next = parseRoute(to)
-  if (pageOf(parseRoute(location.hash)) === pageOf(next)) {
+  if (pageOf(from) === pageOf(next)) {
     location.hash = to
     return
   }
-  if (!doc.startViewTransition || prefersReducedMotion()) {
-    const land = (): void => {
-      if (current()) location.hash = to
-    }
-    void preload(next).then(land, land)
-    return
-  }
-  markCrossfade()
-  const transition = doc.startViewTransition(async () => {
-    try {
-      await preload(next)
-    } catch {
-      history.pushState(null, '', to)
-      location.reload()
+  const land = (): void => {
+    if (!current()) return
+    if (!doc.startViewTransition || prefersReducedMotion()) {
+      location.hash = to
       return
     }
-    if (current()) commit(to)
-  })
-  void transition.finished.then(releaseCrossfade, releaseCrossfade)
+    markCrossfade(wayTo(from, next))
+    const transition = doc.startViewTransition(() => {
+      if (current()) commit(to)
+    })
+    void transition.finished.then(releaseCrossfade, releaseCrossfade)
+  }
+  const reload = (): void => {
+    if (!current()) return
+    history.pushState(null, '', to)
+    location.reload()
+  }
+  void preload(next).then(land, reload)
 }

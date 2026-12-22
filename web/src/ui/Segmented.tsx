@@ -1,4 +1,5 @@
-import { useId } from 'react'
+import { useId, useRef } from 'react'
+import { Carry, regionOf } from './Carry'
 import { SegmentHost } from './SegmentHost'
 
 export type SegmentedOption<T extends string> = { value: T; label: string }
@@ -17,6 +18,7 @@ const fitLength = (label: string): number =>
 
 export const Segmented = <T extends string>({ label, value, options, onChange }: SegmentedProps<T>) => {
   const name = useId()
+  const box = useRef<HTMLDivElement>(null)
   const index = Math.max(
     0,
     options.findIndex((o) => o.value === value),
@@ -29,6 +31,7 @@ export const Segmented = <T extends string>({ label, value, options, onChange }:
       onSelect={(v) => onChange(options.find((o) => o.value === v)?.value ?? value)}
     >
       <div
+        ref={box}
         className="segmented"
         role="radiogroup"
         aria-label={label}
@@ -38,6 +41,7 @@ export const Segmented = <T extends string>({ label, value, options, onChange }:
           ['--seg-fit' as string]: `${Math.max(...options.map((o) => fitLength(o.label)))}ch`,
         }}
       >
+        <Carry on={value} order={options.map((o) => o.value)} from={box} region={regionOf} />
         <span className="segmented-thumb" aria-hidden />
         {options.map((o) => (
           <label key={o.value} className={o.value === value ? 'segmented-item is-active' : 'segmented-item'}>

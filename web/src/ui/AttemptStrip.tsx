@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import type { Tone } from './Badge'
+import { Carry, regionOf } from './Carry'
 import { Icon, type IconName } from './Icon'
 import { revealInline } from './reveal'
 import { tabIds } from './Tabs'
@@ -47,6 +48,14 @@ export const AttemptStrip = ({ label, base, value, attempts, onChange }: Attempt
   }
   return (
     <div className="attempts" role="tablist" aria-label={label} ref={list} onKeyDown={onKeyDown}>
+      <Carry
+        on={value}
+        order={attempts.map((a) => a.value)}
+        from={list}
+        region={(strip) =>
+          document.getElementById(tabIds(base, value).panel)?.parentElement ?? regionOf(strip)
+        }
+      />
       {attempts.map((a) => {
         const on = a.value === value
         const ids = tabIds(base, a.value)

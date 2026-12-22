@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
+import { placeholder } from './crossfade'
 
+/** The place of content that still loads; the content fades in over it when it arrives. */
 export const Skeleton = ({ lines = 3 }: { lines?: number }) => (
-  <span className="skeleton" role="status" aria-busy="true">
+  <span className="skeleton" role="status" aria-busy="true" ref={placeholder}>
     <span className="visually-hidden">Loading</span>
     {Array.from({ length: lines }, (_, i) => (
       <span key={i} className="skeleton-line" />

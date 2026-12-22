@@ -1,9 +1,9 @@
-import { Fragment, useEffect } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import { useRunQuery } from '../api/api'
 import { useConfig } from '../app/config'
 import { useCurrentRoute } from '../app/hooks'
 import { runName } from '../lib/runName'
-import { Icon, RouteLink } from '../ui'
+import { Icon, RouteLink, useFlip } from '../ui'
 import { crumbsOf, pageTitle, type Crumb } from './crumbs'
 import { sessionOf, workspaceName } from './session'
 
@@ -42,6 +42,11 @@ export const Breadcrumbs = () => {
     runName: currentData ? runName(currentData.run) : undefined,
   })
   const title = pageTitle(crumbs)
+  const list = useRef<HTMLOListElement>(null)
+  useFlip(
+    list,
+    crumbs.map((c) => c.key),
+  )
   useEffect(() => {
     document.title = title
   }, [title])
@@ -50,7 +55,7 @@ export const Breadcrumbs = () => {
       <span className="visually-hidden" role="status" aria-live="polite">
         {title}
       </span>
-      <ol className="crumb-list">
+      <ol className="crumb-list" ref={list}>
         {crumbs.map((c, i) => (
           <Fragment key={c.key}>
             {i > 0 ? (

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
-import { Donut, DonutSkeleton } from './Donut'
+import { Donut, DonutSkeleton, sweepOrigin } from './Donut'
 import { ShareStack } from './ShareStack'
 
 const html = (node: React.ReactNode): string => renderToStaticMarkup(node)
@@ -9,6 +9,36 @@ const data = [
   { key: 'ok', label: 'Passed', value: 8, tone: 'ok' as const },
   { key: 'bad', label: 'Failed', value: 2, tone: 'danger' as const, to: '#/runs' },
 ]
+
+describe('sweepOrigin', () => {
+  const ring = [
+    { key: 'ok', start: 0, end: 80 },
+    { key: 'bad', start: 80, end: 100 },
+  ]
+
+  it('opens a first ring from the top', () => {
+    expect(sweepOrigin(null, ring)).toEqual([
+      { key: 'ok', start: 0, end: 0 },
+      { key: 'bad', start: 0, end: 0 },
+    ])
+  })
+
+  it('moves an arc from the one of the same name and opens a new one where it stands', () => {
+    const next = [
+      { key: 'bad', start: 0, end: 50 },
+      { key: 'off', start: 50, end: 100 },
+    ]
+    expect(sweepOrigin(ring, next)).toEqual([
+      { key: 'bad', start: 80, end: 100 },
+      { key: 'off', start: 50, end: 50 },
+    ])
+  })
+
+  it('draws at once when nothing changed or the ring is one whole circle', () => {
+    expect(sweepOrigin(ring, [...ring])).toBeNull()
+    expect(sweepOrigin(ring, [{ key: 'ok', start: 0, end: 100 }])).toBeNull()
+  })
+})
 
 describe('Donut', () => {
   it('summarises the chart in the image label', () => {
