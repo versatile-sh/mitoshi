@@ -1,10 +1,7 @@
-import { useRunQuery, type RunKey } from '../../api/api'
 import { useClipboard } from '../../lib/clipboard'
-import { Icon, Menu, MenuItem, Popover, Skeleton } from '../../ui'
-import { isLocalRepo } from '../fleet/derive'
-import { useE2eHistoryQuery } from './e2eApi'
-import { githubIssue, issueError, issueMarkdown, jiraIssue, sharedPage, type IssueFacts } from './issueText'
-import type { E2EAttempt, E2ETest, JiraProject } from './types'
+import { Menu, MenuItem } from '../../ui'
+import { githubIssue, issueMarkdown, jiraIssue, type IssueFacts } from './issueText'
+import type { JiraProject } from './types'
 
 /** Whether the error of a test is here: `closed` to a reader without the export permission, `unread` when the server could not give it. */
 export type EvidenceState = 'read' | 'waiting' | 'closed' | 'unread'
@@ -45,53 +42,5 @@ export const IssueChoices = ({ facts, jira, evidence, close }: ChoicesProps) => 
         </MenuItem>
       </Menu>
     </>
-  )
-}
-
-export type IssueMenuProps = {
-  run: RunKey
-  test: E2ETest
-  attempts: readonly E2EAttempt[]
-  jira: JiraProject | null
-  evidence: EvidenceState
-}
-
-/** The action of a failed test that opens a new issue in the session of the reader, who sends it; a repository of this machine has no place for one. */
-export const IssueMenu = ({ run, test, attempts, jira, evidence }: IssueMenuProps) => {
-  const known = useRunQuery(run).currentData?.run
-  const past = useE2eHistoryQuery({ repo: run.repo, test: test.id })
-  if (isLocalRepo(run.repo)) return null
-  return (
-    <Popover
-      label="New issue about this test"
-      triggerName={null}
-      trigger={
-        <>
-          <Icon name="plus" />
-          New issue
-        </>
-      }
-    >
-      {(close) => (
-        <div className="e2e-issue">
-          {evidence === 'waiting' || past.isLoading ? (
-            <Skeleton lines={4} />
-          ) : (
-            <IssueChoices
-              facts={{
-                run: known ?? run,
-                test,
-                error: issueError(attempts),
-                history: past.currentData,
-                page: sharedPage(run, test.id, location),
-              }}
-              jira={jira}
-              evidence={evidence}
-              close={close}
-            />
-          )}
-        </div>
-      )}
-    </Popover>
   )
 }

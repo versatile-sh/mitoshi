@@ -229,20 +229,61 @@ func (r *running) failing() []string {
 	return rowsOf(r.get("/api/tests?repo=o/r")["failing"], "name")
 }
 
+func (r *running) brokenIn(run string) (tests, messages []string) {
+	r.t.Helper()
+	code, doc := r.ask(http.MethodGet, "/api/run/e2e"+run, "")
+	if code == http.StatusServiceUnavailable {
+		return []string{"still reading"}, nil
+	}
+	tools, _ := doc["runs"].([]any)
+	for _, tool := range tools {
+		list, _ := tool.(map[string]any)["tests"].([]any)
+		for _, x := range list {
+			if test := x.(map[string]any); test["outcome"] == "failed" {
+				tests = append(tests, tool.(map[string]any)["framework"].(string)+": "+rowsOf(test["title_path"], "")[0])
+				attempts := r.get("/api/run/e2e/test" + run + "&test=" + test["id"].(string))["attempts"].([]any)
+				messages = append(messages, rowsOf(attempts[0].(map[string]any)["errors"], "message")...)
+			}
+		}
+	}
+	return tests, messages
+}
+
 func TestATestReaderOfAnExtensionReadsTheReportsOfARun(t *testing.T) {
+	const run = "?repo=o/r&id=1&attempt=1"
 	r := startServe(t, "# nothing yet\n")
-	r.gh.upload(t, 1, "our-results", map[string]string{"cart.rows.json": `[{"title":"adds up the total","ok":false},{"title":"adds a product","ok":true}]`})
+	r.gh.upload(t, 1, "our-own", map[string]string{"cart.rows.json": `[{"title":"adds up the total","ok":false,"why":"want 3, got 4"},{"title":"adds a product","ok":true}]`})
 	r.until("the runs are read", func() bool {
 		return r.get("/api/tests?repo=o/r")["coverage"].(map[string]any)["runs_considered"] == float64(1)
 	})
 	if got := r.failing(); len(got) != 0 {
 		t.Fatalf("failing tests before anything reads them: %v", got)
 	}
-	reader := "readers:\n  - id: rows\n    files: [\"*.rows.json\"]\n    artifacts: [\"our-results\"]\n    format: json\n    fields: { name: title }\n    status: { from: ok, passed: [\"true\"], failed: [\"false\"] }\n"
+	broken := func(what string, want ...string) {
+		t.Helper()
+		r.until(what, func() bool {
+			tests, _ := r.brokenIn(run)
+			return slices.Equal(tests, want)
+		})
+	}
+	broken("the run has no test yet")
+	reader := "readers:\n  - id: rows\n    files: [\"*.rows.json\"]\n    artifacts: [\"our-own\"]\n    format: json\n    fields: { name: title, message: why }\n    status: { from: ok, passed: [\"true\"], failed: [\"false\"] }\n"
 	r.install("rows", map[string]string{"extension.yaml": manifest("rows", "1.0.0", reader)})
 	r.until("the failed test is there", func() bool { return slices.Equal(r.failing(), []string{"adds up the total"}) })
+	broken("the run has the failed test", "rows: adds up the total")
+	if _, messages := r.brokenIn(run); !slices.Equal(messages, []string{"want 3, got 4"}) {
+		t.Errorf("messages = %v", messages)
+	}
+	if got := rowsOf(r.get("/api/e2e?repo=o/r&framework=rows")["runs"], "framework"); !slices.Equal(got, []string{"rows"}) {
+		t.Errorf("the history has %v", got)
+	}
 	r.install("rows", map[string]string{"extension.yaml": manifest("rows", "1.1.0", strings.Replace(reader, `passed: ["true"], failed: ["false"]`, `passed: ["false"], failed: ["true"]`, 1))})
 	r.until("the changed reader reads it again", func() bool { return slices.Equal(r.failing(), []string{"adds a product"}) })
+	broken("the run is read with the changed reader", "rows: adds a product")
 	r.uninstall("rows")
 	r.until("no result stays behind", func() bool { return len(r.failing()) == 0 })
+	broken("no result stays in the run")
+	if got := rowsOf(r.get("/api/e2e?repo=o/r")["runs"], "framework"); len(got) != 0 {
+		t.Errorf("results stay in the history: %v", got)
+	}
 }

@@ -1,4 +1,3 @@
-import { useId, useState, type ReactNode } from 'react'
 import { useRunsQuery } from '../api/api'
 import type { RepoTab, Route } from '../app/route'
 import {
@@ -15,7 +14,7 @@ import { facets } from '../features/fleet/derive'
 import type { Facets } from '../features/fleet/types'
 import { useMedia } from '../lib/media'
 import { refClasses, refLabel } from '../lib/refClass'
-import { Button, Collapse, MultiSelect } from '../ui'
+import { Button, Filters, MultiSelect, type FilterField } from '../ui'
 import { SavedViews } from './SavedViews'
 
 /** The variable keys of one open repository: every key but the repository itself. */
@@ -37,43 +36,28 @@ export const variablesFor = (route: Route): VarKey[] => {
 
 const PHONE = '(max-width: 40rem)'
 
-/** The filters that stay in reach and those behind one control: a phone has room for a single row of them. */
+/** The filters that stand in the row and those behind the Filters button: the first one stays in reach when there are more than fit at a glance. */
 export const foldVariables = (keys: VarKey[], phone: boolean): { shown: VarKey[]; folded: VarKey[] } =>
-  phone && keys.length > 1 ? { shown: keys.slice(0, 1), folded: keys.slice(1) } : { shown: keys, folded: [] }
+  keys.length > (phone ? 1 : 2)
+    ? { shown: keys.slice(0, 1), folded: keys.slice(1) }
+    : { shown: keys, folded: [] }
 
 type Options = Record<VarKey, string[]>
 
 type BarProps = { keys: VarKey[]; disabled?: boolean }
 
-type FoldProps = { on: number; first: ReactNode; children: ReactNode }
-
-const Fold = ({ on, first, children }: FoldProps) => {
-  const [open, setOpen] = useState(false)
-  const id = useId()
-  return (
-    <>
-      <div className="vars-row">
-        {first}
-        <Button
-          icon="filter"
-          className={on > 0 ? 'chip-btn is-set' : 'chip-btn'}
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => setOpen(!open)}
-        >
-          {on > 0 ? `Filters ${on}` : 'Filters'}
-        </Button>
-      </div>
-      <Collapse open={open} id={id}>
-        <div className="vars-rest">{children}</div>
-      </Collapse>
-    </>
-  )
-}
+const Clear = () => (
+  <Button variant="ghost" icon="x" onClick={clearVariables}>
+    Clear
+  </Button>
+)
 
 const Chips = ({ keys, options, disabled }: BarProps & { options: Options }) => {
   const vars = useUrlVariables()
-  const { shown, folded } = foldVariables(keys, useMedia(PHONE))
+  const phone = useMedia(PHONE)
+  const { shown, folded } = foldVariables(keys, phone)
+  const folds = folded.length > 0
+  const set = activeCount(vars) > 0
   const chip = (k: VarKey) => (
     <MultiSelect
       key={k}
@@ -84,34 +68,31 @@ const Chips = ({ keys, options, disabled }: BarProps & { options: Options }) => 
       {...(k === 'ref' ? { labels: refLabel } : {})}
     />
   )
-  const rest = (
-    <>
-      {folded.map(chip)}
-      <SavedViews keys={keys} />
-      {activeCount(vars) > 0 ? (
-        <Button variant="ghost" icon="x" onClick={clearVariables}>
-          Clear variables
-        </Button>
-      ) : null}
-    </>
-  )
+  const fields: FilterField[] = folded.map((k) => ({
+    key: k,
+    label: variableLabel[k],
+    options: options[k],
+    value: vars[k],
+    ...(k === 'ref' ? { labels: refLabel } : {}),
+  }))
   return (
-    <div
-      className={folded.length > 0 ? 'vars is-folded' : 'vars'}
-      role="group"
-      aria-label="Dashboard variables"
-      inert={disabled === true}
-    >
-      {folded.length > 0 ? (
-        <Fold on={folded.filter((k) => vars[k].length > 0).length} first={shown.map(chip)}>
-          {rest}
-        </Fold>
-      ) : (
-        <>
-          {shown.map(chip)}
-          {rest}
-        </>
-      )}
+    <div className="vars" role="group" aria-label="Filters of the page" inert={disabled === true}>
+      {folds && set && !phone ? <Clear /> : null}
+      {folds && !phone ? folded.filter((k) => vars[k].length > 0).map(chip) : null}
+      {shown.map(chip)}
+      {folds ? (
+        <Filters
+          fields={fields}
+          counted={phone}
+          onClear={clearVariables}
+          onChange={(key, value) => {
+            const k = folded.find((f) => f === key)
+            if (k) setVariable(k, value)
+          }}
+        />
+      ) : null}
+      <SavedViews keys={keys} />
+      {!folds && set ? <Clear /> : null}
     </div>
   )
 }

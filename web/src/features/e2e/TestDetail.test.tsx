@@ -22,20 +22,20 @@ vi.stubGlobal('location', { hash: '', search: '' })
 const failed = e2eTest({ id: 'f1', outcome: 'failed', failure: 'new', title_path: ['Checkout', 'pays'] })
 const other = e2eTest({ id: 'f2', outcome: 'failed', failure: 'known' })
 
-const draw = (canRead: boolean, test = failed): string =>
+const draw = (canRead: boolean, test = failed, onClose?: () => void): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
       <TestDetail
         run={{ repo: 'o/r', id: 9, attempt: 1 }}
         report={e2eRun()}
-        among={{ tests: [failed, other, e2eTest({ id: 'ok' })], failure_groups: [] }}
+        among={[failed, other, e2eTest({ id: 'ok' })]}
         test={test}
         canRead={canRead}
         jira={null}
         retry={undefined}
-        back="#/back"
         link={(id) => `#/test/${id}`}
         onAttempt={() => {}}
+        onClose={onClose}
       />
     </Provider>,
   )
@@ -84,31 +84,24 @@ describe('openingAttempt', () => {
 })
 
 describe('the head of an open test', () => {
-  it('names the test and its result, and links to the list and to its history', () => {
-    const out = draw(true)
-    expect(out).toContain('>pays</h2>')
-    expect(out).toContain('href="#/back"')
-    expect(out).toContain('href="#/tests/results/o/r/test/f1"')
+  it('names the test and its result, and has a way out only where it covers the list', () => {
+    expect(draw(true)).toContain('>pays</h2>')
+    expect(draw(true)).toContain('test pays, failed</span>')
+    expect(draw(true)).not.toContain('Close the test')
+    expect(draw(true, failed, () => {})).toContain('aria-label="Close the test"')
   })
 
   it('offers a prompt for an AI agent only for a test that failed or is flaky', () => {
-    expect(draw(true)).toMatch(/aria-label="Copy this test for AI"/)
-    expect(draw(true, e2eTest({ outcome: 'flaky' }))).toContain('Copy for AI')
-    expect(draw(true, e2eTest({ outcome: 'skipped' }))).not.toContain('Copy for AI')
+    const copy = 'aria-label="Copy this test for AI"'
+    expect(draw(true)).toContain(copy)
+    expect(draw(true, e2eTest({ outcome: 'flaky' }))).toContain(copy)
+    expect(draw(true, e2eTest({ outcome: 'skipped' }))).not.toContain(copy)
+    expect(draw(false)).not.toContain(copy)
   })
 
-  it('opens a new issue about a failed or a flaky test, also without the right to read its error', () => {
-    for (const outcome of ['failed', 'flaky'] as const) {
-      expect(draw(true, e2eTest({ outcome }))).toContain('New issue')
-      expect(draw(false, e2eTest({ outcome }))).toContain('New issue')
-    }
-    for (const outcome of ['passed', 'skipped', 'not_run'] as const)
-      expect(draw(true, e2eTest({ outcome }))).not.toContain('New issue')
-  })
-
-  it('counts its place among the failures and tells the keys that step through them', () => {
+  it('counts its place among the failures of the list and tells the keys that step through them', () => {
     const out = draw(true)
-    expect(out).toContain('Failure 1 of 2')
+    expect(out).toMatch(/Failure <\/span>1 of 2</)
     expect(out).toMatch(/aria-keyshortcuts="k"[^>]*disabled|disabled[^>]*aria-keyshortcuts="k"/)
     expect(out).toContain('aria-keyshortcuts="j"')
   })
@@ -118,6 +111,13 @@ describe('the details of an attempt', () => {
   it('say which attempt of the run it was in when that is an earlier one', () => {
     expect(evidence([attempt({ from_attempt: 1 })])).toMatch(/Ran in<.*>Attempt 1 of this run</s)
     expect(evidence([attempt()])).not.toContain('Ran in')
+  })
+})
+
+describe('the attempts of a test', () => {
+  it('are a row to choose from only when there were several', () => {
+    expect(evidence([attempt({ status: 'failed' }), attempt()])).toContain('Attempts of this test')
+    expect(evidence([attempt()])).not.toContain('Attempts of this test')
   })
 })
 

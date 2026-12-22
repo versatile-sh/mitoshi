@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"slices"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/e2ereport"
 	"github.com/versatile-sh/mitoshi/internal/junit"
@@ -16,11 +17,12 @@ import (
 )
 
 const (
-	cacheKindReaders = "artifact-readers-1"
+	cacheKindReaders = "artifact-readers-2"
 	maxReaderOpens   = 8
 	maxReaderFiles   = 100
 	maxReaderFile    = 16 << 20
 	maxReaderBytes   = 64 << 20
+	readersWait      = 2 * time.Minute
 )
 
 // SetReaders hands the reports in which no built-in format finds a test to the readers that now returns; call it before the first read.
@@ -33,10 +35,12 @@ type readerPass struct {
 	base  string
 	runID int64
 	opens int
+	most  int
+	until time.Time
 }
 
-func (d *DiagSource) readerPass(repo, base string, runID int64) *readerPass {
-	p := &readerPass{d: d, repo: repo, base: base, runID: runID}
+func (d *DiagSource) readerPass(repo, base string, runID int64, most int) *readerPass {
+	p := &readerPass{d: d, repo: repo, base: base, runID: runID, most: most, until: time.Now().Add(readersWait)}
 	if d.readers != nil {
 		if by := d.readers(); by.Digest() != "" {
 			p.by = by
@@ -45,13 +49,20 @@ func (d *DiagSource) readerPass(repo, base string, runID int64) *readerPass {
 	return p
 }
 
+type readerFile struct {
+	Name  string           `json:"name"`
+	Cases []model.TestCase `json:"cases"`
+}
+
 type readerRead struct {
 	Digest  string               `json:"digest"`
-	Cases   []model.TestCase     `json:"cases"`
+	Files   []readerFile         `json:"files"`
 	Notes   []model.CoverageNote `json:"notes,omitempty"`
 	Unknown int                  `json:"unknown,omitempty"`
 	Broken  int                  `json:"broken,omitempty"`
+	Unread  []model.CoverageNote `json:"unread,omitempty"`
 
+	found  int
 	failed bool
 }
 
@@ -63,26 +74,63 @@ func (r *readerRead) note(reason string) {
 	r.Notes = append(r.Notes, model.CoverageNote{Reason: reason, Count: 1})
 }
 
-func (p *readerPass) add(ctx context.Context, a wireRunArtifact, got *artifactRead, err error, t *turn) error {
+func (p *readerPass) find(ctx context.Context, a wireRunArtifact, got *artifactRead, err error, t *turn) (more *readerRead, left error) {
 	alone := errors.Is(err, junit.ErrUnknownFormat)
 	if p.by == nil || err != nil && !alone || !p.wants(a, got, alone) {
-		return err
+		return nil, err
 	}
-	more, err := p.read(ctx, a, t)
+	read, err := p.read(ctx, a, t)
 	switch {
 	case ctx.Err() != nil:
-		return ctx.Err()
+		return nil, ctx.Err()
 	case err != nil && alone:
-		return err
+		return nil, err
 	case err != nil:
-		got.Notes = append(got.Notes, model.CoverageNote{Reason: skipReason(err), Count: 1})
-		return nil
+		return &readerRead{Notes: []model.CoverageNote{{Reason: skipReason(err), Count: 1}}}, nil
 	}
 	if alone {
 		*got = artifactRead{}
 	}
-	got.Cases = append(got.Cases, more.Cases...)
+	return &read, nil
+}
+
+func (p *readerPass) add(ctx context.Context, a wireRunArtifact, got *artifactRead, err error, t *turn) error {
+	more, err := p.find(ctx, a, got, err, t)
+	if more == nil {
+		return err
+	}
+	for _, f := range more.Files {
+		got.Cases = append(got.Cases, f.Cases...)
+	}
 	got.Notes = append(without(without(got.Notes, model.SkipUnknownFormat, more.Unknown), model.SkipFailed, more.Broken), more.Notes...)
+	return nil
+}
+
+func (p *readerPass) extend(ctx context.Context, a wireRunArtifact, got *artifactRead, err error) error {
+	if p.by == nil {
+		return err
+	}
+	inTime, cancel := context.WithDeadline(ctx, p.until)
+	defer cancel()
+	t := turn{slots: testSlots}
+	defer t.free()
+	more, left := p.find(inTime, a, got, err, &t)
+	if err == nil && left != nil && ctx.Err() == nil {
+		more = &readerRead{Notes: []model.CoverageNote{{Reason: model.SkipFailed, Count: 1}}}
+	}
+	if more == nil {
+		return left
+	}
+	if got.E2E == nil {
+		got.E2E = &e2ereport.Artifact{ID: a.ID, Name: a.Name, Size: a.Size}
+	}
+	for _, n := range more.Unread {
+		got.E2E.Notes = without(got.E2E.Notes, n.Reason, n.Count)
+	}
+	for _, f := range more.Files {
+		got.E2E.Extend(f.Name, f.Cases)
+	}
+	got.E2E.Notes = append(got.E2E.Notes, more.Notes...)
 	return nil
 }
 
@@ -114,7 +162,7 @@ func (p *readerPass) read(ctx context.Context, a wireRunArtifact, t *turn) (out 
 	switch {
 	case model.CachedLogsOnly(ctx):
 		return out, model.ErrLogNotCached
-	case p.opens >= maxReaderOpens:
+	case p.opens >= p.most:
 		out.note(model.SkipTooManyArtifacts)
 		return out, nil
 	}
@@ -191,7 +239,8 @@ func (p *readerPass) file(ctx context.Context, artifact, name string, r io.Reade
 		return nil
 	}
 	known, unread := junit.ParseReport(bytes.NewReader(body))
-	if len(known) > 0 || browserReport(body) {
+	built := e2ereport.Artifact{}
+	if err := e2ereport.Collect(zipfetch.Bytes(body), &built); len(known) > 0 || err == nil && len(built.Reports) > 0 {
 		return nil
 	}
 	cases, err := p.by.Read(ctx, model.ReportFile{Repo: p.repo, RunID: p.runID, Artifact: artifact, Name: name, Content: body})
@@ -201,22 +250,21 @@ func (p *readerPass) file(ctx context.Context, artifact, name string, r io.Reade
 	case err != nil:
 		out.failed = true
 		out.note(model.SkipFailed)
-	case len(out.Cases)+len(cases) > junit.MaxCases:
+	case out.found+len(cases) > junit.MaxCases:
 		out.note(model.SkipTooLarge)
 		return nil
 	}
-	out.Cases = append(out.Cases, junit.Merge(cases)...)
+	if cases = junit.Merge(cases); len(cases) > 0 {
+		out.found += len(cases)
+		out.Files = append(out.Files, readerFile{name, cases})
+	}
+	out.Unread = append(out.Unread, built.Notes...)
 	if errors.Is(unread, junit.ErrUnknownFormat) && junit.Reads(name) {
 		out.Unknown++
 	} else if unread != nil && junit.Reads(name) {
 		out.Broken++
 	}
 	return nil
-}
-
-func browserReport(body []byte) bool {
-	var probe e2ereport.Artifact
-	return e2ereport.Collect(zipfetch.Bytes(body), &probe) == nil && len(probe.Reports) > 0
 }
 
 func (p *readerPass) saved(ctx context.Context, id int64) (got readerRead, ok bool) {

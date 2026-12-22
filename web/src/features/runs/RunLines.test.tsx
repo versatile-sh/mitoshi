@@ -64,4 +64,19 @@ describe('RunLines', () => {
     expect(html).toContain('ln-opt-time')
     expect(html).toContain('ln-opt-find')
   })
+
+  it('tells the branch only where it is asked for', () => {
+    const one = [run({ id: 1 })]
+    const asked = renderToStaticMarkup(<RunLines runs={one} label="Recent runs" branch />)
+    expect(asked).toMatch(/ln-opt-branch[^>]*>Branch/)
+    expect(asked).toContain('feat/shards')
+    expect(render(one)).not.toContain('ln-opt-branch')
+  })
+
+  it('leaves out the workflow when every row has the same one', () => {
+    const html = renderToStaticMarkup(
+      <RunLines runs={[run({ id: 1 })]} label="Runs of ci" workflow={false} />,
+    )
+    expect(html).not.toContain('ln-opt-flow')
+  })
 })

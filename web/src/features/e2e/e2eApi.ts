@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { api, currentTransport, poll, type RunKey } from '../../api/api'
 import { rangeSeconds, timeQuery, useTimeRange, type TimeQuery, type TimeRange } from '../../app/range'
 import { resultFilters, type ResultFilter, type ResultFocus, type TestFilter } from '../../app/route'
-import { toProblem } from '../../lib/problem'
+import { isNotFound, toProblem } from '../../lib/problem'
+import { isRecord } from '../../lib/record'
 import { useActiveOrg } from '../workspace/org'
 import {
   readCauses,
@@ -145,6 +146,10 @@ export const {
 export const READING_POLL_MS = 5000
 
 type Answer = { currentData?: unknown; error?: unknown }
+
+/** True when nothing is stored under what was asked for, also behind a server that says so with a page. */
+export const isGone = (error: unknown): boolean =>
+  isNotFound(error) || (isRecord(error) && error['originalStatus'] === 404)
 
 /** True while the server still reads the reports of a run from its artifacts, which is a wait and not a failure. */
 export const isReading = ({ currentData, error }: Answer): boolean =>
