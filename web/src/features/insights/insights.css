@@ -72,9 +72,6 @@
 .ins-name {
   color: var(--fg);
 }
-.ins-toggle[data-keyboard-focus]:focus-visible {
-  outline-offset: -2px;
-}
 .ins-id {
   font-size: var(--text-meta);
 }

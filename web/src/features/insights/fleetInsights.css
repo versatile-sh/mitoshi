@@ -1,4 +1,4 @@
-.is-fleet {
+.ins-list.is-fleet {
   container: fleet-insights rows / inline-size;
 }
 @container page (min-width: 56.01rem) {
