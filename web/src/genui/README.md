@@ -46,7 +46,7 @@ MCP tool payloads put text that comes from CI under an `untrusted` key, next to 
 ## Add a kind
 
 1. Write the guard and the payload type in `guards.ts`.
-2. Write the view in `views.tsx`, from existing components. The views of the browser test tools live in `e2eViews.tsx`, a chunk of its own, because they bring the components and the styles of that page.
+2. Write the view in `views.tsx`, from existing components. The views of the browser test tools live in `e2eViews.tsx`, a chunk of its own, because they bring the components and the styles of that page. `E2ELiveView.tsx` draws the `live` part of `e2e_run`: what each machine of a suite sent while its run went.
 3. Register it in `registry.ts` with `kind(guard, View)`. Add its tool name to `toolKinds` if a tool returns it.
 4. Add guard and `resolveResult` cases to `registry.test.ts`.
 
