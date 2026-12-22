@@ -301,7 +301,7 @@ func (e *Engine) diagnosis(run model.Run, history []model.Run, got failedJobs) *
 	if len(failures) > 0 {
 		in := e.flakyInput(run, history, got.later)
 		in.Failures = diag.Refine(diag.RefineInput{Run: run, History: history, Failures: failures})
-		res.Failures = diag.MarkFlaky(in)
+		res.Failures = diag.Order(run, diag.MarkFlaky(in))
 	}
 	e.diags.putKnown(run.RunRef, res.Failures)
 	e.diags.putRun(got.key, res)
