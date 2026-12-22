@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { fileTitle, filesTotals, noDiff, startsCollapsed } from './files'
+import { parsePatch } from '../../lib/diff'
+import { fileTitle, filesTotals, noDiff, rowsIn, startsCollapsed, tooLong, WHOLE_ROWS } from './files'
 import type { PrFile } from './types'
 
 const file = (over: Partial<PrFile> = {}): PrFile => ({
@@ -24,6 +25,34 @@ describe('startsCollapsed', () => {
     expect(startsCollapsed(file({ changes: 401 }))).toBe(true)
     expect(startsCollapsed(file({ patch: 'x'.repeat(40_001) }))).toBe(true)
     expect(startsCollapsed(bare())).toBe(true)
+  })
+})
+
+describe('rowsIn', () => {
+  it('counts the rows the diff view draws', () => {
+    for (const patch of [
+      '@@ -1 +1 @@\n-a\n+b',
+      '@@ -1,2 +1,2 @@ func a() {\n keep\n-old\n+new\n@@ -9 +9 @@\n+@@ not a header\n\\ No newline at end of file\n',
+      '',
+    ]) {
+      const hunks = parsePatch(patch)
+      expect(rowsIn(patch)).toEqual({
+        lines: hunks.reduce((n, h) => n + h.lines.length, 0),
+        hunks: hunks.length,
+      })
+    }
+  })
+})
+
+const withLines = (n: number) =>
+  file({ patch: ['@@ -0,0 +1 @@', ...Array.from({ length: n }, () => '+a')].join('\n') })
+
+describe('tooLong', () => {
+  it('adds up the rows of the open files', () => {
+    expect(tooLong([withLines(WHOLE_ROWS - 1)])).toBe(false)
+    expect(tooLong([withLines(WHOLE_ROWS)])).toBe(true)
+    expect(tooLong([withLines(WHOLE_ROWS / 2), withLines(WHOLE_ROWS / 2)])).toBe(true)
+    expect(tooLong([bare(), bare()])).toBe(false)
   })
 })
 

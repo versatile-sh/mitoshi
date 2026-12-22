@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Ref } from 'react'
+import { useCallback, useEffect, useRef, useState, type Ref } from 'react'
 import { useHighlighter } from '../../lib/highlight'
 import { safeHref } from '../../lib/safeHref'
 import { Button, Cell, Drawer, ErrorState, LinkButton, Note, SearchField, Skeleton } from '../../ui'
@@ -7,7 +7,7 @@ import { usePrFilesQuery } from './api'
 import { FileSection } from './FileSection'
 import { FileTree } from './FileTree'
 import { buildTree, fileAnchor, filterFiles, treeOrder } from './tree'
-import { filesTotals, filesUrl, startsCollapsed } from './files'
+import { filesTotals, filesUrl, startsCollapsed, tooLong } from './files'
 import type { PrFile, PrSummary } from './types'
 import './files.css'
 
@@ -16,6 +16,8 @@ const HEAD = /^[0-9a-f]{40}$/
 const plural = (n: number): string => `${n} ${n === 1 ? 'file' : 'files'}`
 
 const SCROLL_LOCK_MS = 1200
+
+const FAR_SCREENS = 3
 
 const reduced = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -35,6 +37,7 @@ export const isOpen = (f: PrFile, overrides: ReadonlyMap<string, boolean>): bool
 /** The files of a pull request, each collapsible; a long file starts collapsed. */
 export const FilesList = ({ files, truncated, prUrl, overrides, onToggle, highlighter }: FilesListProps) => {
   const onProvider = safeHref(filesUrl(prUrl))
+  const lazy = tooLong(files.filter((f) => isOpen(f, overrides)))
   if (files.length === 0) return <Note icon="info">This pull request changes no files.</Note>
   return (
     <div className="files">
@@ -50,19 +53,17 @@ export const FilesList = ({ files, truncated, prUrl, overrides, onToggle, highli
           ) : null}
         </div>
       ) : null}
-      {files.map((f) => {
-        const open = isOpen(f, overrides)
-        return (
-          <FileSection
-            key={f.filename}
-            file={f}
-            open={open}
-            onToggle={() => onToggle(f, !open)}
-            highlighter={highlighter}
-            prUrl={prUrl}
-          />
-        )
-      })}
+      {files.map((f) => (
+        <FileSection
+          key={f.filename}
+          file={f}
+          open={isOpen(f, overrides)}
+          onToggle={onToggle}
+          highlighter={highlighter}
+          prUrl={prUrl}
+          lazy={lazy}
+        />
+      ))}
     </div>
   )
 }
@@ -73,7 +74,8 @@ const revealRow = (scroller: HTMLElement | null, key: string) => {
   const top = row.offsetTop
   const bottom = top + row.offsetHeight
   if (top < scroller.scrollTop) scroller.scrollTop = top
-  else if (bottom > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = bottom - scroller.clientHeight
+  else if (bottom > scroller.scrollTop + scroller.clientHeight)
+    scroller.scrollTop = bottom - scroller.clientHeight
 }
 
 type TreePaneProps = {
@@ -92,7 +94,12 @@ const TreePane = ({ files, filter, onFilter, shut, active, onToggle, onPick, scr
   return (
     <>
       <div className="files-tree-search">
-        <SearchField label="Filter changed files" placeholder="Filter files" value={filter} onChange={onFilter} />
+        <SearchField
+          label="Filter changed files"
+          placeholder="Filter files"
+          value={filter}
+          onChange={onFilter}
+        />
       </div>
       <div className="files-tree-scroll" ref={scrollRef}>
         <FileTree
@@ -130,7 +137,10 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
   const shownKey = shown.map((f) => f.filename).join('\n')
   const totals = filesTotals(files)
   const setAll = (open: boolean) => setOverrides(new Map(files.map((f) => [f.filename, open])))
-  const toggle = (f: PrFile, open: boolean) => setOverrides((prev) => new Map(prev).set(f.filename, open))
+  const toggle = useCallback(
+    (f: PrFile, open: boolean) => setOverrides((prev) => new Map(prev).set(f.filename, open)),
+    [],
+  )
   const anyOpen = files.some((f) => isOpen(f, overrides))
   const current = active ?? shown[0]?.filename ?? null
 
@@ -149,7 +159,8 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
     const section = scroller?.querySelector<HTMLElement>(`#${CSS.escape(fileAnchor(filename))}`)
     if (!scroller || !section) return
     lockUntil.current = performance.now() + SCROLL_LOCK_MS
-    scroller.scrollTo({ top: section.offsetTop, behavior: reduced() ? 'auto' : 'smooth' })
+    const far = Math.abs(section.offsetTop - scroller.scrollTop) > FAR_SCREENS * scroller.clientHeight
+    scroller.scrollTo({ top: section.offsetTop, behavior: far || reduced() ? 'auto' : 'smooth' })
   }
 
   useEffect(
@@ -260,11 +271,21 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
               />
             )}
           </div>
-          <Drawer open={drawer} onClose={() => setDrawer(false)} label="Changed files" className="files-drawer">
+          <Drawer
+            open={drawer}
+            onClose={() => setDrawer(false)}
+            label="Changed files"
+            className="files-drawer"
+          >
             <div className="files-drawer-body">
               <div className="files-drawer-head">
                 <h2 className="files-drawer-title">Changed files</h2>
-                <Button variant="ghost" icon="x" aria-label="Close the file list" onClick={() => setDrawer(false)} />
+                <Button
+                  variant="ghost"
+                  icon="x"
+                  aria-label="Close the file list"
+                  onClick={() => setDrawer(false)}
+                />
               </div>
               <TreePane {...paneProps} />
             </div>

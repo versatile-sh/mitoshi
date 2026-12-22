@@ -64,6 +64,8 @@ A sortable numeric column is as wide as its label plus the 12 px arrow, and that
 
 A panel (`Cell`) is bounded. Its head stays in view and its body scrolls inside a maximum height, so a long list or a large component can never stretch a card, a row of cards or the page.
 
+Bounded is not light: every row a panel scrolls past is still in the page. The diffs of a pull request with more than 1,000 rows (`WHOLE_ROWS`) keep only the rows within two screens of the reader (`useNearView`, `src/lib/useNearView.ts`), and the rest hold their exact height, so nothing moves. Shorter ones stay whole, so the find of the browser sees every line. `web/e2e/bigPullRequest.e2e.ts` limits the page to 20,000 elements with 300 files and 47,850 lines.
+
 | Size | Body maximum | Token | Use |
 | --- | --- | --- | --- |
 | `s` | 16rem | `--panel-max-s` | one list of six rows, a few tiles |

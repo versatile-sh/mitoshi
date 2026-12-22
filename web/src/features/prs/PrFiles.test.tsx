@@ -127,6 +127,15 @@ describe('FilesList', () => {
     expect(html).toContain('&lt;script')
   })
 
+  it('keeps the diffs of a huge pull request out of the page until they come near the screen', () => {
+    const many = Array.from({ length: 300 }, (_, i) => file({ filename: `internal/f${i}.go` }))
+    const html = list(many)
+    expect(html).not.toContain('diff-row')
+    expect(html.split('class="diff-rest"').length - 1).toBe(300)
+    expect(html).toContain('--diff-lines:3;--diff-hunks:1')
+    expect(html).toContain('aria-expanded="true"')
+  })
+
   it('names an empty pull request', () => {
     expect(list([])).toContain('changes no files')
   })
