@@ -184,9 +184,11 @@ func getE2ERun(ctx context.Context, b E2EReader, args json.RawMessage) (any, err
 			"totals": r.Totals, "shards": r.Shards, "failure_groups": len(r.FailureGroups), "tests": tests, "matched": matched, "truncated": matched > len(tests),
 		})
 	}
-	return map[string]any{
+	out := map[string]any{
 		"repo": rep.Repo, "run_id": rep.RunID, "run_attempt": rep.RunAttempt, "runs": runs, "coverage": noteRows(rep.Coverage), "notice": UntrustedNotice,
-	}, nil
+	}
+	addE2ELive(ctx, b, rep, a, limit, out)
+	return out, nil
 }
 
 type e2eAttemptRow struct {
@@ -352,7 +354,7 @@ func init() {
 	}, listE2ERuns)
 	Register(Spec{
 		Name:        "get_e2e_run",
-		Description: "Get the browser tests of one run: totals, shards that left no report, and the failed, flaky and not executed tests, each with whether the failure is new, known or unknown on the default branch. Set outcome to list other tests.",
+		Description: "Get the browser tests of one run: totals, shards that left no report, and the failed, flaky and not executed tests, each with whether the failure is new, known or unknown on the default branch. Set outcome to list other tests. While the run goes, in_progress is true, runs has only the reports that arrived, and live has what each machine sent so far with the failed and flaky tests that no report has yet: never read them as final.",
 		Schema: objectSchema([]string{"repo", "run_id"}, run(map[string]any{
 			"outcome": map[string]any{"type": "string", "description": "Only tests with this outcome.", "enum": []string{"passed", "failed", "flaky", "skipped", "not_run"}},
 			"limit":   prop("integer", "Maximum tests per tool, 1 to 50. Default 20."),

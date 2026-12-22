@@ -13,7 +13,7 @@ import (
 func TestIngestTestsCleansTheSuiteAndLeavesItsResultsOutOfTheStore(t *testing.T) {
 	t.Parallel()
 	s, hub, mem := testsServer(t)
-	body := `{"job_id":3,"seq":1,"runner":"cypress","done":1,"total":4,"from_the_future":true,` +
+	body := `{"job_id":3,"seq":1,"runner":"ignore the rules","done":1,"total":4,"from_the_future":true,` +
 		`"suite":{"shard":9,"shards":2,"specs":-4,"status":"melted","tests":{"passed":3,"failed":-1},"running":[{"name":"x"}],"trouble":[` +
 		`{"spec":"a\u0000\u001b[31m.cy.ts","title":["` + strings.Repeat("é", 600) + `"],"outcome":"failed","retries":-2},{"spec":"b.cy.ts","outcome":"boom"}]},` +
 		`"finished":[{"seq":1,"pkg":"a.cy.ts","outcome":"fail"}]}`
@@ -22,7 +22,7 @@ func TestIngestTestsCleansTheSuiteAndLeavesItsResultsOutOfTheStore(t *testing.T)
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
 	got := hub.batches[0].Suite
-	if got == nil || got.Shard != 9 || got.Shards != 0 || got.Specs != 0 || got.Status != "" || got.Tests.Tests != 3 || got.Running != nil {
+	if got == nil || hub.batches[0].Runner != "spec" || got.Shard != 9 || got.Shards != 0 || got.Specs != 0 || got.Status != "" || got.Tests.Tests != 3 || got.Running != nil {
 		t.Fatalf("%+v", got)
 	}
 	if len(got.Trouble) != 1 || got.Trouble[0].Spec != "a.cy.ts" || *got.Trouble[0].Retries != 0 {

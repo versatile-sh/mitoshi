@@ -23,6 +23,9 @@ func cleanBatch(b model.TestBatch) (model.TestBatch, bool) {
 		suite := e2ereport.CleanSuite(*b.Suite)
 		suite.Running, suite.Finished = nil, nil
 		b.Suite = &suite
+		if !model.CountsSpecs(b.Runner) {
+			b.Runner = model.SuiteSpec
+		}
 	}
 	for i := range b.Running {
 		b.Running[i].Pkg = truncate(b.Running[i].Pkg, model.MaxTestNameLen)
