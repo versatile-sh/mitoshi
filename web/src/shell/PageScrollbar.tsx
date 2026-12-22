@@ -30,14 +30,27 @@ export const PageScrollbar = ({ of }: { of: RefObject<HTMLElement | null> }) => 
         for (const child of box.children) sizes.observe(child)
         ask()
       }
-      const pages = new MutationObserver(watch)
-      pages.observe(box, { childList: true })
+      const content = new MutationObserver((seen) => {
+        if (seen.some((m) => m.target === box)) watch()
+        else ask()
+      })
+      content.observe(box, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['class', 'hidden', 'open'],
+      })
       box.addEventListener('scroll', ask, { passive: true })
+      box.addEventListener('transitionend', ask)
+      box.addEventListener('load', ask, true)
       watch()
       return () => {
         cancelAnimationFrame(frame)
         box.removeEventListener('scroll', ask)
-        pages.disconnect()
+        box.removeEventListener('transitionend', ask)
+        box.removeEventListener('load', ask, true)
+        content.disconnect()
         sizes.disconnect()
       }
     },
@@ -48,9 +61,17 @@ export const PageScrollbar = ({ of }: { of: RefObject<HTMLElement | null> }) => 
     const box = of.current
     if (!box || !grip.current || !rail.current || !thumb.current) return
     const moved = e.clientY - grip.current.from
-    box.scrollTop =
-      grip.current.top +
-      scrollOf(moved, box.clientHeight, box.scrollHeight, rail.current.clientHeight, thumb.current.offsetHeight)
+    box.scrollTo({
+      top:
+        grip.current.top +
+        scrollOf(
+          moved,
+          box.clientHeight,
+          box.scrollHeight,
+          rail.current.clientHeight,
+          thumb.current.offsetHeight,
+        ),
+    })
   }
   const drop = () => {
     grip.current = null
