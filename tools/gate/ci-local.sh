@@ -6,7 +6,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 
-all_jobs=(check cross postgres keycloak web layout-integrity lighthouse-portal lighthouse-site)
+all_jobs=(check cross postgres keycloak reproducible web layout-integrity lighthouse-portal lighthouse-site)
 only=""
 run_one=""
 skip=""
@@ -31,7 +31,7 @@ for j in "${all_jobs[@]}"; do
   if [ -n "$only" ]; then has "$j" "$only" || continue; fi
   has "$j" "$skip" && continue
   if [ "$fast" = 1 ]; then
-    case "$j" in cross|lighthouse-portal|lighthouse-site) continue ;; esac
+    case "$j" in cross|reproducible|lighthouse-portal|lighthouse-site) continue ;; esac
   fi
   jobs_to_run+=("$j")
 done
@@ -123,6 +123,10 @@ job_keycloak() {
     return 0
   fi
   go test -race -count=1 -v -run '^TestKeycloak$' ./internal/server/
+}
+
+job_reproducible() {
+  RELEASE_OS="linux windows" RELEASE_ARCH=amd64 "$root/tools/release/reproduce.sh"
 }
 
 job_web() {

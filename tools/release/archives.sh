@@ -4,6 +4,8 @@ v=${1:?usage: archives.sh X.Y.Z <out dir>}
 out=${2:?usage: archives.sh X.Y.Z <out dir>}
 [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "version must be X.Y.Z" >&2; exit 2; }
 product=mitoshi
+umask 022
+export LC_ALL=C TZ=UTC
 cd "$(git rev-parse --show-toplevel)"
 [[ $(git rev-parse HEAD) == "$(git rev-parse "v$v^{commit}")" ]] || { echo "HEAD is not v$v" >&2; exit 1; }
 [[ -f web/static/index.html ]] || { echo "web/static/index.html is missing: build the dashboard first" >&2; exit 1; }

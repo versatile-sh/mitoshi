@@ -44,7 +44,11 @@ Use the full blocks of VERIFY.md for approval, since they also pin the source re
 
 ## SBOM and VEX
 
-Each release carries SBOMs for the Go binaries and the web dependency tree. `docs/vex.template.json` is the template for vulnerability exploitability statements. The generator is `tools/release/sbom`.
+Each release carries SBOMs for the Go binaries and the web dependency tree. When a vulnerability is known in something it ships, it also carries `mitoshi_$VERSION.openvex.json`, which says whether the release is affected and why ([docs/VERIFY.md](../VERIFY.md#vulnerability-statements)). `tools/release/sbom` and `tools/release/vex` write them.
+
+## Build it again
+
+`tools/release/reproduce.sh "$VERSION" checksums.txt` builds the tag on your machine and compares every digest with the release ([docs/VERIFY.md](../VERIFY.md#rebuild-the-release-yourself)).
 
 ## Report a vulnerability
 

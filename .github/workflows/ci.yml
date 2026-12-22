@@ -160,6 +160,25 @@ jobs:
         if: failure()
         run: docker logs --tail 200 keycloak
 
+  reproducible:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: ./.github/actions/web-setup
+      - name: Build the release archives of one commit twice and compare the digests
+        env:
+          RELEASE_OS: linux windows
+          RELEASE_ARCH: amd64
+        run: tools/release/reproduce.sh
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -304,7 +323,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [check, cross, postgres, keycloak, web, layout-integrity, lighthouse-portal, lighthouse-site]
+    needs: [check, cross, postgres, keycloak, reproducible, web, layout-integrity, lighthouse-portal, lighthouse-site]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -314,11 +333,12 @@ jobs:
           CROSS: ${{ needs.cross.result }}
           POSTGRES: ${{ needs.postgres.result }}
           KEYCLOAK: ${{ needs.keycloak.result }}
+          REPRODUCIBLE: ${{ needs.reproducible.result }}
           WEB: ${{ needs.web.result }}
           LAYOUT: ${{ needs.layout-integrity.result }}
           LH_PORTAL: ${{ needs.lighthouse-portal.result }}
           LH_SITE: ${{ needs.lighthouse-site.result }}
         run: |
-          for r in "$CHECK" "$CROSS" "$POSTGRES" "$KEYCLOAK" "$WEB" "$LAYOUT" "$LH_PORTAL" "$LH_SITE"; do
+          for r in "$CHECK" "$CROSS" "$POSTGRES" "$KEYCLOAK" "$REPRODUCIBLE" "$WEB" "$LAYOUT" "$LH_PORTAL" "$LH_SITE"; do
             test "$r" = success || { echo "::error::a job finished as $r"; exit 1; }
           done
