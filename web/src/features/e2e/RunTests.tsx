@@ -35,7 +35,6 @@ import {
   causesOf,
   coverageText,
   facet,
-  frameworkLabel,
   isFiltered,
   lanesOf,
   matches,
@@ -44,7 +43,6 @@ import {
   notesFor,
   outcomeLabel,
   specRows,
-  toolOf,
   viewOf,
   worstTests,
 } from './derive'
@@ -54,15 +52,13 @@ import { LiveSuite } from './LiveSuite'
 import { isDue, liveView, suitesOf, type RunJob } from './liveView'
 import { NoReport } from './NoReport'
 import { fullReport, fullReportFor, Waiting } from './parts'
+import { LIVE, sourcesOf, UNIT } from './sources'
 import { TestDetail } from './TestDetail'
 import { CauseRows, SpecRows, TestRows } from './TestRows'
 import { Timeline } from './Timeline'
 import { outcomes, type E2EReport, type E2ERun, type E2ETest } from './types'
 import { UnitTests } from './UnitTests'
 
-const UNIT = 'unit'
-const LIVE = 'live'
-const REPORT = 'report'
 const DUE_POLL_MS = 30_000
 
 const viewLabel: Record<TestView, string> = {
@@ -153,7 +149,7 @@ const NOTED = 2
 
 const Notes = ({ run, report }: { run: E2ERun; report: E2EReport }) => {
   const said = [
-    missingText(run.shards),
+    missingText(run.shards, report.machines !== undefined),
     run.limited ? `A JUnit file has no attempts, steps or media. ${fullReport[run.framework]}` : null,
     run.global_errors > 0
       ? `${plural(run.global_errors, 'error')} happened outside of any test, such as in a setup file: read the job log.`
@@ -414,8 +410,11 @@ export const RunTests = ({ run, state, route, jobs }: RunTestsProps) => {
   const runs = data?.runs ?? []
   const onFocus = (next: TestsFocus) => replaceHash(runHref(route, { tab: 'tests', tests: next }))
   const unread = !data && (report.reading || !report.isError)
-  const settled = over && runs.length > 0 && data?.machines === undefined
-  const showsLive = hasLive && (!over || watched || focus.tool === LIVE || !(unread || settled))
+  const {
+    sources,
+    source,
+    live: showsLive,
+  } = sourcesOf({ report: data, unread, over, watched, hasLive, hasUnit: unit.length > 0, focus })
   const wantsUnit = focus.tool === UNIT && unit.length > 0
   if (asking || (unread && !wantsUnit && !showsLive))
     return (
@@ -443,16 +442,6 @@ export const RunTests = ({ run, state, route, jobs }: RunTestsProps) => {
         </Cell>
       </div>
     )
-  const sources = [
-    ...(showsLive ? [{ value: LIVE, label: over ? 'While it ran' : 'Live' }] : []),
-    ...runs.map((r) => ({ value: r.framework as string, label: frameworkLabel[r.framework] })),
-    ...(showsLive && runs.length === 0 ? [{ value: REPORT, label: 'Report' }] : []),
-    ...(unit.length ? [{ value: UNIT, label: 'Unit' }] : []),
-  ]
-  const { tool: named, ...unnamed } = focus
-  const asked = named === LIVE || named === REPORT ? toolOf(runs, unnamed) : toolOf(runs, focus)
-  const usual = (settled || named === REPORT) && runs[0] ? runs[0].framework : sources[0]?.value
-  const source = [asked, named, usual].find((v) => sources.some((s) => s.value === v))
   const tool = runs.find((r) => r.framework === source)
   const test = focus.test ? tool?.tests.find((t) => t.id === focus.test) : undefined
   if (data && tool && test) {
@@ -477,7 +466,7 @@ export const RunTests = ({ run, state, route, jobs }: RunTestsProps) => {
           label="Source of the tests"
           value={source}
           options={sources}
-          onChange={(v) => onFocus({ tool: v })}
+          onChange={(v) => onFocus(v === LIVE && !over ? {} : { tool: v })}
         />
       ) : null}
       {report.isError && !data && !report.reading ? (
@@ -513,7 +502,7 @@ export const RunTests = ({ run, state, route, jobs }: RunTestsProps) => {
           <Waiting reading lines={8} />
         </Cell>
       ) : (
-        <NoReport run={{ ...state, repo: run.repo }} notes={data?.coverage ?? []} />
+        <NoReport run={{ ...state, repo: run.repo }} notes={data?.coverage ?? []} sent={hasLive} />
       )}
     </div>
   )

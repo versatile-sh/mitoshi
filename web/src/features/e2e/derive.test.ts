@@ -378,6 +378,12 @@ describe('what was left out of a report', () => {
     expect(missingText(null)).toBeNull()
   })
 
+  it('does not give up on a shard while the run goes', () => {
+    expect(missingText({ total: 3, reported: [1], missing: [2, 3] }, true)).toBe(
+      'Shards 2, 3 of 3 sent no report yet, so the totals are partial.',
+    )
+  })
+
   it('tells a shard no machine reported from one that only a part of a matrix reported', () => {
     expect(missingText({ total: 3, reported: [1, 3], missing: [2, 3] })).toBe(
       'Shard 2 of 3 left no report. Shard 3 of 3 left a report on some machines only, so the totals are partial.',
