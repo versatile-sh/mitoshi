@@ -95,12 +95,15 @@ const choose = (label: string, option: string) => async (page: Page) => {
   else await host.locator('.segmented-item', { hasText: option }).click()
 }
 
-const patched = (path: string, over: Record<string, unknown>) => async (page: Page) => {
+const edited = (path: string, edit: (body: Record<string, unknown>) => unknown) => async (page: Page) => {
   await page.route(`**/demo/${path}.json`, async (route) => {
     const response = await route.fetch()
-    await route.fulfill({ response, json: { ...((await response.json()) as object), ...over } })
+    await route.fulfill({ response, json: edit((await response.json()) as Record<string, unknown>) })
   })
 }
+
+const patched = (path: string, over: Record<string, unknown>) =>
+  edited(path, (body) => ({ ...body, ...over }))
 
 const noRuns = { runs: [], run_count: 0, pass_rate: null, flaky_rate: null, p50_ms: null, trend: [] }
 
@@ -135,6 +138,45 @@ const onMachines = [
   { machine: 'blob-report-macos-latest-1', retry: 0, status: 'passed' },
 ].map((a) => ({ ...actualOnly, media: [], ...a, ...(a.status === 'passed' ? { errors: [] } : {}) }))
 
+const listOf = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : [])
+
+const noReportYet = patched('run/e2e-live', { runs: [], coverage: [], machines: [] })
+
+const noSpecYet = async (page: Page) => {
+  await noReportYet(page)
+  const tests = { tests: 0, passed: 0, failed: 0, flaky: 0, skipped: 0, not_run: 0 }
+  await edited('run/tests-live', (body) => ({
+    ...body,
+    jobs: listOf(body['jobs'])
+      .filter((j) => j['suite'])
+      .map((j) =>
+        Object.assign(j, {
+          done: 0,
+          failed: 0,
+          finished: [],
+          silent_s: 0,
+          suite: Object.assign(j['suite'] as object, {
+            ended: false,
+            specs: 0,
+            specs_only: 0,
+            tests,
+            trouble: [],
+          }),
+        }),
+      ),
+  }))(page)
+}
+
+const endedWithoutReport = async (page: Page) => {
+  const ended = { status: 'completed', conclusion: 'failure', completed_at: '2026-12-18T15:14:00Z' }
+  await patched('run/e2e-live', { runs: [], coverage: [], machines: undefined })(page)
+  await edited('run-live', (body) => ({
+    ...body,
+    run: Object.assign(body['run'] as object, ended),
+    jobs: listOf(body['jobs']).map((j) => Object.assign(j, ended)),
+  }))(page)
+}
+
 const pickReport = async (page: Page) => {
   await page.locator('#e2e-none .chip-btn').click()
   await page.getByRole('option').first().click()
@@ -160,6 +202,17 @@ const runTests: PageCase[] = [
     hash: RUN_TESTS,
     mock: patched('run/tests', { jobs: [unitJob] }),
     prepare: choose('Source of the tests', 'Unit'),
+  },
+  { id: 'run-tests-live', hash: RUN_TESTS, query: 'run=live' },
+  { id: 'run-tests-live-all', hash: `${RUN_TESTS}&view=specs`, query: 'run=live' },
+  { id: 'run-tests-live-start', hash: RUN_TESTS, query: 'run=live', mock: noSpecYet },
+  { id: 'run-tests-live-no-report', hash: `${RUN_TESTS}&tool=report`, query: 'run=live', mock: noReportYet },
+  { id: 'run-tests-live-reported', hash: `${RUN_TESTS}&tool=playwright`, query: 'run=live' },
+  { id: 'run-tests-live-ended', hash: RUN_TESTS, query: 'run=live', mock: endedWithoutReport },
+  {
+    id: 'run-job-live-suite',
+    hash: `#/run/${RUN}?tab=jobs&job=155260000011&pane=tests`,
+    query: 'run=live',
   },
   { id: 'run-tests-none', hash: RUN_TESTS, mock: patched('run/e2e', { runs: [], coverage: [] }) },
   { id: 'run-tests-unread', hash: RUN_TESTS, mock: patched('run/e2e', { runs: [] }) },

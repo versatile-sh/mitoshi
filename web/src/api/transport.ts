@@ -12,8 +12,10 @@ const query = (params: Route['params']): string => {
   return s ? `?${s}` : ''
 }
 
-const demoVariant = (): string =>
-  new URLSearchParams(location.search).get('run') === 'small' ? '-small' : ''
+const demoVariant = (...known: string[]): string => {
+  const run = new URLSearchParams(location.search).get('run') ?? ''
+  return known.includes(run) ? `-${run}` : ''
+}
 
 const e2eVariant = (): string => {
   const tool = new URLSearchParams(location.search).get('e2e')
@@ -25,13 +27,13 @@ const demoPath = ({ path, params }: Route): string => {
     case 'runs':
       return 'demo/runs.json'
     case 'run':
-      return `demo/run${demoVariant()}.json`
+      return `demo/run${demoVariant('small', 'live')}.json`
     case 'run/samples':
       return `demo/samples/${params?.job ?? 0}.json`
     case 'run/graph':
-      return `demo/graph${demoVariant()}.json`
+      return `demo/graph${demoVariant('small', 'live')}.json`
     case 'run/diagnosis':
-      return `demo/diagnosis${demoVariant()}.json`
+      return `demo/diagnosis${demoVariant('small', 'live')}.json`
     case 'run/logs':
       return `demo/logs/${params?.job ?? 0}.txt`
     case 'pr':
@@ -39,9 +41,11 @@ const demoPath = ({ path, params }: Route): string => {
     case 'pr/files':
     case 'pr/context':
       return `demo/${path}-${params?.number ?? 0}.json`
+    case 'run/tests':
+      return `demo/run/tests${demoVariant('live')}.json`
     case 'run/e2e':
     case 'run/e2e/timeline':
-      return `demo/${path}${e2eVariant()}.json`
+      return `demo/${path}${demoVariant('live') || e2eVariant()}.json`
     case 'run/e2e/test':
       return `demo/run/e2e/test/${encodeURIComponent(params?.test ?? '')}.json`
     case 'e2e/tests':
@@ -49,7 +53,7 @@ const demoPath = ({ path, params }: Route): string => {
     case 'e2e/history':
       return `demo/e2e/history/${encodeURIComponent(params?.test ?? '')}.json`
     case 'trends':
-      return `demo/trends${demoVariant()}.json`
+      return `demo/trends${demoVariant('small')}.json`
     default:
       return `demo/${path}.json`
   }
