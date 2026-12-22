@@ -15,7 +15,11 @@ const flakyFigure = ({ run: { totals }, tools }: Shown) => {
   if (totals.flaky === null) {
     const [only] = tools
     const how = tools.length === 1 && only ? fullReport(only.framework) : ''
-    return { off: `Not available. ${how || 'No report of this run tells if a test needed a retry.'}` }
+    return {
+      off: how
+        ? 'Not available in this report.'
+        : 'Not available. No report of this run tells if a test needed a retry.',
+    }
   }
   const said = totals.flaky > 0 ? 'passed on a retry' : 'no test needed a retry to pass'
   return {

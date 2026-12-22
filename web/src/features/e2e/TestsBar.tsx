@@ -91,7 +91,7 @@ const Search = ({ focus, onChange }: Pick<FilterProps, 'focus' | 'onChange'>) =>
   return (
     <SearchField
       label="Search tests"
-      placeholder="Search tests"
+      placeholder="Search"
       value={text}
       onChange={(q) => {
         setText(q)
@@ -112,6 +112,7 @@ export type TestsBarProps = FilterProps & {
 export const TestsBar = ({ run, words, focus, onChange, view, onView, count, menu }: TestsBarProps) => {
   const [unfolded, setUnfolded] = useState(false)
   const views = MAIN.includes(view) ? MAIN : [...MAIN, view]
+  const chosen = [focus.outcome, focus.project, focus.spec, focus.tag].filter((v) => v?.length).length
   return (
     <div
       className={unfolded ? 'e2e-filters e2e-bar is-open' : 'e2e-filters e2e-bar'}
@@ -137,10 +138,10 @@ export const TestsBar = ({ run, words, focus, onChange, view, onView, count, men
           aria-expanded={unfolded}
           onClick={() => setUnfolded(!unfolded)}
         >
-          Filters
+          Filters{chosen > 0 ? <span className="mono muted"> {chosen}</span> : null}
         </Button>
       </span>
-      <Chips run={run} words={words} focus={focus} onChange={onChange} />
+      {view === 'timeline' ? null : <Chips run={run} words={words} focus={focus} onChange={onChange} />}
       {isFiltered(focus) ? (
         <span className="e2e-left">
           {count ? <span className="muted">{count}</span> : null}
