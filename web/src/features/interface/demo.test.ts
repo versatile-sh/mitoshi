@@ -3,6 +3,7 @@ import fleetBody from '../../../public/demo/interface.json'
 import accessBody from '../../../public/demo/run/a11y.json'
 import runBody from '../../../public/demo/run/interface.json'
 import { createTransport } from '../../api/transport'
+import { viewTitle } from './derive'
 import { readFleetInterface, readRunAccess, readRunInterface, readViewMap } from './read'
 
 const files = import.meta.glob('../../../public/demo/run/interface/view/*.json', {
@@ -31,6 +32,11 @@ describe('the sample data of the interface', () => {
     for (const { view } of fleet.views) expect(maps.get(fileOf(view))?.view).toBe(view)
     for (const { id } of fleet.rules)
       expect(access.rules.find((r) => r.id === id)?.problems).toBeGreaterThan(0)
+  })
+
+  it('gives every view of the run a name of its own', () => {
+    const names = [...run.views, ...run.unopened].map((v) => viewTitle(v.view))
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([])
   })
 
   it('has no map that nothing leads to', () => {

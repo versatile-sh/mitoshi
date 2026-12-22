@@ -25,7 +25,6 @@ import {
   severityOf,
   shareOf,
   shareText,
-  splitView,
   stateOf,
   type Doubts as Told,
   type Mark,
@@ -74,19 +73,6 @@ export const StateMark = ({ state }: { state: ChangeState | null }) => {
       {look.label}
     </Badge>
   ) : null
-}
-
-const SHORT_PATH = 8
-
-/** The address of a view on one line. One that is too long loses its middle, because its end is what tells it from the others. */
-export const ViewName = ({ view }: { view: string }) => {
-  const [path, end] = splitView(view)
-  return (
-    <span className="ui-address">
-      <span className={path.length > SHORT_PATH ? 'clip is-path' : 'is-short'}>{path}</span>
-      <span className="clip">{end}</span>
-    </span>
-  )
 }
 
 /** The tooltip of a row: its whole name, and under it what else is known. */

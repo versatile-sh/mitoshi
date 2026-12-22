@@ -93,6 +93,28 @@ export const kindOf = (role: string): Kind => {
   return role === 'tab' || role === 'tree' || role.startsWith('menuitem') ? 'menu' : 'other'
 }
 
+const isParameter = (part: string): boolean => part.startsWith(':')
+
+const wordsOf = (part: string): string => part.replaceAll(/[-_+]+/g, ' ').trim()
+
+const choiceText = (pair: string): string => {
+  const [key = '', value = ''] = pair.split('=')
+  if (value === '' || value === 'true' || isParameter(value)) return wordsOf(key)
+  return /\p{L}/u.test(value) ? wordsOf(value) : `${wordsOf(key)} ${value}`
+}
+
+/** What the address of a view says in words, `run, tests, interface`. What changes from one page to the next is left out, unless it ends the path and alone tells the view from its list: `orders :id`. */
+export const viewWords = (view: string): string => {
+  const [route = '', query = ''] = view.replace(/^#!?/, '').split('?')
+  const steps = route.split('/').filter(Boolean)
+  const choices = query.split('&').filter(Boolean).map(choiceText)
+  const kept = steps.filter((s) => !isParameter(s)).map(wordsOf)
+  const path = kept.length > 0 ? kept.join(', ') : steps.length > 0 ? 'page' : 'start page'
+  const last = steps.at(-1)
+  const end = choices.length === 0 && last !== undefined && isParameter(last) ? ` ${last}` : ''
+  return [path + end, ...choices].join(', ')
+}
+
 const landmarkWord: Record<string, string> = {
   banner: 'the header',
   navigation: 'the navigation',
@@ -106,6 +128,12 @@ export const layerOf = ({ in: place }: Pick<ControlRow, 'in'>): string =>
   place && own(landmarkWord, place) === undefined ? place : ''
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
+const startsWithHost = (view: string): boolean => /^[^/#?]*\./.test(view)
+
+/** The name of a view in every list, made of what tells its address from the others: `Run, tests, interface`. */
+export const viewTitle = (view: string): string =>
+  startsWithHost(view) ? viewWords(view) : capital(viewWords(view))
 
 /** What a layer is called: its kind, and its name when it has one. */
 export const layerText = (layer: string): string => {
@@ -246,18 +274,12 @@ export const worstViews = (views: readonly ViewRow[]): ViewRow[] =>
       a.view.localeCompare(b.view),
   )
 
-export const matchesView = (view: string, q: string | undefined): boolean => finds(q, [view])
-
-/** An address in two parts, of which the second tells it from its neighbours: its query, or without one its last step. */
-export const splitView = (view: string): [string, string] => {
-  const at = Math.max(0, view.lastIndexOf('/'), view.lastIndexOf('?'), view.lastIndexOf('&'))
-  return [view.slice(0, at), view.slice(at)]
-}
+export const matchesView = (view: string, q: string | undefined): boolean => finds(q, [view, viewTitle(view)])
 
 export const linkedFrom = ({ from }: Unopened): string =>
   from.length === 0
     ? 'a link leads there'
-    : `linked from ${from[0]}${from.length > 1 ? ` and ${plural(from.length - 1, 'more view')}` : ''}`
+    : `linked from ${viewTitle(from[0] ?? '')}${from.length > 1 ? ` and ${plural(from.length - 1, 'more view')}` : ''}`
 
 type SeverityLook = { label: string; tone: Tone }
 

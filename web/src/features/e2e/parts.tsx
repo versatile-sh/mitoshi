@@ -176,19 +176,19 @@ const isCut = (el: Element): boolean =>
     (line) => line.scrollWidth > line.clientWidth,
   )
 
-type RowTipProps = { tip: ReactNode; children: (bind: TooltipBind) => ReactNode }
+type RowTipProps = { tip: ReactNode; always?: boolean; children: (bind: TooltipBind) => ReactNode }
 
-/** The tooltip of a row of tests, which speaks only when the row has no room for its name or its place: one that repeats the row covers its neighbours for nothing. */
-export const RowTip = ({ tip, children }: RowTipProps) => (
+/** The tooltip of a row of tests, which speaks only when the row has no room for its name or its place: one that repeats the row covers its neighbours for nothing. `always` is for a text that the row does not have. */
+export const RowTip = ({ tip, always = false, children }: RowTipProps) => (
   <Tooltip title={tip}>
     {({ onPointerEnter, onFocus, ...bind }) =>
       children({
         ...bind,
         onPointerEnter: (e) => {
-          if (isCut(e.currentTarget)) onPointerEnter(e)
+          if (always || isCut(e.currentTarget)) onPointerEnter(e)
         },
         onFocus: (e) => {
-          if (isCut(e.currentTarget)) onFocus(e)
+          if (always || isCut(e.currentTarget)) onFocus(e)
         },
       })
     }
