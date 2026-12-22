@@ -74,6 +74,20 @@ profile, the settings or `run.json`, which are written by hand; two runs write t
 [docs/CONTRACT.md](docs/CONTRACT.md) is binding: it lists every package, the signatures they share, the commands, the
 HTTP API and the rules every contributor follows. Change it in the same pull request as any signature it lists.
 
+### The sample data of Performance
+
+Trends, Queue, Cost, Delivery and Tuning have their own files in `web/public/demo/{trends,queue,cost,delivery,tuning}`.
+A second program writes them: it reads the runs of the sample repositories, gives each run its jobs and steps, adds the
+weeks before them, and stores what the real API answers.
+
+```sh
+go run ./tools/demotuning
+```
+
+Run it after the program that writes the runs, and again when one of these answers changes shape; a test fails when a
+stored file no longer fits. What-if answers are stored for the changes that the demo offers, since no server works them
+out there.
+
 ## Code rules
 
 - No inline comments. Every exported symbol has a doc comment of at most two lines; nothing else is a comment.

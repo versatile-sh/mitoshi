@@ -93,6 +93,8 @@ From a real public run of 28 jobs kept as the test fixture `internal/model/testd
 
 When a run holds Playwright or Cypress reports, its Tests tab shows every test with its retries, the error, the steps, screenshots, videos and traces, one lane per machine, and the history of each test across runs. Each run and each pull request says which tests it broke, which were already broken and which it fixed. Mitoshi reads the artifacts the workflow already uploads: [Browser tests](docs/guide/27-end-to-end-tests.md).
 
+**Performance** answers for every repository at once: since when a workflow is slower, how many runners keep the wait short, what the month will cost, how often changes reach their users, and the next change to make with what it saves. The savings come from a model that is checked against the runs you already had: [Tuning](docs/guide/28-tuning.md).
+
 Every finding is deterministic, with its evidence, its baseline and a suggested fix, as JSON, Markdown, a step summary, a pull request comment or over MCP.
 
 | Output | How |
@@ -103,7 +105,7 @@ Every finding is deterministic, with its evidence, its baseline and a suggested 
 | Pull request comment | `analyze <run-url> --comment` keeps one comment up to date; needs `pull-requests: write` |
 | Commit status of the browser tests | `analyze <run-url> --status`, for a branch rule; needs `statuses: write` ([guide](docs/guide/27-end-to-end-tests.md#in-the-pull-request)) |
 | Exit status | `--fail-on <severity>` |
-| MCP | `list_runs`, `get_run`, `analyze_run`, `get_fix_prompt`, `get_findings`, `compare_runs`; on the server endpoint also `get_diagnosis`, `get_insights`, `get_trend`, `search_logs`, `get_pr`, `get_flaky_tests`, `get_test_profile`, `get_webhook_health`, `get_queue`, `get_cost`, `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history`, `get_e2e_comparison`, `list_e2e_errors`, `get_e2e_machines` |
+| MCP | `list_runs`, `get_run`, `analyze_run`, `get_fix_prompt`, `get_findings`, `compare_runs`; on the server endpoint also `get_diagnosis`, `get_insights`, `get_trend`, `search_logs`, `get_pr`, `get_flaky_tests`, `get_test_profile`, `get_webhook_health`, `get_queue`, `get_cost`, `get_tuning`, `get_delivery`, `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history`, `get_e2e_comparison`, `list_e2e_errors`, `get_e2e_machines` |
 
 <a id="how-it-works"></a>
 
@@ -251,6 +253,8 @@ The [guide](docs/README.md) walks through every feature, task by task:
 | [Sampler action](docs/guide/04-sampler-action.md) | CPU, memory and disk per step |
 | [vtc](docs/guide/26-vtc.md) | Read vtc run records, cache and flaky data, and give timings back to vtc |
 | [Browser tests](docs/guide/27-end-to-end-tests.md) | Playwright and Cypress results: retries, errors, screenshots, videos and history |
+| [Tuning](docs/guide/28-tuning.md) | Where the time goes and the next change to make |
+| [Delivery](docs/guide/29-delivery.md) | Deploys, lead time, failure rate and time to restore |
 | [Team server](docs/guide/06-team-server.md) | One shared instance |
 | [Detectors and diagnosis](docs/guide/09-detectors-and-diagnosis.md) | Every finding |
 | [CLI, TUI and MCP](docs/guide/10-cli-tui-mcp.md) | Every command and flag |

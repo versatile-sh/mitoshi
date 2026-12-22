@@ -73,6 +73,25 @@ cost:
 
 `cost.prices` maps a runner label (case-insensitive) to USD per billed minute and overrides the GitHub hosted list price used for `cost_usd` of runs and of the overview. A family key (`linux`, `windows`, `macos`) prices the unsized runners of that family. Self-hosted runners cost 0 unless one of their labels is priced. Values must be >= 0. The overview, the run list and the detectors (`cost_usd`, the CST and PAR005 findings) all read these prices through `internal/cost`. They are read at start. The [CI cost](guide/25-ci-cost.md) page does not read them: it uses the price table edited in Settings, which starts from the same list prices below.
 
+### Monthly budget
+
+`cost.budget` says what a calendar month may cost, in US dollars and in UTC. The [CI cost](guide/25-ci-cost.md) page holds the spend of the month and its forecast against it.
+
+```yaml
+cost:
+  budget:
+    monthly_usd: 400
+    repos:
+      acme/shop: 120
+```
+
+| Key | Meaning |
+| --- | --- |
+| `monthly_usd` | Every repository together, from 0 to 10000000. 0 is no budget |
+| `repos` | Budgets of single repositories, by `owner/name`. They are held against the spend of that repository and are not added to `monthly_usd` |
+
+An administrator can set the same budget on the page. What is saved there wins over the file, because it is stored with the price table and keeps its versions. It is a figure to look at: nothing is stopped when it is reached. The budget of a single run is the threshold `budget_usd` of [CST001](#thresholds).
+
 ### List prices
 
 Without an override, a billed minute costs the GitHub-hosted list price of the runner, verified on 2026-12-18 against https://docs.github.com/en/billing/reference/actions-runner-pricing (USD per minute, public-repository discounts not applied):
@@ -290,6 +309,25 @@ badges:
 - Up to 200 repositories, with up to 20 workflows and 20 branches each.
 - The page of the browser tests of a listed repository gives the Markdown to paste. When it says what, and how to use it, is in [the guide](guide/27-end-to-end-tests.md#a-badge-for-a-readme); what it cannot do is in [Security](guide/12-security-and-verification.md#the-badge).
 - Like `exports`, `badges` is refused in a file found by name in the working directory; pass the file with `--config`. A change needs a restart.
+
+## delivery
+
+`delivery` says what counts as a deploy of a repository, for the [Delivery](guide/29-delivery.md) page. Without an entry, the GitHub deployments of the repository decide when there are any, and the page asks a person to choose when there are none.
+
+```yaml
+delivery:
+  acme/shop: "environment:production"
+  acme/api: "workflow:Deploy"
+  acme/docs: "branch:main"
+```
+
+| Value | A deploy is |
+| --- | --- |
+| `environment:NAME` | A GitHub deployment to that environment that ended |
+| `workflow:NAME` | A run of that workflow that succeeded or failed, except for pull requests |
+| `branch:NAME` | A push to that branch: its runs together, failed when one of them failed |
+
+At most 500 repositories, each named as `owner/name`. A person can choose another definition on the page, for themselves and in the address they share. A change needs a restart.
 
 ## github actions
 

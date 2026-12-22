@@ -1,0 +1,30 @@
+{
+ "since": "2026-12-04T15:57:40Z",
+ "until": "2026-12-18T15:57:40Z",
+ "now": {"deploys":3,"per_day":0.21,"changes":3,"lead_p50_s":114461,"lead_p90_s":127007,"finished":3,"failures":0,"failure_pct":0,"restores":0,"unrestored":0,"restore_p50_s":null},
+ "before": {"deploys":3,"per_day":0.21,"changes":6,"lead_p50_s":421207,"lead_p90_s":1328316,"finished":3,"failures":0,"failure_pct":0,"restores":0,"unrestored":0,"restore_p50_s":null},
+ "slot_s": 86400,
+ "slots": [
+  {"at":"2026-12-04T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-05T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-06T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-07T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-08T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-09T00:00:00Z","good":1,"bad":0,"lead_p50_s":127007},
+  {"at":"2026-12-10T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-11T00:00:00Z","good":1,"bad":0,"lead_p50_s":114461},
+  {"at":"2026-12-12T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-13T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-14T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-15T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-16T00:00:00Z","good":1,"bad":0,"lead_p50_s":40427},
+  {"at":"2026-12-17T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-18T00:00:00Z","good":0,"bad":0,"lead_p50_s":null}
+ ],
+ "measured": 1,
+ "repositories": [
+  {"repo":"versatile-sh/docs-site","definition":{"kind":"workflow","name":"pages","auto":false},"now":{"deploys":3,"per_day":0.21,"changes":3,"lead_p50_s":114461,"lead_p90_s":127007,"finished":3,"failures":0,"failure_pct":0,"restores":0,"unrestored":0,"restore_p50_s":null},"before":{"deploys":3,"per_day":0.21,"changes":6,"lead_p50_s":421207,"lead_p90_s":1328316,"finished":3,"failures":0,"failure_pct":0,"restores":0,"unrestored":0,"restore_p50_s":null},"slot_s":86400,"slots":[{"at":"2026-12-04T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-05T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-06T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-07T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-08T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-09T00:00:00Z","good":1,"bad":0,"lead_p50_s":127007},{"at":"2026-12-10T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-11T00:00:00Z","good":1,"bad":0,"lead_p50_s":114461},{"at":"2026-12-12T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-13T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-14T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-15T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-16T00:00:00Z","good":1,"bad":0,"lead_p50_s":40427},{"at":"2026-12-17T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-18T00:00:00Z","good":0,"bad":0,"lead_p50_s":null}],"deploys":[{"id":"50319491769","at":"2026-12-16T13:03:40Z","done_at":"2026-12-16T13:06:37.508726491Z","sha":"f6b4f7ec975a2591ae571f030411e4ae2bef4c3b","ref":"main","url":"https://github.com/versatile-sh/docs-site/actions/runs/50319491769","run":{"provider":"github","repo":"versatile-sh/docs-site","id":50319491769,"attempt":1},"outcome":"success","changes":1,"restored_at":null,"restore_s":null},{"id":"50312147769","at":"2026-12-11T13:03:40Z","done_at":"2026-12-11T13:06:31.590219293Z","sha":"d8bf5143c303dac34a0b9f8c09516a1e6452f5a5","ref":"main","url":"https://github.com/versatile-sh/docs-site/actions/runs/50312147769","run":{"provider":"github","repo":"versatile-sh/docs-site","id":50312147769,"attempt":1},"outcome":"success","changes":1,"restored_at":null,"restore_s":null},{"id":"50309210169","at":"2026-12-09T13:03:40Z","done_at":"2026-12-09T13:06:48.70763998Z","sha":"299f65584cc240c1ced91f621cedf34d8939d45e","ref":"main","url":"https://github.com/versatile-sh/docs-site/actions/runs/50309210169","run":{"provider":"github","repo":"versatile-sh/docs-site","id":50309210169,"attempt":1},"outcome":"success","changes":1,"restored_at":null,"restore_s":null}],"changes":[{"number":164,"title":"How to read a queue chart","author":"ana","url":"https://github.com/versatile-sh/docs-site/pull/164","started_at":"2026-12-16T01:52:50.685303153Z","merged_at":"2026-12-16T13:03:35Z","deployed_at":"2026-12-16T13:06:37.508726491Z","deploy":"50319491769","lead_s":40426.823423338,"merge_s":40244.314696847},{"number":161,"title":"Fix three broken links","author":"tom","url":"https://github.com/versatile-sh/docs-site/pull/161","started_at":"2026-12-10T05:18:50.691632009Z","merged_at":"2026-12-11T13:03:35Z","deployed_at":"2026-12-11T13:06:31.590219293Z","deploy":"50312147769","lead_s":114460.898587284,"merge_s":114284.308367991},{"number":158,"title":"A page for the first run","author":"ana","url":"https://github.com/versatile-sh/docs-site/pull/158","started_at":"2026-12-08T01:50:01.734016725Z","merged_at":"2026-12-09T13:03:35Z","deployed_at":"2026-12-09T13:06:48.70763998Z","deploy":"50309210169","lead_s":127006.973623255,"merge_s":126813.265983275}],"options":[{"kind":"environment","name":"github-pages","count":9,"likely":false},{"kind":"workflow","name":"pages","count":14,"likely":false},{"kind":"branch","name":"main","count":6,"likely":false}],"partial_before":null,"merged":3}
+ ],
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "pull_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0}
+}

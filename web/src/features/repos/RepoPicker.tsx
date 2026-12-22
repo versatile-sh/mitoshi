@@ -2,12 +2,11 @@ import { useMemo, useState } from 'react'
 import { useAppSelector } from '../../app/hooks'
 import { clearVariables, matchesRepo, useVariables } from '../../app/variables'
 import { href, type PickTab } from '../../app/route'
-import { duration, pct } from '../../lib/format'
+import { pct } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import {
   Badge,
   Cell,
-  Delta,
   ErrorState,
   Page,
   RepoName,
@@ -35,32 +34,16 @@ const focus = {
     hint: 'Open a repository to see which findings could save the most time.',
   },
   logs: { metric: 'Runs in range', hint: 'Choose a repository to search its run logs.' },
-  trends: {
-    metric: 'Median · 7d',
-    hint: 'Compare duration with the prior week, then open a repository for trends.',
-  },
 }
 
 const Signal = ({ card, tab }: { card: RepoCardData; tab: PickTab }) => {
-  switch (tab) {
-    case 'insights': {
-      const findings = card.last_run?.findings
-      return findings ? (
-        <Badge tone="warn">{findings}</Badge>
-      ) : (
-        <span className="muted">{findings === 0 ? 'None' : '–'}</span>
-      )
-    }
-    case 'logs':
-      return <span>{card.runs ?? '–'}</span>
-    default:
-      return (
-        <span className="rp-signal">
-          {duration(card.p50_duration_s)}
-          <Delta pct={card.p50_trend_pct} />
-        </span>
-      )
-  }
+  if (tab === 'logs') return <span>{card.runs ?? '–'}</span>
+  const findings = card.last_run?.findings
+  return findings ? (
+    <Badge tone="warn">{findings}</Badge>
+  ) : (
+    <span className="muted">{findings === 0 ? 'None' : '–'}</span>
+  )
 }
 
 /** Repository selection with the signal behind each analysis destination. */

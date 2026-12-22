@@ -202,7 +202,7 @@ describe('repository scope', () => {
   it('opens the repository picker for a page that needs one repository, never a repository', () => {
     expect(parseRoute('#/failures')).toEqual({ name: 'failures' })
     expect(href({ name: 'failures' })).toBe('#/failures')
-    for (const tab of ['insights', 'logs', 'trends'] as const) {
+    for (const tab of ['insights', 'logs'] as const) {
       expect(parseRoute(`#/${tab}`)).toEqual({ name: 'pick', tab })
       expect(href({ name: 'pick', tab })).toBe(`#/${tab}`)
     }
@@ -459,7 +459,7 @@ describe('href', () => {
       { name: 'prs' },
       { name: 'runs' },
       { name: 'failures' },
-      ...(['insights', 'logs', 'trends'] as const).map((tab): Route => ({ name: 'pick', tab })),
+      ...(['insights', 'logs'] as const).map((tab): Route => ({ name: 'pick', tab })),
       { name: 'login' },
       { name: 'login', error: 'denied' },
       { name: 'login', error: 'login_failed', reason: 'level_too_low', provider: 'okta', request: 'a1B2' },

@@ -59,8 +59,29 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "prices": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } }
+        "prices": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
+        "budget": {
+          "description": "What a calendar month may cost, in US dollars. The Cost page holds the spend and its forecast against it; a budget saved on the page wins over the file.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "monthly_usd": { "type": "number", "minimum": 0, "maximum": 10000000, "description": "All repositories together. 0 is no budget." },
+            "repos": {
+              "type": "object",
+              "propertyNames": { "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+              "additionalProperties": { "type": "number", "minimum": 0, "maximum": 10000000 },
+              "description": "Budgets of single repositories, by owner/name."
+            }
+          }
+        }
       }
+    },
+    "delivery": {
+      "description": "What counts as a deploy, by repository: a GitHub environment, the runs of a workflow, or the pushes to a branch. Without an entry the GitHub deployments decide, when there are any.",
+      "type": "object",
+      "maxProperties": 500,
+      "propertyNames": { "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+      "additionalProperties": { "type": "string", "pattern": "^(environment|workflow|branch):.+$", "maxLength": 212 }
     },
     "repos": {
       "description": "Repositories a local serve follows at start, as owner/name. Merged with --repo.",

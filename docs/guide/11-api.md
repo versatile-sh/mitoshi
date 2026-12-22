@@ -25,8 +25,13 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/sync` | How fresh the stored runs of each repository are (`synced_at`, `syncing`, `stored`) and why the last reading of one failed (`problem`); never calls GitHub |
 | `GET /api/runs` | Run summaries of a repository, newest first; `ref=default\|pr\|other` keeps one class of ref |
 | `GET /api/cost` | Billable minutes and cost of the recent runs of a window, per repository, workflow and runner class, with a daily trend, the top cost drivers and `format=csv` |
+| `GET /api/cost/window`, `/api/cost/month` | What every finished run of a window cost by day, with an estimate for the runs whose jobs were not read, what was lost, and the cost of a merged pull request; the calendar month with its forecast and budget |
+| `GET /api/trends/fleet` | Duration, success and results of every repository and workflow over time against the period before, and the runs at which a workflow got slower or faster |
+| `GET /api/delivery` | Deployment frequency, lead time, change failure rate and time to restore, with the definition of a deploy each of them used and the lists they were counted from |
+| `GET /api/tuning`, `/api/tuning/whatif`, `/api/tuning/runners`, `/api/tuning/storage` | Where the runner time went and what to change; the model of one workflow and what a change would do to it; the runner each job needs; caches and artifacts. See [Tuning](28-tuning.md) |
 | `GET /api/stats` | Jobs (p50, p95, failures) and runners (time, billed minutes, cost) of the recent runs of a window |
 | `GET /api/queue` | Queue wait (p50, p95, max) and run time per runner label and per repository, and concurrent running and waiting jobs per runner label over the window, with the self-hosted runners online and busy when the token can list them |
+| `GET /api/queue/plan` | The wait by weekday and hour, and the wait each runner label would have had with another number of runners |
 | `GET /api/tests` | Slowest, most failing and flakiest tests of the recent runs, read from JUnit artifacts and [vtc run records](26-vtc.md), with the vtc cache totals |
 | `GET /api/tests/timings` | The timing file [vtc](26-vtc.md) reads, built from the vtc run records of one repository and branch |
 | `GET /api/flaky` | Tests that failed and passed on the same commit, flakiest first, with flip rate and last seen; the quarantined ones come apart |
@@ -37,6 +42,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/run/samples` | Runner samples of one job |
 | `GET /api/run/analysis` | The analysis as JSON, or `format=md` or `format=prompt` |
 | `GET /api/run/logs` | The log of a completed job, as text |
+| `GET /api/run/cache` | What each step did with a cache: a hit, a partial hit, a miss or a save, with its key, size and time |
 | `GET /api/run/diagnosis` | Failures, annotations and delivery issues |
 | `GET /api/run/graph` | Jobs and `needs:` edges of a run |
 | `GET /api/trends` | Duration points per run, oldest first |

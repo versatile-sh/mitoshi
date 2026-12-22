@@ -25,7 +25,7 @@ export const helpKeyOf = (route: Route): HelpKey => {
     case 'runs':
       return 'repo-runs'
     case 'pick':
-      return route.tab === 'trends' ? 'repo-trends' : route.tab
+      return route.tab
     case 'prs':
       return route.repo ? 'repo-prs' : 'prs'
     case 'rules':
@@ -400,17 +400,54 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       { name: 'Failure rate', text: 'The share of finished runs that failed, by day.' },
     ],
   },
+  trends: {
+    title: 'Trends',
+    summary:
+      'How long the workflows of every repository take, how often they succeed, what they changed against the period before, and since when.',
+    panels: [
+      {
+        name: 'Duration',
+        text: 'The median duration of the runs that succeeded with a band up to the 95th percentile. A mark on the axis is a day a workflow changed its pace.',
+      },
+      {
+        name: 'Runs by result and success rate',
+        text: 'How the runs of each interval ended, and the share that succeeded over the newest runs up to it.',
+      },
+      {
+        name: 'Since when',
+        text: 'Workflows that became slower or faster and stayed so, with the first run after the change. A change is named only when it is larger than the noise of the workflow.',
+      },
+      {
+        name: 'Against the period before',
+        text: 'Every workflow with its duration, success rate and runs next to those of the period of the same length before this one.',
+      },
+    ],
+    reading:
+      'Choose a repository or a workflow to narrow the page. A single slow day is not a change: at least five runs on each side of the step must differ.',
+  },
   queue: {
     title: 'Queue time',
     summary: 'How long jobs wait for a runner, and how full each runner pool is, across every repository.',
     panels: [
       {
-        name: 'Queue wait',
+        name: 'Job wait by runner label',
         text: 'The p50 and p95 wait for a runner per runner label, next to how long the jobs then ran.',
       },
       { name: 'Queue wait by repository', text: 'The same wait per repository, slowest first.' },
       {
-        name: 'Runner saturation',
+        name: 'Wait by weekday and hour',
+        text: 'When jobs wait, in the time zone of the display settings. Choose the 95th percentile, the median or the number of jobs.',
+      },
+      {
+        name: 'Running and waiting',
+        text: 'The jobs of one label at work and in line over the range, with the known limit as a dashed line.',
+      },
+      {
+        name: 'Runners for a target',
+        text: 'How many runners would have kept the 95th percentile of the wait under the time you choose, replayed from the jobs that ran.',
+      },
+      {
+        name: 'Concurrency and runner capacity',
         text: 'Peak running and waiting jobs over the range per label, and the busy and online self-hosted runners when the token can list them.',
       },
     ],
@@ -429,24 +466,80 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   cost: {
     title: 'CI cost',
     summary:
-      'Billable minutes and cost of the completed runs in the time range, from the price table in Settings. It reports spend; it does not claim any saving.',
+      'What the completed runs of the range cost by day, what the month will cost, and what was paid for nothing, from the price table in Settings.',
     panels: [
       {
-        name: 'Tiles',
-        text: 'Total cost split into hosted and self-hosted, jobs priced, billable minutes (each job rounded up to a whole minute, times the multiplier of its runner class) and self-hosted usage.',
+        name: 'This month',
+        text: 'What was spent since the first of the month and the forecast for its end, with the range it will most likely fall in.',
       },
       {
-        name: 'By repository, workflow and runner class',
-        text: 'The same numbers rolled up three ways, costliest first. Self-hosted minutes have their own column and runner class.',
+        name: 'Cost by day',
+        text: 'Each day stacked by repository, workflow or runner class. The parts keep their colour when you filter.',
       },
       {
-        name: 'Top cost drivers',
-        text: 'The jobs that spend the most, with matrix expansions counted as one job.',
+        name: 'Budgets',
+        text: 'The monthly budget of the organization and of single repositories, with how much of each is spent and expected. Administrators set them here.',
       },
-      { name: 'Daily trend', text: 'Cost and billable minutes per UTC day of the runs counted.' },
+      {
+        name: 'Money lost',
+        text: 'Reruns, cancelled runs and the rounding of every job up to a full minute.',
+      },
+      {
+        name: 'By repository and costliest jobs',
+        text: 'Every repository, workflow or runner class with its jobs, billed minutes and share, and the jobs that cost the most.',
+      },
     ],
     reading:
-      'Numbers come from the newest completed runs of the range, so a note under the panels says when the scan was cut. Money is exact to a millionth of a dollar and rounds only on screen.',
+      'The jobs of a sample of the runs are read and the rest count as the runs of their workflow that were read; the line under the page says how many. Money is exact to a millionth of a dollar and rounds only on screen.',
+  },
+  delivery: {
+    title: 'Delivery',
+    summary:
+      'How often you deploy, how long a change takes to reach its users, how often a deploy fails and how long it takes to recover.',
+    panels: [
+      {
+        name: 'The four figures',
+        text: 'Each one opens the list of deploys or changes it was counted from. A figure with nothing to count reads n/a, never zero.',
+      },
+      {
+        name: 'What counts as a deploy',
+        text: 'A GitHub environment, a workflow or a branch. The page says which one it uses for each repository, and you can name another.',
+      },
+      {
+        name: 'Deploys and lead time',
+        text: 'Good and failed deploys by day, and the median lead time of the changes they carried.',
+      },
+    ],
+    reading:
+      'The four figures describe a system, not a person. Compare a repository with its own past, not with another one that ships differently.',
+  },
+  tuning: {
+    title: 'Tuning',
+    summary: 'Where the runner time goes and which change to a workflow is worth making next.',
+    panels: [
+      {
+        name: 'What to change next',
+        text: 'A map of the runner time beside the changes worth making, ranked by the waiting they save, each with how it was estimated, how sure it is and the YAML to paste.',
+      },
+      {
+        name: 'What if',
+        text: 'A model of one workflow, checked against its own runs. Change the machines, the runner, the cache, a dependency or a step and read the new wall time, critical path and cost.',
+      },
+      {
+        name: 'Runner sizes',
+        text: 'The processor and memory each job used, the runner it has and the smallest one that fits.',
+      },
+      {
+        name: 'Caches and storage',
+        text: 'How close each repository is to losing caches, the keys no run restored, whether a cache pays, and the artifacts by size.',
+      },
+      {
+        name: 'Waste',
+        text: 'Runs overtaken by a newer commit, retries, full runs for documentation, steps repeated in many jobs and time spent getting ready.',
+      },
+    ],
+    reading:
+      'Every saving is an estimate against today, so two changes together can save less than their sum. Nothing is changed for you: copy the YAML and open a pull request.',
   },
   alerting: {
     title: 'Alerting',

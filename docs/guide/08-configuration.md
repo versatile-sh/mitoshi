@@ -93,6 +93,18 @@ sinks:
 
 `issues` names a Jira project where a [new issue about a failed test](27-end-to-end-tests.md#open-an-issue) can open, and `badges` lists the repositories whose [badge](27-end-to-end-tests.md#a-badge-for-a-readme) anybody can see without a login. Both are off until you add them, and both are refused in a file found by name in the working directory: pass the file with `--config`. The keys are in [CONFIG.md](../CONFIG.md#issues).
 
+## Budget and deploys
+
+```yaml
+cost:
+  budget: { monthly_usd: 400, repos: { acme/shop: 120 } }
+delivery:
+  acme/shop: "environment:production"
+  acme/api: "workflow:Deploy"
+```
+
+`cost.budget` is what a calendar month may cost; [CI cost](25-ci-cost.md) holds the spend and its forecast against it, and stops nothing. `delivery` says what counts as a deploy of a repository for [Delivery](29-delivery.md): a GitHub environment, a workflow or a branch. The keys are in [CONFIG.md](../CONFIG.md#monthly-budget).
+
 ## Dashboard and features
 
 `dashboard.panels` lays out Home. A panel has a lowercase unique `id`, a `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), an optional `repo` (`owner/name`) and a `span` of 1 to 12 (default 12); at most 50 panels. `features` turns pages off: `prs`, `logs`, `diagnosis`, `graph`, all true by default.

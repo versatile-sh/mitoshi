@@ -1,0 +1,84 @@
+.pf-slot {
+  container: pf / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.pf-name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.pf-name > .dt-name {
+  flex: 0 1 auto;
+}
+.pf-sub {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.pf-note {
+  max-inline-size: var(--measure);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+  text-wrap: pretty;
+}
+.pf-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gutter-card);
+  align-content: start;
+}
+@container page (min-width: 56rem) {
+  .pf-grid:not(.is-tables) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container page (min-width: 86rem) {
+  .pf-grid.is-tables {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.cell-body:has(> .pf-slot > .dt-wrap.is-sticky:first-child) {
+  padding-block-start: 0;
+}
+.pf-slot > .dt-wrap {
+  margin-block: 0;
+}
+@container dt (min-width: 36rem) and (max-width: 52rem) {
+  .dt.is-stack.pf-snug thead {
+    position: sticky;
+    inset-block-start: calc(var(--dt-sticky-top, 0px) + var(--bar-h, 0px));
+    z-index: var(--z-lift);
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    background: var(--raised);
+    clip-path: none;
+    opacity: 1;
+  }
+  .dt.is-stack.pf-snug tr {
+    grid-template-columns: var(--dt-cols);
+    align-items: center;
+    gap: 0 var(--col-gap);
+    padding-block: 0;
+  }
+  .dt.is-stack.pf-snug .col-main {
+    grid-column: auto;
+  }
+  .dt.is-stack.pf-snug td[data-label] {
+    display: block;
+  }
+  .dt.is-stack.pf-snug td[data-label].col-num {
+    text-align: end;
+  }
+  .dt.is-stack.pf-snug td[data-label]::before {
+    content: none;
+  }
+}

@@ -1,0 +1,18 @@
+{
+ "repo": "versatile-sh/design-kit",
+ "workflow": "release",
+ "newest": {"provider":"github","repo":"versatile-sh/design-kit","id":50318041278,"attempt":1},
+ "reason": "few_runs",
+ "check": {"considered":2,"runs":2,"wall_s":0,"replay_pct":0,"worst_pct":0,"typical_pct":0,"spread_pct":0,"error_pct":0},
+ "jobs": [],
+ "today": null,
+ "after": null,
+ "edits": [],
+ "assumptions": [],
+ "ideas": [],
+ "micros_per_unit": 1000000,
+ "rate": {"runs":3,"days":10.3,"per_month":8.7},
+ "coverage": {"runs_considered":2,"runs_analysed":2,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "recorded": []
+}

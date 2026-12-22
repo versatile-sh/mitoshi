@@ -113,9 +113,21 @@ On a run, open a job and choose its **Tests** tab: the test functions running no
 
 **Performance**, Queue (address `#/queue`) is the Queue view of [Trends](#trends) for every followed repository at once, plus a table of queue wait per repository. A repository filter in the header starts on **All repositories**; choosing one keeps it in the address (`#/queue?repo=owner/name`). It never opens a repository on its own.
 
+Three panels help to decide how many runners you need:
+
+| Panel | Shows |
+|---|---|
+| **Wait by weekday and hour** | The wait for a runner at each hour of the week, in your own time zone: the p95, the median, or how many jobs there were |
+| **Running and waiting** | The jobs that ran and that waited over time, for one label. The dashed line is the most that ran at once, or the limit your runners report |
+| **Runners for a target** | Pick how long 95% of the jobs may wait, and it says how many runners of each label would have kept that. It replays the jobs of the range in the order they came. A label with fewer than 10 jobs has no answer |
+
+Choose a label to see the wait with other numbers of runners. The replay takes the jobs as they came: with shorter waits people may start more of them.
+
 ### Trends
 
-Trends is a tab of an open repository. The tiles above it show runs, failure rate, median duration, queue time and cost, then the default branch, time to green and runs in flight. A switch in the header compares them with the previous period. A bar below the tiles switches between five views:
+**For every repository.** **Performance**, Trends (address `#/trends`) answers for the fleet: the median duration with a band up to p95, the success rate and the runs by result over the range, and a table with the biggest changes against the period before. It starts on **All repositories**; choose one, or one of its workflows, in the header. A mark on the duration chart is the moment a workflow got slower or faster. **Since when** lists each one with its size and the first run after it: [how a change is found](28-tuning.md#when-a-workflow-got-slower).
+
+**For one repository.** Trends is also a tab of an open repository. The tiles above it show runs, failure rate, median duration, queue time and cost, then the default branch, time to green and runs in flight. A switch in the header compares them with the previous period. A bar below the tiles switches between five views:
 
 | View | What it shows |
 |---|---|
@@ -130,6 +142,16 @@ Every panel states how many runs it counted. The poller keeps only the newest ru
 **The comparison.** The previous period is the window of the same length that ends where the selected one starts. Tiles then carry an arrow and a signed percentage (a lower failure rate, duration, queue time or cost reads as better; the run count is neutral). The comparison is shown only when both periods hold at least 5 finished runs and the server's history reaches back past the start of the previous period; otherwise a line under the tiles says why it is off. It is not offered with the sample data of the demo.
 
 **Grafana and OTLP.** When the server exports metrics, a note on Trends (and on Home) says when the exporters started counting: Grafana and OTLP charts include runs that completed since then, and runs of the range that finished earlier are in the portal but not in them. With a Grafana address configured, **Open in Grafana** on Trends opens the dashboard with the same repository, workflows and branch type (`var-org`, `var-repo`, `var-workflow`, `var-ref_class`) and the same window (`from`, `to`). See [export](../EXPORT.md).
+
+### Cost, Delivery and Tuning
+
+The other three views of **Performance** have guides of their own:
+
+| View | Answers |
+|---|---|
+| [CI cost](25-ci-cost.md) (`#/cost`) | What the runs cost by day, where the month is going, and what bought nothing |
+| [Delivery](29-delivery.md) (`#/delivery`) | How often changes reach their users, how long they take, and how often a deploy goes wrong |
+| [Tuning](28-tuning.md) (`#/tuning`) | Where the time goes, and the next change to make with what it saves |
 
 ## Alerting and Settings
 

@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/cost"
+	"github.com/versatile-sh/mitoshi/internal/delivery"
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/export"
@@ -183,6 +184,9 @@ type Config struct {
 	Tests      Tests
 	Jira       []Jira
 	Badges     []Badge
+
+	MonthlyBudget *cost.Budget
+	Deliveries    map[string]delivery.Definition
 
 	extra []model.Detector
 }
@@ -401,9 +405,12 @@ func (d *decoder) texts(p pair, ctx string) []string {
 }
 
 func (d *decoder) top(root *node, c *Config) {
-	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling", "tests", "github", "issues", "badges")
+	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling", "tests", "github", "issues", "badges", "delivery")
 	if p, ok := f["cost"]; ok {
 		d.cost(p, c)
+	}
+	if p, ok := f["delivery"]; ok {
+		d.delivery(p, c)
 	}
 	if p, ok := f["repos"]; ok {
 		d.repos(p, c)
@@ -483,7 +490,10 @@ func (d *decoder) tests(p pair, c *Config) {
 }
 
 func (d *decoder) cost(p pair, c *Config) {
-	f := d.fields(p.val, "cost", "prices")
+	f := d.fields(p.val, "cost", "prices", "budget")
+	if bp, ok := f["budget"]; ok {
+		d.budget(bp, c)
+	}
 	pp, ok := f["prices"]
 	if !ok {
 		return

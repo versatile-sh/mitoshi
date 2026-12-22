@@ -139,6 +139,7 @@ type Handlers struct {
 	e2e         *e2e.Service
 	e2eCache    *memo.Cache[e2eOfRepo]
 	badges      *badgeReads
+	tuning      *tuningReads
 	loader      *loader[model.RunView]
 	viewLoader  *loader[model.RunView]
 	testLoader  *loader[runTests]
@@ -187,6 +188,7 @@ func New(cfg Config) *Handlers {
 	}
 	h.e2eCache = memo.NewCache[e2eOfRepo](memo.APICacheTTL, cfg.Now)
 	h.badges = newBadgeReads(cfg.Now)
+	h.tuning = h.newTuningReads()
 	h.runnerCache = memo.NewCache[runnerList](runnersTTL, cfg.Now)
 	h.testCache = memo.NewCache[model.RunTests](testsTTL, cfg.Now)
 	h.loader = newLoader(cfg.Now, h.fetchRun, runViewTTL)
@@ -229,6 +231,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/stats", s.Stats)
 	mux.HandleFunc("GET /api/queue", s.Queue)
 	mux.HandleFunc("GET /api/cost", s.Cost)
+	s.mountTuning(mux)
 	mux.HandleFunc("GET /api/tests", s.Tests)
 	mux.HandleFunc("GET /api/tests/timings", s.TestTimings)
 	mux.HandleFunc("GET /api/tests/profile", s.TestProfile)

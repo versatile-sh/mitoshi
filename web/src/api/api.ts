@@ -4,7 +4,7 @@ import { isRepoSyncs, isRunSummaries, isRunView, isSamples, isTrendPoints } from
 import { redirectToLogin } from '../features/login/redirect'
 import { readRunTests, type RunTests } from '../features/livetests/types'
 import { readRunAttempts, type RunAttempts } from '../features/run/attempts'
-import { createTransport, type Transport } from './transport'
+import { createTransport, type Params, type Transport } from './transport'
 
 let transport: Transport = createTransport('demo')
 
@@ -16,7 +16,7 @@ export const currentTransport = (): Transport => transport
 
 type Arg = {
   path: string
-  params?: Record<string, string | number | undefined>
+  params?: Params
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: unknown
 }

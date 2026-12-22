@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { comparePages } from './comparePages'
 import { demoAnswer } from './demoAnswer'
 import { fleetPages } from './fleetPages'
+import { performancePages } from './performancePages'
 
 export const REPO = 'versatile-sh/vtc'
 export const RUN = `${REPO}/50322554217/0`
@@ -417,8 +418,9 @@ export const pages: PageCase[] = [
     id: `fleet-${name}`,
     hash: `#/${name}`,
   })),
-  ...['failures', 'insights', 'logs', 'trends'].map((tab) => ({ id: `pick-${tab}`, hash: `#/${tab}` })),
+  ...['failures', 'insights', 'logs'].map((tab) => ({ id: `pick-${tab}`, hash: `#/${tab}` })),
   ...fleetPages,
+  ...performancePages,
   ...['flaky', 'profile'].map((name) => ({ id: `repo-${name}`, hash: `#/${name}/${REPO}` })),
   ...repoTabs.map((t) => ({
     id: `repo-${t}`,

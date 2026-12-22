@@ -412,6 +412,10 @@ func RefFor(tool string, input json.RawMessage) *ChatRef {
 		return &ChatRef{Path: "/api/findings", Query: pick("repo", "since", "until")}
 	case "get_cost":
 		return &ChatRef{Path: "/api/cost", Query: pick("repo", "since", "until")}
+	case "get_tuning":
+		return &ChatRef{Path: "/api/tuning", Query: pick("repo", "since", "until")}
+	case "get_delivery":
+		return &ChatRef{Path: "/api/delivery", Query: pick("repo", "deploy", "since", "until")}
 	case "search_logs":
 		return &ChatRef{Path: "/api/logs", Query: pick("query", "repo", "limit", "since", "until")}
 	case "get_pr":
