@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
-import { impactOf, InsightItem } from './InsightItem'
+import { impactOf } from './impact'
+import { InsightItem, numbersOf } from './InsightItem'
+import { insightItem, insightPick } from './pickItem'
 import type { Insight } from './types'
 
 const insight: Insight = {
@@ -48,35 +50,73 @@ describe('InsightItem', () => {
     expect(html).not.toContain('<dt>Fix</dt>')
   })
 
-  it('keeps the evidence mounted but inert while closed and never uses a native title', () => {
-    const html = renderToStaticMarkup(<InsightItem i={insight} />)
-    expect(html).toContain('Open the worst run')
-    expect(html).not.toContain('title="')
+  it('names the repository in a list of several and leaves it out in a list of one', () => {
+    expect(renderToStaticMarkup(<InsightItem i={insight} />)).toContain('ins-repo')
+    expect(renderToStaticMarkup(<InsightItem i={insight} one />)).not.toContain('ins-repo')
   })
 
-  it('names the repository in a list of several, and says when the finding is new', () => {
-    const html = renderToStaticMarkup(<InsightItem i={{ ...insight, isNew: true }} fleet />)
-    expect(html).toContain('ins-repo')
-    expect(html).toContain('>new<')
-    expect(renderToStaticMarkup(<InsightItem i={{ ...insight, isNew: true }} />)).not.toContain('>new<')
+  it('says when the finding is new', () => {
+    expect(renderToStaticMarkup(<InsightItem i={{ ...insight, isNew: true }} />)).toContain('>new<')
+    expect(renderToStaticMarkup(<InsightItem i={insight} />)).not.toContain('>new<')
   })
 
-  it('mounts the details of a fleet row only once it is opened', () => {
-    expect(renderToStaticMarkup(<InsightItem i={insight} fleet />)).not.toContain('worst run')
-    const open = renderToStaticMarkup(<InsightItem i={insight} fleet defaultOpen />)
+  it('mounts its details only once it is opened and never uses a native title', () => {
+    const row = renderToStaticMarkup(<InsightItem i={insight} />)
+    expect(row).not.toContain('worst run')
+    expect(row).not.toContain('title="')
+    const open = renderToStaticMarkup(<InsightItem i={insight} defaultOpen />)
     expect(open).toContain('2 times in 2 runs of ci')
   })
 
   it('leaves the page by one link only, which says so', () => {
-    const open = renderToStaticMarkup(<InsightItem i={insight} fleet defaultOpen />)
+    const open = renderToStaticMarkup(<InsightItem i={insight} defaultOpen />)
     expect(open.match(/href=/g)).toHaveLength(1)
     expect(open).toMatch(/<a [^>]*href=[^>]*>Open the worst run<\/a>/)
   })
 
   it('keeps the code of the detector out of the row', () => {
-    const row = renderToStaticMarkup(<InsightItem i={insight} fleet />)
+    const row = renderToStaticMarkup(<InsightItem i={insight} />)
     expect(row).not.toContain('PAR001')
     expect(row).toContain('<b class="mono">10m 00s</b> <span class="muted">a week</span>')
+  })
+})
+
+describe('insightItem', () => {
+  it('says what to fix, what found it, how bad it is and what it costs', () => {
+    const item = insightItem({ ...insight, isNew: true })
+    expect(item.title).toBe('Shard imbalance')
+    expect(item.note).toBe('Shard imbalance')
+    expect(renderToStaticMarkup(<>{item.mark}</>)).toContain('>new<')
+    expect(renderToStaticMarkup(<>{item.figures}</>)).toBe('<span><b>10m 00s</b> a week</span>')
+  })
+
+  it('has a short key for the address, one for each target', () => {
+    expect(insightPick(insight)).toMatch(/^[a-z0-9]{1,7}$/)
+    expect(insightPick(insight)).not.toBe(insightPick({ ...insight, key: 'PAR001/test-shard/o/b' }))
+  })
+})
+
+describe('numbersOf', () => {
+  it('puts two numbers of one name into one fact', () => {
+    const names = numbersOf({
+      id: 'HIST001/1',
+      detector: 'HIST001',
+      target: 'browser (3/4)',
+      severity: 'low',
+      confidence: 'high',
+      provisional: false,
+      title: '22% slower',
+      vs: '',
+      evidence: {
+        duration_s: { v: 913, u: 's' },
+        delta_pct: { v: 21.9, u: 'pct' },
+        delta_s: { v: 164, u: 's' },
+      },
+      savings: { seconds: null, usd: null },
+      action: { kind: '', text: '' },
+    }).map(([name]) => name)
+    expect(names).toEqual([...new Set(names)])
+    expect(names).toContain('Change')
   })
 })
 
