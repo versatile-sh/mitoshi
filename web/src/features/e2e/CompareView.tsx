@@ -3,7 +3,16 @@ import { runHref, type TestsFocus } from '../../app/route'
 import { useNow } from '../../lib/now'
 import { Empty, ErrorState, Note, RelativeTime, RouteLink, Skeleton } from '../../ui'
 import './compare.css'
-import { baseName, branchName, compared, doubtsOf, groupsOf, keptRows, noBaseText } from './compareDerive'
+import {
+  baseName,
+  closedText,
+  compared,
+  doubtsOf,
+  groupsOf,
+  keptRows,
+  noBaseText,
+  quietText,
+} from './compareDerive'
 import { CompareRows, isCut, type ShownGroup } from './CompareRows'
 import type { CompareBase, RunComparison, ToolComparison } from './compareTypes'
 import { count, frameworkLabel, isFiltered, ms, UNKNOWN } from './derive'
@@ -42,7 +51,7 @@ const Facts = ({ c, tool, base }: { c: RunComparison; tool: ToolComparison; base
 }
 
 const Doubts = ({ c, tool }: { c: RunComparison; tool: ToolComparison }) => {
-  const closed = !c.can_read_detail && tool.totals.failed > 0
+  const closed = closedText(c, tool)
   return (
     <>
       {doubtsOf(c, tool.framework, 'run').map((text) => (
@@ -50,7 +59,7 @@ const Doubts = ({ c, tool }: { c: RunComparison; tool: ToolComparison }) => {
           {text}
         </Note>
       ))}
-      {closed ? <Note icon="info">The text of errors needs the export permission.</Note> : null}
+      {closed ? <Note icon="info">{closed}</Note> : null}
     </>
   )
 }
@@ -99,6 +108,7 @@ export const CompareView = ({ report, answer, focus, to, none }: CompareViewProp
   }))
   const shown = groups.filter((g) => g.kept?.length !== 0 || isCut(g.list))
   const { base } = tool
+  const quiet = quietText(tool, c)
   const toBase = (id: string): string =>
     base
       ? runHref(
@@ -117,15 +127,16 @@ export const CompareView = ({ report, answer, focus, to, none }: CompareViewProp
         <Doubts c={c} tool={tool} />
       </div>
       {shown.length > 0 ? (
-        <CompareRows groups={shown} branch={c} to={(t) => (t.outcome ? to(t.id) : toBase(t.id))} />
+        <CompareRows
+          groups={shown}
+          branch={c}
+          to={(t) => (t.outcome ? to(t.id) : toBase(t.id))}
+          pictures={(id) => here.get(id)?.pictures ?? 0}
+        />
       ) : groups.length > 0 ? (
         none
       ) : (
-        <Empty title={base ? 'No difference' : 'Nothing failed'}>
-          {base
-            ? `No test failed, needed a retry, was fixed, added or removed since ${branchName(c)}.`
-            : 'No test failed or needed a retry.'}
-        </Empty>
+        <Empty title={quiet.title}>{quiet.text}</Empty>
       )}
     </div>
   )

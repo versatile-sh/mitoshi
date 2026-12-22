@@ -102,8 +102,7 @@ type Answer = { currentData?: unknown; error?: unknown }
 export const isReading = ({ currentData, error }: Answer): boolean =>
   currentData === undefined && error !== undefined && toProblem(error).code === 'not_ready'
 
-/** Asks an answer again by itself while the server reads the artifacts it needs. */
-export const useReading = () => {
+const useReading = () => {
   const [waiting, setWaiting] = useState(false)
   return {
     options: waiting ? poll(READING_POLL_MS) : {},

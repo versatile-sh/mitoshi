@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { comparedTest, compareBase, delta, runComparison, toolComparison } from './compareData'
 import {
   amount,
+  closedText,
   comparedWith,
   doubtsOf,
   groupInfo,
@@ -9,8 +10,10 @@ import {
   isOutdated,
   keptRows,
   noBaseText,
+  quietText,
   tallyOf,
 } from './compareDerive'
+import type { ToolComparison } from './compareTypes'
 import type { E2EReport } from './types'
 import { e2eRun, e2eTest, totals } from './testData'
 
@@ -186,6 +189,42 @@ describe('doubtsOf', () => {
   })
 })
 
+const quiet = (over: Partial<ToolComparison>) => quietText(toolComparison(over), { base_branch: 'main' })
+
+describe('quietText', () => {
+  it('claims that nothing changed only when both reports are whole', () => {
+    expect(quiet({})).toEqual({
+      title: 'No difference',
+      text: 'No test failed or needed a retry, and none was fixed, added or removed since main.',
+    })
+    const lacking = {
+      title: 'No difference found',
+      text: 'No test failed or needed a retry in the results that were read.',
+    }
+    expect(quiet({ gaps: ['missing_shard'] })).toEqual(lacking)
+    expect(quiet({ base: compareBase({ gaps: ['expired'] }) })).toEqual(lacking)
+    expect(quiet({ base: null })).toEqual({
+      title: 'Nothing failed',
+      text: 'No test failed or needed a retry.',
+    })
+  })
+
+  it('does not say that no test needed a retry when the report cannot tell', () => {
+    expect(quiet({ base: null, totals: totals({ flaky: null }) }).text).toBe(
+      'No test failed. Whether a retry was needed is not available.',
+    )
+  })
+})
+
+describe('closedText', () => {
+  it('is there only when an error is held back', () => {
+    const failed = toolComparison({ totals: totals({ failed: 1 }) })
+    expect(closedText(runComparison([failed], { can_read_detail: false }), failed)).not.toBe('')
+    expect(closedText(runComparison([failed]), failed)).toBe('')
+    expect(closedText(runComparison([], { can_read_detail: false }), toolComparison())).toBe('')
+  })
+})
+
 describe('tallyOf', () => {
   it('counts what decides a review and nothing else', () => {
     const c = toolComparison({
@@ -198,11 +237,11 @@ describe('tallyOf', () => {
       flaky: { new: one('e'), known: one('f'), unknown: null, gone: one('h') },
       added: one('i'),
     })
-    expect(tallyOf(c).map((t) => t.text)).toEqual([
-      '2 new failures',
-      '1 known failure',
-      'at least 3 fixed',
-      '1 newly flaky',
+    expect(tallyOf(c).map((t) => [t.text, t.partial])).toEqual([
+      ['2 new failures', false],
+      ['1 newly flaky', false],
+      ['1 known failure', false],
+      ['3 fixed', true],
     ])
   })
 

@@ -3,7 +3,7 @@ import { poll, type RunKey } from '../../api/api'
 import { isOutdated } from './compareDerive'
 import { readComparison, readPullTests } from './compareRead'
 import type { PullTests, RunComparison } from './compareTypes'
-import { e2eApi, isReading, READING_POLL_MS, useReading } from './e2eApi'
+import { e2eApi, isReading, READING_POLL_MS } from './e2eApi'
 
 type PullKey = { repo: string; number: number }
 
@@ -32,18 +32,31 @@ export const compareApi = e2eApi.injectEndpoints({
 
 const { useE2eComparisonQuery, usePullTestsQuery } = compareApi
 
-/** What a run did to the browser tests against its base; the base is read for it, so `skip` leaves it unasked while nobody looks at it. */
-export const useE2EComparison = (run: RunKey, skip: boolean) => {
-  const { options, settle } = useReading()
-  return settle(useE2eComparisonQuery(run, { ...options, skip }))
+const useWaiting = () => {
+  const [waiting, setWaiting] = useState(false)
+  return {
+    options: waiting ? poll(READING_POLL_MS) : {},
+    wait: (more: boolean) => {
+      if (more !== waiting) setWaiting(more)
+    },
+  }
 }
 
-/** The browser tests of a pull request, asked again by itself while some of its runs are still being read. */
+/** What a run did to the browser tests against its base; the base is read for it, so `skip` leaves it unasked while nobody looks at it. */
+export const useE2EComparison = (run: RunKey, skip: boolean) => {
+  const { options, wait } = useWaiting()
+  const answer = useE2eComparisonQuery(run, { ...options, skip })
+  const reading = isReading(answer)
+  wait(reading)
+  return { ...answer, reading }
+}
+
+/** The browser tests of a pull request, asked again by itself while some of its runs are still being read; `reading` says that there is no answer at all yet. */
 export const usePullTests = (pull: PullKey) => {
-  const [waiting, setWaiting] = useState(false)
-  const answer = usePullTestsQuery(pull, waiting ? poll(READING_POLL_MS) : {})
+  const { options, wait } = useWaiting()
+  const answer = usePullTestsQuery(pull, options)
   const { currentData } = answer
-  const left = currentData ? currentData.reading + currentData.looking > 0 : isReading(answer)
-  if (left !== waiting) setWaiting(left)
-  return answer
+  const reading = isReading(answer)
+  wait(currentData ? currentData.reading + currentData.looking > 0 : reading)
+  return { ...answer, reading }
 }

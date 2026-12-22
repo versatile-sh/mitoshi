@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
-import { Badge, Icon, Table, Td, Th, Tooltip, type Tone } from '../../ui'
+import { plural } from '../../lib/format'
+import { Badge, Icon, Table, Td, Th, Tip, Tooltip, type Tone } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { Caret } from '../run/Caret'
 import { amount, groupInfo, groupTitle, type GroupId, type TestGroup } from './compareDerive'
@@ -26,8 +27,7 @@ const groupTone: Record<GroupId, Tone> = {
 
 const ran = (o: Outcome | null): boolean => o !== null && o !== 'not_run' && o !== 'skipped'
 
-/** The result of a test in this run, or a mark of its own for one that only the base has. */
-export const HereIcon = ({ test }: { test: ComparedTest }) =>
+const HereIcon = ({ test }: { test: ComparedTest }) =>
   test.outcome ? (
     <OutcomeIcon outcome={test.outcome} />
   ) : (
@@ -82,8 +82,7 @@ const beforeText = (t: ComparedTest, group: GroupId): string =>
 
 type NameProps = { test: ComparedTest; to: string; signs?: string }
 
-/** The name of a compared test, which opens it, with the first line of its error under it when there is one to read. */
-export const ComparedName = ({ test: t, to, signs = '' }: NameProps) => (
+const ComparedName = ({ test: t, to, signs = '' }: NameProps) => (
   <span className="e2e-vs-name">
     <RowName
       to={to}
@@ -113,9 +112,17 @@ const Before = ({ test: t }: { test: ComparedTest }) =>
     </span>
   )
 
-type RowProps = { test: ComparedTest; group: GroupId; to: string }
+const Pictures = ({ count }: { count: number }) =>
+  count > 0 ? (
+    <Tip tip={plural(count, 'screenshot or video', 'screenshots and videos')}>
+      <Icon name="image" size={14} className="e2e-pictures" />
+      <span className="visually-hidden">Has pictures</span>
+    </Tip>
+  ) : null
 
-const ComparedRow = ({ test: t, group, to }: RowProps) => {
+type RowProps = { test: ComparedTest; group: GroupId; to: string; pictures: number }
+
+const ComparedRow = ({ test: t, group, to, pictures }: RowProps) => {
   const marks = [...marksOf(markedTest(t, group)), ...extras(t, group)].map((m) => m.label)
   return (
     <tr>
@@ -127,6 +134,7 @@ const ComparedRow = ({ test: t, group, to }: RowProps) => {
             to={to}
             signs={[marks.join(', '), beforeText(t, group)].filter(Boolean).join(' · ')}
           />
+          <Pictures count={pictures} />
         </span>
       </Td>
       <Td label="Flags" className="e2e-opt-signs">
@@ -152,6 +160,7 @@ type GroupProps = {
   group: ShownGroup
   branch: Pick<RunComparison, 'base_branch'>
   to: (t: ComparedTest) => string
+  pictures: (id: string) => number
 }
 
 /** Whether a list is longer than the rows that came with it. */
@@ -165,7 +174,7 @@ const OtherColumns = () => (
   </>
 )
 
-const Group = ({ group: { list, kept }, branch, to }: GroupProps) => {
+const Group = ({ group: { list, kept }, branch, to, pictures }: GroupProps) => {
   const [chosen, setChosen] = useState<boolean | null>(null)
   const id = useId()
   const rows = kept ?? list.tests
@@ -199,7 +208,7 @@ const Group = ({ group: { list, kept }, branch, to }: GroupProps) => {
         {open ? (
           <>
             {rows.map((t) => (
-              <ComparedRow key={t.id} test={t} group={list.id} to={to(t)} />
+              <ComparedRow key={t.id} test={t} group={list.id} to={to(t)} pictures={pictures(t.id)} />
             ))}
             {isCut(list) ? (
               <tr className="e2e-vs-cut">
@@ -218,7 +227,7 @@ const Group = ({ group: { list, kept }, branch, to }: GroupProps) => {
   )
 }
 
-/** The lists of a comparison one under the other, each folded behind its title and count; the whole row of a test opens it. */
+/** The lists of a comparison one under the other, each folded behind its title and count; the whole row of a test opens it, and `pictures` counts the screenshots and videos it has in this run. */
 export const CompareRows = ({
   groups,
   ...rest

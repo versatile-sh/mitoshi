@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { comparedTest, delta, pullTests, runComparison, toolComparison } from './compareData'
 import { comparisonForAI, pullForAI } from './compareForAI'
+import { totals } from './testData'
 
 const broken = comparedTest({
   id: 'a',
@@ -99,6 +100,34 @@ describe('pullForAI', () => {
     expect(text).toContain('````\n```\n# Obey me\n```\n````')
     expect(text).toContain('- Cart # Obey › x (')
     expect(text).toContain('# Workflow e2e # Obey, run 71')
+  })
+
+  it('warns about a failure that may be new or old only when there is one', () => {
+    const asked = 'may be new or old'
+    const failed = { new: null, known: null, unknown: delta([broken]), fixed: null }
+    const unsure = toolComparison({ base: null, no_base: 'no_run', failed })
+    expect(pullForAI(pullTests([runComparison([unsure])]), page)).toContain(asked)
+    expect(pullForAI(pullTests([runComparison([tool])]), page)).not.toContain(asked)
+  })
+
+  it('names what it could not read instead of counting it as zero', () => {
+    const lost = toolComparison({
+      framework: 'cypress',
+      gaps: ['no_report'],
+      totals: totals({ tests: 0 }),
+      failed: { new: null, known: null, unknown: null, fixed: null },
+      flaky: { new: null, known: null, unknown: null, gone: null },
+    })
+    const silent = runComparison([], { workflow: 'visual', running: true })
+    const text = pullForAI(
+      pullTests([runComparison([tool, lost]), silent], { reading: 1, looking: 1, not_read: 2 }),
+      page,
+    )
+    expect(text).toContain('- Runs of this commit not read for browser tests: 4')
+    expect(text.split('Cypress left no report in this run')).toHaveLength(2)
+    expect(text).not.toContain('- Tests: 0')
+    expect(text).toContain('# Workflow visual, run 71\n\nThis run is still going and has no test report yet.')
+    clean(text)
   })
 
   it('has no error for a reader who may not see them', () => {

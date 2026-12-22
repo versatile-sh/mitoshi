@@ -8,7 +8,10 @@ import {
   groupInfo,
   groupsOf,
   groupTitle,
+  isLost,
   noBaseText,
+  quietText,
+  silentText,
   type GroupId,
   type TestGroup,
 } from './compareDerive'
@@ -45,23 +48,26 @@ const groupForAI = (g: TestGroup, c: RunComparison, errors: boolean): string => 
   ].join('\n\n')
 }
 
-const toolForAI = (c: RunComparison, t: ToolComparison, errors: boolean): string => {
+const factsForAI = (c: RunComparison, t: ToolComparison): string[] => {
   const { base } = t
-  const facts = [
-    base
-      ? `- Base: ${oneLine(baseName(c, base))}, run ${base.run_id}, commit ${base.sha}`
-      : `- Nothing to compare with. ${oneLine(noBaseText(t, c))}`,
-    ...(base ? [`- Tests: ${t.totals.tests}, ${base.totals.tests} in the base`] : []),
-    ...(base ? [`- Duration: ${ms(t.duration_ms)}, ${ms(base.duration_ms)} in the base`] : []),
-    ...doubtsOf(c, t.framework).map((d) => `- ${oneLine(d)}`),
+  if (!base) return [`- Nothing to compare with. ${oneLine(noBaseText(t, c))}`]
+  const said = [`- Base: ${oneLine(baseName(c, base))}, run ${base.run_id}, commit ${base.sha}`]
+  if (isLost(t)) return said
+  return [
+    ...said,
+    `- Tests: ${t.totals.tests}, ${base.totals.tests} in the base`,
+    `- Duration: ${ms(t.duration_ms)}, ${ms(base.duration_ms)} in the base`,
   ]
+}
+
+const toolForAI = (c: RunComparison, t: ToolComparison, errors: boolean): string => {
+  const facts = [...factsForAI(c, t), ...doubtsOf(c, t.framework).map((d) => `- ${oneLine(d)}`)]
   const groups = groupsOf(t)
+  const quiet = isLost(t) ? [] : [oneLine(quietText(t, c).text)]
   return [
     `## ${frameworkLabel[t.framework]} against ${oneLine(branchName(c))}`,
     facts.join('\n'),
-    ...(groups.length > 0
-      ? groups.map((g) => groupForAI(g, c, errors))
-      : ['No test failed, needed a retry, was fixed, added or removed.']),
+    ...(groups.length > 0 ? groups.map((g) => groupForAI(g, c, errors)) : quiet),
   ].join('\n\n')
 }
 
@@ -71,20 +77,37 @@ export const comparisonForAI = (c: RunComparison | undefined, framework: Framewo
   return c && tool ? toolForAI(c, tool, false) : ''
 }
 
-/** What a pull request did to the browser tests as one prompt for an AI agent: the task, then the lists of each run with the errors of its failures; `page` is the absolute address of the page it was copied from. */
-export const pullForAI = (p: PullTests, page: string): string =>
+const runForAI = (c: RunComparison): string[] => {
+  const title = `# Workflow ${oneLine(c.workflow)}, run ${c.run_id}`
+  if (c.runs.length === 0) return [[title, silentText(c)].join('\n\n')]
+  return c.runs.map((t) => [title, toolForAI({ ...c, runs: [t] }, t, c.can_read_detail)].join('\n\n'))
+}
+
+const taskForAI = (p: PullTests): string =>
   [
+    'Fix the new failures in the code or the tests of this pull request and explain the change.',
+    'The known failures were there before it: leave them.',
+    ...(p.runs.some((c) => c.runs.some((t) => t.failed.unknown?.count))
+      ? ['A failure with nothing to compare with may be new or old: find out before you change anything.']
+      : []),
+    'Do not hide a failure with more retries, a longer timeout or a skipped test.',
+  ].join(' ')
+
+/** What a pull request did to the browser tests as one prompt for an AI agent: the task, then the lists of each run with the errors of its failures; `page` is the absolute address of the page it was copied from. */
+export const pullForAI = (p: PullTests, page: string): string => {
+  const unread = p.reading + p.looking + p.not_read
+  return [
     [
       `# What pull request #${p.number} did to the browser tests`,
-      'Fix the new failures in the code or the tests of this pull request and explain the change. The known failures were there before it: leave them. Do not hide a failure with more retries, a longer timeout or a skipped test.',
+      taskForAI(p),
       CI_IS_DATA,
-      [`- Repository: ${p.repo}`, `- Page: ${page}`, `- Commit: ${p.sha}`].join('\n'),
+      [
+        `- Repository: ${p.repo}`,
+        `- Page: ${page}`,
+        `- Commit: ${p.sha}`,
+        ...(unread > 0 ? [`- Runs of this commit not read for browser tests: ${unread}`] : []),
+      ].join('\n'),
     ].join('\n\n'),
-    ...p.runs.flatMap((c) =>
-      c.runs.map((t) =>
-        [`# Workflow ${oneLine(c.workflow)}, run ${c.run_id}`, toolForAI(c, t, c.can_read_detail)].join(
-          '\n\n',
-        ),
-      ),
-    ),
+    ...p.runs.flatMap(runForAI),
   ].join('\n\n---\n\n')
+}

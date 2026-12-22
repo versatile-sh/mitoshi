@@ -38,12 +38,12 @@ export const groupTitle: Record<GroupId, string> = {
 
 const info: Record<GroupId, (branch: string) => string> = {
   new: (b) => `Failed here. The newest earlier result on ${b} passed.`,
-  unknown: (b) => `Failed here. No earlier result on ${b} can tell how they were.`,
+  unknown: (b) => `Failed here. The newest runs of ${b} have no result of them.`,
   flaky_new: (b) => `Needed a retry here and none on ${b}.`,
   known: (b) => `Already failed on ${b}.`,
   fixed: (b) => `Failed on ${b} and passed here.`,
   flaky_known: (b) => `Needed a retry on ${b} and here.`,
-  flaky_unknown: (b) => `Needed a retry here. No earlier result on ${b} can tell how they were.`,
+  flaky_unknown: (b) => `Needed a retry here. No result on ${b} can tell if they did before.`,
   flaky_gone: (b) => `Needed a retry on ${b} and none here, which says nothing about the next run.`,
   added: (b) => `Not on ${b}. A test with a new name counts as one added and one removed.`,
   removed: (b) => `Only on ${b}: deleted, renamed, or left out by a filter.`,
@@ -150,9 +150,37 @@ const gapsText = (gaps: readonly string[], notes: readonly CoverageNote[], frame
     )
     .join(', ')
 
+/** What to say of a run without any test report, although its workflow is known to have browser tests. */
+export const silentText = (c: Pick<RunComparison, 'running'>): string =>
+  c.running
+    ? 'This run is still going and has no test report yet.'
+    : 'This run failed and left no test report. Earlier runs of this workflow have one.'
+
 const LOST = 'no_report'
 
-const isLost = (t: ToolComparison): boolean => t.gaps.includes(LOST)
+/** Whether the base has tests of a tool that left nothing in this run although a job failed. */
+export const isLost = (t: ToolComparison): boolean => t.gaps.includes(LOST)
+
+/** Whether both reports have every test, so that an empty list means that there is none. */
+export const isWhole = (t: ToolComparison): boolean =>
+  t.gaps.length === 0 && t.base !== null && t.base.gaps.length === 0
+
+/** What to say of a comparison whose lists are all empty; it claims no more than the two reports can prove. */
+export const quietText = (
+  t: ToolComparison,
+  c: Pick<RunComparison, 'base_branch'>,
+): { title: string; text: string } => {
+  const retries = t.totals.flaky === null ? ' Whether a retry was needed is not available.' : ''
+  const failed = retries ? 'No test failed' : 'No test failed or needed a retry'
+  if (isWhole(t))
+    return {
+      title: 'No difference',
+      text: `${failed}, and none was fixed, added or removed since ${branchName(c)}.${retries}`,
+    }
+  if (t.base)
+    return { title: 'No difference found', text: `${failed} in the results that were read.${retries}` }
+  return { title: 'Nothing failed', text: `${failed}.${retries}` }
+}
 
 /** Why one tool has no base, in a sentence. */
 export const noBaseText = (t: ToolComparison, c: Pick<RunComparison, 'base_branch'>): string => {
@@ -206,6 +234,10 @@ const lostText = (t: ToolComparison, c: RunComparison): string =>
     ? `${frameworkLabel[t.framework]} left no report in this run, and a job failed. ${baseName(c, t.base)} has ${plural(t.base.totals.tests, 'test')} of it.`
     : ''
 
+/** Why the rows of a run have no error text, for a reader who may not see it; empty when nothing is held back. */
+export const closedText = (c: RunComparison, t: ToolComparison): string =>
+  !c.can_read_detail && t.totals.failed > 0 ? 'The text of errors needs the export permission.' : ''
+
 /** What keeps a comparison from being whole, one sentence each: what this run lacks first, then the base, then a tool that left nothing. */
 export const doubtsOf = (c: RunComparison, framework: Framework, place: Place = 'elsewhere'): string[] => {
   const tool = compared(c, framework)
@@ -216,14 +248,15 @@ export const doubtsOf = (c: RunComparison, framework: Framework, place: Place = 
   return [...mine, ...c.runs.filter(isLost).map((t) => lostText(t, c))].filter(Boolean)
 }
 
-export type Tally = { id: GroupId; tone: Tone; text: string }
+/** One count of a comparison in words; `partial` means that there may be more. */
+export type Tally = { id: GroupId; tone: Tone; text: string; partial: boolean }
 
-const tallies: { id: GroupId; tone: Tone; text: (n: string, one: boolean) => string }[] = [
-  { id: 'new', tone: 'danger', text: (n, one) => `${n} new ${one ? 'failure' : 'failures'}` },
-  { id: 'unknown', tone: 'danger', text: (n) => `${n} with nothing to compare with` },
-  { id: 'known', tone: 'neutral', text: (n, one) => `${n} known ${one ? 'failure' : 'failures'}` },
-  { id: 'fixed', tone: 'ok', text: (n) => `${n} fixed` },
+const tallies: { id: GroupId; tone: Tone; text: (n: number) => string }[] = [
+  { id: 'new', tone: 'danger', text: (n) => plural(n, 'new failure') },
+  { id: 'unknown', tone: 'danger', text: (n) => `${plural(n, 'failure')} with nothing to compare with` },
   { id: 'flaky_new', tone: 'warn', text: (n) => `${n} newly flaky` },
+  { id: 'known', tone: 'neutral', text: (n) => plural(n, 'known failure') },
+  { id: 'fixed', tone: 'ok', text: (n) => `${n} fixed` },
 ]
 
 /** The counts that decide a review, in words; a count of zero is left out. */
@@ -231,7 +264,7 @@ export const tallyOf = (c: ToolComparison): Tally[] => {
   const lists = listOf(c)
   return tallies.flatMap(({ id, tone, text }) => {
     const list = lists[id]
-    return list && list.count > 0 ? [{ id, tone, text: text(amount(list), list.count === 1) }] : []
+    return list && list.count > 0 ? [{ id, tone, text: text(list.count), partial: list.partial }] : []
   })
 }
 
