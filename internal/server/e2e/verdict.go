@@ -3,6 +3,7 @@ package e2e
 import (
 	"context"
 
+	"github.com/versatile-sh/mitoshi/internal/e2ebase"
 	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -36,15 +37,17 @@ func (s *Service) Newest(ctx context.Context, repo, workflow, branch string) (ne
 	return newest, found, nil
 }
 
-// Verdict says how the browser tests of a stored run ended, joining its newest attempts.
+// Verdict says how the tests of a stored run ended, joining its newest attempts.
 func (s *Service) Verdict(ctx context.Context, run model.E2ERunSummary) (e2estats.Verdict, error) {
 	var judge e2estats.Judge
+	aside := s.quarantine(ctx, run.Repo)
 	for n := run.RunAttempt; n > max(0, run.RunAttempt-joinAttempts); n-- {
 		rep, ok, err := s.store.E2ERun(ctx, model.RunRef{Provider: "github", Repo: run.Repo, ID: run.RunID, Attempt: n})
 		if err != nil {
 			return e2estats.Verdict{}, err
 		}
 		if ok {
+			aside.Mark(e2ebase.TestsOf(rep))
 			judge.Add(rep)
 		}
 	}

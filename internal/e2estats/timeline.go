@@ -2,6 +2,7 @@ package e2estats
 
 import (
 	"cmp"
+	"container/heap"
 	"fmt"
 	"maps"
 	"slices"
@@ -217,17 +218,43 @@ func specsByMachine(r model.E2ERun) map[laneKey][]placed {
 	return out
 }
 
+type laneEnd struct {
+	at   time.Time
+	lane int
+}
+
+type laneHeap []laneEnd
+
+func (h laneHeap) Len() int { return len(h) }
+func (h laneHeap) Less(i, j int) bool {
+	return cmp.Or(h[i].at.Compare(h[j].at), cmp.Compare(h[i].lane, h[j].lane)) < 0
+}
+func (h laneHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *laneHeap) Push(x any)   { *h = append(*h, x.(laneEnd)) }
+func (h *laneHeap) Pop() any {
+	last := (*h)[len(*h)-1]
+	*h = (*h)[:len(*h)-1]
+	return last
+}
+
 func pack(list []placed) [][]placed {
 	slices.SortStableFunc(list, func(a, b placed) int { return a.start.Compare(b.start) })
 	var lanes [][]placed
+	var busy, free laneHeap
 	for _, p := range list {
-		i := slices.IndexFunc(lanes, func(lane []placed) bool { return !lane[len(lane)-1].end().After(p.start) })
-		if i < 0 && len(lanes) > maxLanes {
-			i = maxLanes
-		} else if i < 0 {
+		for len(busy) > 0 && !busy[0].at.After(p.start) {
+			heap.Push(&free, laneEnd{lane: heap.Pop(&busy).(laneEnd).lane})
+		}
+		i := maxLanes
+		if len(free) > 0 {
+			i = heap.Pop(&free).(laneEnd).lane
+		} else if len(lanes) <= maxLanes {
 			lanes, i = append(lanes, nil), len(lanes)
 		}
 		lanes[i] = append(lanes[i], p)
+		if i < maxLanes {
+			heap.Push(&busy, laneEnd{p.end(), i})
+		}
 	}
 	return lanes
 }

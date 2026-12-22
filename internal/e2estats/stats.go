@@ -164,8 +164,8 @@ type runKey struct {
 
 func keyOf(f model.E2ETestFact) runKey { return runKey{f.Result.RunID, f.Result.RunAttempt} }
 
-// Tests ranks each test of each project. Facts of one repository must be newest first; quarantined may be nil.
-func Tests(repo string, facts []model.E2ETestFact, quarantined func(model.E2ETestName) bool) []model.E2ETestStat {
+// Tests ranks each test of each project. Facts of one repository must be newest first; aside has the tests of it that are in quarantine.
+func Tests(repo string, facts []model.E2ETestFact, aside model.Quarantine) []model.E2ETestStat {
 	index := map[string][]*model.E2ETestFact{}
 	var order []string
 	for i := range facts {
@@ -178,7 +178,8 @@ func Tests(repo string, facts []model.E2ETestFact, quarantined func(model.E2ETes
 	out := make([]model.E2ETestStat, 0, len(order))
 	for _, id := range order {
 		s := testStat(repo, index[id])
-		s.Quarantined = quarantined != nil && quarantined(*index[id][0].Test)
+		s.Quarantine = aside.Of(s.Spec, s.TitlePath)
+		s.Quarantined = s.Quarantine.Holds()
 		out = append(out, s)
 	}
 	return out
@@ -405,7 +406,7 @@ func specOutcome(r specRun) model.E2EOutcome {
 
 // History returns the past of one test from its own facts and those of its siblings under other projects, newest first; false when it has none.
 func History(repo, testID string, facts []model.E2ETestFact, limit int) (model.E2EHistory, bool) {
-	out := model.E2EHistory{Repo: repo, Results: []model.E2EResult{}, Projects: Tests(repo, facts, nil)}
+	out := model.E2EHistory{Repo: repo, Results: []model.E2EResult{}, Projects: Tests(repo, facts, model.Quarantine{})}
 	slices.SortFunc(out.Projects, func(a, b model.E2ETestStat) int { return cmp.Compare(a.Project, b.Project) })
 	i := slices.IndexFunc(out.Projects, func(s model.E2ETestStat) bool { return s.ID == testID })
 	if i < 0 {

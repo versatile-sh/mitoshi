@@ -183,7 +183,7 @@ ok := notify.Verify(secret, r.Header.Get("X-Versatile-Timestamp"), body, r.Heade
 - `broken_test` is sent when a test becomes broken: it failed in at least the last two runs of the default branch that ran it, after one that passed. The runs that fail after that send nothing; the next message about the same test needs a pass and two failures more.
 - `flaky_rate:20` is sent when more than 20% of the newest 50 runs had a flaky test. Only runs that can tell count (a JUnit file knows no retries), and there must be 20 of them. It is sent when the rate goes above the number and was not above it at any of the 20 runs before, so a rate that moves around the number sends one message. A rate that is already above the number when you add the event sends nothing until it has come down.
 - One run sends at most one message per event and sink. It names up to ten tests, for `flaky_rate` the ones that were flaky in most runs, and says how many more there are.
-- A test in quarantine is never reported as broken.
+- A test in [quarantine](CONTRACT.md#quarantine-of-tests) is never reported as broken, and a run in which only such tests were flaky counts as a run without one.
 - What was sent follows from the stored results, so a restart repeats nothing. The runs that a server catches up after it was off do count here, unlike for the other events. Without a store that lasts (`--store memory`), the runs that ended before the start are only the history of the next ones.
 - A run whose results are read more than 6 hours after it ended is stored and sends nothing. While the GitHub budget is low the results of a run are not read, and that run counts for nothing here.
 - Neither event costs a GitHub request: the results are read and stored anyway.

@@ -270,7 +270,7 @@ func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, 
 		if more {
 			out.more, out.runs = true, e2estats.Read(out.runs, facts)
 		}
-		out.specs, out.tests = e2estats.Specs(repo, facts), e2estats.Tests(repo, facts, nil)
+		out.specs, out.tests = e2estats.Specs(repo, facts), e2estats.Tests(repo, facts, model.Quarantine{})
 	}
 	s.e2eCache.Put(key, out)
 	return out, nil
@@ -451,12 +451,10 @@ func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Handlers) markE2EQuarantined(ctx context.Context, repos []string, tests []model.E2ETestStat) {
-	listed := s.quarantinedTests(ctx, repos)
-	if listed == nil {
-		return
-	}
+	aside := s.quarantines(ctx, repos)
 	for i, t := range tests {
-		tests[i].Quarantined = listed(model.TestStat{Repo: t.Repo, Suite: t.Spec, Name: strings.Join(t.TitlePath, " › ")})
+		e := aside[strings.ToLower(t.Repo)].Of(t.Spec, t.TitlePath)
+		tests[i].Quarantine, tests[i].Quarantined = e, e.Holds()
 	}
 }
 

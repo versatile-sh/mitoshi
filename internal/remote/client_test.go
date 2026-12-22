@@ -170,3 +170,18 @@ func TestClientKeepsTheTransportCauseWithoutTheURL(t *testing.T) {
 		t.Fatalf("url.Error leaked: %v", err)
 	}
 }
+
+func TestTheQuarantineOfARepositoryIsRead(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.String() != "/api/flaky/quarantine?repo=acme%2Fshop" || r.Header.Get("Authorization") != "Bearer s" {
+			t.Errorf("asked %s", r.URL)
+		}
+		_, _ = w.Write([]byte(`{"quarantined":[{"repo":"acme/shop","suite":"pkg","name":"TestPay","actor":"alice","until":"2027-01-01T00:00:00Z"}]}`))
+	}))
+	defer srv.Close()
+	got, err := New(srv.URL, Credential{Session: "s"}).Quarantine(context.Background(), "acme/shop")
+	if err != nil || len(got) != 1 || got[0].Name != "TestPay" || got[0].Until == nil {
+		t.Errorf("%+v %v", got, err)
+	}
+}

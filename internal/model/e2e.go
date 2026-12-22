@@ -204,6 +204,8 @@ type E2ETest struct {
 
 	FromAttempt int     `json:"from_attempt,omitempty"`
 	Ran         *E2ERan `json:"ran,omitempty"`
+
+	Quarantine *QuarantineEntry `json:"quarantine,omitempty"`
 }
 
 // Own returns what this attempt of the run did for the test; false when the test only kept its result from an earlier attempt.
@@ -540,6 +542,8 @@ type E2ETestStat struct {
 
 	MixedCommits int  `json:"mixed_commits"`
 	Broken       bool `json:"broken,omitempty"`
+
+	Quarantine *QuarantineEntry `json:"quarantine,omitempty"`
 }
 
 // E2ETests is the answer of GET /api/e2e/tests.

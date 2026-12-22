@@ -262,6 +262,7 @@ func (s *Service) annotate(ctx context.Context, run model.Run, to *e2ebase.Targe
 		}
 	}
 	e2estats.Annotate(run.RunRef, tests, base, commit)
+	s.quarantine(ctx, run.Repo).Mark(tests)
 	return nil
 }
 

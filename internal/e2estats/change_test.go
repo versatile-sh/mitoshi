@@ -139,7 +139,7 @@ func TestAResultKeptFromAnEarlierAttemptIsNoNews(t *testing.T) {
 	if c := b.add(elsewhere, nil); len(c.Broke) != 0 || len(c.Working) != 0 {
 		t.Errorf("a test that passed here and still fails on another machine: %+v", c)
 	}
-	if got := len(withRun(nil, keep(recordAt(4, 2, map[string]model.E2EOutcome{"a": model.E2EPassed}), "a"))); got != 0 {
+	if got := len(withRun(nil, keep(recordAt(4, 2, map[string]model.E2EOutcome{"a": model.E2EPassed}), "a"), nil)); got != 0 {
 		t.Errorf("an attempt that ran no test counts as %d runs", got)
 	}
 }
@@ -198,7 +198,7 @@ func TestTheWorstFlakyTestComesFirst(t *testing.T) {
 		}
 		b.add(recordAt(id, 1, map[string]model.E2EOutcome{"sometimes": at(3), "often": at(2), "never": model.E2EPassed}), nil)
 	}
-	got := WorstFlaky("o/r", b.facts)
+	got := WorstFlaky("o/r", b.facts, model.Quarantine{})
 	if len(got) != 2 || got[0].ID != "often" || *got[0].Flaky != 3 || got[1].ID != "sometimes" {
 		t.Errorf("worst = %+v", got)
 	}

@@ -42,6 +42,8 @@ type E2EComparedTest struct {
 	SpecChanged    bool       `json:"spec_changed,omitempty"`
 	FromAttempt    int        `json:"from_attempt,omitempty"`
 	Error          string     `json:"error,omitempty"`
+
+	Quarantine *QuarantineEntry `json:"quarantine,omitempty"`
 }
 
 // E2EDelta is one list of a comparison: Count is all of it and Tests its first rows.
@@ -52,22 +54,24 @@ type E2EDelta struct {
 	Tests   []E2EComparedTest `json:"tests"`
 }
 
-// E2EFailedDelta splits the failed tests by their Failure state; Unknown failed here and has no earlier result.
-// New and Known are nil when no failed test could be judged. Fixed failed in the base and passed here.
+// E2EFailedDelta splits the failed tests by their Failure state; Unknown failed here and has no earlier result. New and Known are nil when no failed
+// test could be judged. Fixed failed in the base and passed here. Quarantined has the failed tests in quarantine, which are in no other list; nil without one.
 type E2EFailedDelta struct {
-	New     *E2EDelta `json:"new"`
-	Known   *E2EDelta `json:"known"`
-	Unknown *E2EDelta `json:"unknown"`
-	Fixed   *E2EDelta `json:"fixed"`
+	New         *E2EDelta `json:"new"`
+	Known       *E2EDelta `json:"known"`
+	Unknown     *E2EDelta `json:"unknown"`
+	Fixed       *E2EDelta `json:"fixed"`
+	Quarantined *E2EDelta `json:"quarantined,omitempty"`
 }
 
 // E2EFlakyDelta splits the flaky tests by what they did in the base; Unknown has no result there that can tell, as for a test that was added.
-// Gone was flaky in the base and passed here at the first try, which proves nothing about the next run.
+// Gone was flaky in the base and passed here at the first try, which proves nothing about the next run. Quarantined is as in E2EFailedDelta.
 type E2EFlakyDelta struct {
-	New     *E2EDelta `json:"new"`
-	Known   *E2EDelta `json:"known"`
-	Unknown *E2EDelta `json:"unknown"`
-	Gone    *E2EDelta `json:"gone"`
+	New         *E2EDelta `json:"new"`
+	Known       *E2EDelta `json:"known"`
+	Unknown     *E2EDelta `json:"unknown"`
+	Gone        *E2EDelta `json:"gone"`
+	Quarantined *E2EDelta `json:"quarantined,omitempty"`
 }
 
 // E2EBase is the run a comparison was made with; Gaps names what may hide tests of it.
@@ -103,7 +107,8 @@ type E2EToolComparison struct {
 func (c E2EToolComparison) Lists() []*E2EDelta {
 	var out []*E2EDelta
 	for _, l := range []*E2EDelta{
-		c.Failed.New, c.Failed.Known, c.Failed.Unknown, c.Failed.Fixed, c.Flaky.New, c.Flaky.Known, c.Flaky.Unknown, c.Flaky.Gone, c.Added, c.Removed, c.Changed,
+		c.Failed.New, c.Failed.Known, c.Failed.Unknown, c.Failed.Fixed, c.Failed.Quarantined,
+		c.Flaky.New, c.Flaky.Known, c.Flaky.Unknown, c.Flaky.Gone, c.Flaky.Quarantined, c.Added, c.Removed, c.Changed,
 	} {
 		if l != nil {
 			out = append(out, l)

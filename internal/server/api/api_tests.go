@@ -100,16 +100,11 @@ func (s *Handlers) Tests(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Handlers) quarantinedTests(ctx context.Context, repos []string) func(model.TestStat) bool {
-	set := map[string]bool{}
-	for _, repo := range repos {
-		for _, e := range s.quarantineOf(ctx, repo) {
-			set[strings.ToLower(repo)+"\x00"+e.Key()] = true
-		}
-	}
-	if len(set) == 0 {
+	aside := s.quarantines(ctx, repos)
+	if len(aside) == 0 {
 		return nil
 	}
-	return func(t model.TestStat) bool { return set[strings.ToLower(t.Repo)+"\x00"+t.Suite+"\x00"+t.Name] }
+	return func(t model.TestStat) bool { return aside[strings.ToLower(t.Repo)].Find(t.Suite, t.Name).Holds() }
 }
 
 func (s *Handlers) scanOne(ctx context.Context, ref scanRef) (runTests, error) {

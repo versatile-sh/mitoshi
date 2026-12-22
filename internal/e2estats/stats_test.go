@@ -31,7 +31,8 @@ func TestRankingKeepsTheTwoFlakySignsAndUnknownsApart(t *testing.T) {
 		fact(5, "e", "default", "b", "firefox", model.E2EPassed, nil),
 	}
 	facts[2].Result.RunAttempt = 2
-	got := Tests("o/r", facts, func(t model.E2ETestName) bool { return t.Project == "firefox" })
+	facts[5].Test.TitlePath = []string{"pays"}
+	got := Tests("o/r", facts, model.NewQuarantine([]model.QuarantineEntry{{Suite: "a.spec.ts", Name: "pays"}}, at))
 	a, b := got[0], got[1]
 	if a.Runs != 5 || a.Failed != 2 || a.Skipped != 1 || *a.Flaky != 1 || a.MixedCommits != 1 || a.FailureRate != 0.5 || *a.FlakyRate != 0.25 {
 		t.Errorf("a = %+v", a)
@@ -63,7 +64,7 @@ func TestBrokenNeedsTwoFailuresAfterAPassOnTheDefaultBranch(t *testing.T) {
 		for i, o := range c.outcomes {
 			facts = append(facts, fact(int64(9-i), "", c.ref, "a", "", o, nil))
 		}
-		if got := Tests("o/r", facts, nil)[0].Broken; got != c.want {
+		if got := Tests("o/r", facts, model.Quarantine{})[0].Broken; got != c.want {
 			t.Errorf("%s: broken = %v", name, got)
 		}
 	}
@@ -136,7 +137,7 @@ func TestAPassOnOneMachineIsNoSignAgainstAFailureKeptByAnother(t *testing.T) {
 	for _, kept := range []bool{true, false} {
 		failed, again := fact(9, "x", "pr", "a", "", model.E2EFailed, nil), fact(9, "x", "pr", "a", "", model.E2EPassed, nil)
 		again.Result.RunAttempt, again.KeptFailure = 2, kept
-		if s := Tests("o/r", []model.E2ETestFact{again, failed}, nil)[0]; (s.MixedCommits == 0) != kept || s.Runs != 2 || s.Failed != 1 {
+		if s := Tests("o/r", []model.E2ETestFact{again, failed}, model.Quarantine{})[0]; (s.MixedCommits == 0) != kept || s.Runs != 2 || s.Failed != 1 {
 			t.Errorf("kept %v: %+v", kept, s)
 		}
 		first := &model.E2ETest{ID: "a", Outcome: model.E2EFailed}
@@ -176,7 +177,7 @@ func TestAnUnknownDurationIsInNoMedian(t *testing.T) {
 		fact(2, "b", "default", "a", "", model.E2EPassed, nil), fact(1, "a", "default", "a", "", model.E2EPassed, nil),
 	}
 	facts[0].Result.DurationMS, facts[1].Result.DurationMS = nil, nil
-	tests, specs := Tests("o/r", facts, nil), Specs("o/r", facts)
+	tests, specs := Tests("o/r", facts, model.Quarantine{}), Specs("o/r", facts)
 	if s := tests[0]; s.P50MS != nil || s.P95MS != nil || s.Runs != 1 || s.FailureRate != 1 {
 		t.Errorf("never timed = %+v", s)
 	}

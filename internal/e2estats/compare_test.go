@@ -75,6 +75,35 @@ func TestFixedNeedsTheTestToPassHere(t *testing.T) {
 	}
 }
 
+func TestATestInQuarantineIsInNoOtherListOfFailures(t *testing.T) {
+	t.Parallel()
+	aside := func(m model.E2ETest, expired bool) model.E2ETest {
+		m.Quarantine = &model.QuarantineEntry{Name: m.ID, Expired: expired}
+		return m
+	}
+	state := func(m model.E2ETest, failure string) model.E2ETest {
+		m.Failure = failure
+		return m
+	}
+	base := side([]model.E2ETest{made("new", model.E2EPassed), made("aside", model.E2EPassed), made("over", model.E2EPassed), made("wobbly", model.E2EPassed), made("back", model.E2EFailed)})
+	here := side([]model.E2ETest{
+		state(made("new", model.E2EFailed), model.E2EFailureNew), state(aside(made("aside", model.E2EFailed), false), model.E2EFailureNew),
+		state(aside(made("over", model.E2EFailed), true), model.E2EFailureNew), aside(made("wobbly", model.E2EFlaky), false), aside(made("back", model.E2EPassed), false),
+	})
+	got := Compare(here, &base, nil)
+	want(t, "new", got.Failed.New, false, "new", "over")
+	want(t, "quarantined", got.Failed.Quarantined, false, "aside")
+	want(t, "fixed", got.Failed.Fixed, false, "back")
+	want(t, "newly flaky", got.Flaky.New, false)
+	want(t, "quarantined and flaky", got.Flaky.Quarantined, false, "wobbly")
+	if r := got.Failed.Quarantined.Tests[0]; r.Failure != model.E2EFailureNew || r.Quarantine == nil {
+		t.Errorf("the row still says that the failure is new, and why it does not count: %+v", r)
+	}
+	if none := Compare(side([]model.E2ETest{made("a", model.E2EFailed)}), &base, nil); none.Failed.Quarantined != nil || none.Flaky.Quarantined != nil {
+		t.Errorf("without a quarantined test there is no such list: %+v", none.Failed)
+	}
+}
+
 func TestARunThatLacksTestsClaimsOnlyWhatItSaw(t *testing.T) {
 	t.Parallel()
 	for _, gap := range []string{model.E2EGapRunning, model.E2EGapStopped, model.SkipMissingShard, model.SkipExpired} {

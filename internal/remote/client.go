@@ -159,6 +159,15 @@ func (c *Client) PullRequest(ctx context.Context, repo string, number int) (mode
 	return d, err
 }
 
+// Quarantine lists the quarantined tests of one repository, the ones whose time is over included.
+func (c *Client) Quarantine(ctx context.Context, repo string) ([]model.QuarantineEntry, error) {
+	var doc struct {
+		Quarantined []model.QuarantineEntry `json:"quarantined"`
+	}
+	err := c.do(ctx, http.MethodGet, "/api/flaky/quarantine", url.Values{"repo": {repo}}, &doc)
+	return doc.Quarantined, err
+}
+
 // Logout asks the server to drop the session; a server without the endpoint is not an error.
 func (c *Client) Logout(ctx context.Context) error {
 	err := c.do(ctx, http.MethodPost, "/auth/logout", nil, nil)

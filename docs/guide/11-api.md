@@ -28,7 +28,8 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/tests/timings` | The timing file [vtc](26-vtc.md) reads, built from the vtc run records of one repository and branch |
 | `GET /api/flaky` | Tests that failed and passed on the same commit, flakiest first, with flip rate and last seen; the quarantined ones come apart |
 | `GET /api/flaky/history` | Every run a test appeared in, newest first, with the commits that flipped |
-| `PUT` / `DELETE /api/flaky/quarantine` | Admin only: set a test aside, or lift it; audited |
+| `GET /api/flaky/quarantine` | The tests set aside: who, why and until when, the ones that are over included |
+| `PUT` / `DELETE /api/flaky/quarantine` | Admin only: set a test aside, change its reason or its end, or lift it; audited |
 | `POST /api/admin/erasure/user`, `/repo`, `/org` | Admin only: count (`dry_run`) or run the erasure of a person, a repository or an organisation; a real run needs `confirm` with the name and is audited with counts only |
 | `GET /api/run` | One run view: jobs, steps, shards, analysis |
 | `GET /api/run/samples` | Runner samples of one job |

@@ -40,6 +40,7 @@ func groups() []group {
 			{"watch", "the dashboard, opened on one run", server.MainWatch},
 			{"tui", "the same runs in the terminal", tui.Main},
 			{"analyze", "one run as data, a report or a prompt", report.Main},
+			{"tests", "the tests in quarantine, also for a test runner", server.MainTests},
 			{"mcp", "the same answers for an AI agent", mcp.Main},
 			{"run", "run commands or a workflow job here, recorded", local.Main},
 			{"token", "the token to send data to a server", server.MainToken},

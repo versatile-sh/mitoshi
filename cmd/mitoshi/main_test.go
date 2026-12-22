@@ -42,7 +42,7 @@ func TestWithoutArgumentsItSaysWhereToStart(t *testing.T) {
 func TestEveryCommandHasItsHelpAndRefusesAWrongFlag(t *testing.T) {
 	t.Setenv("RUNNER_TEMP", t.TempDir())
 	for _, name := range names() {
-		title := map[string]string{"access": "access explain", "app": "app create"}[name]
+		title := map[string]string{"access": "access explain", "app": "app create", "tests": "tests quarantine list"}[name]
 		if title == "" {
 			title = name
 		}
