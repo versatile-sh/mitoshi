@@ -86,42 +86,12 @@
 .ins-impact > b {
   font-size: var(--text-label);
 }
-.ins-rows {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: 0;
-  min-inline-size: 0;
-  margin: 0;
-}
-.ins-rows > dt {
-  color: var(--muted);
-}
-.ins-rows > dd {
-  max-inline-size: var(--measure);
-  min-inline-size: 0;
-  margin: 0 0 var(--space-4);
-  text-wrap: pretty;
-}
-.ins-rows > dd:last-child {
-  max-inline-size: none;
-  margin: 0;
-}
 .ins-fix {
   max-inline-size: var(--measure);
   margin: 0;
 }
 .ins .codeblock-pre {
   max-block-size: none;
-}
-.open-facts.ins-facts {
-  --fact-name: 9rem;
-}
-@container rows (min-width: 40rem) {
-  .ins-rows {
-    grid-template-columns: 6.5rem minmax(0, 1fr);
-    column-gap: var(--space-3);
-  }
 }
 .conf-tip {
   display: grid;

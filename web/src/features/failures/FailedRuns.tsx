@@ -4,11 +4,12 @@ import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { runName, runWorkflowLine } from '../../lib/runName'
 import { Badge, Button, Collapse, Icon, RelativeTime, RepoName, Tooltip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
-import { FailureLog, OpenRun, ReadingLog, Said, useRunLog } from './FailureLog'
+import { Fact } from '../fleet/Fact'
+import { Said } from '../fleet/Said'
+import { FailureLog, OpenRun, ReadingLog, useRunLog } from './FailureLog'
 import { causeName, failKindLabel, failKindTone, reasonOf, type FailedRow } from './fleetCauses'
 import { causeOf } from './logLines'
 import type { Cause } from './report'
-import '../fleet/openRow.css'
 
 const LOGS = 3
 
@@ -72,23 +73,19 @@ const Facts = ({ row }: { row: FailedRow }) => {
     <div className="open-side">
       <dl className="open-facts">
         {facts.map(([key, value]) => (
-          <div key={key} className="open-fact">
-            <dt>{key}</dt>
-            <dd>{value}</dd>
-          </div>
+          <Fact key={key} name={key}>
+            {value}
+          </Fact>
         ))}
         {jobs.length > 0 ? (
-          <div className="open-fact">
-            <dt>{jobs.length === 1 ? 'Job' : 'Jobs'}</dt>
-            <dd>
-              {jobs.map((j) => (
-                <span key={j.name} className="fail-job">
-                  {j.name}
-                  {j.step ? <span className="muted">{j.step}</span> : null}
-                </span>
-              ))}
-            </dd>
-          </div>
+          <Fact name={jobs.length === 1 ? 'Job' : 'Jobs'}>
+            {jobs.map((j) => (
+              <span key={j.name} className="fail-job">
+                {j.name}
+                {j.step ? <span className="muted">{j.step}</span> : null}
+              </span>
+            ))}
+          </Fact>
         ) : null}
       </dl>
       <OpenRun run={run} cause={reasonOf(row) ?? undefined} />

@@ -17,9 +17,10 @@ import {
 } from '../../ui'
 import { ago } from '../fleet/ago'
 import { ClipText } from '../fleet/ClipText'
-import { FailureLog, OpenRun, Said } from './FailureLog'
+import { Fact } from '../fleet/Fact'
+import { Said } from '../fleet/Said'
+import { FailureLog, OpenRun } from './FailureLog'
 import { causeName, failKindLabel, failKindTone, type CauseRow, type FailedRow } from './fleetCauses'
-import '../fleet/openRow.css'
 
 const RUNS = 6
 const OLDER = 20
@@ -81,43 +82,27 @@ const Facts = ({ c, now }: { c: CauseRow; now: number }) => {
   const oldest = rows.at(-1)
   return (
     <dl className="open-facts">
-      {cause.test && cause.title !== cause.test ? (
-        <>
-          <dt>What</dt>
-          <dd>{cause.title}</dd>
-        </>
-      ) : null}
+      {cause.test && cause.title !== cause.test ? <Fact name="What">{cause.title}</Fact> : null}
       {cause.file ? (
-        <>
-          <dt>File</dt>
-          <dd className="mono">{cause.file}</dd>
-        </>
+        <Fact name="File">
+          <span className="mono">{cause.file}</span>
+        </Fact>
       ) : null}
-      <dt>{jobs.length === 1 ? 'Job' : 'Jobs'}</dt>
-      <dd>{jobs.length > 0 ? names(jobs, 6) : 'No job named it'}</dd>
-      {repos.length > 1 ? (
-        <>
-          <dt>Where</dt>
-          <dd>{names(repos.map(nameOf), 6)}</dd>
-        </>
-      ) : null}
+      <Fact name={jobs.length === 1 ? 'Job' : 'Jobs'}>
+        {jobs.length > 0 ? names(jobs, 6) : 'No job named it'}
+      </Fact>
+      {repos.length > 1 ? <Fact name="Where">{names(repos.map(nameOf), 6)}</Fact> : null}
       {newest && oldest ? (
-        <>
-          <dt>Seen</dt>
-          <dd>
-            {rows.length > 1
-              ? `${reachOf(c)}. First ${ago(oldest.at, now)}, last ${ago(newest.at, now)}`
-              : `Once, ${ago(newest.at, now)}`}
-          </dd>
-        </>
+        <Fact name="Seen">
+          {rows.length > 1
+            ? `${reachOf(c)}. First ${ago(oldest.at, now)}, last ${ago(newest.at, now)}`
+            : `Once, ${ago(newest.at, now)}`}
+        </Fact>
       ) : null}
       {cause.hint ? (
-        <>
-          <dt>Next</dt>
-          <dd>
-            <Said text={cause.hint} />
-          </dd>
-        </>
+        <Fact name="Next">
+          <Said text={cause.hint} />
+        </Fact>
       ) : null}
     </dl>
   )
