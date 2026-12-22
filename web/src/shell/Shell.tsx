@@ -100,6 +100,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
             >
               {children}
             </PageTools>
+            <span id="content-floor" className="shell-floor" aria-hidden="true" />
           </div>
         </div>
         <CommandPalette />

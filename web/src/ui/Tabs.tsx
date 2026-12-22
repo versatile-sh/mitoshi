@@ -18,20 +18,13 @@ export const tabIds = (base: string, value: string) => ({
 
 export const Tabs = <T extends string>({ label, base, value, tabs, onChange }: TabsProps<T>) => {
   const list = useRef<HTMLDivElement>(null)
-  useEffect(
-    function revealActiveTab() {
-      const active = list.current?.querySelector<HTMLElement>('[aria-selected="true"]')
-      active?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-    },
-    [value],
-  )
   const counts = tabs.map((t) => t.count ?? 0).join()
   useEffect(
     function keepActiveTabInStrip() {
       const active = list.current?.querySelector<HTMLElement>('[aria-selected="true"]')
       if (list.current && active) revealInline(list.current, active)
     },
-    [counts],
+    [value, counts],
   )
   const move = (e: KeyboardEvent<HTMLDivElement>) => {
     const at = tabs.findIndex((t) => t.value === value)

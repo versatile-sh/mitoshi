@@ -89,6 +89,15 @@ On every page the main or last panel reaches the bottom of the screen, empty, sh
 - Two or more panels in a column: only the last is `fill`; the others keep their size. Panels that sit side by side are all `fill` so the row ends together.
 - A page whose last element is not a panel (the pull request page) says so in `bottomGapWaivers` of `e2e/pages.ts`, with a reason; the waiver is dropped when the page fills.
 
+### The scroll stays where the reader left it
+
+A click inside a page never moves the page: another attempt, job, view or filter is drawn in place. Another page, and another tab of a run or of a repository, opens at the top; back and forward return to where that page was left (`src/app/scroll.ts`).
+
+- `restoreScroll` keeps one offset per history entry. `scrollIdentity` says which part of the address names a page; a selection in the address (`job`, `retry`, `q`) does not.
+- While a part of the page is swapped, `#content-floor` holds the page as long as the reader has scrolled. Without it the page is short for one layout and the browser puts it back at the top, which it does for a focused tab on a page with container queries.
+- A strip shows its active tab by moving the strip alone (`revealInline`). `scrollIntoView` also moves the page, so it is only for a click that asks to go somewhere.
+- `e2e/keepScroll.e2e.ts` holds the pointer, the arrow keys, another tab and back.
+
 ### The guard
 
 The bottom-gap check of `e2e/layoutChecks.ts` fails a page whose last panel stops more than `--space-6` above the bottom of the screen while the page itself does not scroll. Two checks keep a panel bounded; both use the layout allowlist and carry the rule name `unbounded-panel`.

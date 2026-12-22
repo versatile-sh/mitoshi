@@ -49,8 +49,8 @@ const boot = async (root: Root) => {
   const org = resolveOrg(orgsOf(config.repos), '', store.getState().workspace.prefs.org)
   store.dispatch(setRepo(firstRepoOf(config.repos, org) || (config.repos[0] ?? '')))
   store.dispatch(setRemote(config.preferences === true))
-  syncRouteToStore(store)
   restoreScroll()
+  syncRouteToStore(store)
   root.render(
     <StrictMode>
       <Boundary fallback={({ error }) => <CrashState error={error} scope="app" />}>

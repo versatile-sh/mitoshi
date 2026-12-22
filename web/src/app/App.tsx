@@ -1,4 +1,4 @@
-import { Suspense, useDeferredValue, useMemo, type ReactNode } from 'react'
+import { Suspense, useDeferredValue, useLayoutEffect, useMemo, type ReactNode } from 'react'
 import { Boundary } from '../ui/Boundary'
 import { CrashState } from '../ui/CrashState'
 import type { AppConfig } from '../model/types'
@@ -27,8 +27,9 @@ import {
   FleetQueuePage,
   FleetFailuresPage,
 } from './pages'
-import { pageKey, parseRoute, ShownHashProvider, useHash, type Route } from './route'
+import { pageKey, parseRoute, ShownHashProvider, useAddressShown, useHash, type Route } from './route'
 import { RouteFallback } from './RouteFallback'
+import { pageShown } from './scroll'
 
 /** The page a route opens; only an entity page carries a key, so a switch of repository keeps the scope mounted. */
 export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
@@ -78,6 +79,18 @@ const crash = ({ error, reset }: { error: unknown; reset: () => void }) => (
   <CrashState error={error} onRetry={reset} />
 )
 
+const ShownSignal = () => {
+  const hash = useHash()
+  const current = useAddressShown()
+  useLayoutEffect(
+    function landScroll() {
+      if (current) pageShown()
+    },
+    [current, hash],
+  )
+  return null
+}
+
 const Standalone = ({ config, hash, children }: { config: AppConfig; hash: string; children: ReactNode }) => (
   <ConfigProvider value={config}>
     <Boundary fallback={crash} resetKey={hash}>
@@ -108,6 +121,7 @@ export const App = ({ config }: { config: AppConfig }) => {
     <ConfigProvider value={config}>
       <Shell>
         <ShownHashProvider value={hash}>
+          <ShownSignal />
           <Boundary fallback={crash} resetKey={hash}>
             <Suspense fallback={<RouteFallback />}>
               <Page route={route} mode={config.mode} />

@@ -63,6 +63,22 @@ describe('createScrollBook', () => {
     book.record(300)
     expect(book.visit('b', 'run/1?tab=insights', 300)).toBe(0)
   })
+
+  it('leaves the reader in place when the address of the entry is rewritten for a selection', () => {
+    const book = createScrollBook()
+    book.visit('a', 'run/1?tab=tests&test=x', 0)
+    book.record(200)
+    expect(book.visit('a', 'run/1?tab=tests&test=x', 240)).toBeNull()
+    book.visit('b', 'home', 240)
+    expect(book.visit('a', 'run/1?tab=tests&test=x', 0)).toBe(240)
+  })
+
+  it('opens another page at the top also when it takes the place of the entry', () => {
+    const book = createScrollBook()
+    book.visit('a', 'repo/runs', 0)
+    book.record(300)
+    expect(book.visit('a', 'repo/prs', 300)).toBe(0)
+  })
 })
 
 const fixture = (height: number) => {
