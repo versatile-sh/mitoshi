@@ -148,7 +148,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  block-size: calc(var(--header-height) + var(--space-2));
+  block-size: calc(var(--header-height) + var(--space-3));
   padding-inline: calc(var(--rail-col) - var(--brand-tile) / 2) var(--space-2);
 }
 .sidebar[data-nav='expanded'] .side-head:has(> .side-fold) {
@@ -197,9 +197,6 @@
   place-items: center;
   inline-size: var(--brand-tile);
   block-size: var(--brand-tile);
-  border: 1px solid var(--control-edge);
-  border-radius: var(--radius-key);
-  background: var(--control);
   color: var(--brand);
 }
 .brand-text {
@@ -209,16 +206,16 @@
 }
 .wordmark {
   font-family: var(--font-display);
-  font-size: var(--text-heading);
+  font-size: 1.25rem;
   font-weight: 700;
-  line-height: 1.125rem;
+  line-height: 1.375rem;
   letter-spacing: var(--tracking-display);
 }
 .brand-org {
   overflow: hidden;
   color: var(--muted);
-  font-size: var(--text-micro);
-  line-height: 0.875rem;
+  font-size: var(--text-meta);
+  line-height: 1rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -715,8 +712,8 @@
     --nav-head: 0px;
   }
   .nav-group + .nav-group {
-    --nav-between: var(--space-2);
-    margin-block-start: var(--space-2);
+    --nav-between: var(--space-1);
+    margin-block-start: var(--space-1);
   }
 }
 
