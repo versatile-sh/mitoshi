@@ -135,6 +135,7 @@ type Handlers struct {
 	media       *httpx.Limiter
 	e2e         *e2e.Service
 	e2eCache    *memo.Cache[e2eOfRepo]
+	badges      *badgeReads
 	loader      *loader[model.RunView]
 	viewLoader  *loader[model.RunView]
 	testLoader  *loader[runTests]
@@ -179,6 +180,7 @@ func New(cfg Config) *Handlers {
 		h.e2e = e2e.New(e2e.Config{Source: cfg.Source, Store: cfg.Store, Branches: cfg.Branches, Globs: cfg.Actions.TestArtifactGlobs, Media: cfg.Actions.TestMedia, Log: cfg.Log, Now: cfg.Now})
 	}
 	h.e2eCache = memo.NewCache[e2eOfRepo](memo.APICacheTTL, cfg.Now)
+	h.badges = newBadgeReads(cfg.Now)
 	h.runnerCache = memo.NewCache[runnerList](runnersTTL, cfg.Now)
 	h.testCache = memo.NewCache[model.RunTests](testsTTL, cfg.Now)
 	h.loader = newLoader(cfg.Now, h.fetchRun, runViewTTL)
@@ -241,6 +243,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/run/graph", s.Graph)
 	mux.HandleFunc("GET /api/run/artifacts", s.RunArtifacts)
 	mux.HandleFunc("GET /api/run/annotations", s.RunAnnotations)
+	s.mountBadge(mux)
 }
 
 type diagSource = sources.DiagSource

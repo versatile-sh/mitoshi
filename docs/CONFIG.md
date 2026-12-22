@@ -277,6 +277,7 @@ badges:
 - A private repository in this list shows its result to everybody who can reach the server, which is what a badge is for. It says `passed`, `unknown` or how many tests failed, and nothing else: no name, error, commit or date.
 - A name that is not in `workflows` or `branches` answers `unknown`, whether or not it exists, so that nobody finds out the names of a private repository by trying them.
 - Up to 200 repositories, with up to 20 workflows and 20 branches each.
+- The page of the end-to-end tests of a listed repository gives the Markdown to paste. When it says what, and how to use it, is in [the guide](guide/27-end-to-end-tests.md#a-badge-for-a-readme); what it cannot do is in [Security](guide/12-security-and-verification.md#the-badge).
 - Like `exports`, `badges` is refused in a file found by name in the working directory; pass the file with `--config`.
 
 ## github actions

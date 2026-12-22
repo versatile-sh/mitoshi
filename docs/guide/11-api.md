@@ -56,6 +56,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET`, `PUT`, `DELETE /api/admin/service-accounts[/{name}]`, `POST .../{name}/tokens` | Admin only: service accounts and their tokens |
 | `POST /api/ingest` | Sampler push (NDJSON) |
 | `POST /api/webhook` | GitHub webhook, server mode only |
+| `GET /badge/{owner}/{repo}.svg` | The [badge](27-end-to-end-tests.md#a-badge-for-a-readme) of the end-to-end tests: public, for the repositories the configuration lists |
 | `GET /healthz`, `GET /readyz`, `GET /metrics` | Liveness, readiness (database ping) and Prometheus text |
 
 ## Errors

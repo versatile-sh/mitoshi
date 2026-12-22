@@ -161,6 +161,26 @@ A test is identified by its repository, tool, project, file and full title. Rena
 - Without the `export` permission the text has no error, and the menu says so.
 - The address of the test is in the text only when Mitoshi has an address that others can open, so not on `127.0.0.1`.
 
+## A badge for a README
+
+A badge shows how the end-to-end tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). From then on, **Badge** on the page of its end-to-end tests shows it and copies the Markdown:
+
+```md
+[![Browser tests](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/#/e2e/acme/shop)
+```
+
+| It says | When |
+| --- | --- |
+| `passed` | No test failed in the end, and every planned test is known to have run or to be skipped on purpose |
+| `3 failed` | That many tests failed in their last attempt, over every tool, project and shard of the run |
+| `unknown` | Nobody can tell: no run has results yet, the run was interrupted, or a shard or a report is missing. Also when a newer run of the workflow left no results, and that run or the last results have a failure |
+
+- The default branch counts. Add `?branch=release` for another branch and `?workflow=e2e` for one workflow of several: both take only the names the configuration lists, and any other name says `unknown`.
+- A pull request never changes it, not even one from a branch with the same name. A workflow that tests pull requests from the default branch, with `workflow_run` or `issue_comment`, does; name another workflow in the address then.
+- When only the failed jobs of a run start again, both attempts count together. Starting an old run again changes nothing.
+- A result is at most a minute old, and GitHub asks for the picture again on each view of the README. Its image proxy must reach your server, so a badge on `127.0.0.1`, or behind a login of your network, stays broken there.
+- What it can and cannot tell a stranger is in [Security](12-security-and-verification.md#the-badge).
+
 ## Who can see what
 
 Results need `read_runs`. Error text, steps and media need `export` as well, like job logs, because a screen can show data that GitHub does not mask. Every download of a trace is audited. Media are served only from the artifact of the run that was asked for, images and videos are recognised by their bytes, and anything else, a page included, is a download. Set [`tests.media: off`](../CONFIG.md#tests) to serve none.

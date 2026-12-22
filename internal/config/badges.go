@@ -1,6 +1,7 @@
 package config
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -30,6 +31,22 @@ func (c *Config) BadgeFor(repo string) *Badge {
 		}
 	}
 	return nil
+}
+
+// Names returns the workflow and the branch a request asks about in the spelling of the file, and false when the file does not list one of them.
+// An empty name asks about no workflow in particular, or about the default branch.
+func (b *Badge) Names(workflow, branch string) (listedWorkflow, listedBranch string, ok bool) {
+	if workflow != "" {
+		i := slices.IndexFunc(b.Workflows, func(n string) bool { return strings.EqualFold(n, workflow) })
+		if i < 0 {
+			return "", "", false
+		}
+		listedWorkflow = b.Workflows[i]
+	}
+	if branch != "" && !slices.Contains(b.Branches, branch) {
+		return "", "", false
+	}
+	return listedWorkflow, branch, true
 }
 
 func (d *decoder) badges(p pair, c *Config) {

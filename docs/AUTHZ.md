@@ -173,6 +173,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /healthz` | none | none | none | no |
 | `GET /readyz` | none | none | none | no |
 | `GET /metrics` | ingest bearer token, or an admin session | `admin_settings` | none | denials |
+| `GET /badge/{owner}/{repo}.svg` | none | none | the repositories the configuration lists under [`badges`](CONFIG.md#badges); every other address gets the same `404` | no |
 | `GET /api/config` | optional session | none | repositories listed are the ones the person may read | no |
 | `GET /api/auth/providers` | none | none | none | no |
 | `GET /api/runs`, `/api/trends`, `/api/prs`, `/api/prs/page`, `/api/prs/counts`, `/api/pr`, `/api/pr/files`, `/api/pr/context`, `/api/run/workflow`, `/api/run/artifacts`, `/api/run/annotations`, `/api/run/diagnosis`, `/api/run/graph` | session, linked | `read_runs` | one repository, per request | decisions |
