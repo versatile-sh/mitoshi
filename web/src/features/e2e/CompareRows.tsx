@@ -1,12 +1,10 @@
 import { useId, useState } from 'react'
-import { plural } from '../../lib/format'
-import { Badge, Button, Icon, Table, Td, Th, Tip, Tooltip, type Tone } from '../../ui'
-import { ClipText } from '../fleet/ClipText'
+import { Badge, Button, Icon, Table, Td, Th, Tooltip, type Tone } from '../../ui'
 import { Caret } from '../run/Caret'
 import { amount, groupInfo, groupTitle, type GroupId, type TestGroup } from './compareDerive'
 import type { ComparedTest, RunComparison } from './compareTypes'
-import { outcomeLabel, suiteOf, titleOf } from './derive'
-import { marksOf, OutcomeIcon, RowName, TestMarks, Took } from './parts'
+import { outcomeLabel, suiteOf } from './derive'
+import { marksOf, OutcomeIcon, PicturesMark, TestLine, TestMarks, Took } from './parts'
 import { placesOf, type Places } from './places'
 import type { Framework, Outcome } from './types'
 
@@ -70,90 +68,57 @@ const extras = (t: ComparedTest, group: GroupId): { label: string; tip: string }
     : []),
 ]
 
-const Signs = ({ test, group }: { test: ComparedTest; group: GroupId }) => (
-  <span className="e2e-signs">
-    <TestMarks test={markedTest(test, group)} max={1} />
-    {extras(test, group).map((x) => (
-      <Badge key={x.label} tone="neutral" title={x.tip}>
-        {x.label}
-      </Badge>
-    ))}
-  </span>
-)
+const MARKS = 1
 
 const beforeText = (t: ComparedTest, group: GroupId): string =>
   t.base_outcome && (group === 'changed' || group === 'removed')
     ? `${outcomeLabel[t.base_outcome].toLowerCase()} before`
     : ''
 
-type NameProps = { test: ComparedTest; to: string; signs?: string; place: string }
+type RowProps = {
+  test: ComparedTest
+  group: GroupId
+  to: string
+  open: boolean
+  pictures: number
+  places: Places
+}
 
-const ComparedName = ({ test: t, to, signs = '', place }: NameProps) => (
-  <span className="e2e-vs-name">
-    <RowName
-      to={to}
-      lead={suiteOf(t)}
-      sub={[signs, suiteOf(t), place].filter(Boolean).join(' · ')}
-      tip={
-        <span className="ln-tip">
-          <span>{t.title_path.join(' › ')}</span>
-          <span className="ln-tip-meta">{[t.spec, t.project].filter(Boolean).join(' · ')}</span>
-          {t.error ? <span className="ln-tip-meta mono">{t.error}</span> : null}
-        </span>
-      }
-    >
-      {titleOf(t)}
-    </RowName>
-    {t.error ? <span className="e2e-vs-error clip mono">{t.error}</span> : null}
-  </span>
-)
-
-const Before = ({ test: t }: { test: ComparedTest }) =>
-  t.base_outcome === null ? (
-    <>–</>
-  ) : (
-    <span className="e2e-vs-before">
-      <OutcomeIcon outcome={t.base_outcome} />
-      <span className="mono">{ran(t.base_outcome) ? <Took value={t.base_duration_ms} /> : '–'}</span>
-    </span>
-  )
-
-const Pictures = ({ count }: { count: number }) =>
-  count > 0 ? (
-    <Tip tip={plural(count, 'screenshot or video', 'screenshots and videos')}>
-      <Icon name="image" size={14} className="e2e-pictures" />
-      <span className="visually-hidden">Has pictures</span>
-    </Tip>
-  ) : null
-
-type RowProps = { test: ComparedTest; group: GroupId; to: string; pictures: number; places: Places }
-
-const ComparedRow = ({ test: t, group, to, pictures, places }: RowProps) => {
-  const marks = [...marksOf(markedTest(t, group)), ...extras(t, group)].map((m) => m.label)
+const ComparedRow = ({ test: t, group, to, open, pictures, places }: RowProps) => {
+  const marked = markedTest(t, group)
+  const more = extras(t, group)
   return (
-    <tr>
+    <tr className={open ? 'e2e-row-test is-open' : 'e2e-row-test'}>
       <Td label="Test">
-        <span className="dt-cell">
+        <span className="e2e-row-name">
           <HereIcon test={t} quiet={group === 'quarantined'} />
-          <ComparedName
+          <TestLine
             test={t}
             to={to}
-            place={places.text(t)}
-            signs={[marks.join(', '), beforeText(t, group)].filter(Boolean).join(' · ')}
-          />
-          <Pictures count={pictures} />
+            current={open}
+            place={[suiteOf(t), places.text(t), beforeText(t, group)].filter(Boolean).join(' · ')}
+            meta={[
+              t.spec,
+              t.project,
+              ...marksOf(marked)
+                .slice(MARKS)
+                .map((m) => m.label),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            error={t.error}
+          >
+            <span className="e2e-signs">
+              <TestMarks test={marked} max={MARKS} />
+              {more.map((x) => (
+                <Badge key={x.label} tone="neutral" title={x.tip}>
+                  {x.label}
+                </Badge>
+              ))}
+            </span>
+            <PicturesMark count={pictures} />
+          </TestLine>
         </span>
-      </Td>
-      <Td label="Flags" className="e2e-opt-signs">
-        <Signs test={t} group={group} />
-      </Td>
-      <Td label={places.head} className="e2e-opt-project">
-        <ClipText className="ln-quiet" tip={places.whole(t)}>
-          {places.text(t) || '–'}
-        </ClipText>
-      </Td>
-      <Td label="Before" className="col-num e2e-opt-attempts">
-        <Before test={t} />
       </Td>
       <Td label="Duration" className="col-num mono">
         {ran(t.outcome) ? <Took value={t.duration_ms} /> : '–'}
@@ -177,26 +142,19 @@ type GroupProps = {
   branch: Pick<RunComparison, 'base_branch'>
   places: Places
   to: (t: ComparedTest) => string
+  shown: string | undefined
   pictures: (id: string) => number
 }
 
 /** Whether a list is longer than the rows that came with it. */
 export const isCut = (list: Pick<TestGroup, 'count' | 'tests'>): boolean => list.count > list.tests.length
 
-const OtherColumns = () => (
-  <>
-    <td className="e2e-opt-signs" />
-    <td className="e2e-opt-project" />
-    <td className="e2e-opt-attempts" />
-  </>
-)
-
 const Rest = ({
   group: { list, kept },
   size,
   room,
   onSize,
-}: Omit<GroupProps, 'branch' | 'places' | 'to' | 'pictures'>) => {
+}: Omit<GroupProps, 'branch' | 'places' | 'to' | 'shown' | 'pictures'>) => {
   const left = (kept ?? list.tests).length - size
   const next = Math.min(STEP, left)
   if (left <= 0 && !isCut(list)) return null
@@ -220,12 +178,11 @@ const Rest = ({
           ) : null}
         </div>
       </td>
-      <OtherColumns />
     </tr>
   )
 }
 
-const Group = ({ branch, places, to, pictures, ...paged }: GroupProps) => {
+const Group = ({ branch, places, to, shown, pictures, ...paged }: GroupProps) => {
   const { group, size, onSize } = paged
   const { list, kept } = group
   const id = useId()
@@ -247,13 +204,20 @@ const Group = ({ branch, places, to, pictures, ...paged }: GroupProps) => {
               <span className="e2e-vs-head">
                 <span>{groupTitle[list.id]}</span>
                 <Badge tone={groupTone[list.id]}>
-                  {kept ? `${rows.length} of ${amount(list)}` : amount(list)}
+                  {kept ? `${rows.length} of ` : ''}
+                  {list.partial ? (
+                    <>
+                      <span aria-hidden>{list.count}+</span>
+                      <span className="visually-hidden">{amount(list)}</span>
+                    </>
+                  ) : (
+                    list.count
+                  )}
                 </Badge>
                 <span className="e2e-vs-info">{groupInfo(list.id, branch)}</span>
               </span>
             </button>
           </td>
-          <OtherColumns />
         </tr>
       </tbody>
       <tbody id={id} hidden={!open}>
@@ -265,6 +229,7 @@ const Group = ({ branch, places, to, pictures, ...paged }: GroupProps) => {
                 test={t}
                 group={list.id}
                 to={to(t)}
+                open={t.id === shown && t.outcome !== null}
                 pictures={pictures(t.id)}
                 places={places}
               />
@@ -284,7 +249,7 @@ export const CompareRows = ({
   ...rest
 }: { groups: readonly ShownGroup[]; tools: readonly Framework[] } & Pick<
   GroupProps,
-  'branch' | 'to' | 'pictures'
+  'branch' | 'to' | 'shown' | 'pictures'
 >) => {
   const places = placesOf(
     tools,
@@ -294,24 +259,15 @@ export const CompareRows = ({
   const sizeOf = (g: ShownGroup): number => asked[g.list.id] ?? sizeAtFirst(g)
   const drawn = groups.reduce((n, g) => n + Math.min(rowsOf(g).length, sizeOf(g)), 0)
   return (
-    <Table className="ln-table e2e-table" label="Tests of this run against the base" sticky>
-      <thead>
+    <Table className="ln-table e2e-table" label="Tests of this run against the base">
+      <colgroup>
+        <col />
+        <col className="e2e-w-none" />
+      </colgroup>
+      <thead className="visually-hidden">
         <tr>
           <Th>Test</Th>
-          <Th className="e2e-w-signs e2e-opt-signs">Flags</Th>
-          <Th className={`${places.wide ? 'e2e-w-place' : 'e2e-w-project'} e2e-opt-project`}>
-            {places.head}
-          </Th>
-          <Th
-            num
-            className="e2e-w-num e2e-opt-attempts"
-            tip="The result and the time of the test in the base run."
-          >
-            Before
-          </Th>
-          <Th num className="e2e-w-num">
-            Duration
-          </Th>
+          <Th num>Duration</Th>
         </tr>
       </thead>
       {groups.map((g) => (

@@ -66,7 +66,7 @@ describe('the comparison of a run', () => {
     expect(at).not.toContain(-1)
     expect(at).toEqual(at.toSorted((a, b) => a - b))
     expect(html).toContain('href="#/test/a"')
-    expect(html).toContain('Error: got &lt;b&gt;2&lt;/b&gt;')
+    expect(html).toContain('got &lt;b&gt;2&lt;/b&gt;')
   })
 
   it('opens a test that is gone in the base run, where it still is', () => {
