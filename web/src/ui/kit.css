@@ -388,7 +388,8 @@ button.segmented-item {
   overflow-x: clip;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  padding: var(--pad-card);
+  --pad-end: max(0px, calc(var(--pad-card) - var(--scrollbar, 0px)));
+  padding: var(--pad-card) var(--pad-end) var(--pad-card) var(--pad-card);
 }
 .cell[data-panel-size='s'] {
   --panel-max: var(--panel-max-s);
@@ -400,6 +401,7 @@ button.segmented-item {
   max-block-size: none;
   overflow-y: visible;
   scrollbar-gutter: auto;
+  --pad-end: var(--pad-card);
 }
 .cell[data-panel-size='fill'] {
   flex: 1 1 0;
@@ -419,6 +421,7 @@ button.segmented-item {
   max-block-size: none;
   overflow-y: visible;
   scrollbar-gutter: auto;
+  --pad-end: var(--pad-card);
 }
 :is(.page, .fill-host, .fill-last) .cell[data-panel-size='fill'] {
   max-block-size: calc(100dvh - var(--control-height) * 2);
@@ -530,10 +533,6 @@ button.segmented-item {
 }
 .cell-scroll > .cell-body {
   overflow: auto;
-  scrollbar-gutter: stable both-edges;
-}
-.cell-scroll > .cell-head {
-  padding-inline: calc(var(--pad-card) + var(--scrollbar, 0px));
 }
 .cell.is-linked {
   border-color: var(--accent-line);

@@ -100,6 +100,15 @@ describe('panel sizes in the stylesheets', () => {
     expect(body).toContain('overflow-y: auto')
   })
 
+  it('keeps one inset on both sides, taking the room of the scrollbar from the end of a body that has it', () => {
+    expect(ruleOf('.cell-body')).toContain(
+      '--pad-end: max(0px, calc(var(--pad-card) - var(--scrollbar, 0px)))',
+    )
+    for (const size of ['flow', 'grow'])
+      expect(ruleOf(`.cell[data-panel-size='${size}'] > .cell-body`)).toContain('--pad-end: var(--pad-card)')
+    expect(kit).not.toContain('both-edges')
+  })
+
   it('maps each size to its token and lifts the cap only for flow, grow and fullscreen, and bounds fill by its page', () => {
     expect(ruleOf(".cell[data-panel-size='s']")).toContain('--panel-max: var(--panel-max-s)')
     expect(ruleOf(".cell[data-panel-size='m']")).toContain('--panel-max: var(--panel-max-m)')

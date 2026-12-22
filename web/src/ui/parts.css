@@ -363,13 +363,6 @@
   display: flex;
   min-inline-size: 0;
 }
-.page-tools > .vars {
-  inline-size: auto;
-  max-inline-size: none;
-  margin: 0;
-  min-block-size: auto;
-  padding: 0;
-}
 .page-title {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -457,7 +450,6 @@
   min-inline-size: 0;
   overflow: hidden;
   font-family: var(--font-mono);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .chip.is-removable {
@@ -533,7 +525,11 @@
   .cell-head .cell-actions {
     gap: var(--space-1);
   }
-  .cell-head .cell-actions:has(> :not(.btn-icon, .cell-menu, .panel-menu)) {
+  .cell-head
+    .cell-actions:has(
+      > :not(.btn, a, .cell-menu, .panel-menu, .visually-hidden),
+      > :is(.btn, a):not(.btn-icon) ~ :is(.btn, a):not(.btn-icon)
+    ) {
     order: 2;
     inline-size: 100%;
     margin-inline-start: 0;
@@ -633,6 +629,7 @@
 }
 .dt-wrap {
   margin: calc(var(--pad-card) * -1);
+  margin-inline-end: calc(var(--pad-end, var(--pad-card)) * -1);
   overflow-x: auto;
 }
 .cell-body > .dt-wrap:not(:first-child),
@@ -659,6 +656,15 @@
 }
 .cell-body:has(> .dt-wrap.is-sticky:first-child) {
   padding-block-start: 0;
+}
+.cell-body:is(
+  :has(> .dt-wrap.is-sticky:not(.is-stack):first-child),
+  :has(> .tr-slot > .dt-wrap.is-sticky:not(.is-stack):first-child)
+) {
+  background:
+    linear-gradient(var(--line) 0 0) right calc(var(--dt-head) - 1px) / var(--scrollbar, 0px) 1px no-repeat
+      border-box,
+    linear-gradient(var(--sunken) 0 0) right top / var(--scrollbar, 0px) var(--dt-head) no-repeat border-box;
 }
 .dt-wrap.is-stack {
   container: dt / inline-size;
@@ -693,11 +699,13 @@
 .dt {
   --dt-pad: var(--space-3);
   --dt-edge: var(--dt-pad);
+  --dt-end: var(--dt-edge);
   inline-size: 100%;
   border-collapse: collapse;
 }
 .dt-wrap:not(.is-flush) > .dt {
   --dt-edge: var(--pad-card);
+  --dt-end: var(--pad-end, var(--pad-card));
 }
 .dt th {
   background: var(--sunken);
@@ -772,7 +780,7 @@
   padding-inline-start: var(--dt-edge);
 }
 .dt :is(th, td):last-child {
-  padding-inline-end: var(--dt-edge);
+  padding-inline-end: var(--dt-end);
 }
 .dt.is-sticky {
   border-collapse: separate;
@@ -798,9 +806,9 @@
   z-index: var(--z-sticky);
   display: flex;
   min-inline-size: 0;
-  margin-inline: calc(var(--pad-card) * -1);
+  margin-inline: calc(var(--pad-card) * -1) calc(var(--pad-end, var(--pad-card)) * -1);
   margin-block-end: var(--space-3);
-  padding: var(--space-2) var(--pad-card);
+  padding: var(--space-2) var(--pad-end, var(--pad-card)) var(--space-2) var(--pad-card);
   border-block-end: 1px solid var(--line);
   background: var(--raised);
 }
@@ -816,6 +824,10 @@
 }
 .section-anchor {
   scroll-margin-block-start: calc(var(--bar-h, 0px) + var(--space-3));
+}
+.dt.is-sticky:not(.is-stack) th {
+  block-size: var(--dt-head);
+  padding-block: 0;
 }
 .dt.is-sticky th {
   position: sticky;
@@ -835,13 +847,14 @@
 .dt-wrap > .dt.is-stack {
   --dt-pad: 0px;
   --dt-edge: 0px;
+  --dt-end: 0px;
 }
 .dt.is-stack tr {
   display: grid;
   grid-template-columns: var(--dt-cols);
   align-items: center;
   column-gap: var(--col-gap);
-  padding-inline: var(--pad-card);
+  padding-inline: var(--pad-card) var(--pad-end, var(--pad-card));
 }
 .dt.is-stack thead tr,
 .dt.is-stack tbody tr {
