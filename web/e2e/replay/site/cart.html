@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your cart · Northwind Tea</title>
+    <link rel="icon" href="/leaf.svg" />
+    <link rel="stylesheet" href="/shop.css" />
+    <script type="module" src="/shop.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <img class="mark" src="/leaf.svg" alt="" width="28" height="28" />
+      <strong>Northwind Tea</strong>
+      <nav aria-label="Shop">
+        <a href="/teas">Teas</a>
+        <a href="/pots">Pots</a>
+        <a href="/cart" aria-current="page">Cart <span class="count">2</span></a>
+      </nav>
+    </header>
+    <main>
+      <section aria-labelledby="cart-title">
+        <h1 id="cart-title">Your cart</h1>
+        <ul class="items" id="items"></ul>
+        <dl class="sums">
+          <dt>Items</dt>
+          <dd id="subtotal">–</dd>
+          <dt>Delivery</dt>
+          <dd>Free</dd>
+          <dt>Total</dt>
+          <dd id="total" class="total">–</dd>
+        </dl>
+      </section>
+      <form id="pay" aria-labelledby="pay-title">
+        <h2 id="pay-title">Payment</h2>
+        <fieldset>
+          <legend>Pay with</legend>
+          <label class="card"
+            ><input type="radio" name="card" value="4242" /> <span>Visa ending in 4242</span>
+            <small>09/28</small></label
+          >
+          <label class="card"><input type="radio" name="card" value="new" /> <span>Another card</span></label>
+        </fieldset>
+        <label class="field"
+          >Security code
+          <input type="password" name="code" inputmode="numeric" autocomplete="cc-csc" maxlength="4"
+        /></label>
+        <label class="field"
+          >Delivery note <input type="text" name="note" placeholder="Leave it with a neighbour"
+        /></label>
+        <label class="check"
+          ><input type="checkbox" name="address" /> Deliver to 12 Harbour Street, Bergen</label
+        >
+        <button type="submit">Pay</button>
+        <p role="status" id="status" hidden></p>
+      </form>
+    </main>
+  </body>
+</html>
