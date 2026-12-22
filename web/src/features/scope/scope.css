@@ -32,9 +32,6 @@
   min-inline-size: 0;
   transition: opacity var(--duration-in) var(--ease-settle);
 }
-.scope-filters:has(> .vars.is-folded) {
-  flex: 1 1 100%;
-}
 .scope-filters[data-applies='false'] {
   opacity: 0.6;
 }

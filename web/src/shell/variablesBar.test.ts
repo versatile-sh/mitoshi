@@ -37,7 +37,14 @@ describe('foldVariables', () => {
     })
   })
 
-  it('folds nothing when there is a single filter or there is room', () => {
+  it('keeps the first filter in reach on a wide screen too, and folds the rest from three on', () => {
+    expect(foldVariables(['workflow', 'branch', 'event'], false)).toEqual({
+      shown: ['workflow'],
+      folded: ['branch', 'event'],
+    })
+  })
+
+  it('folds nothing when one or two filters fit at a glance', () => {
     expect(foldVariables(['repo'], true).folded).toEqual([])
     expect(foldVariables(['repo', 'workflow'], false)).toEqual({ shown: ['repo', 'workflow'], folded: [] })
   })

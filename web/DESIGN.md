@@ -193,7 +193,7 @@ A click inside a page never moves the page: another attempt, job, view or filter
 ### The heads
 
 - **Every title stands at one height.** `h1.page-title` is as tall as a control, with or without a switch, filters or actions beside it, so the title does not jump from one page of the menu to the next.
-- **A phone keeps one row of filters.** Up to 40rem `VariablesBar` shows the first filter and one **Filters** button with the number of the others that are on. The button opens the rest, the saved views and Clear variables under that row (`foldVariables`). A page with one filter folds nothing.
+- **Many filters are one button.** From three filters on (two on a phone) `VariablesBar` shows the first one and a **Filters** button: pick what to filter by, then the options, or type to search the options of all of them (`ui/Filters`). What is on stands beside it as a chip that changes it, with Clear; the chips grow to the left, so the row under the pointer does not move. A phone has no room for the chips and counts them in the button. A page with one or two filters folds nothing.
 - **The head of a panel is at most two rows.** Up to 48rem the count stays beside the title, and the controls go to a row of their own that starts at the left edge.
 - **The arrow of a sorted column of figures comes before its label**, so the label and the figures share the right edge.
 

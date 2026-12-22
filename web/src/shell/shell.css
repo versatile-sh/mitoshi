@@ -918,36 +918,21 @@ a.crumb:hover {
   min-block-size: auto;
   padding: 0;
 }
-.page-tools:has(> .vars.is-folded) {
-  flex: 1 1 auto;
-}
-.vars.is-folded {
-  display: block;
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
-.vars-row {
-  display: flex;
-  gap: var(--space-2);
-}
-.vars-row > :first-child {
-  flex: 0 1 auto;
-}
-.vars-row > :last-child {
-  flex: none;
-}
-.vars-row > :first-child,
-.vars-row > :first-child > .btn {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-.vars-rest {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding-block-start: var(--space-2);
-  inline-size: 0;
-  min-inline-size: 100%;
+@media (max-width: 40rem) {
+  .vars {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+  .vars > .popover {
+    flex: none;
+  }
+  .vars > .popover:first-child {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+  }
+  .vars > .popover:last-child .chip-key {
+    display: none;
+  }
 }
 
 .shortcut-list {
