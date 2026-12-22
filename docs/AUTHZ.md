@@ -185,6 +185,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/run/logs` | session, linked | `read_runs` and `export` | one repository; the job must belong to the run | decisions |
 | `GET /api/run/e2e`, `/api/run/e2e/timeline` | session, linked | `read_runs`; the text of failure groups also needs `export`, in the CSV too | one repository | decisions |
 | `GET /api/run/e2e/test`, `/api/run/e2e/media` | session, linked | `read_runs` and `export` | one repository; the test or media must belong to the run | decisions; `e2e.download` for each media served as a download (detail: run id and kind) |
+| `GET /api/run/e2e/replay`, `/api/run/e2e/replay/page`, `/frame`, `/source` | session, linked | `read_runs` and `export` | one repository; the test and the file must belong to the run | decisions; `e2e.replay` once for each replay opened (detail: run id and kind) |
 | `GET /api/run/e2e/compare`, `/api/pr/e2e` | session, linked | `read_runs`; the first line of each error also needs `export` | one repository | decisions |
 | `GET /api/stream` | session, linked | `read_runs`, `read_samples`, `read_analysis` | one repository; rechecked every ping interval | decisions |
 | `GET /api/overview`, `/api/sync`, `/api/logs`, `/api/findings`, `/api/stats`, `/api/queue`, `/api/cost`, `/api/tests` | session, linked | `read_runs` (and `read_analysis` for findings) | each repository is filtered by the same checks | decisions |

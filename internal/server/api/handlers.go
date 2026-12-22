@@ -135,6 +135,7 @@ type Handlers struct {
 	oidc        RunVerifier
 	timings     *httpx.Limiter
 	media       *httpx.Limiter
+	replays     *httpx.Limiter
 	e2e         *e2e.Service
 	e2eCache    *memo.Cache[e2eOfRepo]
 	badges      *badgeReads
@@ -173,6 +174,7 @@ func New(cfg Config) *Handlers {
 		oidc:      cfg.OIDC,
 		timings:   httpx.NewLimiter(1, 10, cfg.Now),
 		media:     httpx.NewLimiter(e2eMediaRate, e2eMediaBurst, cfg.Now),
+		replays:   httpx.NewLimiter(replayRate, replayBurst, cfg.Now),
 		e2e:       cfg.E2E,
 		lightWait: lightWait,
 		cardJobs:  map[string]*overviewJob{},
@@ -210,6 +212,10 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/run/e2e/timeline", s.RunE2ETimeline)
 	mux.HandleFunc("GET /api/run/e2e/compare", s.RunE2ECompare)
 	mux.HandleFunc("GET /api/run/e2e/media", s.RunE2EMedia)
+	mux.HandleFunc("GET /api/run/e2e/replay", s.RunE2EReplay)
+	mux.HandleFunc("GET /api/run/e2e/replay/page", s.RunE2EReplayPage)
+	mux.HandleFunc("GET /api/run/e2e/replay/frame", s.RunE2EReplayFrame)
+	mux.HandleFunc("GET /api/run/e2e/replay/source", s.RunE2EReplaySource)
 	mux.HandleFunc("GET /api/run/attempts", s.RunAttempts)
 	mux.HandleFunc("GET /api/run/analysis", s.Analysis)
 	mux.HandleFunc("GET /api/run/logs", s.Logs)

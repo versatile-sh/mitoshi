@@ -12,6 +12,10 @@ GET /api/run/e2e/test
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
+GET /api/run/e2e/replay
+GET /api/run/e2e/replay/page
+GET /api/run/e2e/replay/frame
+GET /api/run/e2e/replay/source
 GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
@@ -92,6 +96,7 @@ DELETE /api/assistant/conversations/{id}
 GET /healthz
 GET /readyz
 GET /metrics
+GET /demo/run/e2e/replay/
 GET /
 # server-auth
 GET /api/config
@@ -106,6 +111,10 @@ GET /api/run/e2e/test
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
+GET /api/run/e2e/replay
+GET /api/run/e2e/replay/page
+GET /api/run/e2e/replay/frame
+GET /api/run/e2e/replay/source
 GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
@@ -207,6 +216,7 @@ POST /api/admin/access/revoke
 POST /api/admin/erasure/user
 POST /api/admin/erasure/repo
 POST /api/admin/erasure/org
+GET /demo/run/e2e/replay/
 GET /
 # server-auth-scim
 GET /api/config
@@ -221,6 +231,10 @@ GET /api/run/e2e/test
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
+GET /api/run/e2e/replay
+GET /api/run/e2e/replay/page
+GET /api/run/e2e/replay/frame
+GET /api/run/e2e/replay/source
 GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
@@ -339,6 +353,7 @@ GET /scim/v2/Groups/{id}
 PUT /scim/v2/Groups/{id}
 PATCH /scim/v2/Groups/{id}
 DELETE /scim/v2/Groups/{id}
+GET /demo/run/e2e/replay/
 GET /
 # server-auth-device
 GET /api/config
@@ -353,6 +368,10 @@ GET /api/run/e2e/test
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
+GET /api/run/e2e/replay
+GET /api/run/e2e/replay/page
+GET /api/run/e2e/replay/frame
+GET /api/run/e2e/replay/source
 GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
@@ -456,6 +475,7 @@ POST /auth/device/poll
 POST /api/admin/erasure/user
 POST /api/admin/erasure/repo
 POST /api/admin/erasure/org
+GET /demo/run/e2e/replay/
 GET /
 # server-auth-idp
 GET /api/config
@@ -470,6 +490,10 @@ GET /api/run/e2e/test
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
+GET /api/run/e2e/replay
+GET /api/run/e2e/replay/page
+GET /api/run/e2e/replay/frame
+GET /api/run/e2e/replay/source
 GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
@@ -573,4 +597,5 @@ POST /api/admin/erasure/repo
 POST /api/admin/erasure/org
 GET /auth/link
 GET /auth/link/callback
+GET /demo/run/e2e/replay/
 GET /

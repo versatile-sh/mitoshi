@@ -233,10 +233,11 @@ type E2EStep struct {
 
 // The kinds of media and the roles an image can play in an attempt.
 const (
-	E2EMediaImage = "image"
-	E2EMediaVideo = "video"
-	E2EMediaTrace = "trace"
-	E2EMediaOther = "other"
+	E2EMediaImage  = "image"
+	E2EMediaVideo  = "video"
+	E2EMediaTrace  = "trace"
+	E2EMediaReplay = "replay"
+	E2EMediaOther  = "other"
 
 	E2ERoleExpected = "expected"
 	E2ERoleActual   = "actual"
@@ -254,7 +255,7 @@ const (
 )
 
 // E2EMedia describes one attachment; it never carries where the bytes live. Images with one Group are the parts of a visual comparison.
-// Inline says the server may answer with a viewable type; anything else is a download.
+// Inline says the server may answer with a viewable type, anything else is a download; Replay that it opens the item step by step.
 type E2EMedia struct {
 	ID          string     `json:"id"`
 	Kind        string     `json:"kind"`
@@ -265,6 +266,7 @@ type E2EMedia struct {
 	SizeBytes   int64      `json:"size_bytes,omitempty"`
 	Inline      bool       `json:"inline"`
 	Available   bool       `json:"available"`
+	Replay      bool       `json:"replay,omitempty"`
 	Reason      string     `json:"reason,omitempty"`
 	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
 
