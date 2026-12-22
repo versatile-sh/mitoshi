@@ -124,14 +124,20 @@ type E2EComparison struct {
 }
 
 // E2EPullReport is the answer of GET /api/pr/e2e: the comparison of each run of the head commit that has browser tests, empty when none has.
-// Reading says that a report is still being read, and NotRead counts the runs whose artifacts nobody listed.
+// Reading counts the runs known to have such tests that are still being read, Looking the others, and NotRead the runs nobody looked into.
 type E2EPullReport struct {
 	Repo    string          `json:"repo"`
 	Number  int             `json:"number"`
 	SHA     string          `json:"sha"`
 	Runs    []E2EComparison `json:"runs"`
-	Reading bool            `json:"reading"`
-	NotRead int             `json:"not_read,omitempty"`
+	Reading int             `json:"reading"`
+	Looking int             `json:"looking"`
+	NotRead int             `json:"not_read"`
+}
+
+// NeverRan reports whether a run with this conclusion ended before a job of it did any work.
+func NeverRan(c Conclusion) bool {
+	return c == ConclusionSkipped || c == "action_required" || c == "startup_failure" || c == "stale"
 }
 
 // RunPull is the pull request a run was made for and the branch it goes into.

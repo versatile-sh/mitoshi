@@ -409,6 +409,15 @@ func History(repo, testID string, facts []model.E2ETestFact, limit int) (model.E
 	return out, true
 }
 
+// Unjudged returns the tests that never ran in facts.
+func Unjudged(tests []string, facts []model.E2ETestFact) []string {
+	judged := map[string]bool{}
+	for _, f := range facts {
+		judged[f.Test.ID] = judged[f.Test.ID] || ran(f.Test.Outcome)
+	}
+	return slices.DeleteFunc(slices.Clone(tests), func(id string) bool { return judged[id] })
+}
+
 // Annotate compares the tests of one run with earlier results on its base branch and with other runs of the same commit, both newest first.
 // It fills Failure and Broken of failed tests and adds the mixed-commit sign, which never changes the outcome. No attempt of the run is an earlier result.
 func Annotate(ref model.RunRef, tests []*model.E2ETest, base, commit []model.E2ETestFact) {

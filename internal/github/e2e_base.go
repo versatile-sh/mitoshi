@@ -16,11 +16,7 @@ const (
 	pullsPage      = 30
 )
 
-var (
-	_ model.E2EBaseSource = (*DiagSource)(nil)
-
-	neverRan = []model.Conclusion{model.ConclusionSkipped, "action_required", "startup_failure", "stale"}
-)
+var _ model.E2EBaseSource = (*DiagSource)(nil)
 
 type wireRunPulls struct {
 	PullRequests []struct {
@@ -139,7 +135,7 @@ func (d *DiagSource) RunsBefore(ctx context.Context, run model.Run, branch strin
 		if r.StartedAt != nil {
 			started = *r.StartedAt
 		}
-		if r.ID != run.ID && r.Branch == branch && started.Before(run.CreatedAt) && model.RefClassOf(r, branch) != model.RefPR && !slices.Contains(neverRan, r.Conclusion) {
+		if r.ID != run.ID && r.Branch == branch && started.Before(run.CreatedAt) && model.RefClassOf(r, branch) != model.RefPR && !model.NeverRan(r.Conclusion) {
 			out = append(out, r)
 		}
 	}

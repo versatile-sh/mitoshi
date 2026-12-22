@@ -34,7 +34,8 @@ const (
 	E2ENotRun  E2EOutcome = "not_run"
 )
 
-// How a failure compares with the newest earlier result of the same test on the default branch; unknown means there is none.
+// How a failure compares with the newest earlier result of the same test on the base branch, which is the one its pull request goes into or
+// else the default branch. A result of the same workflow comes before one of another workflow, and unknown means there is none.
 const (
 	E2EFailureNew     = "new"
 	E2EFailureKnown   = "known"
