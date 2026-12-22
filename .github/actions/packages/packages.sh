@@ -40,7 +40,7 @@ mkdir -p "$(dirname "$file")"
 {
   comm -13 <(echo "$before") <(installed) | cut -d ' ' -f 1 | xargs -r dpkg --listfiles
   find /etc/alternatives /etc/fonts /usr/bin -cnewer "$start" 2>/dev/null || true
-} | sort -u | grep -v '^/usr/share/\(doc\|info\|locale\|man\)/' | tr '\n' '\0' |
+} | sort -u | grep '^/[^.]' | grep -v '^/usr/share/\(doc\|info\|locale\|man\)/' | tr '\n' '\0' |
   sudo find -files0-from - -maxdepth 0 \( -type f -o -type l \) -print0 |
   sudo tar --zstd --null --no-recursion --files-from=- -cf "$file"
 sudo chown "$(id -u)" "$file"

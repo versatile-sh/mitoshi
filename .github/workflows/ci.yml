@@ -120,6 +120,7 @@ jobs:
       - uses: ./.github/actions/go-setup
         with:
           build: race
+          keep: "false"
       - name: Test store against Postgres
         run: go test -race -count=1 ./internal/store/...
       - name: The PostgreSQL 17 client tools
@@ -183,6 +184,7 @@ jobs:
       - uses: ./.github/actions/go-setup
         with:
           build: host
+          keep: "false"
       - name: Build the binary
         run: go build -ldflags '-s -w' -o built/mitoshi ./cmd/mitoshi
       - uses: ./.github/actions/tools
@@ -231,7 +233,7 @@ jobs:
           built/vtc playwright test --plan built/playwright-plan.json --shard ${{ matrix.shard }}
       - name: The tests of this part
         if: always()
-        run: cat .vtc/playwright/${{ matrix.shard }}/*.log
+        run: cat .vtc/playwright/${{ matrix.shard }}/log.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
