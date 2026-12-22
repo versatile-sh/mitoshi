@@ -56,7 +56,7 @@
 .page-rail {
   grid-area: 2 / 1;
   justify-self: end;
-  z-index: var(--z-sticky);
+  z-index: calc(var(--z-sticky) + 2);
   inline-size: var(--space-2);
   pointer-events: none;
 }
@@ -105,6 +105,9 @@
 
 .sidebar {
   --canvas: var(--menu-bg);
+  --line: var(--menu-line);
+  --control: var(--menu-control);
+  --control-edge: var(--menu-edge);
   --rail-col: calc(var(--nav-rail-width) / 2);
   --nav-head: 1.625rem;
   --nav-text: 3.25rem;

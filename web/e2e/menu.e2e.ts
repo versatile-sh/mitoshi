@@ -42,7 +42,7 @@ test.beforeEach(({}, info) => {
 test.describe('the pages behind one menu entry', () => {
   test('share a title and a switch that stay where they are', async ({ page }) => {
     await open(page, '#/tests')
-    await expect(page).toHaveTitle('mitoshi')
+    await expect(page).toHaveTitle('> ~/mitoshi')
     await expect(title(page)).toHaveText('Tests')
     await watchHead(page)
     const before = await boxesOf(page, ...HEAD)

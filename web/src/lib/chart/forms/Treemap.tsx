@@ -12,6 +12,7 @@ import { treemapSource } from './sources'
 import { isRest, tileAt, tilesOf, type Tile } from './treemapLayout'
 import type { TreemapProps } from './types'
 import { Vacant } from './Vacant'
+import { focusedByKeyboard } from '../../keyboardFocus'
 import './forms.css'
 
 const NAME_FONT = "600 12px 'Noto Sans'"
@@ -152,7 +153,7 @@ export const Treemap = (props: TreemapProps) => {
         onClick={() => open(hit)}
         onKeyDown={keys}
         onFocus={(e: FocusEvent<HTMLDivElement>) => {
-          if (e.currentTarget.matches(':focus-visible')) setAt(tiles[0]?.id ?? null)
+          if (focusedByKeyboard(e.currentTarget)) setAt(tiles[0]?.id ?? null)
         }}
         onBlur={() => setAt(null)}
       >

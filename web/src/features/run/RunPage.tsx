@@ -32,6 +32,8 @@ import { Insights } from './Insights'
 import { JobDetail } from './JobDetail'
 import { JobsList } from './JobsList'
 import { attemptRoute, baselineOf, compareRoute, liveAttempt } from './attempts'
+import { JobCanvas } from './canvas/Canvas'
+import { lastPipelineView, rememberPipelineView } from './canvas/lastView'
 import { Compare } from './Compare'
 import { RunHead } from './RunHead'
 import { RunArtifacts } from './Artifacts'
@@ -41,12 +43,14 @@ import { RunSummary } from './RunSummary'
 import { Shards, worstFirst } from './Shards'
 import {
   failureLogJob,
+  isPipelineView,
   paneOf,
+  pipelineLabel,
   resolveTab,
   runTabLabel,
   withJob,
   withPane,
-  withGraphJob,
+  withPipelineJob,
   withTab,
   type RunRoute,
   type RunTab,
@@ -114,31 +118,46 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const job = pickJob(view, route.job)
 
   const onTab = (t: RunTab) => {
+    if (isPipelineView(t)) rememberPipelineView(t)
     if (t !== 'compare') go(withTab(route, t, job?.id, opensOnFailures))
   }
   const choose = (id: number) => go(withJob(route, id, paneOf(route, job?.id)))
   const onAttempt = (n: number, latest: number) => go(attemptRoute(route, n, latest, tab))
   const openJob = (id: number) => go(withJob(route, id))
   const picked = route.job === undefined ? undefined : all.find((j) => j.id === route.job)
-  const pick = (id: number | undefined) => replaceHash(href(withGraphJob(route, id)))
-  const togglePick = (id: number) => pick(id === picked?.id ? undefined : id)
+  const pick = (id: number | undefined, step?: number) => replaceHash(href(withPipelineJob(route, id, step)))
+  const togglePick = (id: number, step?: number) =>
+    pick(id === picked?.id && step === undefined ? undefined : id, step)
   const closePick = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'Escape' || !picked || isModalOpen()) return
     if (!(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return
     e.preventDefault()
-    document.querySelector<HTMLElement>(`[data-tl-key="${jobKey(picked.id)}"]`)?.focus()
+    ;[
+      ...document.querySelectorAll<HTMLElement>(
+        `[data-tl-key="${jobKey(picked.id)}"], #run-canvas [data-job="${picked.id}"]`,
+      ),
+    ]
+      .at(-1)
+      ?.focus()
     pick(undefined)
   }
 
   const sections: TabSection<RunTab>[] = [
     { value: 'summary', label: runTabLabel.summary },
     {
+      value: isPipelineView(tab) ? tab : lastPipelineView(),
+      label: pipelineLabel,
+      views: [
+        { value: 'canvas', label: runTabLabel.canvas },
+        { value: 'graph', label: runTabLabel.graph },
+      ],
+    },
+    {
       value: 'jobs',
       label: runTabLabel.jobs,
       count: all.length,
       views: [
         { value: 'jobs', label: 'List' },
-        { value: 'graph', label: runTabLabel.graph },
         ...(sets.length > 0
           ? [{ value: 'shards' as const, label: runTabLabel.shards, count: unbalanced }]
           : []),
@@ -175,17 +194,22 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
             )}
           </div>
         )
+      case 'canvas':
       case 'graph':
         return (
           <div className={`panel-frame pane-graph${picked ? ' has-detail' : ''}`} onKeyDown={closePick}>
-            <Timeline
-              view={view}
-              drift={d}
-              selected={picked?.id ?? null}
-              onSelect={togglePick}
-              withQueue={withQueue}
-              onQueue={setWithQueue}
-            />
+            {tab === 'canvas' ? (
+              <JobCanvas view={view} drift={d} picked={picked?.id ?? null} onPick={togglePick} />
+            ) : (
+              <Timeline
+                view={view}
+                drift={d}
+                selected={picked?.id ?? null}
+                onSelect={togglePick}
+                withQueue={withQueue}
+                onQueue={setWithQueue}
+              />
+            )}
             {picked ? (
               <JobDetail key={picked.id} view={view} job={picked} drift={d} onClose={() => pick(undefined)} />
             ) : null}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useDeferredValue, useState } from 'react'
 import {
   Command,
   CommandEmpty,
@@ -22,6 +22,30 @@ export type { PaletteItem, PalettePlacement, PaletteProps }
 
 type BodyProps = Omit<PaletteProps, 'open' | 'placement'>
 
+const FIRST_ROWS = 12
+
+const Row = memo(({ item }: { item: PaletteItem }) => (
+  <CommandItem value={item.id} label={item.label}>
+    {item.mark ?? <Icon name={item.icon} />}
+    <span data-slot="palette-label">{item.label}</span>
+    {item.detail ? <span data-slot="palette-detail">{item.detail}</span> : null}
+    {item.trailing ? <span data-slot="palette-trailing">{item.trailing}</span> : null}
+  </CommandItem>
+))
+Row.displayName = 'PaletteRow'
+
+const Rows = memo(({ items }: { items: PaletteItem[] }) =>
+  paletteSections(items).map((s) => (
+    <CommandGroup key={paletteSectionKey(s)}>
+      <CommandGroupLabel>{s.group}</CommandGroupLabel>
+      {s.items.map((item) => (
+        <Row key={item.id} item={item} />
+      ))}
+    </CommandGroup>
+  )),
+)
+Rows.displayName = 'PaletteRows'
+
 const Body = ({
   onClose,
   label,
@@ -35,6 +59,7 @@ const Body = ({
   onItemKey,
 }: BodyProps) => {
   const [highlighted, setHighlighted] = useState<string | null>(null)
+  const drawn = useDeferredValue(items, items.slice(0, FIRST_ROWS))
   return (
     <>
       <Command
@@ -44,7 +69,7 @@ const Body = ({
         onValueChange={setHighlighted}
         {...(onItemKey ? { onKeyDown: (e) => onItemKey(e, highlighted) } : {})}
         onAction={(id) => {
-          const item = items.find((i) => i.id === id)
+          const item = drawn === items ? items.find((i) => i.id === id) : items[0]
           if (!item) return
           onClose()
           item.onSelect()
@@ -63,19 +88,7 @@ const Body = ({
         </div>
         <CommandEmpty>{emptyText}</CommandEmpty>
         <CommandList aria-label={label}>
-          {paletteSections(items).map((s) => (
-            <CommandGroup key={paletteSectionKey(s)}>
-              <CommandGroupLabel>{s.group}</CommandGroupLabel>
-              {s.items.map((item) => (
-                <CommandItem key={item.id} value={item.id} label={item.label}>
-                  {item.mark ?? <Icon name={item.icon} />}
-                  <span data-slot="palette-label">{item.label}</span>
-                  {item.detail ? <span data-slot="palette-detail">{item.detail}</span> : null}
-                  {item.trailing ? <span data-slot="palette-trailing">{item.trailing}</span> : null}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          ))}
+          <Rows items={drawn} />
         </CommandList>
       </Command>
       <footer data-slot="palette-foot">

@@ -19,7 +19,7 @@ const at = (route: Route): string => {
   current.route = route
   return renderToStaticMarkup(
     <Provider store={createStore()}>
-      <Sidebar expanded collapsible={false} onNavigate={() => {}} />
+      <Sidebar expanded fold={null} onNavigate={() => {}} />
     </Provider>,
   )
 }
