@@ -121,7 +121,7 @@ func TestApplyTimeoutsCachedPerSHA(t *testing.T) {
 	s.now = func() time.Time { return time.Unix(0, 0) }
 	for range 3 {
 		r := timeoutRun()
-		s.applyTimeouts(context.Background(), &r)
+		s.askTimeouts(context.Background(), r)(&r)
 		if r.Jobs[0].TimeoutMinutes != 10 || r.Jobs[1].TimeoutMinutes != 30 || r.Jobs[2].TimeoutMinutes != 0 {
 			t.Fatalf("timeouts %+v", r.Jobs)
 		}
@@ -139,7 +139,7 @@ func TestApplyTimeoutsFetchErrorTolerated(t *testing.T) {
 		t.Cleanup(srv.Close)
 		s := NewSource(NewClient("t", srv.URL)).(*source)
 		r := timeoutRun()
-		s.applyTimeouts(context.Background(), &r)
+		s.askTimeouts(context.Background(), r)(&r)
 		for _, j := range r.Jobs {
 			if j.TimeoutMinutes != 0 {
 				t.Fatalf("status %d: timeout set %+v", status, j)
@@ -212,7 +212,7 @@ func TestWorkflowJobsShareOneFetchWithTimeouts(t *testing.T) {
 	t.Cleanup(srv.Close)
 	s := NewSource(NewClient("t", srv.URL)).(*source)
 	run := timeoutRun()
-	s.applyTimeouts(context.Background(), &run)
+	s.askTimeouts(context.Background(), run)(&run)
 	defs, err := s.WorkflowJobs(context.Background(), timeoutRun())
 	if err != nil {
 		t.Fatal(err)

@@ -165,6 +165,9 @@ func aborts(ctx context.Context, err error) bool {
 }
 
 func (s *source) withJobs(ctx context.Context, run model.Run) (model.Run, error) {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	setTimeouts := s.askTimeouts(ctx, run)
 	raw, err := s.jobs(ctx, run.Repo, run.WorkflowPath, run.ID, run.Attempt)
 	if err != nil {
 		return model.Run{}, err
@@ -173,7 +176,7 @@ func (s *source) withJobs(ctx context.Context, run model.Run) (model.Run, error)
 	if err := attachJobs(&run, raw); err != nil {
 		return model.Run{}, err
 	}
-	s.applyTimeouts(ctx, &run)
+	setTimeouts(&run)
 	return run, nil
 }
 
@@ -200,7 +203,10 @@ func (s *source) GetRun(ctx context.Context, repo string, id int64, attempt int)
 	if w.RunAttempt == 0 {
 		w.RunAttempt = 1
 	}
-	jobs, err := s.jobs(ctx, repo, w.Path, id, w.RunAttempt)
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	setTimeouts := s.askTimeouts(ctx, model.Run{RunRef: model.RunRef{Repo: repo}, WorkflowPath: w.workflowPath(), SHA: w.HeadSHA})
+	jobs, err := s.jobs(ctx, repo, w.workflowPath(), id, w.RunAttempt)
 	if err != nil {
 		return model.Run{}, err
 	}
@@ -209,7 +215,7 @@ func (s *source) GetRun(ctx context.Context, repo string, id int64, attempt int)
 		return model.Run{}, err
 	}
 	r.Repo = repo
-	s.applyTimeouts(ctx, &r)
+	setTimeouts(&r)
 	return r, nil
 }
 

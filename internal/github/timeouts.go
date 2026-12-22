@@ -127,18 +127,21 @@ func listedRun(ctx context.Context, repo string, id int64, attempt int) (model.R
 	return run, ok && run.Repo == repo && run.ID == id && run.Attempt == attempt && attempt > 0
 }
 
-func (s *source) applyTimeouts(ctx context.Context, r *model.Run) {
-	if len(r.Jobs) == 0 || ctx.Value(noDefsKey{}) != nil {
-		return
+func (s *source) askTimeouts(ctx context.Context, run model.Run) func(*model.Run) {
+	if ctx.Value(noDefsKey{}) != nil {
+		return func(*model.Run) {}
 	}
-	defs, err := s.defs(ctx, *r)
-	if err != nil {
-		return
-	}
-	timed := timedDefs(defs)
-	for i := range r.Jobs {
-		if m := matchTimeout(timed, r.Jobs[i].Name); m > 0 {
-			r.Jobs[i].TimeoutMinutes = m
+	answer := make(chan []jobDef, 1)
+	go func() {
+		defs, _ := s.defs(ctx, run)
+		answer <- timedDefs(defs)
+	}()
+	return func(r *model.Run) {
+		timed := <-answer
+		for i := range r.Jobs {
+			if m := matchTimeout(timed, r.Jobs[i].Name); m > 0 {
+				r.Jobs[i].TimeoutMinutes = m
+			}
 		}
 	}
 }

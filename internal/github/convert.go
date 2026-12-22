@@ -36,6 +36,11 @@ type wireRun struct {
 	} `json:"repository"`
 }
 
+func (w wireRun) workflowPath() string {
+	path, _, _ := strings.Cut(w.Path, "@")
+	return path
+}
+
 type wireStep struct {
 	Number      int        `json:"number"`
 	Name        string     `json:"name"`
@@ -70,7 +75,7 @@ func convertRun(w wireRun, observed time.Time) model.Run {
 		},
 		Number:       w.RunNumber,
 		Workflow:     w.Name,
-		WorkflowPath: strings.SplitN(w.Path, "@", 2)[0],
+		WorkflowPath: w.workflowPath(),
 		Event:        w.Event,
 		Branch:       w.HeadBranch,
 		SHA:          w.HeadSHA,
