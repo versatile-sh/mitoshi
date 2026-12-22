@@ -28,6 +28,12 @@ export const webpWidth = (id: ShotId): number => shotFiles[id].widths.at(-2)!;
 
 export const shotPath = (id: ShotId, theme: Theme, width: number, format: Format): string => `/shots/${id}-${theme}-${width}.${format}`;
 
+/** The picture of the product that an address of a guide names, before and after the build gave the file a hash. */
+export function guideShot(src: string): 'canvas' | 'test' | undefined {
+  const id = /\/(canvas|test)-dark-\d+[-.]/.exec(src)?.[1];
+  return id === 'canvas' || id === 'test' ? id : undefined;
+}
+
 /** The srcset of one picture in one theme and format. */
 export function shotSrcSet(id: ShotId, theme: Theme, format: Format): string {
   const widths = format === 'avif' ? shotFiles[id].widths : [webpWidth(id)];

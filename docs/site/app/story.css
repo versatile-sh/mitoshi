@@ -220,18 +220,8 @@
   flex: 1 1 18rem;
 }
 
-.shot {
-  display: block;
+.landing .shot {
   margin-inline: calc(var(--gutter) * -1);
-}
-.shot img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-html:not(.dark) .shot[data-theme='dark'],
-.dark .shot[data-theme='light'] {
-  display: none;
 }
 .scene .shot {
   margin-block: var(--space-6);

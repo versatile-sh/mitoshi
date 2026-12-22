@@ -356,6 +356,18 @@
   }
 }
 
+.shot,
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+}
+html:not(.dark) .shot[data-theme='dark'],
+.dark .shot[data-theme='light'] {
+  display: none;
+}
+
 .page-main {
   min-height: 60vh;
 }
