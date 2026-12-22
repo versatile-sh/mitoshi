@@ -112,12 +112,19 @@ describe('RankBars', () => {
     { id: 'b', label: 'lint', value: 30 },
   ]
 
-  it('is a list with whole names, values and a stretched link per row that has one', () => {
+  it('is a list with names, values and a stretched link per row that has one', () => {
     const out = html(<RankBars label="Slowest jobs" rows={rows} kind="seconds" />)
     expect(out).toContain('aria-label="Slowest jobs"')
     expect(out).toContain('e2e / shard &lt;1&gt;')
     expect(out).toContain('2m 00s')
     expect(out.match(/row-link/g)).toHaveLength(1)
+  })
+
+  it('keeps a long name on one line, with all of it in its tooltip', () => {
+    const long = 'npm_and_yarn in /docs/assets/src, /examples/cypress, /examples/jest - Update #1810799415'
+    const out = html(<RankBars label="Slowest" rows={[{ id: 'a', label: long, value: 1 }]} kind="count" />)
+    expect(out).toContain(`class="clip ch-rank-name">${long}</span>`)
+    expect(out).toContain(`hidden="">${long}</span>`)
   })
 
   it('draws each bar as its share of the largest', () => {
@@ -129,7 +136,9 @@ describe('RankBars', () => {
       <RankBars label="Slowest jobs" rows={rows} kind="seconds" picked={['b']} onPick={() => undefined} />,
     )
     expect(out).toContain('has-picks')
-    expect(out).toMatch(/<button type="button"[^>]*aria-pressed="true"[^>]*>.*<svg.*lint<\/button>/)
+    expect(out).toMatch(
+      /<button[^>]*type="button"[^>]*aria-pressed="true"[^>]*>.*<svg.*lint<\/span><\/button>/,
+    )
     expect(out.match(/<button/g)).toHaveLength(1)
     expect(out.match(/ch-rank-tick/g)).toHaveLength(1)
   })

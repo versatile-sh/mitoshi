@@ -2,9 +2,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { describe, expect, it } from 'vite-plus/test'
 import { createStore } from '../../app/store'
-import type { RepoCardData } from '../overview/types'
-import { runAt } from './runAt.fixture'
-import { RepoSummary } from './RepoSummary'
+import { OrgScope } from '../../ui'
+import { runAt } from '../repos/runAt.fixture'
+import type { RepoCardData } from './types'
+import { HealthTable } from './HealthTable'
 
 const blank: RepoCardData = {
   repo: 'acme/pipelines',
@@ -35,22 +36,32 @@ const card = (over: Partial<RepoCardData> = {}): RepoCardData => ({
   ...over,
 })
 
-const row = (c: RepoCardData): string =>
+const row = (c: RepoCardData, org = ''): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
-      <table>
-        <tbody>
-          <RepoSummary card={c} layout="compact" />
-        </tbody>
-      </table>
+      <OrgScope.Provider value={org}>
+        <HealthTable repos={[c]} />
+      </OrgScope.Provider>
     </Provider>,
   )
 
-describe('RepoSummary compact', () => {
-  it('is one table row with a cell for each figure', () => {
+describe('HealthTable', () => {
+  it('is one line for each repository, under a head', () => {
     const html = row(card())
-    expect(html.match(/<tr>/g)).toHaveLength(1)
-    expect(html.match(/<td/g)).toHaveLength(7)
+    expect(html.match(/<tr>/g)).toHaveLength(2)
+    expect(html.match(/<td/g)).toHaveLength(html.match(/<th /g)?.length ?? 0)
+  })
+
+  it('shows whose repository it is only where there is more than one owner', () => {
+    expect(row(card())).toContain('class="avatar')
+    expect(row(card(), 'acme')).not.toContain('class="avatar')
+  })
+
+  it('says why, and cuts the name of the workflow before what happened to it', () => {
+    const why = { rule: 'red', workflow: 'release-every-package', runs: 3 } as const
+    expect(row(card({ reason: why }))).toContain(
+      '<span class="clip">release-every-package</span><span class="hm-reason-what">broke and is still red, 3 red runs</span>',
+    )
   })
 
   it('names the repository in a clipped link and never in a native title', () => {
@@ -73,8 +84,8 @@ describe('RepoSummary compact', () => {
   })
 
   it('shows the age of the last run as a link, or a dash without one', () => {
-    expect(row(card())).toContain('class="route-link hm-age"')
-    expect(row(blank)).not.toContain('hm-age')
+    expect(row(card())).toContain('class="route-link goes"')
+    expect(row(blank)).not.toContain('goes')
   })
 
   it('describes the sparkline by outcome', () => {
@@ -82,7 +93,7 @@ describe('RepoSummary compact', () => {
   })
 })
 
-describe('RepoSummary of a repository Mitoshi has not read', () => {
+describe('HealthTable with a repository Mitoshi has not read', () => {
   it('says so in place of its runs', () => {
     expect(row({ ...blank, unread: 'pending' })).toContain('Reading')
     expect(row({ ...blank, unread: 'refused' })).toContain('Not read')

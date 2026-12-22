@@ -33,7 +33,9 @@ export const tenthsOf = (values: readonly number[]): number[] => {
   const raw = values.map((v) => (v / total) * 1000)
   const out = raw.map(Math.floor)
   let left = 1000 - out.reduce((a, b) => a + b, 0)
-  const order = raw.map((r, i) => ({ i, frac: r - Math.floor(r) })).toSorted((a, b) => b.frac - a.frac || a.i - b.i)
+  const order = raw
+    .map((r, i) => ({ i, frac: r - Math.floor(r) }))
+    .toSorted((a, b) => b.frac - a.frac || a.i - b.i)
   for (const { i } of order) {
     if (left <= 0) break
     out[i] = (out[i] ?? 0) + 1
@@ -54,12 +56,16 @@ export const anglesOf = (values: readonly number[], min = MIN_ANGLE): number[] =
   return raw.map((a, i) => (small[i] ? min : a * scale))
 }
 
-/** Segments ready to draw: zero and invalid values dropped, largest first, the tail past `max` folded into one "Other", percentages that sum to 100 and angles that sum to 360. */
-export const layoutShares = <T extends ShareDatum>(data: readonly T[], max = MAX_SEGMENTS): ShareLayout<T> => {
+/** Segments ready to draw: zero and invalid values dropped, largest first unless `inOrder` keeps the order of `data`, the tail past `max` folded into one "Other", percentages that sum to 100 and angles that sum to 360. */
+export const layoutShares = <T extends ShareDatum>(
+  data: readonly T[],
+  max = MAX_SEGMENTS,
+  inOrder = false,
+): ShareLayout<T> => {
   const live = data
     .map((d) => ({ d, v: clean(d.value) }))
     .filter((x) => x.v > 0)
-    .toSorted((a, b) => b.v - a.v)
+    .toSorted((a, b) => (inOrder ? 0 : b.v - a.v))
   const total = live.reduce((s, x) => s + x.v, 0)
   const head = live.length > max ? live.slice(0, max - 1) : live
   const tail = live.length > max ? live.slice(max - 1) : []

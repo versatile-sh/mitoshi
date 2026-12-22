@@ -113,7 +113,7 @@ test.describe('the charts of a panel', () => {
   })
 
   test('are not offered by the menu of a panel that has none', async ({ page }) => {
-    await open(page, '#/')
+    await open(page, '#/?tab=health')
     await page.getByRole('button', { name: 'Menu of Health by repository', exact: true }).click()
     await expect(page.getByRole('menuitem', { name: 'View' })).toBeVisible()
     await expect(page.getByRole('menuitem', { name: /table|picture|CSV/ })).toHaveCount(0)

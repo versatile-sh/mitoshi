@@ -37,6 +37,12 @@ describe('pointNames', () => {
     }
   })
 
+  it('leaves a gap between two names on one line', () => {
+    const [right, left] = names([point('left-one', 127, 60), point('right-one', 250, 60)])
+    expect(right).toMatchObject({ id: 'right-one', x: 186, y: 60 })
+    expect(left).toMatchObject({ id: 'left-one', x: 69, y: 60 })
+  })
+
   it('leaves a point without a name when there is no room for one', () => {
     expect(names([point('a-very-long-name-of-a-repository', 40, 10)], { w: 80, h: 20 })).toEqual([])
   })

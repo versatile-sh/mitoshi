@@ -19,7 +19,7 @@ import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
 import { FirstReadPanel, RefusalNotice } from './FirstReadPanel'
 import { HaltNotice } from './HaltNotice'
-import { frameOf, navModeOf } from './layout'
+import { navModeOf } from './layout'
 import { navRoute, navSwitchOf } from './nav'
 import { PageScrollbar } from './PageScrollbar'
 import { sessionOf } from './session'
@@ -102,7 +102,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
 
   return (
     <OrgScope.Provider value={org}>
-      <div ref={box} className="shell" data-nav={nav} data-frame={frameOf(route)}>
+      <div ref={box} className="shell" data-nav={nav}>
         <button
           type="button"
           className="skip-link"

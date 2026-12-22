@@ -17,7 +17,7 @@ export const TOURS: Record<TourId, TourStop[]> = {
     {
       selectors: ['#home-health'],
       title: 'Your repositories',
-      text: 'The six that need a look, worst health first. Open one for its runs, pull requests and trends.',
+      text: 'The ones that need a look, what is failing first. Open one for its runs, pull requests and trends.',
     },
     {
       selectors: ['#help-button'],
