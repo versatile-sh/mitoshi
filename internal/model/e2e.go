@@ -27,6 +27,7 @@ const (
 	E2ESourceJest           = "jest-json"
 	E2ESourceLibtest        = "libtest-json"
 	E2ESourceTAP            = "tap"
+	E2ESourceExtension      = "extension"
 	E2ESourceJUnit          = "junit"
 )
 
@@ -338,7 +339,7 @@ type E2EFailureGroup struct {
 
 // E2ERun is the merged report of one tool in one run attempt: the whole suite, of which StartedAt, DurationMS and Ran tell only what this attempt ran.
 // Limited says the source cannot show attempts, steps or media; Status is passed, failed, timed_out or interrupted, empty when the tool reported none.
-// TestsCut and SpecsCut count what an answer left out of the two lists, which Totals has.
+// TestsCut and SpecsCut count what an answer left out of the two lists, which Totals has. Readers is the digest of the extensions' test readers it was read with.
 type E2ERun struct {
 	Framework   string       `json:"framework"`
 	Version     string       `json:"version,omitempty"`
@@ -362,6 +363,8 @@ type E2ERun struct {
 
 	TestsCut int `json:"tests_cut,omitempty"`
 	SpecsCut int `json:"specs_cut,omitempty"`
+
+	Readers string `json:"readers,omitempty"`
 }
 
 // E2ERunTest is one test of a run with the tool that ran it.
@@ -674,6 +677,7 @@ func (r E2ERunRecord) Detail(t E2ETestRecord) E2ETestDetail {
 }
 
 // E2ERecord is everything read for one run attempt, with the run facts the history pages need.
+// Artifacts counts what the run still has when it is read, whatever the names; no store keeps it.
 type E2ERecord struct {
 	Ref       RunRef
 	RunNumber int
@@ -686,6 +690,7 @@ type E2ERecord struct {
 	At        time.Time
 	Runs      []E2ERunRecord
 	Coverage  []CoverageNote
+	Artifacts int
 }
 
 // Details returns every test of the record with its attempts.

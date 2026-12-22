@@ -377,7 +377,7 @@ func TestOnlyTheNewestRecordsStayInMemory(t *testing.T) {
 	r.budget = 3 * e2ereport.Weight(*big(1000))
 	held := func() (out string) {
 		for _, key := range []string{"a", "b", "c", "d", "huge"} {
-			if _, ok := r.get(key); ok {
+			if _, ok := r.get(key, ""); ok {
 				out += key + " "
 			}
 		}
@@ -388,7 +388,7 @@ func TestOnlyTheNewestRecordsStayInMemory(t *testing.T) {
 		steps int
 		want  string
 	}{{"a", 1000, "a "}, {"b", 1000, "a b "}, {"a", 1000, "a b "}, {"c", 1000, "a b c "}, {"d", 1000, "a c d "}, {"huge", 9000, "huge "}} {
-		if r.put(step.key, big(step.steps), time.Minute); held() != step.want {
+		if r.put(step.key, "", big(step.steps), time.Minute); held() != step.want {
 			t.Errorf("after %s: %q, want %q", step.key, held(), step.want)
 		}
 	}
@@ -396,7 +396,7 @@ func TestOnlyTheNewestRecordsStayInMemory(t *testing.T) {
 		t.Errorf("%d expired records stay in memory", len(r.items))
 	}
 	for i := range 2 * recentRuns {
-		r.put(strconv.Itoa(i), nil, time.Minute)
+		r.put(strconv.Itoa(i), "", nil, time.Minute)
 	}
 	if len(r.items) != recentRuns {
 		t.Errorf("%d entries", len(r.items))
@@ -411,7 +411,7 @@ func TestAStoredRunIsNotHeldInMemory(t *testing.T) {
 		if rep, err := s.Report(t.Context(), r); err != nil || len(rep.Runs) != 1 || len(rep.Runs[0].Tests) != 1 {
 			t.Errorf("%s: %+v, %v", name, rep, err)
 		}
-		if rec, _ := s.recent.get(keyOf(r.RunRef)); rec != nil {
+		if rec, _ := s.recent.get(keyOf(r.RunRef), ""); rec != nil {
 			t.Errorf("%s: the whole record stays in memory", name)
 		}
 	}

@@ -78,7 +78,9 @@ readers:
     status: { from: status.@status, passed: PASS, failed: FAIL, skipped: SKIP }
 ```
 
-A path walks down by names joined with dots. `@name` is an attribute of XML, `*` is any one name, `**` any depth, and `^` goes one step up. The results appear in the pages about tests and in the flaky tests of the repository.
+A path walks down by names joined with dots. `@name` is an attribute of XML, `*` is any one name, `**` any depth, and `^` goes one step up. The results appear in the **Tests** tab of the run, under the name of the extension and with the message of each failure, and in the pages about tests.
+
+A run that was read before the extension came, or before it changed, is read again when you open it. Until then the lists show what was read the first time. A run whose artifacts have expired keeps the results it has.
 
 ## A sink
 
