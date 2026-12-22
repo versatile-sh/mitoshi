@@ -154,7 +154,6 @@ a.wf-last:hover {
 }
 .wf-detail-title h3 {
   margin: 0;
-  font-family: var(--font-display);
   font-size: var(--text-title);
 }
 .wf-file {

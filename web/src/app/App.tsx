@@ -44,7 +44,7 @@ import { pageShown } from './scroll'
 export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
   switch (route.name) {
     case 'overview':
-      return <OverviewPage />
+      return <OverviewPage tab={route.tab ?? 'overview'} />
     case 'repos':
       return <ReposPage />
     case 'repo':

@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useConfig } from '../../app/config'
 import { useGithubActionsQuery, useSendGithubActionMutation } from './api'
-import { failureMessage, gateOf, type Gate } from './derive'
+import { failureMessage, gateOf, runGateOf, type Gate } from './derive'
 import type { ActionBody, ActionPath, ActionStatus, Capabilities } from './types'
 
 export type GitHubActions = {
   caps: Capabilities | undefined
   gate: Gate
+  runGate: Gate
   busy: boolean
   status: ActionStatus | null
   clear: () => void
@@ -35,5 +36,13 @@ export const useGitHubActions = (repo: string, methods = false): GitHubActions =
       return false
     }
   }
-  return { caps, gate: gateOf(caps), busy: isLoading, status, clear: () => setStatus(null), run }
+  return {
+    caps,
+    gate: gateOf(caps),
+    runGate: runGateOf(caps),
+    busy: isLoading,
+    status,
+    clear: () => setStatus(null),
+    run,
+  }
 }

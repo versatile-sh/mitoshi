@@ -7,6 +7,8 @@
   align-items: center;
   gap: var(--space-2);
   min-inline-size: 0;
+  min-block-size: calc(var(--control-height) + var(--space-3));
+  padding: var(--space-1) var(--gutter-page) var(--space-1) var(--space-2);
 }
 .e2e-filters .search-field {
   flex: 1 1 9rem;
@@ -210,7 +212,7 @@
   text-underline-offset: 3px;
 }
 .e2e-last:hover {
-  color: var(--accent);
+  color: var(--fg);
   text-decoration-color: currentColor;
 }
 .e2e-table :is(.e2e-opt-signs, .e2e-opt-project, .e2e-opt-attempts) {
@@ -408,7 +410,6 @@
 .e2e-title {
   margin: 0;
   overflow-wrap: anywhere;
-  font-family: var(--font-display);
   font-size: inherit;
   font-weight: 600;
 }

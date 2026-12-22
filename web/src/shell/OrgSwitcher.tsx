@@ -1,13 +1,11 @@
 import { useMemo } from 'react'
 import { useAllRepos, useActiveOrg, useOrgs, useSwitchOrg } from '../features/workspace/org'
 import { LOCAL_ORG, inOrg, orgLabel, sameOrg } from '../lib/workspace'
-import { Avatar, Picker, type PickerOption } from '../ui'
+import { Avatar, Icon, Picker, type PickerOption } from '../ui'
 
-const markOf = (org: string, size: 'md') => (
-  <Avatar name={org} github={!sameOrg(org, LOCAL_ORG)} size={size} />
-)
+const markOf = (org: string) => <Avatar name={org} github={!sameOrg(org, LOCAL_ORG)} size="md" />
 
-/** The organization the portal is working in, a compact mark beside Settings in the tools row; with more than one to see, a list to change it. */
+/** A list to change the organization the portal works in; with a single one there is nothing to change and nothing is shown. */
 export const OrgSwitcher = ({ expanded }: { expanded: boolean }) => {
   const orgs = useOrgs()
   const org = useActiveOrg()
@@ -18,23 +16,12 @@ export const OrgSwitcher = ({ expanded }: { expanded: boolean }) => {
       orgs.map((o) => ({
         value: o,
         text: orgLabel(o),
-        mark: markOf(o, 'md'),
+        mark: markOf(o),
         hint: String(inOrg(all, o).length),
       })),
     [orgs, all],
   )
-  if (org === '') return null
-  if (orgs.length < 2)
-    return (
-      <div
-        className="popover-trigger org-btn org-static"
-        role="img"
-        aria-label={`Organization: ${orgLabel(org)}`}
-        title={orgLabel(org)}
-      >
-        {markOf(org, 'md')}
-      </div>
-    )
+  if (org === '' || orgs.length < 2) return null
   return (
     <Picker
       label={`Organization: ${orgLabel(org)}`}
@@ -43,8 +30,14 @@ export const OrgSwitcher = ({ expanded }: { expanded: boolean }) => {
       options={options}
       value={org}
       onSelect={switchOrg}
-      placement={expanded ? 'top-end' : 'right-end'}
-      trigger={markOf(org, 'md')}
+      placement={expanded ? 'start' : 'right'}
+      trigger={
+        <>
+          {markOf(org)}
+          <span className="org-name">{orgLabel(org)}</span>
+          <Icon name="selector" size={14} />
+        </>
+      }
     />
   )
 }

@@ -1,21 +1,16 @@
 import { Fragment, useRef } from 'react'
 import { useRunQuery } from '../api/api'
-import { useConfig } from '../app/config'
 import { useCurrentRoute } from '../app/hooks'
 import { runName } from '../lib/runName'
-import { Icon, RouteLink, useFlip } from '../ui'
+import { Icon, RouteLink, StatusIcon, useFlip } from '../ui'
 import { crumbsOf, pageName, type Crumb } from './crumbs'
-import { sessionOf, workspaceName } from './session'
 
 const Segment = ({ crumb, current }: { crumb: Crumb; current: boolean }) => {
   const full = `${crumb.owner ?? ''}${crumb.label}`
   const inner = (
     <>
-      <Icon name={crumb.icon} size={14} />
-      <span className="crumb-text">
-        {crumb.owner ? <span className="crumb-owner">{crumb.owner}</span> : null}
-        {crumb.label}
-      </span>
+      {crumb.state ? <StatusIcon {...crumb.state} /> : current ? null : <Icon name={crumb.icon} size={14} />}
+      <span className="crumb-text">{crumb.label}</span>
     </>
   )
   return current || !crumb.href ? (
@@ -29,17 +24,18 @@ const Segment = ({ crumb, current }: { crumb: Crumb; current: boolean }) => {
   )
 }
 
+/** Where the page is, in the top bar: what it belongs to first, then its own name, which is the only title on screen. */
 export const Breadcrumbs = () => {
-  const config = useConfig()
   const route = useCurrentRoute()
   const key = route.name === 'run' ? { repo: route.repo, id: route.id, attempt: route.attempt } : null
   const { currentData } = useRunQuery(key ?? { repo: '', id: 0, attempt: 0 }, { skip: key === null })
   const jobId = route.name === 'run' ? route.job : undefined
   const jobName = jobId === undefined ? undefined : currentData?.jobs?.find((j) => j.id === jobId)?.name
+  const run = currentData?.run
   const crumbs = crumbsOf(route, {
-    workspace: workspaceName(sessionOf(config).mode),
     jobName,
-    runName: currentData ? runName(currentData.run) : undefined,
+    runName: run ? runName(run) : undefined,
+    runState: run,
   })
   const list = useRef<HTMLOListElement>(null)
   useFlip(
@@ -56,7 +52,7 @@ export const Breadcrumbs = () => {
           <Fragment key={c.key}>
             {i > 0 ? (
               <li className="crumb-sep" aria-hidden>
-                <Icon name="chevron-right" size={14} />
+                <Icon name="chevron-right" size={12} />
               </li>
             ) : null}
             <li className="crumb-item">

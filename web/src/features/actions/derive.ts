@@ -69,6 +69,14 @@ export const failureMessage = (error: unknown): string => {
 
 export type Gate = { mode: 'hidden' } | { mode: 'locked'; reason: string } | { mode: 'open' }
 
+/** What a run says about its buttons while the server has the actions switched off. */
+export const ACTIONS_OFF =
+  'Off on this server. Set github.actions.write to true in mitoshi.yaml and start it again.'
+
+/** The gate of a run, whose buttons are always in sight: with the feature off they are locked and say how to turn it on. */
+export const runGateOf = (caps: Capabilities | undefined): Gate =>
+  caps && !caps.enabled ? { mode: 'locked', reason: caps.reason ?? ACTIONS_OFF } : gateOf(caps)
+
 /** Whether the buttons are hidden (feature off or still unknown), locked with the server's reason, or usable. */
 export const gateOf = (caps: Capabilities | undefined): Gate => {
   if (!caps || !caps.enabled) return { mode: 'hidden' }

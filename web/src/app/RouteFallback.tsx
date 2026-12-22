@@ -6,7 +6,7 @@ import type { Route } from './route'
 
 /** The title a page opens with, read from its address before the code of the page is there to say it. */
 export const openingTitle = (route: Route): string => {
-  const crumbs = crumbsOf(route, { workspace: '' })
+  const crumbs = crumbsOf(route, {})
   switch (route.name) {
     case 'repo':
       return nameOf(route.repo)

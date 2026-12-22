@@ -93,6 +93,8 @@ type Options struct {
 	IngestToken     string
 	HostPort        string
 	AccessToken     string
+	AccessFile      string
+	Budget          func(context.Context) RequestBudget
 	WebhookSecret   []byte
 	PublicURL       string
 	Auth            *auth.Auth
@@ -245,7 +247,7 @@ func New(deps Deps, opt Options) *Server {
 		opt.Retention.SetAudit(s.auditW.Audit)
 	}
 	if opt.AccessToken != "" {
-		s.gate = httpx.NewAccessGate(opt.AccessToken, opt.SecureCookies)
+		s.gate = httpx.NewAccessGate(opt.AccessToken, httpx.AccessOptions{File: opt.AccessFile, Secure: opt.SecureCookies})
 	}
 	return s
 }
@@ -389,6 +391,7 @@ func (s *Server) routes(mux httpx.Router) {
 	s.settingsH.MountPreferences(mux)
 	s.mcpH.Mount(mux)
 	s.aiH.MountAssistant(mux)
+	mux.HandleFunc("GET /api/github/budget", s.handleBudget)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /readyz", s.handleReady)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)

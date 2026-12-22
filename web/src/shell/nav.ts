@@ -34,12 +34,12 @@ export type NavView = NavPage & { id: NavViewId; short: string }
 
 export type NavItem = NavPage & { id: NavId; views?: NavView[] }
 
-export type NavGroup = { id: string; items: NavItem[] }
+export type NavGroup = { id: string; label?: string; items: NavItem[] }
 
 /** The menu: pages that answer the same question share an entry and become its views. */
 export const navGroups: NavGroup[] = [
   {
-    id: 'work',
+    id: 'home',
     items: [
       {
         id: 'overview',
@@ -47,6 +47,12 @@ export const navGroups: NavGroup[] = [
         description: 'Runs, failures, duration and cost of every followed repository at a glance.',
         icon: 'home',
       },
+    ],
+  },
+  {
+    id: 'pipelines',
+    label: 'Pipelines',
+    items: [
       {
         id: 'repos',
         label: 'Repositories',
@@ -84,7 +90,8 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
-    id: 'understand',
+    id: 'quality',
+    label: 'Quality',
     items: [
       {
         id: 'failures',
@@ -139,6 +146,12 @@ export const navGroups: NavGroup[] = [
           },
         ],
       },
+    ],
+  },
+  {
+    id: 'observe',
+    label: 'Observe',
+    items: [
       {
         id: 'performance',
         label: 'Performance',
@@ -194,11 +207,6 @@ export const navGroups: NavGroup[] = [
         description: 'Search the job logs of every followed repository; it opens with the newest errors.',
         icon: 'logs',
       },
-    ],
-  },
-  {
-    id: 'act',
-    items: [
       {
         id: 'alerting',
         label: 'Alerting',

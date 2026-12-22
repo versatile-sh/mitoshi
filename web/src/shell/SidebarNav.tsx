@@ -66,6 +66,12 @@ const NavLink = ({
   </li>
 )
 
+const Heading = ({ children }: { children: string }) => (
+  <h3 className="nav-heading">
+    <span className="nav-title">{children}</span>
+  </h3>
+)
+
 const FavouriteRepo = ({
   repo,
   card,
@@ -121,11 +127,7 @@ const FavouritesSection = ({
   const dispatch = useAppDispatch()
   return (
     <section className="nav-group">
-      <h3 className="nav-heading" inert={!expanded}>
-        <span className="nav-title is-static">
-          <span>Favourites</span>
-        </span>
-      </h3>
+      <Heading>Favourites</Heading>
       <ul className="nav-list">
         {rows.map((r) => (
           <FavouriteRepo key={r} repo={r} card={cards.get(r)} expanded={expanded} onNavigate={onNavigate} />
@@ -159,6 +161,24 @@ export const SidebarNav = ({ expanded, repos, onNavigate }: Props) => {
 
   return (
     <nav className="side-scroll fade-end" aria-label="Primary" ref={list}>
+      {navGroups.map((g) => (
+        <section key={g.id} className="nav-group">
+          {g.label ? <Heading>{g.label}</Heading> : null}
+          <ul className="nav-list">
+            {g.items.map((item) => (
+              <NavLink
+                key={item.id}
+                item={item}
+                active={item.id === active}
+                target={targetOf(item)}
+                count={counts[item.id]}
+                expanded={expanded}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
       {favourites.length > 0 ? (
         <FavouritesSection
           expanded={expanded}
@@ -168,21 +188,6 @@ export const SidebarNav = ({ expanded, repos, onNavigate }: Props) => {
           onNavigate={onNavigate}
         />
       ) : null}
-      {navGroups.map((g) => (
-        <ul key={g.id} className="nav-list nav-block">
-          {g.items.map((item) => (
-            <NavLink
-              key={item.id}
-              item={item}
-              active={item.id === active}
-              target={targetOf(item)}
-              count={counts[item.id]}
-              expanded={expanded}
-              onNavigate={onNavigate}
-            />
-          ))}
-        </ul>
-      ))}
     </nav>
   )
 }

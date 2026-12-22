@@ -28,10 +28,8 @@
 }
 .lt-head {
   margin: 0;
-  font-size: var(--text-micro);
-  font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
+  font-size: var(--text-meta);
+  font-weight: 500;
   color: var(--muted);
 }
 .lt-none {
@@ -100,7 +98,7 @@
 }
 .profile-grid {
   --fill-min: 24rem;
-  gap: var(--space-4);
+  gap: var(--gutter-card);
 }
 .profile-grid > * {
   min-inline-size: 0;
@@ -123,7 +121,7 @@
   cursor: pointer;
 }
 .pf-name .tests-name {
-  color: var(--accent);
+  color: var(--fg);
   font-weight: 600;
 }
 .pf-name:hover .tests-name {

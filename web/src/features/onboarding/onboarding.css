@@ -29,12 +29,11 @@
   cursor: pointer;
 }
 .su-head:hover .su-title {
-  color: var(--accent);
+  color: var(--fg);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 .su-title {
-  font-family: var(--font-display);
   font-weight: 600;
 }
 .su-detail {
@@ -188,7 +187,6 @@
 .su-ai-title {
   margin: 0;
   color: var(--fg);
-  font-family: var(--font-display);
   font-size: var(--text-title);
   font-weight: 600;
 }
@@ -198,14 +196,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding-inline: var(--space-1);
-  border-radius: var(--radius-key);
-  background: var(--accent-soft);
+  min-block-size: var(--row-height);
+  padding-inline: var(--space-2);
+  box-shadow: 0 1px 0 var(--line);
   color: var(--muted);
   font-size: var(--text-meta);
 }
 .su-compact .btn:first-child {
-  color: var(--accent);
+  color: var(--fg);
 }
 .su-compact .meter {
   max-inline-size: 7rem;

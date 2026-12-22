@@ -12,7 +12,7 @@ export type FailureSourcesPanelProps = {
   loading: boolean
   stale: boolean
   error: { error: unknown; retry: () => void } | null
-  size?: 's' | 'grow'
+  size?: 's' | 'fill'
 }
 
 const toFailures = (key: string): string => href({ name: 'repo', repo: key, tab: 'failures' })

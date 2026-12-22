@@ -1,13 +1,12 @@
 import { useMemo } from 'react'
 import { href } from '../../app/route'
-import { Scatter, TimeSeries, type Series } from '../../lib/chart'
-import { plural } from '../../lib/format'
+import { Scatter, TimeSeries } from '../../lib/chart'
 import { nameOf } from '../../lib/repo'
 import { sum } from '../../lib/stats'
 import { Cell, Skeleton } from '../../ui'
 import { GuidedEmpty } from '../onboarding/empty'
 import type { Health, RepoCardData } from '../overview/types'
-import { joinHistories, slotEdges, type HistoryWindow, type RepoHistory } from './history'
+import { slotEdges, type HistoryWindow, type RepoHistory } from './history'
 import { healthText } from './RepoHealth'
 
 const FEW = 3
@@ -35,7 +34,6 @@ type ChartProps = {
   cards: readonly RepoCardData[]
   window: HistoryWindow | undefined
   loading: boolean
-  room: boolean
 }
 
 const axisOf = (window: HistoryWindow) => ({
@@ -50,58 +48,11 @@ const Quiet = () => (
   />
 )
 
-/** What the repositories of the page finished and failed, slot by slot. */
-export const RunsOverTime = ({ cards, window, loading, room }: ChartProps) => {
-  const known = useMemo(() => knownRepos(cards), [cards])
-  const all = useMemo(
-    () =>
-      window && known.length > 0
-        ? joinHistories(
-            known.map((k) => k.history),
-            window.slots,
-          )
-        : null,
-    [known, window],
-  )
-  const series: Series[] = all
-    ? [
-        { key: 'failed', label: 'Failed', color: 'var(--failure)', values: all.failed },
-        { key: 'passed', label: 'Did not fail', color: 'var(--success)', values: all.passed },
-      ]
-    : []
-  const partial = known.filter((k) => (k.history.from ?? 0) > 0).length
-  return (
-    <Cell
-      id="repos-runs"
-      size={room ? 'fill' : 'm'}
-      title="Runs over time"
-      info="The finished runs of these repositories on every branch, the failed ones at the foot of each bar. Days start at midnight UTC."
-      data={known.map((k) => ({ repository: k.card.repo, finished_runs: k.finished, failed_runs: k.failed }))}
-    >
-      {loading ? (
-        <Skeleton lines={5} />
-      ) : window && all ? (
-        <>
-          <TimeSeries label="Finished runs" form="stack" kind="count" {...axisOf(window)} series={series} />
-          {partial > 0 ? (
-            <p className="fleet-rest">
-              {plural(partial, 'repository', 'repositories')} ran more than Mitoshi keeps: the older runs are
-              not drawn.
-            </p>
-          ) : null}
-        </>
-      ) : (
-        <Quiet />
-      )}
-    </Cell>
-  )
-}
-
 const markOf = (runs: number, most: number): number =>
   MARK.least + (MARK.most - MARK.least) * Math.sqrt(runs / Math.max(1, most))
 
 /** Which repositories are both slow and fragile; with one or two repositories, how their duration moves. */
-export const SlowAndFragile = ({ cards, window, loading, room }: ChartProps) => {
+export const SlowAndFragile = ({ cards, window, loading }: ChartProps) => {
   const known = useMemo(() => knownRepos(cards), [cards])
   const few = cards.length < FEW
   const points = useMemo(() => {
@@ -158,8 +109,8 @@ export const SlowAndFragile = ({ cards, window, loading, room }: ChartProps) => 
   }
   return (
     <Cell
-      id="repos-fragile"
-      size={room ? 'fill' : 'grow'}
+      id="home-fragile"
+      size="fill"
       title={few ? 'Duration over time' : 'Slow and fragile'}
       info={
         few

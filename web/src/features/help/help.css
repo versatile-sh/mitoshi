@@ -22,7 +22,6 @@
   border-block-end: 1px solid var(--line);
 }
 .help-title {
-  font-family: var(--font-display);
   font-size: var(--text-title);
   font-weight: 600;
 }
@@ -52,7 +51,6 @@
   max-inline-size: var(--measure);
 }
 .help-h {
-  font-family: var(--font-display);
   font-size: var(--text-title);
   font-weight: 600;
 }
@@ -94,7 +92,6 @@
   margin: 0;
 }
 .help-term dt {
-  font-family: var(--font-display);
   font-weight: 600;
 }
 .help-term dd {
@@ -138,7 +135,6 @@
   padding-inline-start: var(--space-5);
 }
 .md-h {
-  font-family: var(--font-display);
   font-weight: 600;
 }
 h3.md-h {
@@ -236,7 +232,6 @@ h6.md-h {
   }
 }
 .tour-title {
-  font-family: var(--font-display);
   font-size: var(--text-title);
   font-weight: 600;
 }

@@ -1,28 +1,20 @@
 .repos-frame {
   --frame-cols: minmax(0, 1fr);
 }
-.repos-frame > .fleet-side {
-  --chart-plot: 8rem;
-}
-#repos-fragile {
-  --chart-plot: 6.5rem;
-}
 #repos-table {
   --search-width: 12rem;
 }
-:is(#repos-runs, #repos-fragile) > .cell-body {
+#home-fragile > .cell-body {
   display: flex;
   flex-direction: column;
 }
-:is(#repos-runs, #repos-fragile) .ch {
+#home-fragile .ch {
+  --chart-plot: 5rem;
   flex: 1 1 auto;
   block-size: auto;
 }
-#repos-runs .fleet-rest {
-  flex: none;
-}
 .rl-table {
-  --dt-cols: minmax(9rem, 1.2fr) minmax(12rem, 1.9fr) 3rem 8rem 5rem 6rem 5.5rem minmax(9rem, 1.6fr);
+  --dt-cols: minmax(9rem, 1.1fr) minmax(12rem, 1.8fr) 3rem 9rem 5rem 6rem 6rem minmax(12rem, 3fr);
 }
 .rl-table .mono.is-ok {
   color: var(--ok);
@@ -70,7 +62,7 @@
 }
 .rl-repo:hover,
 tr:hover > td > .rl-name > .rl-repo {
-  color: var(--accent);
+  color: var(--fg);
 }
 .rl-prs {
   position: relative;
@@ -78,7 +70,7 @@ tr:hover > td > .rl-name > .rl-repo {
   text-decoration: none;
 }
 .rl-prs:hover {
-  color: var(--accent);
+  color: var(--fg);
   text-decoration: underline;
 }
 .rl-under {
@@ -234,28 +226,5 @@ tr:hover > td > .rl-name > .rl-repo {
   #repos-table .search-field {
     flex-basis: 8rem;
     min-inline-size: 0;
-  }
-}
-@container page (min-width: 52rem) {
-  .page .repos-frame:not(.is-whole) {
-    grid-template-rows: 1fr 15rem;
-  }
-  .repos-frame > .fleet-side {
-    flex-direction: row;
-  }
-  .page .repos-frame > .fleet-side > :is(#repos-runs, #repos-fragile) {
-    flex: 1 1 0;
-    min-inline-size: 0;
-  }
-}
-@container page (min-width: 84rem) {
-  .page .repos-frame {
-    --frame-cols: minmax(0, 1fr) minmax(20rem, 26%);
-  }
-  .page .repos-frame:not(.is-whole) {
-    grid-template-rows: 1fr;
-  }
-  .repos-frame > .fleet-side {
-    flex-direction: column;
   }
 }
