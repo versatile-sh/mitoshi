@@ -58,6 +58,8 @@ type e2eTestRow struct {
 	Failure      string            `json:"failure,omitempty"`
 	Broken       bool              `json:"broken,omitempty"`
 	FlakyReasons []string          `json:"flaky_reasons,omitempty"`
+	FromAttempt  int               `json:"from_attempt,omitempty"`
+	Ran          *model.E2ERan     `json:"ran,omitempty"`
 	Untrusted    map[string]string `json:"untrusted"`
 }
 
@@ -70,13 +72,14 @@ func e2eName(spec, project string, titles []string) map[string]string {
 func e2eTestRowOf(t model.E2ETest) e2eTestRow {
 	return e2eTestRow{
 		ID: t.ID, Outcome: t.Outcome, DurationMS: t.DurationMS, Retries: t.Retries, Failure: t.Failure, Broken: t.Broken, FlakyReasons: t.FlakyReasons,
-		Untrusted: e2eName(t.Spec, t.Project, t.TitlePath),
+		FromAttempt: t.FromAttempt, Ran: t.Ran, Untrusted: e2eName(t.Spec, t.Project, t.TitlePath),
 	}
 }
 
 type e2eSpecRow struct {
-	Shards    []int             `json:"shards,omitempty"`
-	Untrusted map[string]string `json:"untrusted"`
+	Shards      []int             `json:"shards,omitempty"`
+	FromAttempt int               `json:"from_attempt,omitempty"`
+	Untrusted   map[string]string `json:"untrusted"`
 }
 
 func neverStarted(specs []model.E2ESpec, limit int) (rows []e2eSpecRow, total int) {
@@ -85,7 +88,7 @@ func neverStarted(specs []model.E2ESpec, limit int) (rows []e2eSpecRow, total in
 			continue
 		}
 		if total++; total <= limit {
-			rows = append(rows, e2eSpecRow{Shards: s.Shards, Untrusted: map[string]string{
+			rows = append(rows, e2eSpecRow{Shards: s.Shards, FromAttempt: s.FromAttempt, Untrusted: map[string]string{
 				"spec": clipText(s.Path, clipLine), "project": clipText(s.Project, clipLine), "reason": clipText(s.NotRunReason, clipLine),
 			}})
 		}
@@ -211,6 +214,9 @@ func getE2ERun(ctx context.Context, b E2EReader, args json.RawMessage) (any, err
 		if specs, total := neverStarted(r.Specs, limit); total > 0 {
 			row["never_started"], row["never_started_total"] = specs, total
 		}
+		if len(r.Carried) > 0 {
+			row["carried"], row["ran"] = r.Carried, r.Ran
+		}
 		runs = append(runs, row)
 	}
 	return map[string]any{
@@ -219,20 +225,21 @@ func getE2ERun(ctx context.Context, b E2EReader, args json.RawMessage) (any, err
 }
 
 type e2eAttemptRow struct {
-	Retry      int               `json:"retry"`
-	Status     string            `json:"status"`
-	StartedAt  *time.Time        `json:"started_at"`
-	DurationMS *int64            `json:"duration_ms"`
-	Shard      int               `json:"shard,omitempty"`
-	Worker     *int              `json:"worker"`
-	StepsTotal int               `json:"steps_total"`
-	Media      map[string]int    `json:"media"`
-	Untrusted  map[string]string `json:"untrusted"`
+	Retry       int               `json:"retry"`
+	Status      string            `json:"status"`
+	StartedAt   *time.Time        `json:"started_at"`
+	DurationMS  *int64            `json:"duration_ms"`
+	Shard       int               `json:"shard,omitempty"`
+	Worker      *int              `json:"worker"`
+	FromAttempt int               `json:"from_attempt,omitempty"`
+	StepsTotal  int               `json:"steps_total"`
+	Media       map[string]int    `json:"media"`
+	Untrusted   map[string]string `json:"untrusted"`
 }
 
 func e2eAttemptRowOf(at model.E2EAttempt) e2eAttemptRow {
 	row := e2eAttemptRow{
-		Retry: at.Retry, Status: at.Status, StartedAt: at.StartedAt, DurationMS: at.DurationMS, Shard: at.Shard, Worker: at.Worker, StepsTotal: len(at.Steps) + at.StepsCut,
+		Retry: at.Retry, Status: at.Status, StartedAt: at.StartedAt, DurationMS: at.DurationMS, Shard: at.Shard, Worker: at.Worker, FromAttempt: at.FromAttempt, StepsTotal: len(at.Steps) + at.StepsCut,
 		Media: map[string]int{}, Untrusted: map[string]string{},
 	}
 	for _, m := range at.Media {
@@ -381,7 +388,7 @@ func init() {
 	}, listE2ERuns)
 	Register(Spec{
 		Name:        "get_e2e_run",
-		Description: "Get the browser tests of one run: totals, shards that left no report, spec files that no machine started with the reason, and the failed, flaky and not executed tests, each with whether the failure is new, known or unknown on the default branch. Set outcome to list other tests.",
+		Description: "Get the browser tests of one run: totals, shards that left no report, spec files that no machine started with the reason, and the failed, flaky and not executed tests, each with whether the failure is new, known or unknown on the default branch. Set outcome to list other tests. A rerun has the results of the whole suite: a row with from_attempt is from that earlier attempt of the run, carried counts these, and ran has the totals of this attempt alone.",
 		Schema: objectSchema([]string{"repo", "run_id"}, run(map[string]any{
 			"outcome": map[string]any{"type": "string", "description": "Only tests with this outcome.", "enum": []string{"passed", "failed", "flaky", "skipped", "not_run"}},
 			"limit":   prop("integer", "Maximum tests per tool, 1 to 50. Default 20."),
@@ -390,7 +397,7 @@ func init() {
 	}, getE2ERun)
 	Register(Spec{
 		Name:        "get_e2e_test",
-		Description: "Get one browser test of a run with every attempt: status, times, first error, the steps up to the failure and how many screenshots, videos and traces exist. Text from CI is under the untrusted key.",
+		Description: "Get one browser test of a run with every attempt: status, times, first error, the steps up to the failure and how many screenshots, videos and traces exist. from_attempt names the earlier attempt of the run that one is from. Text from CI is under the untrusted key.",
 		Schema:      objectSchema([]string{"repo", "run_id", "test"}, run(map[string]any{"test": prop("string", "Test id from get_e2e_run.")})),
 		Annotations: Annotations{ReadOnly: true, DataClass: ClassDiagnostics, UIKind: "e2e_test"},
 	}, getE2ETest)

@@ -282,6 +282,7 @@ export type E2EToolLine = {
   duration_ms: number | null
   totals: Totals
   shards: Shards | null
+  carried?: unknown
   tests: E2ETestLine[]
   matched: number
 }

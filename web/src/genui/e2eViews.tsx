@@ -5,6 +5,7 @@ import { Empty, Icon, Note, RouteLink, Table, Th } from '../ui'
 import {
   attemptLabel,
   attemptOutcome,
+  carriedText,
   count,
   frameworkLabel,
   missingText,
@@ -14,7 +15,7 @@ import {
 } from '../features/e2e/derive'
 import '../features/e2e/e2e.css'
 import { OutcomeIcon, outcomeIcon, TermText, TestMarks, Took } from '../features/e2e/parts'
-import { readPast, readRunRow, readTestRow } from '../features/e2e/read'
+import { readCarried, readPast, readRunRow, readTestRow } from '../features/e2e/read'
 import { RunRows } from '../features/e2e/StatRows'
 import { PastResults, PastStrip } from '../features/e2e/TestHistory'
 import { TestRows } from '../features/e2e/TestRows'
@@ -67,6 +68,7 @@ const ToolTests = ({ data, tool }: OneTool) => {
   const link = (test?: string): string =>
     runHref(ref, { tab: 'tests', tests: { tool: tool.framework, ...(test ? { test } : {}) } })
   const missing = missingText(tool.shards)
+  const carried = carriedText({ carried: readCarried(tool.carried), totals: tool.totals })
   return (
     <>
       <p className="genui-compare-head">
@@ -84,6 +86,7 @@ const ToolTests = ({ data, tool }: OneTool) => {
           {missing}
         </Note>
       ) : null}
+      {carried ? <Note icon="info">{carried}</Note> : null}
       {tool.tests.length > 0 ? (
         <TestRows tests={tool.tests.map(testOf)} to={(t) => link(t.id)} run={tool} />
       ) : (

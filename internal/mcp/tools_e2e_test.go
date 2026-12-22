@@ -88,6 +88,68 @@ func TestE2ERunNamesTheSpecsThatNeverStarted(t *testing.T) {
 	}
 }
 
+type rerunBackend struct{ insightBackend }
+
+func (rerunBackend) E2ERun(context.Context, string, int64, int) (model.E2ERunReport, error) {
+	kept, both := injectedTest(model.E2EFailed), injectedTest(model.E2EFailed)
+	kept.FromAttempt, both.Ran = 1, &model.E2ERan{Outcome: model.E2EPassed}
+	rerun := model.E2ERun{
+		Framework: "cypress", Totals: model.E2ETotals{Tests: 3}, Ran: &model.E2ETotals{Tests: 2}, Tests: []model.E2ETest{kept, both},
+		Carried: []model.E2ECarried{{FromAttempt: 1, Shards: []int{1}, Specs: 1, Tests: 1}},
+		Specs:   []model.E2ESpec{{Path: "never.cy.js", FromAttempt: 1, NotRunReason: "stopped"}},
+	}
+	return model.E2ERunReport{RunAttempt: 2, Runs: []model.E2ERun{rerun, {Framework: "playwright", Tests: []model.E2ETest{injectedTest(model.E2EFailed)}}}}, nil
+}
+
+func (rerunBackend) E2ETest(context.Context, string, int64, int, string) (model.E2ETestDetail, error) {
+	return model.E2ETestDetail{Test: injectedTest(model.E2EFailed), Attempts: []model.E2EAttempt{{FromAttempt: 1}, {}}}, nil
+}
+
+func TestE2EToolsTellWhatIsFromAnEarlierAttempt(t *testing.T) {
+	t.Parallel()
+	type row struct {
+		FromAttempt int           `json:"from_attempt"`
+		Ran         *model.E2ERan `json:"ran"`
+	}
+	var run struct {
+		Runs []struct {
+			Carried []model.E2ECarried `json:"carried"`
+			Ran     *model.E2ETotals   `json:"ran"`
+			Tests   []row              `json:"tests"`
+			Never   []row              `json:"never_started"`
+		} `json:"runs"`
+	}
+	var one struct {
+		Attempts []row `json:"attempts"`
+	}
+	c := NewCore(rerunBackend{insightBackend{newBackend()}}, "test")
+	for args, out := range map[[2]string]any{
+		{"get_e2e_run", `{"repo":"o/r","run_id":1}`}:                                            &run,
+		{"get_e2e_test", `{"repo":"o/r","run_id":1,"test":"0123456789abcdef0123456789abcdef"}`}: &one,
+	} {
+		res, _ := c.Call(context.Background(), args[0], json.RawMessage(args[1]))
+		if err := json.Unmarshal([]byte(res.Content[0].Text), out); err != nil {
+			t.Fatal(args[0], err)
+		}
+	}
+	rerun, first := run.Runs[0], run.Runs[1]
+	if len(rerun.Carried) != 1 || rerun.Carried[0].Tests != 1 || rerun.Ran == nil || rerun.Ran.Tests != 2 {
+		t.Errorf("carried = %+v, ran = %+v", rerun.Carried, rerun.Ran)
+	}
+	if kept, both := rerun.Tests[0], rerun.Tests[1]; kept.FromAttempt != 1 || both.FromAttempt != 0 || both.Ran == nil || both.Ran.Outcome != model.E2EPassed {
+		t.Errorf("tests = %+v", rerun.Tests)
+	}
+	if len(rerun.Never) != 1 || rerun.Never[0].FromAttempt != 1 {
+		t.Errorf("never started = %+v", rerun.Never)
+	}
+	if first.Carried != nil || first.Ran != nil || first.Tests[0] != (row{}) {
+		t.Errorf("a run without a rerun = %+v", first)
+	}
+	if len(one.Attempts) != 2 || one.Attempts[0].FromAttempt != 1 || one.Attempts[1].FromAttempt != 0 {
+		t.Errorf("attempts = %+v", one.Attempts)
+	}
+}
+
 func TestE2ETestShowsTheStepsUpToTheFailure(t *testing.T) {
 	t.Parallel()
 	at := model.E2EAttempt{}
