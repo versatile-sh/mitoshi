@@ -16,8 +16,11 @@ const (
 )
 
 type placed struct {
-	span  model.E2ESpan
-	start time.Time
+	span   model.E2ESpan
+	start  time.Time
+	line   int
+	repeat int
+	lane   int
 }
 
 func (p placed) end() time.Time {
@@ -63,35 +66,13 @@ func natural(a, b string) int {
 // the fewest lanes on which its specs do not overlap.
 func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2ETimeline {
 	out := model.E2ETimeline{Unit: "test", Lanes: []model.E2ELane{}, MissingShards: []int{}}
-	lanes, timed := map[laneKey][]placed{}, map[string]bool{}
-	for _, d := range details {
-		for i, a := range d.Attempts {
-			if a.StartedAt == nil || a.DurationMS == nil || a.Parallel == nil {
-				continue
-			}
-			k := laneKey{framework: d.Framework, shard: a.Shard, machine: a.Machine, slot: *a.Parallel}
-			timed[d.Framework] = true
-			lanes[k] = append(lanes[k], placed{start: *a.StartedAt, span: model.E2ESpan{
-				Test: d.Test.ID, Spec: d.Test.Spec, Project: d.Test.Project, Title: strings.Join(d.Test.TitlePath, " › "),
-				Attempt: i, Retry: a.Retry, Status: a.Status, DurationMS: *a.DurationMS,
-			}})
-		}
-	}
+	lanes := lanesOf(report, details)
 	for _, r := range report.Runs {
 		if r.Shards != nil {
 			for _, n := range r.Shards.Missing {
 				if !slices.Contains(out.MissingShards, n) {
 					out.MissingShards = append(out.MissingShards, n)
 				}
-			}
-		}
-		if timed[r.Framework] {
-			continue
-		}
-		for k, list := range specsByMachine(r) {
-			for i, lane := range pack(list) {
-				k.slot = i
-				lanes[k] = lane
 			}
 		}
 	}
@@ -150,6 +131,35 @@ func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2
 		out.Lanes = append(out.Lanes, lane)
 	}
 	return out
+}
+
+func lanesOf(report model.E2ERunReport, details []model.E2ETestDetail) map[laneKey][]placed {
+	lanes, timed := map[laneKey][]placed{}, map[string]bool{}
+	for _, d := range details {
+		for i, a := range d.Attempts {
+			if a.StartedAt == nil || a.DurationMS == nil || a.Parallel == nil {
+				continue
+			}
+			k := laneKey{framework: d.Framework, shard: a.Shard, machine: a.Machine, slot: *a.Parallel}
+			timed[d.Framework] = true
+			lanes[k] = append(lanes[k], placed{start: *a.StartedAt, line: d.Test.Line, repeat: a.Repeat, span: model.E2ESpan{
+				Test: d.Test.ID, Spec: d.Test.Spec, Project: d.Test.Project, Title: strings.Join(d.Test.TitlePath, " › "),
+				Attempt: i, Retry: a.Retry, Status: a.Status, DurationMS: *a.DurationMS,
+			}})
+		}
+	}
+	for _, r := range report.Runs {
+		if timed[r.Framework] {
+			continue
+		}
+		for k, list := range specsByMachine(r) {
+			for i, lane := range pack(list) {
+				k.slot = i
+				lanes[k] = lane
+			}
+		}
+	}
+	return lanes
 }
 
 func (k laneKey) label(nth int) string {

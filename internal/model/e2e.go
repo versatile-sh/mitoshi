@@ -352,6 +352,8 @@ type E2ETimeline struct {
 	Lanes         []E2ELane  `json:"lanes"`
 	MissingShards []int      `json:"missing_shards"`
 	Truncated     int        `json:"truncated,omitempty"`
+
+	Machines []E2EMachines `json:"machines"`
 }
 
 // MaxListedProjects is how many project names a list page shows for one run.
