@@ -11,6 +11,16 @@ export const HEAD = 34
 
 export const LEG = 21
 
+const EDGE = 11
+
+const LEG_TIME = 52
+
+const LEG_GAP = 6
+
+const LEG_ICON = 13
+
+const LEAST_STRIP = 12
+
 const ONE = 52
 
 const NOTES = 22
@@ -38,6 +48,27 @@ export const hasNotes = (job: JobView, notes: Notes): boolean =>
 export const legColumns = (legs: number): number =>
   legs <= MOST_LEGS ? 1 : Math.ceil(Math.sqrt((legs * LEG * 1.6) / NODE_WIDTH))
 
+/** How wide the names of a matrix are drawn: as wide as the longest needs, and never so wide that the strips get lost. */
+export const legNameWidth = (box: Box): number =>
+  Math.min(104, Math.max(14, Math.ceil(Math.max(...box.legs.map((l) => l.name.length)) * 7.1) + 4))
+
+/** The room for the strip of a job: the width of its node, or what the names and the times of a matrix leave. */
+export const stripRoom = (box: Box): number =>
+  box.legs.length === 1
+    ? NODE_WIDTH - EDGE * 2
+    : NODE_WIDTH - EDGE * 2 - LEG_ICON - LEG_TIME - LEG_GAP * 3 - legNameWidth(box)
+
+/** How long the strip of one job of a matrix is, next to the longest of them. */
+export const legWidth = (total: number, longest: number, room: number): number =>
+  longest > 0 ? Math.max(LEAST_STRIP, (total / longest) * room) : LEAST_STRIP
+
+/** The longest a job of the box takes, with what is still expected of one that runs. */
+export const longestOf = (box: Box, drift: number): number =>
+  Math.max(
+    0,
+    ...box.legs.map((l) => jobDuration(l.job, drift) + Math.max(0, (l.job.progress?.eta_s ?? 0) - drift)),
+  )
+
 export const sizeOf = (box: Box, notes: boolean): Size => {
   if (box.legs.length === 1) return { id: box.id, width: NODE_WIDTH, height: ONE + (notes ? NOTES : 0) }
   const columns = legColumns(box.legs.length)
@@ -51,6 +82,9 @@ export const sizeOf = (box: Box, notes: boolean): Size => {
 /** The time a node shows: of a matrix, that of its longest job. */
 export const spentOf = (box: Box, drift: number): number =>
   Math.max(0, ...box.legs.map((l) => jobDuration(l.job, drift)))
+
+/** Whether a job of the box runs now, also next to one that already failed. */
+export const isMoving = (box: Box): boolean => box.legs.some((l) => l.job.status === 'in_progress')
 
 export type NodeState = 'failed' | 'live' | 'waiting' | 'skipped' | 'done'
 

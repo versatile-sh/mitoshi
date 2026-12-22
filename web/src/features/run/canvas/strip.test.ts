@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { CacheUse, RunCaches } from '../../performance/cacheUses'
 import type { StepView } from '../../../model/types'
 import { job } from '../testViews'
-import { cacheCount, pieceText, stripOf, toneOf } from './strip'
+import { cacheCount, drawnPieces, pieceText, stripOf, toneOf } from './strip'
 
 const step = (over: Partial<StepView>): StepView => ({
   number: 1,
@@ -103,6 +103,45 @@ describe('the strip of a job', () => {
   it('says what the cache did in words', () => {
     const { pieces } = stripOf(job({ id: 1, step_views: steps }), caches(1, [use(1, 'missed')]), 0)
     expect(pieces[0] && pieceText(pieces[0]).text).toBe('2s · Cache miss, 1.0 MB in 2s')
+  })
+})
+
+describe('the pieces that are drawn', () => {
+  const thin = Array.from({ length: 40 }, (_, i) =>
+    step({ number: i + 1, kind: i % 2 ? 'setup' : 'test', duration_s: 1 }),
+  )
+  const long = step({ number: 50, kind: 'test', duration_s: 360 })
+
+  it('are all of them where there is room', () => {
+    const strip = stripOf(job({ id: 1, duration_s: 40, step_views: thin }), undefined, 0)
+    expect(drawnPieces(strip, 400)).toHaveLength(40)
+  })
+
+  it('join where they would be too thin to see, and keep their steps and their time', () => {
+    const strip = stripOf(job({ id: 1, duration_s: 400, step_views: [...thin, long] }), undefined, 0)
+    const drawn = drawnPieces(strip, 240)
+    expect(drawn.length).toBeLessThan(20)
+    expect(drawn.every((p) => (p.seconds / 400) * 240 >= 2.5)).toBe(true)
+    expect(drawn[0]?.steps.length).toBeGreaterThan(1)
+  })
+
+  it('always keep a failure and a cache miss', () => {
+    const steps = [
+      step({ number: 1, kind: 'cache', duration_s: 1 }),
+      step({ number: 2, kind: 'test', duration_s: 0, conclusion: 'failure' }),
+      long,
+    ]
+    const strip = stripOf(
+      job({ id: 1, duration_s: 361, step_views: steps }),
+      caches(1, [use(1, 'missed')]),
+      0,
+    )
+    expect(drawnPieces(strip, 20).map((p) => p.tone)).toEqual(['miss', 'fail', 'work'])
+  })
+
+  it('are never none for a job that took time', () => {
+    const strip = stripOf(job({ id: 1, duration_s: 900, step_views: thin.slice(0, 1) }), undefined, 0)
+    expect(drawnPieces(strip, 12)).toHaveLength(1)
   })
 })
 

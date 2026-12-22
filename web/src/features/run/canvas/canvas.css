@@ -119,7 +119,7 @@
   cursor: pointer;
 }
 .cv-job {
-  padding: 0 var(--space-3) var(--space-3);
+  padding: 0 10px 10px;
 }
 .cv-job:last-of-type:not(:only-child) {
   padding-block-end: 0;
@@ -181,11 +181,11 @@
 }
 .cv-leg {
   display: grid;
-  grid-template-columns: 13px 4.75rem minmax(0, 1fr) 3.5rem;
+  grid-template-columns: 13px var(--leg-name) minmax(0, 1fr) 52px;
   align-items: center;
-  gap: var(--space-2);
+  gap: 6px;
   block-size: 21px;
-  padding: 0 var(--space-3);
+  padding: 0 10px;
 }
 .cv-leg:hover {
   background: var(--wash);
@@ -209,8 +209,8 @@
 .cv-leg .strip {
   gap: 1px;
 }
-.cv-leg .piece {
-  min-inline-size: 0;
+.cv-leg .piece:not(.is-fail) {
+  min-inline-size: 1.5px;
 }
 [data-keyboard-focus].cv-job:focus-visible,
 [data-keyboard-focus].cv-leg:focus-visible {

@@ -81,6 +81,37 @@ export const stripOf = (j: JobView, caches: RunCaches | undefined, drift: number
   return { pieces, left, total: spent + left }
 }
 
+const LEAST_PX = 2.5
+
+const loud: ReadonlySet<Tone> = new Set(['fail', 'miss', 'live'])
+
+const joined = (a: Piece, b: Piece): Piece => ({
+  ...(b.seconds > a.seconds ? b : a),
+  from: Math.min(a.from, b.from),
+  seconds: a.seconds + b.seconds,
+  steps: [...a.steps, ...b.steps],
+  use: null,
+})
+
+/** The pieces that can be told apart in so many pixels: thin ones join each other, and only a failure, a miss and what runs stay however thin. */
+export const drawnPieces = (strip: Strip, room: number): Piece[] => {
+  const thin = (p: Piece): boolean => (p.seconds / Math.max(1, strip.total)) * room < LEAST_PX
+  const out: Piece[] = []
+  let few: Piece | null = null
+  for (const p of strip.pieces) {
+    if (loud.has(p.tone) || !thin(p)) {
+      out.push(p)
+      few = null
+      continue
+    }
+    few = few ? joined(few, p) : p
+    if (thin(few)) continue
+    out.push(few)
+    few = null
+  }
+  return out.length > 0 || !few ? out : [few]
+}
+
 /** The words of one piece: the step and its time, what its cache did, or how many short steps it stands for. */
 export const pieceText = (p: Piece): { title: string; text: string } => {
   const [only] = p.steps

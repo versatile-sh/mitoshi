@@ -21,11 +21,11 @@ import { layoutOf, type Layout, type Wire } from './layout'
 import { marksOf } from './legend'
 import { Legend } from './Legend'
 import { isArrow, jobTowards, spotsOf } from './moves'
-import { hasNotes, notesOf, sizeOf, stateOf } from './node'
+import { hasNotes, isMoving, legWidth, longestOf, notesOf, sizeOf, stripRoom } from './node'
 import { PieceTips } from './PieceTips'
 import { chainOf, planOf, type Box } from './plan'
 import { createStage } from './stage'
-import { stripOf } from './strip'
+import { drawnPieces, stripOf } from './strip'
 import { useRunCaches } from './useRunCaches'
 import { ZoomTools } from './ZoomTools'
 import './canvas.css'
@@ -112,10 +112,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
   )
   const spots = useMemo(() => spotsOf(plan.boxes, layout), [plan, layout])
   const chain = useMemo(() => (near === null ? null : chainOf(plan.links, near)), [plan, near])
-  const live = useMemo(
-    () => new Set(plan.boxes.filter((b) => stateOf(b) === 'live').map((b) => b.id)),
-    [plan],
-  )
+  const live = useMemo(() => new Set(plan.boxes.filter(isMoving).map((b) => b.id)), [plan])
   const crit = useMemo(
     () => new Set(plan.boxes.filter((b) => b.legs.some((l) => l.job.critical)).map((b) => b.id)),
     [plan],
@@ -133,14 +130,18 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
       ]),
     )
   }, [plan])
-  const marks = useMemo(
-    () =>
-      marksOf(
-        (view.jobs ?? []).map((j) => stripOf(j, caches, 0)),
-        crit.size > 1 && plan.links.length > 1 ? ['crit'] : [],
-      ),
-    [view.jobs, caches, crit, plan],
-  )
+  const marks = useMemo(() => {
+    const drawn = plan.boxes.flatMap((b) => {
+      const longest = longestOf(b, 0)
+      const room = stripRoom(b)
+      return b.legs.flatMap((l) => {
+        const strip = stripOf(l.job, caches, 0)
+        return drawnPieces(strip, b.legs.length > 1 ? legWidth(strip.total, longest, room) : room)
+      })
+    })
+    const path = layout.wires.some((w) => crit.has(w.to) && [...w.from].some((id) => crit.has(id)))
+    return marksOf(drawn, path && layout.wires.length > 1 ? ['crit'] : [])
+  }, [plan, layout, caches, crit])
 
   useLayoutEffect(
     function layThePicture() {
