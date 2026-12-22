@@ -8,14 +8,12 @@ image:
   digest: ""
   pullPolicy: IfNotPresent
 
-# -- Replicas. One replica is the default: each pod runs its own poller, SSE hub and retention sweeper, so extra replicas multiply GitHub API use and live clients miss events that land on another pod. More than one needs ha.enabled (see ha).
+# -- Replicas. More than one needs ha.enabled: without it each pod polls GitHub on its own and keeps its own sessions, so people are signed out at random and miss events that land on another pod.
 replicaCount: 1
 
 ha:
-  # -- Allow replicaCount above 1. The template fails otherwise.
+  # -- Let replicas work as one server. Sets platform.mode ha, leader election and the bus in the server config: sessions, settings and runs live in Postgres, and one pod at a time polls GitHub and sends the audit log. Needs a postgres:// config.store.
   enabled: false
-  # -- Your statement that config.extra.platform.mode is "ha", so the poller role is elected over Postgres. Leader election covers the poller only and a two-replica run is not yet proven by a test; replicaCount above 1 stays refused without it.
-  leaderElection: false
 
 # -- Deployment strategy. maxSurge 0 keeps a single poller during a rollout.
 strategy:

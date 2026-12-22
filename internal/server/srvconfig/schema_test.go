@@ -76,3 +76,13 @@ func TestTheExamplesOfTheServerFileLoad(t *testing.T) {
 		}
 	}
 }
+
+func TestTheComposeFilesOfTheServerLoad(t *testing.T) {
+	t.Parallel()
+	for name, shared := range map[string]bool{"server.json": false, "server-ha.json": true} {
+		c, err := LoadConfig("../../../deploy/compose/" + name)
+		if err != nil || c.Platform.SharedState() != shared {
+			t.Errorf("%s: shared state %v, %v", name, c.Platform.SharedState(), err)
+		}
+	}
+}

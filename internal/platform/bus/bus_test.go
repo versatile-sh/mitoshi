@@ -156,7 +156,8 @@ func contractOverflow(t *testing.T, f fixture) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	ch := f.bus.Subscribe(ctx, "run")
-	for range bufferSize + 20 {
+	publishUntilHeard(t, f.bus, ch, Event{Kind: "run"})
+	for range 2 * bufferSize {
 		if err := f.bus.Publish(ctx, nil, Event{Kind: "run"}); err != nil {
 			t.Fatal(err)
 		}

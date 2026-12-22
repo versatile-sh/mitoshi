@@ -140,7 +140,7 @@ func newKeycloakRun(t *testing.T, server string) *keycloakRun {
 	t.Helper()
 	doc := readRealm(t)
 	k := &keycloakRun{realm: doc, server: strings.TrimRight(server, "/"), github: gitHubStandIn(t)}
-	k.admin = &realmAdmin{server: k.server, realm: doc.Realm, who: doc.person(t, "root"), client: &http.Client{Timeout: 20 * time.Second}}
+	k.admin = &realmAdmin{server: k.server, realm: doc.Realm, who: doc.person(t, "root"), client: ownClient(nil)}
 	var err error
 	if k.store, err = store.Open("memory"); err != nil {
 		t.Fatal(err)

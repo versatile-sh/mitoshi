@@ -65,6 +65,7 @@ type keycloakStandIn struct {
 	visits  map[string]url.Values
 	codes   map[string]standInCode
 	logins  map[string]*standInLogin
+	out     *http.Client
 }
 
 func newKeycloakStandIn(t *testing.T) *keycloakStandIn {
@@ -72,7 +73,7 @@ func newKeycloakStandIn(t *testing.T) *keycloakStandIn {
 	first, _ := testKeys(t)
 	s := &keycloakStandIn{
 		t: t, doc: readRealm(t), clients: map[string]map[string]any{}, factors: map[string]string{}, keys: []standInKey{{"key-1", first}},
-		visits: map[string]url.Values{}, codes: map[string]standInCode{}, logins: map[string]*standInLogin{},
+		visits: map[string]url.Values{}, codes: map[string]standInCode{}, logins: map[string]*standInLogin{}, out: ownClient(nil),
 	}
 	raw, err := os.ReadFile(realmFile)
 	if err != nil {
@@ -346,7 +347,7 @@ func (s *keycloakStandIn) end(login *standInLogin) {
 	}
 	s.mu.Unlock()
 	for _, n := range out {
-		resp, err := http.PostForm(n.to, url.Values{"logout_token": {n.token}})
+		resp, err := s.out.PostForm(n.to, url.Values{"logout_token": {n.token}})
 		if err != nil {
 			s.t.Errorf("the back-channel sign-out was not delivered: %v", err)
 			continue

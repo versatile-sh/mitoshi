@@ -142,7 +142,7 @@ func (p pgSessions) Get(ctx context.Context, id string, now time.Time) (Session,
 
 func (p pgSessions) Touch(ctx context.Context, id string, seen time.Time) error {
 	return p.tx(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE sessions SET seen = $2 WHERE id = $1 AND rotated_to = '' AND seen < $2 - make_interval(secs => $3)`,
+		_, err := tx.Exec(ctx, `UPDATE sessions SET seen = $2 WHERE id = $1 AND rotated_to = '' AND seen < $2::timestamptz - make_interval(secs => $3)`,
 			HashID(id), seen, touchEvery.Seconds())
 		return err
 	})

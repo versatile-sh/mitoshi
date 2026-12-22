@@ -10,7 +10,7 @@ Everything here applies to `mitoshi server`. Local mode has no sign-in: it liste
 - State in Postgres 14 or newer. Optional S3-compatible storage (or a directory on one host) holds stored job logs; it is off by default. See [Deploy Mitoshi](../DEPLOY.md).
 - Self-hosted. Nothing is uploaded to a vendor-hosted Mitoshi service. GitHub, your identity provider and any AI client you connect have their own data flows.
 - GitHub Enterprise Server is supported through the API URL.
-- Run it with Docker Compose, Helm (network policy on by default), systemd or the Render blueprint. Several replicas are refused unless the high-availability guards in the chart hold.
+- Run it with Docker Compose, Helm (network policy on by default), systemd or the Render blueprint. Several replicas work as one server with `ha.enabled` in the chart: see [Several replicas](../DEPLOY.md#several-replicas).
 
 ## Identity and access
 
@@ -63,5 +63,5 @@ See [The assistant](../guide/18-ai-assistant.md) and [Agents](../guide/15-agents
 
 - No certification, attestation of compliance or achieved SLSA level.
 - The checklist lists open gaps, for example independent reproducible builds and a requirement-by-requirement ASVS assessment.
-- Leader election exists (`internal/platform/leader`, Postgres advisory locks), but only the poller role is elected: one pod polls GitHub, the others read from Postgres. Several replicas are opt-in in the Helm chart behind `ha.enabled` and `ha.leaderElection` (both off by default), and a two-replica run is not yet proven by a test. Run one replica unless you accept that.
-- Group changes at the identity provider apply at the next sign-in; there is no back-channel logout.
+- Several replicas are off by default. With `ha.enabled` in the chart they work as one server, which a test proves with two processes on one Postgres; what they do not share is listed in [Several replicas](../DEPLOY.md#several-replicas).
+- Without SCIM, a changed group at the identity provider applies at the next sign-in. A sign-out there ends the session here when the provider sends back-channel logout.

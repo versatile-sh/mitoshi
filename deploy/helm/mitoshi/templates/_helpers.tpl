@@ -75,12 +75,12 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if not .Values.ha.enabled -}}
 {{- fail "replicaCount above 1 needs ha.enabled=true: with local state each pod would poll GitHub on its own" -}}
 {{- end -}}
-{{- if not (hasPrefix "postgres" (toString .Values.config.store)) -}}
+{{- if ne (dig "platform" "mode" "ha" .Values.config.extra) "ha" -}}
+{{- fail "replicaCount above 1 needs platform.mode ha, which ha.enabled sets: remove config.extra.platform.mode, or each pod would poll GitHub on its own" -}}
+{{- end -}}
+{{- end -}}
+{{- if and .Values.ha.enabled (not (hasPrefix "postgres" (toString .Values.config.store))) -}}
 {{- fail "ha.enabled needs a Postgres config.store (postgres:// DSN): replicas must share one store" -}}
-{{- end -}}
-{{- if not .Values.ha.leaderElection -}}
-{{- fail "replicaCount above 1 needs ha.leaderElection=true, which states that config.extra.platform.mode is ha so only the elected poller polls GitHub" -}}
-{{- end -}}
 {{- end -}}
 {{- if and .Values.migrations.job.enabled (ne .Values.migrations.mode "verify") -}}
 {{- fail "migrations.job.enabled needs migrations.mode=verify so the pods do not also run DDL" -}}

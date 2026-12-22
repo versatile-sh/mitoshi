@@ -162,6 +162,10 @@ func (p testPage) form(id string) (string, bool) {
 	return html.UnescapeString(m[1]), true
 }
 
+func ownClient(redirect func(*http.Request, []*http.Request) error) *http.Client {
+	return &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, IdleConnTimeout: 5 * time.Second}, CheckRedirect: redirect}
+}
+
 type testBrowser struct {
 	client *http.Client
 	home   string
@@ -172,7 +176,7 @@ type testBrowser struct {
 
 func newTestBrowser(home, ip, github string) *testBrowser {
 	return &testBrowser{
-		client: &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		client: ownClient(func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }),
 		home:   home, ip: ip, jar: map[string]string{"gh_login": github},
 	}
 }

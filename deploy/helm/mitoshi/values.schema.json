@@ -39,7 +39,8 @@
           "type": "boolean"
         },
         "leaderElection": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "No longer needed and ignored: ha.enabled turns leader election on."
         }
       },
       "additionalProperties": false

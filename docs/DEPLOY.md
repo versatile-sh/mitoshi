@@ -66,7 +66,7 @@ Only when `ai.retrieval.embeddings.enabled` is true ([CONFIG](CONFIG.md#retrieva
 
 ### Queue, leader election and bus
 
-`platform.queue`, `platform.leader` and `platform.bus` (all off by default, see [CONFIG](CONFIG.md#server-platform-keys)) are the coordination primitives for more than one pod. Only one duty is wired: the `poller` leader role gates GitHub polling to one pod. Nothing enqueues queue jobs yet.
+`platform.queue`, `platform.leader` and `platform.bus` (all off by default, see [CONFIG](CONFIG.md#server-platform-keys)) are the coordination primitives for more than one pod. Two duties have a leader: `poller` reads the runs from GitHub and `audit-stream` sends the [audit log](GOVERNANCE.md#audit-stream) to other systems. The queue carries the storage of job logs, the sealing of samples and the embeddings, when those are on.
 
 - **Session connections.** `LISTEN` and session advisory locks live on one connection. Behind PgBouncer in transaction mode they fail silently, so set `platform.postgres.direct_dsn` to a session-mode or direct endpoint. The bus holds one such connection per pod and the elector one per role it contends for. The queue itself uses the normal pool and works behind a pooler.
 - **Queue.** Table `jobs`, migration `0011_jobs.sql`. It is a *system* table: forced row-level security with a policy that admits only the `_system` and `*` scopes, because its rows hold ids and opaque payloads (at most 64 KiB), never run content. A worker re-enters the job's tenant through the context before it touches tenant data. Delivery is at least once: a worker that dies, or stops heartbeating for `lease_s`, has its job rerun by another worker, so every handler must be idempotent. A failing job retries with exponential backoff (5 s doubling to 1 h) and becomes `dead` after `max_attempts`; dead jobs are kept 14 days. A job that succeeds is deleted. Metrics: `mitoshi_queue_depth{queue,state}`, `mitoshi_queue_job_seconds{kind}`, `mitoshi_queue_dead_total{kind}`.
@@ -159,7 +159,7 @@ The image is built by `deploy/Dockerfile` (distroless, non-root). Both base imag
 
 ### Docker Compose, high availability example
 
-`deploy/compose/docker-compose.ha.yml` runs two `server` replicas against shared state: Postgres, MinIO as the S3-compatible blob store (bucket created by a one-shot `minio-init`) and an nginx `edge` that balances the replicas and keeps SSE unbuffered. `server-ha.json` turns on the queue, leader election, the bus and the S3 blob store, and sets `platform.postgres.migrate: verify`; a one-shot `migrate` service runs `mitoshi migrate` with the schema-owner login first, so the replicas never run DDL.
+`deploy/compose/docker-compose.ha.yml` runs two `server` replicas against shared state: Postgres, MinIO as the S3-compatible blob store (bucket created by a one-shot `minio-init`) and an nginx `edge` that balances the replicas and keeps SSE unbuffered. `server-ha.json` sets `platform.mode: ha`, turns on the queue, leader election, the bus and the S3 blob store, and sets `platform.postgres.migrate: verify`; a one-shot `migrate` service runs `mitoshi migrate` with the schema-owner login first, so the replicas never run DDL.
 
 ```sh
 cd deploy/compose
@@ -179,17 +179,52 @@ kubectl create secret generic mitoshi-github-app --from-file=private-key.pem=./a
 helm install mitoshi deploy/helm/mitoshi -f my-values.yaml
 ```
 
-### Migrations job and high availability
+### Several replicas
+
+One value of the chart makes replicas work as one server:
+
+```yaml
+replicaCount: 2
+ha:
+  enabled: true                      # sets platform.mode ha, leader election and the bus
+config:
+  store: postgres://…                # required: the replicas share this database
+podDisruptionBudget:
+  enabled: true
+```
+
+Outside Kubernetes set `platform.mode: ha` and `platform.bus.enabled: true` yourself and put a load balancer in front. It needs no sticky sessions, and it must not buffer `/api/stream`.
+
+What the replicas share, and how fast:
+
+| What | How | Delay |
+| --- | --- | --- |
+| Sign-ins, sessions, API tokens | Postgres; a sign-in can begin on one replica and end on another | none |
+| A revoked session, a sign-out at the provider | Postgres, and a hint on the bus | at once; 5 seconds when the hint is lost |
+| A permission that GitHub took back | The webhook `member`, `membership` or `repository` on any replica empties the cache of all | at once; 60 seconds without the webhook or the hint |
+| A live stream that was open when its session ended | Each stream asks again | 15 seconds at most |
+| Settings and bindings | Versioned in Postgres, and a hint on the bus | at once; 30 seconds when the hint is lost |
+| Runs | One replica polls GitHub and writes them; the others read them | under a second |
+| A webhook | The first replica that gets a delivery claims its id in Postgres; the same delivery is `duplicate` everywhere else | none |
+| Live events | Each replica tells its own readers, after a hint on the bus | under a second |
+
+When the leader stops or dies, Postgres frees its role and another replica takes it at its next try, `platform.leader.retry_s` (5 seconds) at most. A leader that only lost its database connection notices within the same time, so for that moment two can poll; every write is guarded by the time of GitHub, so a run never goes back.
+
+`TestTwoReplicas` (`internal/server/replicas_test.go`) starts two server processes on one Postgres and proves each row above, kills the leader, brings a new replica, cuts the database connection of the leader and stops one in order; at the end every row of the audit log is in the other system and each chain verifies.
+
+Not shared: samples that a job pushes to `/api/ingest` appear live only for the people on the replica that took them; the others see them when the job ends and its file is on GitHub. The rate limits of webhooks, sign-in and ingestion count per replica.
+
+### Migrations job and replicas
 
 Set `migrations.mode: verify` and `migrations.job.enabled: true` to run `mitoshi migrate` as a `pre-install,pre-upgrade` Helm hook Job before each rollout. Create the Secret named by `migrations.job.secretName` first, with the schema-owner DSN under `migrations.job.secretKey` (passed as `MITOSHI_STORE`); the pods keep the runtime login role and never run DDL. The chart refuses `migrations.job.enabled` with any mode but `verify`. The Job pod carries its own labels, so the server `NetworkPolicy` does not apply to it: allow its egress to Postgres in your cluster policy if you run a default-deny.
 
-`replicaCount` above 1 is refused by the template unless all of these hold: `ha.enabled: true`, `config.store` is a `postgres://` DSN and `ha.leaderElection: true`. Leader election exists in the server (`internal/platform/leader`) and elects the poller role only: one pod polls GitHub and the others read runs from Postgres (set `config.extra.platform.mode: ha` for that). The chart does not render that key for you, and `ha.leaderElection` is only your statement that you did so. A multi-replica install is therefore opt-in and not yet proven by a two-replica test; keep `replicaCount: 1` unless you accept that. With several replicas the chart adds topology spread constraints (`topologySpread`, per node and zone), preferred pod anti-affinity (`antiAffinity: soft|hard|none`, skipped when you set `affinity`) and, when `podDisruptionBudget.enabled`, a PodDisruptionBudget (`maxUnavailable: 1` is a valid setting).
+The template refuses `replicaCount` above 1 without `ha.enabled: true`, a `postgres://` `config.store`, and a `config.extra` that leaves `platform.mode` alone. With several replicas the chart adds topology spread constraints (`topologySpread`, per node and zone), preferred pod anti-affinity (`antiAffinity: soft|hard|none`, skipped when you set `affinity`) and, when `podDisruptionBudget.enabled`, a PodDisruptionBudget (`maxUnavailable: 1` is a valid setting).
 
 ### Shutdown, autoscaling and egress
 
 On SIGTERM the server stops accepting, cancels the context every request inherits (so each SSE stream closes cleanly) and gives in-flight requests 5 seconds to finish. The chart matches that: a `preStop` sleep of `preStop.sleepSeconds` (default 10, the native `sleep` action, Kubernetes 1.30 or newer; the image has no shell) lets the endpoint leave the Service before SIGTERM, and `terminationGracePeriodSeconds` (default 30) must cover that sleep plus the 5 second drain plus margin; the template fails below `preStop.sleepSeconds + 10`. Set `preStop.sleepSeconds: 0` to render no hook.
 
-`autoscaling.enabled: true` renders an `autoscaling/v2` HorizontalPodAutoscaler on CPU and memory utilization (`targetCPUUtilizationPercentage`, `targetMemoryUtilizationPercentage`; 0 drops a metric; `behavior` is passed through) and removes `spec.replicas` from the Deployment so Helm does not fight the autoscaler. It is off by default and follows the same guard as `replicaCount`: a `minReplicas` or `maxReplicas` above 1 needs `ha.enabled`, a Postgres store and `ha.leaderElection`. Spread, anti-affinity and the PodDisruptionBudget use the larger of the two bounds. Both metrics are utilization of the pod `resources.requests`, so keep the requests set.
+`autoscaling.enabled: true` renders an `autoscaling/v2` HorizontalPodAutoscaler on CPU and memory utilization (`targetCPUUtilizationPercentage`, `targetMemoryUtilizationPercentage`; 0 drops a metric; `behavior` is passed through) and removes `spec.replicas` from the Deployment so Helm does not fight the autoscaler. It is off by default and follows the same guard as `replicaCount`: a `minReplicas` or `maxReplicas` above 1 needs `ha.enabled` and a Postgres store. Spread, anti-affinity and the PodDisruptionBudget use the larger of the two bounds. Both metrics are utilization of the pod `resources.requests`, so keep the requests set.
 
 With `networkPolicy.enabled`, three optional egress rules open only what a feature needs, each off by default and each refused when enabled without peers: `networkPolicy.s3` for the `platform.blobs` endpoint, `networkPolicy.ai` for the `ai.providers` hosts and `networkPolicy.audit` for the systems that take the [audit stream](GOVERNANCE.md#audit-stream) (port 6514 by default). They take `peers` (NetworkPolicyPeer objects: an `ipBlock` for a cloud endpoint, a `podSelector` or `namespaceSelector` for MinIO or a model server in the cluster) and `ports` (default 443). A NetworkPolicy matches addresses, not host names, so keep `ai.egress.allowed_hosts` as the server-side allow-list and list the provider address ranges here. Postgres has its own rule (`networkPolicy.postgres`). Every key is checked by `values.schema.json`, so a misspelled key fails `helm lint` and `helm template`.
 
@@ -227,7 +262,7 @@ helm upgrade mitoshi deploy/helm/mitoshi -f my-values.yaml \
 
 ### Chart and blueprint checks
 
-Last run on the branch that added the migrations job, with `docker run --rm alpine/helm` (no Helm install needed): `helm lint` passes for the default values and for an HA values file (replicas 3, `ha.*`, verify mode with the Job); `helm template` of both renders valid objects (`kubeconform -strict`: 10 resources, 0 invalid); the guards fail with their messages for `replicaCount=2` in single mode, for HA without `leaderElection`, for HA on a non-Postgres store and for the Job outside `verify`. `render.yaml` validates against Render's published JSON schema (`https://render.com/schema/render.yaml.json`, `check-jsonschema`); it has still not been deployed. The shutdown, autoscaling and egress change was checked the same way for the default, HA and HPA values (`helm lint`, `helm template`, the guard failures for autoscaling above 1 without `ha.enabled`, an enabled egress rule without peers, a short grace period and a misspelled key) and with `docker compose config` for both compose files; nothing was installed or started. Repeat these locally before changing the chart; CI workflows stay manual.
+Last run on the branch that added the migrations job, with `docker run --rm alpine/helm` (no Helm install needed): `helm lint` passes for the default values and for an HA values file (replicas 3, `ha.*`, verify mode with the Job); `helm template` of both renders valid objects (`kubeconform -strict`: 10 resources, 0 invalid); the guards fail with their messages for `replicaCount=2` in single mode, for `platform.mode: single` in `config.extra` with two replicas, for HA on a non-Postgres store and for the Job outside `verify`. `render.yaml` validates against Render's published JSON schema (`https://render.com/schema/render.yaml.json`, `check-jsonschema`); it has still not been deployed. The shutdown, autoscaling and egress change was checked the same way for the default, HA and HPA values (`helm lint`, `helm template`, the guard failures for autoscaling above 1 without `ha.enabled`, an enabled egress rule without peers, a short grace period and a misspelled key) and with `docker compose config` for both compose files; nothing was installed or started. Repeat these locally before changing the chart; CI workflows stay manual.
 
 The chart references secrets by name only; it never renders a value. The pod runs as non-root with a read-only root filesystem, all capabilities dropped and the `RuntimeDefault` seccomp profile. The `NetworkPolicy` (on by default) allows ingress on 7788, DNS, Postgres and HTTPS to GitHub; set `networkPolicy.githubCIDRs` to the ranges from `https://api.github.com/meta` for a tight allow-list, otherwise it allows 443 to any public address. The Ingress is off by default; enable it and set `ingress.host`, `ingress.className` and a TLS secret.
 
