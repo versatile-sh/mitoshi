@@ -16,6 +16,7 @@ if have helm; then
     exit 1
   fi
   helm template check deploy/helm/mitoshi --set metrics.serviceMonitor.enabled=true | grep -q 'kind: ServiceMonitor'
+  helm template check deploy/helm/mitoshi | grep -A1 'name: GOMEMLIMIT' | grep -q 'value: "[1-9]'
   helm template check deploy/helm/mitoshi --set networkPolicy.postgres.podSelector=null --set 'networkPolicy.postgres.cidrs={10.0.0.0/24}' --set replicaCount=2 --set ha.enabled=true --set ha.leaderElection=true --set podDisruptionBudget.enabled=true >/dev/null
 else
   skipped+=(helm)

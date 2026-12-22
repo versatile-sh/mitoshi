@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"slices"
 	"strings"
@@ -13,9 +15,10 @@ import (
 )
 
 const (
-	maxE2ERuns   = 1000
-	maxE2EFacts  = 200000
-	maxMemoryE2E = 200
+	maxE2ERuns     = 1000
+	maxE2EFacts    = 200000
+	maxMemoryE2E   = 200
+	maxMemoryBytes = 64 << 20
 )
 
 var (
@@ -23,6 +26,8 @@ var (
 	_ model.E2EStore = (*fileStore)(nil)
 	_ model.E2EStore = (*postgres)(nil)
 )
+
+var plainJSON = jsonv2.JoinOptions(json.DefaultOptionsV1(), jsontext.EscapeForHTML(false), jsontext.EscapeForJS(false))
 
 type e2eBlob struct {
 	head, detail []byte
@@ -33,8 +38,8 @@ type e2eDetail struct {
 	Locs   []model.E2EMediaLoc
 }
 
-func encodeE2E(rec model.E2ERecord) (e2eBlob, error) {
-	head, detail := rec, e2eDetail{Record: rec}
+func splitE2E(rec model.E2ERecord) (head model.E2ERecord, detail e2eDetail) {
+	head, detail = rec, e2eDetail{Record: rec}
 	head.Runs, detail.Record.Runs = nil, nil
 	for _, r := range rec.Runs {
 		head.Runs = append(head.Runs, model.E2ERunRecord{Run: r.Run})
@@ -42,20 +47,10 @@ func encodeE2E(rec model.E2ERecord) (e2eBlob, error) {
 		detail.Record.Runs = append(detail.Record.Runs, r)
 	}
 	rec.EachMedia(func(m *model.E2EMedia) { detail.Locs = append(detail.Locs, m.Loc) })
-	var out e2eBlob
-	var err error
-	if out.head, err = json.Marshal(head); err != nil {
-		return e2eBlob{}, err
-	}
-	out.detail, err = json.Marshal(detail)
-	return out, err
+	return head, detail
 }
 
-func decodeE2EDetail(raw []byte) (model.E2ERecord, error) {
-	var d e2eDetail
-	if err := json.Unmarshal(raw, &d); err != nil {
-		return model.E2ERecord{}, err
-	}
+func (d e2eDetail) record() (model.E2ERecord, error) {
 	i := 0
 	d.Record.EachMedia(func(m *model.E2EMedia) {
 		if i < len(d.Locs) {
@@ -71,7 +66,7 @@ func decodeE2EDetail(raw []byte) (model.E2ERecord, error) {
 
 type e2eLocal interface {
 	e2eHeads(repo string, visit func(model.E2ERecord) bool) error
-	e2eBlob(ref model.RunRef) (e2eBlob, bool, error)
+	e2eRead(ref model.RunRef, detail bool, out any) (bool, error)
 }
 
 func inE2EWindow(rec model.E2ERecord, w model.E2EWindow) bool {
@@ -99,12 +94,9 @@ func localE2ERun(ctx context.Context, l e2eLocal, ref model.RunRef) (model.E2ERu
 	if err := authorizeE2E(ctx, ref); err != nil {
 		return model.E2ERunReport{}, false, err
 	}
-	b, ok, err := l.e2eBlob(ref)
-	if err != nil || !ok {
-		return model.E2ERunReport{}, false, err
-	}
 	var rec model.E2ERecord
-	if err := json.Unmarshal(b.head, &rec); err != nil {
+	ok, err := l.e2eRead(ref, false, &rec)
+	if err != nil || !ok {
 		return model.E2ERunReport{}, false, err
 	}
 	return rec.Report(), true, nil
@@ -114,11 +106,12 @@ func localE2EDetail(ctx context.Context, l e2eLocal, ref model.RunRef) (model.E2
 	if err := authorizeE2E(ctx, ref); err != nil {
 		return model.E2ERecord{}, false, err
 	}
-	b, ok, err := l.e2eBlob(ref)
+	var d e2eDetail
+	ok, err := l.e2eRead(ref, true, &d)
 	if err != nil || !ok {
 		return model.E2ERecord{}, false, err
 	}
-	rec, err := decodeE2EDetail(b.detail)
+	rec, err := d.record()
 	return rec, err == nil, err
 }
 
@@ -208,8 +201,13 @@ func (m *memory) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 	if err := authorizeE2E(ctx, rec.Ref); err != nil {
 		return err
 	}
-	b, err := encodeE2E(rec)
-	if err != nil {
+	var b e2eBlob
+	var err error
+	head, detail := splitE2E(rec)
+	if b.head, err = jsonv2.Marshal(head, plainJSON); err != nil {
+		return err
+	}
+	if b.detail, err = jsonv2.Marshal(detail, plainJSON); err != nil {
 		return err
 	}
 	m.mu.Lock()
@@ -218,17 +216,27 @@ func (m *memory) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 		m.e2e = map[model.RunRef]memE2E{}
 	}
 	m.e2e[rec.Ref] = memE2E{e2eBlob: b, at: rec.At}
-	if len(m.e2e) > maxMemoryE2E {
-		var oldest model.RunRef
-		var at time.Time
-		for ref, e := range m.e2e {
-			if at.IsZero() || e.at.Before(at) {
-				oldest, at = ref, e.at
-			}
-		}
-		delete(m.e2e, oldest)
-	}
+	m.forgetOldE2E(rec.Ref)
 	return nil
+}
+
+func (m *memory) forgetOldE2E(newest model.RunRef) {
+	size := 0
+	var refs []model.RunRef
+	for ref, e := range m.e2e {
+		size += len(e.head) + len(e.detail)
+		if ref != newest {
+			refs = append(refs, ref)
+		}
+	}
+	slices.SortFunc(refs, func(a, b model.RunRef) int { return m.e2e[a].at.Compare(m.e2e[b].at) })
+	for _, ref := range refs {
+		if len(m.e2e) <= maxMemoryE2E && size <= maxMemoryBytes {
+			return
+		}
+		size -= len(m.e2e[ref].head) + len(m.e2e[ref].detail)
+		delete(m.e2e, ref)
+	}
 }
 
 type memE2E struct {
@@ -236,11 +244,17 @@ type memE2E struct {
 	at time.Time
 }
 
-func (m *memory) e2eBlob(ref model.RunRef) (e2eBlob, bool, error) {
+func (m *memory) e2eRead(ref model.RunRef, detail bool, out any) (bool, error) {
 	m.mu.RLock()
-	defer m.mu.RUnlock()
 	e, ok := m.e2e[ref]
-	return e.e2eBlob, ok, nil
+	m.mu.RUnlock()
+	if !ok {
+		return false, nil
+	}
+	if detail {
+		return true, json.Unmarshal(e.detail, out)
+	}
+	return true, json.Unmarshal(e.head, out)
 }
 
 func (m *memory) e2eHeads(repo string, visit func(model.E2ERecord) bool) error {

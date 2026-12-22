@@ -42,7 +42,7 @@ func inAttempt(run model.Run, at *time.Time) bool {
 }
 
 // E2EReport reads the browser test reports of one run attempt from the artifacts whose names match globs and merges them.
-// What an artifact held is cached by its id, and everything left out is a coverage note. The whole server reads a few artifacts at a time.
+// What an artifact held is cached by its id, and everything left out is a coverage note. The whole server reads a few artifacts and one large run at a time.
 func (d *DiagSource) E2EReport(ctx context.Context, run model.Run, globs []string) (model.E2ERecord, error) {
 	rec := model.E2ERecord{
 		Ref: run.RunRef, RunNumber: run.Number, Workflow: run.Workflow, Branch: run.Branch, SHA: run.SHA, At: run.CreatedAt,
@@ -82,24 +82,13 @@ func (d *DiagSource) E2EReport(ctx context.Context, run model.Run, globs []strin
 			wanted = append(wanted, a)
 		}
 	}
-	held, after := e2ereport.NewRun(), len(wanted)
-	for j := range d.readInOrder(ctx, run.Repo, base, wanted) {
-		after--
-		<-j.done
-		switch {
-		case errors.Is(j.err, errTooManyReads):
-			skip(model.SkipTooManyArtifacts, j.a.Name, 1)
-		case j.err != nil:
-			skip(skipReason(j.err), j.a.Name, 1)
-		case j.got.E2E != nil:
-			j.got.E2E.CreatedAt, j.got.E2E.ExpiresAt = j.a.CreatedAt, j.a.ExpiresAt
-			held.Add(j.got.E2E, after > 0)
-		}
-		j.turn.free()
+	large := turn{slots: e2eLarge}
+	defer large.free()
+	held, notes, err := d.gather(ctx, run.Repo, base, wanted, &large)
+	if err != nil {
+		return model.E2ERecord{}, err
 	}
-	if ctx.Err() != nil {
-		return model.E2ERecord{}, ctx.Err()
-	}
+	rec.Coverage = append(rec.Coverage, notes...)
 	runs, notes := e2ereport.Build(run.Repo+"#"+strconv.FormatInt(run.ID, 10)+"#"+strconv.Itoa(run.Attempt), held.Artifacts)
 	rec.Runs, rec.Coverage = runs, append(rec.Coverage, notes...)
 	return rec, nil

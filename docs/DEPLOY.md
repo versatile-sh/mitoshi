@@ -191,6 +191,12 @@ On SIGTERM the server stops accepting, cancels the context every request inherit
 
 With `networkPolicy.enabled`, two optional egress rules open only what a feature needs, each off by default and each refused when enabled without peers: `networkPolicy.s3` for the `platform.blobs` endpoint and `networkPolicy.ai` for the `ai.providers` hosts. Both take `peers` (NetworkPolicyPeer objects: an `ipBlock` for a cloud endpoint, a `podSelector` or `namespaceSelector` for MinIO or a model server in the cluster) and `ports` (default 443). A NetworkPolicy matches addresses, not host names, so keep `ai.egress.allowed_hosts` as the server-side allow-list and list the provider address ranges here. Postgres has its own rule (`networkPolicy.postgres`). Every key is checked by `values.schema.json`, so a misspelled key fails `helm lint` and `helm template`.
 
+### Memory and scratch space
+
+The pod may use 512Mi (`resources.limits.memory`), and `goMemLimit` sets `GOMEMLIMIT` for the server to 384MiB, three quarters of it. Change both together: with a runtime limit close to the limit of the pod or above it, Kubernetes can kill the server while it reads several large test reports.
+
+`/tmp` of the pod is a volume on the disk of the node, capped by `tmp.sizeLimit` (16Gi). The server unpacks the archives of [end-to-end reports](guide/27-end-to-end-tests.md) there while it reads them, and keeps up to 256 MB of opened screenshots and videos. With github.com it takes 12Gi at most: eight archives being read, three being opened for a screenshot or video and one kept, each of 1Gi. Kubernetes evicts a pod that goes over the limit, so keep `tmp.sizeLimit` above that.
+
 ### Scraping /metrics
 
 In team mode `GET /metrics` answers only to the ingest token as a bearer token or to an admin session (`internal/server/ops.go`); anything else gets `401` and an `authz.metrics` audit entry. Prometheus has no session, so it sends the ingest token. Create or rotate the token in Settings (`POST /api/settings/ingest-token/rotate`, an admin action), keep it in a Secret and reference it from the scrape config:

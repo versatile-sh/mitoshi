@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
+	"iter"
 	"slices"
 	"strconv"
 	"time"
@@ -28,64 +30,6 @@ func (p *postgres) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 		return err
 	}
 	ref := rec.Ref
-	var runs, tests, media [][]any
-	coverage, err := json.Marshal(rec.Report().Coverage)
-	if err != nil {
-		return err
-	}
-	addMedia := func(m model.E2EMedia) error {
-		raw, err := json.Marshal(m)
-		if err != nil {
-			return err
-		}
-		loc, err := json.Marshal(m.Loc)
-		media = append(media, []any{tenant, ref.Provider, ref.Repo, ref.ID, ref.Attempt, m.ID, rec.At, raw, loc})
-		return err
-	}
-	for _, r := range rec.Runs {
-		for _, t := range r.Tests {
-			row, err := json.Marshal(t.Test)
-			if err != nil {
-				return err
-			}
-			attempts, err := json.Marshal(t.Attempts)
-			if err != nil {
-				return err
-			}
-			tests = append(tests, []any{tenant, ref.Provider, ref.Repo, ref.ID, ref.Attempt, t.Test.ID, r.Run.Framework, rec.At, row, attempts})
-			for _, a := range t.Attempts {
-				for _, m := range a.Media {
-					if err := addMedia(m); err != nil {
-						return err
-					}
-				}
-			}
-		}
-		spec := []specMediaRow{}
-		for key, list := range r.SpecMedia {
-			spec = append(spec, specMediaRow{key, list})
-			for _, m := range list {
-				if err := addMedia(m); err != nil {
-					return err
-				}
-			}
-		}
-		specRaw, err := json.Marshal(spec)
-		if err != nil {
-			return err
-		}
-		n := len(r.Run.Tests)
-		r.Run.Tests = nil
-		report, err := json.Marshal(r.Run)
-		if err != nil {
-			return err
-		}
-		runs = append(runs, []any{
-			tenant, ref.Provider, ref.Repo, ref.ID, ref.Attempt, r.Run.Framework, rec.At, rec.RunNumber, rec.Workflow, rec.Branch, rec.SHA, rec.RefClass,
-			n, report, specRaw, coverage,
-		})
-	}
-	key := []string{"tenant", "provider", "repo", "run_id", "attempt"}
 	return p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 28))", ref.Repo); err != nil {
 			return err
@@ -95,16 +39,17 @@ func (p *postgres) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 				return err
 			}
 		}
-		for _, c := range []struct {
-			table string
-			cols  []string
-			rows  [][]any
+		key := []any{tenant, ref.Provider, ref.Repo, ref.ID, ref.Attempt}
+		for _, t := range []struct {
+			name string
+			cols []string
+			rows iter.Seq2[[]any, error]
 		}{
-			{"e2e_runs", append(key[:5:5], "framework", "at", "run_number", "workflow", "branch", "sha", "ref_class", "tests", "report", "spec_media", "coverage"), runs},
-			{"e2e_tests", append(key[:5:5], "test_id", "framework", "at", "test", "attempts"), tests},
-			{"e2e_media", append(key[:5:5], "media_id", "at", "media", "location"), media},
+			{"e2e_runs", []string{"framework", "at", "run_number", "workflow", "branch", "sha", "ref_class", "tests", "report", "spec_media", "coverage"}, e2eRunRows(rec)},
+			{"e2e_tests", []string{"test_id", "framework", "at", "test", "attempts"}, e2eTestRows(rec)},
+			{"e2e_media", []string{"media_id", "at", "media", "location"}, e2eMediaRows(rec)},
 		} {
-			if err := insertRows(ctx, tx, c.table, c.cols, c.rows); err != nil {
+			if err := insertRows(ctx, tx, t.name, t.cols, key, t.rows); err != nil {
 				return err
 			}
 		}
@@ -112,32 +57,97 @@ func (p *postgres) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 	})
 }
 
-const insertBatch = 500
-
-func insertRows(ctx context.Context, tx pgx.Tx, table string, cols []string, rows [][]any) error {
-	query := "INSERT INTO " + table + " ("
-	values := ") VALUES ("
-	for i, c := range cols {
-		if i > 0 {
-			query += ", "
-			values += ", "
+func asPlainJSON(values ...any) ([]any, error) {
+	out := make([]any, len(values))
+	for i, v := range values {
+		raw, err := jsonv2.Marshal(v, plainJSON)
+		if err != nil {
+			return nil, err
 		}
-		query += c
-		values += "$" + strconv.Itoa(i+1)
+		out[i] = raw
+	}
+	return out, nil
+}
+
+func e2eRunRows(rec model.E2ERecord) iter.Seq2[[]any, error] {
+	return func(yield func([]any, error) bool) {
+		for _, r := range rec.Runs {
+			media := []specMediaRow{}
+			for key, list := range r.SpecMedia {
+				media = append(media, specMediaRow{key, list})
+			}
+			n := len(r.Run.Tests)
+			r.Run.Tests = nil
+			raw, err := asPlainJSON(r.Run, media, rec.Report().Coverage)
+			if !yield(append([]any{r.Run.Framework, rec.At, rec.RunNumber, rec.Workflow, rec.Branch, rec.SHA, rec.RefClass, n}, raw...), err) {
+				return
+			}
+		}
+	}
+}
+
+func e2eTestRows(rec model.E2ERecord) iter.Seq2[[]any, error] {
+	return func(yield func([]any, error) bool) {
+		for _, r := range rec.Runs {
+			for _, t := range r.Tests {
+				raw, err := asPlainJSON(t.Test, t.Attempts)
+				if !yield(append([]any{t.Test.ID, r.Run.Framework, rec.At}, raw...), err) {
+					return
+				}
+			}
+		}
+	}
+}
+
+func e2eMediaRows(rec model.E2ERecord) iter.Seq2[[]any, error] {
+	return func(yield func([]any, error) bool) {
+		stopped := false
+		rec.EachMedia(func(m *model.E2EMedia) {
+			if stopped {
+				return
+			}
+			raw, err := asPlainJSON(m, m.Loc)
+			stopped = !yield(append([]any{m.ID, rec.At}, raw...), err)
+		})
+	}
+}
+
+const (
+	insertBatch = 500
+	insertBytes = 4 << 20
+)
+
+func insertRows(ctx context.Context, tx pgx.Tx, table string, cols []string, key []any, rows iter.Seq2[[]any, error]) error {
+	query := "INSERT INTO " + table + " (tenant, provider, repo, run_id, attempt"
+	values := ") VALUES ($1, $2, $3, $4, $5"
+	for i, c := range cols {
+		query += ", " + c
+		values += ", $" + strconv.Itoa(len(key)+i+1)
 	}
 	query += values + ") ON CONFLICT DO NOTHING"
-	for len(rows) > 0 {
-		n := min(len(rows), insertBatch)
-		batch := &pgx.Batch{}
-		for _, r := range rows[:n] {
-			batch.Queue(query, r...)
+	batch, size := &pgx.Batch{}, 0
+	for r, err := range rows {
+		if err != nil {
+			return err
+		}
+		batch.Queue(query, append(key[:len(key):len(key)], r...)...)
+		for _, v := range r {
+			if raw, ok := v.([]byte); ok {
+				size += len(raw)
+			}
+		}
+		if batch.Len() < insertBatch && size < insertBytes {
+			continue
 		}
 		if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 			return err
 		}
-		rows = rows[n:]
+		batch, size = &pgx.Batch{}, 0
 	}
-	return nil
+	if batch.Len() == 0 {
+		return nil
+	}
+	return tx.SendBatch(ctx, batch).Close()
 }
 
 func scanE2ERun(rows pgx.Rows) (model.E2ERecord, model.E2ERunRecord, int, error) {
