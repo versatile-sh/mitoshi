@@ -126,6 +126,8 @@ func (c *Client) RateRemaining() int
 
 All success bodies are JSON in the documented shape, never wrapped. An `attempt` of `0` means the latest attempt.
 
+The JSON answer of a `GET` is sent with gzip when the request accepts it and comes from the dashboard itself (`Sec-Fetch-Site: same-origin`) or from a program that sends no cookie. Every other answer is plain, so another site that makes a browser ask for it learns nothing from its size (the BREACH attack).
+
 ### Error envelope
 
 Every error is an RFC 9457 `application/problem+json` body and every response, success or error, carries `X-Request-Id` (an inbound value matching `[A-Za-z0-9._-]{8,64}` is kept, otherwise one is generated):

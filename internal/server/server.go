@@ -338,7 +338,7 @@ func allowedPatterns(opt Options) []string {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	s.routes(mux)
-	h := httpx.MethodProblems(mux)
+	h := httpx.MethodProblems(httpx.CompressJSON(mux))
 	if s.gate != nil {
 		h = s.gate.Wrap(h)
 	}
