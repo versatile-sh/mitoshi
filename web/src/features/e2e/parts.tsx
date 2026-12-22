@@ -23,6 +23,7 @@ import {
 } from '../../ui'
 import { causeParts } from './causeText'
 import {
+  isAside,
   ms,
   notableText,
   outcomeLabel,
@@ -32,7 +33,15 @@ import {
   totalsText,
   withCarried,
 } from './derive'
-import { outcomes, type E2ETest, type FailureAge, type FlakySign, type Outcome, type Totals } from './types'
+import {
+  outcomes,
+  type E2ETest,
+  type FailureAge,
+  type FlakySign,
+  type Outcome,
+  type TestStat,
+  type Totals,
+} from './types'
 
 export const outcomeIcon: Record<Outcome, IconName> = {
   failed: 'x',
@@ -240,6 +249,9 @@ export const TestLine = ({
   </span>
 )
 
+/** Says that a whole row opens, where its name has no line under it. */
+export const RowGo = () => <Icon name="chevron-right" size={14} className="e2e-row-go" />
+
 /** The first words of an error on one line; the whole of it is in the test, which the row opens. */
 export const ErrorLine = ({ text }: { text: string }) => {
   const { name, about } = causeParts(text)
@@ -264,6 +276,26 @@ export const RowFlag = ({ icon, tone, word, children }: FlagProps) => (
       </span>
     )}
   </Tooltip>
+)
+
+/** What a test is over many runs, beside its name: broken on the default branch, or set aside. */
+export const StatMarks = ({ test: t }: { test: Pick<TestStat, 'broken' | 'quarantine'> }) => (
+  <>
+    {t.broken ? (
+      <RowFlag icon="x-circle" tone="danger" word="Broken">
+        At least the last two runs on the default branch failed after a pass.
+      </RowFlag>
+    ) : null}
+    {t.quarantine ? (
+      <RowFlag
+        icon="shield"
+        tone={isAside(t) ? 'neutral' : 'warn'}
+        word={isAside(t) ? 'Quarantined' : 'Quarantine ended'}
+      >
+        {quarantineText(t.quarantine)}
+      </RowFlag>
+    ) : null}
+  </>
 )
 
 type ResultBarProps = { totals: Totals; carried?: number; quiet?: boolean }
