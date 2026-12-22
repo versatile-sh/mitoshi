@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { comparePages } from './comparePages'
+import { demoAnswer } from './demoAnswer'
 
 export const REPO = 'versatile-sh/vtc'
 export const RUN = `${REPO}/50322554217/0`
@@ -18,11 +19,9 @@ export type PageCase = {
 type DemoPr = { summary?: Record<string, unknown> }
 
 const patchPr = (number: string, edit: (detail: DemoPr) => void) => async (page: Page) => {
-  await page.route(`**/demo/pr/${number}.json`, async (route) => {
-    const response = await route.fetch()
-    const detail = (await response.json()) as DemoPr
+  await demoAnswer<DemoPr>(page, `pr/${number}.json`, (detail) => {
     edit(detail)
-    await route.fulfill({ response, json: detail })
+    return detail
   })
   await page.reload()
   await page.getByText('Telemetry unavailable').waitFor()
@@ -107,12 +106,8 @@ export const choose = (label: string, option: string) => async (page: Page) => {
   else await host.locator('.segmented-item', { hasText: option }).click()
 }
 
-const edited = (path: string, edit: (body: Record<string, unknown>) => unknown) => async (page: Page) => {
-  await page.route(`**/demo/${path}.json`, async (route) => {
-    const response = await route.fetch()
-    await route.fulfill({ response, json: edit((await response.json()) as Record<string, unknown>) })
-  })
-}
+const edited = (path: string, edit: (body: Record<string, unknown>) => unknown) => (page: Page) =>
+  demoAnswer(page, `${path}.json`, edit)
 
 const MACHINES = { hash: `${RUN_TESTS}&view=timeline`, query: 'e2e=machines' }
 
@@ -145,14 +140,11 @@ const noErrors = { errors: [], total: 0, failures: 0 }
 
 type SampleErrors = { can_read_text?: boolean; error?: { message?: string }; errors?: { message?: string }[] }
 
-const withoutErrorText = (path: string) => async (page: Page) => {
-  await page.route(`**/demo/${path}.json`, async (route) => {
-    const response = await route.fetch()
-    const body = (await response.json()) as SampleErrors
+const withoutErrorText = (path: string) => (page: Page) =>
+  demoAnswer<SampleErrors>(page, `${path}.json`, (body) => {
     for (const e of [body.error, ...(body.errors ?? [])]) delete e?.message
-    await route.fulfill({ response, json: { ...body, can_read_text: false } })
+    return { ...body, can_read_text: false }
   })
-}
 
 const patched = (path: string, over: Record<string, unknown>) =>
   edited(path, (body) => ({ ...body, ...over }))

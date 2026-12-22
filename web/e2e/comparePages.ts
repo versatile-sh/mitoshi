@@ -6,18 +6,15 @@ import type {
   TestDelta,
   ToolComparison,
 } from '../src/features/e2e/compareTypes'
+import { demoAnswer } from './demoAnswer'
 import type { PageCase } from './pages'
 
 const LISTED = 100
 
 const edited =
   <T>(path: string, edit: (body: T) => T) =>
-  async (page: Page) => {
-    await page.route(`**/demo/${path}.json`, async (route) => {
-      const response = await route.fetch()
-      await route.fulfill({ response, json: edit((await response.json()) as T) })
-    })
-  }
+  (page: Page) =>
+    demoAnswer(page, `${path}.json`, edit)
 
 const nothing: TestDelta = { count: 0, partial: false, tests: [] }
 const unknown = { new: null, known: null, unknown: null }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { demoAnswer } from './demoAnswer'
 import { REPO, RUN } from './pages'
 
 const ERROR = '6ca223b12faca12d'
@@ -9,12 +10,8 @@ const MOST_NODES = 20_000
 type Row = Record<string, unknown>
 type Answer = Record<string, Row[]>
 
-const answer = async (page: Page, path: string, edit: (body: Answer) => Answer) => {
-  await page.route(`**/demo/${path}.json*`, async (route) => {
-    const response = await route.fetch()
-    await route.fulfill({ response, json: edit((await response.json()) as Answer) })
-  })
-}
+const answer = (page: Page, path: string, edit: (body: Answer) => Answer) =>
+  demoAnswer(page, `${path}.json*`, edit)
 
 /** Answers with one page after another of rows like the first one of the sample. */
 const endless = async (page: Page, path: string, key: string) => {
