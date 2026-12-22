@@ -203,22 +203,6 @@ const LogsResults = ({ query, fallback, view, onView, fleet, answer, onQuery }: 
         <>
           <div className={`panel-frame logs-body${room ? '' : ' is-whole'}`}>
             <Cell
-              id="logs-histogram"
-              body="chart"
-              title="Matching lines over time"
-              info="Lines that match the query, grouped in equal time buckets. The red part of a bar is the share of error lines."
-              meta={`${formatCount(total)} lines · ${formatCount(errors)} errors`}
-              data={buckets.map((b) => ({
-                from: new Date(b.start).toISOString(),
-                lines: b.total,
-                errors: b.errors,
-              }))}
-            >
-              <div className="logs-chart">
-                {first ? <Skeleton lines={3} /> : <Histogram buckets={buckets} />}
-              </div>
-            </Cell>
-            <Cell
               id="logs-fields"
               size={room ? 'fill' : 'grow'}
               title="Fields"
@@ -237,80 +221,98 @@ const LogsResults = ({ query, fallback, view, onView, fleet, answer, onQuery }: 
                 </div>
               )}
             </Cell>
-            <Cell
-              id="logs-lines"
-              size={room ? 'fill' : 'grow'}
-              title="Lines"
-              info="Newest first. Select a line to see its full text and the run it came from. Repeated joins the loaded lines that say the same thing, whatever their numbers, times and ids."
-              meta={first ? undefined : `${linesLabel(lines.length)}${isFetching ? ' · updating' : ''}`}
-              metaReserve="000 lines"
-              actions={
-                first || lines.length === 0 ? undefined : (
-                  <>
-                    <Segmented
-                      label="Show"
-                      value={view}
-                      options={[
-                        { value: 'lines', label: 'Newest' },
-                        { value: 'repeated', label: 'Repeated' },
-                      ]}
-                      onChange={onView}
-                    />
-                    <ExportMenu lines={lines} visible={visible} total={total} query={query} />
-                  </>
-                )
-              }
-              data={visible}
-            >
-              {first ? (
-                <div className="logs-pad">
-                  <Skeleton lines={8} />
+            <div className="logs-main">
+              <Cell
+                id="logs-histogram"
+                body="chart"
+                title="Matching lines over time"
+                info="Lines that match the query, grouped in equal time buckets. The red part of a bar is the share of error lines."
+                meta={`${formatCount(total)} lines · ${formatCount(errors)} errors`}
+                data={buckets.map((b) => ({
+                  from: new Date(b.start).toISOString(),
+                  lines: b.total,
+                  errors: b.errors,
+                }))}
+              >
+                <div className="logs-chart">
+                  {first ? <Skeleton lines={3} /> : <Histogram buckets={buckets} />}
                 </div>
-              ) : lines.length === 0 ? (
-                <div className="logs-pad">
-                  <NoLines query={query} fallback={fallback} coverage={coverage} onQuery={onQuery} />
-                </div>
-              ) : (
-                <div className="logs-pane">
-                  <div
-                    className="logs-scroll is-flush"
-                    tabIndex={room ? 0 : undefined}
-                    role="region"
-                    aria-label={room ? 'Log lines, scrollable' : 'Log lines'}
-                  >
-                    <ul className="lg-list">
-                      {grouped
-                        ? repeats.slice(0, shown).map((r) => <RepeatRow key={r.key} r={r} />)
-                        : visible.map((l, i) => {
-                            const key = lineKey(l)
-                            return (
-                              <LogRow
-                                key={`${i}-${key}`}
-                                line={l}
-                                open={open.has(key)}
-                                onToggle={() => toggleRow(key)}
-                                fleet={fleet}
-                                dated={dated}
-                              />
-                            )
-                          })}
-                    </ul>
+              </Cell>
+              <Cell
+                id="logs-lines"
+                size={room ? 'fill' : 'grow'}
+                title="Lines"
+                info="Newest first. Select a line to see its full text and the run it came from. Repeated joins the loaded lines that say the same thing, whatever their numbers, times and ids."
+                meta={first ? undefined : `${linesLabel(lines.length)}${isFetching ? ' · updating' : ''}`}
+                metaReserve="000 lines"
+                actions={
+                  first || lines.length === 0 ? undefined : (
+                    <>
+                      <Segmented
+                        label="Show"
+                        value={view}
+                        options={[
+                          { value: 'lines', label: 'Newest' },
+                          { value: 'repeated', label: 'Repeated' },
+                        ]}
+                        onChange={onView}
+                      />
+                      <ExportMenu lines={lines} visible={visible} total={total} query={query} />
+                    </>
+                  )
+                }
+                data={visible}
+              >
+                {first ? (
+                  <div className="logs-pad">
+                    <Skeleton lines={8} />
                   </div>
-                  <div className="lg-foot">
-                    <span className="lg-count mono">
-                      {grouped
-                        ? `${formatCount(rows)} different, in ${linesLabel(lines.length)}`
-                        : shownLabel(visible.length, lines.length, total)}
-                    </span>
-                    {rows > shown ? (
-                      <Button onClick={() => setShown((n) => n + PAGE)}>
-                        {`Show ${formatCount(Math.min(PAGE, rows - shown))} more`}
-                      </Button>
-                    ) : null}
+                ) : lines.length === 0 ? (
+                  <div className="logs-pad">
+                    <NoLines query={query} fallback={fallback} coverage={coverage} onQuery={onQuery} />
                   </div>
-                </div>
-              )}
-            </Cell>
+                ) : (
+                  <div className="logs-pane">
+                    <div
+                      className="logs-scroll is-flush"
+                      tabIndex={room ? 0 : undefined}
+                      role="region"
+                      aria-label={room ? 'Log lines, scrollable' : 'Log lines'}
+                    >
+                      <ul className="lg-list">
+                        {grouped
+                          ? repeats.slice(0, shown).map((r) => <RepeatRow key={r.key} r={r} />)
+                          : visible.map((l, i) => {
+                              const key = lineKey(l)
+                              return (
+                                <LogRow
+                                  key={`${i}-${key}`}
+                                  line={l}
+                                  open={open.has(key)}
+                                  onToggle={() => toggleRow(key)}
+                                  fleet={fleet}
+                                  dated={dated}
+                                />
+                              )
+                            })}
+                      </ul>
+                    </div>
+                    <div className="lg-foot">
+                      <span className="lg-count mono">
+                        {grouped
+                          ? `${formatCount(rows)} different, in ${linesLabel(lines.length)}`
+                          : shownLabel(visible.length, lines.length, total)}
+                      </span>
+                      {rows > shown ? (
+                        <Button onClick={() => setShown((n) => n + PAGE)}>
+                          {`Show ${formatCount(Math.min(PAGE, rows - shown))} more`}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                )}
+              </Cell>
+            </div>
           </div>
         </>
       )}

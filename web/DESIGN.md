@@ -140,6 +140,15 @@ A click inside a page never moves the page: another attempt, job, view or filter
 - A strip shows its active tab by moving the strip alone (`revealInline`). `scrollIntoView` also moves the page, so it is only for a click that asks to go somewhere.
 - `e2e/keepScroll.e2e.ts` holds the pointer, the arrow keys, another tab and back.
 
+### The heads
+
+- **Every title stands at one height.** `h1.page-title` is as tall as a control, with or without a switch, filters or actions beside it, so the title does not jump from one page of the menu to the next.
+- **A phone keeps one row of filters.** Up to 40rem `VariablesBar` shows the first filter and one **Filters** button with the number of the others that are on. The button opens the rest, the saved views and Clear variables under that row (`foldVariables`). A page with one filter folds nothing.
+- **The head of a panel is at most two rows.** Up to 48rem the count stays beside the title, and the controls go to a row of their own that starts at the left edge.
+- **The arrow of a sorted column of figures comes before its label**, so the label and the figures share the right edge.
+
+`e2e/heads.e2e.ts` holds the four.
+
 ### The guard
 
 The bottom-gap check of `e2e/layoutChecks.ts` fails a page whose last panel stops more than `--space-6` above the bottom of the screen while the page itself does not scroll. The double-scroll check fails a page that scrolls while a panel on it scrolls too, from 60rem of content width. The row-overlap check compares the parts of a row that lie in the same layer: an open menu may cover the row it hangs from, and the lines inside the menu are compared with each other. Two checks keep a panel bounded; both use the layout allowlist and carry the rule name `unbounded-panel`.

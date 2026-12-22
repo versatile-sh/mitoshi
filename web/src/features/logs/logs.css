@@ -125,17 +125,18 @@
 .logs-body:not(.is-whole) {
   --chart-plot: 6rem;
 }
-@container page (min-width: 52rem) {
-  .page .panel-frame.logs-body,
-  .page .panel-frame.logs-body:not(.is-whole) {
-    grid-template-rows: auto 1fr;
+.logs-body > .logs-main {
+  gap: var(--gutter-card);
+}
+.page .logs-body > .logs-main > #logs-histogram {
+  flex-grow: 0;
+}
+@container page (max-width: 51.99rem) {
+  .logs-body > .logs-main {
+    display: contents;
   }
-  .logs-body > #logs-histogram {
-    grid-column: 2;
-  }
-  .logs-body > #logs-fields {
-    grid-row: 1 / span 2;
-    grid-column: 1;
+  .logs-main > #logs-histogram {
+    order: -1;
   }
 }
 .logs-body :is(#logs-fields, #logs-lines) > .cell-body {

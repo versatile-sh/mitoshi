@@ -362,6 +362,9 @@
   gap: var(--space-2) var(--space-4);
   min-inline-size: 0;
 }
+h1.page-title {
+  line-height: var(--control-height);
+}
 .page-title-row > .page-title {
   flex: 0 1 auto;
 }
@@ -545,6 +548,17 @@
     order: 2;
     inline-size: 100%;
     margin-inline-start: 0;
+  }
+  .cell-head:has(
+      > .cell-actions > :not(.btn, a, .switch, .cell-menu, .panel-menu, .visually-hidden),
+      > .cell-actions > :is(.btn, a):not(.btn-icon) ~ :is(.btn, a):not(.btn-icon)
+    )
+    .cell-meta {
+    order: 0;
+    flex-basis: auto;
+  }
+  .toolbar {
+    justify-content: flex-start;
   }
 }
 .page-actions {
@@ -743,6 +757,9 @@
   letter-spacing: inherit;
   text-transform: inherit;
   cursor: pointer;
+}
+.col-num .dt-sort {
+  flex-direction: row-reverse;
 }
 .dt-sort:hover,
 .dt-sort.is-active {

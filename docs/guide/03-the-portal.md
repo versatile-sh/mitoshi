@@ -6,7 +6,7 @@ Every page follows the repositories, time range and variables chosen in the top 
 
 ## Filters, saved views and comparison
 
-The filters sit in the header row of the page, above the content, which scrolls on its own while the sidebar and top bar stay put. A repository page shows them in its header; fleet pages show them under the top bar.
+The filters sit in the header row of the page, above the content, which scrolls on its own while the sidebar and top bar stay put. A repository page shows them in its header; fleet pages show them under the top bar. A phone keeps the first filter in sight and a **Filters** button with the number of the others that are on; the button opens the rest, the saved views and **Clear variables**.
 
 | Variable | Values | Address |
 |---|---|---|
