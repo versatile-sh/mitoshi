@@ -25,6 +25,8 @@ var newToolCalls = map[string]string{
 	"get_webhook_health": `{"repo":"x/y"}`,
 	"get_queue":          `{"repo":"x/y"}`,
 	"get_cost":           `{"repo":"x/y"}`,
+	"get_tuning":         `{"repo":"x/y"}`,
+	"get_delivery":       `{"repo":"x/y"}`,
 	"list_e2e_runs":      `{"repo":"x/y"}`,
 	"get_e2e_run":        `{"repo":"x/y","run_id":5}`,
 	"get_e2e_comparison": `{"repo":"x/y","number":7}`,
@@ -42,7 +44,7 @@ func TestMCPHTTPListsTheReadTools(t *testing.T) {
 	for _, raw := range rpcResult(t, rec)["result"].(map[string]any)["tools"].([]any) {
 		names[raw.(map[string]any)["name"].(string)] = true
 	}
-	if len(names) != 23 {
+	if len(names) != 25 {
 		t.Fatalf("tools = %v", names)
 	}
 	for name := range newToolCalls {
