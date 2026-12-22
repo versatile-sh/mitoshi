@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { isLoopback } from '../../lib/loopback'
 import { sameRepo } from '../../lib/workspace'
 import { Button, CodeBlock, Dialog, ErrorState, Note, SelectField, Skeleton } from '../../ui'
@@ -79,16 +80,21 @@ const BadgeBody = ({ repo }: { repo: string }) => {
 
 /** The action that gives the Markdown of the badge of a repository; one of this machine has no address for a README. */
 export const BadgeAction = ({ repo }: { repo: string }) => {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState<boolean>()
   if (isLocalRepo(repo)) return null
   return (
     <>
       <Button icon="image" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         Badge
       </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Badge for a README">
-        <BadgeBody repo={repo} />
-      </Dialog>
+      {open === undefined
+        ? null
+        : createPortal(
+            <Dialog open={open} onClose={() => setOpen(false)} title="Badge for a README">
+              <BadgeBody repo={repo} />
+            </Dialog>,
+            document.body,
+          )}
     </>
   )
 }
