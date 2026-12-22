@@ -20,25 +20,24 @@ A registry that turns the typed result of a tool (a tool of the MCP registry) in
 
 ## Kinds
 
-| Kind             | Payload                                                                        | Renders                                                                            | Tool                     |
-| ---------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ------------------------ |
-| `insight`        | `{ groups: FindingGroup[]; analysed?: number }`                                | `FindingsTable` and `SavingsPanel`                                                 | MCP `get_insights`       |
-| `finding`        | `{ findings: Finding[] }`                                                      | a list of findings with severity, action and savings                               | MCP `get_findings`       |
-| `diagnosis`      | `{ run: { repo; id; attempt }; failures: Failure[] }`                          | `FailureCard` per failure                                                          | MCP `get_diagnosis`      |
-| `run_summary`    | `{ runs: RunSummary[] }`                                                       | `RunsTable`                                                                        | MCP `list_runs`          |
-| `trend_series`   | `{ label; values: number[]; mark?; tone? }`                                    | `Trendline` with a caption                                                         | MCP `get_trend`          |
-| `analysis`       | `{ run; wall_s; findings; critical_path?; ... }`                               | key facts of a run and its findings                                                | MCP `analyze_run`        |
-| `compare`        | `{ a: { run; wall_s }; b: { run; wall_s }; jobs; steps }`                      | the two runs and the biggest movers per job and step                               | MCP `compare_runs`       |
-| `fix_prompt`     | `{ run; prompt; notice? }`                                                     | the prompt in a copyable code block                                                | MCP `get_fix_prompt`     |
-| `log_hits`       | `{ lines; total; returned? }`                                                  | up to 20 matching log lines with their job and step                                | MCP `search_logs`        |
-| `pr_checks`      | `{ pr; checks; checks_total; truncated? }`                                     | the pull request head and its check rollup                                         | MCP `get_pr`             |
-| `e2e_runs`       | `{ runs; total; pass_rate; flaky_rate; p50_ms }`                               | the rates and the runs with browser tests                                          | MCP `list_e2e_runs`      |
-| `e2e_run`        | `{ repo; run_id; run_attempt; runs: [{ totals; shards; tests; matched }] }`    | the counts, a missing shard and the tests to look at, per tool                     | MCP `get_e2e_run`        |
-| `e2e_test`       | `{ test; attempts; attempts_total }`                                           | each attempt with its error, steps and kept media                                  | MCP `get_e2e_test`       |
-| `e2e_history`    | `{ repo; test; results; first_failing; projects }`                             | the first failing commit, the past results and the projects                        | MCP `get_e2e_history`    |
-| `e2e_comparison` | `{ repo; runs: [{ tools: [{ base; gaps; failed; flaky; tests; matched }] }] }` | the base with its totals, what may be missing and the tests of each list, per tool | MCP `get_e2e_comparison` |
+| Kind           | Payload                                                                     | Renders                                                        | Tool                  |
+| -------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------- |
+| `insight`      | `{ groups: FindingGroup[]; analysed?: number }`                             | `FindingsTable` and `SavingsPanel`                             | MCP `get_insights`    |
+| `finding`      | `{ findings: Finding[] }`                                                   | a list of findings with severity, action and savings           | MCP `get_findings`    |
+| `diagnosis`    | `{ run: { repo; id; attempt }; failures: Failure[] }`                       | `FailureCard` per failure                                      | MCP `get_diagnosis`   |
+| `run_summary`  | `{ runs: RunSummary[] }`                                                    | `RunsTable`                                                    | MCP `list_runs`       |
+| `trend_series` | `{ label; values: number[]; mark?; tone? }`                                 | `Trendline` with a caption                                     | MCP `get_trend`       |
+| `analysis`     | `{ run; wall_s; findings; critical_path?; ... }`                            | key facts of a run and its findings                            | MCP `analyze_run`     |
+| `compare`      | `{ a: { run; wall_s }; b: { run; wall_s }; jobs; steps }`                   | the two runs and the biggest movers per job and step           | MCP `compare_runs`    |
+| `fix_prompt`   | `{ run; prompt; notice? }`                                                  | the prompt in a copyable code block                            | MCP `get_fix_prompt`  |
+| `log_hits`     | `{ lines; total; returned? }`                                               | up to 20 matching log lines with their job and step            | MCP `search_logs`     |
+| `pr_checks`    | `{ pr; checks; checks_total; truncated? }`                                  | the pull request head and its check rollup                     | MCP `get_pr`          |
+| `e2e_runs`     | `{ runs; total; pass_rate; flaky_rate; p50_ms }`                            | the rates and the runs with browser tests                      | MCP `list_e2e_runs`   |
+| `e2e_run`      | `{ repo; run_id; run_attempt; runs: [{ totals; shards; tests; matched }] }` | the counts, a missing shard and the tests to look at, per tool | MCP `get_e2e_run`     |
+| `e2e_test`     | `{ test; attempts; attempts_total }`                                        | each attempt with its error, steps and kept media              | MCP `get_e2e_test`    |
+| `e2e_history`  | `{ repo; test; results; first_failing; projects }`                          | the first failing commit, the past results and the projects    | MCP `get_e2e_history` |
 
-`e2e_comparison` has a chunk of its own, `comparisonView.tsx`: it is drawn with the comparison of the Tests tab of a run.
+`e2e_comparison` is what MCP `get_e2e_comparison` answers: `{ repo; runs: [{ tools: [{ base; gaps; failed; flaky; tests; matched }] }] }`. It shows the base with its totals, what may be missing and the tests of each list, per tool, with the table of the Compare view of a run. Its guard is in `comparisonGuard.ts` and its view in `comparisonView.tsx`, a chunk of its own.
 
 Payload types are our model types (`model/types`, `features/*/types`). Guards in `guards.ts` check the fields the views read, with no schema library: a payload that fails its guard becomes the fallback, never a half-rendered card.
 

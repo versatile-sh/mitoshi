@@ -318,47 +318,21 @@ export type E2EHistoryResult = {
   projects: E2EStatLine[]
 }
 
-export type E2ECount = { count: number; partial?: boolean } | null
-export type E2EComparedLine = E2ENamed & { list: string }
-export type E2EComparedTool = {
-  framework: Framework
-  base: Record<string, unknown> | null
-  gaps: string[]
-  totals: Totals | null
-  failed: Record<'new' | 'known' | 'unknown' | 'fixed', E2ECount>
-  flaky: Record<'new' | 'known' | 'unknown' | 'gone', E2ECount>
-  added: E2ECount
-  removed: E2ECount
-  changed: E2ECount
-  tests: E2EComparedLine[]
-  matched: number
-}
-export type E2EComparedRun = {
-  run_id: number
-  run_attempt: number
-  running: boolean
-  workflow: string
-  base_branch: string
-  tools: E2EComparedTool[]
-}
-export type E2EComparisonResult = {
-  repo: string
-  runs: E2EComparedRun[]
-  reading?: number
-  looking?: number
-}
-
-const allNumbers = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
+/** Whether each of these keys holds a finite number. */
+export const allNumbers = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
   keys.every((k) => isNumber(o[k]))
 
-const allTexts = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
+/** Whether each of these keys holds a text. */
+export const allTexts = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
   keys.every((k) => typeof o[k] === 'string')
 
-const isFramework = (v: unknown): v is Framework => v === 'playwright' || v === 'cypress'
+/** Whether a value names a tool the pages know. */
+export const isFramework = (v: unknown): v is Framework => v === 'playwright' || v === 'cypress'
 
 const isOutcome = (v: unknown): v is Outcome => outcomes.some((o) => o === v)
 
-const isTotals = (v: unknown): v is Totals =>
+/** Whether a value has the counts of a suite. */
+export const isTotals = (v: unknown): v is Totals =>
   isRecord(v) &&
   allNumbers(v, ['tests', 'passed', 'failed', 'skipped']) &&
   isNullableNumber(v['flaky']) &&
@@ -453,40 +427,3 @@ export const isE2EHistoryResult = (v: unknown): v is E2EHistoryResult =>
   (v['first_failing'] === null || isE2EPastLine(v['first_failing'])) &&
   Array.isArray(v['projects']) &&
   v['projects'].every(isE2EStatLine)
-
-const isE2ECount = (v: unknown): v is E2ECount => v === null || (isRecord(v) && isNumber(v['count']))
-
-const haveCounts = (v: unknown, keys: readonly string[]): boolean =>
-  isRecord(v) && keys.every((k) => isE2ECount(v[k]))
-
-const isE2EComparedLine = (v: unknown): v is E2EComparedLine =>
-  isRecord(v) && isE2ENamed(v) && typeof v['list'] === 'string'
-
-const isE2EComparedTool = (v: unknown): v is E2EComparedTool =>
-  isRecord(v) &&
-  isFramework(v['framework']) &&
-  (v['base'] === null || (isRecord(v['base']) && allNumbers(v['base'], ['run_id', 'run_attempt']))) &&
-  Array.isArray(v['gaps']) &&
-  v['gaps'].every((g) => typeof g === 'string') &&
-  (v['totals'] === null || isTotals(v['totals'])) &&
-  haveCounts(v['failed'], ['new', 'known', 'unknown', 'fixed']) &&
-  haveCounts(v['flaky'], ['new', 'known', 'unknown', 'gone']) &&
-  haveCounts(v, ['added', 'removed', 'changed']) &&
-  Array.isArray(v['tests']) &&
-  v['tests'].every(isE2EComparedLine) &&
-  isNumber(v['matched'])
-
-const isE2EComparedRun = (v: unknown): v is E2EComparedRun =>
-  isRecord(v) &&
-  allNumbers(v, ['run_id', 'run_attempt']) &&
-  allTexts(v, ['workflow', 'base_branch']) &&
-  typeof v['running'] === 'boolean' &&
-  Array.isArray(v['tools']) &&
-  v['tools'].every(isE2EComparedTool)
-
-export const isE2EComparisonResult = (v: unknown): v is E2EComparisonResult =>
-  isRecord(v) &&
-  typeof v['repo'] === 'string' &&
-  Array.isArray(v['runs']) &&
-  v['runs'].every(isE2EComparedRun) &&
-  ['reading', 'looking'].every((k) => v[k] === undefined || isNumber(v[k]))

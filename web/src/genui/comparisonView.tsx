@@ -15,7 +15,7 @@ import type {
   E2EComparedTool,
   E2EComparisonResult,
   E2ECount,
-} from './guards'
+} from './comparisonGuard'
 import './genui.css'
 
 const rowOf = (t: E2EComparedLine) => ({ ...t, title_path: t.title.split(' › ') })

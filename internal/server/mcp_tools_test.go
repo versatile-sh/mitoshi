@@ -27,9 +27,9 @@ var newToolCalls = map[string]string{
 	"get_cost":           `{"repo":"x/y"}`,
 	"list_e2e_runs":      `{"repo":"x/y"}`,
 	"get_e2e_run":        `{"repo":"x/y","run_id":5}`,
+	"get_e2e_comparison": `{"repo":"x/y","number":7}`,
 	"get_e2e_test":       `{"repo":"x/y","run_id":5,"test":"00000000000000000000000000000000"}`,
 	"get_e2e_history":    `{"repo":"x/y","test":"00000000000000000000000000000000"}`,
-	"get_e2e_comparison": `{"repo":"x/y","number":7}`,
 }
 
 func TestMCPHTTPListsTheReadTools(t *testing.T) {

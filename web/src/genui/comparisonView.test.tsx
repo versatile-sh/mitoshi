@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vite-plus/test'
+import { isE2EComparisonResult } from './comparisonGuard'
 import { E2EComparisonView } from './comparisonView'
-import { isE2EComparisonResult } from './guards'
 import { normalizeResult } from './normalize'
 import { kindOfTool, resolveResult } from './registry'
 

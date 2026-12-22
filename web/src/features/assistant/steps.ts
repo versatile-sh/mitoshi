@@ -16,9 +16,9 @@ const labels: Readonly<Record<string, string>> = {
   get_pr: 'Read a pull request',
   list_e2e_runs: 'List browser test runs',
   get_e2e_run: 'Read the browser tests of a run',
+  get_e2e_comparison: 'Compare browser tests with their base',
   get_e2e_test: 'Read one browser test',
   get_e2e_history: 'Read the history of a test',
-  get_e2e_comparison: 'Compare browser tests with their base',
 }
 
 export const toolLabel = (tool: string): string =>
