@@ -16,8 +16,11 @@ const none: Source[] = []
 export const isSurface = (source: string | undefined): boolean =>
   source === INTERFACE || source === ACCESSIBILITY
 
-/** The views about the interface that a run offers: both for one with browser tests, which also say how to get them, and for any other what its artifacts have. `browser` is null while nobody knows yet. */
-export const useSurfaces = (run: RunKey, browser: boolean | null): Source[] => {
+const opensPages = (tool: string): boolean => tool === 'playwright' || tool === 'cypress'
+
+/** The views about the interface that a run offers: both for one whose `tools` open pages, which also say how to get them, and for any other what its artifacts have. `tools` is null while nobody knows yet. */
+export const useSurfaces = (run: RunKey, tools: readonly string[] | null): Source[] => {
+  const browser = tools === null ? null : tools.some(opensPages)
   const { currentData } = useRunInterface(run, browser !== false)
   if (browser) return both
   if (browser === null || !currentData || currentData.sources.length === 0) return none

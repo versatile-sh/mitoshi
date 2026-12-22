@@ -81,9 +81,18 @@ func (o options) interfaceTests(ctx context.Context, v viewer, run model.Run, te
 	if !ok || (o.format != "md" && !o.summary && !o.comment && o.minCoverage == nil && o.maxNewA11y == nil) {
 		return interfaceTests{}
 	}
-	t, err := iv.Interface(ctx, run, countsOf(tests.c).failed)
+	t, err := iv.Interface(ctx, run, failedOnPages(tests.c))
 	t.err = err
 	return t
+}
+
+func failedOnPages(c model.E2EComparison) (n int) {
+	for _, t := range c.Runs {
+		if uicover.OpensPages(t.Framework) {
+			n += t.Totals.Failed
+		}
+	}
+	return n
 }
 
 func (o *options) interfaceFlags(flag func(name, usage string, set func(string) error)) {

@@ -83,7 +83,9 @@ func (h *hub) ChangedFiles(context.Context, string, int) ([]string, bool, error)
 type tests struct{ failed int }
 
 func (t tests) Report(_ context.Context, run model.Run) (model.E2ERunReport, error) {
-	return model.E2ERunReport{RunID: run.ID, Runs: []model.E2ERun{{Totals: model.E2ETotals{Failed: t.failed}}}}, nil
+	return model.E2ERunReport{RunID: run.ID, Runs: []model.E2ERun{
+		{Framework: model.E2EPlaywright, Totals: model.E2ETotals{Failed: t.failed}}, {Framework: "go", Totals: model.E2ETotals{Failed: 5}},
+	}}, nil
 }
 
 func (tests) Globs() []string { return []string{"*browser*"} }
@@ -130,6 +132,9 @@ func TestARunIsReadOnceStoredAndCompared(t *testing.T) {
 		if err != nil || got.Change == nil || *got.Change != (model.UIChange{New: 2, Untested: 1, Lost: 1}) || got.Base.RunID != 1 {
 			t.Fatalf("coverage = %+v, %v", got, err)
 		}
+	}
+	if got, err := s.Coverage(t.Context(), topic, false); err != nil || len(got.Gaps) != 0 {
+		t.Errorf("a failed test of a tool that opens no page leaves gaps: %v, %v", got.Gaps, err)
 	}
 	if n := h.reads.Load(); n != 2 {
 		t.Errorf("%d reads of two runs", n)

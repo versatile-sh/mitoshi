@@ -449,7 +449,7 @@ export const RunTests = ({ run, state, route, jobs }: RunTestsProps) => {
   const runs = data?.runs ?? []
   const onFocus = (next: TestsFocus) => replaceHash(runHref(route, { tab: 'tests', tests: next }))
   const unread = !data && (report.reading || !report.isError)
-  const more = useSurfaces(run, unread ? null : runs.length > 0)
+  const more = useSurfaces(run, unread ? null : runs.map((r) => r.framework))
   const {
     sources,
     source,

@@ -6,7 +6,7 @@ import { createStore } from '../../app/store'
 import { e2eRun, e2eTest } from '../e2e/testData'
 import type { E2EReport } from '../e2e/types'
 import { RunSurface } from './RunSurface'
-import { ACCESSIBILITY, INTERFACE } from './sources'
+import { ACCESSIBILITY, INTERFACE, useSurfaces } from './sources'
 import {
   base,
   control,
@@ -85,6 +85,33 @@ const links = (html: string): string[] =>
 
 beforeEach(() => {
   answers.now = { controls: undefined, problems: undefined, map: undefined, reading: false, error: undefined }
+})
+
+const Offered = ({ tools }: { tools: readonly string[] | null }) => (
+  <>
+    {useSurfaces(run, tools)
+      .map((s) => s.label)
+      .join(', ')}
+  </>
+)
+
+const offered = (tools: readonly string[] | null): string => renderToStaticMarkup(<Offered tools={tools} />)
+
+describe('the views about the interface that a run offers', () => {
+  it('are both when a tool of the run opens pages, also before their files are read', () => {
+    expect(offered(['go', 'cypress'])).toBe('Interface, Accessibility')
+    expect(offered(null)).toBe('')
+  })
+
+  it('are those of its files when no tool of the run opens pages', () => {
+    expect(offered(['go'])).toBe('')
+    answers.now.controls = runInterface({ sources: [] })
+    expect(offered(['go'])).toBe('')
+    answers.now.controls = runInterface({ total: null, sources: ['axe.zip'] })
+    expect(offered(['go'])).toBe('Accessibility')
+    answers.now.controls = runInterface({ sources: ['interface.zip'] })
+    expect(offered([])).toBe('Interface, Accessibility')
+  })
 })
 
 describe('the view Interface of a run', () => {

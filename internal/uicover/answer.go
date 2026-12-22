@@ -27,6 +27,11 @@ func lacksShards(r model.UIReport) bool {
 	return r.Coverage != nil && r.Coverage.Shards != nil && len(r.Coverage.Shards.Missing) > 0
 }
 
+// OpensPages says whether the tests of a tool use an interface, so that one that failed may have stopped before it used or checked everything.
+func OpensPages(framework string) bool {
+	return framework == model.E2EPlaywright || framework == model.E2ECypress
+}
+
 // Partial reports whether something of the report may be missing: a shard, an artifact, lines of one, or what a failed test had still to do.
 func Partial(r model.UIReport) bool { return len(r.Notes) > 0 || r.Failed > 0 || lacksShards(r) }
 

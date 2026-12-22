@@ -131,7 +131,9 @@ func (s *Service) report(ctx context.Context, run model.Run) (*model.UIReport, e
 func failedTests(rep model.E2ERunReport) int {
 	n := 0
 	for _, r := range rep.Runs {
-		n += r.Totals.Failed
+		if uicover.OpensPages(r.Framework) {
+			n += r.Totals.Failed
+		}
 	}
 	return n
 }
