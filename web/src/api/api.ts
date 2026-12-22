@@ -43,7 +43,8 @@ export const poll = (ms: number) => ({ pollingInterval: ms, skipPollingIfUnfocus
 export const PENDING_POLL_MS = 2000
 
 /** The polling option of a report whose `pending` count says the server is still loading runs in the background: every `PENDING_POLL_MS` while it is above zero, else off. */
-export const pendingPoll = (pending: number | undefined) => (pending && pending > 0 ? poll(PENDING_POLL_MS) : {})
+export const pendingPoll = (pending: number | undefined) =>
+  pending && pending > 0 ? poll(PENDING_POLL_MS) : {}
 
 export const narrow =
   <T>(guard: (v: unknown) => v is T, what: string, empty?: () => T) =>
@@ -112,7 +113,12 @@ export const api = createApi({
   }),
 })
 
-export const { useRunsQuery, useRunQuery, useSamplesQuery, useSyncQuery, useTrendsQuery,
+export const {
+  useRunsQuery,
+  useRunQuery,
+  useSamplesQuery,
+  useSyncQuery,
+  useTrendsQuery,
   useRunTestsQuery,
   useRunAttemptsQuery,
 } = api

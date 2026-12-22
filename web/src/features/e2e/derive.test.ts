@@ -42,7 +42,13 @@ import {
 import { e2eRun, e2eTest, media, totals } from './testData'
 import type { Carried, CoverageNote, E2ESpec, FailureGroup, Lane, Span } from './types'
 
-const group = (id: string, tests: string[]): FailureGroup => ({ id, message: `cause ${id}`, count: 1, tests })
+const group = (id: string, tests: string[], framework = 'playwright'): FailureGroup => ({
+  id,
+  message: `cause ${id}`,
+  count: 1,
+  tests,
+  framework,
+})
 
 const note = (reason: string, over: Partial<CoverageNote> = {}): CoverageNote => ({
   reason,
@@ -141,9 +147,9 @@ describe('toolOf', () => {
     e2eRun({ framework: 'playwright', tests: [e2eTest({ id: 'p' })] }),
   ]
 
-  it('is the tool that ran the linked test when the address names none', () => {
-    expect(toolOf(runs, { test: 'p' })).toBe('playwright')
-    expect(toolOf(runs, { test: 'c' })).toBe('cypress')
+  it('is the tool that ran the linked test when the address names none, or all of them when there are several', () => {
+    expect(toolOf(runs.slice(1), { test: 'p' })).toBe('playwright')
+    expect(toolOf(runs, { test: 'c' })).toBe('all')
   })
 
   it('gives way to the tool the address names', () => {
@@ -223,9 +229,20 @@ describe('causesOf', () => {
   it('leaves out a cause whose tests are filtered away or unknown', () => {
     expect(causesOf([group('X', ['gone'])], [e2eTest({ id: 'ok' })])).toEqual([])
   })
+
+  it('counts the tests of a cause that a run too big to list whole leaves out', () => {
+    const [cause, other] = causesOf(
+      [group('X', ['a', 'b', 'c', 'c']), group('Y', ['z'])],
+      [e2eTest({ id: 'a', outcome: 'failed' })],
+      true,
+    )
+    expect([cause?.id, cause?.tests.length, cause?.more]).toEqual(['X', 1, 2])
+    expect([other?.id, other?.tests.length, other?.more]).toEqual(['Y', 0, 1])
+  })
 })
 
 const spec = (over: Partial<E2ESpec>): E2ESpec => ({
+  framework: 'playwright',
   path: 'a.spec.ts',
   project: 'chromium',
   shards: [],
@@ -388,11 +405,12 @@ describe('what was left out of a report', () => {
     expect(silent).toEqual(['missing_shard', 'other_names'])
   })
 
-  it('counts the spec files a shard never started', () => {
-    expect(coverageText(note('never_started', { shard: 2, count: 3 }))).toBe(
-      'Shard 2 never started 3 spec files, so their tests are not in the totals.',
+  it('counts the files a shard never started, by the word of their tool', () => {
+    expect(coverageText(note('never_started', { shard: 2, count: 3, framework: 'cypress' }))).toBe(
+      'Shard 2 never started 3 specs, so their tests are not in the totals.',
     )
-    expect(coverageText(note('never_started', { count: 1 }))).toMatch(/^A machine never started 1 spec file,/)
+    expect(coverageText(note('never_started', { count: 1 }))).toMatch(/^A machine never started 1 file,/)
+    expect(coverageText(note('never_started', { framework: 'go' }))).toMatch(/never started some packages,/)
   })
 
   it('counts one as one', () => {

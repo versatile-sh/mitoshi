@@ -1,0 +1,43 @@
+{
+ "framework": "java",
+ "source": "junit",
+ "unavailable": [
+  "attempts",
+  "media",
+  "not_run",
+  "projects",
+  "run_status",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "6818220890df126660d534e7f16423f0",
+  "spec": "gateway.auth.TokenServiceTest",
+  "project": "",
+  "title_path": [
+   "refusesAnUnknownIssuer()"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 50,
+  "retries": null,
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": 50,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="strict" tests="2" failures="0" errors="0" skipped="1" time="0.012">
+  <testsuite name="test/login.js" file="test/login.js" tests="2" failures="0" errors="0" skipped="1" time="0.012">
+    <testcase name="chrome.158_0_8127_88.linux.Login › retries" classname="test/login.js" file="test/login.js" time="0.011">
+      <skipped message=""></skipped>
+    </testcase>
+    <testcase name="chrome.158_0_8127_88.linux.Login › retries #2" classname="test/login.js" file="test/login.js" time="0.001"></testcase>
+  </testsuite>
+</testsuites>

@@ -299,21 +299,21 @@ test.describe('the interface over time', () => {
   })
 
   test('draw the problems in the place of the share, and open nothing by itself', async ({ page }) => {
-    await open(page, '#/interface')
+    await open(page, '#/tests/interface')
     const trend = page.locator('#interface-trend')
     await expect(trend.getByRole('heading', { name: 'Controls in use' })).toBeVisible()
     const at = await trend.boundingBox()
     await trend.locator('.segmented-item', { hasText: 'Problems' }).click()
     await expect(trend.getByRole('heading', { name: 'Accessibility problems' })).toBeVisible()
     expect(await trend.boundingBox()).toEqual(at)
-    expect(await page.evaluate(() => location.hash)).toBe('#/interface')
+    expect(await page.evaluate(() => location.hash)).toBe('#/tests/interface')
   })
 
   test('narrow to a repository and lead from a view to its map', async ({ page }) => {
-    await open(page, '#/interface')
+    await open(page, '#/tests/interface')
     await page.getByRole('button', { name: /^Repository/ }).click()
     await page.locator('[data-slot="popover-content"]').getByRole('option', { name: REPO }).click()
-    await expect.poll(() => page.evaluate(() => location.hash)).toBe(`#/interface/${REPO}`)
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe(`#/tests/interface/${REPO}`)
     const row = page.locator('#interface-views tbody a.row-link').first()
     const name = (await row.textContent()) ?? ''
     await row.click()
@@ -322,7 +322,7 @@ test.describe('the interface over time', () => {
   })
 
   test('save its lists for a spreadsheet', async ({ page }) => {
-    await open(page, '#/interface')
+    await open(page, '#/tests/interface')
     expect(await saved(page, 'Save the views as CSV')).toMatch(/^repo,workflow,run_id,run_attempt,view,/)
     expect(await saved(page, 'Save the rules as CSV')).toMatch(/^repo,workflow,rule,tool,title,severity,/)
   })

@@ -118,10 +118,53 @@ func TestFlakyRanksHistoryAndQuarantineEndToEnd(t *testing.T) {
 	}
 }
 
+func TestAQuarantineEndsAndSaysSo(t *testing.T) {
+	t.Parallel()
+	h, st := flakyServer(t)
+	now := time.Unix(1700000000, 0).Add(time.Hour).UTC()
+	until := now.Add(48 * time.Hour)
+	put := func(reason, until string) (int, model.QuarantineEntry) {
+		code, body := doBody(h, http.MethodPut, "/api/flaky/quarantine", `{"repo":"o/r","suite":"pkg","name":"TestWobbly","stack":"go","reason":"`+reason+`","until":`+until+`}`, nil)
+		var e model.QuarantineEntry
+		if err := json.Unmarshal([]byte(body), &e); err != nil {
+			t.Fatal(err)
+		}
+		return code, e
+	}
+	code, first := put("a race", `"`+until.Format(time.RFC3339)+`"`)
+	if code != http.StatusCreated || first.Until == nil || !first.Until.Equal(until) || first.Stack != "go" || first.Expired {
+		t.Fatalf("put: %d %+v", code, first)
+	}
+	if got := govEntries(st, "flaky.quarantine"); !strings.Contains(got[0].Detail, "until="+until.Format(time.RFC3339)) {
+		t.Errorf("audit = %+v", got)
+	}
+	if code, second := put("still a race", "null"); code != http.StatusOK || second.Until != nil || second.Reason != "still a race" || !second.At.Equal(first.At) {
+		t.Errorf("a change keeps the day it began: %d %+v, first %+v", code, second, first)
+	}
+	over := first
+	over.Until = new(now)
+	if _, err := st.PutQuarantine(t.Context(), over); err != nil {
+		t.Fatal(err)
+	}
+	rep := getJSON[model.FlakyReport](t, h, "/api/flaky")
+	if len(rep.Tests) != 1 || rep.Tests[0].Quarantined || rep.Tests[0].Quarantine == nil || !rep.Tests[0].Quarantine.Expired {
+		t.Errorf("a test whose quarantine ended is ranked again and says so: %+v", rep.Tests)
+	}
+	if len(rep.Quarantined) != 1 || rep.Quarantined[0].Quarantined || !rep.Quarantined[0].Quarantine.Expired {
+		t.Errorf("a quarantine that ended stays in the list: %+v", rep.Quarantined)
+	}
+	if list := getJSON[map[string][]model.QuarantineEntry](t, h, "/api/flaky/quarantine")["quarantined"]; len(list) != 1 || !list[0].Expired {
+		t.Errorf("list = %+v", list)
+	}
+}
+
 func TestQuarantineRefusesBadBodiesAndASilentAuditLog(t *testing.T) {
 	t.Parallel()
 	h, st := flakyServer(t)
 	for name, body := range map[string]string{
+		"until past":  `{"repo":"o/r","name":"T","until":"2020-01-01T00:00:00Z"}`,
+		"until late":  `{"repo":"o/r","name":"T","until":"2099-01-01T00:00:00Z"}`,
+		"until text":  `{"repo":"o/r","name":"T","until":"tomorrow"}`,
 		"no repo":     `{"suite":"p","name":"T"}`,
 		"no name":     `{"repo":"o/r","suite":"p"}`,
 		"multi line":  `{"repo":"o/r","name":"T","reason":"a\nb"}`,

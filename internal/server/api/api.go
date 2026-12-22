@@ -372,7 +372,7 @@ func (s *Handlers) Analysis(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if format == "prompt" {
-		in := report.PromptInput{View: v}
+		in := report.PromptInput{View: v, Tests: s.causes(r.Context(), v.Run)}
 		if v.Diagnosis != nil {
 			in.Failures = v.Diagnosis.Failures
 		}

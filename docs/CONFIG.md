@@ -206,7 +206,7 @@ Webhook body (`mitoshi/notify/1`):
 
 ```json
 "broken_tests":{"total":1,"tests":[{"id":"9f86d081884c7d659a2feaa0c55ad015","framework":"playwright","spec":"tests/pay.spec.ts",
-  "title":"checkout › pays by card","project":"chromium","url":"https://mitoshi.example.com/#/e2e/acme/app/test/9f86d081884c7d659a2feaa0c55ad015",
+  "title":"checkout › pays by card","project":"chromium","url":"https://mitoshi.example.com/#/tests/results/acme/app/test/9f86d081884c7d659a2feaa0c55ad015",
   "failing_since":{"run_id":6,"attempt":1,"sha":"0a1b2c3d4e5f60718293a4b5c6d7e8f901234567","at":"2026-12-18T10:00:00Z"}}]}
 "flaky_rate":{"percent":22,"above":20,"flaky_runs":11,"runs":50,"total":1,"tests":[{"id":"...","framework":"playwright","spec":"...","title":"...","flaky_runs":9}]}
 ```
@@ -226,7 +226,7 @@ ok := notify.Verify(secret, r.Header.Get("X-Versatile-Timestamp"), body, r.Heade
 - `broken_test` is sent when a test becomes broken: it failed in at least the last two runs of the default branch that ran it, after one that passed. The runs that fail after that send nothing; the next message about the same test needs a pass and two failures more.
 - `flaky_rate:20` is sent when more than 20% of the newest 50 runs had a flaky test. Only runs that can tell count (a JUnit file knows no retries), and there must be 20 of them. It is sent when the rate goes above the number and was not above it at any of the 20 runs before, so a rate that moves around the number sends one message. A rate that is already above the number when you add the event sends nothing until it has come down.
 - One run sends at most one message per event and sink. It names up to ten tests, for `flaky_rate` the ones that were flaky in most runs, and says how many more there are.
-- A test in quarantine is never reported as broken.
+- A test in [quarantine](CONTRACT.md#quarantine-of-tests) is never reported as broken, and a run in which only such tests were flaky counts as a run without one.
 - What was sent follows from the stored results, so a restart repeats nothing. The runs that a server catches up after it was off do count here, unlike for the other events. Without a store that lasts (`--store memory`), the runs that ended before the start are only the history of the next ones.
 - A run whose results are read more than 6 hours after it ended is stored and sends nothing. While the GitHub budget is low the results of a run are not read, and that run counts for nothing here.
 - Neither event costs a GitHub request: the results are read and stored anyway.
@@ -269,7 +269,7 @@ exports:
 
 ## tests
 
-`tests.artifact_globs` lists the artifact name patterns (at most 16, case-insensitive, `*` and `?`) that Mitoshi reads as test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON, Playwright blob and JSON reports, the [Cypress result files](guide/27-end-to-end-tests.md#cypress), the `vtc.spec.results` of a Cypress shard; the format is told from the content). The default is `["*junit*", "*test-results*", "*playwright*", "*blob-report*", "*cypress*"]`. Only artifacts that match and are not expired are read. Artifacts over 20 MiB are read over byte ranges, so only the reports inside them are transferred; one that was not read before is left out of the per-test ranking over 128 MiB and of the end-to-end pages over 1 GiB, and the coverage of the page says so.
+`tests.artifact_globs` lists the artifact name patterns (at most 16, case-insensitive, `*` and `?`) that Mitoshi reads as test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON, `go test -json`, Playwright blob and JSON reports, the [Cypress result files](guide/27-end-to-end-tests.md#cypress), the `vtc.spec.results` of a shard of [any stack](guide/27-end-to-end-tests.md#every-other-stack); the format is told from the content). The default is `["*junit*", "*test-results*", "*playwright*", "*blob-report*", "*cypress*"]`. Only artifacts that match and are not expired are read. Artifacts over 20 MiB are read over byte ranges, so only the reports inside them are transferred; one that was not read before is left out of the per-test ranking over 128 MiB and of the end-to-end pages over 1 GiB, and the coverage of the page says so.
 
 The files about the [interface and its accessibility](guide/30-interface-and-accessibility.md) are read from the same artifacts, and also from those with `interface`, `a11y`, `accessib`, `axe` or `pa11y` in their name, which need no pattern.
 
@@ -277,7 +277,7 @@ Each completed run costs one GitHub request for its artifact list, plus one per 
 
 `tests.media` is `on_demand` (default) or `off`. On demand, a screenshot, video or trace of an end-to-end test is fetched from its artifact when a person who has the `export` permission opens it, and kept in a private directory of at most 256 MiB (in the state directory of `mitoshi serve`, else in the temporary directory). `off` serves none.
 
-`tests.limits` says how many browser tests may fail before the [commit status](guide/27-end-to-end-tests.md#a-status-that-a-branch-rule-can-require) of `mitoshi analyze --status` turns red. Each key is optional and is a whole number of 0 or more; the status stays green up to that number.
+`tests.limits` says how many tests may fail before the [commit status](guide/27-end-to-end-tests.md#a-status-that-a-branch-rule-can-require) of `mitoshi analyze --status` turns red. Each key is optional and is a whole number of 0 or more; the status stays green up to that number.
 
 | Key | Counts |
 | --- | --- |

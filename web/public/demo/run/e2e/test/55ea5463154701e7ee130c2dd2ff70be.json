@@ -1,0 +1,67 @@
+{
+ "framework": "pytest",
+ "source": "junit",
+ "unavailable": [
+  "attempts",
+  "media",
+  "not_run",
+  "projects",
+  "run_status",
+  "shards",
+  "start_times",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "55ea5463154701e7ee130c2dd2ff70be",
+  "spec": "tests/test_merge.py",
+  "project": "",
+  "title_path": [
+   "TestMerge",
+   "test_reads_a_cut_file"
+  ],
+  "outcome": "failed",
+  "expected": "passed",
+  "duration_ms": 86,
+  "retries": null,
+  "media_count": 0,
+  "pictures": 0,
+  "failure": "known",
+  "broken": true,
+  "quarantine": {
+   "repo": "versatile-sh/vtc",
+   "suite": "tests/test_merge.py",
+   "name": "TestMerge \u003e test_reads_a_cut_file",
+   "stack": "pytest",
+   "reason": "The sample file is being replaced",
+   "actor": "lee",
+   "at": "2026-12-12T09:30:00Z",
+   "until": "2026-12-16T00:00:00Z",
+   "expired": true
+  }
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": 86,
+   "worker": null,
+   "parallel": null,
+   "machine": "pytest-junit",
+   "errors": [
+    {
+     "message": "AssertionError: assert 11 == 12",
+     "stack": "\u003e       assert result == expected\nE       AssertionError: assert 11 == 12\n\ntests/test_merge.py:29: AssertionError",
+     "file": "tests/test_merge.py",
+     "line": 29
+    }
+   ],
+   "steps": [],
+   "fingerprint": "72ba9c231497804c",
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

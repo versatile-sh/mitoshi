@@ -11,6 +11,7 @@ import (
 	"math"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -77,13 +78,19 @@ type caseElem struct {
 	Time      string     `xml:"time,attr"`
 	Failure   []struct{} `xml:"failure"`
 	Error     []struct{} `xml:"error"`
-	Skipped   []struct{} `xml:"skipped"`
+	Skipped   []skipElem `xml:"skipped"`
 	FlakyFail []struct{} `xml:"flakyFailure"`
 	FlakyErr  []struct{} `xml:"flakyError"`
 }
 
+type skipElem struct {
+	Type string `xml:"type,attr"`
+}
+
 func (e caseElem) status() model.TestStatus {
 	switch {
+	case slices.ContainsFunc(e.Skipped, func(s skipElem) bool { return s.Type == "todo" }):
+		return model.TestSkipped
 	case len(e.Error) > 0:
 		return model.TestError
 	case len(e.Failure) > 0:
@@ -180,6 +187,13 @@ func seconds(v string) float64 {
 		return 0
 	}
 	return f
+}
+
+func clipText(s string) string {
+	if len(s) > maxFailure {
+		s = strings.ToValidUTF8(s[len(s)-maxFailure:], "")
+	}
+	return strings.Clone(s)
 }
 
 func clip(s string) string {

@@ -30,7 +30,7 @@ Start with the guide. Each page is short and task oriented.
 | [24 FAQ](guide/24-faq.md) | Short answers |
 | [25 CI cost](guide/25-ci-cost.md) | Billable minutes and cost per repository, workflow and runner class, and the price table |
 | [26 vtc](guide/26-vtc.md) | Read vtc run records, show cache and flaky data, and give timings back to vtc |
-| [27 Browser tests](guide/27-end-to-end-tests.md) | Playwright and Cypress results: retries, errors, media, shards and the history of each test |
+| [27 Test results](guide/27-end-to-end-tests.md) | The tests of every stack: causes, what a change did, shards, media and the history of each test |
 | [28 Tuning](guide/28-tuning.md) | Where the time of a pipeline goes, what a change would do, runner sizes, caches and waste |
 | [29 Delivery](guide/29-delivery.md) | Deploys, lead time, failure rate and time to restore, and what each was counted from |
 | [30 Interface and accessibility](guide/30-interface-and-accessibility.md) | Which controls the browser tests use, and which accessibility problems the tested pages have |

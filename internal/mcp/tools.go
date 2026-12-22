@@ -241,6 +241,9 @@ func getFixPrompt(ctx context.Context, b RunViewer, args json.RawMessage) (any, 
 			in.WorkflowYAML, workflow = "", "unavailable"
 		}
 	}
+	if causes, ok := b.(E2ECauseReader); ok {
+		in.Tests, _ = causes.E2ECauses(ctx, v.Run.Repo, v.Run.ID, v.Run.Attempt)
+	}
 	return map[string]any{"run": v.Run.RunRef, "prompt": report.Prompt(in), "workflow_yaml": workflow, "notice": UntrustedNotice}, nil
 }
 

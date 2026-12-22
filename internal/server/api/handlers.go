@@ -12,6 +12,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/export"
 	"github.com/versatile-sh/mitoshi/internal/extension"
+	"github.com/versatile-sh/mitoshi/internal/flight"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/notify"
@@ -150,6 +151,8 @@ type Handlers struct {
 	replays     *httpx.Limiter
 	e2e         *e2e.Service
 	e2eCache    *memo.Cache[e2eOfRepo]
+	e2eReads    flight.Group[e2eOfRepo]
+	e2eRuns     *memo.Cache[model.E2ERunReport]
 	ui          *uireport.Service
 	uiCache     *memo.Cache[model.UIFleet]
 	badges      *badgeReads
@@ -212,18 +215,19 @@ func New(cfg Config) *Handlers {
 	if h.e2e == nil {
 		h.e2e = e2e.New(e2e.Config{Source: cfg.Source, Store: cfg.Store, Branches: cfg.Branches, Globs: func() []string { return h.actions().TestArtifactGlobs() }, Media: func() bool { return h.actions().TestMedia() }, Log: cfg.Log, Now: cfg.Now})
 	}
-	h.e2eCache = memo.NewCache[e2eOfRepo](memo.APICacheTTL, cfg.Now)
+	h.e2eCache = memo.NewCache[e2eOfRepo](memo.APICacheTTL, cfg.Now).Within(keptBytes, sizeOfRepoE2E)
+	h.e2eRuns = memo.NewCache[model.E2ERunReport](memo.APICacheTTL, cfg.Now).Within(keptBytes, sizeOfRunE2E)
 	h.ui, h.uiCache = newUI(cfg, h.e2e), memo.NewCache[model.UIFleet](memo.APICacheTTL, cfg.Now)
 	h.e2e.Then(h.ui.Keep)
 	h.badges = newBadgeReads(cfg.Now)
 	h.tuning = h.newTuningReads()
 	h.runnerCache = memo.NewCache[runnerList](runnersTTL, cfg.Now)
-	h.testCache = memo.NewCache[model.RunTests](testsTTL, cfg.Now)
+	h.testCache = memo.NewCache[model.RunTests](testsTTL, cfg.Now).Within(keptBytes, sizeOfRunTests)
 	h.loader = newLoader(cfg.Now, h.fetchRun, runViewTTL)
 	h.viewLoader = newLoader(cfg.Now, func(ctx context.Context, ref scanRef) (model.RunView, error) {
 		return cfg.Hub.View(ctx, ref.repo, ref.rs.ID, ref.rs.Attempt)
 	}, runViewTTL)
-	h.testLoader = newLoader(cfg.Now, h.scanOne, func(runTests) time.Duration { return testsTTL })
+	h.testLoader = newLoader(cfg.Now, h.scanOne, func(runTests) time.Duration { return testsTTL }).within(keptBytes, func(r runTests) int { return sizeOfRunTests(r.Tests) })
 	h.facts = newLoader(cfg.Now, h.readFacts, factsTTL)
 	return h
 }
@@ -246,6 +250,8 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/run/tests", s.RunTests)
 	mux.HandleFunc("GET /api/run/e2e", s.RunE2E)
 	mux.HandleFunc("GET /api/run/e2e/test", s.RunE2ETest)
+	mux.HandleFunc("GET /api/run/e2e/tests", s.RunE2ETests)
+	mux.HandleFunc("GET /api/run/e2e/causes", s.RunE2ECauses)
 	mux.HandleFunc("GET /api/run/e2e/timeline", s.RunE2ETimeline)
 	mux.HandleFunc("GET /api/run/e2e/compare", s.RunE2ECompare)
 	mux.HandleFunc("GET /api/run/e2e/media", s.RunE2EMedia)
@@ -276,6 +282,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/tests/profile", s.TestProfile)
 	mux.HandleFunc("GET /api/tests/history", s.TestHistory)
 	mux.HandleFunc("GET /api/e2e", s.E2E)
+	mux.HandleFunc("GET /api/e2e/suites", s.E2ESuites)
 	mux.HandleFunc("GET /api/e2e/specs", s.E2ESpecs)
 	mux.HandleFunc("GET /api/e2e/tests", s.E2ETests)
 	mux.HandleFunc("GET /api/e2e/history", s.E2EHistory)

@@ -8,6 +8,7 @@ import {
   repoTabs,
   scopeRepoOf,
   settingsTabs,
+  type ResultFilter,
   type Route,
   type TestsFocus,
 } from './route'
@@ -180,18 +181,18 @@ describe('repository scope', () => {
     expect(parseRoute('#/prs')).toEqual({ name: 'prs' })
     expect(parseRoute('#/prs')).toEqual({ name: 'prs' })
   })
-  it('opens the test profile of every repository for #/profile and of one for #/profile/owner/name', () => {
-    expect(parseRoute('#/profile')).toEqual({ name: 'profile' })
-    expect(parseRoute('#/profile/o/r')).toEqual({ name: 'profile', repo: 'o/r' })
-    expect(href({ name: 'profile' })).toBe('#/profile')
-    expect(href({ name: 'profile', repo: 'o/r' })).toBe('#/profile/o/r')
+  it('opens the speed of the tests of every repository for #/tests/speed and of one with its name', () => {
+    expect(parseRoute('#/tests/speed')).toEqual({ name: 'profile' })
+    expect(parseRoute('#/tests/speed/o/r')).toEqual({ name: 'profile', repo: 'o/r' })
+    expect(href({ name: 'profile' })).toBe('#/tests/speed')
+    expect(href({ name: 'profile', repo: 'o/r' })).toBe('#/tests/speed/o/r')
   })
 
-  it('opens the flaky tests of every repository for #/flaky and of one for #/flaky/owner/name', () => {
-    expect(parseRoute('#/flaky')).toEqual({ name: 'flaky' })
-    expect(parseRoute('#/flaky/o/r')).toEqual({ name: 'flaky', repo: 'o/r' })
-    expect(href({ name: 'flaky' })).toBe('#/flaky')
-    expect(href({ name: 'flaky', repo: 'o/r' })).toBe('#/flaky/o/r')
+  it('opens the flaky tests of every repository for #/tests/flaky and of one with its name', () => {
+    expect(parseRoute('#/tests/flaky')).toEqual({ name: 'flaky' })
+    expect(parseRoute('#/tests/flaky/o/r')).toEqual({ name: 'flaky', repo: 'o/r' })
+    expect(href({ name: 'flaky' })).toBe('#/tests/flaky')
+    expect(href({ name: 'flaky', repo: 'o/r' })).toBe('#/tests/flaky/o/r')
   })
   it('opens the runs of every repository for #/runs and the old #/pipelines with no repository', () => {
     expect(parseRoute('#/runs')).toEqual({ name: 'runs' })
@@ -227,47 +228,107 @@ describe('repository scope', () => {
   })
 })
 
-describe('the browser tests page', () => {
-  it('opens the fleet for the bare address and never a repository, whatever tab it asks for', () => {
-    expect(parseRoute('#/e2e')).toEqual({ name: 'e2e' })
-    expect(href({ name: 'e2e' })).toBe('#/e2e')
-    for (const hash of ['#/e2e', '#/e2e?', '#/e2e/', ...e2eTabs.map((t) => `#/e2e?tab=${t}`)])
+describe('the results of the test suites', () => {
+  it('open the fleet for the bare address and never a repository, whatever tab it asks for', () => {
+    expect(parseRoute('#/tests')).toEqual({ name: 'e2e' })
+    expect(href({ name: 'e2e' })).toBe('#/tests')
+    for (const hash of ['#/tests', '#/tests?', '#/tests/', ...e2eTabs.map((t) => `#/tests?tab=${t}`)])
       expect(repoOf(parseRoute(hash)), hash).toBeNull()
   })
 
-  it('round-trips each section, for the fleet and for a repository, and writes nothing for the runs', () => {
-    expect(href({ name: 'e2e', repo: 'o/r', tab: 'runs' })).toBe('#/e2e/o/r')
-    for (const tab of e2eTabs.filter((t) => t !== 'runs'))
+  it('round-trip each section, for the fleet and for a repository, and write nothing for the overview', () => {
+    expect(href({ name: 'e2e', repo: 'o/r', tab: 'overview' })).toBe('#/tests/results/o/r')
+    for (const tab of e2eTabs.filter((t) => t !== 'overview'))
       for (const scope of [{}, { repo: 'o/r' }]) {
         const route: Route = { name: 'e2e', ...scope, tab }
         expect(parseRoute(href(route))).toEqual(route)
       }
   })
 
-  it('keeps the spec filter of the tests section only', () => {
-    const route: Route = { name: 'e2e', repo: 'o/r', tab: 'tests', spec: 'tests/a b&c.spec.ts' }
-    expect(parseRoute(href(route))).toEqual(route)
-    expect(parseRoute('#/e2e/o/r?tab=flaky&spec=a.ts')).toEqual({ name: 'e2e', repo: 'o/r', tab: 'flaky' })
+  it('round-trip every filter in every section, and write no empty one', () => {
+    const filters: ResultFilter = {
+      framework: 'go',
+      branch: 'feat/a b&c',
+      project: 'chrome',
+      tag: '@smoke',
+      os: 'linux',
+      actor: 'ana',
+    }
+    for (const tab of e2eTabs) {
+      const route: Route = { name: 'e2e', repo: 'o/r', ...(tab === 'overview' ? {} : { tab }), ...filters }
+      expect(parseRoute(href(route)), tab).toEqual(route)
+    }
+    expect(href({ name: 'e2e', framework: '', branch: 'main' })).toBe('#/tests?branch=main')
   })
 
-  it('keeps the open error of a repository only, because each repository has errors of its own', () => {
+  it('keep a file and a text for the lists of tests only, and a band for the flaky ones', () => {
+    const narrowed = { spec: 'tests/a b&c.spec.ts', q: 'pays by' }
+    for (const tab of ['tests', 'flaky', 'slowest'] as const) {
+      const route: Route = { name: 'e2e', repo: 'o/r', tab, ...narrowed }
+      expect(parseRoute(href(route)), tab).toEqual(route)
+    }
+    expect(href({ name: 'e2e', tab: 'runs', ...narrowed, severity: 'often' })).toBe('#/tests?tab=runs')
+    expect(parseRoute('#/tests?tab=specs&spec=a.ts&q=x')).toEqual({ name: 'e2e', tab: 'specs' })
+    const often: Route = { name: 'e2e', tab: 'flaky', severity: 'often' }
+    expect(parseRoute(href(often))).toEqual(often)
+    expect(parseRoute('#/tests?tab=tests&severity=often')).toEqual({ name: 'e2e', tab: 'tests' })
+    expect(parseRoute('#/tests?tab=flaky&severity=always')).toEqual({ name: 'e2e', tab: 'flaky' })
+  })
+
+  it('keep the open error of a repository only, because each repository has errors of its own', () => {
     const route: Route = { name: 'e2e', repo: 'o/r', tab: 'errors', error: 'ab12' }
-    expect(href(route)).toBe('#/e2e/o/r?tab=errors&error=ab12')
+    expect(href(route)).toBe('#/tests/results/o/r?tab=errors&error=ab12')
     expect(parseRoute(href(route))).toEqual(route)
-    expect(parseRoute('#/e2e?tab=errors&error=ab12')).toEqual({ name: 'e2e', tab: 'errors' })
-    expect(parseRoute('#/e2e/o/r?tab=tests&error=ab12')).toEqual({ name: 'e2e', repo: 'o/r', tab: 'tests' })
+    expect(parseRoute('#/tests?tab=errors&error=ab12')).toEqual({ name: 'e2e', tab: 'errors' })
+    expect(parseRoute('#/tests/results/o/r?tab=tests&error=ab12')).toEqual({
+      name: 'e2e',
+      repo: 'o/r',
+      tab: 'tests',
+    })
   })
 
-  it('round-trips the history of one test', () => {
+  it('round-trip the history of one test', () => {
     const route: Route = { name: 'e2e', repo: 'o/r', test: 'ab12' }
-    expect(href(route)).toBe('#/e2e/o/r/test/ab12')
+    expect(href(route)).toBe('#/tests/results/o/r/test/ab12')
     expect(parseRoute(href(route))).toEqual(route)
   })
 
-  it('ignores a section it does not know and refuses an address that names no page', () => {
-    expect(parseRoute('#/e2e?tab=nope')).toEqual({ name: 'e2e' })
-    for (const hash of ['#/e2e/o', '#/e2e/o/r/nope', '#/e2e/o/r/test', '#/e2e/o/r/test/a/b'])
+  it('ignore a section they do not know and refuse an address that names no page', () => {
+    expect(parseRoute('#/tests?tab=nope')).toEqual({ name: 'e2e' })
+    for (const hash of [
+      '#/tests/nope',
+      '#/tests/results/o',
+      '#/tests/results/o/r/nope',
+      '#/tests/results/o/r/test',
+      '#/tests/results/o/r/test/a/b',
+      '#/e2e/o',
+    ]) {
       expect(parseRoute(hash).name, hash).toBe('notfound')
+      expect(canonicalHash(hash), hash).toBe(hash)
+    }
+  })
+
+  it('still open from the addresses written before every stack had results, and move to the new ones', () => {
+    const moved: [string, string][] = [
+      ['#/e2e', '#/tests'],
+      ['#/e2e?tab=flaky', '#/tests?tab=flaky'],
+      ['#/e2e/o/r', '#/tests/results/o/r'],
+      ['#/e2e/o/r?tab=tests&spec=a.spec.ts', '#/tests/results/o/r?tab=tests&spec=a.spec.ts'],
+      ['#/e2e/o/r?tab=errors&error=ab12', '#/tests/results/o/r?tab=errors&error=ab12'],
+      ['#/e2e/o/r/test/ab12', '#/tests/results/o/r/test/ab12'],
+      ['#/flaky', '#/tests/flaky'],
+      ['#/flaky/o/r', '#/tests/flaky/o/r'],
+      ['#/profile', '#/tests/speed'],
+      ['#/profile/o/r', '#/tests/speed/o/r'],
+      ['#/interface', '#/tests/interface'],
+      ['#/interface/o/r', '#/tests/interface/o/r'],
+      ['#/tests/results', '#/tests'],
+    ]
+    for (const [old, now] of moved) {
+      expect(canonicalHash(old), old).toBe(now)
+      expect(parseRoute(old), old).toEqual(parseRoute(now))
+      expect(canonicalHash(now), now).toBe(now)
+    }
   })
 })
 

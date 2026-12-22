@@ -1,6 +1,7 @@
 package report
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"sort"
@@ -22,11 +23,12 @@ const (
 	findingCap     = 25
 )
 
-// PromptInput is what Prompt renders: the run view, its diagnosed failures and the raw workflow file, either of the last two may be empty.
+// PromptInput is what Prompt renders: the run view, its diagnosed failures, the raw workflow file and why its tests failed; only View is needed.
 type PromptInput struct {
 	View         model.RunView
 	Failures     []model.Failure
 	WorkflowYAML string
+	Tests        model.E2ECauses
 }
 
 type promptLimits struct {
@@ -34,14 +36,17 @@ type promptLimits struct {
 	snippet  int
 	failures int
 	findings int
+	causes   causeLimits
 }
 
+type causeLimits struct{ causes, tests, lines int }
+
 var promptLevels = []promptLimits{
-	{20, snippetLines, failureCap, findingCap},
-	{10, 40, failureCap, findingCap},
-	{4, 25, 6, 15},
-	{0, 12, 3, 8},
-	{0, 0, 2, 4},
+	{20, snippetLines, failureCap, findingCap, causeLimits{10, 10, 30}},
+	{10, 40, failureCap, findingCap, causeLimits{8, 8, 15}},
+	{4, 25, 6, 15, causeLimits{6, 5, 8}},
+	{0, 12, 3, 8, causeLimits{4, 3, 3}},
+	{0, 0, 2, 4, causeLimits{2, 2, 1}},
 }
 
 // Prompt renders the run as a Markdown prompt an AI agent can act on, capped at 12000 tokens; excerpts shrink first, and credentials are redacted.
@@ -82,6 +87,8 @@ func renderPrompt(in PromptInput, lim promptLimits) string {
 	}
 	b.WriteString("\n")
 
+	writeCauses(&b, in.Tests, lim.causes)
+
 	fails := failureList(in)
 	if len(fails) > 0 {
 		b.WriteString("## Failures\n\n")
@@ -120,6 +127,78 @@ func renderPrompt(in PromptInput, lim promptLimits) string {
 	b.WriteString("## Ask\n\n")
 	fmt.Fprintf(&b, "Produce a patch for %s and any test changes needed, then list what you could not verify.\n", line(path, fieldCap))
 	return b.String()
+}
+
+func writeCauses(b *strings.Builder, in model.E2ECauses, lim causeLimits) {
+	if len(in.Causes) == 0 {
+		return
+	}
+	b.WriteString("## Failed tests, the cause that broke most of them first\n\n")
+	for i, c := range in.Causes {
+		if i == lim.causes {
+			break
+		}
+		writeCause(b, c, lim)
+	}
+	if more := in.Total - min(len(in.Causes), lim.causes); more > 0 {
+		fmt.Fprintf(b, "%s omitted.\n\n", plural(more, "more cause", "more causes"))
+	}
+}
+
+func writeCause(b *strings.Builder, c model.E2ECause, lim causeLimits) {
+	first, _, _ := strings.Cut(strings.TrimSpace(c.Error.Message), "\n")
+	fmt.Fprintf(b, "### %s\n\n- tool: %s\n", line(cmp.Or(first, "The report has no message"), fieldCap), line(model.StackOf(c.Framework).Name, fieldCap))
+	if c.Error.File != "" {
+		at := c.Error.File
+		if c.Error.Line > 0 {
+			at += ":" + strconv.Itoa(c.Error.Line)
+		}
+		fmt.Fprintf(b, "- location: %s\n", line(at, fieldCap))
+	}
+	fmt.Fprintf(b, "- broke %s:\n", plural(c.Total, "test", "tests"))
+	shown := c.Tests[:min(len(c.Tests), lim.tests)]
+	for _, t := range shown {
+		fmt.Fprintf(b, "  - %s%s\n", line(strings.Join(append([]string{t.Spec}, t.TitlePath...), " › "), 2*fieldCap), causeNote(t))
+	}
+	if more := c.Total - len(shown); more > 0 {
+		fmt.Fprintf(b, "  - and %d more\n", more)
+	}
+	b.WriteString("\n")
+	var text []string
+	for _, part := range []string{c.Error.Message, c.Error.Snippet, c.Error.Stack} {
+		if strings.TrimSpace(part) != "" {
+			text = append(text, strings.Split(strings.TrimRight(part, "\n"), "\n")...)
+		}
+	}
+	if text = text[:min(len(text), lim.lines)]; len(text) > 0 {
+		b.WriteString("```text\n")
+		for _, l := range text {
+			b.WriteString(line(l, 300) + "\n")
+		}
+		b.WriteString("```\n\n")
+	}
+}
+
+func causeNote(t model.E2ECauseTest) string {
+	var said []string
+	if t.Project != "" {
+		said = append(said, "in "+line(t.Project, fieldCap))
+	}
+	switch {
+	case t.Outcome == model.E2EFlaky:
+		said = append(said, "flaky, passed when tried again")
+	case t.Failure == model.E2EFailureNew:
+		said = append(said, "new failure, passes on the base branch")
+	case t.Failure == model.E2EFailureKnown:
+		said = append(said, "fails on the base branch too")
+	}
+	if t.Quarantined {
+		said = append(said, "in quarantine")
+	}
+	if len(said) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(said, "; ") + ")"
 }
 
 type failureRow struct {

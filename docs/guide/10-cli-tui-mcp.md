@@ -13,6 +13,7 @@ On this machine:
   watch           the dashboard, opened on one run
   tui             the same runs in the terminal
   analyze         one run as data, a report or a prompt
+  tests           the tests in quarantine, also for a test runner
   mcp             the same answers for an AI agent
   run             run commands or a workflow job here, recorded
   extension       write, check and list extensions
@@ -113,11 +114,12 @@ With `--server https://mitoshi.example.com` and no `--repo` it lists the reposit
 | `--fail-on` | | Exit 3 when a finding at or above `critical`, `high`, `medium`, `low` or `info` exists |
 | `--summary` | `false` | Append the Markdown to `$GITHUB_STEP_SUMMARY` |
 | `--comment` | `false` | Keep one pull request comment up to date (needs `pull-requests: write`) |
-| `--status` | `false` | Post the browser tests of the run as a commit status that a branch rule can require (needs `statuses: write`) |
-| `--status-name` | `mitoshi / browser tests` | Name of that status, at most 100 characters; give each workflow its own |
+| `--status` | `false` | Post the tests of the run as a commit status that a branch rule can require (needs `statuses: write`) |
+| `--status-name` | `mitoshi / tests` | Name of that status, at most 100 characters; give each workflow its own |
+| `--quarantine` | | A file with the tests in quarantine, or `-` for the standard input: what [`mitoshi tests quarantine list --format json`](#tests) prints. Their failures are shown and count for nothing. Not with `--server`, which has its own list |
 | `--min-interface-coverage` | | Exit 3 when the browser tests used less than this percentage of the controls of the [interface](30-interface-and-accessibility.md#limits), or when the run does not tell |
 | `--max-new-a11y` | | Exit 3 when the run has more [new accessibility problems](30-interface-and-accessibility.md#limits) than this number, or when it does not tell |
-| `--server` | | Read the run from the team server at this URL, with the session of `mitoshi login`. `--comment`, `--status` and the two limits of the interface need GitHub and cannot be combined with it, and the text has no browser tests |
+| `--server` | | Read the run from the team server at this URL, with the session of `mitoshi login`. `--comment`, `--status` and the two limits of the interface need GitHub and cannot be combined with it |
 | `--api-url` | `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
 | `--config` | | Configuration file |
 
@@ -125,20 +127,25 @@ With `--server https://mitoshi.example.com` and no `--repo` it lists the reposit
 mitoshi analyze https://github.com/owner/name/actions/runs/123 --fail-on high --format md
 ```
 
-Exit status: `0` success (also `--help`), `1` runtime failure (no token, an API error, a comment or a status that could not be sent), `2` usage error, `3` a finding reached the `--fail-on` severity, or a limit of the interface is not met; the reason is on stderr. Failed browser tests do not change it: the status carries them.
+Exit status: `0` success (also `--help`), `1` runtime failure (no token, an API error, a comment or a status that could not be sent), `2` usage error, `3` a finding reached the `--fail-on` severity, or a limit of the interface is not met; the reason is on stderr. Failed tests do not change it: the status carries them.
 
 With `--format md`, `--summary` or `--comment` the text also has what the run changed on the [interface and its accessibility](30-interface-and-accessibility.md#in-the-pull-request), when its tests leave such files.
 
-With `--format md`, `--summary`, `--comment` or `--status` the command also reads the Playwright, Cypress and browser JUnit reports of the run and of the run it is [compared with](27-end-to-end-tests.md#what-a-change-did), from their artifacts, and puts a section on them first. The JSON does not have it. The colour of the status follows [`tests.limits`](../CONFIG.md#tests).
+The command also reads the test reports of the run, [of any stack](27-end-to-end-tests.md#every-other-stack), and of the run it is [compared with](27-end-to-end-tests.md#what-a-change-did), from their artifacts:
+
+- `md`, the summary and the comment start with what the change did to the tests.
+- `json` has the same under `tests`: `runs`, one comparison per tool, as in [`GET /api/run/e2e/compare`](../CONTRACT.md#a-test-suite-and-its-base), and `causes`, why the tests failed. When the reports could not be read, `tests.error` says so.
+- `prompt` has the failed tests under their causes, each with the text of one failure.
+- The colour of the status follows [`tests.limits`](../CONFIG.md#tests).
 
 ### In the last job of a workflow
 
 One job after all others keeps the comment and the status of a pull request up to date:
 
 ```yaml
-  browser-tests:
+  test-report:
     if: ${{ always() }}
-    needs: [e2e]
+    needs: [unit, e2e]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -147,7 +154,38 @@ One job after all others keeps the comment and the status of a pull request up t
       statuses: write
 ```
 
-`needs` names every other job of the workflow. The steps, the rules of the status and a second workflow for pull requests from forks are in [Browser tests](27-end-to-end-tests.md#in-the-pull-request).
+`needs` names every other job of the workflow. The steps, the rules of the status and a second workflow for pull requests from forks are in [Test results](27-end-to-end-tests.md#in-the-pull-request).
+
+## tests
+
+`mitoshi tests quarantine list [flags]` prints the [quarantined tests](14-concepts.md#flaky-tests-and-quarantine) of a repository: which, who, why and until when.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--repo` | `$GITHUB_REPOSITORY` | The repository, as `owner/name` |
+| `--format` | `table` | `table`, `json` or `csv`, or the form of a test runner: `go`, `playwright`, `jest`, `vitest`, `pytest`, `cargo`, `nextest`, `dotnet`, `maven` |
+| `--server` | | Read it from the team server at this URL, with the session of `mitoshi login` |
+| `--store` | the one of `mitoshi serve` | Read it from the store at this place |
+
+The forms of the runners have only the tests of that runner whose quarantine is not over, so the runner skips them and the job stays green:
+
+```sh
+go test -skip "$(mitoshi tests quarantine list --format go)" ./...
+npx playwright test --grep-invert "$(mitoshi tests quarantine list --format playwright)"
+npx jest -t "$(mitoshi tests quarantine list --format jest)"
+npx vitest run -t "$(mitoshi tests quarantine list --format vitest)"
+dotnet test --filter "$(mitoshi tests quarantine list --format dotnet)"
+cargo nextest run -E "$(mitoshi tests quarantine list --format nextest)"
+mvn test -Dtest="$(mitoshi tests quarantine list --format maven)"
+
+mapfile -t skip < <(mitoshi tests quarantine list --format pytest)
+pytest "${skip[@]}"
+
+mapfile -t skip < <(mitoshi tests quarantine list --format cargo)
+cargo test -- "${skip[@]}"
+```
+
+An empty list skips nothing. Go, Jest, Vitest and `cargo test` know a test by its name alone, so a test with the same name in another package or file is skipped too. Cypress has no option for this. Exit status: `0` success, `1` when the list cannot be read, `2` usage error.
 
 ## mcp
 

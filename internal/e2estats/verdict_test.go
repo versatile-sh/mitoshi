@@ -139,3 +139,34 @@ func TestAVerdictJoinsTheAttemptsOfARun(t *testing.T) {
 		t.Errorf("the report was changed: %v", first.Runs[0].Shards.Missing)
 	}
 }
+
+func TestATestInQuarantineDoesNotDecideAVerdict(t *testing.T) {
+	t.Parallel()
+	aside := func(places string, expired bool) func(*model.E2ERun) {
+		return func(r *model.E2ERun) {
+			for i := range r.Tests {
+				if i < len(places) && places[i] == 'q' {
+					r.Tests[i].Quarantine = &model.QuarantineEntry{Expired: expired}
+				}
+			}
+		}
+	}
+	failed := status(model.E2EAttemptFailed)
+	for name, c := range map[string]struct {
+		run  model.E2ERun
+		want Verdict
+	}{
+		"its failure":                {toolRun("go", "PFP", failed, aside(".q.", false)), Verdict{Passed: true}},
+		"beside another failure":     {toolRun("go", "PFF", failed, aside(".q.", false)), Verdict{Failed: 1}},
+		"it never ran":               {toolRun("go", "PNP", aside(".q.", false)), Verdict{Passed: true}},
+		"its quarantine is over":     {toolRun("go", "PFP", failed, aside(".q.", true)), Verdict{Failed: 1}},
+		"nothing else ran":           {toolRun("go", "F", failed, aside("q", false)), Verdict{}},
+		"failed without a failure":   {toolRun("go", "PP", failed, aside(".q", false)), Verdict{}},
+		"the tool was stopped":       {toolRun("go", "PF", status(model.E2EAttemptTimedOut), aside(".q", false)), Verdict{}},
+		"an error outside the tests": {toolRun("go", "PF", failed, aside(".q", false), func(r *model.E2ERun) { r.Errors = 1 }), Verdict{}},
+	} {
+		if got := judge([]model.E2ERunReport{reportOf(c.run)}); got != c.want {
+			t.Errorf("%s: %+v, want %+v", name, got, c.want)
+		}
+	}
+}

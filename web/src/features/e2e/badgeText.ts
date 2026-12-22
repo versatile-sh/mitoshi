@@ -24,7 +24,7 @@ export const badgePath = (repo: string, { branch, workflow }: BadgePick): string
   return `badge/${repo}.svg${asked ? `?${asked}` : ''}`
 }
 
-/** The Markdown that shows a badge and opens the browser tests of its repository. */
+/** The Markdown that shows a badge and opens the test results of its repository. */
 export const badgeMarkdown = (
   repo: string,
   pick: BadgePick,
@@ -32,7 +32,7 @@ export const badgeMarkdown = (
 ): string => {
   const page = `${at.origin}${at.pathname}`
   const picture = new URL(badgePath(repo, pick), page).href
-  return `[![Browser tests](${picture})](${page}${href({ name: 'e2e', repo })})`
+  return `[![Test results](${picture})](${page}${href({ name: 'e2e', repo })})`
 }
 
 /** The lines that open the badge of a repository in the configuration file. */

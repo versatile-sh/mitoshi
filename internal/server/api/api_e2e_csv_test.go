@@ -42,6 +42,9 @@ func TestTheSampleCSVFilesAreTheSampleLists(t *testing.T) {
 		"e2e.csv": func(w http.ResponseWriter) {
 			writeCSV(w, "", e2eRunCSV, sampleOf[model.E2EFleet](t, root, "e2e.json").Runs)
 		},
+		"e2e/suites.csv": func(w http.ResponseWriter) {
+			writeCSV(w, "", e2eSuiteCSV, sampleOf[model.E2ESuites](t, root, "e2e/suites.json").Suites)
+		},
 		"e2e/specs.csv": func(w http.ResponseWriter) {
 			writeCSV(w, "", e2eSpecCSV, sampleOf[model.E2ESpecs](t, root, "e2e/specs.json").Specs)
 		},

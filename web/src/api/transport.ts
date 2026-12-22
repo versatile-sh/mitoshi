@@ -23,9 +23,18 @@ const demoVariant = (...known: string[]): string => {
   return known.includes(run) ? `-${run}` : ''
 }
 
-const e2eVariant = (): string => {
-  const sample = new URLSearchParams(location.search).get('e2e') ?? ''
-  return ['cypress', 'junit', 'names', 'machines', 'rerun'].includes(sample) ? `-${sample}` : ''
+const e2eSamples: Readonly<Record<string, string>> = {
+  218: 'cypress',
+  219: 'junit',
+  471: 'stacks',
+  '099': 'java',
+}
+
+const e2eVariant = (id: unknown): string => {
+  const asked = new URLSearchParams(location.search).get('e2e') ?? ''
+  const known = ['cypress', 'junit', 'names', 'machines', 'rerun', 'stacks', 'java'].includes(asked)
+  const sample = known ? asked : e2eSamples[String(id).slice(-3)]
+  return sample ? `-${sample}` : ''
 }
 
 const demoFolders = [
@@ -60,6 +69,7 @@ const ofRepository = new Set([
   'run/e2e',
   'run/e2e/compare',
   'run/e2e/timeline',
+  'run/e2e/causes',
   'run/interface',
   'run/a11y',
 ])
@@ -104,7 +114,8 @@ const demoPath = ({ path, params }: Route): string => {
     case 'run/e2e':
     case 'run/e2e/compare':
     case 'run/e2e/timeline':
-      return `demo/${path}${demoVariant('live') || e2eVariant()}.json`
+    case 'run/e2e/causes':
+      return `demo/${path}${demoVariant('live') || e2eVariant(params?.id)}.json`
     case 'run/e2e/test':
       return `demo/run/e2e/test/${encodeURIComponent(asked('test'))}.json`
     case 'run/e2e/replay':

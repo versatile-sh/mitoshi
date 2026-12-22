@@ -1,0 +1,43 @@
+{
+ "framework": "vitest",
+ "source": "jest-json",
+ "unavailable": [
+  "attempts",
+  "media",
+  "not_run",
+  "projects",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "d211100a4517aa46ce05ec03a6c49ea1",
+  "spec": "web/src/graph/layout.test.ts",
+  "project": "",
+  "title_path": [
+   "layout",
+   "places a chain in one column"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 18,
+  "retries": null,
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": 18,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

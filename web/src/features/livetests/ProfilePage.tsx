@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { go } from '../../app/navigate'
 import { href } from '../../app/route'
 import { duration } from '../../lib/format'
@@ -9,17 +9,16 @@ import {
   ErrorState,
   Meter,
   Page,
-  Picker,
   Segmented,
   Skeleton,
   Sparkline,
   Table,
   Th,
 } from '../../ui'
+import { RepoChip, useFollowedRepos } from '../e2e/ChipPicker'
 import { ClipText } from '../fleet/ClipText'
 import { StackCommands } from '../onboarding/StackCommands'
 import { GuidedEmpty, NoFollowedRepos, docsAction } from '../onboarding/empty'
-import { useOverview } from '../overview/api'
 import { useTestHistoryQuery, useTestProfile } from './api'
 import { regressionLabel, rowKey, shortPkg, sparkOf } from './derive'
 import type { ProfileRow, TestProfile } from './types'
@@ -212,7 +211,12 @@ function Body({ repo, window }: { repo: string; window: Window }) {
   if (isError && data === undefined) return <ErrorState error={error} onRetry={() => void refetch()} />
   if (isLoading || data === undefined)
     return (
-      <Cell id="profile-loading" size="s" title="Loading test profile" meta={`Up to ${window} runs`}>
+      <Cell
+        id="profile-loading"
+        size="s"
+        title="Loading the times of the tests"
+        meta={`Up to ${window} runs`}
+      >
         <Skeleton lines={4} />
       </Cell>
     )
@@ -239,18 +243,17 @@ function Body({ repo, window }: { repo: string; window: Window }) {
 
 /** Shows stored test timings or setup for the selected repository and sample window. */
 export function ProfilePage({ repo = ALL }: { repo?: string }) {
-  const { data } = useOverview()
+  const { repos, none } = useFollowedRepos()
   const [window, setWindow] = useState<Window>('30')
-  const repos = useMemo(() => (data?.repos ?? []).map((r) => r.repo).toSorted(), [data])
-  if (data !== undefined && repos.length === 0)
+  if (none)
     return (
-      <Page title="Test profile" width="wide">
+      <Page title="Test speed" width="wide">
         <NoFollowedRepos />
       </Page>
     )
   return (
     <Page
-      title="Test profile"
+      title="Test speed"
       subtitle="Which tests take longest, vary most, got slower or fail, from the results the sampler stored."
       width="wide"
       actions={
@@ -265,15 +268,12 @@ export function ProfilePage({ repo = ALL }: { repo?: string }) {
               { value: '100', label: '100 runs' },
             ]}
           />
-          <Picker
-            label="Repository"
-            trigger={<span>{repo === ALL ? 'All repositories' : repo}</span>}
-            options={[{ value: ALL, text: 'All repositories' }, ...repos.map((r) => ({ value: r, text: r }))]}
+          <RepoChip
+            repos={repos}
             value={repo}
             onSelect={(v) => {
               go(href({ name: 'profile', ...(v ? { repo: v } : {}) }))
             }}
-            searchable
           />
         </>
       }

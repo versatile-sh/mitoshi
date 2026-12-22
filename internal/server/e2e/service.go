@@ -175,7 +175,7 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 			return
 		}
 	}
-	rec.RefClass = model.RefClassOf(run, s.cfg.Branches.Get(run.Repo))
+	rec.RefClass, rec.Actor, rec.OS = model.RefClassOf(run, s.cfg.Branches.Get(run.Repo)), run.Actor, model.SystemsOf(run.Jobs)
 	if run.Status != model.StatusCompleted {
 		s.recent.put(key, &rec, liveTTL)
 		r.rec = &rec
@@ -264,6 +264,7 @@ func (s *Service) annotate(ctx context.Context, run model.Run, to *e2ebase.Targe
 		}
 	}
 	e2estats.Annotate(run.RunRef, tests, base, commit)
+	s.quarantine(ctx, run.Repo).Mark(tests)
 	return nil
 }
 
@@ -293,6 +294,24 @@ func (s *Service) Test(ctx context.Context, run model.Run, id string) (model.E2E
 		d.Attempts[i].Media = s.present(d.Attempts[i].Media)
 	}
 	return d, true, nil
+}
+
+// Causes returns why the tests of a run failed, each cause with the text of one failure.
+func (s *Service) Causes(ctx context.Context, run model.Run) (model.E2ECauses, error) {
+	rep, rec, err := s.report(ctx, run)
+	if err != nil {
+		return model.E2ECauses{}, err
+	}
+	var details []model.E2ETestDetail
+	switch {
+	case rec != nil:
+		details = rec.Details()
+	case slices.ContainsFunc(rep.Runs, func(r model.E2ERun) bool { return len(r.FailureGroups) > 0 }):
+		if details, err = s.store.E2EAttempts(ctx, run.RunRef); err != nil {
+			return model.E2ECauses{}, err
+		}
+	}
+	return e2estats.Causes(rep, details), nil
 }
 
 func (s *Service) present(list []model.E2EMedia) []model.E2EMedia {

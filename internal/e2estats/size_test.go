@@ -21,7 +21,7 @@ func TestTheSizeOfADayIsTheMedianOfItsWholeRuns(t *testing.T) {
 		sized(1, 0, 100, 10, false), sized(2, 0, 104, 11, false), sized(3, 0, 300, 30, false), sized(4, 0, 12, 2, true),
 		sized(5, 1, 110, 12, false), second,
 		sized(6, 2, 40, 4, true),
-	}).Trend
+	}, Daily).Trend
 	if len(trend) != 3 {
 		t.Fatalf("trend = %+v", trend)
 	}
@@ -40,7 +40,7 @@ func TestTheSizeOfADayWithTwoWholeRunsIsOneOfThem(t *testing.T) {
 	t.Parallel()
 	a, b := sized(1, 0, 100, 10, false), sized(2, 0, 200, 40, false)
 	b.At = a.At.Add(time.Hour)
-	if d := Fleet([]model.E2ERunSummary{a, b}).Trend[0]; *d.Tests != 100 || *d.Specs != 10 {
+	if d := Fleet([]model.E2ERunSummary{a, b}, Daily).Trend[0]; *d.Tests != 100 || *d.Specs != 10 {
 		t.Errorf("tests %d, specs %d", *d.Tests, *d.Specs)
 	}
 }

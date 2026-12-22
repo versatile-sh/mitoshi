@@ -52,44 +52,33 @@ func scanCoverage(scan testScan) model.TestsCoverage {
 	return scan.coverage(c)
 }
 
-func (s *Handlers) quarantineIndex(r *http.Request, repos []string) map[string]model.QuarantineEntry {
-	idx := map[string]model.QuarantineEntry{}
-	for _, repo := range repos {
-		for _, e := range s.quarantineOf(r.Context(), repo) {
-			idx[strings.ToLower(repo)+"\x00"+e.Key()] = e
-		}
-	}
-	return idx
-}
-
-// Flaky serves the tests that failed and passed on the same commit, flakiest first, for one repository or every readable one, with the quarantined ones listed apart.
+// Flaky serves the tests that failed and passed on the same commit, flakiest first, for one repository or every readable one, and apart every quarantined test.
+// A test whose quarantine ended is in both lists.
 func (s *Handlers) Flaky(w http.ResponseWriter, r *http.Request) {
 	scan, ok := s.scanRequest(w, r)
 	if !ok {
 		return
 	}
 	ranked := flaky.Rank(observationsOf(scan.runs))
-	idx := s.quarantineIndex(r, scan.repos)
+	aside := s.quarantines(r.Context(), scan.repos)
 	rep := model.FlakyReport{Tests: []model.FlakyTest{}, Quarantined: []model.FlakyTest{}, Coverage: scanCoverage(scan)}
 	seen := map[string]bool{}
 	for _, t := range ranked {
-		k := strings.ToLower(t.Repo) + "\x00" + t.Suite + "\x00" + t.Name
-		if e, ok := idx[k]; ok {
-			t.Quarantined, t.Quarantine = true, &e
-			seen[k] = true
+		if e := aside[strings.ToLower(t.Repo)].Find(t.Suite, t.Name); e != nil {
+			t.Quarantined, t.Quarantine = e.Holds(), e
+			seen[strings.ToLower(t.Repo)+"\x00"+e.Key()] = true
 			rep.Quarantined = append(rep.Quarantined, t)
-			continue
 		}
-		if len(rep.Tests) < flakyTopN {
+		if !t.Quarantined && len(rep.Tests) < flakyTopN {
 			rep.Tests = append(rep.Tests, t)
 		}
 	}
-	for k, e := range idx {
-		if seen[k] {
-			continue
+	for _, repo := range scan.repos {
+		for _, e := range s.quarantineOf(r.Context(), repo) {
+			if !seen[strings.ToLower(repo)+"\x00"+e.Key()] {
+				rep.Quarantined = append(rep.Quarantined, model.FlakyTest{Repo: repo, Suite: e.Suite, Name: e.Name, File: e.File, Quarantined: !e.Expired, Quarantine: &e})
+			}
 		}
-		e := e
-		rep.Quarantined = append(rep.Quarantined, model.FlakyTest{Repo: e.Repo, Suite: e.Suite, Name: e.Name, File: e.File, Quarantined: true, Quarantine: &e})
 	}
 	slices.SortStableFunc(rep.Quarantined, func(a, b model.FlakyTest) int {
 		return cmp.Or(cmp.Compare(b.Flips, a.Flips), strings.Compare(a.Repo+"\x00"+a.Suite+"\x00"+a.Name, b.Repo+"\x00"+b.Suite+"\x00"+b.Name))
@@ -113,8 +102,6 @@ func (s *Handlers) FlakyHistory(w http.ResponseWriter, r *http.Request) {
 		Repo: repo, Suite: suite, Name: name, Coverage: scanCoverage(scan),
 		Observations: flaky.History(observationsOf(scan.runs), repo, suite, name),
 	}
-	if e, ok := s.quarantineIndex(r, scan.repos)[strings.ToLower(repo)+"\x00"+suite+"\x00"+name]; ok {
-		h.Quarantine = &e
-	}
+	h.Quarantine = s.quarantines(r.Context(), []string{repo})[strings.ToLower(repo)].Find(suite, name)
 	httpx.WriteJSON(w, http.StatusOK, h)
 }

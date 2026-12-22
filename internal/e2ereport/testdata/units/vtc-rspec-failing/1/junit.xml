@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="strict" tests="2" failures="0" errors="0" skipped="0" time="0.000">
+  <testsuite name="spec/unit/login_spec.rb" file="spec/unit/login_spec.rb" tests="2" failures="0" errors="0" skipped="0" time="0.000">
+    <testcase name="Login counts" classname="spec/unit/login_spec.rb" file="spec/unit/login_spec.rb" time="0.000"></testcase>
+    <testcase name="Login behaves like counts counts" classname="spec/unit/login_spec.rb" file="spec/unit/login_spec.rb" time="0.000"></testcase>
+  </testsuite>
+</testsuites>

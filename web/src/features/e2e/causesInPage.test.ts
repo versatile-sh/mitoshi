@@ -5,8 +5,10 @@ import { e2eTest } from './testData'
 
 const cause = (id: string, tests: number): Cause => ({
   id,
+  framework: 'playwright',
   message: `Error ${id}`,
   age: 'new',
+  more: 0,
   tests: Array.from({ length: tests }, (_, i) => e2eTest({ id: `${id}${i}` })),
 })
 
@@ -27,7 +29,7 @@ describe('the causes in the page', () => {
   })
 
   it('has every test of a cause that the reader opened', () => {
-    const { parts, rows } = causesInPage([cause('a', 3000), cause('b', 12)], new Set(['a']))
+    const { parts, rows } = causesInPage([cause('a', 3000), cause('b', 12)], new Set(['playwright|a']))
     expect(brief(parts)).toEqual(['a: 3000', 'b: 10 and 2 more'])
     expect(rows).toBe(3001 + 12)
   })
@@ -37,5 +39,9 @@ describe('the causes in the page', () => {
     expect(brief(firstRows(parts, 100))).toEqual(brief(parts))
     expect(brief(firstRows(parts, 8))).toEqual(['a: 3', 'b: 3'])
     expect(brief(firstRows(parts, 4))).toEqual(['a: 3'])
+  })
+
+  it('keeps a row for the tests that a big run does not list', () => {
+    expect(causesInPage([{ ...cause('a', 2), more: 900 }], none).rows).toBe(4)
   })
 })

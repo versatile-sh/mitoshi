@@ -28,8 +28,8 @@ type interfaceTests struct {
 
 func (t interfaceTests) found() bool { return t.cover.Total != nil || t.access.Total != nil }
 
-func (b browserReader) Interface(ctx context.Context, run model.Run, failed int) (interfaceTests, error) {
-	ctx, cancel := context.WithTimeout(ctx, browserWait)
+func (b testReader) Interface(ctx context.Context, run model.Run, failed int) (interfaceTests, error) {
+	ctx, cancel := context.WithTimeout(ctx, testsWait)
 	defer cancel()
 	t, err := b.compareInterface(ctx, settled(run, b.here), failed)
 	if err != nil {
@@ -39,7 +39,7 @@ func (b browserReader) Interface(ctx context.Context, run model.Run, failed int)
 	return t, err
 }
 
-func (b browserReader) compareInterface(ctx context.Context, run model.Run, failed int) (interfaceTests, error) {
+func (b testReader) compareInterface(ctx context.Context, run model.Run, failed int) (interfaceTests, error) {
 	rep, err := b.reports.UIReport(ctx, run, b.globs)
 	if err != nil || rep.Empty() {
 		return interfaceTests{cover: uicover.Coverage(run, rep, uicover.Base{}, true), access: uicover.Access(run, rep, uicover.Base{}, true)}, err
@@ -76,18 +76,21 @@ func (b browserReader) compareInterface(ctx context.Context, run model.Run, fail
 	}, nil
 }
 
-func (o options) interfaceTests(ctx context.Context, v viewer, run model.Run, tests browserTests) interfaceTests {
+func (o options) interfaceTests(ctx context.Context, v viewer, run model.Run, tests *testResults) interfaceTests {
 	iv, ok := v.(interfaceViewer)
 	if !ok || (o.format != "md" && !o.summary && !o.comment && o.minCoverage == nil && o.maxNewA11y == nil) {
 		return interfaceTests{}
 	}
-	t, err := iv.Interface(ctx, run, failedOnPages(tests.c))
+	t, err := iv.Interface(ctx, run, failedOnPages(tests))
 	t.err = err
 	return t
 }
 
-func failedOnPages(c model.E2EComparison) (n int) {
-	for _, t := range c.Runs {
+func failedOnPages(tests *testResults) (n int) {
+	if tests == nil {
+		return 0
+	}
+	for _, t := range tests.Runs {
 		if uicover.OpensPages(t.Framework) {
 			n += t.Totals.Failed
 		}

@@ -36,7 +36,8 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/tests/timings` | The timing file [vtc](26-vtc.md) reads, built from the vtc run records of one repository and branch |
 | `GET /api/flaky` | Tests that failed and passed on the same commit, flakiest first, with flip rate and last seen; the quarantined ones come apart |
 | `GET /api/flaky/history` | Every run a test appeared in, newest first, with the commits that flipped |
-| `PUT` / `DELETE /api/flaky/quarantine` | Admin only: set a test aside, or lift it; audited |
+| `GET /api/flaky/quarantine` | The tests set aside: who, why and until when, the ones that are over included |
+| `PUT` / `DELETE /api/flaky/quarantine` | Admin only: set a test aside, change its reason or its end, or lift it; audited |
 | `POST /api/admin/erasure/user`, `/repo`, `/org` | Admin only: count (`dry_run`) or run the erasure of a person, a repository or an organisation; a real run needs `confirm` with the name and is audited with counts only |
 | `GET /api/run` | One run view: jobs, steps, shards, analysis |
 | `GET /api/run/samples` | Runner samples of one job |
@@ -51,21 +52,24 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/prs`, `GET /api/pr` | Pull requests with check rollups |
 | `GET /api/pr/runs` | The workflow runs of the branch of a pull request, commit by commit |
 | `GET /api/pr/files`, `GET /api/pr/context` | Changed files with patches; closing issues and review state |
-| `GET /api/run/e2e/compare`, `/api/pr/e2e` | What a run, or the runs of a pull request, did to the browser tests: new, known and fixed failures, flaky tests, tests that were added or are gone |
+| `GET /api/run/e2e/compare`, `/api/pr/e2e` | What a run, or the runs of a pull request, did to the tests: new, known and fixed failures, flaky tests, tests that were added or are gone |
 | `GET /api/run/interface`, `/api/run/interface/view` | Which controls of the [interface](30-interface-and-accessibility.md) the tests of a run used, the views no test opened and what the run changed; one view with the places of its controls. The first takes `format=csv` |
 | `GET /api/run/a11y` | The accessibility problems of the pages that the tests of a run checked: new, known and fixed. Takes `format=csv` |
 | `GET /api/pr/interface` | What the runs of a pull request changed: new controls without a test, new accessibility problems |
 | `GET /api/interface` | The share of controls in use over time, the views that tests use least and the rules that come back; `format=csv` with `list=runs`, `views` or `rules` |
 | `GET /api/run/workflow` | Workflow file of a run at its commit |
 | `GET /api/run/artifacts` | Artifacts a run uploaded (metadata; downloads stay on GitHub) |
-| `GET /api/run/e2e` | The [browser tests](27-end-to-end-tests.md) of a run: totals, shards, specs, tests and failure groups; `format=csv` gives its tests |
+| `GET /api/run/e2e` | The [tests](27-end-to-end-tests.md) of a run, of any stack: totals, shards, files, the first 5,000 tests and failure groups; `format=csv` gives all its tests |
+| `GET /api/run/e2e/tests` | The tests of a run that a filter takes, a page at a time |
+| `GET /api/run/e2e/causes` | Why the tests of a run failed, each cause with the text of one failure. Needs `export` |
 | `GET /api/run/e2e/test`, `/api/run/e2e/media` | One test with its attempts, errors, steps and media; the bytes of one media item. Need `export` |
 | `GET /api/run/e2e/replay` | The [steps](27-end-to-end-tests.md#replay-a-test) of one recorded attempt with their errors, pages, console and requests ([REPLAY.md](../REPLAY.md)). Needs `export` |
 | `GET /api/run/e2e/timeline` | One lane per machine and worker slot, and how long the run would take on another number of machines |
-| `GET /api/e2e` | Stored runs with browser tests, pass and flaky rate, daily trend with the size of the suite. This and the next three rows take `format=csv` |
-| `GET /api/e2e/specs`, `/api/e2e/tests` | Spec files and tests, slowest, most failing or flakiest first |
+| `GET /api/e2e` | Stored runs with tests, pass and flaky rate, trend by day or hour with the size of the suite. This and the next four rows take `format=csv` and the [same filters](../CONTRACT.md#filters-of-the-test-lists): workflow, branch, stack, project, tag, system and author |
+| `GET /api/e2e/suites` | Each stack of each repository: how many of its runs failed or were flaky, its time and its size |
+| `GET /api/e2e/specs`, `/api/e2e/tests` | Test files and tests, slowest, most failing or flakiest first |
 | `GET /api/e2e/errors`, `/api/e2e/errors/tests` | The most common errors with their counts, first and last time and newest run; the tests that had one of them. The text needs `export` |
-| `GET /api/e2e/history` | Past results of one test, newest first, and the same test under each browser project |
+| `GET /api/e2e/history` | Past results of one test, newest first, and the same test under each project |
 | `GET /api/run/annotations` | Check-run annotations of the jobs of a run |
 | `GET /api/stream` | Server-Sent Events: run lists and run views as they change |
 | `GET`, `POST /api/tokens`, `DELETE /api/tokens/{id}` | Your own API tokens: list, create (the secret is shown once), revoke ([AUTH.md](../AUTH.md#api-tokens)) |

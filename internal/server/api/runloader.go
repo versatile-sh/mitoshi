@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -22,6 +23,12 @@ const (
 	testsTTL        = 5 * time.Minute
 )
 
+var loadedBefore = func() chan struct{} {
+	done := make(chan struct{})
+	close(done)
+	return done
+}()
+
 type runJobsReader interface {
 	RunJobs(ctx context.Context, repo string, id int64, attempt int) (model.Run, error)
 }
@@ -30,6 +37,12 @@ type loaded[V any] struct {
 	val   V
 	err   error
 	until time.Time
+	size  int
+}
+
+type loading[V any] struct {
+	done chan struct{}
+	got  *loaded[V]
 }
 
 type loader[V any] struct {
@@ -40,7 +53,10 @@ type loader[V any] struct {
 	mu       sync.Mutex
 	done     map[string]loaded[V]
 	order    []string
-	inflight map[string]chan struct{}
+	inflight map[string]*loading[V]
+	limit    int
+	held     int
+	size     func(V) int
 }
 
 func newLoader[V any](now func() time.Time, fetch func(ctx context.Context, ref scanRef) (V, error), ttl func(V) time.Duration) *loader[V] {
@@ -48,8 +64,13 @@ func newLoader[V any](now func() time.Time, fetch func(ctx context.Context, ref 
 		now: now, fetch: fetch, ttl: ttl,
 		sem:      make(chan struct{}, loaderWorkers),
 		done:     map[string]loaded[V]{},
-		inflight: map[string]chan struct{}{},
+		inflight: map[string]*loading[V]{},
 	}
+}
+
+func (l *loader[V]) within(limit int, size func(V) int) *loader[V] {
+	l.limit, l.size = limit, size
+	return l
 }
 
 func refKey(ref scanRef) string {
@@ -65,28 +86,34 @@ func (l *loader[V]) cached(key string) (loaded[V], bool) {
 }
 
 func (l *loader[V]) store(key string, e loaded[V]) {
-	if _, ok := l.done[key]; !ok {
-		l.order = append(l.order, key)
+	if l.size != nil && e.err == nil {
+		e.size = l.size(e.val)
 	}
-	l.done[key] = e
-	for len(l.order) > loaderEntries {
+	if old, ok := l.done[key]; ok {
+		l.held -= old.size
+		l.order = slices.DeleteFunc(l.order, func(k string) bool { return k == key })
+	}
+	l.order = append(l.order, key)
+	l.done[key], l.held = e, l.held+e.size
+	for len(l.order) > loaderEntries || l.size != nil && l.held > l.limit {
+		l.held -= l.done[l.order[0]].size
 		delete(l.done, l.order[0])
 		l.order = l.order[1:]
 	}
 }
 
-func (l *loader[V]) start(ctx context.Context, ref scanRef) chan struct{} {
+func (l *loader[V]) start(ctx context.Context, ref scanRef) *loading[V] {
 	key := refKey(ref)
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if _, ok := l.cached(key); ok {
-		return nil
+	if e, ok := l.cached(key); ok {
+		return &loading[V]{done: loadedBefore, got: &e}
 	}
-	if ch, ok := l.inflight[key]; ok {
-		return ch
+	if p, ok := l.inflight[key]; ok {
+		return p
 	}
-	ch := make(chan struct{})
-	l.inflight[key] = ch
+	p := &loading[V]{done: make(chan struct{})}
+	l.inflight[key] = p
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), loaderFetchWait)
 	go func() {
 		defer cancel()
@@ -98,7 +125,7 @@ func (l *loader[V]) start(ctx context.Context, ref scanRef) chan struct{} {
 			l.mu.Lock()
 			delete(l.inflight, key)
 			l.mu.Unlock()
-			close(ch)
+			close(p.done)
 			return
 		}
 		e := loaded[V]{val: val, err: err}
@@ -108,12 +135,13 @@ func (l *loader[V]) start(ctx context.Context, ref scanRef) chan struct{} {
 			e.until = l.now().Add(d)
 		}
 		l.mu.Lock()
+		p.got = &e
 		l.store(key, e)
 		delete(l.inflight, key)
 		l.mu.Unlock()
-		close(ch)
+		close(p.done)
 	}()
-	return ch
+	return p
 }
 
 func (l *loader[V]) result(key string) (loaded[V], bool) {
@@ -128,30 +156,42 @@ type outcome[V any] struct {
 	pending bool
 }
 
-func (l *loader[V]) each(ctx context.Context, refs []scanRef, wait time.Duration) []outcome[V] {
-	chans := make([]chan struct{}, len(refs))
+func (l *loader[V]) wait(ctx context.Context, refs []scanRef, wait time.Duration) []*loaded[V] {
+	asked := make([]*loading[V], len(refs))
 	for i, ref := range refs {
-		chans[i] = l.start(ctx, ref)
+		asked[i] = l.start(ctx, ref)
 	}
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
 wait:
-	for _, ch := range chans {
-		if ch == nil {
-			continue
-		}
+	for _, p := range asked {
 		select {
-		case <-ch:
+		case <-p.done:
 		case <-timer.C:
 			break wait
 		case <-ctx.Done():
 			break wait
 		}
 	}
+	out := make([]*loaded[V], len(refs))
+	for i, p := range asked {
+		select {
+		case <-p.done:
+			out[i] = p.got
+		default:
+		}
+	}
+	return out
+}
+
+func (l *loader[V]) each(ctx context.Context, refs []scanRef, wait time.Duration) []outcome[V] {
 	out := make([]outcome[V], len(refs))
-	for i, ref := range refs {
-		e, ok := l.result(refKey(ref))
-		out[i] = outcome[V]{val: e.val, err: e.err, pending: !ok}
+	for i, e := range l.wait(ctx, refs, wait) {
+		if e == nil {
+			out[i].pending = true
+			continue
+		}
+		out[i] = outcome[V]{val: e.val, err: e.err}
 	}
 	return out
 }
@@ -187,16 +227,10 @@ func (l *loader[V]) keep(key string, val V) {
 }
 
 func (l *loader[V]) one(ctx context.Context, ref scanRef) (V, error) {
-	vals, failed, _ := l.gather(ctx, []scanRef{ref}, loaderFetchWait)
-	if len(vals) == 1 {
-		return vals[0], nil
+	if e := l.wait(ctx, []scanRef{ref}, loaderFetchWait)[0]; e != nil {
+		return e.val, e.err
 	}
 	var zero V
-	if failed > 0 {
-		if e, ok := l.result(refKey(ref)); ok {
-			return zero, e.err
-		}
-	}
 	return zero, errors.New("run unavailable")
 }
 

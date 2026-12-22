@@ -81,6 +81,48 @@ func TestAVerdictReadsEveryAttemptOfTheRun(t *testing.T) {
 	}
 }
 
+func TestAQuarantineChangesWhatAFailureDecidesAndNotThatItIsShown(t *testing.T) {
+	t.Parallel()
+	sv := newServer(t, "memory")
+	all := map[string]model.E2EOutcome{"a": model.E2EPassed, "known": model.E2EFailed}
+	sv.finish(runOf(1), map[string]model.E2EOutcome{"a": model.E2EPassed, "known": model.E2EPassed})
+	sv.finish(runOf(2), all)
+	ask := func() (row *model.QuarantineEntry, v e2estats.Verdict) {
+		t.Helper()
+		rep, err := sv.s.Report(t.Context(), runOf(2))
+		if err != nil || rep.Runs[0].Tests[1].Outcome != model.E2EFailed || rep.Runs[0].Tests[1].Failure != model.E2EFailureNew {
+			t.Fatalf("%+v, %v", rep.Runs, err)
+		}
+		d, found, err := sv.s.Test(t.Context(), runOf(2), rep.Runs[0].Tests[1].ID)
+		if err != nil || !found || d.Test.Quarantine.Holds() != rep.Runs[0].Tests[1].Quarantine.Holds() || rep.Runs[0].Tests[0].Quarantine != nil {
+			t.Fatalf("the page of the test says %+v, %v", d.Test.Quarantine, err)
+		}
+		newest, _, err := sv.s.Newest(t.Context(), "o/r", "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err = sv.s.Verdict(t.Context(), newest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rep.Runs[0].Tests[1].Quarantine, v
+	}
+	if row, v := ask(); row != nil || v != (e2estats.Verdict{Failed: 1}) {
+		t.Errorf("before: %+v, %+v", row, v)
+	}
+	e := model.QuarantineEntry{Repo: "o/r", Suite: "tests/known.spec.ts", Name: "shop › known", Reason: "a race", Actor: "alice", At: sv.now, Until: new(sv.now.Add(time.Hour))}
+	if _, err := sv.st.(model.QuarantineStore).PutQuarantine(t.Context(), e); err != nil {
+		t.Fatal(err)
+	}
+	if row, v := ask(); !row.Holds() || row.Reason != "a race" || v != (e2estats.Verdict{Passed: true}) {
+		t.Errorf("in quarantine: %+v, %+v", row, v)
+	}
+	sv.now = sv.now.Add(time.Hour)
+	if row, v := ask(); row == nil || !row.Expired || v != (e2estats.Verdict{Failed: 1}) {
+		t.Errorf("once it is over: %+v, %+v", row, v)
+	}
+}
+
 func TestAServiceWithoutAStoreKnowsNoRun(t *testing.T) {
 	t.Parallel()
 	if _, found, err := New(Config{}).Newest(context.Background(), "o/r", "", ""); found || err != nil {

@@ -27,7 +27,7 @@ vi.mock('../overview/api', async (original) => ({
 
 vi.mock('../../app/route', async (original) => ({
   ...(await original<typeof import('../../app/route')>()),
-  useHash: () => '#/interface',
+  useHash: () => '#/tests/interface',
 }))
 
 vi.mock('../../app/urlState', async (original) => ({
@@ -35,7 +35,7 @@ vi.mock('../../app/urlState', async (original) => ({
   useSearch: () => '',
 }))
 
-vi.stubGlobal('location', { hash: '#/interface', search: '' })
+vi.stubGlobal('location', { hash: '#/tests/interface', search: '' })
 
 const fleet = (over: Partial<FleetInterface> = {}): FleetInterface => ({
   repos: [fleetRepo(), fleetRepo({ repo: 'o/bank' })],

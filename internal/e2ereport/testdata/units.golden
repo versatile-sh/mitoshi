@@ -1,0 +1,607 @@
+== dotnet-failing
+dotnet from junit, status "", start 2026-12-21T21:57:34.000Z, 3006 ms
+  8 tests: 6 passed, 1 failed, ? flaky, 1 skipped, ? not run
+  cannot tell: attempts, media, not_run, projects, run_status, shards, start_times, step_times, steps, workers
+  class "Api.PingTest" 2 ms
+    on results-0 at 21:57:34.000 for 2 ms, failed false
+    passed  ["Answers"] 2 ms
+  class "Shop.CartTest" 2 ms
+    passed  ["Adds"] 2 ms
+  class "Shop.CartTest+Inner" 4 ms
+    passed  ["Adds"] 4 ms
+  class "Shop.CartTestExtra" 1 ms
+    passed  ["Adds"] 1 ms
+  class "Shop.LoginTest" 3 ms
+    passed  ["SignsIn(name: \"ann.lee\")"] 0 ms
+    passed  ["SignsIn(name: \"bob\")"] 2 ms
+    skipped ["SignsOut"] 1 ms
+  class "Shop.PriceTest" 3 ms
+    failed  ["Breaks"] 3 ms
+      retry 0 repeat 0 failed on results-1, 3 ms
+        /home/runner/work/_temp/work/dotnet/Shop/Tests.cs:24 "Assert.Null() Failure: Value is not null\nExpected: null\nActual:   \"1\"" and 276 bytes of stack
+  cause 61c68af6454697d2 of 1: "Assert.Null() Failure: Value is not null\nExpected: null"
+== go/junit.xml
+go from junit, status "", start 2026-12-22T13:34:48.000Z, 1034 ms
+  14 tests: 9 passed, 4 failed, ? flaky, 1 skipped, ? not run
+  cannot tell: attempts, media, not_run, projects, run_status, shards, step_times, steps, workers
+  package "example.com/shop/boom" 12 ms
+    on results-0 at 13:34:48.000 for 12 ms, failed true
+    failed  ["TestBoom"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        :0 "panic: runtime error: index out of range [3] with length 0" and 546 bytes of stack
+    passed  ["TestFine"] 0 ms
+  package "example.com/shop/broken" 0 ms
+    on results-0 at 13:34:48.000 for 0 ms, failed true
+    failed  ["(build failed)"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        :0 "FAIL\texample.com/shop/broken [build failed]" and 43 bytes of stack
+  package "example.com/shop/cart" 34 ms
+    on results-0 at 13:34:49.000 for 34 ms, failed true
+    passed  ["ExampleTotal"] 0 ms
+    skipped ["TestLater"] 0 ms
+    passed  ["TestParallel"] 0 ms
+    passed  ["TestParallel/a"] 20 ms
+    passed  ["TestParallel/b"] 20 ms
+    passed  ["TestParallel/c"] 20 ms
+    failed  ["TestTotal"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        cart_test.go:17 "the price list was [7 8]" and 83 bytes of stack
+    passed  ["TestTotal/empty"] 0 ms
+    failed  ["TestTotal/two_prices"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        cart_test.go:17 "the price list was [7 8]" and 83 bytes of stack
+  package "example.com/shop/price" 9 ms
+    on results-0 at 13:34:49.000 for 9 ms, failed false
+    passed  ["TestAgain"] 0 ms
+    passed  ["TestRound"] 0 ms
+  cause 893ca806325bf6a5 of 2: "the price list was [7 8]"
+  cause 45de438396ea64f7 of 1: "FAIL example.com/shop/broken [build failed]"
+  cause b1362cef6a792b12 of 1: "panic: runtime error: index out of range [3] with length 0"
+== go/test.jsonl
+go from go-test-json, status "failed", start 2026-12-22T13:34:48.986Z, 50 ms
+  14 tests: 9 passed, 4 failed, 0 flaky, 1 skipped, ? not run
+  cannot tell: media, not_run, projects, shards, step_times, steps, workers
+  package "example.com/shop/boom" 12 ms
+    on results-0 at 13:34:48.986 for 12 ms, failed true
+    failed  ["TestBoom"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        :0 "panic: runtime error: index out of range [3] with length 0" and 547 bytes of stack
+    passed  ["TestFine"] 0 ms
+  package "example.com/shop/broken" 0 ms
+    on results-0 at 13:34:48.987 for 0 ms, failed true
+    failed  ["(build failed)"] ?
+      retry 0 repeat 0 failed on results-0, ?
+        broken/broken_test.go:5 "undefined: undefined" and 0 bytes of stack
+  package "example.com/shop/cart" 34 ms
+    on results-0 at 13:34:49.002 for 34 ms, failed true
+    passed  ["ExampleTotal"] 0 ms
+    skipped ["TestLater"] 0 ms
+    passed  ["TestParallel"] 0 ms
+    passed  ["TestParallel/a"] 20 ms
+    passed  ["TestParallel/b"] 20 ms
+    passed  ["TestParallel/c"] 20 ms
+    failed  ["TestTotal"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        cart_test.go:16 "got 15, want 16" and 83 bytes of stack
+    passed  ["TestTotal/empty"] 0 ms
+    failed  ["TestTotal/two_prices"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        cart_test.go:16 "got 15, want 16" and 83 bytes of stack
+  package "example.com/shop/price" 9 ms
+    on results-0 at 13:34:49.003 for 9 ms, failed false
+    passed  ["TestAgain"] 0 ms
+    passed  ["TestRound"] 0 ms
+  cause 80f6957519e0a277 of 2: "got 15, want 16"
+  cause 7c807ec3295c2005 of 1: "undefined: undefined"
+  cause b1362cef6a792b12 of 1: "panic: runtime error: index out of range [3] with length 0"
+== go-rerun/junit.xml
+go from junit, status "", start 2026-12-22T13:35:27.000Z, 32 ms
+  11 tests: 7 passed, 2 failed, 1 flaky, 1 skipped, ? not run
+  cannot tell: media, not_run, projects, run_status, shards, step_times, steps, workers
+  package "example.com/shop/cart" 32 ms
+    on results-0 at 13:35:27.000 for 32 ms, failed true
+    passed  ["ExampleTotal"] 0 ms
+    skipped ["TestLater"] 0 ms
+    passed  ["TestParallel"] 0 ms
+    passed  ["TestParallel/a"] 30 ms
+    passed  ["TestParallel/b"] 30 ms
+    passed  ["TestParallel/c"] 30 ms
+    failed  ["TestTotal"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        cart_test.go:17 "the price list was [7 8]" and 83 bytes of stack
+      retry 1 repeat 0 failed on results-0, 0 ms
+        cart_test.go:17 "the price list was [7 8]" and 83 bytes of stack
+      retry 2 repeat 0 failed on results-0, 0 ms
+        cart_test.go:17 "the price list was [7 8]" and 83 bytes of stack
+    passed  ["TestTotal/empty"] 0 ms
+    failed  ["TestTotal/two_prices"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        cart_test.go:17 "the price list was [7 8]" and 83 bytes of stack
+      retry 1 repeat 0 failed on results-0, 0 ms
+        cart_test.go:17 "the price list was [7 8]" and 83 bytes of stack
+      retry 2 repeat 0 failed on results-0, 0 ms
+        cart_test.go:17 "the price list was [7 8]" and 83 bytes of stack
+  package "example.com/shop/price" 22 ms
+    on results-0 at 13:35:27.000 for 22 ms, failed false
+    flaky   ["TestAgain"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        price_test.go:13 "the first attempt always fails" and 53 bytes of stack
+      retry 1 repeat 0 passed on results-0, 0 ms
+    passed  ["TestRound"] 0 ms
+  cause 893ca806325bf6a5 of 6: "the price list was [7 8]"
+  cause ab9962b867739dfe of 1: "the first attempt always fails"
+== go-rerun/test.jsonl
+go from go-test-json, status "failed", start 2026-12-22T13:35:27.080Z, 4072 ms
+  11 tests: 7 passed, 2 failed, 1 flaky, 1 skipped, ? not run
+  cannot tell: media, not_run, projects, shards, step_times, steps, workers
+  package "example.com/shop/cart" 41 ms
+    on results-0 at 13:35:27.172 for 41 ms, failed true
+    passed  ["ExampleTotal"] 0 ms
+    skipped ["TestLater"] 0 ms
+    passed  ["TestParallel"] 0 ms
+    passed  ["TestParallel/a"] 30 ms
+    passed  ["TestParallel/b"] 30 ms
+    passed  ["TestParallel/c"] 30 ms
+    failed  ["TestTotal"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        cart_test.go:16 "got 15, want 16" and 83 bytes of stack
+      retry 1 repeat 0 failed on results-0, 0 ms
+        cart_test.go:16 "got 15, want 16" and 83 bytes of stack
+      retry 2 repeat 0 failed on results-0, 0 ms
+        cart_test.go:16 "got 15, want 16" and 83 bytes of stack
+    passed  ["TestTotal/empty"] 0 ms
+    failed  ["TestTotal/two_prices"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        cart_test.go:16 "got 15, want 16" and 83 bytes of stack
+      retry 1 repeat 0 failed on results-0, 0 ms
+        cart_test.go:16 "got 15, want 16" and 83 bytes of stack
+      retry 2 repeat 0 failed on results-0, 0 ms
+        cart_test.go:16 "got 15, want 16" and 83 bytes of stack
+  package "example.com/shop/price" 34 ms
+    on results-0 at 13:35:27.080 for 34 ms, failed false
+    flaky   ["TestAgain"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        price_test.go:13 "the first attempt always fails" and 53 bytes of stack
+      retry 1 repeat 0 passed on results-0, 0 ms
+    passed  ["TestRound"] 0 ms
+  cause 80f6957519e0a277 of 6: "got 15, want 16"
+  cause ab9962b867739dfe of 1: "the first attempt always fails"
+== gradle-failing
+java from junit, status "", start 2026-12-21T21:19:10.527Z, 1258 ms
+  7 tests: 5 passed, 1 failed, ? flaky, 1 skipped, ? not run
+  cannot tell: attempts, media, not_run, projects, run_status, shards, step_times, steps, workers
+  class "shop.CartTest" 19 ms
+    on results-0 at 21:19:10.527 for 19 ms, failed false
+    passed  ["adds()"] 11 ms
+  class "shop.CartTest$Inner" 4 ms
+    on results-0 at 21:19:10.547 for 4 ms, failed false
+    passed  ["adds()"] 4 ms
+  class "shop.CartTestExtra" 22 ms
+    on results-1 at 21:19:11.742 for 22 ms, failed false
+    passed  ["adds()"] 13 ms
+  class "shop.LoginTest" 43 ms
+    on results-0 at 21:19:10.552 for 43 ms, failed false
+    passed  ["[1] \"ann\""] 5 ms
+    passed  ["[2] \"bob\""] 1 ms
+    skipped ["signsOut()"] 0 ms
+  class "shop.PriceTest" 19 ms
+    on results-1 at 21:19:11.766 for 19 ms, failed true
+    failed  ["breaks()"] 19 ms
+      retry 0 repeat 0 failed on results-1, 19 ms
+        PriceTest.java:8 "org.opentest4j.AssertionFailedError: expected: <null> but was: <1>" and 179 bytes of stack
+  cause cebba53dc5831be0 of 1: "org.opentest4j.AssertionFailedError: expected: <null> but was: <1>"
+== maven-failing
+java from junit, status "", start ?, ?
+  7 tests: 5 passed, 1 failed, 0 flaky, 1 skipped, ? not run
+  cannot tell: media, not_run, projects, run_status, shards, start_times, step_times, steps, workers
+  class "shop.CartTest" 4 ms
+    passed  ["adds"] 4 ms
+  class "shop.CartTest$Inner" 1 ms
+    passed  ["adds"] 1 ms
+  class "shop.CartTestExtra" 24 ms
+    passed  ["adds"] 24 ms
+  class "shop.LoginTest" 13 ms
+    passed  ["signsIn(String)[1]"] 11 ms
+    passed  ["signsIn(String)[2]"] 2 ms
+    skipped ["signsOut"] 0 ms
+  class "shop.PriceTest" 25 ms
+    failed  ["breaks"] 25 ms
+      retry 0 repeat 0 failed on results-1, 25 ms
+        PriceTest.java:8 "expected: <null> but was: <1>" and 179 bytes of stack
+  cause 6b518eeb8c6f803c of 1: "expected: <null> but was: <1>"
+== nextest-failing
+rust from junit, status "", start 2026-12-21T21:20:19.286Z, 144 ms
+  6 tests: 5 passed, 1 failed, 0 flaky, 0 skipped, ? not run
+  cannot tell: media, not_run, projects, run_status, shards, step_times, steps, workers
+  crate "shop" 4 ms
+    on results-0 at 21:20:19.286 for 4 ms, failed false
+    passed  ["tests::adds"] 4 ms
+    passed  ["tests::inner::adds"] 4 ms
+  crate "shop::cart" 3 ms
+    on results-1 at 21:20:19.427 for 3 ms, failed false
+    passed  ["adds"] 3 ms
+  crate "shop::cart_extra" 4 ms
+    on results-0 at 21:20:19.286 for 4 ms, failed false
+    passed  ["adds"] 4 ms
+  crate "shop::flaky" 3 ms
+    on results-1 at 21:20:19.427 for 3 ms, failed false
+    passed  ["passes_on_retry"] 3 ms
+  crate "shop::price" 4 ms
+    on results-0 at 21:20:19.286 for 4 ms, failed true
+    failed  ["breaks"] 4 ms
+      retry 0 repeat 0 failed on results-0, 4 ms
+        tests/price.rs:3 "BREAK is set" and 145 bytes of stack
+  cause 944625baddca558a of 1: "BREAK is set"
+== nextest-flaky
+rust from junit, status "", start 2026-12-21T21:20:19.652Z, 142 ms
+  6 tests: 5 passed, 0 failed, 1 flaky, 0 skipped, ? not run
+  cannot tell: media, not_run, projects, run_status, shards, step_times, steps, workers
+  crate "shop" 4 ms
+    on results-0 at 21:20:19.652 for 4 ms, failed false
+    passed  ["tests::adds"] 4 ms
+    passed  ["tests::inner::adds"] 3 ms
+  crate "shop::cart" 3 ms
+    on results-1 at 21:20:19.786 for 3 ms, failed false
+    passed  ["adds"] 3 ms
+  crate "shop::cart_extra" 4 ms
+    on results-0 at 21:20:19.652 for 4 ms, failed false
+    passed  ["adds"] 4 ms
+  crate "shop::flaky" 3 ms
+    on results-1 at 21:20:19.791 for 3 ms, failed false
+    flaky   ["passes_on_retry"] 3 ms
+      retry 0 repeat 0 failed on results-1, ?
+        tests/flaky.rs:5 "first attempt" and 155 bytes of stack
+      retry 1 repeat 0 passed on results-1, 3 ms
+  crate "shop::price" 4 ms
+    on results-0 at 21:20:19.652 for 4 ms, failed false
+    passed  ["breaks"] 4 ms
+  cause edd086d2241fb876 of 1: "first attempt"
+== node/junit.xml
+node from junit, status "", start ?, ?
+  7 tests: 3 passed, 2 failed, ? flaky, 2 skipped, ? not run
+  cannot tell: attempts, media, not_run, projects, run_status, shards, start_times, step_times, steps, workers
+  file "test/cart.test.js" 0 ms
+    passed  ["a test outside of a suite"] 0 ms
+    passed  ["cart" "adds two prices"] 0 ms
+    failed  ["cart" "discount" "never goes below zero"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        test/cart.test.js:7 "Expected values to be strictly equal:\n\n-1 !== 0" and 998 bytes of stack
+    skipped ["cart" "sends a receipt"] 0 ms
+    skipped ["something to do"] 0 ms
+  file "test/unit/price.test.js" 14 ms
+    failed  ["reads the file"] 1 ms
+      retry 0 repeat 0 failed on results-0, 1 ms
+        test/unit/price.test.js:4 "ENOENT: no such file or directory, open '/nowhere/at/all'" and 893 bytes of stack
+    passed  ["rounds half up"] 13 ms
+  cause 6e4a386a91bf6c97 of 1: "ENOENT: no such file or directory, open '/nowhere/at/all'"
+  cause edba39fed62dae03 of 1: "Expected values to be strictly equal:"
+== node/results.tap
+node from tap, status "", start ?, ?
+  7 tests: 3 passed, 2 failed, ? flaky, 2 skipped, ? not run
+  cannot tell: attempts, media, not_run, projects, run_status, shards, start_times, step_times, steps, workers
+  file "" 14 ms
+    passed  ["a test outside of a suite"] 0 ms
+    passed  ["cart" "adds two prices"] 0 ms
+    failed  ["cart" "discount" "never goes below zero"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        test/cart.test.js:7 "Expected values to be strictly equal:\n\n-1 !== 0" and 535 bytes of stack
+    skipped ["cart" "sends a receipt"] 0 ms
+    failed  ["reads the file"] 1 ms
+      retry 0 repeat 0 failed on results-0, 1 ms
+        test/unit/price.test.js:4 "ENOENT: no such file or directory, open '/nowhere/at/all'" and 559 bytes of stack
+    passed  ["rounds half up"] 13 ms
+    skipped ["something to do"] 0 ms
+  cause 6e4a386a91bf6c97 of 1: "ENOENT: no such file or directory, open '/nowhere/at/all'"
+  cause edba39fed62dae03 of 1: "Expected values to be strictly equal:"
+== pytest-failing
+pytest from junit, status "", start 2026-12-21T22:12:11.777Z, 281 ms
+  7 tests: 5 passed, 1 failed, ? flaky, 1 skipped, ? not run
+  cannot tell: attempts, media, not_run, projects, run_status, shards, start_times, step_times, steps, workers
+  file "tests/test_cart.py" 29 ms
+    on results-0 at 22:12:11.777 for 29 ms, failed true
+    passed  ["TestCart" "TestNested" "test_total"] 0 ms
+    failed  ["TestCart" "test_breaks"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        tests/test_cart.py:12 "AssertionError: assert '1' is None" and 239 bytes of stack
+    passed  ["test_param[1]"] 0 ms
+    passed  ["test_param[2]"] 0 ms
+    skipped ["test_skipped"] 0 ms
+  file "tests/test_cart_extra.py" 0 ms
+    passed  ["test_adds"] 0 ms
+  file "tests/unit/test_login.py" 0 ms
+    passed  ["test_adds"] 0 ms
+  cause 0c63aabdeb61c8d9 of 1: "AssertionError: assert '1' is None"
+== rspec-failing
+rspec from junit, status "", start 2026-12-21T21:20:27.000Z, 8 ms
+  6 tests: 4 passed, 1 failed, ? flaky, 1 skipped, ? not run
+  cannot tell: attempts, media, not_run, projects, run_status, shards, step_times, steps, workers
+  spec "spec/cart_spec.rb" 8 ms
+    on results-0 at 21:20:27.000 for 8 ms, failed true
+    passed  ["Cart adds"] 0 ms
+    failed  ["Cart breaks"] 8 ms
+      retry 0 repeat 0 failed on results-0, 8 ms
+        spec/cart_spec.rb:3 "expected: nil\n     got: \"1\"" and 159 bytes of stack
+    skipped ["Cart later"] 0 ms
+    passed  ["Cart nested adds"] 0 ms
+  spec "spec/unit/login_spec.rb" 0 ms
+    on results-1 at 21:20:27.000 for 0 ms, failed false
+    passed  ["Login behaves like counts counts"] 0 ms
+    passed  ["Login counts"] 0 ms
+  cause 72e812240ac3ae6f of 1: "expected: nil"
+== rust-libtest.jsonl
+rust from libtest-json, status "failed", start ?, ?
+  5 tests: 3 passed, 1 failed, ? flaky, 1 skipped, ? not run
+  cannot tell: attempts, media, not_run, projects, shards, start_times, step_times, steps, workers
+  crate "" 0 ms
+    passed  ["adds"] 0 ms
+    failed  ["breaks"] 0 ms
+      retry 0 repeat 0 failed on rust-libtest.jsonl, 0 ms
+        tests/price.rs:2 "assertion `left == right` failed: the sum is wrong\n  left: 3\n right: 4" and 209 bytes of stack
+  crate "tests" 0 ms
+    passed  ["adds"] 0 ms
+  crate "tests::inner" 0 ms
+    passed  ["adds"] 0 ms
+    skipped ["later"] ?
+  cause 876c0e3d62c63fb1 of 1: "assertion `left == right` failed: the sum is wrong"
+== vitest/junit.xml
+vitest from junit, status "", start ?, ?
+  9 tests: 5 passed, 2 failed, ? flaky, 2 skipped, ? not run
+  cannot tell: attempts, media, not_run, projects, run_status, shards, start_times, step_times, steps, workers
+  file "src/broken.test.ts" 0 ms
+    failed  ["(suite failed to run)"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        :0 "Cannot find module './missing' imported from /home/runner/work/shop/shop/src/broken.test.ts" and 816 bytes of stack
+  file "src/cart.test.ts" 86 ms
+    passed  ["a test outside of a suite"] 35 ms
+    passed  ["cart" "adds two prices"] 8 ms
+    passed  ["cart" "discount" "is kept"] 10 ms
+    failed  ["cart" "discount" "never goes below zero"] 33 ms
+      retry 0 repeat 0 failed on results-0, 33 ms
+        :0 "expected { total: -1 } to deeply equal { total: +0 }" and 133 bytes of stack
+    skipped ["cart" "sends a receipt"] 0 ms
+    skipped ["cart" "something to do"] 0 ms
+  file "src/lib/price.test.ts" 3 ms
+    passed  ["rounds 1"] 3 ms
+    passed  ["rounds 2"] 0 ms
+  cause 4cb94142b825ded1 of 1: "AssertionError: expected <value> to deeply equal { total: +0 }"
+  cause a0de510c0d4ac405 of 1: "Error: Cannot find module './missing' imported from /home/runner/work/shop/shop/src/broken.test.ts"
+== vitest/results.json
+vitest from jest-json, status "failed", start 2026-12-22T16:35:01.487Z, 842 ms
+  9 tests: 5 passed, 2 failed, ? flaky, 2 skipped, ? not run
+  cannot tell: attempts, media, not_run, projects, shards, step_times, steps, workers
+  file "src/broken.test.ts" 0 ms
+    on results-0 at 16:35:01.487 for 0 ms, failed true
+    failed  ["(suite failed to run)"] ?
+      retry 0 repeat 0 failed on results-0, ?
+        :0 "Cannot find module './missing' imported from /home/runner/work/shop/shop/src/broken.test.ts" and 0 bytes of stack
+  file "src/cart.test.ts" 89 ms
+    on results-0 at 16:35:02.195 for 89 ms, failed true
+    passed  ["a test outside of a suite"] 35 ms
+    passed  ["cart" "adds two prices"] 8 ms
+    passed  ["cart" "discount" "is kept"] 10 ms
+    failed  ["cart" "discount" "never goes below zero"] 33 ms
+      retry 0 repeat 0 failed on results-0, 33 ms
+        src/cart.test.ts:11 "AssertionError: expected { total: -1 } to deeply equal { total: +0 }" and 842 bytes of stack
+    skipped ["cart" "sends a receipt"] ?
+    skipped ["cart" "something to do"] ?
+  file "src/lib/price.test.ts" 4 ms
+    on results-0 at 16:35:02.325 for 4 ms, failed false
+    passed  ["rounds 1"] 3 ms
+    passed  ["rounds 2"] 0 ms
+  cause bea9433881f4252b of 1: "AssertionError: expected <value> to deeply equal { total: +0 }\nin cart.test.ts"
+  cause fbb44d91afb6cd23 of 1: "Cannot find module './missing' imported from /home/runner/work/shop/shop/src/broken.test.ts"
+== vitest/results.tap
+tap from tap, status "", start ?, ?
+  9 tests: 5 passed, 2 failed, ? flaky, 2 skipped, ? not run
+  cannot tell: attempts, media, not_run, projects, run_status, shards, start_times, step_times, steps, workers
+  group "src/broken.test.ts" 0 ms
+    failed  ["(suite failed to run)"] ?
+      retry 0 repeat 0 failed on results-0, ?
+        :0 "Error: Cannot find module './missing' imported from /home/runner/work/shop/shop/src/broken.test.ts" and 0 bytes of stack
+  group "src/cart.test.ts" 43 ms
+    passed  ["a test outside of a suite"] 33 ms
+    passed  ["cart" "adds two prices"] 2 ms
+    passed  ["cart" "discount" "is kept"] 1 ms
+    failed  ["cart" "discount" "never goes below zero"] 7 ms
+      retry 0 repeat 0 failed on results-0, 7 ms
+        :0 "AssertionError: expected { total: -1 } to deeply equal { total: +0 }" and 0 bytes of stack
+    skipped ["cart" "sends a receipt"] ?
+    skipped ["cart" "something to do"] ?
+  group "src/lib/price.test.ts" 2 ms
+    passed  ["rounds 1"] 2 ms
+    passed  ["rounds 2"] 0 ms
+  cause 4cb94142b825ded1 of 1: "AssertionError: expected <value> to deeply equal { total: +0 }"
+  cause a0de510c0d4ac405 of 1: "Error: Cannot find module './missing' imported from /home/runner/work/shop/shop/src/broken.test.ts"
+== vtc-dotnet-failing
+dotnet from vtc-results, status "", start ?, ?
+  8 tests: 6 passed, 1 failed, 0 flaky, 1 skipped, ? not run
+  cannot tell: attempt_durations, attempt_errors, media, not_run, projects, run_status, start_times, step_times, steps, workers
+  shards [1 2] of 2, missing []
+  class "Api.PingTest" 2 ms
+    passed  ["Answers"] 2 ms
+  class "Shop.CartTest" 2 ms
+    passed  ["Adds"] 2 ms
+  class "Shop.CartTest+Inner" 5 ms
+    passed  ["Adds"] 5 ms
+  class "Shop.CartTestExtra" 2 ms
+    passed  ["Adds"] 2 ms
+  class "Shop.LoginTest" 4 ms
+    passed  ["SignsIn(name: \"ann.lee\")"] 0 ms
+    passed  ["SignsIn(name: \"bob\")"] 3 ms
+    skipped ["SignsOut"] 1 ms
+  class "Shop.PriceTest" 3 ms
+    failed  ["Breaks"] 3 ms
+      retry 0 repeat 0 failed on results-1, 3 ms
+        /home/runner/work/_temp/work/dotnet/Shop/Tests.cs:24 "Assert.Null() Failure: Value is not null\nExpected: null\nActual:   \"1\"" and 276 bytes of stack
+  cause 61c68af6454697d2 of 1: "Assert.Null() Failure: Value is not null\nExpected: null"
+== vtc-gradle-failing
+java from vtc-results, status "", start ?, ?
+  7 tests: 5 passed, 1 failed, 0 flaky, 1 skipped, ? not run
+  cannot tell: attempt_durations, attempt_errors, media, not_run, projects, run_status, start_times, step_times, steps, workers
+  shards [1 2] of 2, missing []
+  class "shop.CartTest" 15 ms
+    passed  ["Inner" "adds()"] 4 ms
+    passed  ["adds()"] 11 ms
+  class "shop.CartTestExtra" 13 ms
+    passed  ["adds()"] 13 ms
+  class "shop.LoginTest" 6 ms
+    passed  ["[1] \"ann\""] 5 ms
+    passed  ["[2] \"bob\""] 1 ms
+    skipped ["signsOut()"] 0 ms
+  class "shop.PriceTest" 19 ms
+    failed  ["breaks()"] 19 ms
+      retry 0 repeat 0 failed on results-1, 19 ms
+        PriceTest.java:8 "org.opentest4j.AssertionFailedError: expected: <null> but was: <1>" and 112 bytes of stack
+  cause cebba53dc5831be0 of 1: "org.opentest4j.AssertionFailedError: expected: <null> but was: <1>"
+== vtc-nextest-flaky
+rust from vtc-results, status "", start ?, ?
+  6 tests: 5 passed, 0 failed, 1 flaky, 0 skipped, ? not run
+  cannot tell: attempt_durations, attempt_errors, media, not_run, projects, run_status, start_times, step_times, steps, workers
+  shards [1 2] of 2, missing []
+  crate "shop" 7 ms
+    passed  ["tests::adds"] 4 ms
+    passed  ["tests::inner::adds"] 3 ms
+  crate "shop::cart" 3 ms
+    passed  ["adds"] 3 ms
+  crate "shop::cart_extra" 4 ms
+    passed  ["adds"] 4 ms
+  crate "shop::flaky" 3 ms
+    flaky   ["passes_on_retry"] 3 ms
+      retry 0 repeat 0 failed on results-1, ?
+      retry 1 repeat 0 passed on results-1, ?
+  crate "shop::price" 4 ms
+    passed  ["breaks"] 4 ms
+== vtc-pytest-failing
+pytest from vtc-results, status "", start ?, ?
+  7 tests: 5 passed, 1 failed, 0 flaky, 1 skipped, ? not run
+  cannot tell: attempt_durations, attempt_errors, media, not_run, projects, run_status, start_times, step_times, steps, workers
+  shards [1 2] of 2, missing []
+  file "tests/test_cart.py" 0 ms
+    failed  ["TestCart" "test_breaks"] 0 ms
+      retry 0 repeat 0 failed on results-0, 0 ms
+        tests/test_cart.py:12 "AssertionError: assert '1' is None" and 239 bytes of stack
+    passed  ["TestCart.TestNested" "test_total"] 0 ms
+    passed  ["test_param[1]"] 0 ms
+    passed  ["test_param[2]"] 0 ms
+    skipped ["test_skipped"] 0 ms
+  file "tests/test_cart_extra.py" 0 ms
+    passed  ["test_adds"] 0 ms
+  file "tests/unit/test_login.py" 0 ms
+    passed  ["test_adds"] 0 ms
+  cause 0c63aabdeb61c8d9 of 1: "AssertionError: assert '1' is None"
+== vtc-rspec-failing
+rspec from vtc-results, status "", start ?, ?
+  6 tests: 4 passed, 1 failed, 0 flaky, 1 skipped, ? not run
+  cannot tell: attempt_durations, attempt_errors, media, not_run, projects, run_status, start_times, step_times, steps, workers
+  shards [1 2] of 2, missing []
+  spec "spec/cart_spec.rb" 8 ms
+    passed  ["Cart adds"] 0 ms
+    failed  ["Cart breaks"] 8 ms
+      retry 0 repeat 0 failed on results-0, 8 ms
+        spec/cart_spec.rb:3 "expected: nil\n     got: \"1\"" and 159 bytes of stack
+    skipped ["Cart later"] 0 ms
+    passed  ["Cart nested adds"] 0 ms
+  spec "spec/unit/login_spec.rb" 0 ms
+    passed  ["Login behaves like counts counts"] 0 ms
+    passed  ["Login counts"] 0 ms
+  cause 72e812240ac3ae6f of 1: "expected: nil"
+== vtc-wdio-failing
+webdriverio from vtc-results, status "", start ?, ?
+  5 tests: 2 passed, 1 failed, 1 flaky, 1 skipped, ? not run
+  cannot tell: attempt_durations, attempt_errors, media, not_run, projects, run_status, start_times, step_times, steps, workers
+  shards [1 2] of 2, missing []
+  spec "test/cart.js" chrome on linux 12 ms
+    passed  ["Cart" "adds"] 2 ms
+    failed  ["Cart" "breaks"] 10 ms
+      retry 0 repeat 0 failed on results-0, 9 ms
+      retry 1 repeat 0 failed on results-0, 1 ms
+        :0 "'1' == undefined      \n      actual expected\n      \n      '1'undefined" and 0 bytes of stack
+    skipped ["Cart" "later"] 0 ms
+    passed  ["Cart.nested" "adds"] 0 ms
+  spec "test/login.js" chrome on linux 12 ms
+    flaky   ["Login" "retries"] 12 ms
+      retry 0 repeat 0 failed on results-1, 11 ms
+      retry 1 repeat 0 passed on results-1, 1 ms
+  cause a396b4553ad159de of 1: "'1' == undefined"
+== wdio-failing
+webdriverio from junit, status "", start 2026-12-21T21:58:13.000Z, 2013 ms
+  5 tests: 2 passed, 1 failed, 1 flaky, 1 skipped, ? not run
+  cannot tell: media, not_run, run_status, shards, step_times, steps, workers
+  spec "test/cart.js" chrome on linux 14 ms
+    on results-0 at 21:58:13.000 for 14 ms, failed true
+    passed  ["Cart" "adds"] 2 ms
+    failed  ["Cart" "breaks"] 10 ms
+      retry 0 repeat 0 failed on results-0, 9 ms
+        test/cart.js:4 "AssertionError [ERR_ASSERTION]: '1' == undefined" and 87 bytes of stack
+      retry 1 repeat 0 failed on results-0, 1 ms
+        test/cart.js:4 "AssertionError [ERR_ASSERTION]: '1' == undefined" and 87 bytes of stack
+    skipped ["Cart" "later"] 0 ms
+    passed  ["Cart" "nested" "adds"] 0 ms
+  spec "test/login.js" chrome on linux 13 ms
+    on results-1 at 21:58:15.000 for 13 ms, failed false
+    flaky   ["Login" "retries"] 12 ms
+      retry 0 repeat 0 failed on results-1, 11 ms
+        test/login.js:3 "AssertionError [ERR_ASSERTION]: 1 == 2" and 88 bytes of stack
+      retry 1 repeat 0 passed on results-1, 1 ms
+  cause 47228ff4cf0388e8 of 2: "AssertionError [ERR_ASSERTION]: '1' == undefined"
+  cause 566a0785ca1b0a55 of 1: "AssertionError [ERR_ASSERTION]: 1 == 2"
+== jest.json
+jest from jest-json, status "failed", start 2025-12-20T10:00:00.000Z, 2000 ms
+  4 tests: 2 passed, 1 failed, ? flaky, 1 skipped, ? not run
+  cannot tell: attempts, media, not_run, projects, shards, step_times, steps, workers
+  file "src/lib/format.test.ts" 500 ms
+    on jest.json at 10:00:01.500 for 500 ms, failed false
+    passed  ["format pads"] 1 ms
+    skipped ["later is pending"] ?
+  file "src/sum.test.ts" 500 ms
+    on jest.json at 10:00:00.500 for 500 ms, failed true
+    passed  ["sum" "adds numbers"] 3 ms
+    failed  ["sum" "rejects bad input"] 12 ms
+      retry 0 repeat 0 failed on jest.json, 12 ms
+        src/sum.test.ts:9 "Error: expect(received).toBe(expected)\n\nExpected: 3\nReceived: 4" and 74 bytes of stack
+  cause 743219a4e16517d2 of 1: "Error: expect(received).toBe(expected)\nExpected: 3\nin sum.test.ts"
+== nextest.xml
+rust from junit, status "", start 2026-12-20T10:00:00.000Z, 3500 ms
+  4 tests: 2 passed, 1 failed, 0 flaky, 1 skipped, ? not run
+  cannot tell: media, not_run, projects, run_status, shards, step_times, steps, workers
+  crate "mycrate" 2 ms
+    on nextest.xml at 10:00:00.000 for 2 ms, failed true
+    skipped ["ignored_one"] 0 ms
+    passed  ["parser::tests::reads_header"] 0 ms
+    failed  ["parser::tests::rejects_empty"] 2 ms
+      retry 0 repeat 0 failed on nextest.xml, 2 ms
+        src/parser.rs:44 "thread 'parser::tests::rejects_empty' panicked at src/parser.rs:44:9" and 68 bytes of stack
+  crate "mycrate::bin/cli" 2500 ms
+    on nextest.xml at 10:00:01.000 for 2500 ms, failed false
+    passed  ["main_runs"] 2500 ms
+  cause adc6fad21f9d7031 of 1: "thread 'parser::tests::rejects_empty' panicked at src/parser.rs:44:9"
+== sample.trx
+dotnet from trx, status "failed", start 2026-12-20T10:00:00.000Z, 3000 ms
+  4 tests: 1 passed, 2 failed, ? flaky, 1 skipped, ? not run
+  cannot tell: attempts, media, not_run, projects, shards, step_times, steps, workers
+  class "Calc.Tests.CalcTests" 2000 ms
+    on sample.trx at 10:00:01.000 for 2000 ms, failed true
+    passed  ["Adds_two_numbers"] 12 ms
+    failed  ["Rejects_negative"] 1500 ms
+      retry 0 repeat 0 failed on sample.trx, 1500 ms
+        /src/CalcTests.cs:21 "Assert.Equal() Failure\nExpected: 1\nActual:   2" and 74 bytes of stack
+    skipped ["Skipped_for_now"] 0 ms
+  class "Calc.Tests.SlowTests" 2500 ms
+    on sample.trx at 10:00:01.000 for 2500 ms, failed true
+    failed  ["Times_out"] 2500 ms
+      retry 0 repeat 0 timed_out on sample.trx, 2500 ms
+  cause ec32a13459ed8e01 of 1: "Assert.Equal() Failure\nExpected: 1"
+== tap14.tap
+node from tap, status "", start ?, ?
+  6 tests: 3 passed, 1 failed, ? flaky, 2 skipped, ? not run
+  cannot tell: attempts, media, not_run, projects, run_status, shards, start_times, step_times, steps, workers
+  file "" 13 ms
+    skipped ["flaky thing"] ?
+    passed  ["math suite" "adds"] 0 ms
+    failed  ["math suite" "divides by zero"] 1 ms
+      retry 0 repeat 0 failed on tap14.tap, 1 ms
+        :0 "Expected values to be strictly equal" and 0 bytes of stack
+    skipped ["math suite" "later"] 0 ms
+    passed  ["plain without yaml"] ?
+    passed  ["standalone"] 12 ms
+  cause 3e9a32b3954f1185 of 1: "Expected values to be strictly equal"

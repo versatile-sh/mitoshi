@@ -1,0 +1,16 @@
+{ "type": "suite", "event": "started", "test_count": 3 }
+{ "type": "test", "event": "started", "name": "tests::adds" }
+{ "type": "test", "event": "started", "name": "tests::inner::adds" }
+{ "type": "test", "event": "started", "name": "tests::inner::later" }
+{ "type": "test", "name": "tests::inner::later", "event": "ignored" }
+{ "type": "test", "name": "tests::adds", "event": "ok", "exec_time": 0.000001092 }
+{ "type": "test", "name": "tests::inner::adds", "event": "ok", "exec_time": 0.000000191 }
+{ "type": "suite", "event": "ok", "passed": 2, "failed": 0, "ignored": 1, "measured": 0, "filtered_out": 0, "exec_time": 0.000241296 }
+{ "type": "suite", "event": "started", "test_count": 2 }
+{ "type": "test", "event": "started", "name": "adds" }
+{ "type": "test", "event": "started", "name": "breaks" }
+{ "type": "test", "name": "adds", "event": "ok", "exec_time": 0.000000631 }
+{ "type": "test", "name": "breaks", "event": "failed", "exec_time": 0.000027863, "stdout": "\nthread 'breaks' (3298130) panicked at tests/price.rs:2:15:\nassertion `left == right` failed: the sum is wrong\n  left: 3\n right: 4\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n" }
+{ "type": "suite", "event": "failed", "passed": 1, "failed": 1, "ignored": 0, "measured": 0, "filtered_out": 0, "exec_time": 0.000223513 }
+{ "type": "suite", "event": "started", "test_count": 0 }
+{ "type": "suite", "event": "ok", "passed": 0, "failed": 0, "ignored": 0, "measured": 0, "filtered_out": 0, "exec_time": 0.000154973 }

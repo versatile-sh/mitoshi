@@ -17,14 +17,15 @@ const (
 const ChangeRuns = 200
 
 // Change compares the default branch without and with the results of rec. Runs and facts are what was stored before, newest first; facts hold at least
-// the tests that failed in rec. Only a test that ran and failed in this attempt can have become broken, and one that ignored accepts never does.
+// the tests of Asked. Only a test that ran and failed in this attempt can have become broken; one that ignored accepts never does and is never flaky.
 func Change(rec model.E2ERecord, runs []model.E2ERunSummary, facts []model.E2ETestFact, ignored func(model.E2ETest) bool) model.E2EChange {
 	past := map[string][]*model.E2ETestFact{}
 	for i := range facts {
 		f := &facts[i]
 		past[f.Test.ID] = append(past[f.Test.ID], f)
 	}
-	out := model.E2EChange{At: rec.At, Working: map[string]bool{}, Before: flakyShares(runs), After: flakyShares(withRun(runs, rec))}
+	runs = withoutFlaky(runs, past, idsOf(rec, ignored))
+	out := model.E2EChange{At: rec.At, Working: map[string]bool{}, Before: flakyShares(runs), After: flakyShares(withRun(runs, rec, ignored))}
 	for _, r := range rec.Runs {
 		for _, t := range r.Run.Tests {
 			own, here := t.Own()
@@ -57,12 +58,17 @@ func becameBroken(past []*model.E2ETestFact, now model.E2ETestFact) (model.E2ERe
 	return brokenSince(all, model.RefDefault)
 }
 
-func withRun(runs []model.E2ERunSummary, rec model.E2ERecord) []model.E2ERunSummary {
+func withRun(runs []model.E2ERunSummary, rec model.E2ERecord, ignored func(model.E2ETest) bool) []model.E2ERunSummary {
 	all := slices.DeleteFunc(slices.Clone(runs), func(r model.E2ERunSummary) bool { return r.RunID == rec.Ref.ID && r.RunAttempt == rec.Ref.Attempt })
 	for _, r := range rec.Runs {
-		if s := rec.Summary(r.Run); !s.OnlyKept() {
-			all = append(all, s)
+		s := rec.Summary(r.Run)
+		if s.OnlyKept() {
+			continue
 		}
+		if n := ignoredFlaky(r, ignored); n > 0 && s.Totals.Flaky != nil {
+			s.Totals.Flaky = ptr(max(0, *s.Totals.Flaky-n))
+		}
+		all = append(all, s)
 	}
 	slices.SortStableFunc(all, func(a, b model.E2ERunSummary) int {
 		return cmp.Or(b.At.Compare(a.At), cmp.Compare(b.RunID, a.RunID), cmp.Compare(b.RunAttempt, a.RunAttempt))
@@ -70,9 +76,61 @@ func withRun(runs []model.E2ERunSummary, rec model.E2ERecord) []model.E2ERunSumm
 	return all
 }
 
-// WorstFlaky ranks the tests that were flaky in at least one run, the ones flaky in most runs first.
-func WorstFlaky(repo string, facts []model.E2ETestFact) []model.E2ETestStat {
-	list := slices.DeleteFunc(Tests(repo, facts, nil), func(t model.E2ETestStat) bool { return orZero(t.Flaky) == 0 })
+// Asked returns the ids of the tests whose past Change needs: the ones that failed in rec and the ones that ignored accepts.
+func Asked(rec model.E2ERecord, ignored func(model.E2ETest) bool) []string {
+	return idsOf(rec, func(t model.E2ETest) bool {
+		own, here := t.Own()
+		return here && own.Outcome == model.E2EFailed || ignored != nil && ignored(t)
+	})
+}
+
+func idsOf(rec model.E2ERecord, take func(model.E2ETest) bool) []string {
+	var out []string
+	for _, r := range rec.Runs {
+		for _, t := range r.Run.Tests {
+			if take != nil && take(t) {
+				out = append(out, t.ID)
+			}
+		}
+	}
+	return out
+}
+
+func withoutFlaky(runs []model.E2ERunSummary, past map[string][]*model.E2ETestFact, tests []string) []model.E2ERunSummary {
+	less := map[runKey]int{}
+	for _, id := range tests {
+		for _, f := range past[id] {
+			if f.Result.Outcome == model.E2EFlaky {
+				less[keyOf(*f)]++
+			}
+		}
+	}
+	if len(less) == 0 {
+		return runs
+	}
+	runs = slices.Clone(runs)
+	for i := range runs {
+		if n := less[runKey{runs[i].RunID, runs[i].RunAttempt}]; n > 0 && runs[i].Totals.Flaky != nil {
+			runs[i].Totals.Flaky = ptr(max(0, *runs[i].Totals.Flaky-n))
+		}
+	}
+	return runs
+}
+
+func ignoredFlaky(r model.E2ERunRecord, ignored func(model.E2ETest) bool) int {
+	n := 0
+	for i := range r.Run.Tests {
+		t := &r.Run.Tests[i]
+		if own, here := t.Own(); here && own.Outcome == model.E2EFlaky && ignored != nil && ignored(*t) {
+			n++
+		}
+	}
+	return n
+}
+
+// WorstFlaky ranks the tests that were flaky in at least one run and are not in quarantine, the ones flaky in most runs first.
+func WorstFlaky(repo string, facts []model.E2ETestFact, aside model.Quarantine) []model.E2ETestStat {
+	list := slices.DeleteFunc(Tests(repo, facts, aside), func(t model.E2ETestStat) bool { return orZero(t.Flaky) == 0 || t.Quarantined })
 	slices.SortStableFunc(list, func(a, b model.E2ETestStat) int {
 		return cmp.Or(cmp.Compare(*b.Flaky, *a.Flaky), cmp.Compare(a.Spec, b.Spec), slices.Compare(a.TitlePath, b.TitlePath), cmp.Compare(a.Project, b.Project))
 	})

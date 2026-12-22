@@ -33,9 +33,10 @@ import {
 } from '../e2e/compareDerive'
 import { pullForAI } from '../e2e/compareForAI'
 import type { ComparedTest, PullTests, RunComparison, ToolComparison } from '../e2e/compareTypes'
-import { frameworkLabel, ms, suiteOf, titleOf } from '../e2e/derive'
+import { ms, suiteOf, titleOf } from '../e2e/derive'
 import { OutcomeIcon } from '../e2e/parts'
 import type { Outcome } from '../e2e/types'
+import { stackName } from '../e2e/stacks'
 import { PrInterface } from '../interface/PrInterface'
 import type { PullInterface, PullRunInterface } from '../interface/types'
 import './prTests.css'
@@ -44,13 +45,14 @@ const SHOWN = 6
 const MOST = 50
 
 const REASON =
-  'What the change did to the browser tests is read whole beside the workflows: new failures come first and long lists fold behind one row.'
+  'What the change did to the tests is read whole beside the workflows: new failures come first and long lists fold behind one row.'
 
 const mark: Partial<Record<GroupId, { label: string; tone: Tone }>> = {
   new: { label: 'New', tone: 'danger' },
   unknown: { label: 'No history', tone: 'neutral' },
   flaky_new: { label: 'Newly flaky', tone: 'warn' },
   known: { label: 'Known', tone: 'neutral' },
+  quarantined: { label: 'Quarantined', tone: 'neutral' },
   fixed: { label: 'Fixed', tone: 'ok' },
 }
 
@@ -69,7 +71,7 @@ const counted: Partial<Record<GroupId, string>> = {
   flaky_gone: 'no longer flaky',
   added: 'added',
   removed: 'removed',
-  changed: 'in changed spec files',
+  changed: 'in changed files',
 }
 
 const restOf = (groups: readonly TestGroup[]): string => {
@@ -86,10 +88,11 @@ const GOING: State = { icon: 'clock', tone: 'info', label: 'Still going' }
 const MISSING: State = { icon: 'alert', tone: 'warn', label: 'Results are missing' }
 
 const stateOf = (c: RunComparison, t: ToolComparison): State => {
-  if (t.totals.failed > 0) return { icon: 'x', tone: 'danger', label: 'Tests failed' }
+  const aside = t.failed.quarantined?.count ?? 0
+  if (t.totals.failed > aside) return { icon: 'x', tone: 'danger', label: 'Tests failed' }
   if (c.running) return GOING
   if (t.gaps.length > 0) return MISSING
-  return { icon: 'check', tone: 'ok', label: 'No test failed' }
+  return { icon: 'check', tone: 'ok', label: aside > 0 ? 'Only quarantined tests failed' : 'No test failed' }
 }
 
 const Tallies = ({ tool }: { tool: ToolComparison }) => {
@@ -109,7 +112,7 @@ const Head = ({ c, tool, state }: { c: RunComparison; tool?: ToolComparison; sta
       <Icon name={state.icon} />
     </span>
     <h3 className="pr-wf-name">{c.workflow || 'Workflow'}</h3>
-    {tool ? <span className="pr-test-line">{frameworkLabel[tool.framework]}</span> : null}
+    {tool ? <span className="pr-test-line">{stackName(tool.framework)}</span> : null}
     <RouteLink
       className="mono muted"
       to={runHref({ repo: c.repo, id: c.run_id, attempt: c.run_attempt }, { tab: 'tests' })}
@@ -225,7 +228,7 @@ const Tests = ({ c, tool }: { c: RunComparison; tool: ToolComparison }) => {
 const ToolSection = ({ c, tool, now }: { c: RunComparison; tool: ToolComparison; now: number }) => {
   const closed = closedText(c, tool)
   return (
-    <section className="pr-wf" aria-label={`${c.workflow}, ${frameworkLabel[tool.framework]}`}>
+    <section className="pr-wf" aria-label={`${c.workflow}, ${stackName(tool.framework)}`}>
       <Head c={c} tool={tool} state={stateOf(c, tool)} />
       {isLost(tool) ? null : <Against c={c} tool={tool} now={now} />}
       {doubtsOf({ ...c, runs: [tool] }, tool.framework).map((text) => (
@@ -270,7 +273,7 @@ const Body = ({ pull, now, ui }: { pull: PullTests; now: number; ui: readonly Pu
     {pull.not_read > 0 ? (
       <p className="pr-test-line muted">
         {plural(pull.not_read, 'more run')} of this commit {pull.not_read === 1 ? 'was' : 'were'} not checked
-        for browser tests.
+        for tests.
       </p>
     ) : null}
   </div>
@@ -288,7 +291,7 @@ export type PrTestsProps = {
   now: number
 }
 
-/** What a pull request did to the browser tests: each run of its latest commit against the base, new failures first, every row opening its test, and then what it did to the interface. Absent while nothing says that there are browser tests. */
+/** What a pull request did to the tests of every stack: each run of its latest commit against the base, new failures first, every row opening its test, and then what it did to the interface. Absent while nothing says that there are tests. */
 export const PrTests = ({ answer, ui, now }: PrTestsProps) => {
   const { currentData: pull, isError, error, reading, refetch } = answer
   const failed = !pull && isError && !reading
@@ -301,14 +304,14 @@ export const PrTests = ({ answer, ui, now }: PrTestsProps) => {
       id="pr-tests"
       size="flow"
       reason={REASON}
-      title="Browser tests"
+      title="Tests"
       meta={pull && pull.runs.length > 0 ? plural(pull.runs.length, 'run') : undefined}
       info="Each run of the latest commit against the newest earlier run of the same workflow with test reports on the base branch. A test opens in its run."
       actions={
         pull && tools.length > 0 ? (
           <CopyButton
             text={() => pullForAI(pull, location.href)}
-            subject="browser tests for AI"
+            subject="tests for AI"
             label="Copy for AI"
           />
         ) : undefined

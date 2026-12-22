@@ -60,9 +60,9 @@ describe('the pages of the menu', () => {
     expect(new Set(names).size).toBe(names.length)
     for (const name of [
       'Local runs',
-      'Browser tests',
+      'Test results',
       'Flaky tests',
-      'Test profile',
+      'Test speed',
       'Interface',
       'Queue time',
       'CI cost',
@@ -72,8 +72,8 @@ describe('the pages of the menu', () => {
       expect(names).toContain(name)
   })
 
-  it('keep the addresses they had', () => {
-    const old = [
+  it('have these addresses', () => {
+    const known = [
       '',
       'repos',
       'prs',
@@ -81,10 +81,10 @@ describe('the pages of the menu', () => {
       'local',
       'insights',
       'failures',
-      'flaky',
-      'profile',
-      'e2e',
-      'interface',
+      'tests',
+      'tests/flaky',
+      'tests/speed',
+      'tests/interface',
       'logs',
       'trends',
       'queue',
@@ -95,7 +95,7 @@ describe('the pages of the menu', () => {
       'settings',
     ]
     const now = navPages.map((p) => href(navRoute(p.id)))
-    expect(now.toSorted()).toEqual(old.map((path) => `#/${path}`).toSorted())
+    expect(now.toSorted()).toEqual(known.map((path) => `#/${path}`).toSorted())
     for (const hash of now) expect(parseRoute(hash).name).not.toBe('notfound')
   })
 
@@ -116,11 +116,12 @@ describe('navSwitchOf', () => {
   it('keeps the repository when the other page can show one', () => {
     const s = navSwitchOf({ name: 'flaky', repo: 'o/r' })
     expect(s?.views.map((v) => href(v.route))).toEqual([
-      '#/e2e/o/r',
-      '#/flaky/o/r',
-      '#/profile/o/r',
-      '#/interface/o/r',
+      '#/tests/results/o/r',
+      '#/tests/flaky/o/r',
+      '#/tests/speed/o/r',
+      '#/tests/interface/o/r',
     ])
+    expect(s?.views.map((v) => v.label)).toEqual(['Results', 'Flaky', 'Speed', 'Interface'])
   })
 
   it('is absent where there is nothing to switch to', () => {

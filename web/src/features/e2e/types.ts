@@ -1,3 +1,5 @@
+import type { FlakyBand } from '../../app/route'
+import type { Quarantine } from '../flaky/types'
 import type { ForecastAnswer } from './forecast'
 import type { MachineReport } from './machines'
 
@@ -16,7 +18,8 @@ export const flakySigns = ['retry_in_run', 'mixed_on_commit'] as const
 /** The two separate signs of a flaky test: it passed on a retry, or one commit both failed and passed it. */
 export type FlakySign = (typeof flakySigns)[number]
 
-export type Framework = 'playwright' | 'cypress'
+/** The id of the tool that ran the tests: `playwright`, `go`, `pytest` and so on, or a name this page does not know. */
+export type Framework = string
 
 /** Counts of tests by outcome; `flaky` and `not_run` are null when the report cannot tell. */
 export type Totals = {
@@ -53,10 +56,12 @@ export type E2ESpec = {
   totals: Totals
   not_run_reason: string
   from_attempt: number
+  framework: Framework
 }
 
 export type E2ETest = {
   id: string
+  framework: Framework
   spec: string
   project: string
   title_path: string[]
@@ -74,10 +79,21 @@ export type E2ETest = {
   failure: FailureAge | null
   broken: boolean
   from_attempt: number
+  quarantine: Quarantine | null
 }
 
-export type FailureGroup = { id: string; message: string; count: number; tests: string[] }
+export type FailureGroup = {
+  id: string
+  message: string
+  count: number
+  tests: string[]
+  framework: Framework
+}
 
+/** The first tests of a run that a filter takes, and how many it takes in all. */
+export type E2ERunTests = { tests: E2ETest[]; total: number }
+
+/** What one tool did in a run; `tests_cut` and `specs_cut` count what a big run has besides the lists. */
 export type E2ERun = {
   framework: Framework
   version: string
@@ -93,6 +109,8 @@ export type E2ERun = {
   global_errors: number
   failure_groups: FailureGroup[]
   carried: Carried[]
+  tests_cut: number
+  specs_cut: number
 }
 
 /** A Jira project an issue can be opened in: the address of its site and the numbers of the project and the issue type. */
@@ -211,7 +229,7 @@ export type Coverage = {
   stored_history: boolean
 }
 
-/** What one tool did in one attempt of a run; `carried` counts the tests that kept an earlier result, and `totals` leaves them out. */
+/** What one tool did in one attempt of a run, `partial` when tests are missing from it; `carried` counts the tests that kept an earlier result, and `totals` leaves them out. */
 export type RunRow = {
   repo: string
   run_id: number
@@ -227,18 +245,37 @@ export type RunRow = {
   projects: string[]
   shards: Shards | null
   totals: Totals
+  specs: number
+  partial: boolean
   carried: number
+  actor: string
+  os: string[]
+  tags: string[]
 }
 
-/** The runs of one UTC day; `tests` and `specs` are the median size of a run, null when every run of the day misses a part. */
+/** The runs of one UTC day, or of one hour from `at`; `tests` and `specs` are the median size of a run, null when every run misses a part, and `totals` adds the tests of every run. */
 export type TrendDay = {
   day: string
+  at: string
   runs: number
+  failed_runs: number
   pass_rate: number | null
   flaky_rate: number | null
   p50_ms: number | null
+  p95_ms: number | null
   tests: number | null
   specs: number | null
+  totals: Totals
+}
+
+/** What the runs of a time range can be narrowed to, before any filter. */
+export type Facets = {
+  frameworks: string[]
+  branches: string[]
+  projects: string[]
+  tags: string[]
+  os: string[]
+  actors: string[]
 }
 
 export type E2EFleet = {
@@ -247,7 +284,10 @@ export type E2EFleet = {
   pass_rate: number | null
   flaky_rate: number | null
   p50_ms: number | null
+  p95_ms: number | null
+  totals: Totals
   trend: TrendDay[]
+  facets: Facets
   coverage: Coverage
   next: string
 }
@@ -268,6 +308,9 @@ type Stat = {
 
 export type SpecStat = Stat & { path: string; projects: string[]; tests: number }
 
+/** One stack of one repository over the time range; `tests` is the size of its newest whole run. */
+export type SuiteStat = Stat & { tests: number | null; last_run_id: number; last_run_attempt: number }
+
 export type TestStat = Stat & {
   id: string
   spec: string
@@ -279,10 +322,25 @@ export type TestStat = Stat & {
   quarantined: boolean
   mixed_commits: number
   broken: boolean
+  severity: FlakyBand | null
+  quarantine: Quarantine | null
 }
 
+/** How many flaky tests each band has, before a filter by band. */
+export type Severity = Record<FlakyBand, number>
+
+/** Why the tests of a run failed, over every tool, as the server gives it to an assistant; `total` counts the causes that are not listed too. */
+export type E2ECauses = { causes: unknown[]; total: number }
+
+export type E2ESuites = { suites: SuiteStat[]; total: number; coverage: Coverage; next: string }
 export type E2ESpecs = { specs: SpecStat[]; total: number; coverage: Coverage; next: string }
-export type E2ETests = { tests: TestStat[]; total: number; coverage: Coverage; next: string }
+export type E2ETests = {
+  tests: TestStat[]
+  total: number
+  severity: Severity | null
+  coverage: Coverage
+  next: string
+}
 
 export type PastResult = {
   run_id: number

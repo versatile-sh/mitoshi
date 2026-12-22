@@ -300,7 +300,7 @@ func (g *writer) run(base string, r *simRepo) {
 	s := shown(r)
 	ask := []string{"repo", r.full, "id", strconv.FormatInt(s.run.ID, 10), "attempt", "1"}
 	g.json(base+"run.json", g.get("run", ask...))
-	for _, part := range []string{"graph", "diagnosis", "attempts", "annotations", "artifacts", "workflow", "tests", "e2e", "e2e/timeline", "e2e/compare", "interface", "a11y"} {
+	for _, part := range []string{"graph", "diagnosis", "attempts", "annotations", "artifacts", "workflow", "tests", "e2e", "e2e/timeline", "e2e/compare", "e2e/causes", "interface", "a11y"} {
 		g.json(base+"run/"+part+".json", g.get("run/"+part, ask...))
 	}
 	samples, _ := g.w.Samples(context.Background(), s.run)

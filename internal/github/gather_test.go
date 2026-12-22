@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -78,7 +81,83 @@ func TestALargeRunWaitsForAnotherAndHoldsNothing(t *testing.T) {
 	if got := <-waiting; got.err != nil || !reflect.DeepEqual(got.rec, want) || srv.api.Load() != 2 {
 		t.Errorf("after the wait: %d downloads, err = %v, same record %v", srv.api.Load(), got.err, reflect.DeepEqual(got.rec, want))
 	}
-	if len(e2eLarge)+len(e2eSlots) != 0 {
-		t.Errorf("%d large runs and %d artifacts were never given back", len(e2eLarge), len(e2eSlots))
+	if len(e2eLarge)+len(e2eSlots)+len(e2eSeats) != 0 || e2eWaiting.Load() != 0 {
+		t.Errorf("%d large runs, %d artifacts, %d seats and %d bytes were never given back", len(e2eLarge), len(e2eSlots), len(e2eSeats), e2eWaiting.Load())
+	}
+}
+
+type slowArtifacts struct {
+	*httptest.Server
+	asked   atomic.Int32
+	release chan struct{}
+}
+
+func serveSlowFirst(t *testing.T, body []byte, count int) *slowArtifacts {
+	t.Helper()
+	s := &slowArtifacts{release: make(chan struct{})}
+	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/artifacts"):
+			var list []string
+			for i := range count {
+				list = append(list, fmt.Sprintf(`{"id":%d,"name":"playwright-%02d","size_in_bytes":900}`, i+1, i))
+			}
+			_, _ = fmt.Fprintf(w, `{"total_count":%d,"artifacts":[%s]}`, count, strings.Join(list, ","))
+			return
+		case strings.HasSuffix(r.URL.Path, "/artifacts/1/zip"):
+			<-s.release
+		default:
+			s.asked.Add(1)
+		}
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(s.Close)
+	return s
+}
+
+func (s *slowArtifacts) read(t *testing.T) chan error {
+	d, out := NewDiagSource(nopSource{}, NewClient("tok", s.URL), nil), make(chan error, 1)
+	go func() {
+		_, err := d.E2EReport(t.Context(), model.Run{RunRef: model.RunRef{Repo: "o/r", ID: 7, Attempt: 1}}, []string{"playwright-*"})
+		out <- err
+	}()
+	return out
+}
+
+func eventually(t *testing.T, what string, is func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(time.Minute); !is(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%s never happened", what)
+		}
+	}
+}
+
+func TestASlowArtifactDoesNotKeepTheOthersWaiting(t *testing.T) {
+	const count = 4 * e2eReaders
+	srv := serveSlowFirst(t, zipOf(t, map[string]string{"r.json": fmt.Sprintf(e2eJSON, 1, 1)}), count)
+	done := srv.read(t)
+	eventually(t, "the read of every other small artifact", func() bool { return srv.asked.Load() == count-1 && len(e2eSlots) == 1 })
+	if n := e2eWaiting.Load(); len(e2eSeats) != 0 || n <= 0 || n > maxWaiting {
+		t.Errorf("%d seats and %d bytes held while the first artifact is read", len(e2eSeats), n)
+	}
+	close(srv.release)
+	if err := <-done; err != nil || len(e2eSlots)+len(e2eSeats) != 0 || e2eWaiting.Load() != 0 {
+		t.Errorf("err = %v, %d slots, %d seats and %d bytes held at the end", err, len(e2eSlots), len(e2eSeats), e2eWaiting.Load())
+	}
+}
+
+func TestLargeReportsThatWaitForTheirTurnAreFew(t *testing.T) {
+	srv := serveSlowFirst(t, largeReport(t, "a"), e2eReaders-1)
+	done := srv.read(t)
+	const left = e2eReaders - 1 - e2eDecoders
+	eventually(t, "the read of as many artifacts as there are seats", func() bool { return srv.asked.Load() == e2eReaders-2 && len(e2eSlots) == left })
+	time.Sleep(20 * time.Millisecond)
+	if len(e2eSlots) != left || len(e2eSeats) != e2eDecoders || e2eWaiting.Load() != 0 {
+		t.Errorf("%d artifacts hold a slot, %d a seat and %d bytes wait", len(e2eSlots), len(e2eSeats), e2eWaiting.Load())
+	}
+	close(srv.release)
+	if err := <-done; err != nil || len(e2eSlots)+len(e2eSeats)+len(e2eLarge) != 0 {
+		t.Errorf("err = %v, %d slots and %d seats held at the end", err, len(e2eSlots), len(e2eSeats))
 	}
 }

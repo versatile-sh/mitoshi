@@ -29,7 +29,7 @@ export const GUIDES: GuideEntry[] = [
   { slug: '24-faq', title: 'FAQ' },
   { slug: '25-ci-cost', title: 'CI cost' },
   { slug: '26-vtc', title: 'vtc' },
-  { slug: '27-end-to-end-tests', title: 'Browser tests' },
+  { slug: '27-end-to-end-tests', title: 'Test results' },
   { slug: '28-tuning', title: 'Tuning' },
   { slug: '29-delivery', title: 'Delivery' },
   { slug: '30-interface-and-accessibility', title: 'Interface and accessibility' },

@@ -114,9 +114,20 @@ export const pickTabs = ['insights', 'logs'] as const
 /** A page that works on one repository and asks for it first; it never opens one on its own. */
 export type PickTab = (typeof pickTabs)[number]
 
-export const e2eTabs = ['runs', 'specs', 'tests', 'errors', 'flaky', 'slowest'] as const
-/** The lists of the browser tests page; the runs are the default and are not written. */
+export const e2eTabs = ['overview', 'suites', 'runs', 'specs', 'tests', 'flaky', 'slowest', 'errors'] as const
+/** What the results of the test suites show; the overview is the default and is not written. */
 export type E2ETab = (typeof e2eTabs)[number]
+
+export const resultFilters = ['framework', 'branch', 'project', 'tag', 'os', 'actor'] as const
+/** What the results are narrowed to, each in the hash query under the name the API has for it; an empty filter is not written. */
+export type ResultFilter = { [K in (typeof resultFilters)[number]]?: string }
+
+export const flakyBands = ['often', 'sometimes', 'rarely'] as const
+/** How often a flaky test was flaky, as the server cuts it. */
+export type FlakyBand = (typeof flakyBands)[number]
+
+/** Everything the lists of the results are narrowed by: the filters of every list, then a file, a text and a band for the lists of tests, and one error. */
+export type ResultFocus = ResultFilter & { spec?: string; q?: string; severity?: FlakyBand; error?: string }
 
 export type Route =
   | { name: 'overview' }
@@ -134,7 +145,7 @@ export type Route =
   | { name: 'prs'; repo?: string; query?: string }
   | { name: 'flaky'; repo?: string }
   | { name: 'profile'; repo?: string }
-  | { name: 'e2e'; repo?: string; tab?: E2ETab; spec?: string; error?: string; test?: string }
+  | ({ name: 'e2e'; repo?: string; tab?: E2ETab; test?: string } & ResultFocus)
   | { name: 'interface'; repo?: string }
   | PerformanceRoute
   | { name: 'failures'; query?: string }
@@ -260,30 +271,70 @@ const testsQuery = (f: TestsFocus, q: URLSearchParams): void => {
   writeSurface(f, q)
 }
 
-const e2eRoute = (parts: string[], query: URLSearchParams): Route => {
-  const repo = parts.length >= 3 ? { repo: `${parts[1]}/${parts[2]}` } : {}
-  if (parts.length === 5 && parts[3] === 'test' && parts[4]) return { name: 'e2e', ...repo, test: parts[4] }
-  if (parts.length === 2 || parts.length > 3) return { name: 'notfound', path: `/${parts.join('/')}` }
-  const tab = oneOf(e2eTabs, query.get('tab'))
-  const spec = tab === 'tests' ? query.get('spec') : null
-  const error = tab === 'errors' && 'repo' in repo ? query.get('error') : null
+type ResultsRoute = Extract<Route, { name: 'e2e' }>
+
+const testLists: ReadonlySet<E2ETab> = new Set(['tests', 'flaky', 'slowest'])
+
+/** The part of a focus the open section can show: a file and a text narrow the lists of tests, a band the flaky ones, and an error belongs to one repository. */
+export const focusIn = (tab: E2ETab, repo: string | undefined, f: ResultFocus): ResultFocus => {
+  const kept = [
+    ...resultFilters,
+    ...(testLists.has(tab) ? (['spec', 'q'] as const) : []),
+    ...(tab === 'flaky' ? (['severity'] as const) : []),
+    ...(tab === 'errors' && repo ? (['error'] as const) : []),
+  ]
+  return Object.fromEntries(kept.flatMap((k) => (f[k] ? [[k, f[k]]] : [])))
+}
+
+const inRepo = (parts: string[]): { repo?: string } =>
+  parts.length >= 2 ? { repo: `${parts[0]}/${parts[1]}` } : {}
+
+const resultsRoute = (parts: string[], query: URLSearchParams): ResultsRoute | null => {
+  const at = inRepo(parts)
+  if (parts.length === 4 && parts[2] === 'test' && parts[3]) return { name: 'e2e', ...at, test: parts[3] }
+  if (parts.length === 1 || parts.length > 2) return null
+  const tab = oneOf(e2eTabs, query.get('tab')) ?? 'overview'
+  const severity = oneOf(flakyBands, query.get('severity'))
+  const asked = Object.fromEntries(
+    ([...resultFilters, 'spec', 'q', 'error'] as const).map((k) => [k, query.get(k) ?? '']),
+  )
   return {
     name: 'e2e',
-    ...repo,
-    ...(tab === null || tab === 'runs' ? {} : { tab }),
-    ...(spec ? { spec } : {}),
-    ...(error ? { error } : {}),
+    ...at,
+    ...(tab === 'overview' ? {} : { tab }),
+    ...focusIn(tab, at.repo, { ...asked, ...(severity ? { severity } : {}) }),
   }
 }
 
-const e2eHref = (r: Extract<Route, { name: 'e2e' }>): string => {
-  if (r.repo && r.test) return `#/e2e/${r.repo}/test/${encodeURIComponent(r.test)}`
-  const q = new URLSearchParams()
-  if (r.tab && r.tab !== 'runs') q.set('tab', r.tab)
-  if (r.tab === 'tests' && r.spec) q.set('spec', r.spec)
-  if (r.tab === 'errors' && r.repo && r.error) q.set('error', r.error)
+const testsRoute = (view: string, parts: string[], query: URLSearchParams): Route | null => {
+  switch (view) {
+    case 'results':
+      return resultsRoute(parts, query)
+    case 'flaky':
+      return { name: 'flaky', ...inRepo(parts) }
+    case 'speed':
+      return { name: 'profile', ...inRepo(parts) }
+    case 'interface':
+      return { name: 'interface', ...inRepo(parts) }
+    default:
+      return null
+  }
+}
+
+const testViewsBefore: Readonly<Record<string, string>> = {
+  e2e: 'results',
+  flaky: 'flaky',
+  profile: 'speed',
+  interface: 'interface',
+}
+
+const resultsHref = (r: ResultsRoute): string => {
+  if (r.repo && r.test) return `#/tests/results/${r.repo}/test/${encodeURIComponent(r.test)}`
+  const tab = r.tab ?? 'overview'
+  const q = new URLSearchParams(tab === 'overview' ? {} : { tab })
+  for (const [k, v] of Object.entries(focusIn(tab, r.repo, r))) q.set(k, v)
   const rest = q.toString()
-  return `#/e2e${r.repo ? `/${r.repo}` : ''}${rest ? `?${rest}` : ''}`
+  return `#/tests${r.repo ? `/results/${r.repo}` : ''}${rest ? `?${rest}` : ''}`
 }
 
 const tabAliases: Record<string, RepoTab> = {
@@ -355,13 +406,16 @@ const parseHash = (hash: string): Route => {
   if ((head === 'prs' || head === 'pulls') && parts.length < 3) return { name: 'prs', ...filtersOf(query) }
   if (head === 'failures' && parts.length < 3) return { name: 'failures', ...filtersOf(query) }
   if (head === 'repos') return { name: 'repos', ...filtersOf(query) }
-  if (head === 'flaky')
-    return parts.length >= 3 ? { name: 'flaky', repo: `${parts[1]}/${parts[2]}` } : { name: 'flaky' }
-  if (head === 'e2e') return e2eRoute(parts, query)
-  if (head === 'interface')
-    return parts.length >= 3 ? { name: 'interface', repo: `${parts[1]}/${parts[2]}` } : { name: 'interface' }
-  if (head === 'profile')
-    return parts.length >= 3 ? { name: 'profile', repo: `${parts[1]}/${parts[2]}` } : { name: 'profile' }
+  const before = own(testViewsBefore, head)
+  if (before || head === 'tests')
+    return (
+      (before
+        ? testsRoute(before, parts.slice(1), query)
+        : testsRoute(parts[1] ?? 'results', parts.slice(2), query)) ?? {
+        name: 'notfound',
+        path: `/${parts.join('/')}`,
+      }
+    )
   if ((head === 'pipelines' || head === 'runs') && parts.length < 3)
     return { name: 'runs', ...runsView(query) }
   if (alias && parts.length >= 3) return scoped(`${parts[1]}/${parts[2]}`, alias)
@@ -488,13 +542,13 @@ export const href = (r: Route): string => {
     case 'prs':
       return r.repo ? repoHref(r.repo, 'prs') : `#/prs${withFilters(r.query)}`
     case 'flaky':
-      return r.repo ? `#/flaky/${r.repo}` : '#/flaky'
+      return `#/tests/flaky${r.repo ? `/${r.repo}` : ''}`
     case 'profile':
-      return r.repo ? `#/profile/${r.repo}` : '#/profile'
+      return `#/tests/speed${r.repo ? `/${r.repo}` : ''}`
     case 'e2e':
-      return e2eHref(r)
+      return resultsHref(r)
     case 'interface':
-      return r.repo ? `#/interface/${r.repo}` : '#/interface'
+      return `#/tests/interface${r.repo ? `/${r.repo}` : ''}`
     case 'trends':
     case 'queue':
     case 'cost':
@@ -578,7 +632,13 @@ const followedPages: ReadonlySet<Route['name']> = new Set([
 /** Whether a page lists what the followed repositories did, so it has nothing true to say before they were read. */
 export const showsFollowed = (r: Route): boolean => followedPages.has(r.name)
 
-const legacyHeads = new Set([...Object.keys(tabAliases), 'admin', 'integrations', 'audit'])
+const legacyHeads = new Set([
+  ...Object.keys(tabAliases),
+  ...Object.keys(testViewsBefore),
+  'admin',
+  'integrations',
+  'audit',
+])
 
 /** The current form of a link written before a rename, or the hash itself when it is already current. */
 export const canonicalHash = (hash: string): string => {
@@ -588,8 +648,10 @@ export const canonicalHash = (hash: string): string => {
   const legacy =
     legacyHeads.has(head) ||
     (head === 'r' && parts[3] === 'pipelines') ||
+    (head === 'tests' && parts[1] === 'results' && parts.length === 2) ||
     (head === 'run' && query.get('tab') === 'pipeline')
-  return legacy ? href(parseRoute(hash)) : hash
+  const route = parseRoute(hash)
+  return legacy && route.name !== 'notfound' ? href(route) : hash
 }
 
 let lastRepo = readStored(LAST_REPO_KEY) ?? ''

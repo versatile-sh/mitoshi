@@ -15,15 +15,19 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-const maxBody = 32 << 20
+const (
+	maxBody        = 32 << 20
+	maxWaitSeconds = 30
+)
 
 // ErrUnauthorized marks a session the server no longer accepts.
 var ErrUnauthorized = errors.New("remote: session rejected")
 
-// StatusError is a non-success answer of the server.
+// StatusError is a non-success answer of the server; Wait is how long it asks to wait before the next try, 0 when it does not say.
 type StatusError struct {
 	Code   int
 	Detail string
+	Wait   time.Duration
 }
 
 func (e *StatusError) Error() string { return fmt.Sprintf("server answered %d: %s", e.Code, e.Detail) }
@@ -108,7 +112,8 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values, out 
 		if p.Detail == "" {
 			p.Detail = http.StatusText(resp.StatusCode)
 		}
-		return &StatusError{Code: resp.StatusCode, Detail: p.Detail}
+		wait, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
+		return &StatusError{Code: resp.StatusCode, Detail: p.Detail, Wait: time.Duration(min(max(wait, 0), maxWaitSeconds)) * time.Second}
 	}
 	if out == nil {
 		return nil
@@ -157,6 +162,48 @@ func (c *Client) PullRequest(ctx context.Context, repo string, number int) (mode
 	var d model.PRDetail
 	err := c.do(ctx, http.MethodGet, "/api/pr", url.Values{"repo": {repo}, "number": {strconv.Itoa(number)}}, &d)
 	return d, err
+}
+
+// Comparison reads what a run did to its tests against its base, asking again until ctx ends while the server reads the reports.
+func (c *Client) Comparison(ctx context.Context, ref model.RunRef) (model.E2EComparison, error) {
+	var out model.E2EComparison
+	err := c.whenReady(ctx, "/api/run/e2e/compare", ref, &out)
+	return out, err
+}
+
+// Causes reads why the tests of a run failed, asking again as Comparison does.
+func (c *Client) Causes(ctx context.Context, ref model.RunRef) (model.E2ECauses, error) {
+	var out model.E2ECauses
+	err := c.whenReady(ctx, "/api/run/e2e/causes", ref, &out)
+	return out, err
+}
+
+func (c *Client) whenReady(ctx context.Context, path string, ref model.RunRef, out any) error {
+	q := url.Values{"repo": {ref.Repo}, "id": {strconv.FormatInt(ref.ID, 10)}}
+	if ref.Attempt > 0 {
+		q.Set("attempt", strconv.Itoa(ref.Attempt))
+	}
+	for {
+		err := c.do(ctx, http.MethodGet, path, q, out)
+		var se *StatusError
+		if !errors.As(err, &se) || se.Code != http.StatusServiceUnavailable || se.Wait == 0 {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(se.Wait):
+		}
+	}
+}
+
+// Quarantine lists the quarantined tests of one repository, the ones whose time is over included.
+func (c *Client) Quarantine(ctx context.Context, repo string) ([]model.QuarantineEntry, error) {
+	var doc struct {
+		Quarantined []model.QuarantineEntry `json:"quarantined"`
+	}
+	err := c.do(ctx, http.MethodGet, "/api/flaky/quarantine", url.Values{"repo": {repo}}, &doc)
+	return doc.Quarantined, err
 }
 
 // Logout asks the server to drop the session; a server without the endpoint is not an error.

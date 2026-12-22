@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "runner": "spec",
+  "shard": 1,
+  "of": 2,
+  "specs": [
+    {
+      "path": "shop::cart",
+      "ms": 3,
+      "tests": [
+        {
+          "name": "adds",
+          "result": "pass",
+          "ms": 3
+        }
+      ]
+    },
+    {
+      "path": "shop::flaky",
+      "ms": 3,
+      "tests": [
+        {
+          "name": "passes_on_retry",
+          "result": "pass",
+          "ms": 3,
+          "attempts": [
+            "failed",
+            "passed"
+          ],
+          "message": "thread 'passes_on_retry' (7762) panicked at tests/flaky.rs:5:5:\nfirst attempt\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+        }
+      ]
+    }
+  ]
+}

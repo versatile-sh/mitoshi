@@ -20,6 +20,7 @@ const (
 
 var richness = map[string]int{
 	model.E2ESourcePlaywrightBlob: 4, model.E2ESourcePlaywrightJSON: 3, model.E2ESourceCypress: 2, model.E2ESourceJUnit: 1,
+	model.E2ESourceVTC: 4, model.E2ESourceGoJSON: 3, model.E2ESourceTRX: 3, model.E2ESourceJest: 3, model.E2ESourceLibtest: 2, model.E2ESourceTAP: 0,
 }
 
 func (r *Report) rank() int {
@@ -36,6 +37,19 @@ type source struct {
 	report  *Report
 	from    *Artifact
 	machine string
+}
+
+func (r *Report) ranked() bool {
+	switch r.Source {
+	case model.E2ESourcePlaywrightBlob, model.E2ESourcePlaywrightJSON, model.E2ESourceCypress, model.E2ESourceGoJSON:
+		return true
+	}
+	return false
+}
+
+// Browser reports whether the artifact held a report of a browser suite, which package junit reads no better than this one.
+func (a *Artifact) Browser() bool {
+	return slices.ContainsFunc(a.Reports, func(r *Report) bool { return !unitReport(r) })
 }
 
 // Build merges the reports of one run attempt into one record per tool. A test found in several formats counts once, from the richest;
@@ -68,7 +82,10 @@ func Build(runKey string, artifacts []*Artifact) ([]model.E2ERunRecord, []model.
 	for _, tool := range sortedKeys(byTool) {
 		list := byTool[tool]
 		slices.SortStableFunc(list, func(a, b source) int { return cmp.Compare(b.report.rank(), a.report.rank()) })
-		m := merger{runKey: runKey, files: files, index: map[string]int{}, best: map[string]int{}, media: map[string][]model.E2EMedia{}}
+		m := merger{
+			runKey: runKey, files: files, index: map[string]int{}, best: map[string]int{}, media: map[string][]model.E2EMedia{},
+			alike: newAlike(tool),
+		}
 		for _, s := range list {
 			m.add(s)
 		}
@@ -143,6 +160,7 @@ type merger struct {
 	media  map[string][]model.E2EMedia
 	used   []source
 	notes  []model.CoverageNote
+	alike  *alike
 }
 
 func (m *merger) note(reason string, shard int) {
@@ -164,11 +182,22 @@ func (m *merger) covered(t model.E2ETest, r *Report) bool {
 	return m.best[looseKey(t, t.Project)] > r.rank()
 }
 
+func (m *merger) find(t model.E2ETestRecord, r *Report) (at int, seen, counted bool) {
+	at, seen = m.index[t.Test.ID]
+	if m.alike != nil {
+		return m.alike.find(m.tests, t.Test, r, at, seen)
+	}
+	return at, seen, m.covered(t.Test, r) || (seen && m.tests[at].has(t, r))
+}
+
 func (m *merger) add(s source) {
 	r, used := s.report, len(s.report.Tests) == 0
+	if m.alike != nil && m.copied(r) {
+		return
+	}
 	for _, t := range r.Tests {
-		i, seen := m.index[t.Test.ID]
-		if m.covered(t.Test, r) || (seen && m.tests[i].has(t, r)) {
+		i, seen, counted := m.find(t, r)
+		if counted {
 			continue
 		}
 		used = true
@@ -181,9 +210,13 @@ func (m *merger) add(s source) {
 		}
 		if !seen {
 			m.index[t.Test.ID] = len(m.tests)
-			for _, project := range []string{"", t.Test.Project} {
-				key := looseKey(t.Test, project)
-				m.best[key] = max(m.best[key], r.rank())
+			if m.alike != nil {
+				m.alike.add(t.Test, r, len(m.tests))
+			} else {
+				for _, project := range []string{"", t.Test.Project} {
+					key := looseKey(t.Test, project)
+					m.best[key] = max(m.best[key], r.rank())
+				}
 			}
 			m.tests = append(m.tests, held{t, []part{partFrom(r, t.Test, 0, len(t.Attempts))}})
 			continue
@@ -330,6 +363,7 @@ func addOutcome(t *model.E2ETotals, o model.E2EOutcome) {
 
 func (m *merger) finish(tool string) model.E2ERunRecord {
 	records := make([]model.E2ETestRecord, len(m.tests))
+	m.tellWhere()
 	for i, h := range m.tests {
 		records[i] = h.E2ETestRecord
 		records[i].Test.DurationMS = longest(h.parts)
@@ -530,7 +564,7 @@ func (m *merger) facts(run *model.E2ERun) {
 	timed, status := true, true
 	best := 0
 	plain, failed := m.onlyInJUnit()
-	rich := plain < len(m.tests)
+	rich := plain < len(m.tests) && m.alike == nil
 	for _, s := range m.used {
 		r := s.report
 		if rich && r.Source == model.E2ESourceJUnit {
@@ -651,6 +685,14 @@ func (m *merger) status(complete bool) string {
 	return ""
 }
 
+func once(cause string) string {
+	first, rest, _ := strings.Cut(cause, "\n")
+	if again, left, _ := strings.Cut(rest, "\n"); again == first {
+		return strings.TrimSuffix(first+"\n"+left, "\n")
+	}
+	return cause
+}
+
 func groups(records []model.E2ETestRecord) []model.E2EFailureGroup {
 	index := map[string]*model.E2EFailureGroup{}
 	for _, t := range records {
@@ -664,7 +706,7 @@ func groups(records []model.E2ETestRecord) []model.E2EFailureGroup {
 				index[a.Fingerprint] = g
 			}
 			if g.Message == "" {
-				g.Message = causeOf(a.Errors, a.Media)
+				g.Message = once(causeOf(a.Errors, a.Media))
 			}
 			g.Count++
 			g.DurationMS = plus(g.DurationMS, a.DurationMS)
@@ -684,12 +726,12 @@ func groups(records []model.E2ETestRecord) []model.E2EFailureGroup {
 }
 
 // Cases projects the tests that one artifact ran onto the plain test model, so a run without JUnit still feeds the test and flaky rankings.
-// Tests known only from JUnit are left to the JUnit reader, and those of an earlier attempt to the artifact of that attempt.
-func Cases(a *Artifact) []model.TestCase {
+// The formats package junit reads are left to it unless every is set, and the tests of an earlier attempt to the artifact of that attempt.
+func Cases(a *Artifact, every bool) []model.TestCase {
 	rich := *a
 	rich.Reports = nil
 	for _, r := range a.Reports {
-		if r.Source != model.E2ESourceJUnit {
+		if every || r.ranked() {
 			rich.Reports = append(rich.Reports, r)
 		}
 	}

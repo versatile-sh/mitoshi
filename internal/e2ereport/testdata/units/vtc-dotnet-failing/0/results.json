@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "runner": "spec",
+  "shard": 0,
+  "of": 2,
+  "specs": [
+    {
+      "path": "Api.PingTest",
+      "ms": 2,
+      "tests": [
+        {
+          "name": "Answers",
+          "result": "pass",
+          "ms": 2
+        }
+      ]
+    },
+    {
+      "path": "Shop.CartTest+Inner",
+      "ms": 5,
+      "tests": [
+        {
+          "name": "Adds",
+          "result": "pass",
+          "ms": 5
+        }
+      ]
+    },
+    {
+      "path": "Shop.LoginTest",
+      "ms": 4,
+      "tests": [
+        {
+          "name": "SignsIn(name: \"bob\")",
+          "result": "pass",
+          "ms": 3
+        },
+        {
+          "name": "SignsIn(name: \"ann.lee\")",
+          "result": "pass",
+          "ms": 0
+        },
+        {
+          "name": "SignsOut",
+          "result": "skip",
+          "ms": 1
+        }
+      ]
+    }
+  ]
+}

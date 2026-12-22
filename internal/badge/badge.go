@@ -1,4 +1,4 @@
-// Package badge draws the small picture that says how the browser tests of a repository ended.
+// Package badge draws the small picture that says how the tests of a repository ended.
 package badge
 
 import (
@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	label    = "browser tests"
+	label    = "test results"
 	fontSize = 11
 	emUnits  = 2048
 	padding  = 6

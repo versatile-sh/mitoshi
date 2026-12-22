@@ -13,6 +13,8 @@ GET /api/run/samples
 GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
+GET /api/run/e2e/tests
+GET /api/run/e2e/causes
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
@@ -52,6 +54,7 @@ GET /api/tests/timings
 GET /api/tests/profile
 GET /api/tests/history
 GET /api/e2e
+GET /api/e2e/suites
 GET /api/e2e/specs
 GET /api/e2e/tests
 GET /api/e2e/history
@@ -138,6 +141,8 @@ GET /api/run/samples
 GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
+GET /api/run/e2e/tests
+GET /api/run/e2e/causes
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
@@ -177,6 +182,7 @@ GET /api/tests/timings
 GET /api/tests/profile
 GET /api/tests/history
 GET /api/e2e
+GET /api/e2e/suites
 GET /api/e2e/specs
 GET /api/e2e/tests
 GET /api/e2e/history
@@ -285,6 +291,8 @@ GET /api/run/samples
 GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
+GET /api/run/e2e/tests
+GET /api/run/e2e/causes
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
@@ -324,6 +332,7 @@ GET /api/tests/timings
 GET /api/tests/profile
 GET /api/tests/history
 GET /api/e2e
+GET /api/e2e/suites
 GET /api/e2e/specs
 GET /api/e2e/tests
 GET /api/e2e/history
@@ -449,6 +458,8 @@ GET /api/run/samples
 GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
+GET /api/run/e2e/tests
+GET /api/run/e2e/causes
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
@@ -488,6 +499,7 @@ GET /api/tests/timings
 GET /api/tests/profile
 GET /api/tests/history
 GET /api/e2e
+GET /api/e2e/suites
 GET /api/e2e/specs
 GET /api/e2e/tests
 GET /api/e2e/history
@@ -598,6 +610,8 @@ GET /api/run/samples
 GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
+GET /api/run/e2e/tests
+GET /api/run/e2e/causes
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
@@ -637,6 +651,7 @@ GET /api/tests/timings
 GET /api/tests/profile
 GET /api/tests/history
 GET /api/e2e
+GET /api/e2e/suites
 GET /api/e2e/specs
 GET /api/e2e/tests
 GET /api/e2e/history

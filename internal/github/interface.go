@@ -97,7 +97,7 @@ func (d *DiagSource) interfaceOf(ctx context.Context, repo, base string, a wireR
 		return nil, model.SkipTooManyArtifacts
 	}
 	*reads++
-	t := turn{slots: e2eSlots}
+	t := turn{slots: e2eSeats}
 	defer t.free()
 	got, err := d.artifactTests(ctx, repo, base, a, &t)
 	if err != nil {

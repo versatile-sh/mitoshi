@@ -28,10 +28,10 @@ describe('the focus of the views about the interface', () => {
 
 describe('the addresses of the interface', () => {
   it('open the fleet, and a repository only when the address names one', () => {
-    expect(parseRoute('#/interface')).toEqual({ name: 'interface' })
-    expect(parseRoute('#/interface/o/r')).toEqual({ name: 'interface', repo: 'o/r' })
-    expect(href({ name: 'interface' })).toBe('#/interface')
-    expect(href({ name: 'interface', repo: 'o/r' })).toBe('#/interface/o/r')
+    expect(parseRoute('#/tests/interface')).toEqual({ name: 'interface' })
+    expect(parseRoute('#/tests/interface/o/r')).toEqual({ name: 'interface', repo: 'o/r' })
+    expect(href({ name: 'interface' })).toBe('#/tests/interface')
+    expect(href({ name: 'interface', repo: 'o/r' })).toBe('#/tests/interface/o/r')
   })
 
   it('keep a view of the Tests tab with its open control', () => {

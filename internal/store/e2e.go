@@ -94,10 +94,14 @@ type e2eLocal interface {
 	e2eRead(ref model.RunRef, detail bool, out any) (bool, error)
 }
 
-func inE2EWindow(rec model.E2ERecord, w model.E2EWindow) bool {
-	return (w.Since.IsZero() || !rec.At.Before(w.Since)) && (w.Until.IsZero() || rec.At.Before(w.Until)) &&
-		(w.Workflow == "" || strings.EqualFold(w.Workflow, rec.Workflow)) && (w.RefClass == "" || w.RefClass == rec.RefClass) &&
-		(w.Branch == "" || w.Branch == rec.Branch) && (w.SHA == "" || w.SHA == rec.SHA)
+func e2eToolsIn(rec model.E2ERecord, w model.E2EWindow) []model.E2ERunRecord {
+	if !w.OfRun(rec.Summary(model.E2ERun{})) {
+		return nil
+	}
+	if w.Framework+w.Project+w.Tag == "" {
+		return rec.Runs
+	}
+	return slices.DeleteFunc(slices.Clone(rec.Runs), func(r model.E2ERunRecord) bool { return !w.OfTool(rec.Summary(r.Run)) })
 }
 
 func e2eLimit(w model.E2EWindow, most int) int {
@@ -171,10 +175,10 @@ func localE2EFacts(ctx context.Context, l e2eLocal, repo string, w model.E2EWind
 	for _, id := range w.Tests {
 		wanted[id] = true
 	}
-	facts := e2eFacts{whole: w.Whole}
+	facts := e2eFacts{window: w}
 	runs, tests, more := 0, 0, false
 	err := l.e2eHeads(repo, func(rec model.E2ERecord) bool {
-		if !inE2EWindow(rec, w) {
+		if rec.Runs = e2eToolsIn(rec, w); len(rec.Runs) == 0 {
 			return true
 		}
 		for _, r := range rec.Runs {
@@ -200,12 +204,15 @@ type e2eFacts struct {
 	list        []model.E2ETestFact
 	tests       map[string]*model.E2ETestName
 	names, read int
-	whole       bool
+	window      model.E2EWindow
 }
 
 func (f *e2eFacts) add(rec model.E2ERecord, framework string, t model.E2ETest) {
+	if !f.window.OfTest(t.Project, t.Tags) {
+		return
+	}
 	keptFailure := false
-	if !f.whole {
+	if !f.window.Whole {
 		own, ran := t.Own()
 		if !ran {
 			return
@@ -219,9 +226,9 @@ func (f *e2eFacts) add(rec model.E2ERecord, framework string, t model.E2ETest) {
 		if f.tests == nil {
 			f.tests = map[string]*model.E2ETestName{}
 		}
-		name = &model.E2ETestName{ID: t.ID, Spec: t.Spec, Project: t.Project, TitlePath: t.TitlePath}
+		name = &model.E2ETestName{ID: t.ID, Spec: t.Spec, Project: t.Project, TitlePath: t.TitlePath, Tags: t.Tags}
 		f.tests[t.ID] = name
-		f.names += size
+		f.names += size + e2eNameSize("", "", "", t.Tags)
 	}
 	f.read += size
 	f.list = append(f.list, model.E2ETestFact{Framework: framework, RefClass: rec.RefClass, Test: name, Result: rec.Result(t), KeptFailure: keptFailure})

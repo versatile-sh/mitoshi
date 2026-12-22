@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "runner": "spec",
+  "shard": 1,
+  "of": 2,
+  "specs": [
+    {
+      "path": "Shop.CartTest",
+      "ms": 2,
+      "tests": [
+        {
+          "name": "Adds",
+          "result": "pass",
+          "ms": 2
+        }
+      ]
+    },
+    {
+      "path": "Shop.CartTestExtra",
+      "ms": 2,
+      "tests": [
+        {
+          "name": "Adds",
+          "result": "pass",
+          "ms": 2
+        }
+      ]
+    },
+    {
+      "path": "Shop.PriceTest",
+      "ms": 3,
+      "tests": [
+        {
+          "name": "Breaks",
+          "result": "fail",
+          "ms": 3,
+          "message": "Assert.Null() Failure: Value is not null\nExpected: null\nActual:   \"1\"\nat Shop.PriceTest.Breaks() in /home/runner/work/_temp/work/dotnet/Shop/Tests.cs:line 24\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)"
+        }
+      ]
+    }
+  ]
+}

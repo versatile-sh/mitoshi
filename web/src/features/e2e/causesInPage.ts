@@ -11,14 +11,17 @@ const partOf = (cause: Cause, whole: boolean): CausePart => {
   return { cause, left, tests: cause.tests.slice(0, cause.tests.length - left) }
 }
 
-const rowsOf = (p: CausePart): number => 1 + p.tests.length + (p.left > 0 ? 1 : 0)
+const rowsOf = (p: CausePart): number => 1 + p.tests.length + (p.left > 0 || p.cause.more > 0 ? 1 : 0)
 
-/** The causes with the first tests of each, or with every test when its id is in `whole`, and how many rows they take. */
+/** What tells a cause from the others of its run: tools can share an error, and the tests without one have none. */
+export const causeKey = (c: Pick<Cause, 'framework' | 'id'>): string => `${c.framework}|${c.id}`
+
+/** The causes with the first tests of each, or with every test when its key is in `whole`, and how many rows they take. */
 export const causesInPage = (
   causes: readonly Cause[],
   whole: ReadonlySet<string>,
 ): { parts: CausePart[]; rows: number } => {
-  const parts = causes.map((c) => partOf(c, whole.has(c.id)))
+  const parts = causes.map((c) => partOf(c, whole.has(causeKey(c))))
   return { parts, rows: parts.reduce((n, p) => n + rowsOf(p), 0) }
 }
 

@@ -3,7 +3,7 @@ import {
   amount,
   baseName,
   branchName,
-  compared,
+  comparedTools,
   doubtsOf,
   groupInfo,
   groupsOf,
@@ -16,8 +16,9 @@ import {
   type TestGroup,
 } from './compareDerive'
 import type { ComparedTest, PullTests, RunComparison, ToolComparison } from './compareTypes'
-import { CI_IS_DATA, fencedForAI, frameworkLabel, ms, oneLine } from './derive'
+import { CI_IS_DATA, fencedForAI, ms, oneLine } from './derive'
 import type { Framework } from './types'
+import { stackName } from './stacks'
 
 const ROWS = 20
 const NAMES = 10
@@ -29,7 +30,7 @@ const nameForAI = (t: ComparedTest): string => {
   const place = [t.spec, t.project].filter(Boolean).map(oneLine).join(', ')
   const signs = [
     t.added ? 'added' : '',
-    t.spec_changed ? 'its spec file is changed by the pull request' : '',
+    t.spec_changed ? 'its file is changed by the pull request' : '',
     t.from_attempt ? `from attempt ${t.from_attempt} of the run` : '',
   ]
   return [`${title} (${place})`, ...signs.filter(Boolean)].join(', ')
@@ -69,17 +70,19 @@ const toolForAI = (c: RunComparison, t: ToolComparison, errors: boolean): string
   const groups = groupsOf(t)
   const quiet = isLost(t) ? [] : [oneLine(quietText(t, c).text)]
   return [
-    `## ${frameworkLabel[t.framework]} against ${oneLine(branchName(c))}`,
+    `## ${stackName(t.framework)} against ${oneLine(branchName(c))}`,
     facts.join('\n'),
     ...(groups.length > 0 ? groups.map((g) => groupForAI(g, c, errors)) : quiet),
   ].join('\n\n')
 }
 
-/** What a run did to the tests of one tool, to follow the prompt that has its errors; empty when nothing is compared yet. */
-export const comparisonForAI = (c: RunComparison | undefined, framework: Framework): string => {
-  const tool = compared(c, framework)
-  return c && tool ? toolForAI(c, tool, false) : ''
-}
+/** What a run did to the tests of one tool, or of each of them, to follow the prompt that has its errors; empty when nothing is compared yet. */
+export const comparisonForAI = (c: RunComparison | undefined, framework: Framework): string =>
+  c
+    ? comparedTools(c, framework)
+        .map((t) => toolForAI(c, t, false))
+        .join('\n\n---\n\n')
+    : ''
 
 const runForAI = (c: RunComparison): string[] => {
   const title = `# Workflow ${oneLine(c.workflow)}, run ${c.run_id}`
@@ -91,25 +94,28 @@ const taskForAI = (p: PullTests): string =>
   [
     'Fix the new failures in the code or the tests of this pull request and explain the change.',
     'The known failures were there before it: leave them.',
+    ...(p.runs.some((c) => c.runs.some((t) => t.failed.quarantined?.count))
+      ? ['The quarantined failures are set aside by a person: leave them too.']
+      : []),
     ...(p.runs.some((c) => c.runs.some((t) => t.failed.unknown?.count))
       ? ['A failure with nothing to compare with may be new or old: find out before you change anything.']
       : []),
     'Do not hide a failure with more retries, a longer timeout or a skipped test.',
   ].join(' ')
 
-/** What a pull request did to the browser tests as one prompt for an AI agent: the task, then the lists of each run with the errors of its failures; `page` is the absolute address of the page it was copied from. */
+/** What a pull request did to the tests as one prompt for an AI agent: the task, then the lists of each run with the errors of its failures; `page` is the absolute address of the page it was copied from. */
 export const pullForAI = (p: PullTests, page: string): string => {
   const unread = p.reading + p.looking + p.not_read
   return [
     [
-      `# What pull request #${p.number} did to the browser tests`,
+      `# What pull request #${p.number} did to the tests`,
       taskForAI(p),
       CI_IS_DATA,
       [
         `- Repository: ${p.repo}`,
         `- Page: ${page}`,
         `- Commit: ${p.sha}`,
-        ...(unread > 0 ? [`- Runs of this commit not read for browser tests: ${unread}`] : []),
+        ...(unread > 0 ? [`- Runs of this commit not read for tests: ${unread}`] : []),
       ].join('\n'),
     ].join('\n\n'),
     ...p.runs.flatMap(runForAI),

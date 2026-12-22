@@ -1,54 +1,6 @@
 package model
 
-import (
-	"context"
-	"strings"
-	"time"
-)
-
-// MaxQuarantineReason caps the reason an admin gives when quarantining a test.
-const MaxQuarantineReason = 500
-
-// QuarantineEntry is one test an admin set aside: its failures are reported apart and never count as regressions.
-type QuarantineEntry struct {
-	Repo   string    `json:"repo"`
-	Suite  string    `json:"suite"`
-	Name   string    `json:"name"`
-	File   string    `json:"file,omitempty"`
-	Reason string    `json:"reason,omitempty"`
-	Actor  string    `json:"actor"`
-	At     time.Time `json:"at"`
-}
-
-// Key identifies the test inside its repository.
-func (q QuarantineEntry) Key() string { return q.Suite + "\x00" + q.Name }
-
-// Matches reports whether a failure that names test (a log line or a JUnit name) is the quarantined test.
-func (q QuarantineEntry) Matches(test string) bool {
-	if test == "" || q.Name == "" {
-		return false
-	}
-	if test == q.Name || strings.HasPrefix(test, q.Name+"/") {
-		return true
-	}
-	if q.Suite == "" {
-		return false
-	}
-	for _, sep := range []string{".", "/", "::", " "} {
-		if test == q.Suite+sep+q.Name {
-			return true
-		}
-	}
-	return false
-}
-
-// QuarantineStore keeps the quarantined tests per repository; every adapter of the store provides it.
-// PutQuarantine returns false when the test was already quarantined and keeps the first entry; DeleteQuarantine returns false when nothing was quarantined.
-type QuarantineStore interface {
-	ListQuarantine(ctx context.Context, repo string) ([]QuarantineEntry, error)
-	PutQuarantine(ctx context.Context, e QuarantineEntry) (bool, error)
-	DeleteQuarantine(ctx context.Context, repo, suite, name string) (bool, error)
-}
+import "time"
 
 // FlakyTest ranks one test that failed and passed on the same commit.
 // Flips counts the commits that flipped out of SHAs commits observed, FlipRate is their ratio and LastFlip the time of the newest flip.

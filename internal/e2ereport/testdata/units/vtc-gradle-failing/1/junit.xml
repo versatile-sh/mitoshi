@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="strict" tests="2" failures="1" errors="0" skipped="0" time="0.032">
+  <testsuite name="shop.CartTestExtra" tests="1" failures="0" errors="0" skipped="0" time="0.013">
+    <testcase name="adds()" classname="shop.CartTestExtra" time="0.013"></testcase>
+  </testsuite>
+  <testsuite name="shop.PriceTest" tests="1" failures="1" errors="0" skipped="0" time="0.019">
+    <testcase name="breaks()" classname="shop.PriceTest" time="0.019">
+      <failure message="org.opentest4j.AssertionFailedError: expected: &lt;null&gt; but was: &lt;1&gt;">org.opentest4j.AssertionFailedError: expected: &lt;null&gt; but was: &lt;1&gt;&#xA;&#x9;at org.junit.jupiter.api.Assertions.assertNull(Assertions.java:308)&#xA;&#x9;at shop.PriceTest.breaks(PriceTest.java:8)</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

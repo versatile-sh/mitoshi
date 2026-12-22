@@ -1,0 +1,54 @@
+{
+ "framework": "java",
+ "source": "junit",
+ "unavailable": [
+  "attempts",
+  "media",
+  "not_run",
+  "projects",
+  "run_status",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "829c105456d6b85be31a621d80fd0e70",
+  "spec": "gateway.route.RouterTest",
+  "project": "",
+  "title_path": [
+   "sendsTheRequestToTheNearestRegion()"
+  ],
+  "outcome": "failed",
+  "expected": "passed",
+  "duration_ms": 688,
+  "retries": null,
+  "media_count": 0,
+  "pictures": 0,
+  "failure": "known",
+  "broken": true
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": 688,
+   "worker": null,
+   "parallel": null,
+   "machine": "junit-results",
+   "errors": [
+    {
+     "message": "java.lang.IllegalStateException: no healthy upstream for eu-west",
+     "stack": "java.lang.IllegalStateException: no healthy upstream for eu-west\n\tat gateway.route.RouterTest.sendsTheRequestToTheNearestRegion(RouterTest.java:63)",
+     "file": "RouterTest.java",
+     "line": 63
+    }
+   ],
+   "steps": [],
+   "fingerprint": "862f25adcd4d9f7b",
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

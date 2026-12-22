@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { grownText, suiteSize } from './size'
+import { trendDay } from './testData'
 import type { TrendDay } from './types'
 
 const day = (tests: number | null, specs: number | null = tests): TrendDay => ({
-  day: '2026-12-18',
-  runs: 1,
-  pass_rate: 1,
-  flaky_rate: null,
-  p50_ms: null,
+  ...trendDay(),
   tests,
   specs,
 })

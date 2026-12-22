@@ -90,8 +90,8 @@ describe('crumbsOf', () => {
   })
 
   it('leads from the history of a test back to the tests of its repository', () => {
-    expect(linked({ name: 'e2e', repo: 'o/r', test: 'ab12' })).toContain('#/e2e/o/r?tab=tests')
-    expect(crumbsOf({ name: 'e2e' }, ctx).map((c) => c.label)).toEqual(['Demo workspace', 'Browser tests'])
+    expect(linked({ name: 'e2e', repo: 'o/r', test: 'ab12' })).toContain('#/tests/results/o/r?tab=tests')
+    expect(crumbsOf({ name: 'e2e' }, ctx).map((c) => c.label)).toEqual(['Demo workspace', 'Test results'])
   })
 
   it('keeps the repository crumb a link on its own overview tab when the repository page is not the current one', () => {

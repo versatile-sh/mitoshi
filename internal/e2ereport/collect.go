@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/bounded"
+	"github.com/versatile-sh/mitoshi/internal/junit"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/zipfetch"
 )
@@ -19,11 +20,13 @@ import (
 const (
 	maxNestedZips = 64
 	maxNestedSize = 1 << 30
-	maxReports    = 2000
+	maxReports    = 5000
 	maxUnpacked   = 4 << 30
 	maxLog        = 512 << 20
-	sniffBytes    = 4 << 10
+	sniffBytes    = 16 << 10
 )
+
+var reportFiles = map[string]bool{".json": true, ".xml": true, ".trx": true, ".jsonl": true, ".ndjson": true, ".tap": true}
 
 // Entry is one file of an artifact that a report may name as an attachment.
 type Entry struct {
@@ -86,7 +89,7 @@ func newCollector(out *Artifact) *collector {
 	return &collector{out: out, left: maxUnpacked, room: newRoom(), records: map[string]splitRecord{}}
 }
 
-// Collect finds and decodes every browser test report of one artifact, which may be a zip archive or a single file uploaded as it is.
+// Collect finds and decodes every test report of one artifact, which may be a zip archive or a single file uploaded as it is.
 // Problems with single files become notes; an error means the artifact itself could not be read.
 func Collect(f zipfetch.File, out *Artifact) error {
 	return newCollector(out).read(f)
@@ -127,7 +130,7 @@ func (c *collector) read(f zipfetch.File) error {
 			}
 			c.nested(x, e.Name, size)
 			continue
-		case ext == ".json" || ext == ".xml":
+		case reportFiles[ext]:
 			if reports++; reports > maxReports {
 				c.out.note(model.SkipTruncated, 1)
 				continue
@@ -147,6 +150,7 @@ func (c *collector) read(f zipfetch.File) error {
 		c.out.Files = append(c.out.Files, Entry{Name: e.Name, Size: size})
 	}
 	c.readRecords()
+	c.out.fold()
 	return nil
 }
 
@@ -253,9 +257,11 @@ func (c *collector) file(r io.Reader, entry string) {
 	var got *Report
 	used := c.room.kept
 	switch {
+	case isTRX(head):
+		got, err = decodeTRX(br, c.room)
 	case bytes.HasPrefix(bytes.TrimSpace(head), []byte("<")):
-		got, err = decodeJUnit(br, c.room)
-	case ext == ".xml":
+		got, err = decodeJUnitFile(br, c.room, entry)
+	case ext == ".xml", ext == ".trx":
 		return
 	case bytes.Contains(head, []byte(`"mitoshi.cypress/`)):
 		got, err = decodeCypress(br, c.room)
@@ -264,15 +270,23 @@ func (c *collector) file(r io.Reader, entry string) {
 	case playwrightHead.Match(head):
 		got, err = decodePlaywrightJSON(br, c.room)
 	case path.Base(entry) == recordFile:
-		c.record(head, dir)
+		c.record(br, dir)
 		return
 	case noSuites.Match(head):
 		c.empty = append(c.empty, entry)
 		return
 	case bytes.HasPrefix(head, []byte(`{"method":"onBlobReportMetadata"`)):
 		got, err = decodeBlob(br, c.room)
+	case goHead.Match(head):
+		got, err = decodeGo(br, c.room)
+	case jestHead.Match(head):
+		got, err = decodeJest(br, c.room)
 	default:
-		return
+		format := junit.Detect(head)
+		if format != junit.FormatTAP && format != junit.FormatLibtest {
+			return
+		}
+		got, err = decodeLines(br, c.room, format)
 	}
 	if err != nil {
 		c.room.kept = used

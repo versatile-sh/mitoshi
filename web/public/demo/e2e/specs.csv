@@ -3,6 +3,21 @@ versatile-sh/vtc,playwright,tests/checkout.spec.ts,"chromium, firefox",6,20,7,5,
 versatile-sh/vtc,playwright,tests/cart.spec.ts,"chromium, firefox",6,20,2,5,0.1,0.25,17245,23719,flaky,2026-12-18T15:08:00Z
 versatile-sh/shinsoku,cypress,cypress/e2e/profile.cy.ts,chrome,3,20,7,5,0.35,0.25,7550,18895,failed,2026-12-18T15:08:00Z
 versatile-sh/vtc,playwright,tests/sign-in.spec.ts,"chromium, firefox",6,20,2,5,0.1,0.25,11956,13422,passed,2026-12-18T15:08:00Z
+versatile-sh/vtc,pytest,tests/test_import.py,,2,17,0,,0,,7724,10487,passed,2026-12-18T13:40:00Z
 versatile-sh/vtc,playwright,tests/orders.spec.ts,"chromium, firefox",6,20,2,5,0.1,0.25,9224,10341,passed,2026-12-18T15:08:00Z
 versatile-sh/vtc,playwright,tests/home.visual.spec.ts,"chromium, firefox",2,20,7,5,0.35,0.25,4957,9793,failed,2026-12-18T15:08:00Z
+versatile-sh/vtc,go,github.com/versatile-sh/vtc/internal/cache,,4,17,1,2,0.0588,0.1176,2789,5438,failed,2026-12-18T13:40:00Z
+acme/api-gateway,java,gateway.route.RouterTest,,3,9,6,,0.6667,,3638,4058,failed,2026-12-18T13:40:00Z
+versatile-sh/vtc,go,github.com/versatile-sh/vtc/internal/sched,,3,17,0,4,0,0.2353,1901,3984,flaky,2026-12-18T13:40:00Z
+versatile-sh/vtc,pytest,tests/test_upload.py,,2,17,2,,0.1176,,3167,3432,passed,2026-12-18T13:40:00Z
 versatile-sh/shinsoku,cypress,cypress/e2e/search.cy.ts,chrome,2,20,2,0,0.1,0,2303,2591,passed,2026-12-18T15:08:00Z
+versatile-sh/vtc,go,github.com/versatile-sh/vtc/cmd/vtc,,2,17,0,0,0,0,1286,1841,passed,2026-12-18T13:40:00Z
+versatile-sh/vtc,go,github.com/versatile-sh/vtc/internal/net,,2,17,7,0,0.4118,0,1026,1156,failed,2026-12-18T13:40:00Z
+versatile-sh/vtc,vitest,web/src/graph/layout.test.ts,,3,17,2,,0.1176,,570,708,passed,2026-12-18T13:40:00Z
+acme/api-gateway,java,gateway.auth.TokenServiceTest,,3,9,2,,0.2222,,365,393,passed,2026-12-18T13:40:00Z
+versatile-sh/vtc,pytest,tests/test_merge.py,,4,17,8,,0.4706,,352,357,failed,2026-12-18T13:40:00Z
+versatile-sh/vtc,go,github.com/versatile-sh/vtc/internal/plan,,3,17,0,0,0,0,28,31,passed,2026-12-18T13:40:00Z
+acme/api-gateway,java,gateway.log.AccessLogTest,,1,9,0,,0,,25,28,passed,2026-12-18T13:40:00Z
+versatile-sh/vtc,vitest,web/src/report/totals.test.ts,,2,17,1,,0.0588,,13,14,failed,2026-12-18T13:40:00Z
+versatile-sh/vtc,vitest,web/src/lib/format.test.ts,,3,17,0,,0,,4,4,passed,2026-12-18T13:40:00Z
+versatile-sh/vtc,vitest,web/src/report/share.test.ts,,1,17,0,,0,,3,3,passed,2026-12-18T13:40:00Z

@@ -101,16 +101,17 @@ export const navGroups: NavGroup[] = [
       {
         id: 'tests',
         label: 'Tests',
-        description: 'Browser tests, flaky tests and the slowest tests of every followed repository.',
+        description:
+          'Results, flaky tests and test speed of every followed repository, for every test stack.',
         icon: 'flask',
         views: [
           {
             id: 'e2e',
-            label: 'Browser tests',
-            short: 'Browser',
+            label: 'Test results',
+            short: 'Results',
             description:
-              'Browser tests of every followed repository, from Playwright and Cypress: runs, specs, flaky and slow tests, with their history.',
-            icon: 'browser',
+              'How the test suites of every followed repository are doing: runs, files, tests and errors of every stack over time.',
+            icon: 'flask',
           },
           {
             id: 'flaky',
@@ -122,8 +123,8 @@ export const navGroups: NavGroup[] = [
           },
           {
             id: 'profile',
-            label: 'Test profile',
-            short: 'Profile',
+            label: 'Test speed',
+            short: 'Speed',
             description:
               'Slowest, most variable, regressed and failing tests, and the time each package takes.',
             icon: 'cpu',

@@ -1,0 +1,57 @@
+{
+ "error": {
+  "repo": "versatile-sh/vtc",
+  "id": "75e3dd1b5f13e8a5",
+  "rule": 2,
+  "frameworks": [
+   "go"
+  ],
+  "message": "the cache holds \u003cn\u003e bytes, the limit is \u003cn\u003e",
+  "count": 2,
+  "tests": 1,
+  "runs": 2,
+  "duration_ms": 4964,
+  "first_at": "2026-12-06T03:10:00Z",
+  "last_at": "2026-12-17T05:10:00Z",
+  "last_run": {
+   "run_id": 50322548471,
+   "run_attempt": 1,
+   "run_number": 1111,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "60ba272f3d959f9e7544d9763dc616f528edfa44"
+  }
+ },
+ "tests": [
+  {
+   "id": "74bdae412ad6d856b5d90a7a1c88227e",
+   "spec": "github.com/versatile-sh/vtc/internal/cache",
+   "project": "",
+   "title_path": [
+    "TestEvictUnderLoad"
+   ],
+   "framework": "go",
+   "runs": 2,
+   "first_at": "2026-12-06T03:10:00Z",
+   "last_at": "2026-12-17T05:10:00Z",
+   "last_run": {
+    "run_id": 50322548471,
+    "run_attempt": 1,
+    "run_number": 1111,
+    "workflow": "ci",
+    "branch": "feat/vtc-shards",
+    "sha": "60ba272f3d959f9e7544d9763dc616f528edfa44"
+   }
+  }
+ ],
+ "total": 1,
+ "coverage": {
+  "repos": 1,
+  "runs": 53,
+  "runs_limited": 34,
+  "runs_missing_shards": 2,
+  "truncated": false,
+  "runs_per_repo": 5000,
+  "stored_history": true
+ }
+}

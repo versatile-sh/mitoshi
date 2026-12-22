@@ -183,7 +183,7 @@ func TestABrokenTestIsToldOnceAlsoWithARestart(t *testing.T) {
 			}
 			first := all[0]
 			if b := first.BrokenTests; first.Event != notify.EventBrokenTest || b.Total != 1 || b.Tests[0].Title != "shop › pay" || b.Tests[0].FailingSince.ID != 2 ||
-				b.Tests[0].URL != "https://mitoshi.example.com/#/e2e/o/r/test/"+b.Tests[0].ID {
+				b.Tests[0].URL != "https://mitoshi.example.com/#/tests/results/o/r/test/"+b.Tests[0].ID {
 				t.Errorf("message = %+v", first)
 			}
 		})
@@ -250,6 +250,35 @@ func TestOnlyTheDefaultBranchAndTestsOutOfQuarantineAlert(t *testing.T) {
 	sv.n.Close()
 	if got, _ := sv.inbox.messages(); len(got) != 0 {
 		t.Errorf("told after runs %v", got)
+	}
+}
+
+func TestAFlakyTestInQuarantineDoesNotRaiseTheRate(t *testing.T) {
+	t.Parallel()
+	sv := newServer(t, "memory", "flaky_rate:20")
+	until := sv.now.Add(-time.Hour)
+	for _, e := range []model.QuarantineEntry{
+		{Repo: "o/r", Suite: "tests/known.spec.ts", Name: "shop › known", Actor: "alice", At: sv.now},
+		{Repo: "o/r", Suite: "tests/over.spec.ts", Name: "shop › over", Actor: "alice", At: sv.now, Until: &until},
+	} {
+		if _, err := sv.st.(model.QuarantineStore).PutQuarantine(context.Background(), e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id := int64(1); id <= 60; id++ {
+		known, over := model.E2EFlaky, model.E2EPassed
+		if id > 40 {
+			over = model.E2EFlaky
+		}
+		sv.finish(runOf(id), map[string]model.E2EOutcome{"known": known, "over": over})
+	}
+	sv.n.Close()
+	got, all := sv.inbox.messages()
+	if !slices.Equal(got, []int64{51}) {
+		t.Fatalf("told after runs %v", got)
+	}
+	if r := all[0].FlakyRate; r.Runs != 50 || r.FlakyRuns != 11 || r.Total != 1 || !strings.HasSuffix(r.Tests[0].Title, "over") {
+		t.Errorf("rate = %+v", r)
 	}
 }
 

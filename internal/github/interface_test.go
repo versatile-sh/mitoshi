@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -113,5 +114,34 @@ func TestUIReportOfARunWithoutSuchFilesIsEmpty(t *testing.T) {
 	}
 	if _, err := d.UIReport(context.Background(), model.Run{RunRef: model.RunRef{Repo: "o/r/../x", ID: 7}}, nil); err == nil {
 		t.Error("a repository that is none was accepted")
+	}
+}
+
+func TestTheInterfaceFilesTakeAPlaceAmongTheReportsThatAreDecoded(t *testing.T) {
+	srv := serveArtifacts(t, `{"total_count":1,"artifacts":[{"id":1,"name":"interface-1","size_in_bytes":900}]}`, map[string][]byte{
+		"1": zipOf(t, map[string]string{"mitoshi-interface/1.jsonl": fmt.Sprintf(interfaceLine, "pays", true)}),
+	}, true)
+	d, done := NewDiagSource(nopSource{}, NewClient("tok", srv.URL), nil), make(chan error, 1)
+	for range e2eDecoders {
+		e2eSeats <- struct{}{}
+	}
+	go func() {
+		rep, err := d.UIReport(t.Context(), model.Run{RunRef: model.RunRef{Repo: "o/r", ID: 7, Attempt: 1}}, nil)
+		if err == nil && rep.Empty() {
+			err = errors.New("the report is empty")
+		}
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		t.Errorf("it was read while every place was taken, err = %v", err)
+		done <- err
+	case <-time.After(50 * time.Millisecond):
+	}
+	for range e2eDecoders {
+		<-e2eSeats
+	}
+	if err := <-done; err != nil || len(e2eSlots)+len(e2eSeats) != 0 {
+		t.Errorf("err = %v, %d slots and %d seats held at the end", err, len(e2eSlots), len(e2eSeats))
 	}
 }
