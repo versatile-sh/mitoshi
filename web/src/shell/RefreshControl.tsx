@@ -37,7 +37,10 @@ export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
       {read ? (
         <span className="refresh-age muted">{firstReadShort(read)}</span>
       ) : age ? (
-        <span className="refresh-age muted" title="This server reads GitHub only when you refresh.">
+        <span
+          className="refresh-age muted"
+          title="When the runs were last checked with GitHub. A page you open is checked again behind what it shows."
+        >
           {age.text}
         </span>
       ) : null}

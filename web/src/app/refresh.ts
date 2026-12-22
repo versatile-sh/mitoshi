@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { QueryStatus } from '@reduxjs/toolkit/query'
-import { api } from '../api/api'
+import { readAgain } from '../api/answers'
+import { api, type RunKey } from '../api/api'
 import { useRepoList } from '../features/fleet/api'
 import { isLocalRepo } from '../features/fleet/derive'
 import { getPrefs } from '../lib/prefs'
@@ -71,41 +72,60 @@ export const refreshCalls = (route: Route, followed: readonly string[]): string[
   return repoOf(route) ? groups : [[], ...groups]
 }
 
-let inFlight: Promise<void> | null = null
+/** One call of a refresh: the repositories whose runs are listed again, or the one run that is read again. */
+export type RefreshCall = string[] | RunKey
 
-/** Has a server that reads GitHub on demand make `calls` one after the other, each of which refetches every live query; other servers just refetch. */
+/** The calls of one refresh of the page at `route`, for the piece it shows only: its run on the page of a run, no list on that of a pull request, else what `refreshCalls` says. */
+export const callsOf = (route: Route, followed: readonly string[]): RefreshCall[] => {
+  if (route.name === 'pr') return []
+  if (route.name !== 'run') return refreshCalls(route, followed)
+  const { repo, id, attempt } = route
+  return isLocalRepo(repo) ? [] : [{ repo, id, attempt }]
+}
+
+type Refreshing = { done: Promise<void>; asked: boolean }
+
+let inFlight: Refreshing | null = null
+
+/** Has a server that reads GitHub on demand make `calls` one after the other, and reads the page again after each; other servers are just read again. A person who `asked` gets every answer on screen from GitHub, a timer what the server has. */
 export const syncAndRefetch = (
   dispatch: AppDispatch,
   config: Pick<AppConfig, 'sync'>,
-  calls: readonly string[][],
+  calls: readonly RefreshCall[],
+  asked = false,
 ): Promise<void> => {
   const refetch = () => void dispatch(api.util.invalidateTags(['Live']))
+  const last = asked ? () => dispatch(readAgain('fresh')) : refetch
   if (config.sync === undefined) {
-    refetch()
+    last()
     return Promise.resolve()
   }
-  if (inFlight) return inFlight
-  const step = async (repos: string[]): Promise<void> => {
-    try {
-      await dispatch(api.endpoints.refresh.initiate({ repos })).unwrap()
-    } catch {
-      refetch()
-    }
+  if (inFlight && (inFlight.asked || !asked)) return inFlight.done
+  const step = async (call: RefreshCall, i: number): Promise<void> => {
+    const arg = Array.isArray(call)
+      ? { repos: call }
+      : { repos: [call.repo], run: { id: call.id, attempt: call.attempt } }
+    await dispatch(api.endpoints.refresh.initiate(arg))
+    if (i < calls.length - 1) refetch()
   }
   const done = calls
-    .reduce<Promise<void>>((before, repos) => before.then(() => step(repos)), Promise.resolve())
+    .reduce<Promise<void>>(
+      (before, call, i) => before.then(() => step(call, i)),
+      inFlight?.done ?? Promise.resolve(),
+    )
+    .then(last)
     .finally(() => {
-      inFlight = null
+      if (inFlight?.done === done) inFlight = null
     })
-  inFlight = done
+  inFlight = { done, asked }
   return done
 }
 
 /** What a refresh of the page on screen has to ask the server for. */
-const useRefreshCalls = (): string[][] => {
+const useRefreshCalls = (): RefreshCall[] => {
   const route = useCurrentRoute()
   const followed = useRepoList()
-  return useMemo(() => refreshCalls(route, followed), [route, followed])
+  return useMemo(() => callsOf(route, followed), [route, followed])
 }
 
 /** Syncs the repositories in view and refetches on the chosen interval, pausing while the tab is hidden; a fleet larger than one call takes its groups in turn. */
@@ -118,12 +138,12 @@ export const useRefreshTimer = (): void => {
   useEffect(() => {
     const ms = refreshMs[interval]
     if (ms === 0) return undefined
-    const groups = calls.filter((c) => c.length > 0)
+    const groups = calls.filter((c) => !Array.isArray(c) || c.length > 0)
     const timer = setInterval(() => {
       if (document.hidden) return
       const group = groups[turn.current % Math.max(groups.length, 1)]
       turn.current += 1
-      void syncAndRefetch(dispatch, config, group ? [group] : [[]])
+      void syncAndRefetch(dispatch, config, group ? [group] : calls)
     }, ms)
     return () => clearInterval(timer)
   }, [interval, dispatch, config, calls])
@@ -150,7 +170,7 @@ const pendingKeys = (s: RootState): ReadonlySet<string> =>
       .map(([key]) => key),
   )
 
-/** A click refresh: one invalidation per click, ignored while the previous one settles (capped, see refreshLock). */
+/** A click refresh: GitHub is asked for what is on screen, and a click while the previous one settles is ignored (capped, see refreshLock). */
 export const useRefreshNow = (): (() => void) => {
   const dispatch = useAppDispatch()
   const store = useAppStore()
@@ -160,7 +180,7 @@ export const useRefreshNow = (): (() => void) => {
     let synced: Promise<void> = Promise.resolve()
     refreshLock.run(
       () => {
-        synced = syncAndRefetch(dispatch, config, calls)
+        synced = syncAndRefetch(dispatch, config, calls, true)
       },
       () => synced.then(() => settle(() => pendingKeys(store.getState()))),
     )

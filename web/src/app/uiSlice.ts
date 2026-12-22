@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import type { LiveState } from '../api/live'
+import type { LiveState } from '../api/stream'
 import { LAST_REPO_KEY, readStored } from './persist'
 
 export type Theme = 'light' | 'dark'

@@ -1,76 +1,37 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useAppDispatch } from '../app/hooks'
 import { setLive } from '../app/uiSlice'
-import { isLiveEvent, isRunSummaries, isRunView } from '../model/guards'
+import { isRunSummaries, isRunView } from '../model/guards'
 import { applyEvent } from '../features/livetests/derive'
 import { readBatch, type TestBatch } from '../features/livetests/types'
 import { gather, type Gather } from '../lib/gather'
 import type { LiveEvent } from '../model/types'
+import { gatherTold, readAgain, readTold } from './answers'
 import { api, currentTransport, type RunKey } from './api'
-
-export type LiveState = 'connecting' | 'live' | 'retrying' | 'static'
-
-const subscribe = (
-  url: string | null,
-  onEvent: (e: LiveEvent) => void,
-  onState: (s: LiveState) => void,
-  onReconnect: () => void,
-): (() => void) => {
-  if (!url) {
-    onState('static')
-    return () => {}
-  }
-  const es = new EventSource(url)
-  onState('connecting')
-  let dropped = false
-  const open = () => {
-    onState('live')
-    if (dropped) onReconnect()
-    dropped = false
-  }
-  const fail = () => {
-    dropped = true
-    onState(es.readyState === EventSource.CLOSED ? 'static' : 'retrying')
-  }
-  const message = (m: MessageEvent<string>) => {
-    try {
-      const e: unknown = JSON.parse(m.data)
-      if (isLiveEvent(e)) onEvent(e)
-    } catch {
-      return
-    }
-  }
-  es.addEventListener('open', open)
-  es.addEventListener('error', fail)
-  es.addEventListener('message', message)
-  return () => {
-    es.removeEventListener('open', open)
-    es.removeEventListener('error', fail)
-    es.removeEventListener('message', message)
-    es.close()
-  }
-}
+import { openStream, type LiveState } from './stream'
 
 const useStream = (url: string | null, accept: (e: LiveEvent) => void): LiveState => {
   const dispatch = useAppDispatch()
   const [state, setState] = useState<LiveState>(url === null ? 'static' : 'connecting')
   const onEvent = useEffectEvent(accept)
-  const onReconnect = useEffectEvent(() => {
-    void dispatch(api.util.invalidateTags(['Live']))
-  })
   useEffect(
     function syncEventStream() {
-      const stop = subscribe(
-        url,
-        onEvent,
-        (s) => {
+      const told = gatherTold(dispatch)
+      const stop = openStream(url, {
+        onEvent: (e) => {
+          const one = readTold(e)
+          if (one) told.add(one)
+          else onEvent(e)
+        },
+        onState: (s) => {
           setState(s)
           dispatch(setLive({ state: s, at: Date.now() }))
         },
-        onReconnect,
-      )
+        onReconnect: () => dispatch(readAgain()),
+      })
       return () => {
         stop()
+        told.stop()
         dispatch(setLive({ state: 'connecting', at: null }))
       }
     },
