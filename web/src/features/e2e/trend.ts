@@ -83,7 +83,7 @@ export const timeSeries = (frame: TrendFrame) => {
   const middle = valuesOf(frame, (d) => seconds(d.p50_ms))
   return {
     series: [{ key: 'p50', label: 'Median', color: 'var(--viz-1)', values: middle }] satisfies Series[],
-    band: { label: 'Up to p95', low: middle, high: valuesOf(frame, (d) => seconds(d.p95_ms)) },
+    band: { label: 'Up to p95', top: 'p95', low: middle, high: valuesOf(frame, (d) => seconds(d.p95_ms)) },
   }
 }
 

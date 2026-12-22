@@ -19,6 +19,7 @@ const two: Series = { ...one, key: 'p95', label: '<b>95th</b>' }
 describe('exact', () => {
   it('writes a value in full for a tooltip and a table', () => {
     expect(exact('seconds', 0.42)).toBe('0.4s')
+    expect([0.0004, 0.012, 0.0996].map((v) => exact('seconds', v))).toEqual(['0.4ms', '12ms', '100ms'])
     expect(exact('seconds', 95)).toBe('1m 35s')
     expect(exact('percent', 27.27)).toBe('27.3%')
     expect(exact('usd', 1.5)).toBe('$1.50')

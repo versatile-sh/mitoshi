@@ -271,10 +271,15 @@
     gap: var(--space-1);
     padding-block: var(--space-2);
   }
+  .e2e-name > .ln-name {
+    display: block;
+    white-space: normal;
+  }
   .e2e-cause > .e2e-cause-text,
-  .e2e-name > .ln-name,
+  .e2e-name-own,
   .e2e-step-name > .clip {
     display: -webkit-box;
+    overflow: hidden;
     white-space: normal;
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;

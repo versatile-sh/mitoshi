@@ -43,13 +43,14 @@ const SHOWN = 6
 const MOST = 50
 
 const REASON =
-  'What the change did to the browser tests is read whole beside the workflows: new failures come first and long lists fold behind one row.'
+  'What the change did to the tests is read whole beside the workflows: new failures come first and long lists fold behind one row.'
 
 const mark: Partial<Record<GroupId, { label: string; tone: Tone }>> = {
   new: { label: 'New', tone: 'danger' },
   unknown: { label: 'No history', tone: 'neutral' },
   flaky_new: { label: 'Newly flaky', tone: 'warn' },
   known: { label: 'Known', tone: 'neutral' },
+  quarantined: { label: 'Quarantined', tone: 'neutral' },
   fixed: { label: 'Fixed', tone: 'ok' },
 }
 
@@ -68,7 +69,7 @@ const counted: Partial<Record<GroupId, string>> = {
   flaky_gone: 'no longer flaky',
   added: 'added',
   removed: 'removed',
-  changed: 'in changed spec files',
+  changed: 'in changed files',
 }
 
 const restOf = (groups: readonly TestGroup[]): string => {
@@ -85,10 +86,11 @@ const GOING: State = { icon: 'clock', tone: 'info', label: 'Still going' }
 const MISSING: State = { icon: 'alert', tone: 'warn', label: 'Results are missing' }
 
 const stateOf = (c: RunComparison, t: ToolComparison): State => {
-  if (t.totals.failed > 0) return { icon: 'x', tone: 'danger', label: 'Tests failed' }
+  const aside = t.failed.quarantined?.count ?? 0
+  if (t.totals.failed > aside) return { icon: 'x', tone: 'danger', label: 'Tests failed' }
   if (c.running) return GOING
   if (t.gaps.length > 0) return MISSING
-  return { icon: 'check', tone: 'ok', label: 'No test failed' }
+  return { icon: 'check', tone: 'ok', label: aside > 0 ? 'Only quarantined tests failed' : 'No test failed' }
 }
 
 const Tallies = ({ tool }: { tool: ToolComparison }) => {
@@ -268,7 +270,7 @@ const Body = ({ pull, now }: { pull: PullTests; now: number }) => (
     {pull.not_read > 0 ? (
       <p className="pr-test-line muted">
         {plural(pull.not_read, 'more run')} of this commit {pull.not_read === 1 ? 'was' : 'were'} not checked
-        for browser tests.
+        for tests.
       </p>
     ) : null}
   </div>
@@ -285,7 +287,7 @@ export type PrTestsProps = {
   now: number
 }
 
-/** What a pull request did to the browser tests: each run of its latest commit against the base, new failures first, every row opening its test. Absent while nothing says that there are browser tests. */
+/** What a pull request did to the tests of every stack: each run of its latest commit against the base, new failures first, every row opening its test. Absent while nothing says that there are tests. */
 export const PrTests = ({ answer, now }: PrTestsProps) => {
   const { currentData: pull, isError, error, reading, refetch } = answer
   const failed = !pull && isError && !reading
@@ -296,14 +298,14 @@ export const PrTests = ({ answer, now }: PrTestsProps) => {
       id="pr-tests"
       size="flow"
       reason={REASON}
-      title="Browser tests"
+      title="Tests"
       meta={pull && pull.runs.length > 0 ? plural(pull.runs.length, 'run') : undefined}
       info="Each run of the latest commit against the newest earlier run of the same workflow with test reports on the base branch. A test opens in its run."
       actions={
         pull && tools.length > 0 ? (
           <CopyButton
             text={() => pullForAI(pull, location.href)}
-            subject="browser tests for AI"
+            subject="tests for AI"
             label="Copy for AI"
           />
         ) : undefined
