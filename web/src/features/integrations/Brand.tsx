@@ -15,6 +15,9 @@ const opsgenie =
 const slack =
   'M221.13,128A32,32,0,0,0,184,76.31V56a32,32,0,0,0-56-21.13A32,32,0,0,0,76.31,72H56a32,32,0,0,0-21.13,56A32,32,0,0,0,72,179.69V200a32,32,0,0,0,56,21.13A32,32,0,0,0,179.69,184H200a32,32,0,0,0,21.13-56ZM88,56a16,16,0,0,1,32,0V72H104A16,16,0,0,1,88,56ZM40,104A16,16,0,0,1,56,88h48a16,16,0,0,1,16,16v16H56A16,16,0,0,1,40,104Zm128,96a16,16,0,0,1-32,0V184h16A16,16,0,0,1,168,200Zm32-32H152a16,16,0,0,1-16-16V136h64a16,16,0,0,1,0,32Z'
 
+const teams =
+  'M112,104a8,8,0,0,1-8,8H96v40a8,8,0,0,1-16,0V112H72a8,8,0,0,1,0-16h32A8,8,0,0,1,112,104ZM232,92.74V152a40,40,0,0,1-36.63,39.85,64,64,0,0,1-118.7.15H40a16,16,0,0,1-16-16V80A16,16,0,0,1,40,64H96.81a40,40,0,0,1,73.31-28.85A32,32,0,0,1,211.69,80h7.57A12.76,12.76,0,0,1,232,92.74ZM112,56a23.82,23.82,0,0,0,1.38,8H136a16,16,0,0,1,15.07,10.68A24,24,0,1,0,112,56Zm24,120h0V80H40v96h96Zm48-80H152v80a16,16,0,0,1-16,16H94.44A48,48,0,0,0,184,168Zm16-32a16,16,0,0,0-24.4-13.6A39.89,39.89,0,0,1,168,80h16A16,16,0,0,0,200,64Zm16,32H200v72a62.76,62.76,0,0,1-.36,6.75A24,24,0,0,0,216,152Z'
+
 type Mark = { name: string; path: string; box: number }
 
 const marks = {
@@ -23,6 +26,7 @@ const marks = {
   pagerduty: { name: 'PagerDuty', path: pagerduty, box: 24 },
   opsgenie: { name: 'Opsgenie', path: opsgenie, box: 24 },
   slack: { name: 'Slack', path: slack, box: 256 },
+  teams: { name: 'Microsoft Teams', path: teams, box: 256 },
 } as const satisfies Record<string, Mark>
 
 export type BrandName = keyof typeof marks
@@ -31,9 +35,9 @@ const sinkIcon: Record<string, IconName> = { webhook: 'link', generic: 'link', i
 
 /** The brand a notification sink kind delivers to; `undefined` for a kind with no brand mark. */
 export const sinkBrand = (kind: string): BrandName | undefined =>
-  kind === 'slack' || kind === 'pagerduty' || kind === 'opsgenie' ? kind : undefined
+  kind === 'slack' || kind === 'teams' || kind === 'pagerduty' || kind === 'opsgenie' ? kind : undefined
 
-/** A monochrome brand mark (`currentColor`, from the Simple Icons set and Phosphor for Slack) that names its brand to assistive tech; the marks identify the integration and imply no endorsement. */
+/** A monochrome brand mark (`currentColor`, from the Simple Icons set and Phosphor for Slack and Microsoft Teams) that names its brand to assistive tech; the marks identify the integration and imply no endorsement. */
 export const BrandMark = ({ brand, className }: { brand: BrandName; className?: string }) => {
   const m: Mark = marks[brand]
   return (

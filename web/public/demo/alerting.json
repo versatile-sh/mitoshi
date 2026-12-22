@@ -271,6 +271,7 @@
         "failure",
         "regression"
       ],
+      "repos": [],
       "url_env": "MITOSHI_HOOK_URL",
       "summary": "Posts signed JSON to your endpoint when a run matches.",
       "enabled": true,
@@ -284,10 +285,28 @@
         "failure",
         "finding:high"
       ],
+      "repos": [],
       "url_env": "MITOSHI_SLACK_URL",
       "summary": "Posts a message to a Slack incoming webhook when a run matches.",
       "enabled": true,
       "yaml": "sinks:\n  - { type: slack, url_env: MITOSHI_SLACK_URL, on: [\"failure\", \"finding:high\"], name: \"team-slack\" }"
+    },
+    {
+      "id": "browser-tests",
+      "kind": "teams",
+      "target": "prod-01.westeurope.logic.azure.com",
+      "on": [
+        "broken_test",
+        "flaky_rate:20"
+      ],
+      "repos": [
+        "versatile-sh/vtc",
+        "versatile-sh/mitoshi"
+      ],
+      "url_env": "MITOSHI_TEAMS_URL",
+      "summary": "Posts a card to a Microsoft Teams channel through a Workflows webhook when a run matches.",
+      "enabled": true,
+      "yaml": "sinks:\n  - { type: teams, url_env: MITOSHI_TEAMS_URL, on: [\"broken_test\", \"flaky_rate:20\"], repos: [\"versatile-sh/vtc\", \"versatile-sh/mitoshi\"], name: \"browser-tests\" }"
     }
   ]
 }
