@@ -30,6 +30,7 @@ function NavLinks({ onPick }: { onPick?: () => void }) {
 export function SiteHeader({ docs = false, leading, ...props }: ComponentProps<'header'> & { docs?: boolean; leading?: ReactNode }) {
   const { setOpenSearch } = useSearchContext();
   const [menu, setMenu] = useState(false);
+  const search = { onPointerEnter: preloadSearch, onFocus: preloadSearch, onClick: () => setOpenSearch(true) };
   return (
     <header {...props} className="site-header" data-docs={docs || undefined}>
       <div className="site-header-inner">
@@ -43,14 +44,12 @@ export function SiteHeader({ docs = false, leading, ...props }: ComponentProps<'
           <NavLinks />
         </nav>
         <div className="site-tools">
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Search"
-            onPointerEnter={preloadSearch}
-            onFocus={preloadSearch}
-            onClick={() => setOpenSearch(true)}
-          >
+          {docs && (
+            <button type="button" className="search-field" {...search}>
+              <MagnifyingGlass aria-hidden="true" /> Search the docs
+            </button>
+          )}
+          <button type="button" className="icon-button" aria-label="Search" {...search}>
             <MagnifyingGlass aria-hidden="true" />
           </button>
           <a className="icon-button" href={repoUrl} aria-label="GitHub" title="GitHub">

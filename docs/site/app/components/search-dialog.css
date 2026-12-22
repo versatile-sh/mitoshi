@@ -1,0 +1,89 @@
+.search-scrim {
+  background: rgb(1 1 1 / 0.4);
+  backdrop-filter: none;
+}
+.dark .search-scrim {
+  background: rgb(1 1 1 / 0.7);
+}
+#fd-search-dialog-content {
+  max-width: 42rem;
+  background: var(--raised);
+  border-color: var(--line-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: none;
+}
+#fd-search-dialog-content > div:has(> input) {
+  gap: var(--space-3);
+  height: 3.5rem;
+  padding: 0 var(--space-3) 0 var(--space-4);
+}
+#fd-search-dialog-content > div > svg {
+  width: var(--icon-glyph);
+  height: var(--icon-glyph);
+}
+#fd-search-dialog-content input {
+  align-self: stretch;
+  font-size: var(--text-body);
+  outline: none;
+}
+#fd-search-dialog-content > div > button {
+  height: 1.75rem;
+  padding: 0 var(--space-2);
+  color: var(--fg-soft);
+  background: var(--control);
+  border: var(--hairline) solid var(--control-edge);
+  border-radius: 0.25rem;
+  font: 400 var(--text-meta) / 1 var(--font-sans);
+}
+#fd-search-dialog-content > div > button:hover {
+  color: var(--fg);
+  border-color: var(--line-strong);
+}
+#fd-search-list {
+  max-height: min(31rem, 100dvh - 6.5rem);
+  padding: 0;
+  scroll-padding-block: var(--space-5);
+}
+#fd-search-list > [role='option'] {
+  padding: var(--space-2) var(--space-4);
+  border-radius: 0;
+}
+#fd-search-list > [role='option']:has(> div:first-child:not(:empty)) {
+  padding-block: var(--space-3) var(--space-2);
+}
+#fd-search-list > [role='option']:not(:first-child):has(> div:first-child:not(:empty)) {
+  border-top: var(--hairline) solid var(--line);
+}
+#fd-search-list > [role='option'] > [role='none'] {
+  display: none;
+}
+#fd-search-list > [role='option'] > .prose {
+  padding-inline-start: 0;
+}
+#fd-search-list > [role='group'] {
+  margin: 0;
+  padding: var(--space-1) 0;
+  border: 0;
+}
+#fd-search-list > [role='group'] > div {
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+#fd-search-list > [role='group'] > div > div {
+  padding-inline: var(--space-4);
+  background: none;
+  border: 0;
+}
+#fd-search-list [aria-selected='true'] {
+  background: var(--wash-strong);
+}
+#fd-search-list :is(mark, .underline) {
+  color: var(--brand);
+  background: none;
+  text-decoration: none;
+}
+#fd-search-dialog-content ::highlight(fd-search) {
+  color: var(--brand);
+  text-decoration: none;
+}

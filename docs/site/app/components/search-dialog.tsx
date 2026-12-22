@@ -1,4 +1,4 @@
-'use client';
+import './search-dialog.css';
 import {
   SearchDialog,
   SearchDialogClose,
@@ -16,7 +16,7 @@ export default function DefaultSearchDialog(props: SharedProps) {
   const search = useStaticSearch({});
   return (
     <SearchDialog {...search} {...props}>
-      <SearchDialogOverlay />
+      <SearchDialogOverlay className="search-scrim" />
       <SearchDialogContent>
         <SearchDialogHeader>
           <SearchDialogIcon />
