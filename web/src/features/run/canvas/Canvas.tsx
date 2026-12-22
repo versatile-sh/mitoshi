@@ -11,13 +11,14 @@ import {
 } from 'react'
 import type { RunKey } from '../../../api/api'
 import type { RunView } from '../../../model/types'
+import { useExternalStore } from '../../../lib/externalStore'
 import { Cell, Empty } from '../../../ui'
 import type { RunCaches } from '../../performance/cacheUses'
 import { jobs } from '../derive'
 import { CanvasNode } from './CanvasNode'
 import { NO_GRAPH } from './graph'
 import { useRunGraphQuery } from './graphApi'
-import { layoutOf, type Layout, type Wire } from './layout'
+import { layoutOf, type Flow, type Gaps, type Layout, type Wire } from './layout'
 import { marksOf } from './legend'
 import { Legend } from './Legend'
 import { isArrow, jobTowards, spotsOf } from './moves'
@@ -30,7 +31,10 @@ import { useRunCaches } from './useRunCaches'
 import { ZoomTools } from './ZoomTools'
 import './canvas.css'
 
-const GAPS = { across: 84, down: 16, beside: 28 }
+const GAPS: Record<Flow, Gaps> = {
+  across: { across: 84, down: 16, beside: 28 },
+  down: { across: 52, down: 14, beside: 20 },
+}
 
 const waitsFor = (box: Box, names: ReadonlyMap<string, string>, before: readonly string[]): string => {
   const all = before.flatMap((id) => names.get(id) ?? [])
@@ -96,6 +100,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
   const [over, setOver] = useState<string | null>(null)
   const [at, setAt] = useState<number | null>(null)
   const near = useDeferredValue(over)
+  const flow = useExternalStore(stage.flow)
 
   const plan = useMemo(() => planOf(view.jobs ?? [], graph), [view.jobs, graph])
   const layout = useMemo(
@@ -103,12 +108,13 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
       layoutOf(
         plan.boxes.map((b) => {
           const [only] = b.legs
-          return sizeOf(b, only !== undefined && hasNotes(only.job, notesOf(only.job, caches, 0)))
+          return sizeOf(b, only !== undefined && hasNotes(only.job, notesOf(only.job, caches, 0)), flow)
         }),
         plan.links,
-        GAPS,
+        GAPS[flow],
+        flow,
       ),
-    [plan, caches],
+    [plan, caches, flow],
   )
   const spots = useMemo(() => spotsOf(plan.boxes, layout), [plan, layout])
   const chain = useMemo(() => (near === null ? null : chainOf(plan.links, near)), [plan, near])

@@ -1,7 +1,7 @@
 import type { RunCaches } from '../../performance/cacheUses'
 import { groupLook, isFailed, isWaiting, jobDuration, queueOf } from '../derive'
 import type { JobView } from '../../../model/types'
-import type { Size } from './layout'
+import type { Flow, Size } from './layout'
 import type { Box } from './plan'
 import { cacheCount } from './strip'
 
@@ -9,7 +9,7 @@ export const NODE_WIDTH = 264
 
 export const HEAD = 34
 
-export const LEG = 21
+export const LEG = 22
 
 const EDGE = 11
 
@@ -25,7 +25,7 @@ const ONE = 52
 
 const NOTES = 22
 
-const FOOT = 9
+const FRAME = 2
 
 const MOST_LEGS = 16
 
@@ -44,9 +44,11 @@ export const hasNotes = (job: JobView, notes: Notes): boolean =>
   notes.hit + notes.miss + notes.wait > 0 ||
   (job.status !== 'completed' && (job.step_views ?? []).some((s) => s.kind === 'cache'))
 
-/** How many columns the jobs of a matrix take, so that a big one stays wider than tall. */
-export const legColumns = (legs: number): number =>
-  legs <= MOST_LEGS ? 1 : Math.ceil(Math.sqrt((legs * LEG * 1.6) / NODE_WIDTH))
+const SHAPE: Record<Flow, number> = { across: 1.6, down: 0.8 }
+
+/** How many columns the jobs of a matrix take, so that a big one keeps the shape of the screen. */
+export const legColumns = (legs: number, flow: Flow = 'across'): number =>
+  legs <= MOST_LEGS ? 1 : Math.ceil(Math.sqrt((legs * LEG * SHAPE[flow]) / NODE_WIDTH))
 
 /** How wide the names of a matrix are drawn: as wide as the longest needs, and never so wide that the strips get lost. */
 export const legNameWidth = (box: Box): number =>
@@ -69,13 +71,13 @@ export const longestOf = (box: Box, drift: number): number =>
     ...box.legs.map((l) => jobDuration(l.job, drift) + Math.max(0, (l.job.progress?.eta_s ?? 0) - drift)),
   )
 
-export const sizeOf = (box: Box, notes: boolean): Size => {
+export const sizeOf = (box: Box, notes: boolean, flow: Flow = 'across'): Size => {
   if (box.legs.length === 1) return { id: box.id, width: NODE_WIDTH, height: ONE + (notes ? NOTES : 0) }
-  const columns = legColumns(box.legs.length)
+  const columns = legColumns(box.legs.length, flow)
   return {
     id: box.id,
     width: NODE_WIDTH * columns,
-    height: HEAD + Math.ceil(box.legs.length / columns) * LEG + FOOT,
+    height: HEAD + Math.ceil(box.legs.length / columns) * LEG + FRAME,
   }
 }
 

@@ -7,10 +7,10 @@ import { didRun, groupLook, isWaiting, jobDuration } from '../derive'
 import type { Placed } from './layout'
 import {
   hasNotes,
-  legColumns,
   legNameWidth,
   legWidth,
   longestOf,
+  NODE_WIDTH,
   notesOf,
   speaker,
   spentOf,
@@ -47,19 +47,22 @@ const NoteLine = ({ notes }: { notes: Notes }) => (
     {notes.hit > 0 ? (
       <span className="is-hit">
         <Icon name="bolt" size={12} />
-        {notes.hit} hit
+        {notes.hit}
+        <span className="cv-word">hit</span>
       </span>
     ) : null}
     {notes.miss > 0 ? (
       <span className="is-miss">
         <Icon name="bolt" size={12} />
-        {notes.miss} miss
+        {notes.miss}
+        <span className="cv-word">miss</span>
       </span>
     ) : null}
     {notes.wait > 0 ? (
       <span className="is-wait">
         <Icon name="clock" size={12} />
-        {duration(notes.wait)} waiting
+        {duration(notes.wait)}
+        <span className="cv-word">waiting</span>
       </span>
     ) : null}
   </span>
@@ -93,7 +96,11 @@ const LegRow = memo(({ leg, caches, drift, longest, room, picked, stop }: LegRow
           {name}
         </span>
         {didRun(job) ? (
-          <StripBar pieces={drawnPieces(strip, width)} left={strip.left} width={`${width}px`} />
+          <StripBar
+            pieces={drawnPieces(strip, width)}
+            left={strip.left}
+            width={`max(12px, ${longest > 0 ? ((strip.total / longest) * 100).toFixed(2) : 0}%)`}
+          />
         ) : (
           <span />
         )}
@@ -112,7 +119,7 @@ export const CanvasNode = memo(({ box, at, caches, drift, picked, stop, after, d
   if (!open) return null
   const notes = single ? notesOf(single, caches, drift) : null
   const holds = box.legs.some((l) => l.job.id === picked)
-  const columns = legColumns(box.legs.length)
+  const columns = Math.round(at.width / NODE_WIDTH)
   const longest = longestOf(box, drift)
   const room = stripRoom(box)
   const strip = single && didRun(single) ? stripOf(single, caches, drift) : null
