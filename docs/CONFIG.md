@@ -278,7 +278,7 @@ badges:
 - A name that is not in `workflows` or `branches` answers `unknown`, whether or not it exists, so that nobody finds out the names of a private repository by trying them.
 - Up to 200 repositories, with up to 20 workflows and 20 branches each.
 - The page of the end-to-end tests of a listed repository gives the Markdown to paste. When it says what, and how to use it, is in [the guide](guide/27-end-to-end-tests.md#a-badge-for-a-readme); what it cannot do is in [Security](guide/12-security-and-verification.md#the-badge).
-- Like `exports`, `badges` is refused in a file found by name in the working directory; pass the file with `--config`.
+- Like `exports`, `badges` is refused in a file found by name in the working directory; pass the file with `--config`. A change needs a restart.
 
 ## github actions
 

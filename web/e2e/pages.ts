@@ -208,10 +208,22 @@ const runTests: PageCase[] = [
   },
 ]
 
+const openBadge = async (page: Page) => {
+  await page.locator('#e2e-list .cell-actions').getByRole('button', { name: 'Badge' }).click()
+  await page.getByRole('dialog').locator('.e2e-badge').waitFor()
+}
+
 const e2ePages: PageCase[] = [
   { id: 'fleet-e2e-specs', hash: '#/e2e?tab=specs' },
   { id: 'fleet-e2e-none', hash: '#/e2e', mock: patched('e2e', noRuns) },
   { id: 'repo-e2e', hash: `#/e2e/${REPO}` },
+  { id: 'repo-e2e-badge', hash: `#/e2e/${REPO}`, prepare: openBadge },
+  {
+    id: 'repo-e2e-no-badge',
+    hash: `#/e2e/${REPO}`,
+    mock: patched('config', { badges: [] }),
+    prepare: openBadge,
+  },
   ...['specs', 'tests', 'flaky', 'slowest'].map((tab) => ({
     id: `repo-e2e-${tab}`,
     hash: `#/e2e/${REPO}?tab=${tab}`,

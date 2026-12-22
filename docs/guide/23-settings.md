@@ -30,6 +30,6 @@ An invalid value is refused with the field named. A new repository is rejected w
 
 ## What stays in the file
 
-Sinks, your own rules, external detectors, the dashboard panels and `features` are edited in `mitoshi.yaml`: see [configuration](08-configuration.md). Keys the page does not manage are left untouched when it saves.
+Sinks, your own rules, external detectors, the dashboard panels, `features`, the [Jira project](../CONFIG.md#issues) of new issues and the repositories with a [badge](../CONFIG.md#badges) are edited in `mitoshi.yaml`: see [configuration](08-configuration.md). Keys the page does not manage are left untouched when it saves.
 
 The API behind the page is `GET` and `PATCH /api/settings`, described in [CONFIG.md](../CONFIG.md#repos-and-polling).

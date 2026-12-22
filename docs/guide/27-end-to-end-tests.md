@@ -163,7 +163,7 @@ A test is identified by its repository, tool, project, file and full title. Rena
 
 ## A badge for a README
 
-A badge shows how the end-to-end tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). From then on, **Badge** on the page of its end-to-end tests shows it and copies the Markdown:
+A badge shows how the end-to-end tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on **End-to-end tests** and press **Badge** over its runs: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
 
 ```md
 [![Browser tests](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/#/e2e/acme/shop)

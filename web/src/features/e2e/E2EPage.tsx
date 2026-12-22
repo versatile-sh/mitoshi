@@ -20,6 +20,7 @@ import '../bounded.css'
 import { GuidedEmpty, NoFollowedRepos, useWidenAction } from '../onboarding/empty'
 import { KEEP_HISTORY_COMMAND } from '../onboarding/snippets'
 import { useOverview } from '../overview/api'
+import { BadgeAction } from './BadgeDialog'
 import { ms, share } from './derive'
 import {
   PAGE_ROWS,
@@ -246,6 +247,7 @@ const RunsList = ({ repo }: { repo: string }) => {
   return (
     <List
       tab="runs"
+      actions={repo ? <BadgeAction repo={repo} /> : undefined}
       meta={data ? coverageOf(data.coverage) : undefined}
       query={query}
       loaded={data !== undefined}

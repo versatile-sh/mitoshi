@@ -206,7 +206,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     panels: [
       {
         name: 'Runs',
-        text: 'Each run with its results. Open one to see what broke, with the error, the steps and the screenshots.',
+        text: 'Each run with its results. Open one to see what broke, with the error, the steps and the screenshots. With one repository picked, Badge gives the Markdown that shows its newest result in a README.',
       },
       {
         name: 'Specs, Tests and Slowest',

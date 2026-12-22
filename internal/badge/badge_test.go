@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -132,5 +133,14 @@ func TestThePictureIsInertWhateverTheText(t *testing.T) {
 	}
 	if d := parse(t, draw("a", "<b>&\"", bad)); d.Texts[1].Text != "<b>&\"" || d.Title != "a: <b>&\"" {
 		t.Errorf("the text did not survive: %+v", d)
+	}
+}
+
+func TestTheSampleBadgesAreWhatTheServerDraws(t *testing.T) {
+	t.Parallel()
+	for file, want := range map[string][]byte{"badge.svg": SVG(false, 2), "badge-branch.svg": SVG(true, 0)} {
+		if got, err := os.ReadFile("../../web/public/demo/" + file); err != nil || !bytes.Equal(got, want) {
+			t.Errorf("web/public/demo/%s is not the present picture (%v)", file, err)
+		}
 	}
 }

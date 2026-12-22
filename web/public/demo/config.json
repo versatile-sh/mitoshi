@@ -100,6 +100,18 @@
       "enabled": true
     }
   ],
+  "badges": [
+    {
+      "repo": "versatile-sh/vtc",
+      "branches": [
+        "release"
+      ],
+      "workflows": [
+        "e2e",
+        "browser tests"
+      ]
+    }
+  ],
   "sinks": [
     {
       "id": "step-summary",
