@@ -1,6 +1,7 @@
 import { hhmm } from '../lib/format'
 import { useClipboard } from '../lib/clipboard'
 import { recoveryHint, toProblem } from '../lib/problem'
+import { readAs } from '../lib/reads'
 import { Badge } from './Badge'
 import { Button } from './Button'
 import { Icon } from './Icon'
@@ -51,7 +52,7 @@ export const ErrorState = ({ error, onRetry }: ErrorStateProps) => {
         ) : null}
       </div>
       {onRetry ? (
-        <Button onClick={onRetry} icon="clock">
+        <Button onClick={() => readAs('fresh', onRetry)} icon="clock">
           Try again
         </Button>
       ) : null}

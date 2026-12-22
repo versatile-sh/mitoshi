@@ -16,7 +16,8 @@ export const RunStale = ({ running }: { running: boolean }) => {
         </Button>
       }
     >
-      Running, refresh to update. This server reads GitHub only when you ask, or on the auto refresh you pick.
+      Running, refresh to update. This server follows a run only when you ask, or on the auto refresh you
+      pick.
     </Note>
   )
 }

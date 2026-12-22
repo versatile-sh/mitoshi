@@ -53,14 +53,14 @@ func factsTTL(f runFacts) time.Duration {
 	return 0
 }
 
-func (s *Handlers) readFacts(_ context.Context, ref scanRef) (runFacts, error) {
+func (s *Handlers) readFacts(ctx context.Context, ref scanRef) (runFacts, error) {
 	digest := s.analysisDigest()
 	if hub, ok := s.deps.Hub.(heldReader); ok {
 		if v, held := hub.Held(ref.repo, ref.rs.ID, ref.rs.Attempt); held && !v.Analysis.Unread() {
 			return factsOf(v, digest), nil
 		}
 	}
-	if e, ok := s.loader.result(refKey(ref)); ok && e.err == nil {
+	if e, ok := s.loader.result(ctx, refKey(ref)); ok && e.err == nil {
 		return runFacts{run: e.val.Run, asked: digest, jobs: failedJobsOf(e.val.Run)}, nil
 	}
 	return runFacts{}, errNotHeld
@@ -70,11 +70,11 @@ func (s *Handlers) heldFacts(ctx context.Context, refs []scanRef) []outcome[runF
 	digest := s.forgetOutdated()
 	for _, ref := range refs {
 		key := refKey(ref)
-		if known, ok := s.facts.result(key); ok && known.val.current() {
+		if known, ok := s.facts.result(ctx, key); ok && known.val.current() {
 			continue
 		}
-		if e, ok := s.viewLoader.result(key); ok && e.err == nil && !e.val.Analysis.Unread() && e.val.Analysis.Config == digest {
-			s.facts.keep(key, factsOf(e.val, digest))
+		if e, ok := s.viewLoader.result(ctx, key); ok && e.err == nil && !e.val.Analysis.Unread() && e.val.Analysis.Config == digest {
+			s.facts.keep(key, factsOf(e.val, digest), e.made)
 		}
 	}
 	return s.facts.each(ctx, refs, s.lightWait)

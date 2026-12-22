@@ -17,9 +17,5 @@ func (p *Poller) Held(repo string, id int64, attempt int) (model.RunView, bool) 
 		return v, v.Run.Status == model.StatusCompleted
 	}
 	r.mu.Unlock()
-	var v model.RunView
-	if !p.load(kindView, viewKey(r.name, watchKey{id, attempt}), &v) || v.Run.Status != model.StatusCompleted {
-		return model.RunView{}, false
-	}
-	return v, true
+	return p.finishedView(r.name, watchKey{id, attempt})
 }

@@ -41,6 +41,16 @@ type Hub interface {
 	Touch(repo string, id int64)
 }
 
+// Lister is the optional part of a Hub that gives the runs for the answer under ctx, and may ask GitHub behind that answer for newer ones.
+type Lister interface {
+	List(ctx context.Context, repo string) []model.RunSummary
+}
+
+// RunRefresher is the optional part of a Hub that reads one run again because a person asked.
+type RunRefresher interface {
+	RefreshRun(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error)
+}
+
 // TestHub is the optional part of a Hub that keeps the live per-test state pushed by samplers; *live.Poller satisfies it.
 type TestHub interface {
 	IngestTests(ref model.RunRef, b model.TestBatch) error

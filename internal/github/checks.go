@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -85,64 +86,61 @@ func convertCheck(w wireCheck, now time.Time) model.Check {
 	return c
 }
 
-type requiredEntry struct {
-	names []string
-	until time.Time
+func (p *prSource) required(ctx context.Context, repo, branch string) []string {
+	root, err := repoPath(repo)
+	if err != nil || branch == "" {
+		return nil
+	}
+	key := strings.ToLower(repo) + "|" + branch
+	if p.failedLately(key) {
+		return nil
+	}
+	names, err := keep(ctx, p.c, kept[[]string]{key: "required|" + key, repo: repo, every: requiredTTL, young: true, ask: func(ctx context.Context) ([]string, error) {
+		return p.readRequired(ctx, root, branch)
+	}})
+	if err != nil {
+		p.rememberFailure(key)
+		return nil
+	}
+	return names
 }
 
-func (p *prSource) required(ctx context.Context, repo, branch string) []string {
-	if branch == "" {
-		return nil
-	}
-	key := repo + "\x00" + branch
-	p.mu.Lock()
-	e, ok := p.req[key]
-	p.mu.Unlock()
-	if ok && p.now().Before(e.until) {
-		return e.names
-	}
-	root, err := repoPath(repo)
-	if err != nil {
-		return nil
-	}
+func (p *prSource) readRequired(ctx context.Context, root, branch string) ([]string, error) {
 	var doc struct {
 		Contexts []string `json:"contexts"`
 		Checks   []struct {
 			Context string `json:"context"`
 		} `json:"checks"`
 	}
-	err = p.c.GetJSON(ctx, root+"/branches/"+escapePath(branch)+"/protection/required_status_checks", &doc)
-	if err != nil {
-		var api *APIError
-		if !errors.As(err, &api) || (api.Status != 403 && api.Status != 404) {
-			p.rememberRequired(key, nil, requiredFail)
-			return nil
-		}
-		doc.Contexts, doc.Checks = nil, nil
+	err := p.c.GetJSON(ctx, root+"/branches/"+escapePath(branch)+"/protection/required_status_checks", &doc)
+	var api *APIError
+	switch {
+	case errors.As(err, &api) && (api.Status == http.StatusForbidden || api.Status == http.StatusNotFound):
+		return nil, nil
+	case err != nil:
+		return nil, err
 	}
 	names := append([]string(nil), doc.Contexts...)
 	for _, c := range doc.Checks {
 		names = append(names, c.Context)
 	}
-	p.rememberRequired(key, names, requiredTTL)
-	return names
+	return names, nil
 }
 
-func (p *prSource) rememberRequired(key string, names []string, ttl time.Duration) {
+func (p *prSource) failedLately(key string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.now().Before(p.noAnswer[key])
+}
+
+func (p *prSource) rememberFailure(key string) {
 	now := p.now()
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if _, ok := p.req[key]; !ok && len(p.req) >= requiredCap {
-		for k, e := range p.req {
-			if !now.Before(e.until) {
-				delete(p.req, k)
-			}
-		}
-		if len(p.req) >= requiredCap {
-			clear(p.req)
-		}
+	if len(p.noAnswer) >= requiredCap {
+		clear(p.noAnswer)
 	}
-	p.req[key] = requiredEntry{names: names, until: now.Add(ttl)}
+	p.noAnswer[key] = now.Add(requiredFail)
 }
 
 func (p *prSource) Checks(ctx context.Context, repo, sha, base string) ([]model.Check, error) {

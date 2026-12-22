@@ -1,5 +1,5 @@
 import { isPlainRecord } from '../../lib/record'
-import { list, num, numOrNull, str, texts, type Json } from '../../model/read'
+import { freshness, list, num, numOrNull, str, texts, type Json } from '../../model/read'
 import type {
   Annotation,
   AnnotationLevel,
@@ -107,6 +107,7 @@ const present = <T>(items: (T | null)[]): T[] => items.filter((x): x is T => x !
 export const readDiagnosis = (raw: unknown): Diagnosis => {
   if (!isPlainRecord(raw)) return { failures: null, annotations: null, delivery: null }
   return {
+    ...freshness(raw),
     failures: Array.isArray(raw['failures']) ? present(list(raw['failures']).map(readFailure)) : null,
     annotations: Array.isArray(raw['annotations'])
       ? present(list(raw['annotations']).map(readAnnotation))

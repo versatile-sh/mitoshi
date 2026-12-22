@@ -22,6 +22,32 @@ func (syncingHub) Held(repo string, id int64, attempt int) (model.RunView, bool)
 	return model.RunView{Run: model.Run{RunRef: model.RunRef{Repo: repo, ID: id, Attempt: attempt}}}, true
 }
 
+func (syncingHub) List(_ context.Context, repo string) []model.RunSummary {
+	return []model.RunSummary{{RunRef: model.RunRef{Repo: repo, ID: 7}}}
+}
+
+func (syncingHub) RefreshRun(_ context.Context, repo string, id int64, attempt int) (model.RunView, error) {
+	return model.RunView{Run: model.Run{RunRef: model.RunRef{Repo: repo, ID: id, Attempt: attempt}}}, nil
+}
+
+func TestFleetForwardsAnswersAndRefreshesToTheHubThatFollowsTheRepository(t *testing.T) {
+	t.Parallel()
+	f := New(syncingHub{newFakeHub()}, []string{"o/a"}, nil)
+	if rows := f.List(context.Background(), "o/a"); len(rows) != 1 || rows[0].Repo != "o/a" {
+		t.Errorf("list = %+v", rows)
+	}
+	if v, err := f.RefreshRun(context.Background(), "o/a", 7, 2); err != nil || v.Run.ID != 7 || v.Run.Attempt != 2 {
+		t.Errorf("refresh = %+v, %v", v.Run.RunRef, err)
+	}
+	plain := New(newFakeHub(), []string{"o/a"}, nil)
+	if rows := plain.List(context.Background(), "o/a"); len(rows) != 0 {
+		t.Errorf("the list of a hub without looks = %+v, want its runs", rows)
+	}
+	if _, err := plain.RefreshRun(context.Background(), "o/a", 7, 2); !errors.Is(err, errors.ErrUnsupported) {
+		t.Errorf("err = %v, want ErrUnsupported", err)
+	}
+}
+
 func TestFleetForwardsHeldViewsToTheHubThatFollowsTheRepository(t *testing.T) {
 	t.Parallel()
 	if v, ok := New(syncingHub{newFakeHub()}, []string{"o/a"}, nil).Held("o/a", 7, 1); !ok || v.Run.ID != 7 {

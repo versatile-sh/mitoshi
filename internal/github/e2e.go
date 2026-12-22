@@ -43,7 +43,7 @@ func (d *DiagSource) E2EReport(ctx context.Context, run model.Run, globs []strin
 	if err != nil {
 		return model.E2ERecord{}, err
 	}
-	list, left, err := d.listArtifacts(ctx, base, run.ID)
+	list, left, err := d.listArtifacts(model.WithEnded(ctx, run.CompletedAt), base, run.ID)
 	if err != nil {
 		return model.E2ERecord{}, err
 	}

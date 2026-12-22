@@ -51,14 +51,14 @@ func newestRunFirst(a, b model.Run) int {
 	return cmp.Or(b.CreatedAt.Compare(a.CreatedAt), cmp.Compare(b.ID, a.ID))
 }
 
-// PullRequestBranch reads the newest runs of the branch of a pull request in one request after the pull request itself.
-// A branch of another fork with the same name is left out.
+// PullRequestBranch reads the newest runs of the branch of a pull request in one request after the pull request itself, without those of the same branch name in another fork.
+// The runs of a closed pull request that have all ended are checked once an hour until it is opened again.
 func (p *prSource) PullRequestBranch(ctx context.Context, repo string, number int) (model.PRBranch, error) {
 	pr, err := p.readPR(ctx, repo, number)
 	if err != nil {
 		return model.PRBranch{}, err
 	}
-	raw, total, err := p.runsWhere(ctx, repo, url.Values{"branch": {pr.Head.Ref}})
+	raw, total, err := p.runsOfBranch(ctx, repo, pr)
 	if err != nil {
 		return model.PRBranch{}, err
 	}
@@ -73,6 +73,19 @@ func (p *prSource) PullRequestBranch(ctx context.Context, repo string, number in
 	}
 	slices.SortFunc(out.Runs, newestRunFirst)
 	return out, nil
+}
+
+func (p *prSource) runsOfBranch(ctx context.Context, repo string, pr wirePR) ([]wireBranchRun, int, error) {
+	q := url.Values{"branch": {pr.Head.Ref}}
+	if pr.State != "closed" || pr.ClosedAt == nil {
+		return p.runsWhere(ctx, repo, q)
+	}
+	raw, total, err := p.runsWhere(quietSince(ctx, *pr.ClosedAt), repo, q)
+	goesOn := slices.ContainsFunc(raw, func(w wireBranchRun) bool { return model.Status(w.Status) != model.StatusCompleted })
+	if goesOn && p.c.modeOf(ctx) == modeStale {
+		return p.runsWhere(ctx, repo, q)
+	}
+	return raw, total, err
 }
 
 // CommitRuns reads the runs of one commit, newest first, in one request.

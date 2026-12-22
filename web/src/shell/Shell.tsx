@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useAnswers } from '../api/answers'
 import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector, useCurrentRoute } from '../app/hooks'
 import { go } from '../app/navigate'
@@ -78,6 +79,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const hold = followed && pages?.blank ? <FirstReadPanel read={pages} /> : null
 
   useRefreshTimer()
+  useAnswers()
   useInputModality()
   useOverflowGuard()
   useScrollbarSize()
