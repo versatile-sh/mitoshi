@@ -70,6 +70,7 @@ export const OrgsTab = () => {
   const { data, isLoading, isError, error, refetch } = useOrgsQuery()
   return (
     <Cell
+      size="fill"
       title="Organizations"
       info="Which owners of repositories this server shows and polls. A server started with --org, or with discover.orgs in its config, fixes this."
       meta={data ? <span className="mono muted">{data.owners.length}</span> : undefined}

@@ -1,0 +1,12 @@
+{
+  "owners": [
+    { "login": "versatile-sh", "repos": 9 },
+    { "login": "example-labs", "repos": 4 }
+  ],
+  "partial": false,
+  "selected": [],
+  "chosen": true,
+  "version": 1,
+  "persisted": true,
+  "pinned": false
+}
