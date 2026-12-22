@@ -90,6 +90,8 @@ Choose a repository for the rest:
 | **Does the cache pay** | The time to restore and save against the time that installs take less with a hit. A job is judged only when its runs show both a hit and a miss |
 | **What to change** | A shorter retention, or caches saved on the default branch only |
 
+**Did a run hit its cache?** The log of each job says it: `GET /api/run/cache` gives, for each step, a hit with the key asked for, a partial hit from a restore key, a miss or a save, with the size and the time.
+
 A cache that a pull request saves can be read by that pull request alone. Many of them push out the caches everybody uses.
 
 These figures are read from GitHub when you open the tab, and kept for 10 minutes. The token needs read access to the Actions of the repository (`actions: read`); when it has none, the page says which repositories it could not read.
@@ -127,6 +129,7 @@ In 4000 simulated histories of each kind without any change it reported at most 
 | Samples | 3 runs of each of the 12 busiest workflows | 30 minutes |
 | Pull requests and deployments | Those of the range | 10 minutes |
 | Caches and artifacts | On demand | 10 minutes |
+| Job logs, for the caches of one run | On demand: one for each finished job with a step that can hold a cache | A day, and then from the store of the server |
 
 Every read goes through the request budget of the server. A page answers with what it has after two seconds, says how much is still being read, and fills in by itself.
 

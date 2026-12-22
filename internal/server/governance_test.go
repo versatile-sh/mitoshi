@@ -225,7 +225,7 @@ func TestEveryReadRouteRejectsAnonymousCallersInTeamMode(t *testing.T) {
 	f, _ := govAdmin(t)
 	for _, target := range []string{
 		"/api/runs?repo=o/web", "/api/run?repo=o/web&id=1", "/api/run/samples?repo=o/web&id=1&job=1",
-		"/api/run/analysis?repo=o/web&id=1", "/api/run/logs?repo=o/web&id=1&job=1", "/api/run/diagnosis?repo=o/web&id=1",
+		"/api/run/analysis?repo=o/web&id=1", "/api/run/logs?repo=o/web&id=1&job=1", "/api/run/cache?repo=o/web&id=1", "/api/run/diagnosis?repo=o/web&id=1",
 		"/api/run/graph?repo=o/web&id=1", "/api/trends?repo=o/web", "/api/overview", "/api/logs?query=x", "/api/findings", "/api/stats", "/api/queue", "/api/tests", "/api/tests/timings?repo=o/web",
 		"/api/prs?repo=o/web", "/api/pr?repo=o/web&number=1", "/api/stream?repo=o/web", "/api/settings", "/api/integrations",
 		"/api/setup", "/api/retention", "/api/alerting", "/api/admin/audit", "/api/admin/audit/verify", "/api/admin/audit/export",
@@ -515,7 +515,7 @@ func TestRepositoryScopedRoutesHideForeignRepositories(t *testing.T) {
 	for _, repo := range []string{"o/secret", "o/infra-core", "x/y"} {
 		for _, pattern := range []string{
 			"/api/runs?repo=%s", "/api/run?repo=%s&id=1", "/api/run/samples?repo=%s&id=1&job=10", "/api/run/analysis?repo=%s&id=1",
-			"/api/run/logs?repo=%s&id=1&job=10", "/api/run/diagnosis?repo=%s&id=1", "/api/run/graph?repo=%s&id=1",
+			"/api/run/logs?repo=%s&id=1&job=10", "/api/run/cache?repo=%s&id=1", "/api/run/diagnosis?repo=%s&id=1", "/api/run/graph?repo=%s&id=1",
 			"/api/trends?repo=%s", "/api/prs?repo=%s", "/api/pr?repo=%s&number=1", "/api/stream?repo=%s",
 		} {
 			target := strings.Replace(pattern, "%s", repo, 1)

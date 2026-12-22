@@ -21,6 +21,9 @@ func (w *world) Runs(repo string) []model.RunSummary {
 }
 
 func (w *world) View(_ context.Context, repo string, id int64, _ int) (model.RunView, error) {
+	if w.shown && w.full.Run.Repo == repo && w.full.Run.ID == id {
+		return w.full, nil
+	}
 	r, ok := w.byID[id]
 	if !ok || r.Repo != repo {
 		return model.RunView{}, errUnknown
@@ -99,7 +102,12 @@ func (w *world) ListRuns(context.Context, string, model.ListOptions) ([]model.Ru
 
 func (w *world) History(context.Context, model.Run, int) ([]model.Run, error) { return nil, nil }
 
-func (w *world) JobLog(context.Context, string, int64, bool) (model.JobLog, error) {
+func (w *world) JobLog(_ context.Context, _ string, id int64, _ bool) (model.JobLog, error) {
+	for _, j := range w.full.Run.Jobs {
+		if j.ID == id {
+			return sampleJobLog(j), nil
+		}
+	}
 	return model.JobLog{}, model.ErrLogGone
 }
 

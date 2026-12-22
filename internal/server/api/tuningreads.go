@@ -35,6 +35,7 @@ type tuningReads struct {
 	artifacts *reads[string, model.ArtifactStore]
 	files     *reads[workflowFile, []model.WorkflowJob]
 	samples   *reads[model.RunRef, map[int64]tuning.Reading]
+	logs      *reads[jobLogKey, jobLogRead]
 }
 
 func (s *Handlers) newTuningReads() *tuningReads {
@@ -47,6 +48,7 @@ func (s *Handlers) newTuningReads() *tuningReads {
 		artifacts: newReads(s.now, storageLife, storedRead(s, model.StorageSource.Artifacts)),
 		files:     newReads(s.now, filesLife, s.fetchFile),
 		samples:   newReads(s.now, samplesLife, s.fetchSamples),
+		logs:      newReads(s.now, cacheLogLife, s.fetchJobCaches),
 	}
 }
 
@@ -60,6 +62,7 @@ func (s *Handlers) mountTuning(mux httpx.Router) {
 	mux.HandleFunc("GET /api/tuning/whatif", s.WhatIf)
 	mux.HandleFunc("GET /api/tuning/runners", s.Runners)
 	mux.HandleFunc("GET /api/tuning/storage", s.Storage)
+	mux.HandleFunc("GET /api/run/cache", s.RunCache)
 }
 
 func (s *Handlers) fetchFacts(ctx context.Context, repo string, since time.Time, _ *readOf[model.DeliveryFacts]) (model.DeliveryFacts, time.Time, error) {

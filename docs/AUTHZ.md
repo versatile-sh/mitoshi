@@ -183,6 +183,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/run/tests` | session, linked | `read_samples` | one repository | decisions |
 | `GET /api/run/analysis` | session, linked | `read_analysis`; `format=md` and `prompt` need `export` | one repository | decisions |
 | `GET /api/run/logs` | session, linked | `read_runs` and `export` | one repository; the job must belong to the run | decisions |
+| `GET /api/run/cache` | session, linked | `read_runs` | one repository; the keys, sizes and times of the caches, never another line of the log | decisions |
 | `GET /api/run/e2e`, `/api/run/e2e/timeline` | session, linked | `read_runs`; the text of failure groups also needs `export`, in the CSV too | one repository | decisions |
 | `GET /api/run/e2e/test`, `/api/run/e2e/media` | session, linked | `read_runs` and `export` | one repository; the test or media must belong to the run | decisions; `e2e.download` for each media served as a download (detail: run id and kind) |
 | `GET /api/run/e2e/compare`, `/api/pr/e2e` | session, linked | `read_runs`; the first line of each error also needs `export` | one repository | decisions |

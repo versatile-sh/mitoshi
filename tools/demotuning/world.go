@@ -44,6 +44,8 @@ type world struct {
 	runs  map[string][]model.Run
 	byID  map[int64]model.Run
 	level map[string][]float64
+	full  model.RunView
+	shown bool
 }
 
 func rngOf(parts ...string) *rand.Rand {
@@ -60,7 +62,7 @@ func hexOf(parts ...string) string {
 func seconds(v float64) time.Duration { return time.Duration(v * float64(time.Second)) }
 
 func newWorld(lists map[string][]model.RunSummary, order []string, full model.RunView) *world {
-	w := &world{flows: map[string]flowSpec{}, runs: map[string][]model.Run{}, byID: map[int64]model.Run{}, level: map[string][]float64{}}
+	w := &world{flows: map[string]flowSpec{}, runs: map[string][]model.Run{}, byID: map[int64]model.Run{}, level: map[string][]float64{}, full: full}
 	for _, f := range append(flows(), flowSpec{repo: rootRepo, name: "ci", since: 3, factor: 1.12, jobs: jobsOf(full)}) {
 		w.flows[f.repo+"/"+f.name] = f
 	}

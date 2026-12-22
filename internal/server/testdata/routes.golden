@@ -33,6 +33,7 @@ GET /api/tuning
 GET /api/tuning/whatif
 GET /api/tuning/runners
 GET /api/tuning/storage
+GET /api/run/cache
 GET /api/tests
 GET /api/tests/timings
 GET /api/tests/profile
@@ -136,6 +137,7 @@ GET /api/tuning
 GET /api/tuning/whatif
 GET /api/tuning/runners
 GET /api/tuning/storage
+GET /api/run/cache
 GET /api/tests
 GET /api/tests/timings
 GET /api/tests/profile
@@ -260,6 +262,7 @@ GET /api/tuning
 GET /api/tuning/whatif
 GET /api/tuning/runners
 GET /api/tuning/storage
+GET /api/run/cache
 GET /api/tests
 GET /api/tests/timings
 GET /api/tests/profile
@@ -401,6 +404,7 @@ GET /api/tuning
 GET /api/tuning/whatif
 GET /api/tuning/runners
 GET /api/tuning/storage
+GET /api/run/cache
 GET /api/tests
 GET /api/tests/timings
 GET /api/tests/profile
@@ -527,6 +531,7 @@ GET /api/tuning
 GET /api/tuning/whatif
 GET /api/tuning/runners
 GET /api/tuning/storage
+GET /api/run/cache
 GET /api/tests
 GET /api/tests/timings
 GET /api/tests/profile

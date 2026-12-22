@@ -127,6 +127,8 @@ func (g *writer) all() {
 		g.json("trends/fleet/"+f.repo+"-"+f.name+".json", g.get("trends/fleet", "since", window, "repo", owner+f.repo, "workflow", f.name))
 		g.whatIf(f)
 	}
+	g.w.shown = true
+	g.json("run/cache.json", g.get("run/cache", "repo", g.w.full.Run.Repo, "id", strconv.FormatInt(g.w.full.Run.ID, 10)))
 }
 
 func (g *writer) table(path string) {
