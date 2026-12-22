@@ -158,6 +158,7 @@
   }
   .e2e-name-trail {
     flex: 1 1 0;
+    color: var(--muted);
   }
 }
 @container page (min-width: 36rem) {

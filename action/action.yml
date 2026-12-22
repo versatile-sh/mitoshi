@@ -69,6 +69,7 @@ runs:
         MITOSHI_INTERVAL: ${{ inputs.interval }}
         MITOSHI_PROGRESS_FILE: ${{ inputs.progress-file }}
         MITOSHI_PROGRESS_FORMAT: ${{ inputs.progress-format }}
+        MITOSHI_JOB_ID: ${{ job.check_run_id }}
         GITHUB_TOKEN: ${{ github.token }}
       run: |
         bin=""

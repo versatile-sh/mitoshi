@@ -53,7 +53,7 @@ With `version` set, the action downloads the release binary, checks its SHA-256 
 
 | Permission | Needed for |
 |---|---|
-| `actions: read` | resolving the numeric job id; always |
+| `actions: read` | looking up the numeric job id where the runner does not say it: GitHub Enterprise Server and older self-hosted runners |
 | `checks: write` | relay `checkrun` only; without it the sampler warns once and keeps the artifact |
 | `id-token: write` | relay `otlp` only, for the OIDC token (audience from the `audience` input, default `mitoshi`; it must equal `oidc.audience` of the server) |
 
