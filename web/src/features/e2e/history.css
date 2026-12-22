@@ -12,6 +12,12 @@
     .page .e2e-history:not(.is-compared) {
       display: flex;
     }
+    .e2e-history .e2e-strip:not(.is-timeless) {
+      --plot: clamp(5rem, 100dvh - 50rem, 9rem);
+    }
+    .e2e-history.is-compared .e2e-strip:not(.is-timeless) {
+      --plot: clamp(5rem, 100dvh - 44rem, 14rem);
+    }
   }
   @media (max-height: 45.99rem) {
     .e2e-history:not(.is-compared) .e2e-strip:not(.is-timeless) {
