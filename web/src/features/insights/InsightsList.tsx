@@ -41,6 +41,7 @@ export function InsightsList({ list, coverage }: { list: Insight[]; coverage: Fi
           text={() => insightsMarkdown(list, { base: pageBase(), repo, runs: coverage.runs_analysed })}
           subject="all insights for AI"
           label="Copy all for AI"
+          className="ins-copy"
           disabled={list.length === 0}
         />
       }

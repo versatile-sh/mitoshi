@@ -238,6 +238,25 @@
 .trends-label {
   font-weight: 600;
 }
+.queue-labels {
+  --dt-cols: minmax(14rem, 1.6fr) 4rem minmax(12rem, 1.6fr) minmax(9rem, 1fr);
+}
+.queue-capacity {
+  --dt-cols: minmax(10rem, 1.4fr) minmax(7rem, 1fr) 4rem minmax(7rem, 1fr) 4rem 5rem;
+}
+@container dt (max-width: 52rem) {
+  .queue-labels .trends-bar {
+    inline-size: 100%;
+  }
+}
+@container dt (max-width: 30rem) {
+  .queue-labels tr {
+    grid-auto-flow: dense;
+  }
+  .queue-labels .queue-wait {
+    grid-column: 1 / -1;
+  }
+}
 .cell-body:has(> .tr-slot > .dt-wrap.is-sticky:first-child) {
   padding-block-start: 0;
 }

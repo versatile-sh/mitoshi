@@ -3,12 +3,12 @@ package server
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/remote"
 )
@@ -17,11 +17,10 @@ const logoutTimeout = 10 * time.Second
 
 // MainLogout asks the team server to drop the session, then deletes the saved credential.
 func MainLogout(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("logout", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	server := fs.String("server", os.Getenv("MITOSHI_SERVER"), "base URL of the team server")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	fs := cli.New("logout", "", "Signs you out of a team server and deletes the session saved on this machine.")
+	server := fs.String("server", os.Getenv("MITOSHI_SERVER"), "`URL` of the team server (default $MITOSHI_SERVER)")
+	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
+		return code
 	}
 	base, err := remote.NormalizeServer(*server)
 	if err != nil {
@@ -53,22 +52,26 @@ func MainLogout(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	return 0
 }
 
-// MainToken prints the bearer secret for one team server, or the local server token without --server.
+// MainToken prints the token of the local server on the port of --server, or the session of a team server.
 func MainToken(_ context.Context, args []string, stdout, stderr io.Writer) int {
-	fset := flag.NewFlagSet("token", flag.ContinueOnError)
-	fset.SetOutput(stderr)
-	server := fset.String("server", "", "base URL of the team server (omit for the local server token)")
-	if err := fset.Parse(args); err != nil {
-		return 2
+	fs := cli.New("token", "", "Prints the token that lets a sampler or a script send data to the server on this machine, or your session on a team server.")
+	server := fs.String("server", "", "`URL` of the server (default "+local.DefaultServer+")")
+	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
+		return code
 	}
+	tok := ""
 	if *server == "" {
-		tok := local.ResolveToken("", os.Getenv, func(p string) ([]byte, error) { return os.ReadFile(p) })
-		if tok == "" {
-			say(stderr, "mitoshi token: no local token found; start mitoshi serve first")
-			return 1
-		}
+		tok = local.ResolveToken("", local.DefaultServer, os.Getenv, os.ReadFile)
+	} else if at, err := local.ValidateServer(*server); err == nil {
+		tok = local.FileToken(at, os.Getenv, os.ReadFile)
+	}
+	if tok != "" {
 		_, _ = fmt.Fprintln(stdout, tok)
 		return 0
+	}
+	if *server == "" {
+		say(stderr, "mitoshi token: no server of yours is on "+local.DefaultServer+". Start mitoshi serve, or give the address of the one you use with --server.")
+		return 1
 	}
 	c, err := remote.Open(*server, os.Getenv, os.UserHomeDir, time.Now())
 	if err != nil {

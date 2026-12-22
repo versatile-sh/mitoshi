@@ -201,7 +201,7 @@ describe('repository scope', () => {
   })
 })
 
-describe('the end-to-end tests page', () => {
+describe('the browser tests page', () => {
   it('opens the fleet for the bare address and never a repository, whatever tab it asks for', () => {
     expect(parseRoute('#/e2e')).toEqual({ name: 'e2e' })
     expect(href({ name: 'e2e' })).toBe('#/e2e')
@@ -222,6 +222,14 @@ describe('the end-to-end tests page', () => {
     const route: Route = { name: 'e2e', repo: 'o/r', tab: 'tests', spec: 'tests/a b&c.spec.ts' }
     expect(parseRoute(href(route))).toEqual(route)
     expect(parseRoute('#/e2e/o/r?tab=flaky&spec=a.ts')).toEqual({ name: 'e2e', repo: 'o/r', tab: 'flaky' })
+  })
+
+  it('keeps the open error of a repository only, because each repository has errors of its own', () => {
+    const route: Route = { name: 'e2e', repo: 'o/r', tab: 'errors', error: 'ab12' }
+    expect(href(route)).toBe('#/e2e/o/r?tab=errors&error=ab12')
+    expect(parseRoute(href(route))).toEqual(route)
+    expect(parseRoute('#/e2e?tab=errors&error=ab12')).toEqual({ name: 'e2e', tab: 'errors' })
+    expect(parseRoute('#/e2e/o/r?tab=tests&error=ab12')).toEqual({ name: 'e2e', repo: 'o/r', tab: 'tests' })
   })
 
   it('round-trips the history of one test', () => {
@@ -343,7 +351,7 @@ describe('view state in the hash', () => {
       shut: ['c'],
     })
   })
-  it('opens the job graph for an old canvas address, ignoring the view and node it carried', () => {
+  it('opens the timeline for an old canvas address, ignoring the view and node it carried', () => {
     expect(parseRoute('#/run/o/r/9/1?tab=pipeline&view=canvas&node=grp%3Atest')).toEqual({
       name: 'run',
       repo: 'o/r',
@@ -372,7 +380,13 @@ describe('view state in the hash', () => {
     const wf = '.github/workflows/ci.yml'
     const link = href({ name: 'repo', repo: 'o/r', tab: 'workflows', workflow: wf, view: 'file' })
     expect(link).toBe('#/r/o/r/workflows?wf=.github%2Fworkflows%2Fci.yml&view=file')
-    expect(parseRoute(link)).toEqual({ name: 'repo', repo: 'o/r', tab: 'workflows', workflow: wf, view: 'file' })
+    expect(parseRoute(link)).toEqual({
+      name: 'repo',
+      repo: 'o/r',
+      tab: 'workflows',
+      workflow: wf,
+      view: 'file',
+    })
     expect(href({ name: 'repo', repo: 'o/r', tab: 'workflows', workflow: wf, view: 'runs' })).toBe(
       '#/r/o/r/workflows?wf=.github%2Fworkflows%2Fci.yml',
     )
@@ -508,7 +522,7 @@ describe('canonicalHash', () => {
     expect(canonicalHash('#/r/o/r/pipelines')).toBe('#/r/o/r/runs')
     expect(canonicalHash('#/runs/o/r')).toBe('#/r/o/r/runs')
   })
-  it('rewrites the Pipeline tab of a run to the Job graph tab and keeps the rest of the focus', () => {
+  it('rewrites the Pipeline tab of a run to the Timeline and keeps the rest of the focus', () => {
     expect(canonicalHash('#/run/o/r/9/1?tab=pipeline')).toBe('#/run/o/r/9/1?tab=graph')
     expect(canonicalHash('#/run/o/r/9/1?tab=pipeline&job=5&open=a')).toBe(
       '#/run/o/r/9/1?tab=graph&job=5&open=a',
@@ -535,11 +549,20 @@ describe('canonicalHash', () => {
 
 describe('runs filter in the address', () => {
   it('reads the status and the search of the fleet runs list', () => {
-    expect(parseRoute('#/runs?status=running&q=deploy')).toEqual({ name: 'runs', status: 'running', q: 'deploy' })
+    expect(parseRoute('#/runs?status=running&q=deploy')).toEqual({
+      name: 'runs',
+      status: 'running',
+      q: 'deploy',
+    })
     expect(parseRoute('#/runs')).toEqual({ name: 'runs' })
   })
   it('reads the status and the search of the runs tab of a repository', () => {
-    expect(parseRoute('#/r/o/r/runs?status=failed')).toEqual({ name: 'repo', repo: 'o/r', tab: 'runs', status: 'failed' })
+    expect(parseRoute('#/r/o/r/runs?status=failed')).toEqual({
+      name: 'repo',
+      repo: 'o/r',
+      tab: 'runs',
+      status: 'failed',
+    })
   })
   it('ignores a status that is not one of the three', () => {
     expect(parseRoute('#/runs?status=weird')).toEqual({ name: 'runs' })

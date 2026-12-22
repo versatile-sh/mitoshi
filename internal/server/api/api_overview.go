@@ -72,6 +72,21 @@ func (s *Handlers) visibleReposOf(r *http.Request, audit bool, org string) (visi
 	return out, valid
 }
 
+func (s *Handlers) unreadOf(repo string) string {
+	st, ok := s.syncOf(repo)
+	switch {
+	case !ok || st.SyncedAt != nil || st.Stored > 0:
+		return ""
+	case st.Problem != "":
+		return model.UnreadRefused
+	case st.Stale != "":
+		return model.UnreadPaused
+	case st.Syncing:
+		return model.UnreadPending
+	}
+	return ""
+}
+
 // RepoMeta returns the cached default branch and open pull request count of a repository.
 func (s *Handlers) RepoMeta(ctx context.Context, repo string) memo.RepoMeta {
 	ctx = github.WithStale(ctx)
@@ -82,9 +97,16 @@ func (s *Handlers) RepoMeta(ctx context.Context, repo string) memo.RepoMeta {
 	if m, ok := s.cache.Meta.Get(repo); ok {
 		return m
 	}
-	var m memo.RepoMeta
-	b, errBranch := src.DefaultBranch(ctx, repo)
-	n, errPRs := src.OpenPRCount(ctx, repo)
+	var (
+		m                 memo.RepoMeta
+		b                 string
+		n                 int
+		errBranch, errPRs error
+		wg                sync.WaitGroup
+	)
+	wg.Go(func() { b, errBranch = src.DefaultBranch(ctx, repo) })
+	wg.Go(func() { n, errPRs = src.OpenPRCount(ctx, repo) })
+	wg.Wait()
 	if errBranch == nil {
 		m.DefaultBranch = b
 		s.deps.Branches.Set(repo, b)
@@ -98,7 +120,7 @@ func (s *Handlers) RepoMeta(ctx context.Context, repo string) memo.RepoMeta {
 	return m
 }
 
-// Overview serves the repository cards and the summary.
+// Overview serves the repository cards and the summary; a repository nobody has read yet asks GitHub for nothing but its first listing.
 func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Auth != nil {
 		sess, ok := s.live(r)
@@ -126,6 +148,11 @@ func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 	jobs := make([]*overviewJob, len(repos))
 	for i, repo := range repos {
 		runsOf[i] = inRange(s.deps.Hub.Runs(repo), since, until)
+		if unread := s.unreadOf(repo); unread != "" {
+			cards[i] = s.localCard(repo, runsOf[i], now)
+			cards[i].Unread = unread
+			continue
+		}
 		jobs[i] = s.startCard(r.Context(), repo, since, until, runsOf[i], now)
 	}
 	timer := time.NewTimer(s.lightWait)
@@ -133,6 +160,9 @@ func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 	pending := 0
 	expired := false
 	for i, j := range jobs {
+		if j == nil {
+			continue
+		}
 		if !expired {
 			select {
 			case <-j.done:
@@ -374,7 +404,8 @@ func summarize(runsOf [][]model.RunSummary) model.OverviewSummary {
 	}
 	var sum model.OverviewSummary
 	if len(queues) > 0 {
-		sum.QueueP50S = median(queues)
+		mid := median(queues)
+		sum.QueueP50S = &mid
 	}
 	var usd float64
 	for _, runs := range runsOf {
@@ -421,9 +452,16 @@ func (s *Handlers) startCard(ctx context.Context, repo string, since, until time
 	go func() {
 		defer cancel()
 		s.cardSem <- struct{}{}
-		meta := s.RepoMeta(bg, repo)
+		var (
+			meta         memo.RepoMeta
+			runs, failed int
+			wg           sync.WaitGroup
+		)
+		wg.Go(func() { meta = s.RepoMeta(bg, repo) })
+		wg.Go(func() { runs, failed = s.rangeCounts(bg, repo, since, until, rows) })
+		wg.Wait()
 		card := BuildCard(repo, sources.ProviderOf(repo, s.opt.LocalRuns), meta, rows, now)
-		card.Runs, card.FailedRuns = s.rangeCounts(bg, repo, since, until, rows)
+		card.Runs, card.FailedRuns = runs, failed
 		<-s.cardSem
 		j.card = card
 		s.cardMu.Lock()

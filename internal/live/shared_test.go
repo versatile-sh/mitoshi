@@ -302,6 +302,9 @@ func TestTakeoverSweepNotifiesACompletionNobodyClaimed(t *testing.T) {
 	}
 	a.p.sweepCompleted(context.Background(), time.Hour)
 	a.p.sweepCompleted(context.Background(), time.Hour)
+	runSettler(t, a.p.settler)
+	waitFor(t, func() bool { return notified.Load() > 0 })
+	time.Sleep(20 * time.Millisecond)
 	if n := notified.Load(); n != 1 {
 		t.Fatalf("sweep notified %d times", n)
 	}

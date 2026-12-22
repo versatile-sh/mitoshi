@@ -6,7 +6,6 @@ import { runIdLabel } from '../../lib/runName'
 import { safeHref } from '../../lib/safeHref'
 import { Badge, Button, Delta, Meter, RouteLink, StatusIcon, Tip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
-import { Caret } from '../run/Caret'
 import type { WorkflowDelta } from './baseline'
 import { capPassing, isFailingState, type JobNode, type WorkflowNode } from './derive'
 import { GuidedEmpty } from '../onboarding/empty'
@@ -122,8 +121,12 @@ const WorkflowSection = ({ node, repo, delta, base }: SectionProps) => {
         ))}
       </ul>
       {rest.length > 0 ? (
-        <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <Caret open={open} />
+        <Button
+          variant="ghost"
+          icon={open ? 'chevron-down' : 'chevron-right'}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
           {open ? 'Show fewer jobs' : `Show ${rest.length} more passing jobs`}
         </Button>
       ) : null}
@@ -138,7 +141,7 @@ export type PrWorkflowsProps = {
   deltas?: ReadonlyMap<string, WorkflowDelta>
 }
 
-/** Workflow runs on the head commit, each with its jobs, failing and running ones first; a job opens on the run's Job graph with it selected. */
+/** Workflow runs on the head commit, each with its jobs, failing and running ones first; a job opens on the run's Timeline with it selected. */
 export const PrWorkflows = ({ nodes, repo, base, deltas }: PrWorkflowsProps) => {
   if (nodes.length === 0)
     return (

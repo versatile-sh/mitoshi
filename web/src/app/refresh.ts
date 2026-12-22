@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { QueryStatus } from '@reduxjs/toolkit/query'
 import { api } from '../api/api'
+import { useRepoList } from '../features/fleet/api'
+import { isLocalRepo } from '../features/fleet/derive'
 import { getPrefs } from '../lib/prefs'
 import type { AppConfig } from '../model/types'
 import { useConfig } from './config'
-import { useAppDispatch, useAppStore } from './hooks'
+import { useAppDispatch, useAppStore, useCurrentRoute } from './hooks'
 import { refreshLock, settle } from './refreshLock'
+import { repoOf, type Route } from './route'
 import type { AppDispatch, RootState } from './store'
 import { replaceSearch, useSearch } from './urlState'
 
@@ -50,38 +53,47 @@ export const defaultRefresh = (config: Pick<AppConfig, 'mode' | 'sync'>): Refres
 /** True when the server reads GitHub only when asked, so a timer-driven read is the person's choice. */
 export const isOnDemand = (config: Pick<AppConfig, 'sync'>): boolean => config.sync === 'on-demand'
 
-const MAX_SCOPES = 25
+/** The most repositories the server syncs in one call. */
+export const SYNC_BATCH = 25
 
-/** The repositories whose data a mounted view is reading, from the live query subscriptions. */
-export const viewedRepos = (s: RootState): string[] => {
-  const repos = new Set<string>()
-  for (const [key, subs] of Object.entries(s.api.subscriptions)) {
-    if (!subs || Object.keys(subs).length === 0) continue
-    const arg: unknown = s.api.queries[key]?.originalArgs
-    if (typeof arg === 'object' && arg !== null && 'repo' in arg && typeof arg.repo === 'string' && arg.repo)
-      repos.add(arg.repo)
-  }
-  return [...repos].toSorted().slice(0, MAX_SCOPES)
+/** The repositories a refresh reads from GitHub: the one the page is about, else every followed one in view. */
+export const refreshScope = (route: Route, followed: readonly string[]): string[] => {
+  const repo = repoOf(route)
+  return (repo ? [repo] : followed).filter((r) => !isLocalRepo(r))
+}
+
+/** The calls of one refresh: every repository in groups the server accepts, after one with no repository, which looks for new ones, unless the page is about a single repository. */
+export const refreshCalls = (route: Route, followed: readonly string[]): string[][] => {
+  const repos = refreshScope(route, followed)
+  const groups = Array.from({ length: Math.ceil(repos.length / SYNC_BATCH) }, (_, i) =>
+    repos.slice(i * SYNC_BATCH, (i + 1) * SYNC_BATCH),
+  )
+  return repoOf(route) ? groups : [[], ...groups]
 }
 
 let inFlight: Promise<void> | null = null
 
-/** Asks a server that reads GitHub on demand to sync the viewed repositories once, then refetches every live query; other servers just refetch. */
-const syncAndRefetch = (dispatch: AppDispatch, state: RootState, config: AppConfig): Promise<void> => {
+/** Has a server that reads GitHub on demand make `calls` one after the other, each of which refetches every live query; other servers just refetch. */
+export const syncAndRefetch = (
+  dispatch: AppDispatch,
+  config: Pick<AppConfig, 'sync'>,
+  calls: readonly string[][],
+): Promise<void> => {
   const refetch = () => void dispatch(api.util.invalidateTags(['Live']))
   if (config.sync === undefined) {
     refetch()
     return Promise.resolve()
   }
   if (inFlight) return inFlight
-  const done = dispatch(api.endpoints.refresh.initiate({ repos: viewedRepos(state) }))
-    .unwrap()
-    .then(
-      () => undefined,
-      () => {
-        refetch()
-      },
-    )
+  const step = async (repos: string[]): Promise<void> => {
+    try {
+      await dispatch(api.endpoints.refresh.initiate({ repos })).unwrap()
+    } catch {
+      refetch()
+    }
+  }
+  const done = calls
+    .reduce<Promise<void>>((before, repos) => before.then(() => step(repos)), Promise.resolve())
     .finally(() => {
       inFlight = null
     })
@@ -89,20 +101,32 @@ const syncAndRefetch = (dispatch: AppDispatch, state: RootState, config: AppConf
   return done
 }
 
-/** Syncs the viewed repositories and refetches on the chosen interval, pausing while the tab is hidden. */
+/** What a refresh of the page on screen has to ask the server for. */
+const useRefreshCalls = (): string[][] => {
+  const route = useCurrentRoute()
+  const followed = useRepoList()
+  return useMemo(() => refreshCalls(route, followed), [route, followed])
+}
+
+/** Syncs the repositories in view and refetches on the chosen interval, pausing while the tab is hidden; a fleet larger than one call takes its groups in turn. */
 export const useRefreshTimer = (): void => {
   const dispatch = useAppDispatch()
-  const store = useAppStore()
   const config = useConfig()
   const interval = useRefresh(defaultRefresh(config))
+  const calls = useRefreshCalls()
+  const turn = useRef(0)
   useEffect(() => {
     const ms = refreshMs[interval]
     if (ms === 0) return undefined
+    const groups = calls.filter((c) => c.length > 0)
     const timer = setInterval(() => {
-      if (!document.hidden) void syncAndRefetch(dispatch, store.getState(), config)
+      if (document.hidden) return
+      const group = groups[turn.current % Math.max(groups.length, 1)]
+      turn.current += 1
+      void syncAndRefetch(dispatch, config, group ? [group] : [[]])
     }, ms)
     return () => clearInterval(timer)
-  }, [interval, dispatch, store, config])
+  }, [interval, dispatch, config, calls])
 }
 
 /** The interval of a poll that reads GitHub: on a local on-demand server only the auto-refresh the person picked, else `base`. */
@@ -131,15 +155,16 @@ export const useRefreshNow = (): (() => void) => {
   const dispatch = useAppDispatch()
   const store = useAppStore()
   const config = useConfig()
+  const calls = useRefreshCalls()
   return useCallback(() => {
     let synced: Promise<void> = Promise.resolve()
     refreshLock.run(
       () => {
-        synced = syncAndRefetch(dispatch, store.getState(), config)
+        synced = syncAndRefetch(dispatch, config, calls)
       },
       () => synced.then(() => settle(() => pendingKeys(store.getState()))),
     )
-  }, [dispatch, store, config])
+  }, [dispatch, store, config, calls])
 }
 
 /** True only while a click refresh is settling; background polling never shows as busy. */

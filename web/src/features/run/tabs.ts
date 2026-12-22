@@ -7,7 +7,7 @@ export type { RunTab } from '../../app/route'
 /** The tab names of a run page; none may reuse the name of a page that lists runs. */
 export const runTabLabel: Record<RunTab, string> = {
   summary: 'Summary',
-  graph: 'Job graph',
+  graph: 'Timeline',
   jobs: 'Jobs',
   insights: 'Insights',
   failures: 'Failures',
@@ -62,7 +62,7 @@ export const withTab = (r: RunRoute, tab: RunTab, onScreen?: number, opensOnFail
 export const withJob = (r: RunRoute, job: number, pane?: JobPane): RunRoute =>
   build(r, { tab: 'jobs', job, pane })
 
-/** Picks a job on the Job graph tab, or clears the pick with no job; the matrix groups the reader opened or shut stay as they were. */
+/** Picks a job on the Timeline, or clears the pick with no job; the matrix groups the reader opened or shut stay as they were. */
 export const withGraphJob = (r: RunRoute, job: number | undefined): RunRoute => ({
   ...build(r, { tab: 'graph', job }),
   ...groupsOf(r),

@@ -118,7 +118,7 @@
      "expires_at": "2027-03-18T15:20:00Z"
     }
    ],
-   "fingerprint": "7d917b500a9e4bae"
+   "fingerprint": "a01b22884831e283"
   },
   {
    "retry": 1,
@@ -201,7 +201,7 @@
      "expires_at": "2027-03-18T15:20:00Z"
     }
    ],
-   "fingerprint": "7d917b500a9e4bae"
+   "fingerprint": "a01b22884831e283"
   },
   {
    "retry": 2,
@@ -284,7 +284,7 @@
      "expires_at": "2027-03-18T15:20:00Z"
     }
    ],
-   "fingerprint": "7d917b500a9e4bae"
+   "fingerprint": "a01b22884831e283"
   }
  ],
  "spec_media": []

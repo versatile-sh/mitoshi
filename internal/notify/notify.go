@@ -1,4 +1,4 @@
-// Package notify delivers run notifications to webhooks and Slack without ever blocking the analysis that raised them.
+// Package notify delivers run notifications to webhooks, Slack and Microsoft Teams without ever blocking the analysis that raised them.
 // Sink URLs and secrets are read from environment variables only and never appear in errors or logs.
 package notify
 
@@ -33,6 +33,7 @@ import (
 const (
 	TypeWebhook = "webhook"
 	TypeSlack   = "slack"
+	TypeTeams   = "teams"
 	TypeGeneric = "generic"
 
 	TypeIncidentIO = "incident_io"
@@ -69,14 +70,15 @@ type Spec struct {
 	RoutingKeyEnv string
 	On            []string
 	Name          string
+	Repos         []string
 }
 
 // Validate checks the shape of s without reading the environment.
 func (s Spec) Validate() error {
 	switch s.Type {
-	case TypeWebhook, TypeSlack, TypeGeneric, TypeIncidentIO, TypePagerDuty, TypeOpsgenie:
+	case TypeWebhook, TypeSlack, TypeTeams, TypeGeneric, TypeIncidentIO, TypePagerDuty, TypeOpsgenie:
 	default:
-		return fmt.Errorf("type %q must be webhook, slack, generic, incident_io, pagerduty or opsgenie", s.Type)
+		return fmt.Errorf("type %q must be webhook, slack, teams, generic, incident_io, pagerduty or opsgenie", s.Type)
 	}
 	if (s.URLEnv != "" || !s.urlOptional()) && !envName.MatchString(s.URLEnv) {
 		return errors.New("url_env must name an environment variable such as MITOSHI_HOOK_URL")
@@ -97,20 +99,32 @@ func (s Spec) Validate() error {
 			return err
 		}
 	}
-	return nil
+	return CheckRepos(s.Repos)
 }
 
-func parseOn(o string) (kind, sev string, err error) {
+func parseOn(o string) (kind, limit string, err error) {
 	switch {
-	case o == EventFailure || o == EventRegression:
+	case o == EventFailure || o == EventRegression || o == EventBrokenTest:
 		return o, "", nil
 	case strings.HasPrefix(o, "finding:"):
-		sev = strings.TrimPrefix(o, "finding:")
-		if model.SeverityRank(sev) > 0 {
-			return EventFinding, sev, nil
+		limit = strings.TrimPrefix(o, "finding:")
+		if model.SeverityRank(limit) > 0 {
+			return EventFinding, limit, nil
+		}
+	case strings.HasPrefix(o, "flaky_rate:"):
+		limit = strings.TrimPrefix(o, "flaky_rate:")
+		if flakyLimit.MatchString(limit) {
+			return EventFlakyRate, limit, nil
 		}
 	}
-	return "", "", fmt.Errorf("on %q must be failure, regression or finding:<critical|high|medium|low|info>", o)
+	return "", "", fmt.Errorf("on %q must be failure, regression, finding:<critical|high|medium|low|info>, broken_test or flaky_rate:<0-99>", o)
+}
+
+func wider(kind, a, b string) bool {
+	if kind == EventFlakyRate {
+		return number(a) < number(b)
+	}
+	return model.SeverityRank(a) < model.SeverityRank(b)
 }
 
 func (s Spec) secretName() string {
@@ -141,13 +155,17 @@ type FindingInfo struct {
 	Target   string `json:"target"`
 }
 
-// Payload is the JSON body of a webhook or generic delivery.
+// Payload is the JSON body of a webhook or generic delivery. FindingsUnread says no detector looked at the run, so Findings is empty for want of data.
+// BrokenTests and FlakyRate come only with their own event.
 type Payload struct {
-	Schema   string        `json:"schema"`
-	Event    string        `json:"event"`
-	SentAt   time.Time     `json:"sent_at"`
-	Run      RunInfo       `json:"run"`
-	Findings []FindingInfo `json:"findings"`
+	Schema         string        `json:"schema"`
+	Event          string        `json:"event"`
+	SentAt         time.Time     `json:"sent_at"`
+	Run            RunInfo       `json:"run"`
+	Findings       []FindingInfo `json:"findings"`
+	FindingsUnread bool          `json:"findings_unread,omitempty"`
+	BrokenTests    *BrokenTests  `json:"broken_tests,omitempty"`
+	FlakyRate      *FlakyRate    `json:"flaky_rate,omitempty"`
 }
 
 const (
@@ -158,6 +176,7 @@ const (
 	drainTimeout    = 5 * time.Second
 	errorBodyCap    = 4096
 	maxSlackFinding = 5
+	unreadNote      = "Mitoshi did not read the findings of this run"
 	contentJSON     = "application/json"
 )
 
@@ -216,6 +235,8 @@ type sink struct {
 	token  string
 	route  string
 	open   map[string]openAlert
+	green  map[string]time.Time
+	tests  map[string]map[string]time.Time
 }
 
 // Notifier fans completed runs out to its sinks; Observe never blocks and never fails.
@@ -294,17 +315,16 @@ func newSink(i int, sp Spec, o Options) (*sink, error) {
 	if name == "" {
 		name = sp.Type + "-" + strconv.Itoa(i+1)
 	}
-	raw := defaultURL(sp.Type)
+	raw := sp.Endpoint(o.Getenv)
 	if sp.URLEnv != "" {
-		raw = o.Getenv(sp.URLEnv)
 		if raw == "" {
 			return nil, fmt.Errorf("sink %s: environment variable %s is empty", name, sp.URLEnv)
 		}
-		if err := CheckURL(raw); err != nil {
+		if err := sp.checkURL(raw); err != nil {
 			return nil, fmt.Errorf("sink %s: %s: %w", name, sp.URLEnv, err)
 		}
 	}
-	s := &sink{spec: sp, name: name, url: raw, kinds: map[string]string{}, queue: make(chan job, o.Queue), open: map[string]openAlert{}}
+	s := &sink{spec: sp, name: name, url: raw, kinds: map[string]string{}, queue: make(chan job, o.Queue), open: map[string]openAlert{}, green: map[string]time.Time{}, tests: map[string]map[string]time.Time{}}
 	if err := s.loadCredentials(o.Getenv); err != nil {
 		return nil, fmt.Errorf("sink %s: %w", name, err)
 	}
@@ -313,9 +333,9 @@ func newSink(i int, sp Spec, o Options) (*sink, error) {
 		on = []string{EventFailure}
 	}
 	for _, e := range on {
-		k, sev, _ := parseOn(e)
-		if cur, ok := s.kinds[k]; !ok || model.SeverityRank(sev) < model.SeverityRank(cur) {
-			s.kinds[k] = sev
+		k, limit, _ := parseOn(e)
+		if cur, ok := s.kinds[k]; !ok || wider(k, limit, cur) {
+			s.kinds[k] = limit
 		}
 	}
 	if sp.Type == TypeWebhook {
@@ -395,7 +415,7 @@ func payloadOf(kind string, v model.RunView, fs []model.Finding, at time.Time) P
 			Repo: v.Run.Repo, ID: v.Run.ID, Attempt: v.Run.Attempt, Workflow: v.Run.Workflow, Branch: v.Run.Branch,
 			Title: v.Run.Title, Conclusion: string(v.Run.Conclusion), URL: v.Run.URL,
 		},
-		Findings: []FindingInfo{},
+		Findings: []FindingInfo{}, FindingsUnread: v.Analysis.Unread(),
 	}
 	for _, f := range fs {
 		if len(p.Findings) == maxFindings {
@@ -406,6 +426,28 @@ func payloadOf(kind string, v model.RunView, fs []model.Finding, at time.Time) P
 	return p
 }
 
+// Wants reports whether a sink needs what the detectors say of run: any completed run for a regression or finding sink, a failed one for a failure sink.
+func (n *Notifier) Wants(run model.Run) bool {
+	if n == nil || run.Status != model.StatusCompleted || completedAt(run).Before(n.started) {
+		return false
+	}
+	for _, s := range n.sinks {
+		if !s.spec.Takes(run.Repo) {
+			continue
+		}
+		for kind := range s.kinds {
+			if kind == EventRegression || kind == EventFinding || kind == EventFailure && failed(run) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func failed(run model.Run) bool {
+	return run.Conclusion == model.ConclusionFailure || run.Conclusion == model.ConclusionTimedOut
+}
+
 // Observe queues the notifications a view raises; only a run that completed after the notifier started can raise one, and each (run, event, sink) is sent once.
 func (n *Notifier) Observe(v model.RunView) {
 	if n == nil || v.Run.Status != model.StatusCompleted || completedAt(v.Run).Before(n.started) {
@@ -413,6 +455,9 @@ func (n *Notifier) Observe(v model.RunView) {
 	}
 	now := n.opt.Now()
 	for _, s := range n.sinks {
+		if !s.spec.Takes(v.Run.Repo) {
+			continue
+		}
 		if s.incident() {
 			n.enqueueAll(s, n.incidentJobs(s, v, now))
 			continue
@@ -422,17 +467,20 @@ func (n *Notifier) Observe(v model.RunView) {
 			if !ok {
 				continue
 			}
-			key := jobKey(s, v, kind, sev)
-			if !n.markSeen(key) {
-				continue
-			}
-			select {
-			case s.queue <- job{key: key, kind: kind, payload: payloadOf(kind, v, fs, now)}:
-			default:
-				n.forget(key)
-				n.opt.Logger.Warn("notification dropped: queue full", "sink", s.name, "event", eventName(kind, sev))
-			}
+			n.offer(s, job{key: jobKey(s, v, kind, sev), kind: kind, payload: payloadOf(kind, v, fs, now)}, eventName(kind, sev))
 		}
+	}
+}
+
+func (n *Notifier) offer(s *sink, j job, event string) {
+	if !n.markSeen(j.key) {
+		return
+	}
+	select {
+	case s.queue <- j:
+	default:
+		n.forget(j.key)
+		n.opt.Logger.Warn("notification dropped: queue full", "sink", s.name, "event", event)
 	}
 }
 
@@ -443,6 +491,9 @@ func (n *Notifier) Send(ctx context.Context, v model.RunView) {
 	}
 	now := n.opt.Now()
 	for _, s := range n.sinks {
+		if !s.spec.Takes(v.Run.Repo) {
+			continue
+		}
 		if s.incident() {
 			for _, j := range n.incidentJobs(s, v, now) {
 				if err := n.send(ctx, s, j); err != nil {
@@ -479,8 +530,7 @@ func raised(kind, sev string, v model.RunView) ([]model.Finding, bool) {
 	fs := v.Analysis.Findings
 	switch kind {
 	case EventFailure:
-		c := v.Run.Conclusion
-		return fs, c == model.ConclusionFailure || c == model.ConclusionTimedOut
+		return fs, failed(v.Run)
 	case EventRegression:
 		var out []model.Finding
 		for _, f := range fs {
@@ -489,6 +539,8 @@ func raised(kind, sev string, v model.RunView) ([]model.Finding, bool) {
 			}
 		}
 		return out, len(out) > 0
+	case EventBrokenTest, EventFlakyRate:
+		return nil, false
 	default:
 		var out []model.Finding
 		for _, f := range fs {
@@ -542,6 +594,8 @@ func deliveryBody(s *sink, j job) ([]byte, error) {
 		return incidentBody(s, j), nil
 	case s.spec.Type == TypeSlack:
 		return json.Marshal(map[string]string{"text": slackText(j.payload)})
+	case s.spec.Type == TypeTeams:
+		return teamsBody(j.payload)
 	}
 	return json.Marshal(j.payload)
 }
@@ -658,7 +712,10 @@ func slackText(p Payload) string {
 		}
 		lines = append(lines, fmt.Sprintf("- %s %s: %s", slackClean(f.Severity, 20), slackClean(f.Detector, 40), slackClean(f.Title, 200)))
 	}
-	return strings.Join(lines, "\n")
+	if p.FindingsUnread {
+		lines = append(lines, unreadNote)
+	}
+	return strings.Join(append(lines, slackTests(p)...), "\n")
 }
 
 // Close stops accepting work, delivers what is queued for at most five seconds, then stops the delivery goroutines.

@@ -8,6 +8,7 @@ const stops: Stop[] = [
   { id: 'pipeline', tab: 'Run timeline', title: 'Where the wall time went', body: 'Every job on one timeline, with queue time, the critical path and each step coloured by what it does.' },
   { id: 'insights', tab: 'Insights', title: 'Findings ranked by time saved', body: 'Unbalanced shards, slow steps and saturated runners, each with its evidence and the time it costs.' },
   { id: 'failures', tab: 'Failures', title: 'Why it broke, in one place', body: 'Failed jobs grouped by cause, with the log line that broke.' },
+  { id: 'tests', tab: 'Browser tests', title: 'What the browser showed when a test failed', body: 'The error, the line of code, the steps, the screenshots and the video of a failed Playwright or Cypress test, inside its run.' },
   { id: 'pr', tab: 'Pull request', title: 'Can it merge, and what did CI cost?', body: 'The merge verdict, every check, wall time and runner cost against main, with the workflows first.' },
   { id: 'files', tab: 'Files changed', title: 'Review the diff beside its CI', body: 'A file tree next to the diff, with syntax highlighting and the size of every change.' },
   { id: 'workflows', tab: 'Workflows', title: 'Every workflow of a repository', body: 'Runs, success rate and duration per workflow, with the slowest and the flakiest on top.' },

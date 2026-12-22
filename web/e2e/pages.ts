@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test'
+import { comparePages } from './comparePages'
+import { demoAnswer } from './demoAnswer'
 
 export const REPO = 'versatile-sh/vtc'
 export const RUN = `${REPO}/50322554217/0`
@@ -14,18 +16,12 @@ export type PageCase = {
   prepare?: (page: Page) => Promise<void>
 }
 
-const clickTab = (name: string) => async (page: Page) => {
-  await page.getByRole('tab', { name, exact: true }).click()
-}
-
 type DemoPr = { summary?: Record<string, unknown> }
 
 const patchPr = (number: string, edit: (detail: DemoPr) => void) => async (page: Page) => {
-  await page.route(`**/demo/pr/${number}.json`, async (route) => {
-    const response = await route.fetch()
-    const detail = (await response.json()) as DemoPr
+  await demoAnswer<DemoPr>(page, `pr/${number}.json`, (detail) => {
     edit(detail)
-    await route.fulfill({ response, json: detail })
+    return detail
   })
   await page.reload()
   await page.getByText('Telemetry unavailable').waitFor()
@@ -39,9 +35,19 @@ const withoutSummary = patchPr('712', (detail) => {
   delete detail.summary
 })
 
-const settingsTabs = ['General', 'Detectors', 'Display', 'Data', 'Tokens & connection']
+const settingsTabs = ['general', 'display', 'data', 'detectors', 'cost', 'tokens', 'orgs']
 
-const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'tests', 'shards', 'artifacts']
+const runTabs = [
+  'summary',
+  'jobs',
+  'graph',
+  'shards',
+  'workflow',
+  'failures',
+  'insights',
+  'tests',
+  'artifacts',
+]
 
 const RUN_TESTS = `#/run/${RUN}?tab=tests`
 
@@ -58,6 +64,8 @@ const cypressIds = {
   '-flaky': '0131f2a639693e4f9487e88b70dee2e8',
   '-skipped': 'cbbbe0f6535fa3de385c21f797b28181',
 }
+
+const keptId = 'e9e5c26451137dfa9d75c7ccc70bef26'
 
 const VISUAL_TEST = `${RUN_TESTS}&test=${testIds.visual}&retry=1`
 
@@ -87,20 +95,59 @@ const unitJob = {
   finished: unitTests,
 }
 
-const choose = (label: string, option: string) => async (page: Page) => {
+/** Picks an option of a switch by its label, also where a narrow screen shows it as a select. */
+export const choose = (label: string, option: string) => async (page: Page) => {
   const host = page.locator('.segmented-host').filter({ has: page.locator(`[aria-label="${label}"]`) })
   await host.waitFor()
   if (await host.evaluate((el) => el.classList.contains('is-compact')))
-    await host.locator('select').selectOption({ label: option })
+    await host.locator('select').selectOption({
+      label: (await host.locator('option', { hasText: option }).first().textContent()) ?? option,
+    })
   else await host.locator('.segmented-item', { hasText: option }).click()
 }
 
-const patched = (path: string, over: Record<string, unknown>) => async (page: Page) => {
-  await page.route(`**/demo/${path}.json`, async (route) => {
-    const response = await route.fetch()
-    await route.fulfill({ response, json: { ...((await response.json()) as object), ...over } })
-  })
+const edited = (path: string, edit: (body: Record<string, unknown>) => unknown) => (page: Page) =>
+  demoAnswer(page, `${path}.json`, edit)
+
+const MACHINES = { hash: `${RUN_TESTS}&view=timeline`, query: 'e2e=machines' }
+
+const compareMachines = async (page: Page) => {
+  await page.getByRole('button', { name: /^Compare 1 to/ }).click()
+  await page.getByRole('dialog').waitFor()
 }
+
+const manyMachines = {
+  framework: 'playwright',
+  forecast: {
+    machines: 40,
+    workers: 4,
+    others: 1,
+    duration_ms: 1_260_000,
+    machine_ms: 46_800_000,
+    overhead_ms: 154_000,
+    model_ms: 1_241_000,
+    best: 26,
+    limit: { machines: 26, duration_ms: 1_198_000, job: 'Install, build and test the packaged application' },
+    choices: Array.from({ length: 80 }, (_, i) => ({
+      machines: i + 1,
+      duration_ms: Math.max(1_198_000, 154_000 + 27_000_000 / (i + 1)),
+      machine_ms: 40_640_000 + 154_000 * (i + 1),
+    })),
+  },
+}
+
+const noErrors = { errors: [], total: 0, failures: 0 }
+
+type SampleErrors = { can_read_text?: boolean; error?: { message?: string }; errors?: { message?: string }[] }
+
+const withoutErrorText = (path: string) => (page: Page) =>
+  demoAnswer<SampleErrors>(page, `${path}.json`, (body) => {
+    for (const e of [body.error, ...(body.errors ?? [])]) delete e?.message
+    return { ...body, can_read_text: false }
+  })
+
+const patched = (path: string, over: Record<string, unknown>) =>
+  edited(path, (body) => ({ ...body, ...over }))
 
 const noRuns = { runs: [], run_count: 0, pass_rate: null, flaky_rate: null, p50_ms: null, trend: [] }
 
@@ -135,21 +182,122 @@ const onMachines = [
   { machine: 'blob-report-macos-latest-1', retry: 0, status: 'passed' },
 ].map((a) => ({ ...actualOnly, media: [], ...a, ...(a.status === 'passed' ? { errors: [] } : {}) }))
 
+const listOf = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : [])
+
+const noReportYet = patched('run/e2e-live', { runs: [], coverage: [], machines: [] })
+
+const noSpecYet = async (page: Page) => {
+  await noReportYet(page)
+  const tests = { tests: 0, passed: 0, failed: 0, flaky: 0, skipped: 0, not_run: 0 }
+  await edited('run/tests-live', (body) => ({
+    ...body,
+    jobs: listOf(body['jobs'])
+      .filter((j) => j['suite'])
+      .map((j) =>
+        Object.assign(j, {
+          done: 0,
+          failed: 0,
+          finished: [],
+          silent_s: 0,
+          suite: Object.assign(j['suite'] as object, {
+            ended: false,
+            specs: 0,
+            specs_only: 0,
+            tests,
+            trouble: [],
+          }),
+        }),
+      ),
+  }))(page)
+}
+
+/** Fills the going run with `jobs` machines that each ended `specs` files, one in ten of them failed, and names more shards than ever start. */
+export const crowdOf = (jobs: number, specs: number, shards: number) => async (page: Page) => {
+  await noReportYet(page)
+  const first = Date.parse('2026-12-18T15:08:00Z')
+  const at = (i: number) => new Date(first + i * 200).toISOString()
+  const name = (job: number, i: number) => `tests/area-${job}/case-${i}.spec.ts`
+  const ended = (job: number) =>
+    Array.from({ length: specs }, (_, i) => ({
+      seq: i + 1,
+      pkg: name(job, i),
+      outcome: i % 10 === 0 ? 'fail' : 'pass',
+      duration_s: 3 + (i % 40),
+      at: at(i),
+    }))
+  const trouble = (job: number) =>
+    Array.from({ length: Math.min(100, Math.ceil(specs / 10)) }, (_, i) => ({
+      spec: name(job, specs - 10 - i * 10),
+      project: 'chromium',
+      title: ['A crowd', `keeps its place ${i}`],
+      outcome: 'failed',
+      retries: 2,
+      at: at(specs - 10 - i * 10),
+    }))
+  const tests = { tests: specs * 4, passed: specs * 3, failed: specs / 10, flaky: 0, skipped: 0, not_run: 0 }
+  await patched('run/tests-live', {
+    jobs: Array.from({ length: jobs }, (_, i) => ({
+      job_id: 155260000011 + i,
+      seq: specs,
+      runner: 'playwright',
+      done: specs,
+      total: specs + 40,
+      failed: specs / 10,
+      running: [{ name: `tests/area-${i}/now.spec.ts`, elapsed_s: 12 }],
+      finished: ended(i),
+      suite: { shard: i + 1, shards, specs, tests, trouble: trouble(i) },
+    })),
+  })(page)
+}
+
+const endedWith = (report: Record<string, unknown>) => async (page: Page) => {
+  const ended = { status: 'completed', conclusion: 'failure', completed_at: '2026-12-18T15:14:00Z' }
+  await patched('run/e2e-live', { ...report, machines: undefined })(page)
+  await edited('run-live', (body) => ({
+    ...body,
+    run: Object.assign(body['run'] as object, ended),
+    jobs: listOf(body['jobs']).map((j) => Object.assign(j, ended)),
+  }))(page)
+}
+
 const pickReport = async (page: Page) => {
   await page.locator('#e2e-none .chip-btn').click()
   await page.getByRole('option').first().click()
 }
 
+const openIssueMenu = async (page: Page) => {
+  await page.locator('.e2e-head-actions .popover-trigger').click()
+  await page.getByRole('menuitem', { name: 'New issue on GitHub' }).waitFor()
+}
+
+const issueMenus: PageCase[] = [
+  { id: 'run-test-issue', hash: `${RUN_TESTS}&test=${testIds.failed}`, prepare: openIssueMenu },
+  {
+    id: 'run-test-closed-issue',
+    hash: `${RUN_TESTS}&test=${testIds.failed}`,
+    mock: patched('run/e2e', { can_read_detail: false, jira: null }),
+    prepare: openIssueMenu,
+  },
+]
+
 const runTests: PageCase[] = [
-  ...['specs', 'tests', 'timeline'].map((view) => ({
+  ...['compare', 'specs', 'tests', 'timeline'].map((view) => ({
     id: `run-tests-${view}`,
     hash: `${RUN_TESTS}&view=${view}`,
   })),
   { id: 'run-tests-filtered', hash: `${RUN_TESTS}&view=tests&outcome=failed&outcome=flaky&project=chromium` },
   { id: 'run-tests-no-match', hash: `${RUN_TESTS}&view=tests&q=zzzz` },
   { id: 'run-tests-timeline-filtered', hash: `${RUN_TESTS}&view=timeline&project=firefox` },
+  { id: 'run-tests-machines', ...MACHINES },
+  { id: 'run-tests-machines-open', ...MACHINES, prepare: compareMachines },
+  {
+    id: 'run-tests-machines-many',
+    ...MACHINES,
+    mock: patched('run/e2e/timeline-machines', { machines: [manyMachines] }),
+    prepare: compareMachines,
+  },
   ...['cypress', 'junit'].flatMap((tool) =>
-    ['causes', 'timeline'].map((view) => ({
+    ['causes', 'compare', 'timeline'].map((view) => ({
       id: `run-tests-${tool}-${view}`,
       hash: `${RUN_TESTS}&view=${view}`,
       query: `e2e=${tool}`,
@@ -160,6 +308,30 @@ const runTests: PageCase[] = [
     hash: RUN_TESTS,
     mock: patched('run/tests', { jobs: [unitJob] }),
     prepare: choose('Source of the tests', 'Unit'),
+  },
+  { id: 'run-tests-live', hash: RUN_TESTS, query: 'run=live' },
+  { id: 'run-tests-live-all', hash: `${RUN_TESTS}&view=specs`, query: 'run=live' },
+  { id: 'run-tests-live-start', hash: RUN_TESTS, query: 'run=live', mock: noSpecYet },
+  { id: 'run-tests-live-no-report', hash: `${RUN_TESTS}&tool=report`, query: 'run=live', mock: noReportYet },
+  { id: 'run-tests-live-reported', hash: `${RUN_TESTS}&tool=playwright`, query: 'run=live' },
+  {
+    id: 'run-tests-live-ended',
+    hash: RUN_TESTS,
+    query: 'run=live',
+    mock: endedWith({ runs: [], coverage: [] }),
+  },
+  { id: 'run-tests-live-over', hash: `${RUN_TESTS}&tool=live`, query: 'run=live', mock: endedWith({}) },
+  { id: 'run-tests-live-on-demand', hash: RUN_TESTS, query: 'run=live&sync=on-demand' },
+  {
+    id: 'run-tests-live-crowd',
+    hash: `${RUN_TESTS}&view=specs`,
+    query: 'run=live',
+    mock: crowdOf(4, 200, 12),
+  },
+  {
+    id: 'run-job-live-suite',
+    hash: `#/run/${RUN}?tab=jobs&job=155260000011&pane=tests`,
+    query: 'run=live',
   },
   { id: 'run-tests-none', hash: RUN_TESTS, mock: patched('run/e2e', { runs: [], coverage: [] }) },
   { id: 'run-tests-unread', hash: RUN_TESTS, mock: patched('run/e2e', { runs: [] }) },
@@ -175,6 +347,12 @@ const runTests: PageCase[] = [
     query: 'e2e=cypress',
   })),
   { id: 'run-test-junit', hash: `${RUN_TESTS}&test=${testIds.failed}`, query: 'e2e=junit' },
+  ...['specs', 'tests', 'timeline'].map((view) => ({
+    id: `run-tests-rerun-${view}`,
+    hash: `${RUN_TESTS}&view=${view}`,
+    query: 'e2e=rerun',
+  })),
+  { id: 'run-test-rerun', hash: `${RUN_TESTS}&test=${keptId}`, query: 'e2e=rerun' },
   {
     id: 'run-test-closed',
     hash: `${RUN_TESTS}&test=${testIds.failed}`,
@@ -193,11 +371,35 @@ const runTests: PageCase[] = [
   },
 ]
 
+const ERROR = `#/e2e/${REPO}?tab=errors&error=bb8253d5d158fe64`
+
+const openBadge = async (page: Page) => {
+  await page.locator('#e2e-list .cell-actions').getByRole('button', { name: 'Badge' }).click()
+  await page.getByRole('dialog').locator('.e2e-badge').waitFor()
+}
+
 const e2ePages: PageCase[] = [
   { id: 'fleet-e2e-specs', hash: '#/e2e?tab=specs' },
+  { id: 'fleet-e2e-errors', hash: '#/e2e?tab=errors' },
+  { id: 'fleet-e2e-errors-no-text', hash: '#/e2e?tab=errors', mock: withoutErrorText('e2e/errors') },
+  { id: 'fleet-e2e-errors-none', hash: '#/e2e?tab=errors', mock: patched('e2e/errors', noErrors) },
+  { id: 'repo-e2e-error', hash: ERROR },
+  { id: 'repo-e2e-error-no-text', hash: ERROR, mock: withoutErrorText('e2e/errors/bb8253d5d158fe64') },
+  {
+    id: 'repo-e2e-error-gone',
+    hash: ERROR,
+    mock: patched('e2e/errors/bb8253d5d158fe64', { error: null, tests: [], total: 0 }),
+  },
   { id: 'fleet-e2e-none', hash: '#/e2e', mock: patched('e2e', noRuns) },
   { id: 'repo-e2e', hash: `#/e2e/${REPO}` },
-  ...['specs', 'tests', 'flaky', 'slowest'].map((tab) => ({
+  { id: 'repo-e2e-badge', hash: `#/e2e/${REPO}`, prepare: openBadge },
+  {
+    id: 'repo-e2e-no-badge',
+    hash: `#/e2e/${REPO}`,
+    mock: patched('config', { badges: [] }),
+    prepare: openBadge,
+  },
+  ...['specs', 'tests', 'errors', 'flaky', 'slowest'].map((tab) => ({
     id: `repo-e2e-${tab}`,
     hash: `#/e2e/${REPO}?tab=${tab}`,
   })),
@@ -225,8 +427,11 @@ export const pages: PageCase[] = [
     hash: t === 'summary' ? `#/run/${RUN}` : `#/run/${RUN}?tab=${t}`,
   })),
   ...runTests,
+  ...issueMenus,
   ...e2ePages,
+  ...comparePages(RUN_TESTS, `#/pr/${REPO}/712`),
   { id: 'run-small', hash: `#/run/${RUN}`, query: 'run=small' },
+  { id: 'run-small-failures', hash: `#/run/${RUN}?tab=failures`, query: 'run=small' },
   ...['704', '709', '712'].map((n) => ({ id: `pr-${n}`, hash: `#/pr/${REPO}/${n}` })),
   { id: 'pr-709-files', hash: `#/pr/${REPO}/709?tab=files` },
   { id: 'pr-709-no-samples', hash: `#/pr/${REPO}/709`, prepare: withoutSamples },
@@ -249,9 +454,8 @@ export const pages: PageCase[] = [
   { id: 'insights', hash: `#/insights/${REPO}` },
   { id: 'local-runs', hash: '#/local' },
   ...settingsTabs.map((t) => ({
-    id: `settings-${t.split(' ')[0]?.toLowerCase()}`,
-    hash: '#/settings',
-    prepare: clickTab(t),
+    id: `settings-${t}`,
+    hash: `#/settings/${t}`,
   })),
   { id: 'integrations', hash: '#/settings/integrations' },
   { id: 'access', hash: '#/settings/access' },

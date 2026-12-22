@@ -87,7 +87,11 @@ sinks:
   - { type: webhook, url_env: MITOSHI_HOOK_URL, secret_env: MITOSHI_HOOK_SECRET, on: [failure, regression] }
 ```
 
-`type` is `webhook` (signed JSON), `slack`, `generic`, or an incident tool (`incident_io`, `pagerduty`, `opsgenie`) that opens an alert on failure and resolves it when the workflow goes green; set up the incident tools, Prometheus CI metrics and OTLP export as in [EXPORT.md](../EXPORT.md). The URL is a secret, so it is read from the environment variable named by `url_env` and must be `https`. `on` takes `failure`, `regression` and `finding:<severity>`. Each event is sent once per sink and run attempt, with retries and a signature header; details and the body format are in [CONFIG.md](../CONFIG.md#sinks). `analyze` never sends notifications.
+`type` is `webhook` (signed JSON), `slack`, `teams`, `generic`, or an incident tool (`incident_io`, `pagerduty`, `opsgenie`) that opens an alert on failure and resolves it when the workflow goes green; set up the incident tools, Prometheus CI metrics and OTLP export as in [EXPORT.md](../EXPORT.md). The URL is a secret, so it is read from the environment variable named by `url_env` and must be `https`. `on` takes `failure`, `regression`, `finding:<severity>`, `broken_test` and `flaky_rate:<0-99>`. Each event is sent once per sink and run attempt, with retries and a signature header; details and the body format are in [CONFIG.md](../CONFIG.md#sinks). `analyze` never sends notifications.
+
+## Issues and badges
+
+`issues` names a Jira project where a [new issue about a failed test](27-end-to-end-tests.md#open-an-issue) can open, and `badges` lists the repositories whose [badge](27-end-to-end-tests.md#a-badge-for-a-readme) anybody can see without a login. Both are off until you add them, and both are refused in a file found by name in the working directory: pass the file with `--config`. The keys are in [CONFIG.md](../CONFIG.md#issues).
 
 ## Dashboard and features
 

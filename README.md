@@ -35,31 +35,24 @@ Mitoshi lets you see every GitHub Actions run, before it ends. It is a live x-ra
   <img src="docs/assets/section-install-light.svg" alt="Install" width="100%">
 </picture>
 
-Mitoshi is one static binary, `mitoshi`. Linux and macOS, amd64 and arm64, for the installer; Windows builds from source.
+Mitoshi is one static binary, for Linux and macOS on amd64 and arm64. Windows builds it from source.
 
-1. One line. With no release it builds the `main` branch with `go install` (needs Go 1.27.3 or later) and says so; with a release it downloads the archive for your platform, checks it against the release `checksums.txt`, runs `gh attestation verify` when `gh` is signed in, and installs into `~/.local/bin` (no sudo):
+```sh
+curl -fsSL mitoshi.versatile.sh/install | sh
+```
 
-   ```sh
-   curl -fsSL mitoshi.versatile.sh/install | sh
-   ```
+It installs into `~/.local/bin` without sudo. From a release it checks the archive against `checksums.txt` and, when `gh` is signed in, its attestation. Another directory or version: `curl -fsSL mitoshi.versatile.sh/install | sh -s -- -b /usr/local/bin v0.1.0`.
 
-   Pick the directory or the version with `curl -fsSL mitoshi.versatile.sh/install | sh -s -- -b /usr/local/bin v0.1.0`.
-2. Release archive, by hand, once a release exists: download `mitoshi_<version>_<os>_<arch>.tar.gz` and `checksums.txt` from [Releases](https://github.com/versatile-sh/mitoshi/releases), check the hash, and verify the provenance as in [docs/VERIFY.md](docs/VERIFY.md).
-3. `go install` compiles `main` from source. The dashboard (`web/static`) is generated and not committed, so a `go install` or a plain `go build` binary has no web UI; the terminal views, `analyze`, `run` and the MCP server work. Use a release, the container image, or build the dashboard first (`cd web && pnpm install --frozen-lockfile && pnpm build`):
+**Until the first release exists** that line compiles `main` with Go 1.27.3 or later and says so, and the result has no dashboard, because its files are generated and not committed. To have it, build from a clone with Go and pnpm:
 
-   ```sh
-   go install github.com/versatile-sh/mitoshi/cmd/mitoshi@main
-   ```
-4. From a clone:
+```sh
+git clone https://github.com/versatile-sh/mitoshi
+cd mitoshi
+(cd web && pnpm install --frozen-lockfile && pnpm build)
+go build ./cmd/mitoshi
+```
 
-   ```sh
-   git clone https://github.com/versatile-sh/mitoshi
-   cd mitoshi
-   (cd web && pnpm install --frozen-lockfile && pnpm build)
-   go build ./cmd/mitoshi
-   ```
-5. Container, from a clone, until an image is published (it builds the dashboard): `docker build -f deploy/Dockerfile --target source -t mitoshi:local .`
-6. Let an agent do it: [AI setup](#ai-setup).
+Other ways: a [release archive by hand](docs/VERIFY.md), a container built from a clone (`docker build -f deploy/Dockerfile --target source -t mitoshi:local .`), or [let an agent do it](#ai-setup).
 
 <a id="quick-start"></a>
 
@@ -69,21 +62,19 @@ Mitoshi is one static binary, `mitoshi`. Linux and macOS, amd64 and arm64, for t
 </picture>
 
 ```sh
-mitoshi serve --repo owner/name --open
-mitoshi watch <run-url>
-mitoshi analyze <run-url> --format md
-claude mcp add mitoshi -- mitoshi mcp
+gh auth login          # once; or export MITOSHI_TOKEN=<token>
+mitoshi serve --open
 ```
 
-| Command | Does |
-|---|---|
-| `serve` | Local dashboard of every run of the repositories you name and the ones your GitHub token can see, live, on `127.0.0.1:7788` |
-| `watch` | The same, opened on one run URL |
-| `analyze` | One run to JSON or Markdown; `--fail-on high` exits 3 on a finding at or above that severity |
-| `mcp` | A read-only MCP server on stdio for agents |
-| `server` | The shared team server ([Deploy](#deploy)) |
+That is the dashboard of every repository you can see on GitHub, on `127.0.0.1:7788`. Nothing is needed in your workflows, and the token stays in the process. `mitoshi` alone lists every command, and `mitoshi <command> --help` its flags.
 
-The token comes from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`, in that order, and stays in the process. Nothing is needed in your workflows.
+| Then | Does |
+|---|---|
+| `mitoshi watch <run-url>` | The dashboard, opened on one run |
+| `mitoshi analyze <run-url> --format md` | One run as a report; `--fail-on high` exits 3 on a finding at or above that severity |
+| `claude mcp add mitoshi -- mitoshi mcp` | The same answers for your agent, read-only |
+| `mitoshi run -- go test ./...` | A command of yours, recorded like a run |
+| `mitoshi server` | The shared team server ([Deploy](#deploy)) |
 
 <a id="results"></a>
 
@@ -100,7 +91,7 @@ From a real public run of 28 jobs kept as the test fixture `internal/model/testd
 | `test-shard` | 4 | 1.14 | balanced |
 | `race` | 6 | 1.20 | balanced |
 
-When a run holds Playwright or Cypress reports, its Tests tab shows every test with its retries, the error, the steps, screenshots, videos and traces, one lane per machine, and the history of each test across runs. Mitoshi reads the artifacts the workflow already uploads: [End-to-end tests](docs/guide/27-end-to-end-tests.md).
+When a run holds Playwright or Cypress reports, its Tests tab shows every test with its retries, the error, the steps, screenshots, videos and traces, one lane per machine, and the history of each test across runs. Each run and each pull request says which tests it broke, which were already broken and which it fixed. Mitoshi reads the artifacts the workflow already uploads: [Browser tests](docs/guide/27-end-to-end-tests.md).
 
 Every finding is deterministic, with its evidence, its baseline and a suggested fix, as JSON, Markdown, a step summary, a pull request comment or over MCP.
 
@@ -110,8 +101,9 @@ Every finding is deterministic, with its evidence, its baseline and a suggested 
 | Markdown | `analyze <run-url> --format md` |
 | Step summary | `analyze <run-url> --summary` appends it to `$GITHUB_STEP_SUMMARY` |
 | Pull request comment | `analyze <run-url> --comment` keeps one comment up to date; needs `pull-requests: write` |
+| Commit status of the browser tests | `analyze <run-url> --status`, for a branch rule; needs `statuses: write` ([guide](docs/guide/27-end-to-end-tests.md#in-the-pull-request)) |
 | Exit status | `--fail-on <severity>` |
-| MCP | `list_runs`, `get_run`, `analyze_run`, `get_fix_prompt`, `get_findings`, `compare_runs`; on the server endpoint also `get_diagnosis`, `get_insights`, `get_trend`, `search_logs`, `get_pr`, `get_flaky_tests`, `get_test_profile`, `get_webhook_health`, `get_queue`, `get_cost`, `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history` |
+| MCP | `list_runs`, `get_run`, `analyze_run`, `get_fix_prompt`, `get_findings`, `compare_runs`; on the server endpoint also `get_diagnosis`, `get_insights`, `get_trend`, `search_logs`, `get_pr`, `get_flaky_tests`, `get_test_profile`, `get_webhook_health`, `get_queue`, `get_cost`, `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history`, `get_e2e_comparison`, `list_e2e_errors`, `get_e2e_machines` |
 
 <a id="how-it-works"></a>
 
@@ -151,7 +143,7 @@ The packages and their boundaries are in [docs/CONTRACT.md](docs/CONTRACT.md).
 
 ## Hotplug: two ways, you choose
 
-**Zero change.** Run `mitoshi serve --repo owner/name`. Mitoshi polls the GitHub API; no workflow is touched.
+**Zero change.** Run `mitoshi serve --open`. Mitoshi polls the GitHub API; no workflow is touched.
 
 **One line.** Add the sampler as the first step of a job, and a stop step as the last, to get CPU, memory and disk per step:
 
@@ -258,7 +250,7 @@ The [guide](docs/README.md) walks through every feature, task by task:
 | [The portal](docs/guide/03-the-portal.md) | Every page and panel |
 | [Sampler action](docs/guide/04-sampler-action.md) | CPU, memory and disk per step |
 | [vtc](docs/guide/26-vtc.md) | Read vtc run records, cache and flaky data, and give timings back to vtc |
-| [End-to-end tests](docs/guide/27-end-to-end-tests.md) | Playwright and Cypress results: retries, errors, screenshots, videos and history |
+| [Browser tests](docs/guide/27-end-to-end-tests.md) | Playwright and Cypress results: retries, errors, screenshots, videos and history |
 | [Team server](docs/guide/06-team-server.md) | One shared instance |
 | [Detectors and diagnosis](docs/guide/09-detectors-and-diagnosis.md) | Every finding |
 | [CLI, TUI and MCP](docs/guide/10-cli-tui-mcp.md) | Every command and flag |

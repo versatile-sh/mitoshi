@@ -1,0 +1,31 @@
+repo,run_id,run_attempt,framework,test,spec,project,title,tags,from_attempt,outcome,expected,duration_ms,retries,failure,broken,flaky_reasons,error
+versatile-sh/vtc,50322554217,1,playwright,46b7810b886b3ddf1ef75d46194f9894,tests/sign-in.spec.ts,chromium,Sign in > accepts a valid account,smoke,,passed,passed,1840,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,8b1fd3428a68704bc8f87b8fc4e5f682,tests/sign-in.spec.ts,chromium,Sign in > rejects a wrong password,,,passed,passed,1420,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,03c9f2358c7d915b1c5d5a2d7a96eb50,tests/sign-in.spec.ts,chromium,Sign in > keeps the session after a reload,,,passed,passed,2210,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,549b81da1be92e4b9e627e9313e46970,tests/cart.spec.ts,chromium,Cart > adds a product,smoke,,passed,passed,1650,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,b0e0e015639b9209a06e57e807589c76,tests/cart.spec.ts,chromium,Cart > applies a discount code,,,passed,passed,2380,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,aaa1924d6627fa866625c774842c18fa,tests/cart.spec.ts,chromium,Cart > keeps the items after sign in,,,passed,passed,3120,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,ea9c3f6d3e0c34f917334f1b7ab7a895,tests/checkout.spec.ts,chromium,Checkout > pays with a saved card,"smoke, payments",,failed,passed,22350,2,known,true,,"Error: expect(locator).toHaveText(expected) failed
+Locator: getByRole('status')
+Expected: ""Payment accepted"""
+versatile-sh/vtc,50322554217,1,playwright,a06231e0d8a356e5c9caa66dbc5ed1b1,tests/checkout.spec.ts,chromium,Checkout > shows an error when the card is declined,payments,,passed,passed,3010,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,382323040d8f82d6444175a24c0fe431,tests/checkout.spec.ts,chromium,Checkout > guest > creates an account at the end,,,passed,passed,5140,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,bd72db8b21e8680f5b11d4b7d41d5fb7,tests/orders.spec.ts,chromium,Orders > lists the newest order first,,,passed,passed,1980,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,fc5c9bdaefde11513a43ef97fad19616,tests/orders.spec.ts,chromium,Orders > downloads the invoice,,,passed,passed,2740,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,1eb3d73c46c5b1f576e64cb86920c25e,tests/orders.spec.ts,chromium,Orders > cancels an order,,,passed,passed,2100,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,3894cdafc802da9e7090e580471f10a5,tests/home.visual.spec.ts,chromium,Home page > matches the reference image,visual,,failed,passed,7020,2,new,false,,"Error: expect(page).toHaveScreenshot(expected) failed
+Snapshot: home.png"
+versatile-sh/vtc,50322554217,1,playwright,89404d79672818c1b97354cec667ebb9,tests/sign-in.spec.ts,firefox,Sign in > accepts a valid account,smoke,,passed,passed,2171,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,dd5d4830f4968c945d86e544f43c2846,tests/sign-in.spec.ts,firefox,Sign in > rejects a wrong password,,,passed,passed,1675,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,8028ff9be05fbbdd7676c82cde7e0a0d,tests/sign-in.spec.ts,firefox,Sign in > keeps the session after a reload,,,passed,passed,2607,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,b0137c3a8c4627fd1d7f952432270555,tests/cart.spec.ts,firefox,Cart > adds a product,smoke,,passed,passed,1947,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,9dfa2ec86c9f9c35a6307b106fa2df0d,tests/cart.spec.ts,firefox,Cart > applies a discount code,,,flaky,passed,8438,1,,false,"retry_in_run, mixed_on_commit","TimeoutError: locator.click: Timeout <duration> exceeded.
+waiting for getByRole('button', { name: 'Apply' })"
+versatile-sh/vtc,50322554217,1,playwright,d56c49664bc60037daaf78046333d44d,tests/cart.spec.ts,firefox,Cart > keeps the items after sign in,,,passed,passed,3681,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,73e01f0ecd3a682530c511500987d346,tests/checkout.spec.ts,firefox,Checkout > pays with a saved card,"smoke, payments",,passed,passed,5026,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,b8495d9dc388f97f613fbe533cefc4f1,tests/checkout.spec.ts,firefox,Checkout > shows an error when the card is declined,payments,,passed,passed,3551,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,2d543a551e691b0f9c10bf9ad89cd84d,tests/checkout.spec.ts,firefox,Checkout > guest > creates an account at the end,,,passed,passed,6065,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,505be73085663a8464b7070fda7d1686,tests/orders.spec.ts,firefox,Orders > lists the newest order first,,,passed,passed,2336,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,1e230673970adec7d3165cbfb4c83db4,tests/orders.spec.ts,firefox,Orders > downloads the invoice,,,skipped,skipped,0,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,daa4399cd09e37560d3756dd4ce9cd8d,tests/orders.spec.ts,firefox,Orders > cancels an order,,,not_run,passed,0,0,,false,,
+versatile-sh/vtc,50322554217,1,playwright,9af62171011002e372658e276785e2c5,tests/home.visual.spec.ts,firefox,Home page > matches the reference image,visual,,passed,passed,2419,0,,false,,

@@ -32,6 +32,20 @@ The server reads the artifact once per run, like a JUnit report, and keeps what 
 | `GET /api/tests` | `vtc` totals (records, cache hit rate, time saved, CPU, peak memory) and the shard sets with their balance (slowest shard over the mean of the shards of one run) |
 | MCP `get_test_profile` | The same for an agent, for one repository and optionally one test or package |
 
+## Follow a browser suite
+
+`vtc spec test --shard <i>` writes a line to `.vtc/spec/<i>/progress.ndjson` when a spec starts and when it ends. Name that file in the sampler and the Tests tab of the run shows each spec as it ends, with no reporter to add:
+
+```yaml
+- uses: versatile-sh/mitoshi/action@<commit-sha>
+  with:
+    relay: otlp
+    endpoint: https://mitoshi.example.com
+    progress-file: .vtc/spec/${{ matrix.shard }}/progress.ndjson
+```
+
+[Browser tests](27-end-to-end-tests.md#while-the-suite-runs) has the whole workflow and what the tab shows. The results of the shard come from its record folder, uploaded as an artifact.
+
 ## Give the timings back to vtc
 
 vtc balances shards from a timing file (`--times`, default `.vtc/times.json`). Mitoshi can build one from the records of the last 20 completed runs of a branch: the median time of each package and test, in the same format vtc writes, so vtc reads it unchanged.

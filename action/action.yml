@@ -24,10 +24,10 @@ inputs:
     description: time between samples
     default: 2s
   progress-file:
-    description: file the test runner tees its output into
+    description: file the test runner tees its output into, or the progress file of a browser suite
     default: ""
   progress-format:
-    description: gojson, vtc, junit, trx, jest, tap, libtest or auto
+    description: gojson, vtc, junit, trx, jest, tap, libtest, specs (the progress file of a browser suite) or auto
     default: auto
   summary:
     description: append the footprint table to the job summary on stop
@@ -53,10 +53,19 @@ runs:
         path: ${{ runner.tool_cache }}/mitoshi
         key: mitoshi-sampler-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
     - if: inputs.command == 'start' && inputs.setup-go == 'true' && inputs.version == ''
+      id: before
+      shell: bash
+      run: echo "toolchain=${GOTOOLCHAIN:-}" >> "$GITHUB_OUTPUT"
+    - if: inputs.command == 'start' && inputs.setup-go == 'true' && inputs.version == ''
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: ${{ github.action_path }}/../go.mod
         cache: false
+    - if: inputs.command == 'start' && inputs.setup-go == 'true' && inputs.version == ''
+      shell: bash
+      env:
+        TOOLCHAIN: ${{ steps.before.outputs.toolchain }}
+      run: echo "GOTOOLCHAIN=$TOOLCHAIN" >> "$GITHUB_ENV"
     - if: inputs.command == 'start'
       shell: bash
       env:
@@ -69,6 +78,7 @@ runs:
         MITOSHI_INTERVAL: ${{ inputs.interval }}
         MITOSHI_PROGRESS_FILE: ${{ inputs.progress-file }}
         MITOSHI_PROGRESS_FORMAT: ${{ inputs.progress-format }}
+        MITOSHI_JOB_ID: ${{ job.check_run_id }}
         GITHUB_TOKEN: ${{ github.token }}
       run: |
         bin=""

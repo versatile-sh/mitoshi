@@ -138,6 +138,11 @@
   inline-size: 5rem;
   text-align: end;
 }
+@container dt (max-width: 52rem) {
+  .dt.is-stack .run-duration {
+    text-align: start;
+  }
+}
 .runs-mix {
   display: flex;
   flex-wrap: wrap;
@@ -153,6 +158,6 @@
 .runs-mix .sharestack-bar {
   block-size: var(--space-2);
 }
-.runs-table .row-meta .truncate {
+.runs-table .row-meta > .truncate {
   max-inline-size: min(100%, 18ch);
 }

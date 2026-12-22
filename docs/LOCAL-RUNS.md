@@ -52,7 +52,7 @@ The combined stdout and stderr of every step is also kept as the job log, in the
 | --- | --- | --- |
 | `--store` | `file:$XDG_STATE_HOME/mitoshi` (`~/.local/state/mitoshi`) | Where runs and samples are kept |
 | `--server` | `http://127.0.0.1:7788` | Local server that receives live samples; only loopback addresses are accepted |
-| `--ingest-token` | `$MITOSHI_INGEST_TOKEN`, then `$XDG_RUNTIME_DIR/mitoshi/ingest-token` | Per-process token of the local server |
+| `--ingest-token` | `$MITOSHI_INGEST_TOKEN`, then `$XDG_RUNTIME_DIR/mitoshi/ingest-token` (`ingest-token-<port>` when `--server` is not on port 7788) | Per-process token of the local server |
 | `--interval` | `2s` | Time between runner samples |
 
 Runner samples (CPU, memory, disk, network, pressure, top processes) are taken every 2 s with the same collectors as `sample` and attributed to the job. They are written to the store and, when a local server accepts the token, pushed to `POST /api/ingest` so the open dashboard moves while the command runs. A missing server or token is silent unless `--server` was given.

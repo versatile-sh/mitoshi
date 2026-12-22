@@ -5,6 +5,7 @@ import { useScopeRepo } from '../../app/route'
 import { useVariables } from '../../app/variables'
 import { isRunSummaries } from '../../model/guards'
 import { newestFirst, scopeRuns } from './derive'
+import type { Answer } from './firstRead'
 import type { FleetData } from './types'
 import { useMemo } from 'react'
 import { mapLimit } from '../../lib/mapLimit'
@@ -40,11 +41,24 @@ export const useRepoList = (): string[] => {
   return useMemo(() => inOrg(all, org), [all, org])
 }
 
-/** Every run of every followed repository (of the open repository inside a repository scope), filtered by the URL variables and, outside demo mode, the time range. */
-export const useFleetRuns = () => {
+const useReposInView = (): string[] => {
   const followed = useRepoList()
   const scope = useScopeRepo()
-  const repos = useMemo(() => (scope ? [scope] : followed), [scope, followed])
+  return useMemo(() => (scope ? [scope] : followed), [scope, followed])
+}
+
+/** When the lists of runs on screen were asked for and whether newer ones are on their way, null while nothing shows them. */
+export const useFleetProgress = (): Answer | null => {
+  const { started, fetching } = fleetApi.endpoints.fleet.useQueryState(
+    { repos: useReposInView() },
+    { selectFromResult: (r) => ({ started: r.startedTimeStamp, fetching: r.isFetching }) },
+  )
+  return started === undefined ? null : { started, fetching }
+}
+
+/** Every run of every followed repository (of the open repository inside a repository scope), filtered by the URL variables and, outside demo mode, the time range. */
+export const useFleetRuns = () => {
+  const repos = useReposInView()
   const vars = useVariables()
   const time = useTimeRange()
   const { mode } = useConfig()

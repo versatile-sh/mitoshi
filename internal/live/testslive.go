@@ -3,6 +3,7 @@ package live
 import (
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -10,6 +11,7 @@ import (
 type liveJob struct {
 	state   model.JobTests
 	lastRes int64
+	heard   time.Time
 }
 
 type liveRun struct {
@@ -17,16 +19,22 @@ type liveRun struct {
 	touched uint64
 }
 
+type attemptKey struct {
+	repo    string
+	id      int64
+	attempt int
+}
+
 type testStore struct {
 	mu   sync.Mutex
-	runs map[sampleKey]*liveRun
+	runs map[attemptKey]*liveRun
 	tick uint64
 }
 
-func newTestStore() *testStore { return &testStore{runs: make(map[sampleKey]*liveRun)} }
+func newTestStore() *testStore { return &testStore{runs: make(map[attemptKey]*liveRun)} }
 
-func (s *testStore) apply(ref model.RunRef, b model.TestBatch) error {
-	k := sampleKey{ref.Repo, ref.ID}
+func (s *testStore) apply(ref model.RunRef, b model.TestBatch, heard time.Time) (bool, error) {
+	k := attemptKey{ref.Repo, ref.ID, ref.Attempt}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	lr := s.runs[k]
@@ -38,7 +46,7 @@ func (s *testStore) apply(ref model.RunRef, b model.TestBatch) error {
 	j := lr.jobs[b.JobID]
 	if j == nil {
 		if len(lr.jobs) >= maxJobsPerRun {
-			return ErrTooManyJobs
+			return false, ErrTooManyJobs
 		}
 		j = &liveJob{}
 		lr.jobs[b.JobID] = j
@@ -46,8 +54,9 @@ func (s *testStore) apply(ref model.RunRef, b model.TestBatch) error {
 	s.tick++
 	lr.touched = s.tick
 	if j.state.Seq != 0 && b.Seq <= j.state.Seq && !b.T.After(j.state.T) {
-		return nil
+		return false, nil
 	}
+	j.heard = heard
 	if b.Seq <= j.state.Seq {
 		j.lastRes = 0
 		j.state.Finished = nil
@@ -55,30 +64,20 @@ func (s *testStore) apply(ref model.RunRef, b model.TestBatch) error {
 	st := &j.state
 	st.JobID, st.Seq, st.T, st.Runner = b.JobID, b.Seq, b.T, b.Runner
 	st.Done, st.Total, st.Failed = b.Done, b.Total, b.Failed
-	st.Running, st.RunningMore, st.Dropped = b.Running, b.RunningMore, b.Dropped
+	st.Running, st.RunningMore, st.Dropped, st.Suite = b.Running, b.RunningMore, b.Dropped, b.Suite
 	for _, r := range b.Finished {
 		if r.Seq > j.lastRes {
 			j.lastRes = r.Seq
 			st.Finished = append(st.Finished, r)
 		}
 	}
-	trimFinished(st)
-	return nil
+	st.Finished, _ = model.TrimResults(st.Finished, model.MaxLiveFinished, st.Suite != nil)
+	return true, nil
 }
 
-func trimFinished(st *model.JobTests) {
-	for len(st.Finished) > model.MaxLiveFinished {
-		i := slices.IndexFunc(st.Finished, func(r model.TestResult) bool { return r.Outcome != model.OutcomeFail })
-		if i < 0 {
-			i = 0
-		}
-		st.Finished = slices.Delete(st.Finished, i, i+1)
-	}
-}
-
-func (s *testStore) evictLocked(keep sampleKey) {
+func (s *testStore) evictLocked(keep attemptKey) {
 	for len(s.runs) > maxSampledRuns {
-		var oldest sampleKey
+		var oldest attemptKey
 		var at uint64
 		found := false
 		for k, lr := range s.runs {
@@ -93,10 +92,22 @@ func (s *testStore) evictLocked(keep sampleKey) {
 	}
 }
 
-func (s *testStore) get(ref model.RunRef) []model.JobTests {
+func (s *testStore) runLocked(ref model.RunRef) *liveRun {
+	k := attemptKey{ref.Repo, ref.ID, ref.Attempt}
+	if ref.Attempt == 0 {
+		for have := range s.runs {
+			if have.repo == k.repo && have.id == k.id && have.attempt > k.attempt {
+				k = have
+			}
+		}
+	}
+	return s.runs[k]
+}
+
+func (s *testStore) get(ref model.RunRef, now time.Time) []model.JobTests {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	lr := s.runs[sampleKey{ref.Repo, ref.ID}]
+	lr := s.runLocked(ref)
 	if lr == nil {
 		return nil
 	}
@@ -105,6 +116,7 @@ func (s *testStore) get(ref model.RunRef) []model.JobTests {
 		st := j.state
 		st.Running = slices.Clone(st.Running)
 		st.Finished = slices.Clone(st.Finished)
+		st.SilentS = max(now.Sub(j.heard).Seconds(), 0)
 		out = append(out, st)
 	}
 	slices.SortFunc(out, func(a, b model.JobTests) int { return int(a.JobID - b.JobID) })
@@ -128,20 +140,26 @@ func (p *Poller) IngestTests(ref model.RunRef, b model.TestBatch) error {
 	if err != nil {
 		return err
 	}
-	if err := p.tests.apply(ref, b); err != nil {
+	kept, err := p.tests.apply(ref, b, p.now())
+	if err != nil {
 		return err
 	}
-	r.mu.Lock()
-	run := ref
-	p.publish(r, p.event(model.EventRunTests, 0, &run, b))
-	r.mu.Unlock()
+	if kept {
+		p.publishTests(r, ref, b)
+	}
 	return nil
 }
 
-// RunTests returns the live per-test state of every job of a run that pushed one.
+func (p *Poller) publishTests(r *repoState, ref model.RunRef, b model.TestBatch) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p.publish(r, p.event(model.EventRunTests, 0, &ref, b))
+}
+
+// RunTests returns the live per-test state of every job of one attempt of a run, or of its newest attempt when ref names none.
 func (p *Poller) RunTests(ref model.RunRef) []model.JobTests {
 	if r := p.repo(ref.Repo); r != nil {
 		ref.Repo = r.name
 	}
-	return p.tests.get(ref)
+	return p.tests.get(ref, p.now())
 }

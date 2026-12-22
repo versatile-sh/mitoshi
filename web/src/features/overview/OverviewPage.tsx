@@ -60,10 +60,10 @@ export const OverviewPage = () => {
   const custom = panels !== undefined && panels !== defaultPanels
   return (
     <Page
-      title="Fleet overview"
+      title="Home"
       subtitle={`Up to 50 recent runs per repository · ${timeLabel(time).toLowerCase()}`}
       className="fit"
-      actions={
+      views={
         custom ? (
           <Segmented
             label="Home view"

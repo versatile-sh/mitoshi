@@ -44,9 +44,52 @@ describe('readReport', () => {
     for (const body of [null, 'x', [], { runs: 'none' }]) expect(readReport(body).runs).toEqual([])
   })
 
+  it('reads what the attempt kept of earlier ones, and nothing when the server names none', () => {
+    const carried = [{ from_attempt: 1, shards: [2], specs: 1, tests: 3 }]
+    const [kept, own] = readReport({
+      runs: [
+        { carried, specs: [{ from_attempt: 1 }], tests: [{ from_attempt: 1 }] },
+        { specs: [{}], tests: [{}] },
+      ],
+    }).runs
+    expect(kept?.carried).toEqual(carried)
+    expect([kept, own].map((r) => [r?.specs[0]?.from_attempt, r?.tests[0]?.from_attempt])).toEqual([
+      [1, 1],
+      [0, 0],
+    ])
+    expect(own?.carried).toEqual([])
+    expect(
+      readTestDetail({ attempts: [{ from_attempt: 1 }, {}] }).attempts.map((a) => a.from_attempt),
+    ).toEqual([1, 0])
+  })
+
+  it('tells a run that goes, with or without a machine that reported, from one that ended', () => {
+    expect(readReport({ machines: [] }).machines).toEqual([])
+    expect(readReport({}).machines).toBeUndefined()
+    const sent = {
+      framework: 'cypress',
+      machine: 'e2e (1)',
+      shard: 1,
+      specs: 4,
+      totals: { tests: 9, flaky: null },
+    }
+    const jobs = [{ job_id: 7, specs: 4, totals: { tests: 9 } }]
+    const trouble = [{ test: 'a', at: '2026-12-21T12:00:00Z' }, { test: 'b' }]
+    expect(readReport({ machines: [{ ...sent, jobs, trouble }] }).machines).toMatchObject([
+      { ...sent, projects: [], jobs, trouble: [trouble[0], { test: 'b', at: null }] },
+    ])
+  })
+
   it('does not open the detail unless the server says the reader may', () => {
     expect(readReport({}).can_read_detail).toBe(false)
     expect(readReport({ can_read_detail: 'yes' }).can_read_detail).toBe(false)
+  })
+
+  it('takes a Jira project only with an address a link can use', () => {
+    const jira = { site: 'https://jira.example.com', project: 10000, issue_type: 10004 }
+    expect(readReport({ jira }).jira).toEqual(jira)
+    expect(readReport({}).jira).toBeNull()
+    expect(readReport({ jira: { ...jira, site: 'javascript:alert(1)' } }).jira).toBeNull()
   })
 })
 
@@ -143,6 +186,14 @@ describe('the lists over time', () => {
       flaky_rate: null,
       trend: [{ flaky_rate: null }],
     })
+  })
+
+  it('keep the size of a day without a whole report unknown', () => {
+    const trend = [
+      { day: 'd', tests: 26, specs: 5 },
+      { day: 'e', tests: null, specs: null },
+    ]
+    expect(readFleet({ trend }).trend).toMatchObject(trend)
   })
 })
 

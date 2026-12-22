@@ -31,6 +31,7 @@ func runForeground(ctx context.Context, cfg config, getenv func(string) string, 
 		return err
 	}
 	now := time.Now
+	since := now()
 	var api *github.Client
 	if token, err := github.Token(ctx); err == nil && token != "" {
 		api = github.NewClient(token, getenv("GITHUB_API_URL"))
@@ -48,7 +49,7 @@ func runForeground(ctx context.Context, cfg config, getenv func(string) string, 
 	l.enc = json.NewEncoder(l.w)
 	if cfg.progressFile != "" {
 		l.tail = progress.NewTailer(progress.Options{
-			Path: cfg.progressFile, Format: cfg.progressFormat, Total: cfg.progressTotal, PlanPath: cfg.progressPlan, Shard: cfg.progressShard,
+			Path: cfg.progressFile, Format: cfg.progressFormat, Total: cfg.progressTotal, PlanPath: cfg.progressPlan, Shard: cfg.progressShard, Since: since,
 		})
 	}
 	ticker := time.NewTicker(cfg.interval)

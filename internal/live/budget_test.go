@@ -113,6 +113,39 @@ func TestColdStartOfFiftyRepositoriesNeverSpendsMoreThanItsShareAndResumesAfterT
 	waitWithin(t, 3*time.Second, func() bool { s, _ := p.Sync(repos[0]); return s.Stale == "" })
 }
 
+func TestFirstOpeningOfManyRepositoriesOnDemandListsThemAllWithinTheBudget(t *testing.T) {
+	const limit = 1000
+	fake := newQuotaServer(limit, time.Now().Add(time.Hour))
+	defer fake.Close()
+	client := github.NewClient("tok", fake.URL)
+	gov := github.NewGovernor(20, nil)
+	client.SetGovernor(gov)
+	repos := make([]string, 45)
+	for i := range repos {
+		repos[i] = fmt.Sprintf("o/r%d", i)
+	}
+	p := New(Options{Repos: repos, Source: github.NewSource(client), Budget: gov, OnDemand: func(string) bool { return true }})
+	p.v = fakeViewer{}
+	startPoller(t, p)
+	for _, name := range repos {
+		p.Runs(name)
+	}
+	waitWithin(t, 5*time.Second, func() bool {
+		for _, name := range repos {
+			if s, _ := p.Sync(name); s.Syncing || s.SyncedAt == nil {
+				return false
+			}
+		}
+		return true
+	})
+	if pace := gov.Pace(); pace.Paused {
+		t.Fatal("the first opening spent the whole budget, so nothing can be refreshed before the reset")
+	}
+	if _, total := fake.snapshot(); total > limit*20/100 {
+		t.Fatalf("sent %d requests, above the share", total)
+	}
+}
+
 func waitWithin(t *testing.T, d time.Duration, ok func() bool) {
 	t.Helper()
 	end := time.Now().Add(d)

@@ -12,11 +12,9 @@ It does not run anything for you, change your workflows or write to GitHub unles
 - Failures cut out of the job log, with a hint for each.
 - The same data as JSON, Markdown, a step summary, a pull request comment or [MCP tools](10-cli-tui-mcp.md).
 
-![Run page with the Summary tab](../assets/screenshots/run-summary.png)
+![The jobs of a run on one time axis](../site/public/shots/pipeline-dark-1080.webp)
 
-![Job graph timeline](../assets/screenshots/pipeline-timeline.png)
-
-Screenshots are placeholders until they are captured into `docs/assets/screenshots/`.
+![Why the failed runs failed](../site/public/shots/failures-dark-1080.webp)
 
 ## Modes
 

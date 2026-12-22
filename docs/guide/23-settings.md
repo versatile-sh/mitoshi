@@ -1,20 +1,20 @@
 # Settings
 
-**Settings** (`g` then `s`) is one page with a tab for each concern. Tabs have their own addresses, such as `#/settings/data`, so you can link to one. Changes to followed repositories, polling, detectors and thresholds are written to the `mitoshi.yaml` in use and applied to the running server.
+**Settings** (`g` then `s`) is one page with four tabs: General, Detection, Connections and Security. A tab that holds several pages has a switch at the end of the tabs. Every page has its own address, such as `#/settings/data`, so you can link to one. Changes to followed repositories, polling, detectors and thresholds are written to the `mitoshi.yaml` in use and applied to the running server.
 
 ## Tabs
 
-| Tab | What you do there |
+| Page | What you do there |
 |---|---|
-| **General** | Follow or unfollow repositories (adding one checks that the token can read it), set the fast and slow poll intervals, set how many history runs detectors compare with, and star favourites |
-| **Detectors** | Turn a detector on or off and tune its thresholds. An empty box goes back to the default |
-| **Display** | Theme, density, time zone, number and duration formats, default time range and default refresh. Kept in this browser only |
-| **Data** | The store (kind and path), retention for runs, samples, logs and audit when the server exposes it, whether the sweep is enforced, the server caches, and buttons to clear the browser cache and the server caches |
-| **Tokens and connection** | Where the GitHub token comes from, its scopes and rate limit, the sampler ingest token, the run data source per repository and your session. Values are never shown |
-| **Organizations** | Administrators only, when the server discovers repositories: tick the owners to show (with their repository counts) or choose Show all. Saved, audited and applied at once to the sidebar, fleet pages and polling; read-only with the reason when `--org` or `discover.orgs` fixes it. See [quick start](02-quick-start-local.md) |
-| **Integrations** | MCP clients, the GitHub App and webhook, run sources and sinks: [data sources](22-data-sources.md) |
-| **Access**, **Audit log**, **Policy**, **Compliance** | Administrators of a team server only: [auth and access](07-auth-and-access.md) and [governance](../GOVERNANCE.md) |
-| **CI prices** | Administrators only: the multiplier and the dollars per minute of each runner class, and the self-hosted rate, that price the [CI cost](25-ci-cost.md) page. Saves are versioned and audited |
+| **General**, Repositories | Follow or unfollow repositories (adding one checks that the token can read it), set the fast and slow poll intervals, set how many history runs detectors compare with, and star favourites |
+| **General**, Display | Theme, density, time zone, number and duration formats, default time range and default refresh. Kept in this browser only |
+| **General**, Data | The store (kind and path), retention for runs, samples, logs and audit when the server exposes it, whether the sweep is enforced, the server caches, and buttons to clear the browser cache and the server caches |
+| **Detection**, Detectors | Turn a detector on or off and tune its thresholds. An empty box goes back to the default |
+| **Detection**, CI prices | Administrators only: the multiplier and the dollars per minute of each runner class, and the self-hosted rate, that price the [CI cost](25-ci-cost.md) page. Saves are versioned and audited |
+| **Connections**, Tokens | Where the GitHub token comes from, its scopes and rate limit, the sampler ingest token, the run data source per repository and your session. Values are never shown |
+| **Connections**, Organizations | Administrators only, when the server discovers repositories: tick the owners to show (with their repository counts) or choose Show all. Saved, audited and applied at once to the sidebar, fleet pages and polling; read-only with the reason when `--org` or `discover.orgs` fixes it. See [quick start](02-quick-start-local.md) |
+| **Connections**, Integrations | MCP clients, the GitHub App and webhook, run sources and sinks: [data sources](22-data-sources.md) |
+| **Security**: Access, Policy, Audit log, Compliance | Administrators of a team server only: [auth and access](07-auth-and-access.md) and [governance](../GOVERNANCE.md) |
 | **Assistant** | Administrators only, and only when the operator configured the assistant: the operator ceiling and the organization switches. See [the AI assistant](18-ai-assistant.md) |
 
 ## Where changes go
@@ -30,6 +30,6 @@ An invalid value is refused with the field named. A new repository is rejected w
 
 ## What stays in the file
 
-Sinks, your own rules, external detectors, the dashboard panels and `features` are edited in `mitoshi.yaml`: see [configuration](08-configuration.md). Keys the page does not manage are left untouched when it saves.
+Sinks, your own rules, external detectors, the dashboard panels, `features`, the [Jira project](../CONFIG.md#issues) of new issues and the repositories with a [badge](../CONFIG.md#badges) are edited in `mitoshi.yaml`: see [configuration](08-configuration.md). Keys the page does not manage are left untouched when it saves.
 
 The API behind the page is `GET` and `PATCH /api/settings`, described in [CONFIG.md](../CONFIG.md#repos-and-polling).

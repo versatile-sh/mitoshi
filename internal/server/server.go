@@ -74,6 +74,7 @@ type Deps struct {
 	Discover      *fleet.TeamDiscovery
 	HookClient    func(ctx context.Context) (*github.Client, error)
 	Rediscover    func()
+	Listing       func() bool
 	UserClient    func(token string) *github.Client
 
 	PlatformMetrics func(w io.Writer)
@@ -446,6 +447,7 @@ func (s *Server) newAPI() *api.Handlers {
 		GitHubReason:  s.ghActionsH.Reason(),
 		Prices:        s.settingsH.CostPrices,
 		Rediscover:    s.deps.Rediscover,
+		Listing:       s.deps.Listing,
 		E2E:           s.deps.E2E,
 	}
 	if id := s.deps.Identity; id != nil {

@@ -3,8 +3,6 @@ package tui
 
 import (
 	"context"
-	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	xterm "github.com/charmbracelet/x/term"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/live"
@@ -298,35 +297,25 @@ func (r *repoList) Set(v string) error {
 
 // Main runs the tui command: flags, then the same source, engine and poller as serve, in process.
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	fs := cli.New("tui", "[<run-url>]", "Shows the runs of one or more repositories, or one run, in the terminal.").First("repo")
 	var repos repoList
-	fs.Var(&repos, "repo", "repository owner/name to list (repeatable)")
-	apiURL := fs.String("api-url", "", "GitHub API base URL (GitHub Enterprise Server)")
-	server := fs.String("server", "", "team server URL: read runs with the session saved by mitoshi login")
-	var rest []string
-	for {
-		if err := fs.Parse(args); err != nil {
-			if errors.Is(err, flag.ErrHelp) {
-				return 0
-			}
-			return 2
-		}
-		if fs.NArg() == 0 {
-			break
-		}
-		rest = append(rest, fs.Arg(0))
-		args = fs.Args()[1:]
-	}
-	if len(rest) > 1 || (len(rest) == 0 && len(repos) == 0 && *server == "") {
-		fmt.Fprintln(stderr, "usage: mitoshi tui [--server url] [--repo owner/name ...] [<run-url>]")
-		return 2
+	fs.Var(&repos, "repo", "a repository to list, as `owner/name`; repeatable")
+	apiURL := fs.String("api-url", "", "GitHub API `URL`, for GitHub Enterprise Server")
+	server := fs.String("server", "", "read from the team server at this `URL`, with the session of mitoshi login")
+	rest, code, ok := fs.Read(args, stdout, stderr)
+	switch {
+	case !ok:
+		return code
+	case len(rest) > 1:
+		return fs.Misuse(stderr, "it opens one run at a time.")
+	case len(rest) == 0 && len(repos) == 0 && *server == "":
+		return fs.Misuse(stderr, "say what to show: --repo owner/name, or the address of a run.")
 	}
 	var start *model.RunRef
 	if len(rest) == 1 {
 		repo, id, attempt, err := github.ParseRunURL(rest[0])
 		if err != nil {
-			fmt.Fprintln(stderr, "mitoshi tui: not a GitHub Actions run URL")
+			fmt.Fprintln(stderr, "mitoshi tui: that is not the address of a run, https://github.com/owner/name/actions/runs/123.")
 			return 2
 		}
 		start = &model.RunRef{Provider: "github", Repo: repo, ID: id, Attempt: attempt}
@@ -343,7 +332,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	token, err := github.Token(ctx)
 	if err != nil {
-		fmt.Fprintln(stderr, "mitoshi: no GitHub token found; "+github.NoTokenHint)
+		fmt.Fprintln(stderr, "mitoshi: no GitHub token found. "+github.NoTokenHelp)
 		return 1
 	}
 	client := github.NewClient(token, *apiURL)

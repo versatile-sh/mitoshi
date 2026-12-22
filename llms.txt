@@ -26,7 +26,7 @@
 
 - `mitoshi serve --repo owner/name [--repo ...] [--store file:<dir>] [--open]`: local dashboard on `127.0.0.1:7788`; the token stays in the process
 - `mitoshi watch <run-url>`: the same, opened on one run
-- `mitoshi analyze <run-url> --format json|md`: the analysis of one run; `--fail-on <severity>` exits 3 on a finding at or above it; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` keeps one pull request comment
+- `mitoshi analyze <run-url> --format json|md`: the analysis of one run; `--fail-on <severity>` exits 3 on a finding at or above it; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` keeps one pull request comment; `--status` posts the browser tests of the run as a commit status
 - `mitoshi mcp`: a read-only MCP server on stdio. Tools: `list_runs` (repo, limit, branch, workflow), `get_run` (url), `analyze_run` (url), `get_fix_prompt` (url), `get_findings` (url, min_severity), `compare_runs` (url_a, url_b)
 - `mitoshi server --config <file>`: the team server (webhooks, GitHub App, Postgres, sign-in, OIDC sample ingest)
 - `mitoshi sample`: the in-job sampler, started by the action `versatile-sh/mitoshi/action`

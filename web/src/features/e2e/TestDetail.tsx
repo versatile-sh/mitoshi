@@ -28,8 +28,9 @@ import {
 } from './derive'
 import { useE2ETest, useE2eHistoryQuery } from './e2eApi'
 import { Evidence } from './Evidence'
+import { IssueMenu } from './IssueMenu'
 import { OutcomeIcon, TestMarks, Waiting } from './parts'
-import type { E2EAttempt, E2ERun, E2ETest, E2ETestDetail } from './types'
+import type { E2EAttempt, E2ERun, E2ETest, E2ETestDetail, JiraProject } from './types'
 
 const isTyping = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
@@ -65,7 +66,6 @@ const CopyForAI = ({ run, report, test, detail }: Shown & { detail: E2ETestDetai
   const past = useE2eHistoryQuery({ repo: run.repo, test: test.id }).currentData
   return (
     <CopyButton
-      className="e2e-copy"
       text={() =>
         [
           headForAI(1, report, facts, location.href),
@@ -79,9 +79,9 @@ const CopyForAI = ({ run, report, test, detail }: Shown & { detail: E2ETestDetai
   )
 }
 
-type HeadProps = Shown & { back: string; link: (id: string) => string; copy: ReactNode }
+type HeadProps = Shown & { back: string; link: (id: string) => string; tools: ReactNode }
 
-const Head = ({ run, report, test: t, back, link, copy }: HeadProps) => {
+const Head = ({ run, report, test: t, back, link, tools }: HeadProps) => {
   const step = failureStep(report.tests, report.failure_groups, t.id)
   const prev = step.prev ? link(step.prev) : null
   const next = step.next ? link(step.next) : null
@@ -96,7 +96,7 @@ const Head = ({ run, report, test: t, back, link, copy }: HeadProps) => {
           <LinkButton href={href({ name: 'e2e', repo: run.repo, test: t.id })} icon="clock">
             Test history
           </LinkButton>
-          {copy}
+          {tools}
         </div>
         {step.total > 0 ? (
           <div className="e2e-head-actions" role="group" aria-label="Failures of this run">
@@ -139,6 +139,7 @@ const Head = ({ run, report, test: t, back, link, copy }: HeadProps) => {
 
 export type TestDetailProps = Shown & {
   canRead: boolean
+  jira: JiraProject | null
   retry: number | undefined
   back: string
   link: (id: string) => string
@@ -146,20 +147,40 @@ export type TestDetailProps = Shown & {
 }
 
 /** One test of a run: its attempts, and for the one on screen the error with its code, what the browser showed, the steps and the files. */
-export const TestDetail = ({ run, report, test, canRead, retry, back, link, onAttempt }: TestDetailProps) => {
+export const TestDetail = ({
+  run,
+  report,
+  test,
+  canRead,
+  jira,
+  retry,
+  back,
+  link,
+  onAttempt,
+}: TestDetailProps) => {
   const { currentData, isError, reading, error, refetch } = useE2ETest({ ...run, test: test.id }, !canRead)
   const attempts = currentData?.attempts ?? []
   const at = retry !== undefined && retry < attempts.length ? retry : openingAttempt(attempts)
-  const copy =
-    canRead && (test.outcome === 'failed' || test.outcome === 'flaky') ? (
-      <CopyForAI run={run} report={report} test={test} detail={currentData} />
+  const unread = isError && !currentData && !reading
+  const tools =
+    test.outcome === 'failed' || test.outcome === 'flaky' ? (
+      <div className="e2e-head-actions">
+        {canRead ? <CopyForAI run={run} report={report} test={test} detail={currentData} /> : null}
+        <IssueMenu
+          run={run}
+          test={test}
+          attempts={attempts}
+          jira={jira}
+          evidence={!canRead ? 'closed' : currentData ? 'read' : unread ? 'unread' : 'waiting'}
+        />
+      </div>
     ) : null
   return (
     <div className="pane pane-tests fill-host" key={test.id}>
       <span className="visually-hidden" role="status">
         {frameworkLabel[report.framework]} test {titleOf(test)}, {outcomeLabel[test.outcome].toLowerCase()}
       </span>
-      <Head run={run} report={report} test={test} back={back} link={link} copy={copy} />
+      <Head run={run} report={report} test={test} back={back} link={link} tools={tools} />
       {!canRead ? (
         <Cell id="e2e-facts" title="Details are not open to you" size="grow">
           <Empty title="You can see the result, not the evidence">
@@ -170,7 +191,7 @@ export const TestDetail = ({ run, report, test, canRead, retry, back, link, onAt
             </RouteLink>
           </Empty>
         </Cell>
-      ) : isError && !currentData && !reading ? (
+      ) : unread ? (
         <Cell id="e2e-facts" title="Attempts" size="grow">
           <ErrorState error={error} onRetry={() => void refetch()} />
         </Cell>

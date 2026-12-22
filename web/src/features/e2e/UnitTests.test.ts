@@ -5,6 +5,7 @@ import { unitJob } from './UnitTests'
 const job = (job_id: number, failed: number): JobTests => ({
   job_id,
   seq: 1,
+  t: 0,
   runner: 'go',
   done: 3,
   total: 3,
@@ -13,6 +14,7 @@ const job = (job_id: number, failed: number): JobTests => ({
   running_more: 0,
   dropped: 0,
   finished: [],
+  suite: null,
   received_at: 0,
 })
 

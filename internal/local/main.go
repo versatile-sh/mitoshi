@@ -3,7 +3,6 @@ package local
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
@@ -45,27 +45,22 @@ func StateDir(getenv func(string) string, home func() (string, error)) string {
 	return filepath.Join(h, ".local", "state", "mitoshi")
 }
 
-func parseOptions(args []string, stderr io.Writer) (options, error) {
-	var o options
-	fs := flag.NewFlagSet("run", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.StringVar(&o.name, "name", "", "job name shown in the dashboard")
-	fs.Var(&o.steps, "step", `step as "name=command"; repeatable`)
-	fs.StringVar(&o.workflow, "workflow", "", "GitHub workflow file whose run: steps are executed")
-	fs.StringVar(&o.job, "job", "", "job id inside --workflow")
-	fs.StringVar(&o.store, "store", "", "store DSN; default file:$XDG_STATE_HOME/mitoshi")
-	fs.StringVar(&o.server, "server", "", "local server to push live samples to; default "+DefaultServer)
-	fs.StringVar(&o.token, "ingest-token", "", "ingest token of the local server; default read from the runtime token file")
-	fs.StringVar(&o.fromAct, "from-act", "", "file or - with the output of act --json")
-	fs.DurationVar(&o.interval, "interval", defaultInterval, "time between runner samples")
-	if err := fs.Parse(args); err != nil {
-		return o, err
+func parseOptions(args []string, stdout, stderr io.Writer) (o options, code int, ok bool) {
+	fs := cli.New("run", "[-- <command>...]", "Runs commands or a job of a workflow on this machine and records them like a run of GitHub Actions.").First("step", "workflow", "job").Leading()
+	fs.StringVar(&o.name, "name", "", "`name` of the job in the dashboard")
+	fs.Var(&o.steps, "step", "one step as `name=command`; repeatable")
+	fs.StringVar(&o.workflow, "workflow", "", "run the run: steps of this GitHub workflow `file`")
+	fs.StringVar(&o.job, "job", "", "the `id` of the job inside --workflow")
+	fs.StringVar(&o.store, "store", "", "store `DSN` (default file:$XDG_STATE_HOME/mitoshi)")
+	fs.StringVar(&o.server, "server", "", "`URL` of the local server that shows the run live (default "+DefaultServer+")")
+	fs.StringVar(&o.token, "ingest-token", "", "ingest `token` of that server (default: the one it left in its token file)")
+	fs.StringVar(&o.fromAct, "from-act", "", "record the output of act --json from this `file`, or from - for stdin")
+	fs.DurationVar(&o.interval, "interval", defaultInterval, "time between two samples of the machine")
+	if o.command, code, ok = fs.Read(args, stdout, stderr); !ok {
+		return o, code, false
 	}
-	o.command = fs.Args()
-	if o.interval < 250*time.Millisecond {
-		o.interval = 250 * time.Millisecond
-	}
-	return o, nil
+	o.interval = max(o.interval, 250*time.Millisecond)
+	return o, 0, true
 }
 
 func parseStep(v string) StepSpec {
@@ -115,12 +110,9 @@ func buildPlan(o options, dir string, readFile func(string) ([]byte, error)) (Pl
 
 // Main runs the run command and returns the exit code of the failing step, 0 on success and 2 on a usage error.
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	o, err := parseOptions(args, stderr)
-	if err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
+	o, code, ok := parseOptions(args, stdout, stderr)
+	if !ok {
+		return code
 	}
 	dir, err := os.Getwd()
 	if err != nil {
@@ -171,7 +163,7 @@ func buildPusher(o options, getenv func(string) string) (Pusher, bool, error) {
 		}
 		endpoint = v
 	}
-	token := ResolveToken(o.token, getenv, osReadFile)
+	token := ResolveToken(o.token, endpoint, getenv, osReadFile)
 	if token == "" {
 		return nil, explicit, nil
 	}

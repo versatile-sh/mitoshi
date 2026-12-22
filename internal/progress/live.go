@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -78,6 +77,8 @@ type tracker struct {
 	dropped  int
 	sent     int
 	seen     bool
+	suite    bool
+	rev      int
 	lastSig  string
 	lastSent time.Time
 }
@@ -246,7 +247,7 @@ func (t *tracker) add(r model.TestResult) {
 	}
 	t.sent++
 	t.pending = append(t.pending, r)
-	if len(t.pending) > maxPending {
+	if len(t.pending) > maxPending+model.MaxBatchResults {
 		t.trim(maxPending)
 	}
 }
@@ -273,14 +274,8 @@ func (t *tracker) end(pkg, name, outcome string, dur float64, out []string) {
 }
 
 func (t *tracker) trim(limit int) {
-	for len(t.pending) > limit {
-		i := slices.IndexFunc(t.pending, func(r model.TestResult) bool { return r.Outcome != model.OutcomeFail })
-		if i < 0 {
-			i = 0
-		}
-		t.pending = slices.Delete(t.pending, i, i+1)
-		t.dropped++
-	}
+	kept, dropped := model.TrimResults(t.pending, limit, t.suite)
+	t.pending, t.dropped = kept, t.dropped+dropped
 }
 
 func (t *tracker) capOutput() {
@@ -309,15 +304,11 @@ func (t *tracker) signature(running []model.LiveTest, done, total, failed int) s
 		}
 		b.WriteByte('\n')
 	}
-	fmt.Fprintf(&b, "%d/%d/%d", done, total, failed)
+	fmt.Fprintf(&b, "%d/%d/%d/%d", done, total, failed, t.rev)
 	return b.String()
 }
 
-func (t *tracker) batch(runner string, done, total, failed int) *model.TestBatch {
-	if !t.seen {
-		return nil
-	}
-	now := t.now()
+func (t *tracker) list(now time.Time) []model.LiveTest {
 	running := make([]model.LiveTest, 0, len(t.running))
 	for _, r := range t.running {
 		running = append(running, model.LiveTest{Pkg: r.pkg, Name: r.name, ElapsedS: r.elapsed(now), Paused: !r.pausedAt.IsZero()})
@@ -328,6 +319,15 @@ func (t *tracker) batch(runner string, done, total, failed int) *model.TestBatch
 		}
 		return key(running[i].Pkg, running[i].Name) < key(running[j].Pkg, running[j].Name)
 	})
+	return running
+}
+
+func (t *tracker) batch(runner string, done, total, failed int) *model.TestBatch {
+	if !t.seen {
+		return nil
+	}
+	now := t.now()
+	running := t.list(now)
 	more := 0
 	if len(running) > model.MaxLiveRunning {
 		more = len(running) - model.MaxLiveRunning

@@ -36,5 +36,18 @@ export const sourceLabel = (source: string): string => {
   return `the ${source} environment variable`
 }
 
+const leads: Record<string, string> = {
+  bad_credentials: 'GitHub rejected the token. It may be expired or revoked.',
+  rate_limited: 'GitHub is not answering until the rate limit resets.',
+  unreachable:
+    'Mitoshi could not reach GitHub. Check the network, or the --api-url of a GitHub Enterprise Server.',
+}
+
+/** Why GitHub is not connected, in one or two sentences. */
+export const missingLead = (status: Pick<GithubStatus, 'source' | 'problem'>): string =>
+  status.source === 'none'
+    ? 'Mitoshi found no token in MITOSHI_TOKEN, GH_TOKEN, GITHUB_TOKEN or gh auth token.'
+    : (leads[status.problem] ?? 'The token does not work.')
+
 export const repoScopeMissing = (scopes: string[] | null): boolean =>
   scopes !== null && !scopes.includes('repo') && !scopes.includes('public_repo')

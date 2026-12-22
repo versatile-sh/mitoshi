@@ -1,0 +1,173 @@
+{
+ "nodes": [
+  {
+   "id": "build",
+   "label": "build",
+   "job_ids": [
+    155260000001
+   ],
+   "status": "completed",
+   "conclusion": "success",
+   "pct": 100,
+   "duration_s": 126,
+   "queue_s": 4,
+   "cpu_avg": null,
+   "mem_peak_pct": null,
+   "findings": 0,
+   "lane": "ci"
+  },
+  {
+   "id": "unit",
+   "label": "unit",
+   "job_ids": [
+    155260000002
+   ],
+   "status": "completed",
+   "conclusion": "success",
+   "pct": 100,
+   "duration_s": 94,
+   "queue_s": 6,
+   "cpu_avg": null,
+   "mem_peak_pct": null,
+   "findings": 0,
+   "lane": "ci"
+  },
+  {
+   "id": "e2e (1, 5)",
+   "label": "e2e (1, 5)",
+   "job_ids": [
+    155260000011
+   ],
+   "status": "in_progress",
+   "conclusion": "",
+   "pct": 60,
+   "duration_s": 300,
+   "queue_s": 7,
+   "cpu_avg": null,
+   "mem_peak_pct": null,
+   "findings": 0,
+   "lane": "ci",
+   "matrix": {
+    "group": "e2e",
+    "index": 1,
+    "total": 5
+   }
+  },
+  {
+   "id": "e2e (2, 5)",
+   "label": "e2e (2, 5)",
+   "job_ids": [
+    155260000012
+   ],
+   "status": "completed",
+   "conclusion": "failure",
+   "pct": 100,
+   "duration_s": 77,
+   "queue_s": 7,
+   "cpu_avg": null,
+   "mem_peak_pct": null,
+   "findings": 0,
+   "lane": "ci",
+   "matrix": {
+    "group": "e2e",
+    "index": 2,
+    "total": 5
+   }
+  },
+  {
+   "id": "e2e (3, 5)",
+   "label": "e2e (3, 5)",
+   "job_ids": [
+    155260000013
+   ],
+   "status": "in_progress",
+   "conclusion": "",
+   "pct": 60,
+   "duration_s": 300,
+   "queue_s": 7,
+   "cpu_avg": null,
+   "mem_peak_pct": null,
+   "findings": 0,
+   "lane": "ci",
+   "matrix": {
+    "group": "e2e",
+    "index": 3,
+    "total": 5
+   }
+  },
+  {
+   "id": "e2e (4, 5)",
+   "label": "e2e (4, 5)",
+   "job_ids": [
+    155260000014
+   ],
+   "status": "in_progress",
+   "conclusion": "",
+   "pct": 60,
+   "duration_s": 300,
+   "queue_s": 7,
+   "cpu_avg": null,
+   "mem_peak_pct": null,
+   "findings": 0,
+   "lane": "ci",
+   "matrix": {
+    "group": "e2e",
+    "index": 4,
+    "total": 5
+   }
+  },
+  {
+   "id": "e2e (5, 5)",
+   "label": "e2e (5, 5)",
+   "job_ids": [
+    155260000015
+   ],
+   "status": "queued",
+   "conclusion": "",
+   "pct": 0,
+   "duration_s": 0,
+   "queue_s": 307,
+   "cpu_avg": null,
+   "mem_peak_pct": null,
+   "findings": 0,
+   "lane": "ci",
+   "matrix": {
+    "group": "e2e",
+    "index": 5,
+    "total": 5
+   }
+  }
+ ],
+ "edges": [
+  {
+   "from": "build",
+   "to": "unit"
+  },
+  {
+   "from": "build",
+   "to": "e2e (1, 5)"
+  },
+  {
+   "from": "build",
+   "to": "e2e (2, 5)"
+  },
+  {
+   "from": "build",
+   "to": "e2e (3, 5)"
+  },
+  {
+   "from": "build",
+   "to": "e2e (4, 5)"
+  },
+  {
+   "from": "build",
+   "to": "e2e (5, 5)"
+  }
+ ],
+ "lanes": [
+  {
+   "id": "ci",
+   "label": "CI"
+  }
+ ]
+}

@@ -41,7 +41,7 @@ export const DataTab = ({ doc }: { doc: SettingsDoc }) => {
                     { key: 'audit retention', value: keep(retention.auditDays) },
                     ...(retention.e2eDays === 0
                       ? []
-                      : [{ key: 'end-to-end test retention', value: keep(retention.e2eDays) }]),
+                      : [{ key: 'browser test retention', value: keep(retention.e2eDays) }]),
                     { key: 'sweep', value: retention.enforced ? 'Enforced' : 'Not enforced' },
                   ]
                 : [

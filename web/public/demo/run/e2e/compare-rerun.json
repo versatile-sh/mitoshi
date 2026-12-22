@@ -1,0 +1,50 @@
+{
+ "repo": "versatile-sh/vtc",
+ "run_id": 50951038543,
+ "run_attempt": 2,
+ "run_number": 1117,
+ "workflow": "ci",
+ "running": false,
+ "base_branch": "main",
+ "runs": [
+  {
+   "framework": "cypress",
+   "base": null,
+   "no_base": "no_report",
+   "looked": 10,
+   "gaps": [],
+   "duration_ms": null,
+   "totals": {
+    "tests": 4,
+    "passed": 4,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "not_run": 0
+   },
+   "failed": {
+    "new": null,
+    "known": null,
+    "unknown": {
+     "count": 0,
+     "tests": []
+    },
+    "fixed": null
+   },
+   "flaky": {
+    "new": null,
+    "known": null,
+    "unknown": {
+     "count": 0,
+     "tests": []
+    },
+    "gone": null
+   },
+   "added": null,
+   "removed": null,
+   "changed": null
+  }
+ ],
+ "coverage": [],
+ "can_read_detail": true
+}

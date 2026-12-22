@@ -5,11 +5,15 @@ import { href, runHref, type Route } from '../../app/route'
 import { plural } from '../../lib/format'
 import { listOrgs, orgsOf } from '../../lib/workspace'
 import type { AppConfig, RunSummary } from '../../model/types'
-import { Button, CodeBlock, Empty, LinkButton } from '../../ui'
+import { Button, CodeBlock, Empty, LinkButton, Skeleton } from '../../ui'
+import { firstReadText, useFirstReadScope } from '../fleet/firstRead'
 import { useSignOut } from '../login/useSignOut'
+import { FollowHere } from '../settings/FollowForm'
+import { useGithubStatusQuery } from './api'
 import { StackCommands } from './StackCommands'
 import { emptyReasonOf, type EmptyReason } from './emptyReason'
-import { KEEP_HISTORY_COMMAND, SAMPLER_STEPS, SERVE_COMMAND } from './snippets'
+import { LOGIN_COMMAND, SAMPLER_STEPS } from './snippets'
+import { missingLead } from './read'
 import './empty.css'
 
 export type EmptyAction =
@@ -17,6 +21,7 @@ export type EmptyAction =
   | { kind: 'stacks'; mode: 'sampler' | 'local' }
   | { kind: 'link'; href: string; label: string; external?: boolean; primary?: boolean }
   | { kind: 'button'; label: string; onClick: () => void; primary?: boolean }
+  | { kind: 'form'; form: ReactNode }
 
 const DOCS_BASE = 'https://github.com/versatile-sh/mitoshi/blob/main/docs'
 
@@ -41,6 +46,8 @@ const Action = ({ action }: { action: EmptyAction }) => {
       return <CodeBlock code={action.code} label={action.label} />
     case 'stacks':
       return <StackCommands mode={action.mode} />
+    case 'form':
+      return action.form
     case 'link':
       return (
         <LinkButton
@@ -60,25 +67,27 @@ const Action = ({ action }: { action: EmptyAction }) => {
   }
 }
 
-/** An empty panel that says why it is empty and offers the one action that fills it. */
-export const GuidedEmpty = ({
-  title,
-  why,
-  action,
-}: {
+type GuidedEmptyProps = {
   title: string
   why: ReactNode
   action?: EmptyAction | null | undefined
-}) => (
-  <div className="ge">
-    <Empty title={title}>{why}</Empty>
-    {action ? (
-      <div className="ge-action">
-        <Action action={action} />
-      </div>
-    ) : null}
-  </div>
-)
+}
+
+/** An empty panel that says why it is empty and offers the one action that fills it; while repositories are still being read for the first time it says that instead, since nothing can be called empty yet. */
+export const GuidedEmpty = (props: GuidedEmptyProps) => {
+  const read = useFirstReadScope()
+  const { title, why, action }: GuidedEmptyProps = read ? firstReadText(read) : props
+  return (
+    <div className="ge">
+      <Empty title={title}>{why}</Empty>
+      {action ? (
+        <div className="ge-action">
+          <Action action={action} />
+        </div>
+      ) : null}
+    </div>
+  )
+}
 
 const WIDER: Record<Range, Range | null> = { '1h': '24h', '6h': '24h', '24h': '7d', '7d': '30d', '30d': null }
 
@@ -175,7 +184,27 @@ const ReasonEmpty = ({ config, reason }: { config: AppConfig; reason: EmptyReaso
   }
 }
 
-/** No repository is followed: why, by the server's reason on a team server (never opening one for you), else the command that follows one or who to ask. */
+const NothingFollowedHere = () => {
+  const { data: github, isLoading } = useGithubStatusQuery()
+  if (isLoading) return <Skeleton lines={4} />
+  if (github && !github.connected)
+    return (
+      <GuidedEmpty
+        title="GitHub is not connected"
+        why={`${missingLead(github)} Sign in, then start mitoshi again.`}
+        action={{ kind: 'command', code: LOGIN_COMMAND, label: 'GitHub CLI sign-in command' }}
+      />
+    )
+  return (
+    <GuidedEmpty
+      title="No repository followed yet"
+      why="Name one that your token can read, and its runs, pull requests and health appear here."
+      action={{ kind: 'form', form: <FollowHere /> }}
+    />
+  )
+}
+
+/** No repository is followed: why, by the server's reason on a team server (never opening one for you), else how to connect GitHub or a form that follows one. */
 export const NoFollowedRepos = () => {
   const config = useConfig()
   const reason = config.mode === 'server' ? emptyReasonOf(config) : null
@@ -187,11 +216,7 @@ export const NoFollowedRepos = () => {
       action={{ kind: 'link', href: href({ name: 'settings' }), label: 'Open Settings' }}
     />
   ) : (
-    <GuidedEmpty
-      title="No repository followed yet"
-      why="Mitoshi follows the repositories you name when you start it. Restart it with one and its runs, pull requests and health appear here."
-      action={{ kind: 'command', code: SERVE_COMMAND, label: 'serve command' }}
-    />
+    <NothingFollowedHere />
   )
 }
 
@@ -249,7 +274,6 @@ type HistoryProps = {
 /** The trend has no point: how many runs exist, what is missing and the one step that fills it. */
 export const NoHistory = ({ repo, listed, completed, inRange, newest }: HistoryProps) => {
   const widen = useWidenAction()
-  const { mode } = useConfig()
   if (listed === 0)
     return (
       <GuidedEmpty
@@ -292,16 +316,10 @@ export const NoHistory = ({ repo, listed, completed, inRange, newest }: HistoryP
         action={widen}
       />
     )
-  return mode === 'server' ? (
+  return (
     <GuidedEmpty
       title="No history yet"
       why={`${plural(inRange, 'run')} completed in this range, but the server has no stored history point for them yet. It fills as finished runs are stored.`}
-    />
-  ) : (
-    <GuidedEmpty
-      title="No history yet"
-      why={`${plural(inRange, 'run')} completed in this range, but no history point for them. The trend reads stored history, and the default store is memory: it starts empty and is gone when mitoshi exits.`}
-      action={{ kind: 'command', code: KEEP_HISTORY_COMMAND, label: 'keep history command' }}
     />
   )
 }

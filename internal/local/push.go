@@ -89,29 +89,37 @@ func IngestTokenDir(getenv func(string) string, uid int) string {
 	return filepath.Join(os.TempDir(), fmt.Sprintf("mitoshi-%d", uid))
 }
 
-// IngestTokenPath is where the local server publishes its ingest token for the user with this uid.
-func IngestTokenPath(getenv func(string) string, uid int) string {
-	return filepath.Join(IngestTokenDir(getenv, uid), "ingest-token")
+// IngestTokenPath is where the local server on this port leaves its ingest token for the user with this uid.
+func IngestTokenPath(getenv func(string) string, uid int, port string) string {
+	name := "ingest-token"
+	if !strings.HasSuffix(DefaultServer, ":"+port) {
+		name += "-" + port
+	}
+	return filepath.Join(IngestTokenDir(getenv, uid), name)
 }
 
-// TokenFile is where the local server publishes its ingest token for the current user.
-func TokenFile(getenv func(string) string) string {
-	return IngestTokenPath(getenv, os.Getuid())
+// FileToken returns the ingest token that the local server at this URL left for the current user, or "".
+func FileToken(server string, getenv func(string) string, readFile func(string) ([]byte, error)) string {
+	u, err := url.Parse(server)
+	if err != nil || u.Port() == "" {
+		return ""
+	}
+	raw, err := readFile(IngestTokenPath(getenv, os.Getuid(), u.Port()))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(raw))
 }
 
-// ResolveToken returns the flag value, then MITOSHI_INGEST_TOKEN, then the token file; empty when none exists.
-func ResolveToken(flagValue string, getenv func(string) string, readFile func(string) ([]byte, error)) string {
+// ResolveToken returns the flag value, then MITOSHI_INGEST_TOKEN, then the token that the server at this URL left; empty when there is none.
+func ResolveToken(flagValue, server string, getenv func(string) string, readFile func(string) ([]byte, error)) string {
 	if flagValue != "" {
 		return flagValue
 	}
 	if t := getenv(sampler.IngestTokenEnv); t != "" {
 		return t
 	}
-	raw, err := readFile(TokenFile(getenv))
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(raw))
+	return FileToken(server, getenv, readFile)
 }
 
 func osReadFile(path string) ([]byte, error) { return os.ReadFile(path) }

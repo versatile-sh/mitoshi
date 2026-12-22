@@ -1,10 +1,10 @@
 import { lazy, Suspense } from 'react'
 import { go } from '../../app/navigate'
 import { href, type RepoTab } from '../../app/route'
-import { Skeleton, Tabs, tabIds } from '../../ui'
+import { SectionTabs, sectionOf, Skeleton, tabIds } from '../../ui'
 import { OverviewTab } from './OverviewTab'
 import { RepoHeader } from './RepoHeader'
-import { repoTabLabel, tabsOf } from './tabs'
+import { sectionsOf, tabsOf } from './tabs'
 import './fit.css'
 import './scope.css'
 
@@ -44,18 +44,18 @@ const BASE = 'scope'
 /** One repository opened as a scope: its header, its sub-tabs and the active tab.
  * Only the tab body is keyed by repository and tab, so the header and tabs stay mounted. */
 export const RepoScope = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
-  const tabs = tabsOf(repo)
-  const active = tabs.includes(tab) ? tab : 'overview'
-  const ids = tabIds(BASE, active)
+  const active = tabsOf(repo).includes(tab) ? tab : 'overview'
+  const sections = sectionsOf(repo)
+  const ids = tabIds(BASE, sectionOf(sections, active))
   return (
     <main className={`page page-wide scope${active === 'overview' ? ' fit' : ''}`} data-repo={repo}>
       <RepoHeader repo={repo} tab={active} />
       <div className="scope-tabs">
-        <Tabs
+        <SectionTabs
           label={`${repo} sections`}
           base={BASE}
           value={active}
-          tabs={tabs.map((t) => ({ value: t, label: repoTabLabel[t] }))}
+          sections={sections}
           onChange={(t) => {
             go(href({ name: 'repo', repo, tab: t }))
           }}

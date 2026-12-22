@@ -12,44 +12,53 @@ const query = (params: Route['params']): string => {
   return s ? `?${s}` : ''
 }
 
-const demoVariant = (): string =>
-  new URLSearchParams(location.search).get('run') === 'small' ? '-small' : ''
+const demoVariant = (...known: string[]): string => {
+  const run = new URLSearchParams(location.search).get('run') ?? ''
+  return known.includes(run) ? `-${run}` : ''
+}
 
 const e2eVariant = (): string => {
-  const tool = new URLSearchParams(location.search).get('e2e')
-  return tool === 'cypress' || tool === 'junit' || tool === 'names' ? `-${tool}` : ''
+  const sample = new URLSearchParams(location.search).get('e2e') ?? ''
+  return ['cypress', 'junit', 'names', 'machines', 'rerun'].includes(sample) ? `-${sample}` : ''
 }
 
 const demoPath = ({ path, params }: Route): string => {
+  if (params?.format === 'csv') return `demo/${path}.csv`
   switch (path) {
     case 'runs':
       return 'demo/runs.json'
     case 'run':
-      return `demo/run${demoVariant()}.json`
+      return `demo/run${demoVariant('small', 'live')}.json`
     case 'run/samples':
       return `demo/samples/${params?.job ?? 0}.json`
     case 'run/graph':
-      return `demo/graph${demoVariant()}.json`
+      return `demo/graph${demoVariant('small', 'live')}.json`
     case 'run/diagnosis':
-      return `demo/diagnosis${demoVariant()}.json`
+      return `demo/diagnosis${demoVariant('small', 'live')}.json`
     case 'run/logs':
       return `demo/logs/${params?.job ?? 0}.txt`
     case 'pr':
       return `demo/pr/${params?.number ?? 0}.json`
     case 'pr/files':
     case 'pr/context':
+    case 'pr/e2e':
       return `demo/${path}-${params?.number ?? 0}.json`
+    case 'run/tests':
+      return `demo/run/tests${demoVariant('live')}.json`
     case 'run/e2e':
+    case 'run/e2e/compare':
     case 'run/e2e/timeline':
-      return `demo/${path}${e2eVariant()}.json`
+      return `demo/${path}${demoVariant('live') || e2eVariant()}.json`
     case 'run/e2e/test':
       return `demo/run/e2e/test/${encodeURIComponent(params?.test ?? '')}.json`
     case 'e2e/tests':
       return `demo/e2e/tests-${params?.sort ?? 'failing'}.json`
+    case 'e2e/errors/tests':
+      return `demo/e2e/errors/${encodeURIComponent(params?.error ?? '')}.json`
     case 'e2e/history':
       return `demo/e2e/history/${encodeURIComponent(params?.test ?? '')}.json`
     case 'trends':
-      return `demo/trends${demoVariant()}.json`
+      return `demo/trends${demoVariant('small')}.json`
     default:
       return `demo/${path}.json`
   }
@@ -76,9 +85,16 @@ export class ConfigUnavailableError extends Error {
 
 const CONFIG_TIMEOUT_MS = 5000
 
-/** Resolves the deployment config; sample data is served only for an explicit `?demo`, any failure throws `ConfigUnavailableError`. */
+const demoConfig = (asked: URLSearchParams): AppConfig => ({
+  mode: 'demo',
+  repos: ['versatile-sh/vtc'],
+  ...(asked.get('sync') === 'on-demand' ? { sync: 'on-demand' } : {}),
+})
+
+/** Resolves the deployment config; sample data is served only for an explicit `?demo` (with `sync=on-demand` as a local server that waits to be asked), any failure throws `ConfigUnavailableError`. */
 export const detectMode = async (): Promise<AppConfig> => {
-  if (new URLSearchParams(location.search).has('demo')) return { mode: 'demo', repos: ['versatile-sh/vtc'] }
+  const asked = new URLSearchParams(location.search)
+  if (asked.has('demo')) return demoConfig(asked)
   let res: Response
   try {
     res = await fetch('api/config', {

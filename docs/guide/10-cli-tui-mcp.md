@@ -1,106 +1,89 @@
 # CLI, TUI and MCP
 
+`mitoshi` alone prints where to start and every command:
+
 ```text
-usage: mitoshi <command> [flags]
-  serve    local live dashboard for one or more repositories
-  watch    local live dashboard opened on one run URL
-  server   team server: webhooks, GitHub App, storage, access control
-  migrate  apply pending Postgres migrations with the schema-owner credential
-  access   explain why a person can or cannot read a repository on a team server
-  login    sign in to a team server with GitHub (device flow)
-  logout   sign out of a team server and delete the saved session
-  app      create a GitHub App for serve to use instead of your gh token
-  token    print the bearer token of the local server or of a team server session
-  analyze  analyze one run and print JSON or Markdown
-  sample   sample the runner inside a job and relay it live
-  run      run commands or a workflow job locally and record them
-  mcp      MCP server on stdio for agents
-  tui      terminal dashboard for one or more repositories or one run
-  version  print the version
+Mitoshi shows the runs of GitHub Actions live, and finds what is slow, broken or flaky.
+
+Start here:
+  mitoshi serve --open
+
+On this machine:
+  serve     the dashboard of your repositories
+  watch     the dashboard, opened on one run
+  tui       the same runs in the terminal
+  analyze   one run as data, a report or a prompt
+  mcp       the same answers for an AI agent
+  run       run commands or a workflow job here, recorded
+  token     the token to send data to a server
+  app       a GitHub App for serve, instead of your token
+
+In a job of GitHub Actions:
+  sample    record CPU, memory, disk and tests while it runs
+
+For a team:
+  server    the server of a team
+  login     sign in to it
+  logout    sign out of it
+  access    why somebody can or cannot read a repository
+  migrate   apply the pending migrations of its database
+  backup    write a backup
+  restore   restore one into an empty database
+
+mitoshi <command> --help shows its flags. mitoshi version prints the version.
 ```
 
-`mitoshi help`, `-h` and `--help` print this list. An unknown command exits 2. Commands that call GitHub read the token from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then `gh auth token`. Flags use Go's syntax: `-flag` or `--flag`, `--flag=value`.
+`mitoshi <command> --help` (or `-h`, or `mitoshi help <command>`) prints the flags of one command and exits 0. A wrong command, flag or argument prints one line that says what to type instead, and exits 2. Flags stand before or after the other words, as `--flag value` or `--flag=value`.
+
+Commands that read GitHub take the token from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then `gh auth token`.
 
 ## serve
 
-`mitoshi serve [--repo owner/name]... [flags]` starts the local dashboard.
+`mitoshi serve [flags]` starts the dashboard on this machine and says where it is, which repositories it follows and as whom it reads GitHub:
+
+```text
+mitoshi listening on http://127.0.0.1:7788
+  repositories  all that octocat can see, at most 100
+  github        octocat, with the token of the gh CLI
+  to stop       Ctrl+C
+```
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--repo` | | `owner/name` to follow; repeatable |
-| `--addr` | `127.0.0.1:7788` | Listen address. A non-loopback address needs `--allow-remote` |
-| `--open` | `false` | Open the dashboard in the browser |
+| `--open` | `false` | Open the dashboard in your browser |
+| `--repo` | | Follow this repository, as `owner/name`; repeatable |
+| `--discover` | `true` | Follow every repository that your token can see. `--discover=false` follows only those of `--repo` |
+| `--org` | | Of those, follow only the ones of this organization or user; repeatable |
+| `--max-repos` | `100` | Of those, follow at most this many, the most recently pushed first. The ones of `--repo` do not count |
+| `--addr` | `127.0.0.1:7788` | Listen on this address; port 0 takes a free one. An address that other machines can reach needs `--allow-remote` |
+| `--allow-remote` | `false` | Let `--addr` be such an address; the dashboard then asks for an access token, and `serve` prints the link that signs a browser in |
+| `--sync` | `on-demand` | `on-demand` reads GitHub only when you open a page, press refresh or choose an interval; `background` also reads it on a timer |
+| `--fast` | `3s` | With `--sync=background`, time between two readings of a repository while one of its runs goes |
+| `--slow` | `15s` | With `--sync=background`, time between two readings of any other repository |
+| `--github-budget` | `20` | Percent of your hourly GitHub limit that Mitoshi may use; the rest is yours |
+| `--api-budget` | `3000` | Requests an hour that the repositories of `--discover` may cost; reading slows down to stay under it |
 | `--api-url` | `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
-| `--sync` | `on-demand` | `on-demand` reads GitHub only when you open an unstored view, press refresh or pick an auto-refresh interval; `background` also polls on a timer |
-| `--fast` | `3s` | Poll interval of running runs (`--sync=background` only) |
-| `--slow` | `15s` | Poll interval of idle repositories (`--sync=background` only) |
-| `--store` | `file:$XDG_STATE_HOME/mitoshi/store` | `memory`, `file:<dir>` or `postgres://` (or `MITOSHI_DATABASE_URL`) |
-| `--allow-remote` | `false` | Allow a non-loopback `--addr` and require an access token |
-| `--config` | | `mitoshi.yaml` or `.json` ([configuration](08-configuration.md)) |
+| `--store` | `file:$XDG_STATE_HOME/mitoshi/store` | Keep what was read in `memory`, `file:<folder>` or a `postgres://` address (also `MITOSHI_DATABASE_URL`) |
+| `--config` | | `mitoshi.yaml` or `.json` ([configuration](08-configuration.md)); without it, the one in this folder |
+| `--verbose` | `false` | Also print every request to the dashboard. Without it only warnings are printed |
+
+When the port is taken, `serve` says if Mitoshi is already there, and `--addr 127.0.0.1:0` starts a second one on a free port.
 
 ## watch
 
-`mitoshi watch <run-url>` takes the same flags as `serve`, except that `--sync` defaults to `background` (it exists to follow one run live; pass `--sync=on-demand` to read GitHub only on refresh), follows the run's repository and opens the browser on that run (`--open` defaults to true).
-
-## server
-
-`mitoshi server --config <file> [--setup]`: the path of the YAML or JSON config, and `--setup` to create the GitHub App from a manifest (it also starts by itself when no GitHub App or OAuth client is configured). `mitoshi access explain --config <file> --user <login> --repo <owner/name>` prints allow or deny and the deciding rule. See [team server](06-team-server.md) and [simple mode](20-quick-start-team.md#the-short-way-simple-mode).
-
-## migrate
-
-`mitoshi migrate` applies the pending Postgres migrations with the schema-owner credential (`--config <file>`, `--store <dsn>` or `MITOSHI_STORE`), so the pods can keep a login role that never runs DDL. See [DEPLOY.md](../DEPLOY.md#migration-modes-and-the-migrate-command).
-
-## access
-
-`mitoshi access explain --config <file> --user <login> --repo <owner/name>` prints allow or deny and the rule behind every step. On a config that has no GitHub App or OAuth client yet it tells you to run `mitoshi server --config <file> --setup` first.
-
-## analyze
-
-`mitoshi analyze <run-url> [flags]`
-
-| Flag | Default | Meaning |
-|---|---|---|
-| `--format` | `json` | `json`, `md` or `prompt` (a Markdown fix prompt for an AI agent) |
-| `--summary` | `false` | Append the Markdown to `$GITHUB_STEP_SUMMARY` |
-| `--comment` | `false` | Keep one pull request comment up to date (needs `pull-requests: write`) |
-| `--fail-on` | | Exit 3 when a finding at or above `critical`, `high`, `medium`, `low` or `info` exists |
-| `--api-url` | | GitHub API URL |
-| `--config` | | Configuration file |
-
-```sh
-mitoshi analyze https://github.com/owner/name/actions/runs/123 --fail-on high --format md
-```
-
-Exit status: `0` success (also `-h`), `1` runtime failure (no token, API or comment error), `2` usage error, `3` a finding reached the `--fail-on` severity.
-
-## sample
-
-`mitoshi sample [flags]` runs inside a job. Most people use the [action](04-sampler-action.md).
-
-| Flag | Default | Meaning |
-|---|---|---|
-| `--interval` | `2s` | Time between samples |
-| `--out` | `mitoshi-samples.ndjson` in the temp directory | NDJSON output file |
-| `--relay` | `none` | `checkrun`, `otlp` or `none` |
-| `--endpoint` | | Ingest server URL for `otlp` |
-| `--background` | `false` | Detach and return at once |
-| `--stop` | `false` | Stop the background sampler and flush |
-| `--summary` | `false` | With `--stop`, append the footprint to the step summary |
-| `--progress-file` | | File the test runner tees its output into |
-| `--progress-format` | `auto` | `gojson`, `vtc`, `junit`, `trx`, `jest`, `tap`, `libtest` or `auto` |
-| `--progress-plan` | | vtc `plan.json`, for the total of a shard |
-| `--progress-total` | `0` | Expected number of tests, 0 when unknown |
-| `--progress-shard` | `0` | vtc shard index |
-
-## run
-
-`mitoshi run [flags] [-- command args...]`: see [local runs](05-local-runs.md) for `--name`, `--step`, `--workflow`, `--job`, `--from-act`, `--store`, `--server`, `--ingest-token` and `--interval`.
+`mitoshi watch <run-url>` opens the dashboard on one run. It takes the flags of `serve`, follows only the repository of the run, opens the browser (`--open` is `true`) and reads the run again while it goes (`--sync` is `background`; with `--sync=on-demand` it reads GitHub only on refresh).
 
 ## tui
 
-`mitoshi tui [--repo owner/name ...] [--api-url url] [--server url] [<run-url>]` shows the live data inside the terminal. It needs at least one `--repo` or a run URL (or `--server`), and a terminal on stdout.
+`mitoshi tui [<run-url>] [flags]` shows the live data inside the terminal. It needs at least one `--repo`, a run URL or `--server`, and a terminal on stdout.
 
-With `--server https://mitoshi.example.com` the TUI reads a team server instead of GitHub, with the session that `mitoshi login --server` saved. Without `--repo` it lists the repositories the server shows to your account. Runs refresh every few seconds. If the server rejects the session, the error line says to run `mitoshi login --server URL` again. `mitoshi analyze <run-url> --server URL` reads the run from the server the same way (`--comment` still needs GitHub and cannot be combined). `mitoshi logout --server URL` asks the server to end the session and deletes the saved file.
+| Flag | Default | Meaning |
+|---|---|---|
+| `--repo` | | A repository to list, as `owner/name`; repeatable |
+| `--server` | | Read from the team server at this URL, with the session of `mitoshi login` |
+| `--api-url` | `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
+
+With `--server https://mitoshi.example.com` and no `--repo` it lists the repositories the server shows to your account. Runs refresh every few seconds. If the server rejects the session, the error line says to run `mitoshi login --server URL` again.
 
 | Key | Runs list | Run |
 |---|---|---|
@@ -117,9 +100,59 @@ With `--server https://mitoshi.example.com` the TUI reads a team server instead 
 
 `NO_COLOR` or `TERM=dumb` turns colors off. Screens and layout: [TUI.md](../TUI.md).
 
+## analyze
+
+`mitoshi analyze <run-url> [flags]` reads one run and prints what is slow, broken or flaky in it.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--format` | `json` | `json`, `md` or `prompt` (a Markdown fix prompt for an AI agent) |
+| `--fail-on` | | Exit 3 when a finding at or above `critical`, `high`, `medium`, `low` or `info` exists |
+| `--summary` | `false` | Append the Markdown to `$GITHUB_STEP_SUMMARY` |
+| `--comment` | `false` | Keep one pull request comment up to date (needs `pull-requests: write`) |
+| `--status` | `false` | Post the browser tests of the run as a commit status that a branch rule can require (needs `statuses: write`) |
+| `--status-name` | `mitoshi / browser tests` | Name of that status, at most 100 characters; give each workflow its own |
+| `--server` | | Read the run from the team server at this URL, with the session of `mitoshi login`. `--comment` and `--status` need GitHub and cannot be combined with it, and the text has no browser tests |
+| `--api-url` | `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
+| `--config` | | Configuration file |
+
+```sh
+mitoshi analyze https://github.com/owner/name/actions/runs/123 --fail-on high --format md
+```
+
+Exit status: `0` success (also `--help`), `1` runtime failure (no token, an API error, a comment or a status that could not be sent), `2` usage error, `3` a finding reached the `--fail-on` severity. Failed browser tests do not change it: the status carries them.
+
+With `--format md`, `--summary`, `--comment` or `--status` the command also reads the Playwright, Cypress and browser JUnit reports of the run and of the run it is [compared with](27-end-to-end-tests.md#what-a-change-did), from their artifacts, and puts a section on them first. The JSON does not have it. The colour of the status follows [`tests.limits`](../CONFIG.md#tests).
+
+### In the last job of a workflow
+
+One job after all others keeps the comment and the status of a pull request up to date:
+
+```yaml
+  browser-tests:
+    if: ${{ always() }}
+    needs: [e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      statuses: write
+```
+
+`needs` names every other job of the workflow. The steps, the rules of the status and a second workflow for pull requests from forks are in [Browser tests](27-end-to-end-tests.md#in-the-pull-request).
+
 ## mcp
 
-`mitoshi mcp [--api-url url]` is a read-only MCP server on stdio. Register it in your agent, for example:
+`mitoshi mcp [flags]` is a read-only MCP server on stdio. Your agent starts it.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--server` | `$MITOSHI_SERVER`, else `http://127.0.0.1:7788` | The server on this machine that lists this connection |
+| `--no-report` | `false` | Do not tell that server about this connection |
+| `--api-url` | `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
+
+Register it in your agent, for example:
 
 ```json
 { "mcpServers": { "mitoshi": { "command": "mitoshi", "args": ["mcp"] } } }
@@ -148,3 +181,134 @@ claude mcp add --transport http mitoshi https://mitoshi.example.com/mcp \
 ```
 
 On a local server use `mitoshi token` (no `--server`) for the bearer. The endpoint needs a credential: your session on a team server, the local token on `mitoshi serve`. Each call is authorized against the repository the way the dashboard is, so an agent sees only what you see, and each call is audited. Requests are rate limited and capped at 1 MiB.
+
+## run
+
+`mitoshi run [flags] [-- <command>...]` runs commands or a workflow job on this machine and records them. See [local runs](05-local-runs.md).
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--step` | | One step as `name=command`; repeatable |
+| `--workflow` | | Run the `run:` steps of this GitHub workflow file |
+| `--job` | | The id of the job inside `--workflow` |
+| `--name` | | Name of the job in the dashboard |
+| `--from-act` | | Record the output of `act --json` from this file, or from `-` for stdin |
+| `--interval` | `2s` | Time between two samples of the machine |
+| `--server` | `http://127.0.0.1:7788` | The local server that shows the run live |
+| `--ingest-token` | | Ingest token of that server; without it, the one it left in its token file |
+| `--store` | `file:$XDG_STATE_HOME/mitoshi` | Where the run is kept |
+
+## token
+
+`mitoshi token [flags]` prints the token that lets a sampler, a script or an agent talk to a server.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--server` | `http://127.0.0.1:7788` | The server: one on this machine, or a team server, which gives the session that `mitoshi login` saved |
+
+Every `serve` leaves its token in a file that only you can read, one for each port. The token changes at each start.
+
+## app
+
+`mitoshi app create [flags]` creates a GitHub App that `serve` uses instead of your `gh` token. See [own GitHub App for a local `serve`](../DEPLOY.md#own-github-app-for-a-local-serve).
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--name` | `mitoshi-<random>` | Name of the app, which nobody else on GitHub may have |
+| `--org` | | Create it in this organization instead of your account |
+| `--force` | `false` | Replace the app that is stored on this machine |
+| `--no-open` | `false` | Print the address instead of opening the browser |
+| `--api-url` | | API URL of GitHub Enterprise Server |
+| `--web-url` | `https://github.com` | Web URL of GitHub Enterprise Server |
+
+## sample
+
+`mitoshi sample [flags]` runs inside a job. Most people use the [action](04-sampler-action.md).
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--background` | `false` | Detach and return at once |
+| `--stop` | `false` | Stop the background sampler and flush |
+| `--relay` | `none` | `checkrun`, `otlp` or `none` |
+| `--out` | `mitoshi-samples.ndjson` in the temp directory | NDJSON output file |
+| `--endpoint` | | Ingest server URL for `otlp` |
+| `--audience` | `mitoshi` | OIDC audience of the ingest token, the same as `oidc.audience` of the server |
+| `--interval` | `2s` | Time between samples |
+| `--mark` | | Name of the workflow step that starts now; the samples after it carry it |
+| `--summary` | `false` | With `--stop`, append the footprint to the step summary |
+| `--vtc-records` | `true` | With `--stop`, copy the run records that vtc wrote during the job into the folder of the artifact |
+| `--progress-file` | | File the test runner tees its output into |
+| `--progress-format` | `auto` | `gojson`, `vtc`, `junit`, `trx`, `jest`, `tap`, `libtest`, `specs` or `auto` |
+| `--progress-plan` | | vtc `plan.json`, for the total of a shard |
+| `--progress-total` | `0` | Expected number of tests, 0 when unknown |
+| `--progress-shard` | `0` | vtc shard index |
+
+It never fails a job: a wrong flag is an annotation and the exit status is still 0.
+
+## server
+
+`mitoshi server [flags]` is the server of a team. See [team server](06-team-server.md) and [simple mode](20-quick-start-team.md#the-short-way-simple-mode).
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--config` | | Configuration file, YAML or JSON |
+| `--setup` | `false` | Create the GitHub App from a manifest. It also starts by itself when no GitHub App or OAuth client is configured |
+
+## login
+
+`mitoshi login [flags]` signs you in to a team server with GitHub: it shows a code that you type on github.com, and keeps the session for `tui`, `analyze`, `token` and your agent.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--server` | `$MITOSHI_SERVER` | URL of the team server |
+
+## logout
+
+`mitoshi logout [flags]` asks the server to end the session and deletes the saved file.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--server` | `$MITOSHI_SERVER` | URL of the team server |
+
+## access
+
+`mitoshi access explain [flags]` prints allow or deny and the rule behind every step. On a configuration that has no GitHub App or OAuth client yet it tells you to run `mitoshi server --config <file> --setup` first.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--config` | | Configuration file of the team server |
+| `--user` | | GitHub login of the person |
+| `--repo` | | The repository, as `owner/name` |
+
+## migrate
+
+`mitoshi migrate [flags]` applies the pending Postgres migrations with the credential of the schema owner, so the servers can keep a login role that never changes the schema. See [DEPLOY.md](../DEPLOY.md#migration-modes-and-the-migrate-command).
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--config` | | Configuration file of the server |
+| `--store` | `$MITOSHI_STORE` | `postgres://` DSN of the schema owner |
+
+## backup
+
+`mitoshi backup [flags]` writes a dump of Postgres, the files of the blob folder and a manifest into a new folder. See [backup and restore](../DEPLOY.md#backup-and-restore).
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--out` | | New folder for the backup |
+| `--config` | | Configuration file of the server |
+| `--store` | `$MITOSHI_STORE` | `postgres://` DSN of a role with `BYPASSRLS` |
+| `--blobs` | `platform.blobs.file.dir` of the configuration | Blob folder to copy |
+
+## restore
+
+`mitoshi restore [flags]` restores a backup into an empty database, applies the pending migrations and checks the audit chain.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--from` | | Folder that `mitoshi backup` wrote |
+| `--config` | | Configuration file of the server; its store is the DSN of the schema owner |
+| `--store` | `$MITOSHI_STORE` | `postgres://` DSN of the schema owner |
+| `--admin-store` | `$MITOSHI_RESTORE_ADMIN_STORE`, else the DSN of the owner | `postgres://` DSN of a role with `BYPASSRLS` and `CREATEROLE` that runs `pg_restore` |
+| `--blobs` | `platform.blobs.file.dir` of the configuration | Folder for the blobs |
+| `--clean` | `false` | Delete what is in the database first, instead of refusing one that is not empty |

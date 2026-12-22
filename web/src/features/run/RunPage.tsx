@@ -16,9 +16,10 @@ import {
   Note,
   RouteLink,
   Skeleton,
-  Tabs,
+  SectionTabs,
+  sectionOf,
   tabIds,
-  type TabItem,
+  type TabSection,
 } from '../../ui'
 import { DiagnosisCell } from '../diagnosis/DiagnosisCell'
 import { useDiagnosisQuery } from '../diagnosis/api'
@@ -56,6 +57,9 @@ import { GuidedEmpty, routeAction } from '../onboarding/empty'
 const go = (next: RunRoute): void => navigate(href(next))
 
 const RunTests = lazy(() => import('../e2e/RunTests').then((m) => ({ default: m.RunTests })))
+const BrowserFailures = lazy(() =>
+  import('../e2e/BrowserFailures').then((m) => ({ default: m.BrowserFailures })),
+)
 
 const BASE = 'run'
 
@@ -146,16 +150,25 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     pick(undefined)
   }
 
-  const tabs: TabItem<RunTab>[] = [
+  const sections: TabSection<RunTab>[] = [
     { value: 'summary', label: runTabLabel.summary },
-    { value: 'graph', label: runTabLabel.graph },
-    { value: 'jobs', label: runTabLabel.jobs, count: all.length },
-    { value: 'insights', label: runTabLabel.insights, count: findings.length },
+    {
+      value: 'jobs',
+      label: runTabLabel.jobs,
+      count: all.length,
+      views: [
+        { value: 'jobs', label: 'List' },
+        { value: 'graph', label: runTabLabel.graph },
+        ...(sets.length > 0
+          ? [{ value: 'shards' as const, label: runTabLabel.shards, count: unbalanced }]
+          : []),
+        ...(view.run.workflow_path ? [{ value: 'workflow' as const, label: runTabLabel.workflow }] : []),
+      ],
+    },
     { value: 'failures', label: runTabLabel.failures, count: failures.length },
+    { value: 'insights', label: runTabLabel.insights, count: findings.length },
     { value: 'tests', label: runTabLabel.tests },
     ...(tab === 'compare' ? [{ value: 'compare' as const, label: runTabLabel.compare }] : []),
-    ...(sets.length > 0 ? [{ value: 'shards' as const, label: runTabLabel.shards, count: unbalanced }] : []),
-    ...(view.run.workflow_path ? [{ value: 'workflow' as const, label: runTabLabel.workflow }] : []),
     ...(view.run.provider === 'github'
       ? [{ value: 'artifacts' as const, label: runTabLabel.artifacts }]
       : []),
@@ -228,12 +241,12 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
         return (
           <div className="panel-frame pane-failures">
             {clean ? (
-              <Cell id="run-healthy" title="No failures detected" size="fill">
+              <Cell id="run-healthy" title="No failed jobs" size="fill">
                 <div className="run-healthy">
                   {view.run.status !== 'completed' || !all.length ? (
                     <Badge tone="neutral">{all.length ? 'In progress' : 'No jobs reported'}</Badge>
                   ) : (
-                    <Badge tone="ok">Checks clear</Badge>
+                    <Badge tone="ok">Jobs passed</Badge>
                   )}
                   <p>{plural(all.length, 'job')} reported. No delivery problems detected.</p>
                   {view.run.status !== 'completed' ? (
@@ -243,6 +256,9 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                     <RouteLink to={href(withTab(route, 'jobs'))}>Inspect jobs</RouteLink>
                     <RouteLink to={href(withTab(route, 'insights'))}>Review insights</RouteLink>
                   </div>
+                  <Suspense>
+                    <BrowserFailures run={key} />
+                  </Suspense>
                 </div>
               </Cell>
             ) : (
@@ -312,7 +328,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     }
   })()
 
-  const ids = tabIds(BASE, tab)
+  const ids = tabIds(BASE, sectionOf(sections, tab))
 
   return (
     <>
@@ -325,7 +341,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
           onAttempt={onAttempt}
         />
         <RunStale running={view.run.status !== 'completed' && !baseline} />
-        <Tabs label="Run sections" base={BASE} value={tab} tabs={tabs} onChange={onTab} />
+        <SectionTabs label="Run sections" base={BASE} value={tab} sections={sections} onChange={onTab} />
         <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="run-panel" key={tab}>
           {pane}
         </div>

@@ -1,0 +1,16 @@
+repo,error,frameworks,count,tests,runs,duration_ms,first_at,last_at,last_run_id,last_run_attempt,last_branch,last_sha,message
+versatile-sh/vtc,a01b22884831e283,playwright,26,2,10,60840,2026-12-13T02:08:00Z,2026-12-18T15:08:00Z,50322554217,1,main,b6589fc6ab0dc82cf12099d1c2d40ab994e8410c,"Error: expect(page).toHaveScreenshot(expected) failed
+Snapshot: home.png"
+versatile-sh/vtc,ef9adea13749f740,playwright,26,5,6,3640,2026-12-13T02:08:00Z,2026-12-17T18:08:00Z,50322551217,1,fix/checkout,77de68daecd823babbb58edb1c8e14d7106e83bb,Error: page.goto: net::ERR_CONNECTION_REFUSED
+versatile-sh/shinsoku,6ca223b12faca12d,cypress,21,1,7,,2026-12-16T07:08:00Z,2026-12-18T15:08:00Z,50322554217,1,main,b6589fc6ab0dc82cf12099d1c2d40ab994e8410c,AssertionError: Timed out retrying after <duration>: expected '<img.avatar>' to have attribute 'src'
+versatile-sh/vtc,bb8253d5d158fe64,playwright,21,1,7,156450,2026-12-16T07:08:00Z,2026-12-18T15:08:00Z,50322554217,1,main,b6589fc6ab0dc82cf12099d1c2d40ab994e8410c,"Error: expect(locator).toHaveText(expected) failed
+Locator: getByRole('status')
+Expected: ""Payment accepted"""
+versatile-sh/shinsoku,db6d087f54cf55bc,cypress,17,2,7,,2026-12-13T02:08:00Z,2026-12-18T15:08:00Z,50322554217,1,main,b6589fc6ab0dc82cf12099d1c2d40ab994e8410c,"AssertionError: Timed out retrying after <duration>: Expected to find element: `[data-test=result]`, but never found it."
+versatile-sh/vtc,7eec9004b6671f83,playwright,17,2,7,95710,2026-12-13T02:08:00Z,2026-12-18T15:08:00Z,50322554217,1,main,b6589fc6ab0dc82cf12099d1c2d40ab994e8410c,"TimeoutError: locator.click: Timeout <duration> exceeded.
+waiting for getByRole('button', { name: 'Apply' })"
+versatile-sh/vtc,8527e62a25b96359,playwright,10,1,6,54000,2026-12-13T02:08:00Z,2026-12-17T18:08:00Z,50322551217,1,fix/checkout,77de68daecd823babbb58edb1c8e14d7106e83bb,"Error: expect(locator).toBeVisible() failed
+Locator: getByRole('row').first()
+Expected: visible"
+versatile-sh/vtc,f640b8becaaf511a,playwright,10,1,6,300000,2026-12-13T02:08:00Z,2026-12-17T18:08:00Z,50322551217,1,fix/checkout,77de68daecd823babbb58edb1c8e14d7106e83bb,"Error: page.goto: Test timeout of <duration> exceeded.
+navigating to ""http://<host>/account"", waiting until ""load"""

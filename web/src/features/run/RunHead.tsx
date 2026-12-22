@@ -6,7 +6,6 @@ import { Button, Picker, Chip, LinkButton, Meter, StatusIcon, statusLook, Toolti
 import { attemptOptions, AttemptPickerView } from './AttemptPicker'
 import { RunActions } from '../actions/RunActions'
 import { CopyForAI } from './CopyForAI'
-import { DataSources } from './DataSources'
 import { overallPct } from './derive'
 
 const LONG_TITLE = 110
@@ -66,7 +65,9 @@ export const RunHead = ({ view, attempts, baseline, onCompare, onAttempt }: RunH
                         trigger={`To #${run.attempt}`}
                         options={attemptOptions(attempts, latest)}
                         value={String(run.attempt)}
-                        onSelect={(v) => onCompare(Number(v) === baseline ? run.attempt : baseline, Number(v))}
+                        onSelect={(v) =>
+                          onCompare(Number(v) === baseline ? run.attempt : baseline, Number(v))
+                        }
                       />
                     </>
                   ) : (
@@ -91,9 +92,6 @@ export const RunHead = ({ view, attempts, baseline, onCompare, onAttempt }: RunH
                 <span className={`state tone-${look.tone}`}>{look.label}</span>
               )}
             </p>
-            <div className="run-data">
-              <DataSources view={view} />
-            </div>
           </div>
         </div>
         <div className="run-actions">

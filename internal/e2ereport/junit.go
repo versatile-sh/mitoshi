@@ -44,11 +44,12 @@ type junitDecoder struct {
 func decodeJUnit(r io.Reader, m *room) (*Report, error) {
 	d := junitDecoder{dec: xml.NewDecoder(bounded.NewXML(r)), out: &Report{Source: model.E2ESourceJUnit}, room: m}
 	d.each(d.element, nil)
-	if d.err != nil && !errors.Is(d.err, io.EOF) {
-		return nil, d.err
-	}
-	if len(d.out.Tests) == 0 {
+	whole, large := d.err == nil || errors.Is(d.err, io.EOF), errors.Is(d.err, bounded.ErrTooLarge)
+	if len(d.out.Tests) == 0 && !large {
 		return nil, ErrNotAReport
+	}
+	if !whole {
+		return nil, d.err
 	}
 	d.finish()
 	return d.out, nil

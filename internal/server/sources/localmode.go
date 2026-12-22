@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/live"
@@ -226,25 +227,44 @@ func PrivateDir(dir string) error {
 	return nil
 }
 
-// PublishToken writes the ingest token to a private file and returns its path and a remover.
-func PublishToken(getenv func(string) string, uid int, token string) (string, func(), error) {
-	dir := local.IngestTokenDir(getenv, uid)
-	if err := PrivateDir(dir); err != nil {
-		return "", func() {}, err
+// TokenFile is the private file where a local server leaves its ingest token for the other commands of the same person.
+type TokenFile struct {
+	Path  string
+	mu    sync.Mutex
+	token string
+}
+
+// NewTokenFile returns the token file of the local server on this port.
+func NewTokenFile(getenv func(string) string, uid int, port string) *TokenFile {
+	return &TokenFile{Path: local.IngestTokenPath(getenv, uid, port)}
+}
+
+// Publish writes the token to the file, in a directory that only its owner can read.
+func (f *TokenFile) Publish(token string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := PrivateDir(filepath.Dir(f.Path)); err != nil {
+		return err
 	}
-	path := filepath.Join(dir, "ingest-token")
-	_ = os.Remove(path)
-	fh, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	_ = os.Remove(f.Path)
+	fh, err := os.OpenFile(f.Path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		return "", func() {}, err
+		return err
 	}
 	_, err = fh.WriteString(token + "\n")
-	if cerr := fh.Close(); err == nil {
-		err = cerr
+	if err = errors.Join(err, fh.Close()); err != nil {
+		_ = os.Remove(f.Path)
+		return err
 	}
-	if err != nil {
-		_ = os.Remove(path)
-		return "", func() {}, err
+	f.token = token
+	return nil
+}
+
+// Remove deletes the file, unless a server that started since then has written its own token to it.
+func (f *TokenFile) Remove() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if raw, err := os.ReadFile(f.Path); err == nil && f.token != "" && strings.TrimSpace(string(raw)) == f.token {
+		_ = os.Remove(f.Path)
 	}
-	return path, func() { _ = os.Remove(path) }, nil
 }

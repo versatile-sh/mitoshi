@@ -1,34 +1,59 @@
 import type { SparkPoint } from '../../ui/Sparkline'
-import type { HistoryPoint, JobTests, LiveTest, ProfileRow, TestBatch, TestResult } from './types'
+import type { HistoryPoint, JobTests, LiveTest, ProfileRow, RunTests, TestBatch, TestResult } from './types'
 
 export const MAX_FINISHED = 2000
 export const PAGE = 100
 
-/** Applies one live batch to the jobs of a run; `gap` is true when batches were missed and the snapshot should be fetched again. */
-export const applyBatch = (jobs: JobTests[], b: TestBatch, now: number): { jobs: JobTests[]; gap: boolean } => {
+const isTest = (r: TestResult): boolean => r.name !== ''
+
+/** Applies one live batch to the jobs of a run; `gap` is true when batches were missed and the snapshot should be fetched again. A lower number with a later clock is a sampler that was started again, which numbers its results anew. */
+export const applyBatch = (
+  jobs: JobTests[],
+  b: TestBatch,
+  now: number,
+): { jobs: JobTests[]; gap: boolean } => {
   const have = jobs.find((j) => j.job_id === b.job_id)
-  if (have && b.seq <= have.seq) return { jobs, gap: false }
-  const last = have?.finished.reduce((m, r) => Math.max(m, r.seq), 0) ?? 0
+  const again = have !== undefined && b.seq <= have.seq
+  if (again && b.t <= have.t) return { jobs, gap: false }
+  const before = again ? [] : (have?.finished ?? [])
+  const last = before.reduce((m, r) => Math.max(m, r.seq), 0)
   const added = b.finished.filter((r) => r.seq > last)
   const next: JobTests = {
     ...b,
-    finished: trim([...(have?.finished ?? []), ...added]),
+    finished: trim([...before, ...added], b.suite !== null),
     received_at: now,
   }
   const rest = jobs.filter((j) => j.job_id !== b.job_id)
-  return { jobs: [...rest, next].toSorted((a, c) => a.job_id - c.job_id), gap: have !== undefined && b.seq > have.seq + 1 }
+  return {
+    jobs: [...rest, next].toSorted((a, c) => a.job_id - c.job_id),
+    gap: have !== undefined && !again && b.seq > have.seq + 1,
+  }
 }
 
-const trim = (rs: TestResult[]): TestResult[] => {
-  let over = rs.length - MAX_FINISHED
+const trim = (rs: TestResult[], suite: boolean): TestResult[] => {
+  const over = rs.length - MAX_FINISHED
   if (over <= 0) return rs
-  return rs.filter((r) => {
-    if (over > 0 && r.outcome !== 'fail') {
-      over -= 1
+  let left = over
+  const kept = rs.filter((r) => {
+    if (left > 0 && r.outcome !== 'fail' && !(suite && !isTest(r))) {
+      left -= 1
       return false
     }
     return true
   })
+  return kept.slice(left)
+}
+
+/** Applies a live batch of attempt `of` to the tests a page shows for attempt `asked`, where 0 follows the newest one. A batch of an older attempt changes nothing; the first one of a newer attempt asks for the snapshot, because every job starts over. */
+export const applyEvent = (
+  shown: RunTests,
+  b: TestBatch,
+  { of, asked, now }: { of: number; asked: number; now: number },
+): { tests: RunTests; stale: boolean } => {
+  const attempt = asked || shown.run_attempt || of
+  if (of !== 0 && of !== attempt) return { tests: shown, stale: asked === 0 && of > attempt }
+  const { jobs, gap } = applyBatch(shown.jobs, b, now)
+  return { tests: { run_attempt: attempt, jobs }, stale: gap }
 }
 
 /** Seconds a running test has been going: frozen while paused, otherwise the batch value plus the time since it arrived. */
@@ -37,20 +62,33 @@ export const liveElapsed = (t: LiveTest, receivedAt: number, now: number): numbe
 
 export type FinishedSort = 'slowest' | 'recent' | 'failed'
 
-const isTest = (r: TestResult): boolean => r.name !== ''
+/** The finished rows a job shows: its tests, or the spec files of a browser suite whose sampler sends no test. */
+export const rowsOf = (job: Pick<JobTests, 'finished' | 'suite'>): TestResult[] => {
+  const tests = job.finished.filter(isTest)
+  return job.suite && tests.length === 0 ? job.finished : tests
+}
 
-export const sortFinished = (rs: TestResult[], by: FinishedSort): TestResult[] => {
-  const tests = rs.filter(isTest)
+export const sortFinished = (tests: TestResult[], by: FinishedSort): TestResult[] => {
   if (by === 'slowest') return tests.toSorted((a, b) => b.duration_s - a.duration_s || b.seq - a.seq)
   if (by === 'failed') return tests.filter((r) => r.outcome === 'fail').toSorted((a, b) => b.seq - a.seq)
   return tests.toSorted((a, b) => b.seq - a.seq)
 }
 
-export type Summary = { done: number; total: number; failed: number; skipped: number; slowest: TestResult | null; pct: number }
+export type Summary = {
+  done: number
+  total: number
+  failed: number
+  skipped: number
+  slowest: TestResult | null
+  pct: number
+}
 
 export const summarize = (job: JobTests): Summary => {
-  const tests = job.finished.filter(isTest)
-  const slowest = tests.reduce<TestResult | null>((m, r) => (m === null || r.duration_s > m.duration_s ? r : m), null)
+  const tests = rowsOf(job)
+  const slowest = tests.reduce<TestResult | null>(
+    (m, r) => (m === null || r.duration_s > m.duration_s ? r : m),
+    null,
+  )
   const total = Math.max(job.total, job.done)
   return {
     done: job.done,

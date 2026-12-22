@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path';
 import { groups, routeOf } from '../src/nav';
 import { describe, dropMissingImages, escapeMdx, escapeTablePipes, rewriteLinks, sections, stripComments, stripTitle, titleOf, type Registry } from '../src/markdown';
+import { docsTree } from '../src/docs-tree';
 import { schemaPage } from '../src/schema-page';
 import { lastModified } from '../src/lastmod';
 import { generateBrandAssets } from './brand-assets';
@@ -65,6 +66,8 @@ const index = readFileSync(join(site, 'content/pages/index.mdx'), 'utf8');
 writeFileSync(join(out, 'index.mdx'), index);
 writeFileSync(join(out, 'meta.json'), `${JSON.stringify({ pages: ['index', ...groups.map((g) => g.id)] }, null, 2)}\n`);
 
+const titles = new Map<string, string>();
+
 let pages = 1;
 for (const group of groups) {
   const dir = join(out, group.id);
@@ -89,10 +92,12 @@ for (const group of groups) {
       description = entry.description ?? describe(raw);
     }
     if (!title || !description) throw new Error(`${entry.source}: needs a title and a description`);
+    titles.set(routeOf(group, entry), title);
     writeFileSync(join(dir, `${entry.slug}.mdx`), `${front(title, description, entry.icon, lastModified(repo, entry.source))}${text.trim()}\n`);
     pages++;
   }
 }
+writeFileSync(join(site, 'content/docs-tree.json'), `${JSON.stringify(docsTree(groups, titles, index))}\n`);
 mkdirSync(join(site, 'public'), { recursive: true });
 generateBrandAssets(site);
 console.log(`generate: ${pages} docs pages in content/docs`);

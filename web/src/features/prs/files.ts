@@ -9,6 +9,34 @@ export const LONG_PATCH = 40_000
 export const startsCollapsed = (f: PrFile): boolean =>
   f.patch === undefined || f.changes > LONG_CHANGES || f.patch.length > LONG_PATCH
 
+/** Open diffs with more rows than this together keep only the rows near the screen in the page, so a huge pull request stays quick; below it the find of the browser sees every line. */
+export const WHOLE_ROWS = 1_000
+
+/** The rows a patch takes on the page, without reading its lines. */
+export const rowsIn = (patch: string): { lines: number; hunks: number } => {
+  let rows = 0
+  let hunks = 0
+  for (let at = 0; at < patch.length;) {
+    if (patch.startsWith('@@ ', at)) hunks++
+    rows++
+    const end = patch.indexOf('\n', at)
+    at = end === -1 ? patch.length : end + 1
+  }
+  return { lines: rows - hunks, hunks }
+}
+
+/** Whether the diffs of these files are too long to keep whole in the page. */
+export const tooLong = (open: readonly PrFile[]): boolean => {
+  let rows = 0
+  for (const f of open) {
+    if (!f.patch) continue
+    const { lines, hunks } = rowsIn(f.patch)
+    rows += lines + hunks
+    if (rows > WHOLE_ROWS) return true
+  }
+  return false
+}
+
 export const statusTone: Record<FileStatus, Tone> = {
   added: 'ok',
   removed: 'danger',

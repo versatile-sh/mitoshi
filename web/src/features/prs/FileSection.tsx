@@ -1,19 +1,22 @@
+import { memo, useRef, type CSSProperties } from 'react'
 import type { Highlighter } from '../../lib/highlight'
 import { safeHref } from '../../lib/safeHref'
+import { useNearView } from '../../lib/useNearView'
 import { Badge, Icon, LinkButton, Note } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { Caret } from '../run/Caret'
 import { DiffView } from './DiffView'
 import { fileAnchor } from './tree'
-import { fileTitle, filesUrl, noDiff, noDiffText, statusTone } from './files'
+import { fileTitle, filesUrl, noDiff, noDiffText, rowsIn, statusTone } from './files'
 import type { PrFile } from './types'
 
 export type FileSectionProps = {
   file: PrFile
   open: boolean
-  onToggle: () => void
+  onToggle: (file: PrFile, open: boolean) => void
   highlighter: Highlighter | null
   prUrl: string
+  lazy: boolean
 }
 
 const Counts = ({ file }: { file: PrFile }) => (
@@ -27,7 +30,13 @@ const Counts = ({ file }: { file: PrFile }) => (
   </span>
 )
 
-const Body = ({ file, highlighter, prUrl }: Omit<FileSectionProps, 'open' | 'onToggle'>) => {
+const Rest = ({ patch }: { patch: string }) => {
+  const { lines, hunks } = rowsIn(patch)
+  const size: CSSProperties = { ['--diff-lines' as string]: lines, ['--diff-hunks' as string]: hunks }
+  return <div className="diff-rest" style={size} />
+}
+
+const Body = ({ file, highlighter, prUrl, lazy }: Omit<FileSectionProps, 'open' | 'onToggle'>) => {
   const lang = highlighter?.languageOf(file.filename) ?? null
   const none = noDiff(file)
   const onProvider = safeHref(filesUrl(prUrl))
@@ -36,12 +45,7 @@ const Body = ({ file, highlighter, prUrl }: Omit<FileSectionProps, 'open' | 'onT
       <div className="file-note">
         <Note icon="info">{noDiffText[none]}</Note>
         {onProvider ? (
-          <LinkButton
-            href={onProvider}
-            icon="external"
-            external
-            label={`Open ${file.filename} on GitHub`}
-          >
+          <LinkButton href={onProvider} icon="external" external label={`Open ${file.filename} on GitHub`}>
             View on GitHub
           </LinkButton>
         ) : null}
@@ -54,6 +58,7 @@ const Body = ({ file, highlighter, prUrl }: Omit<FileSectionProps, 'open' | 'onT
         lang={lang}
         highlighter={highlighter}
         label={`Changes in ${file.filename}`}
+        lazy={lazy}
       />
       {file.patch_truncated ? (
         <div className="file-note">
@@ -72,15 +77,18 @@ const Body = ({ file, highlighter, prUrl }: Omit<FileSectionProps, 'open' | 'onT
 }
 
 /** One changed file: a disclosure header with its status and counts, and its diff while open. */
-export const FileSection = ({ file, open, onToggle, highlighter, prUrl }: FileSectionProps) => {
+export const FileSection = memo(({ file, open, onToggle, highlighter, prUrl, lazy }: FileSectionProps) => {
+  const section = useRef<HTMLElement>(null)
+  const near = useNearView(section, !lazy)
   const { name, from } = fileTitle(file)
   const anchor = fileAnchor(file.filename)
   const id = `${anchor}-body`
   return (
     <section
+      ref={section}
       id={anchor}
       data-file={file.filename}
-      className={open ? 'file is-open' : 'file'}
+      className={['file', open && 'is-open', near && 'is-near'].filter(Boolean).join(' ')}
       aria-label={file.filename}
     >
       <h3 className="file-head">
@@ -89,7 +97,7 @@ export const FileSection = ({ file, open, onToggle, highlighter, prUrl }: FileSe
           className="file-toggle"
           aria-expanded={open}
           aria-controls={id}
-          onClick={onToggle}
+          onClick={() => onToggle(file, !open)}
         >
           <Caret open={open} />
           <Badge tone={statusTone[file.status]}>{file.status}</Badge>
@@ -110,8 +118,13 @@ export const FileSection = ({ file, open, onToggle, highlighter, prUrl }: FileSe
         </button>
       </h3>
       <div id={id} className="file-body" hidden={!open}>
-        {open ? <Body file={file} highlighter={highlighter} prUrl={prUrl} /> : null}
+        {!open ? null : near || !file.patch ? (
+          <Body file={file} highlighter={highlighter} prUrl={prUrl} lazy={lazy} />
+        ) : (
+          <Rest patch={file.patch} />
+        )}
       </div>
     </section>
   )
-}
+})
+FileSection.displayName = 'FileSection'

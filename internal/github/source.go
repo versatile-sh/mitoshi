@@ -1,21 +1,27 @@
 package github
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const (
-	defaultLimit = 30
-	maxLimit     = 100
-	maxHistory   = 20
+	defaultLimit     = 30
+	maxLimit         = 100
+	maxHistory       = 20
+	jobsPerPage      = 100
+	fewerJobsPerPage = 30
 )
 
 type source struct {
@@ -24,6 +30,7 @@ type source struct {
 	tmo     *timeoutCache
 	txt     textCache
 	runners runnerCache
+	heavy   sync.Map
 }
 
 // NewSource returns the model.Source for GitHub backed by c.
@@ -131,42 +138,50 @@ func (s *source) total(ctx context.Context, repo string, q url.Values) (int, err
 	return out.Total, nil
 }
 
-// CountRuns reads total_count of the runs created at or after since, plus the failed and timed-out ones, in three one-run requests that GitHub answers 304 while nothing changed.
+// CountRuns reads total_count of the runs created at or after since, plus the failed and timed-out ones, in three one-run requests sent together that GitHub answers 304 while nothing changed.
 // GitHub stops counting at 1000 runs for a created filter.
 func (s *source) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
 	created := ">=" + since.UTC().Format(time.RFC3339)
-	var c model.RunCount
-	var err error
-	if c.Total, err = s.total(ctx, repo, url.Values{"created": {created}}); err != nil {
+	asks := []url.Values{
+		{"created": {created}},
+		{"created": {created}, "status": {"failure"}},
+		{"created": {created}, "status": {"timed_out"}},
+	}
+	counts, errs := make([]int, len(asks)), make([]error, len(asks))
+	var wg sync.WaitGroup
+	for i, q := range asks {
+		wg.Go(func() { counts[i], errs[i] = s.total(ctx, repo, q) })
+	}
+	wg.Wait()
+	if err := cmp.Or(errs...); err != nil {
 		return model.RunCount{}, err
 	}
-	for _, status := range []string{"failure", "timed_out"} {
-		n, err := s.total(ctx, repo, url.Values{"created": {created}, "status": {status}})
-		if err != nil {
-			return model.RunCount{}, err
-		}
-		c.Failed += n
-	}
-	return c, nil
+	return model.RunCount{Total: counts[0], Failed: counts[1] + counts[2]}, nil
 }
 
+type jobsPage struct {
+	Total int               `json:"total_count"`
+	Jobs  []json.RawMessage `json:"jobs"`
+}
+
+// jobs returns every job of an attempt. GitHub gives up on a page that takes it 10 s, as 100 jobs with many steps can;
+// such a repository is asked for smaller pages, at once for the runs that follow.
 func (s *source) jobs(ctx context.Context, repo string, id int64, attempt int) ([]byte, error) {
 	base, err := repoPath(repo)
 	if err != nil {
 		return nil, err
 	}
-	p := base + "/actions/runs/" + strconv.FormatInt(id, 10) + "/attempts/" + strconv.Itoa(attempt) + "/jobs?per_page=100"
+	path := base + "/actions/runs/" + strconv.FormatInt(id, 10) + "/attempts/" + strconv.Itoa(attempt) + "/jobs?per_page="
 	var all []json.RawMessage
-	err = s.c.GetPages(ctx, p, func(body []byte) error {
-		var page struct {
-			Jobs []json.RawMessage `json:"jobs"`
+	_, heavy := s.heavy.Load(repo)
+	if !heavy {
+		all, err = s.jobPages(ctx, path+strconv.Itoa(jobsPerPage))
+	}
+	if heavy || gaveUp(err) {
+		if all, err = s.smallJobPages(ctx, path+strconv.Itoa(fewerJobsPerPage)); err == nil {
+			s.heavy.Store(repo, struct{}{})
 		}
-		if err := json.Unmarshal(body, &page); err != nil {
-			return errors.New("github: decoding jobs failed")
-		}
-		all = append(all, page.Jobs...)
-		return nil
-	})
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -175,12 +190,72 @@ func (s *source) jobs(ctx context.Context, repo string, id int64, attempt int) (
 	}{all})
 }
 
+func gaveUp(err error) bool {
+	var api *APIError
+	return errors.As(err, &api) && (api.Status == http.StatusBadGateway || api.Status == http.StatusGatewayTimeout)
+}
+
+func (s *source) jobPages(ctx context.Context, path string) ([]json.RawMessage, error) {
+	var all []json.RawMessage
+	err := s.c.GetPages(ctx, path, func(body []byte) error {
+		var page jobsPage
+		if err := json.Unmarshal(body, &page); err != nil {
+			return errors.New("github: decoding jobs failed")
+		}
+		all = append(all, page.Jobs...)
+		return nil
+	})
+	return all, err
+}
+
+func (s *source) smallJobPages(ctx context.Context, path string) ([]json.RawMessage, error) {
+	var first jobsPage
+	if err := s.c.GetJSON(ctx, path, &first); err != nil {
+		return nil, err
+	}
+	ctx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	pages := make([][]json.RawMessage, 1+max(0, min((first.Total-1)/fewerJobsPerPage, maxPages)))
+	pages[0] = first.Jobs
+	var wg sync.WaitGroup
+	for i := 1; i < len(pages); i++ {
+		wg.Go(func() {
+			var page jobsPage
+			if err := s.c.GetJSON(ctx, path+"&page="+strconv.Itoa(i+1), &page); err != nil {
+				stop(err)
+			}
+			pages[i] = page.Jobs
+		})
+	}
+	wg.Wait()
+	if err := context.Cause(ctx); err != nil {
+		return nil, err
+	}
+	return slices.Concat(pages...), nil
+}
+
 func aborts(ctx context.Context, err error) bool {
 	var rl *RateLimitError
 	return errors.As(err, &rl) || ctx.Err() != nil
 }
 
+func (s *source) withJobs(ctx context.Context, run model.Run) (model.Run, error) {
+	raw, err := s.jobs(ctx, run.Repo, run.ID, run.Attempt)
+	if err != nil {
+		return model.Run{}, err
+	}
+	run.Jobs, run.ObservedAt = nil, s.now()
+	if err := attachJobs(&run, raw); err != nil {
+		return model.Run{}, err
+	}
+	s.applyTimeouts(ctx, &run)
+	return run, nil
+}
+
 func (s *source) GetRun(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
+	if run, ok := listedRun(ctx, repo, id, attempt); ok {
+		return s.withJobs(ctx, run)
+	}
 	base, err := repoPath(repo)
 	if err != nil {
 		return model.Run{}, err

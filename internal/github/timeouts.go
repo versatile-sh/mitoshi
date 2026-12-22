@@ -115,6 +115,18 @@ func WithoutDefs(ctx context.Context) context.Context {
 	return context.WithValue(ctx, noDefsKey{}, true)
 }
 
+type listedKey struct{}
+
+// WithListed tells GetRun under ctx that run was just listed, so it asks GitHub only for its jobs.
+func WithListed(ctx context.Context, run model.Run) context.Context {
+	return context.WithValue(ctx, listedKey{}, run)
+}
+
+func listedRun(ctx context.Context, repo string, id int64, attempt int) (model.Run, bool) {
+	run, ok := ctx.Value(listedKey{}).(model.Run)
+	return run, ok && run.Repo == repo && run.ID == id && run.Attempt == attempt && attempt > 0
+}
+
 func (s *source) applyTimeouts(ctx context.Context, r *model.Run) {
 	if len(r.Jobs) == 0 || ctx.Value(noDefsKey{}) != nil {
 		return

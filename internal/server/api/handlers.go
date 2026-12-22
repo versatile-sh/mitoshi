@@ -56,6 +56,7 @@ type deps struct {
 	StoreLater    func(run model.Run, job model.Job, jl model.JobLog)
 	Prices        func(ctx context.Context) (cost.Prices, int, error)
 	Rediscover    func()
+	Listing       func() bool
 }
 
 type opt struct {
@@ -101,6 +102,7 @@ type Config struct {
 	StoreLater    func(run model.Run, job model.Job, jl model.JobLog)
 	Prices        func(ctx context.Context) (cost.Prices, int, error)
 	Rediscover    func()
+	Listing       func() bool
 	E2E           *e2e.Service
 	Mode          string
 	OptRepos      []string
@@ -135,6 +137,7 @@ type Handlers struct {
 	media       *httpx.Limiter
 	e2e         *e2e.Service
 	e2eCache    *memo.Cache[e2eOfRepo]
+	badges      *badgeReads
 	loader      *loader[model.RunView]
 	viewLoader  *loader[model.RunView]
 	testLoader  *loader[runTests]
@@ -154,7 +157,7 @@ func New(cfg Config) *Handlers {
 			Hub: cfg.Hub, Store: cfg.Store, LocalStore: cfg.LocalStore, Source: cfg.Source, Samples: cfg.Samples, Branches: cfg.Branches,
 			ExtraRepos: cfg.ExtraRepos, PRs: cfg.PRs, Workflows: cfg.Workflows, RateRemaining: cfg.RateRemaining,
 			Export: cfg.Export, GitHub: cfg.GitHub, Identity: cfg.Identity, Logs: cfg.Logs, StoreLater: cfg.StoreLater,
-			Prices: cfg.Prices, Rediscover: cfg.Rediscover,
+			Prices: cfg.Prices, Rediscover: cfg.Rediscover, Listing: cfg.Listing,
 		},
 		opt: opt{
 			Mode: cfg.Mode, Repos: cfg.OptRepos, Actions: cfg.Actions, Auth: cfg.Auth, Retention: cfg.Retention,
@@ -179,6 +182,7 @@ func New(cfg Config) *Handlers {
 		h.e2e = e2e.New(e2e.Config{Source: cfg.Source, Store: cfg.Store, Branches: cfg.Branches, Globs: cfg.Actions.TestArtifactGlobs, Media: cfg.Actions.TestMedia, Log: cfg.Log, Now: cfg.Now})
 	}
 	h.e2eCache = memo.NewCache[e2eOfRepo](memo.APICacheTTL, cfg.Now)
+	h.badges = newBadgeReads(cfg.Now)
 	h.runnerCache = memo.NewCache[runnerList](runnersTTL, cfg.Now)
 	h.testCache = memo.NewCache[model.RunTests](testsTTL, cfg.Now)
 	h.loader = newLoader(cfg.Now, h.fetchRun, runViewTTL)
@@ -204,6 +208,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/run/e2e", s.RunE2E)
 	mux.HandleFunc("GET /api/run/e2e/test", s.RunE2ETest)
 	mux.HandleFunc("GET /api/run/e2e/timeline", s.RunE2ETimeline)
+	mux.HandleFunc("GET /api/run/e2e/compare", s.RunE2ECompare)
 	mux.HandleFunc("GET /api/run/e2e/media", s.RunE2EMedia)
 	mux.HandleFunc("GET /api/run/attempts", s.RunAttempts)
 	mux.HandleFunc("GET /api/run/analysis", s.Analysis)
@@ -225,6 +230,8 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/e2e/specs", s.E2ESpecs)
 	mux.HandleFunc("GET /api/e2e/tests", s.E2ETests)
 	mux.HandleFunc("GET /api/e2e/history", s.E2EHistory)
+	mux.HandleFunc("GET /api/e2e/errors", s.E2EErrors)
+	mux.HandleFunc("GET /api/e2e/errors/tests", s.E2EErrorTests)
 	mux.HandleFunc("GET /api/flaky", s.Flaky)
 	mux.HandleFunc("GET /api/flaky/history", s.FlakyHistory)
 	mux.HandleFunc("GET /api/flaky/quarantine", s.QuarantineList)
@@ -236,11 +243,13 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/pr", s.PR)
 	mux.HandleFunc("GET /api/pr/files", s.PRFiles)
 	mux.HandleFunc("GET /api/pr/context", s.PRContext)
+	mux.HandleFunc("GET /api/pr/e2e", s.PRE2E)
 	mux.HandleFunc("GET /api/run/workflow", s.RunWorkflow)
 	mux.HandleFunc("GET /api/repo/workflows", s.RepoWorkflows)
 	mux.HandleFunc("GET /api/run/graph", s.Graph)
 	mux.HandleFunc("GET /api/run/artifacts", s.RunArtifacts)
 	mux.HandleFunc("GET /api/run/annotations", s.RunAnnotations)
+	s.mountBadge(mux)
 }
 
 type diagSource = sources.DiagSource

@@ -82,7 +82,7 @@ from_source() {
   mkdir -p "$dir" 2>/dev/null || die "cannot create $dir; pick a directory you own with -b <dir>"
   GOBIN=$dir go install "github.com/$repo/cmd/mitoshi@main" || die "go install failed"
   ok "installed mitoshi to $shown (built from main: not a release, nothing was checksum-verified)"
-  warn "this binary has NO embedded dashboard: mitoshi serve will not show a web UI."
+  warn "this binary has NO embedded dashboard: mitoshi serve shows one page with the steps to build it."
   warn "analyze, run, tui and mcp work. For the dashboard, build from a checkout: see docs/guide/02-quick-start-local.md (cd web && pnpm install --frozen-lockfile && pnpm build, then go build ./cmd/mitoshi)."
 }
 
@@ -100,7 +100,7 @@ finish() {
       esac
       ;;
   esac
-  printf '%snext:%s mitoshi serve --repo owner/name\n' "$dim" "$reset"
+  printf '%snext:%s %s\n' "$dim" "$reset" "$1"
 }
 
 os=$(printf '%s' "${MITOSHI_INSTALL_UNAME_S:-$(uname -s)}" | tr '[:upper:]' '[:lower:]')
@@ -136,7 +136,7 @@ if [ -z "$version" ]; then
     */releases/tag/*) version=${final##*/} ;;
     *)
       from_source "there is no published release yet"
-      finish
+      finish "mitoshi tui --repo owner/name"
       exit 0
       ;;
   esac
@@ -198,4 +198,4 @@ mv -f "$dir/.mitoshi.new" "$dir/mitoshi" || die "cannot move mitoshi into $dir"
 staged=
 
 ok "installed mitoshi $version to $shown"
-finish
+finish "mitoshi serve --open"

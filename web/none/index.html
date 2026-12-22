@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Mitoshi, built without its dashboard</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/none.css" />
+  </head>
+  <body>
+    <main>
+      <h1>This build has no dashboard</h1>
+      <p>
+        The server is running, with its API, its MCP tools and every command. The pages come from a build step
+        that <code>go install</code> does not run.
+      </p>
+      <h2>Build it from a clone</h2>
+      <p>With Go 1.27.3 or later and pnpm:</p>
+      <pre><code>git clone https://github.com/versatile-sh/mitoshi
+cd mitoshi
+(cd web &amp;&amp; pnpm install --frozen-lockfile &amp;&amp; pnpm build)
+go build ./cmd/mitoshi
+./mitoshi serve --open</code></pre>
+      <p>
+        A <a href="https://github.com/versatile-sh/mitoshi/releases">release</a> has it inside, ready to use.
+        Without it, <code>mitoshi tui --repo owner/name</code> shows the same runs in the terminal.
+      </p>
+    </main>
+  </body>
+</html>

@@ -2,6 +2,8 @@ package e2estats
 
 import (
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -87,6 +89,60 @@ func TestAnnotateSaysNewKnownOrUnknown(t *testing.T) {
 	}
 	if !slices.Equal(tests[3].FlakyReasons, []string{model.E2EFlakyCommit}) || tests[3].Outcome != model.E2EPassed || len(tests[1].FlakyReasons) != 0 {
 		t.Errorf("reasons = %v %v; the run itself must not count as another run", tests[3].FlakyReasons, tests[1].FlakyReasons)
+	}
+}
+
+func TestARerunIsNoHistoryOfItself(t *testing.T) {
+	t.Parallel()
+	first := fact(9, "x", model.RefDefault, "a", "", model.E2EFailed, nil)
+	earlier := fact(8, "w", model.RefDefault, "a", "", model.E2EPassed, nil)
+	again := model.E2ETest{ID: "a", Outcome: model.E2EFailed}
+	Annotate(model.RunRef{ID: 9, Attempt: 2}, []*model.E2ETest{&again}, []model.E2ETestFact{first, earlier}, []model.E2ETestFact{first})
+	if again.Failure != model.E2EFailureNew {
+		t.Errorf("failure = %q, the first attempt of the same run is no earlier result", again.Failure)
+	}
+	passes := model.E2ETest{ID: "a", Outcome: model.E2EPassed}
+	Annotate(model.RunRef{ID: 9, Attempt: 2}, []*model.E2ETest{&passes}, nil, []model.E2ETestFact{first})
+	if !slices.Contains(passes.FlakyReasons, model.E2EFlakyCommit) {
+		t.Error("the first attempt still shows that the commit has both results")
+	}
+}
+
+func TestNoAttemptOfARunIsAnEarlierResultOfIt(t *testing.T) {
+	t.Parallel()
+	first, second := fact(9, "", "default", "a", "", model.E2EFailed, nil), fact(9, "", "default", "a", "", model.E2EPassed, nil)
+	second.Result.RunAttempt = 2
+	base := []model.E2ETestFact{second, first, fact(8, "", "default", "a", "", model.E2EPassed, nil), fact(7, "", "default", "a", "", model.E2EFailed, nil)}
+	for name, x := range map[string]struct {
+		attempt int
+		test    model.E2ETest
+		base    []model.E2ETestFact
+		want    string
+	}{
+		"a kept failure":        {2, model.E2ETest{FromAttempt: 1}, base[1:], model.E2EFailureNew},
+		"failed again":          {3, model.E2ETest{}, base, model.E2EFailureNew},
+		"failed before the run": {2, model.E2ETest{FromAttempt: 1}, []model.E2ETestFact{first, base[3]}, model.E2EFailureKnown},
+		"the only run":          {2, model.E2ETest{}, base[1:2], model.E2EFailureUnknown},
+	} {
+		x.test.ID, x.test.Outcome = "a", model.E2EFailed
+		if Annotate(model.RunRef{ID: 9, Attempt: x.attempt}, []*model.E2ETest{&x.test}, x.base, nil); x.test.Failure != x.want || x.test.Broken {
+			t.Errorf("%s = %q, broken %v, want %q", name, x.test.Failure, x.test.Broken, x.want)
+		}
+	}
+}
+
+func TestAPassOnOneMachineIsNoSignAgainstAFailureKeptByAnother(t *testing.T) {
+	t.Parallel()
+	for _, kept := range []bool{true, false} {
+		failed, again := fact(9, "x", "pr", "a", "", model.E2EFailed, nil), fact(9, "x", "pr", "a", "", model.E2EPassed, nil)
+		again.Result.RunAttempt, again.KeptFailure = 2, kept
+		if s := Tests("o/r", []model.E2ETestFact{again, failed}, nil)[0]; (s.MixedCommits == 0) != kept || s.Runs != 2 || s.Failed != 1 {
+			t.Errorf("kept %v: %+v", kept, s)
+		}
+		first := &model.E2ETest{ID: "a", Outcome: model.E2EFailed}
+		if Annotate(model.RunRef{ID: 9, Attempt: 1}, []*model.E2ETest{first}, nil, []model.E2ETestFact{again, failed}); (len(first.FlakyReasons) == 0) != kept {
+			t.Errorf("kept %v: reasons on the page of the first attempt = %v", kept, first.FlakyReasons)
+		}
 	}
 }
 
@@ -206,5 +262,24 @@ func TestTimelineCutsLanesAndSaysSo(t *testing.T) {
 	}
 	if got := Timeline(model.E2ERunReport{}, []model.E2ETestDetail{d}); len(got.Lanes) != maxLanes || got.Truncated != 3 {
 		t.Errorf("%d lanes, %d cut", len(got.Lanes), got.Truncated)
+	}
+}
+
+func TestASpecWithVeryManyProjectsIsRankedAtOnce(t *testing.T) {
+	const projects, runs = 5000, 10
+	var facts []model.E2ETestFact
+	for run := range int64(runs) {
+		for p := range projects {
+			name := strings.Repeat("p", 500) + strconv.Itoa(p)
+			facts = append(facts, fact(runs-run, "a", "default", name, name, model.E2EPassed, nil))
+		}
+	}
+	start := time.Now()
+	got := Specs("o/r", facts)
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("%d projects took %v", projects, took)
+	}
+	if len(got) != 1 || len(got[0].Projects) != projects || !slices.IsSorted(got[0].Projects) || got[0].Tests != projects || got[0].Runs != runs {
+		t.Errorf("%d specs", len(got))
 	}
 }

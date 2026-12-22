@@ -32,6 +32,7 @@ type Entry struct {
 }
 
 // Artifact is what one uploaded artifact held: its reports, and its other files when they can be served.
+// Attempt is the attempt of the run that uploaded it, zero when not known, and Earlier says that a later one is being read.
 type Artifact struct {
 	ID        int64                `json:"id"`
 	Name      string               `json:"name"`
@@ -43,6 +44,9 @@ type Artifact struct {
 	Notes     []model.CoverageNote `json:"notes,omitempty"`
 
 	Locs []model.E2EMediaLoc `json:"locs,omitempty"`
+
+	Attempt int  `json:"-"`
+	Earlier bool `json:"-"`
 }
 
 func (a *Artifact) note(reason string, n int) {
@@ -135,7 +139,7 @@ func (c *collector) read(f zipfetch.File) error {
 		}
 		c.out.Files = append(c.out.Files, Entry{Name: e.Name, Size: size})
 	}
-	c.nameShards()
+	c.readRecords()
 	return nil
 }
 
@@ -239,10 +243,9 @@ func (c *collector) file(r io.Reader, entry string) {
 	}
 	head = bytes.TrimPrefix(head, []byte("\xef\xbb\xbf"))
 	var got *Report
-	used, xml := c.room.kept, false
+	used := c.room.kept
 	switch {
 	case bytes.HasPrefix(bytes.TrimSpace(head), []byte("<")):
-		xml = true
 		got, err = decodeJUnit(br, c.room)
 	case ext == ".xml":
 		return
@@ -265,7 +268,7 @@ func (c *collector) file(r io.Reader, entry string) {
 	}
 	if err != nil {
 		c.room.kept = used
-		if errors.Is(err, bounded.ErrTooLarge) || (!xml && !errors.Is(err, ErrNotAReport)) {
+		if !errors.Is(err, ErrNotAReport) {
 			c.out.note(Reason(err), 1)
 		}
 		return

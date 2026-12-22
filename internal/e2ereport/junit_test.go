@@ -30,6 +30,26 @@ func besideBlob(names ...string) string {
 	return b.String()
 }
 
+func TestAJUnitFileThatWasCutIsTold(t *testing.T) {
+	t.Parallel()
+	cut := func(s, at string) string { return s[:strings.Index(s, at)] }
+	other := `<testsuites><testsuite name="pkg" hostname="runner-7"><testcase name="TestA" classname="pkg"/><testcase name="TestB"`
+	for name, tc := range map[string]struct {
+		in    string
+		notes []model.CoverageNote
+	}{
+		"after a browser test":        {cut(playwrightJUnit, `<testsuite name="b.spec.ts"`), []model.CoverageNote{{Reason: model.SkipFailed, Count: 1}}},
+		"before its first test":       {cut(playwrightJUnit, `<testcase`), nil},
+		"a file of unit tests":        {other, nil},
+		"a page that is not a report": {"<html><body><p>open", nil},
+		"a whole browser report":      {playwrightJUnit, nil},
+	} {
+		if got := collect(t, 1, "junit", archive(t, map[string]string{"junit.xml": tc.in})); !reflect.DeepEqual(got.Notes, tc.notes) {
+			t.Errorf("%s: notes = %+v, want %+v", name, got.Notes, tc.notes)
+		}
+	}
+}
+
 func TestAJUnitFileBesideARicherReportChangesNothing(t *testing.T) {
 	t.Parallel()
 	vtc := func(id int, files ...string) *Artifact {

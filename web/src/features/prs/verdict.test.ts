@@ -51,7 +51,10 @@ describe('checksCondition', () => {
   })
   describe('with only optional checks failing', () => {
     it('warns without blocking', () => {
-      expect(checksCondition(rollup({ success: 9, failure: 1 }))).toMatchObject({ state: 'warn', blocking: false })
+      expect(checksCondition(rollup({ success: 9, failure: 1 }))).toMatchObject({
+        state: 'warn',
+        blocking: false,
+      })
     })
   })
   describe('with checks running', () => {
@@ -73,7 +76,10 @@ describe('checksCondition', () => {
 describe('reviewCondition', () => {
   it('names who asked for changes and blocks', () => {
     const c = reviewCondition(
-      context({ review_decision: 'CHANGES_REQUESTED', reviews: [{ author: 'cy', state: 'CHANGES_REQUESTED' }] }),
+      context({
+        review_decision: 'CHANGES_REQUESTED',
+        reviews: [{ author: 'cy', state: 'CHANGES_REQUESTED' }],
+      }),
     )
     expect(c).toMatchObject({ state: 'fail', text: 'Changes requested by cy', blocking: true })
   })
@@ -104,7 +110,9 @@ describe('reviewCondition', () => {
 
 describe('branchCondition', () => {
   it('puts a conflict first and names the base', () => {
-    expect(branchCondition(pr(), context({ mergeable: 'CONFLICTING' }), false).text).toBe('Conflicts with main')
+    expect(branchCondition(pr(), context({ mergeable: 'CONFLICTING' }), false).text).toBe(
+      'Conflicts with main',
+    )
   })
   it('asks to update a branch that is behind', () => {
     expect(branchCondition(pr(), context({ merge_state: 'BEHIND' }), false)).toMatchObject({
@@ -117,16 +125,18 @@ describe('branchCondition', () => {
       expect(branchCondition(pr(), context({ merge_state: 'BLOCKED' }), false).text).toBe(
         'A branch rule blocks the merge',
       )
-      expect(branchCondition(pr(), context({ merge_state: 'BLOCKED' }), true).text).toBe('No conflicts with main')
+      expect(branchCondition(pr(), context({ merge_state: 'BLOCKED' }), true).text).toBe(
+        'No conflicts with main',
+      )
     })
   })
   it('flags a draft before anything else', () => {
     expect(branchCondition(pr({ draft: true }), context(), false).text).toContain('Draft')
   })
   it('waits while GitHub has not worked out the merge state', () => {
-    expect(branchCondition(pr(), context({ mergeable: 'UNKNOWN', merge_state: 'UNKNOWN' }), false).state).toBe(
-      'wait',
-    )
+    expect(
+      branchCondition(pr(), context({ mergeable: 'UNKNOWN', merge_state: 'UNKNOWN' }), false).state,
+    ).toBe('wait')
   })
 })
 
@@ -149,6 +159,12 @@ describe('verdictOf', () => {
   })
   it('warns about optional failures', () => {
     expect(verdictOf(pr({ checks: rollup({ success: 9, failure: 1 }) }), context()).kind).toBe('attention')
+  })
+  it('says nothing about conflicts once the pull request is over', () => {
+    const unknown = context({ mergeable: 'UNKNOWN', merge_state: 'UNKNOWN' })
+    for (const state of ['merged', 'closed'] as const)
+      expect(verdictOf(pr({ state }), unknown).conditions.map((c) => c.key)).toEqual(['checks', 'review'])
+    expect(verdictOf(pr(), unknown).conditions.map((c) => c.key)).toEqual(['checks', 'review', 'branch'])
   })
   it('reports merged, closed and draft pull requests as such', () => {
     expect(verdictOf(pr({ state: 'merged' }), context()).summary).toBe('Merged into main.')

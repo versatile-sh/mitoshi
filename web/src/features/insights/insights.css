@@ -119,6 +119,9 @@
   border-block-start: 1px solid var(--line);
   padding-block-start: var(--space-3);
 }
+.ins-rows > dd > :first-child {
+  margin-block-start: 0;
+}
 @container page (min-width: 40rem) {
   .ins-rows {
     grid-template-columns: 7.5rem minmax(0, 1fr);
@@ -259,6 +262,14 @@
   }
   .ins-copy .btn-label {
     display: none;
+  }
+  .ins-title {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ins-impact {
+    grid-column: 1 / -1;
+    margin-block-end: var(--space-2);
+    padding-inline-start: calc(var(--icon-status) + var(--space-2));
   }
   .ins-id {
     display: none;

@@ -6,6 +6,7 @@ import { runIdLabel } from '../../lib/runName'
 import { plural, shortSha } from '../../lib/format'
 import { skippedText } from '../../model/skipped'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { nameOf } from '../../lib/repo'
 import {
   Badge,
   Button,
@@ -264,19 +265,22 @@ const Row = ({ test: t, showRepo, now, onHistory }: RowProps) => (
   >
     <Td label="Test">
       <span className="dt-cell">
-        <ClipText
-          className="fk-name"
-          tip={
-            <span className="ln-tip">
-              <span>{t.name}</span>
-              <span className="ln-tip-meta">
-                {[t.suite, t.project, t.file, t.quarantine?.reason].filter(Boolean).join(' · ')}
+        <span className="fk-id">
+          <ClipText
+            className="fk-name"
+            tip={
+              <span className="ln-tip">
+                <span>{t.name}</span>
+                <span className="ln-tip-meta">
+                  {[t.suite, t.project, t.file, t.quarantine?.reason].filter(Boolean).join(' · ')}
+                </span>
               </span>
-            </span>
-          }
-        >
-          {t.name}
-        </ClipText>
+            }
+          >
+            {t.name}
+          </ClipText>
+          {showRepo ? <span className="fk-where">{nameOf(t.repo)}</span> : null}
+        </span>
         {t.project ? <Badge tone="neutral">{t.project}</Badge> : null}
       </span>
     </Td>
@@ -299,12 +303,12 @@ const Row = ({ test: t, showRepo, now, onHistory }: RowProps) => (
         <span className="muted">–</span>
       )}
     </Td>
-    <Td label="Last seen" className="mono col-num">
+    <Td label="Last seen" className="mono col-num fk-opt-seen">
       {t.last_seen ? <RelativeTime at={t.last_seen} now={now} /> : '–'}
     </Td>
     <Td label="Actions" className="fk-actions">
       {t.runs > 0 ? (
-        <Button variant="ghost" icon="list" onClick={() => onHistory(t)}>
+        <Button variant="ghost" icon="list" aria-label={`History of ${t.name}`} onClick={() => onHistory(t)}>
           History
         </Button>
       ) : null}
@@ -349,7 +353,7 @@ const Ranking = ({
               >
                 Flip rate
               </Th>
-              <Th num className="ln-w-age">
+              <Th num className="ln-w-age fk-opt-seen">
                 Last seen
               </Th>
               <Th className="fk-col-actions">

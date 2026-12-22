@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { poll, PENDING_POLL_MS, useRunsQuery, useSyncQuery } from '../../api/api'
+import { useMemo, type ReactNode } from 'react'
+import { useRunsQuery } from '../../api/api'
 import { useConfig } from '../../app/config'
 import { useTimeRange } from '../../app/range'
 import { clearVariables, matchesRepo, useVariables } from '../../app/variables'
@@ -8,9 +8,9 @@ import type { RunSummary } from '../../model/types'
 import { Button, Cell, ErrorState, Note, Page, SearchField, Segmented, Skeleton, Toolbar } from '../../ui'
 import { scopeRuns } from '../fleet/derive'
 import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
-import { haltOf, pausedLine } from '../fleet/budget'
+import { pausedLine } from '../fleet/budget'
+import { useHalt } from '../fleet/useHalt'
 import { useRepoList } from '../fleet/api'
-import { useActiveOrg } from '../workspace/org'
 import { filterRuns, mergeRuns, type StatusFilter } from './filter'
 import { RunsOutOfRange } from './RunsOutOfRange'
 import { RunsTable } from './RunsTable'
@@ -35,37 +35,28 @@ type RepoRuns = {
   retry: () => void
 }
 
-/** A repository holds the list behind a skeleton only while it has nothing to show: no answer yet, or no stored run and its first sync pending. */
-export const slicePending = (runs: RunSummary[] | undefined, failed: unknown, unsynced: boolean): boolean =>
-  (runs === undefined && failed === null) || (unsynced && (runs?.length ?? 0) === 0)
-
 type GatherProps = {
   repos: string[]
-  syncing: ReadonlySet<string>
   slices: RepoRuns[]
   children: (slices: RepoRuns[]) => ReactNode
 }
 
-const Gather = ({ repos, syncing, slices, children }: GatherProps) => {
+const Gather = ({ repos, slices, children }: GatherProps) => {
   const [repo, ...rest] = repos
   const busy = slices.filter((s) => s.fetching).length
-  const unsynced = repo !== undefined && syncing.has(repo)
-  const query = useRunsQuery(
-    { repo: repo ?? '' },
-    { skip: repo === undefined || busy >= MAX_IN_FLIGHT, ...(unsynced ? poll(PENDING_POLL_MS) : {}) },
-  )
+  const query = useRunsQuery({ repo: repo ?? '' }, { skip: repo === undefined || busy >= MAX_IN_FLIGHT })
   if (repo === undefined) return children(slices)
   const failed = query.isError && query.data === undefined ? query.error : null
   const slice: RepoRuns = {
     repo,
     runs: query.data ?? [],
     fetching: query.isLoading,
-    pending: slicePending(query.data, failed, unsynced),
+    pending: query.data === undefined && failed === null,
     failed,
     retry: () => void query.refetch(),
   }
   return (
-    <Gather repos={rest} syncing={syncing} slices={[...slices, slice]}>
+    <Gather repos={rest} slices={[...slices, slice]}>
       {children}
     </Gather>
   )
@@ -135,24 +126,11 @@ export const Rows = ({ slices, status, search, onClear }: RowsProps) => {
 
 /** Recent workflow runs of every followed repository in one list, running first, then newest first. */
 export const FleetRunsPage = () => {
-  const { mode } = useConfig()
-  const org = useActiveOrg()
   const all = useRepoList()
-  const [watching, setWatching] = useState(true)
-  const sync = useSyncQuery({ org }, { skip: mode === 'demo', ...(watching ? poll(PENDING_POLL_MS) : {}) })
-  const anySyncing =
-    sync.data === undefined ? sync.isLoading : sync.data.some((r) => r.syncing || r.stale !== undefined)
-  if (anySyncing !== watching) setWatching(anySyncing)
+  const { halt } = useHalt()
   const { status, search, setStatus, setSearch, clear } = useRunsFilter(null)
   const vars = useVariables()
   const names = useMemo(() => all.filter((r) => matchesRepo(r, vars)), [all, vars])
-  const syncing = useMemo(
-    () =>
-      sync.data === undefined
-        ? new Set(sync.isLoading ? names : [])
-        : new Set(sync.data.filter((r) => r.syncing && r.stored === 0).map((r) => r.repo)),
-    [sync.data, sync.isLoading, names],
-  )
 
   const body = (): ReactNode => {
     if (all.length === 0) return <NoFollowedRepos />
@@ -164,15 +142,14 @@ export const FleetRunsPage = () => {
           action={{ kind: 'button', label: 'Clear the variables', onClick: clearVariables }}
         />
       )
-    const paused = haltOf(sync.data)
     return (
       <>
-        {paused ? (
+        {halt ? (
           <Note icon="alert" tone="warn">
-            {pausedLine(paused)}
+            {pausedLine(halt)}
           </Note>
         ) : null}
-        <Gather repos={names} syncing={syncing} slices={[]}>
+        <Gather repos={names} slices={[]}>
           {(slices) => <Rows slices={slices} status={status} search={search} onClear={clear} />}
         </Gather>
       </>
@@ -197,12 +174,7 @@ export const FleetRunsPage = () => {
                 value={search}
                 onChange={setSearch}
               />
-              <Segmented
-                label="Status"
-                value={status}
-                options={statusOptions}
-                onChange={setStatus}
-              />
+              <Segmented label="Status" value={status} options={statusOptions} onChange={setStatus} />
             </Toolbar>
           }
         >

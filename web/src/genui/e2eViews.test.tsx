@@ -193,6 +193,18 @@ describe('E2ERunView', () => {
     expect(out).not.toContain('<img')
   })
 
+  it('tells the results of an earlier attempt of the run from those of this one', () => {
+    const carried = [{ from_attempt: 1, shards: [1], specs: 1, tests: 1 }]
+    const rerun = normalizeResult('e2e_run', {
+      ...run,
+      runs: [{ ...run.runs[0], carried, tests: [{ ...testRow, from_attempt: 1 }] }],
+    })
+    const drawn = isE2ERunResult(rerun) ? html(<E2ERunView data={rerun} />) : ''
+    expect(drawn).toContain('1 of 3 tests is from attempt 1 of this run, with all of shard 1.')
+    expect(drawn).toContain('From attempt 1')
+    expect(out).not.toMatch(/from attempt/i)
+  })
+
   it('says so when the run has no browser tests', () => {
     const none: E2ERunResult = { repo: 'o/r', run_id: 1, run_attempt: 1, runs: [] }
     expect(html(<E2ERunView data={none} />)).toContain('No browser tests in this run')

@@ -11,7 +11,7 @@ const rows: Row[] = [
   { keys: ['g', 'R'], text: 'Go to Repositories' },
   { keys: ['g', 'i'], text: 'Go to Insights' },
   { keys: ['g', 'f'], text: 'Go to Failures' },
-  { keys: ['g', 'l'], text: 'Go to Logs explorer' },
+  { keys: ['g', 'l'], text: 'Go to Logs' },
   { keys: ['g', 't'], text: 'Go to Trends' },
   { keys: ['g', 'm'], text: 'Go to Local runs' },
   { keys: ['g', 's'], text: 'Go to Settings' },

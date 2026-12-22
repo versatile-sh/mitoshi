@@ -10,7 +10,10 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/cli"
 )
 
 const (
@@ -75,27 +78,30 @@ func (c config) childArgs() []string {
 	return a
 }
 
-func parseFlags(args []string, getenv func(string) string, stderr io.Writer) (config, error) {
+func parseFlags(args []string, getenv func(string) string, stdout io.Writer) (config, error) {
 	var c config
-	fs := flag.NewFlagSet("sample", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.DurationVar(&c.interval, "interval", defaultInterval, "time between samples")
-	fs.StringVar(&c.out, "out", filepath.Join(tempDir(getenv), "mitoshi-samples.ndjson"), "NDJSON file the samples are written to")
-	fs.StringVar(&c.relay, "relay", "none", "live relay: checkrun, otlp or none")
-	fs.StringVar(&c.endpoint, "endpoint", "", "ingest server URL for the otlp relay")
-	fs.StringVar(&c.audience, "audience", getenv(AudienceEnv), "OIDC audience of the ingest token; must equal oidc.audience of the server (default mitoshi)")
-	fs.BoolVar(&c.background, "background", false, "detach and return at once")
-	fs.BoolVar(&c.stop, "stop", false, "stop the background sampler and flush")
-	fs.BoolVar(&c.summary, "summary", false, "with --stop, append the footprint to the step summary")
-	fs.BoolVar(&c.vtcRecords, "vtc-records", true, "with --stop, copy the vtc run records written during the job into the artifact folder")
-	fs.StringVar(&c.mark, "mark", "", "name of the workflow step that starts now; later samples carry it")
-	fs.StringVar(&c.progressFile, "progress-file", "", "file the test runner tees its output into")
-	fs.StringVar(&c.progressFormat, "progress-format", "auto", "gojson, vtc, junit, trx, jest, tap, libtest or auto")
-	fs.StringVar(&c.progressPlan, "progress-plan", "", "vtc plan.json, for the total of a shard")
-	fs.IntVar(&c.progressTotal, "progress-total", 0, "expected number of tests, 0 when unknown")
-	fs.IntVar(&c.progressShard, "progress-shard", 0, "vtc shard index")
-	if err := fs.Parse(args); err != nil {
-		return c, err
+	var wrong strings.Builder
+	fs := cli.New("sample", "", "Records the CPU, memory, disk and tests of a job while it runs. The mitoshi action starts and stops it for you. It never fails the job: a wrong flag is an annotation, and it still exits 0.").First("background", "stop", "relay", "out")
+	fs.DurationVar(&c.interval, "interval", defaultInterval, "time between two samples")
+	fs.StringVar(&c.out, "out", filepath.Join(tempDir(getenv), "mitoshi-samples.ndjson"), "write the samples to this NDJSON `file`")
+	fs.StringVar(&c.relay, "relay", "none", "`checkrun|otlp|none`: how the samples go out while the job runs")
+	fs.StringVar(&c.endpoint, "endpoint", "", "`URL` of the server that the otlp relay sends to")
+	fs.StringVar(&c.audience, "audience", getenv(AudienceEnv), "OIDC `audience` of the ingest token, the same as oidc.audience of the server (default mitoshi)")
+	fs.BoolVar(&c.background, "background", false, "go on in the background and return at once")
+	fs.BoolVar(&c.stop, "stop", false, "stop the one in the background and write what is left")
+	fs.BoolVar(&c.summary, "summary", false, "with --stop, append the footprint to the summary of the job")
+	fs.BoolVar(&c.vtcRecords, "vtc-records", true, "with --stop, copy the run records that vtc wrote during the job into the folder of the artifact")
+	fs.StringVar(&c.mark, "mark", "", "`name` of the workflow step that starts now; the samples after it carry it")
+	fs.StringVar(&c.progressFile, "progress-file", "", "`file` that the test runner also writes its output to")
+	fs.StringVar(&c.progressFormat, "progress-format", "auto", "`format` of that file: gojson, vtc, junit, trx, jest, tap, libtest, specs or auto")
+	fs.StringVar(&c.progressPlan, "progress-plan", "", "plan.json of vtc, a `file`, for the total of a shard")
+	fs.IntVar(&c.progressTotal, "progress-total", 0, "expected `number` of tests, 0 when it is not known")
+	fs.IntVar(&c.progressShard, "progress-shard", 0, "`index` of the vtc shard")
+	if _, _, ok := fs.Read(args, stdout, &wrong); !ok {
+		if problem, _, found := strings.Cut(wrong.String(), "\n"); found {
+			return c, errors.New(problem)
+		}
+		return c, flag.ErrHelp
 	}
 	if c.interval < minInterval {
 		c.interval = minInterval
@@ -110,7 +116,7 @@ func parseFlags(args []string, getenv func(string) string, stderr io.Writer) (co
 
 // Main runs the sampler command and returns the process exit code; it returns 0 on every error so a job never fails because of it.
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	cfg, err := parseFlags(args, os.Getenv, stderr)
+	cfg, err := parseFlags(args, os.Getenv, stdout)
 	if err != nil {
 		if !errors.Is(err, flag.ErrHelp) {
 			errorf(stderr, "invalid options, the sampler did not start: %v", err)

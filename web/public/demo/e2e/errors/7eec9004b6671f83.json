@@ -1,0 +1,79 @@
+{
+ "error": {
+  "repo": "versatile-sh/vtc",
+  "id": "7eec9004b6671f83",
+  "rule": 2,
+  "frameworks": [
+   "playwright"
+  ],
+  "message": "TimeoutError: locator.click: Timeout <duration> exceeded.\nwaiting for getByRole('button', { name: 'Apply' })",
+  "count": 17,
+  "tests": 2,
+  "runs": 7,
+  "duration_ms": 95710,
+  "first_at": "2026-12-13T02:08:00.000Z",
+  "last_at": "2026-12-18T15:08:00.000Z",
+  "last_run": {
+   "run_id": 50322554217,
+   "run_attempt": 1,
+   "run_number": 1117,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
+  }
+ },
+ "tests": [
+  {
+   "id": "9dfa2ec86c9f9c35a6307b106fa2df0d",
+   "spec": "tests/cart.spec.ts",
+   "project": "firefox",
+   "title_path": [
+    "Cart",
+    "applies a discount code"
+   ],
+   "framework": "playwright",
+   "runs": 7,
+   "first_at": "2026-12-13T02:08:00.000Z",
+   "last_at": "2026-12-18T15:08:00.000Z",
+   "last_run": {
+    "run_id": 50322554217,
+    "run_attempt": 1,
+    "run_number": 1117,
+    "workflow": "e2e",
+    "branch": "main",
+    "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
+   }
+  },
+  {
+   "id": "b0e0e015639b9209a06e57e807589c76",
+   "spec": "tests/cart.spec.ts",
+   "project": "chromium",
+   "title_path": [
+    "Cart",
+    "applies a discount code"
+   ],
+   "framework": "playwright",
+   "runs": 2,
+   "first_at": "2026-12-14T06:08:00.000Z",
+   "last_at": "2026-12-16T21:08:00.000Z",
+   "last_run": {
+    "run_id": 50322548217,
+    "run_attempt": 1,
+    "run_number": 1112,
+    "workflow": "e2e",
+    "branch": "fix/checkout",
+    "sha": "c1dfd96eea8cc2b62785275bca38ac261256e278"
+   }
+  }
+ ],
+ "total": 2,
+ "coverage": {
+  "repos": 2,
+  "runs": 21,
+  "runs_limited": 1,
+  "runs_missing_shards": 1,
+  "truncated": false,
+  "runs_per_repo": 5000,
+  "stored_history": true
+ }
+}

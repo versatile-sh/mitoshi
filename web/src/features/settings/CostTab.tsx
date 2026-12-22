@@ -79,7 +79,7 @@ const Form = ({ doc, saver }: { doc: CostDoc; saver: Saver }) => {
             prices when it restarts.
           </Banner>
         )}
-        <Table label="Runner class prices" density="tight">
+        <Table className="st-prices" label="Runner class prices" density="tight">
           <thead>
             <tr>
               <th scope="col">Runner class</th>
@@ -87,7 +87,7 @@ const Form = ({ doc, saver }: { doc: CostDoc; saver: Saver }) => {
                 Multiplier
               </Th>
               <Th num tip="US dollars per whole minute, up to six decimals.">
-                Dollars per minute
+                USD per minute
               </Th>
             </tr>
           </thead>
@@ -98,7 +98,7 @@ const Form = ({ doc, saver }: { doc: CostDoc; saver: Saver }) => {
                 <tr key={k}>
                   <td className="mono">{k}</td>
                   <td className="col-num">
-                    <Field label={`${k} multiplier`} error={shown[`${k}.multiplier`]}>
+                    <Field hideLabel label={`${k} multiplier`} error={shown[`${k}.multiplier`]}>
                       <Input
                         mono
                         inputMode="numeric"
@@ -109,7 +109,7 @@ const Form = ({ doc, saver }: { doc: CostDoc; saver: Saver }) => {
                     </Field>
                   </td>
                   <td className="col-num">
-                    <Field label={`${k} dollars per minute`} error={shown[`${k}.rate`]}>
+                    <Field hideLabel label={`${k} dollars per minute`} error={shown[`${k}.rate`]}>
                       <Input
                         mono
                         inputMode="decimal"

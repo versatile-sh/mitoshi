@@ -118,11 +118,19 @@ type RepoCard struct {
 	OpenPRs       int          `json:"open_prs"`
 	LastRun       *RunSummary  `json:"last_run,omitempty"`
 	Sparkline     []SparkPoint `json:"sparkline"`
+	Unread        string       `json:"unread,omitempty"`
 }
+
+// The values of RepoCard.Unread: why a card with no run says nothing about its repository.
+const (
+	UnreadPending = "pending"
+	UnreadPaused  = "paused"
+	UnreadRefused = "refused"
+)
 
 // OverviewSummary aggregates the completed runs in the overview window across the visible repositories.
 type OverviewSummary struct {
-	QueueP50S float64  `json:"queue_p50_s"`
+	QueueP50S *float64 `json:"queue_p50_s"`
 	Runs      int      `json:"runs"`
 	CostUSD   *float64 `json:"cost_usd"`
 	CostRuns  int      `json:"cost_runs"`

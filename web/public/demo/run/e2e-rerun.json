@@ -1,0 +1,231 @@
+{
+ "repo": "versatile-sh/vtc",
+ "run_id": 50951038543,
+ "run_attempt": 2,
+ "runs": [
+  {
+   "framework": "cypress",
+   "version": "16.6.0",
+   "source": "cypress-results",
+   "limited": false,
+   "unavailable": [
+    "attempt_durations",
+    "attempt_errors",
+    "run_status",
+    "step_times",
+    "steps",
+    "workers"
+   ],
+   "started_at": "2026-12-22T02:13:23.037Z",
+   "duration_ms": 121,
+   "totals": {
+    "tests": 4,
+    "passed": 4,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "not_run": 0
+   },
+   "projects": [
+    {
+     "name": "electron",
+     "browser": "electron",
+     "duration_ms": 511,
+     "totals": {
+      "tests": 4,
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    }
+   ],
+   "shards": {
+    "total": 2,
+    "reported": [
+     1,
+     2
+    ],
+    "missing": []
+   },
+   "specs": [
+    {
+     "path": "once/once.cy.js",
+     "project": "electron",
+     "shards": [
+      2
+     ],
+     "started_at": "2026-12-22T02:13:23.037Z",
+     "duration_ms": 121,
+     "totals": {
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     },
+     "runs": [
+      {
+       "machine": "rerun-shard-1",
+       "shard": 2,
+       "started_at": "2026-12-22T02:13:23.037Z",
+       "duration_ms": 121
+      }
+     ]
+    },
+    {
+     "path": "once/other.cy.js",
+     "project": "electron",
+     "shards": [
+      1
+     ],
+     "started_at": "2026-12-22T02:10:07.475Z",
+     "duration_ms": 64,
+     "totals": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     },
+     "runs": [
+      {
+       "machine": "rerun-shard-0",
+       "shard": 1,
+       "started_at": "2026-12-22T02:10:07.475Z",
+       "duration_ms": 64,
+       "from_attempt": 1
+      }
+     ],
+     "from_attempt": 1
+    },
+    {
+     "path": "once/steady.cy.js",
+     "project": "electron",
+     "shards": [
+      2
+     ],
+     "started_at": "2026-12-22T02:10:10.361Z",
+     "duration_ms": 348,
+     "totals": {
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     },
+     "runs": [
+      {
+       "machine": "rerun-shard-1",
+       "shard": 2,
+       "started_at": "2026-12-22T02:10:10.361Z",
+       "duration_ms": 348,
+       "from_attempt": 1
+      }
+     ],
+     "from_attempt": 1
+    }
+   ],
+   "tests": [
+    {
+     "id": "3b8d619aebb3f9d12539dbfb2ef1d7c3",
+     "spec": "once/once.cy.js",
+     "project": "electron",
+     "title_path": [
+      "fails in the first attempt of its job"
+     ],
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 114,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "e9e5c26451137dfa9d75c7ccc70bef26",
+     "spec": "once/other.cy.js",
+     "project": "electron",
+     "title_path": [
+      "the shard that passes in the first attempt",
+      "is not run again"
+     ],
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 34,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0,
+     "from_attempt": 1
+    },
+    {
+     "id": "a2f8768d79f8482eddc5a41c7553a3ef",
+     "spec": "once/other.cy.js",
+     "project": "electron",
+     "title_path": [
+      "the shard that passes in the first attempt",
+      "leaves its record for the check"
+     ],
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 21,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0,
+     "from_attempt": 1
+    },
+    {
+     "id": "606e1633bc702d571734b03fc532b8fc",
+     "spec": "once/steady.cy.js",
+     "project": "electron",
+     "title_path": [
+      "passes in every attempt"
+     ],
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 342,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0,
+     "from_attempt": 1
+    }
+   ],
+   "failure_groups": [],
+   "ran": {
+    "tests": 1,
+    "passed": 1,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "not_run": 0
+   },
+   "carried": [
+    {
+     "from_attempt": 1,
+     "shards": [
+      1
+     ],
+     "specs": 2,
+     "tests": 3
+    }
+   ]
+  }
+ ],
+ "coverage": [],
+ "can_read_detail": true
+}

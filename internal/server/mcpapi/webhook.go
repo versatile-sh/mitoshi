@@ -13,11 +13,11 @@ type sourcer interface {
 	Sources() []live.SourceInfo
 }
 
-func (b *mcpBackend) readable(repo string) bool {
+func (b *mcpBackend) readable(repo string, more ...rbac.Action) bool {
 	if b.s.opt.Auth == nil {
 		return b.s.repos.Allows(repo)
 	}
-	code, _ := b.s.G.CheckWith(b.r, repo, false, rbac.ActionReadRuns)
+	code, _ := b.s.G.CheckWith(b.r, repo, false, append([]rbac.Action{rbac.ActionReadRuns}, more...)...)
 	return code == 0
 }
 

@@ -1,0 +1,5 @@
+{"schema":"vtc.spec.progress/1","type":"start","at":"2026-12-22T02:13:13.177036969Z","runner":"cypress","shard":2,"shards":2,"specs":2}
+{"type":"spec","at":"2026-12-22T02:13:13.177038552Z","spec":"once/steady.cy.js","status":"passed","duration_ms":348,"tests":[{"title":["passes in every attempt"],"status":"passed","duration_ms":342,"retries":0}],"from_attempt":1}
+{"type":"spec","at":"2026-12-22T02:13:22.315Z","spec":"once/once.cy.js","status":"running"}
+{"type":"spec","at":"2026-12-22T02:13:23.327Z","spec":"once/once.cy.js","status":"passed","duration_ms":121,"tests":[{"title":["fails in the first attempt of its job"],"status":"passed","duration_ms":114,"retries":0}]}
+{"type":"end","at":"2026-12-22T02:13:23.749270806Z","status":"passed"}

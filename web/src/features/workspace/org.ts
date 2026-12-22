@@ -12,7 +12,10 @@ import { useFleetReposQuery } from './api'
 export const useAllRepos = (): string[] => {
   const config = useConfig()
   const { data } = useFleetReposQuery(undefined, { selectFromResult: (result) => ({ data: result.data }) })
-  return useMemo(() => [...new Set([...config.repos, ...(data ?? [])])].toSorted(), [config.repos, data])
+  return useMemo(
+    () => [...new Set([...config.repos, ...(data?.repos ?? [])])].toSorted(),
+    [config.repos, data],
+  )
 }
 
 export const useOrgs = (): string[] => {

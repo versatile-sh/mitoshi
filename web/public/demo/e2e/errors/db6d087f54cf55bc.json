@@ -1,0 +1,79 @@
+{
+ "error": {
+  "repo": "versatile-sh/shinsoku",
+  "id": "db6d087f54cf55bc",
+  "rule": 2,
+  "frameworks": [
+   "cypress"
+  ],
+  "message": "AssertionError: Timed out retrying after <duration>: Expected to find element: `[data-test=result]`, but never found it.",
+  "count": 17,
+  "tests": 2,
+  "runs": 7,
+  "duration_ms": null,
+  "first_at": "2026-12-13T02:08:00.000Z",
+  "last_at": "2026-12-18T15:08:00.000Z",
+  "last_run": {
+   "run_id": 50322554217,
+   "run_attempt": 1,
+   "run_number": 1117,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
+  }
+ },
+ "tests": [
+  {
+   "id": "0131f2a639693e4f9487e88b70dee2e8",
+   "spec": "cypress/e2e/profile.cy.ts",
+   "project": "chrome",
+   "title_path": [
+    "Profile",
+    "changes the display name"
+   ],
+   "framework": "cypress",
+   "runs": 7,
+   "first_at": "2026-12-13T02:08:00.000Z",
+   "last_at": "2026-12-18T15:08:00.000Z",
+   "last_run": {
+    "run_id": 50322554217,
+    "run_attempt": 1,
+    "run_number": 1117,
+    "workflow": "e2e",
+    "branch": "main",
+    "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
+   }
+  },
+  {
+   "id": "7adc8e9764d9ed630ac7d8d556d4f1ac",
+   "spec": "cypress/e2e/search.cy.ts",
+   "project": "chrome",
+   "title_path": [
+    "Search",
+    "finds a product by name"
+   ],
+   "framework": "cypress",
+   "runs": 2,
+   "first_at": "2026-12-14T06:08:00.000Z",
+   "last_at": "2026-12-16T21:08:00.000Z",
+   "last_run": {
+    "run_id": 50322548217,
+    "run_attempt": 1,
+    "run_number": 1112,
+    "workflow": "e2e",
+    "branch": "fix/checkout",
+    "sha": "c1dfd96eea8cc2b62785275bca38ac261256e278"
+   }
+  }
+ ],
+ "total": 2,
+ "coverage": {
+  "repos": 2,
+  "runs": 21,
+  "runs_limited": 1,
+  "runs_missing_shards": 1,
+  "truncated": false,
+  "runs_per_repo": 5000,
+  "stored_history": true
+ }
+}

@@ -54,6 +54,7 @@
 .pr-compact {
   display: grid;
   margin: calc(var(--pad-card) * -1);
+  margin-inline-end: calc(var(--pad-end, var(--pad-card)) * -1);
   padding: 0;
   list-style: none;
   grid-template-columns: minmax(0, 1fr);
@@ -350,6 +351,18 @@
   min-inline-size: calc(var(--space-10) * 2);
   font-size: var(--text-meta);
   text-align: end;
+}
+@container page (max-width: 40rem) {
+  .pr-job-progress {
+    inline-size: auto;
+  }
+  .pr-job-progress:empty,
+  .pr-job-meter {
+    display: none;
+  }
+  .pr-job-time {
+    min-inline-size: 0;
+  }
 }
 .pr-findings {
   display: grid;

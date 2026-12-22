@@ -7,7 +7,7 @@ import { settingsSectionInfos } from '../features/settings/tabs'
 import type { RunSummary } from '../model/types'
 import { Icon, StatusIcon, type PaletteItem } from '../ui'
 import { githubRoute } from './githubLink'
-import { allNavItems, navRoute } from './nav'
+import { navPages, navRoute } from './nav'
 
 export type PaletteContext = {
   repos: string[]
@@ -75,7 +75,7 @@ export const numericTarget = (query: string): number | null => {
 
 export const buildItems = (ctx: PaletteContext, h: PaletteHandlers): PaletteItem[] => {
   const pages: PaletteItem[] = [
-    ...allNavItems.map((i) => ({
+    ...navPages.map((i) => ({
       id: `page:${i.id}`,
       group: 'Pages',
       label: i.label,

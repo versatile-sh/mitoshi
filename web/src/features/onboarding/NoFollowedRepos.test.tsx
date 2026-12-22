@@ -1,10 +1,27 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { ConfigProvider } from '../../app/config'
 import { createStore } from '../../app/store'
 import type { AppConfig } from '../../model/types'
+import { readSettings } from '../settings/model'
 import { NoFollowedRepos } from './empty'
+import type { GithubStatus } from './read'
+
+let github: GithubStatus | null = null
+
+vi.mock('./api', async (original) => ({
+  ...(await original<typeof import('./api')>()),
+  useGithubStatusQuery: () => ({ data: github, isLoading: false }),
+}))
+
+vi.mock('../settings/api', async (original) => ({
+  ...(await original<typeof import('../settings/api')>()),
+  useSettingsQuery: () => ({
+    data: readSettings({ writable: true, general: { can_follow: true, repos: [] }, detectors: [] }),
+    isLoading: false,
+  }),
+}))
 
 const server = (over: Partial<AppConfig> = {}): AppConfig => ({ mode: 'server', repos: [], ...over })
 
@@ -16,6 +33,11 @@ const html = (config: AppConfig): string =>
       </ConfigProvider>
     </Provider>,
   )
+
+const local = (status: Partial<GithubStatus>) => {
+  github = { source: 'gh', connected: true, scopes: null, rate: null, problem: '', ...status }
+  return html({ mode: 'local', repos: [], empty_reason: 'signed_out' })
+}
 
 describe('NoFollowedRepos', () => {
   describe('on a team server that says the person is signed out', () => {
@@ -108,11 +130,26 @@ describe('NoFollowedRepos', () => {
     it('shows the generic team server text', () => {
       expect(html(server())).toContain('This team server follows the repositories of its configuration')
     })
+  })
 
-    it('shows how to follow a repository on a local server, whatever the server says', () => {
-      const out = html({ mode: 'local', repos: [], empty_reason: 'signed_out' })
-      expect(out).toContain('Mitoshi follows the repositories you name when you start it')
+  describe('on a local server', () => {
+    it('offers to follow a repository by its name, whatever the server says', () => {
+      const out = local({})
+      expect(out).toContain('Name one that your token can read')
+      expect(out).toContain('placeholder="owner/repo"')
       expect(out).not.toContain('Sign in to see your repositories')
+    })
+
+    it('says that GitHub is not connected when no token was found, with the command that signs in', () => {
+      const out = local({ source: 'none', connected: false })
+      expect(out).toContain('GitHub is not connected')
+      expect(out).toContain('found no token')
+      expect(out).toContain('gh auth login')
+      expect(out).not.toContain('placeholder="owner/repo"')
+    })
+
+    it('says that the network failed and not that the token is wrong', () => {
+      expect(local({ connected: false, problem: 'unreachable' })).toContain('could not reach GitHub')
     })
   })
 })

@@ -1,6 +1,6 @@
-# End-to-end tests
+# Browser tests
 
-Mitoshi reads the results of Playwright and Cypress suites from the artifacts your workflow already uploads: every test with its retries, the error, the steps, screenshots, videos and traces, one lane per worker, and the history of each test across runs. Nothing is recorded by a third party and no key is needed. The bytes stay in GitHub artifacts; Mitoshi opens them when a person asks for one.
+Browser tests are the end-to-end and component tests that Playwright or Cypress runs in a real browser. Mitoshi reads their results from the artifacts your workflow already uploads: every test with its retries, the error, the steps, screenshots, videos and traces, one lane per worker, and the history of each test across runs. Nothing is recorded by a third party and no key is needed. The bytes stay in GitHub artifacts; Mitoshi opens them when a person asks for one.
 
 Mitoshi is an independent project. It is not affiliated with, endorsed by or sponsored by Cypress.io, Inc. or Microsoft; "Cypress" and "Playwright" name the tools the data comes from.
 
@@ -44,20 +44,32 @@ If [vtc](26-vtc.md) splits the suite, upload the whole record folder of each sha
 
 If [vtc](26-vtc.md) runs the suite, upload the record folder of each shard (`.vtc/spec/<i>`) in an artifact with `cypress` in its name and add nothing else: Mitoshi reads its `results.json`, which also names the shard, so a missing shard is reported.
 
-Cypress itself writes no file that keeps the retries of a test. Without vtc, add this to the configuration: it writes one small JSON file per spec from the documented `after:spec` event, with no package to install.
+Cypress itself writes no file that keeps the retries of a test. Without vtc, add this to the configuration: it writes one small JSON file per spec from the documented `after:spec` event, with no package to install, and the progress file that lets you [follow the suite while it runs](#while-the-suite-runs).
 
 ```js
 // cypress.config.js
 const { defineConfig } = require('cypress')
 const { createHash } = require('node:crypto')
-const { mkdirSync, writeFileSync } = require('node:fs')
+const { appendFileSync, mkdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { env, pid } = require('node:process')
 
 let launched = {}
 
+function writeProgress(line) {
+  appendFileSync('cypress-progress.ndjson', JSON.stringify({ ...line, at: new Date() }) + '\n')
+}
+
+function outcomeOf({ state, attempts }) {
+  const states = (attempts || []).map((a) => a.state)
+  if (states.includes('failed') && states.includes('passed')) return 'flaky'
+  return { pending: 'skipped', skipped: 'not_run' }[state] || state
+}
+
 function writeResults(spec, results) {
   if (!results || !results.stats) return
+  const { startedAt, endedAt, failures } = results.stats
+  const tests = results.tests || []
   const id = createHash('sha256').update(spec.relative).digest('hex').slice(0, 16)
   const name = [env.GITHUB_RUN_ATTEMPT || 1, env.SHARD || 0, pid, id].join('-') + '.json'
   mkdirSync('cypress/results', { recursive: true })
@@ -66,9 +78,9 @@ function writeResults(spec, results) {
     cypress: launched.cypressVersion,
     browser: launched.browser && launched.browser.name,
     spec: spec.relative,
-    started_at: results.stats.startedAt,
-    ended_at: results.stats.endedAt,
-    tests: (results.tests || []).map((t) => ({
+    started_at: startedAt,
+    ended_at: endedAt,
+    tests: tests.map((t) => ({
       title: t.title,
       state: t.state,
       duration_ms: t.duration,
@@ -79,6 +91,18 @@ function writeResults(spec, results) {
     video: results.video || '',
     error: results.error || '',
   }))
+  writeProgress({
+    type: 'spec',
+    spec: spec.relative,
+    status: failures || results.error ? 'failed' : 'passed',
+    duration_ms: new Date(endedAt) - new Date(startedAt),
+    tests: tests.map((t) => ({
+      title: t.title,
+      status: outcomeOf(t),
+      duration_ms: t.duration,
+      retries: Math.max((t.attempts || []).length - 1, 0),
+    })),
+  })
 }
 
 module.exports = defineConfig({
@@ -86,8 +110,24 @@ module.exports = defineConfig({
   video: true,
   e2e: {
     setupNodeEvents(on) {
-      on('before:run', (details) => { launched = details || {} })
+      on('before:run', (details) => {
+        launched = details || {}
+        writeProgress({
+          schema: 'mitoshi.spec.progress/1',
+          type: 'start',
+          runner: 'cypress',
+          shard: Number(env.SHARD) || undefined,
+          shards: Number(env.SHARDS) || undefined,
+          specs: launched.specs && launched.specs.length,
+        })
+      })
+      on('before:spec', (spec) => {
+        writeProgress({ type: 'spec', spec: spec.relative, status: 'running' })
+      })
       on('after:spec', writeResults)
+      on('after:run', (results) => {
+        writeProgress({ type: 'end', status: results && results.totalFailed === 0 ? 'passed' : 'failed' })
+      })
     },
   },
 })
@@ -95,6 +135,9 @@ module.exports = defineConfig({
 
 ```yaml
   - run: npx cypress run
+    env:
+      SHARD: ${{ matrix.shard }}
+      SHARDS: 3
   - uses: actions/upload-artifact@v4
     if: ${{ !cancelled() }}
     with:
@@ -105,8 +148,9 @@ module.exports = defineConfig({
         cypress/videos
 ```
 
-- **Your own handlers.** Before Cypress 16.3.0 a second `on('after:spec')` or `on('before:run')` replaces the first one. If you already have a handler, call `writeResults(spec, results)` from it instead of adding another.
-- The file never holds the Cypress `config` or an environment value. Do not add them: they can contain secrets.
+- **Your own handlers.** Before Cypress 16.3.0 a second handler of the same event, such as `on('after:spec')`, replaces the first one. If you already have one, call `writeResults(spec, results)` or `writeProgress` from it instead of adding another.
+- **Your own split.** `SHARD` and `SHARDS` say which part of the specs this machine runs and how many parts there are; Cypress does not split them itself. They only serve the [live view](#while-the-suite-runs), which then also names the machines it did not hear from. Leave them out when every machine runs all the specs.
+- The files never hold the Cypress `config` or an environment value. Do not add them: they can contain secrets.
 - Several `cypress run` commands on one machine: set `trashAssetsBeforeRuns: false`, or each run deletes the screenshots and videos of the one before.
 - A spec file that does not compile has no tests, so it is shown as one failed test named after the file, with the error of the compiler and without a duration.
 - What Cypress does not report stays "not available": the error and the duration of each single attempt, the steps, and the worker. The run keeps the state of each attempt, so flaky tests are exact.
@@ -117,6 +161,133 @@ A JUnit file of either tool works, with less in it. It has no retries, so Mitosh
 
 If one run has several formats, each test is counted once and the richest one wins: Playwright blob, Playwright JSON, Cypress results, JUnit. A JUnit file next to a richer report takes nothing away from it. A test that only the JUnit file has is still counted, and Mitoshi says how many tests that is.
 
+## While the suite runs
+
+The report of a machine arrives when its job uploads it, at the end. To see each spec as it ends, and a failed test when its spec does, let the [sampler](04-sampler-action.md) follow the suite: start it at the top of the job with a relay and the progress file of the suite.
+
+```yaml
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+steps:
+  - uses: actions/checkout@v4
+  - uses: versatile-sh/mitoshi/action@<commit-sha>
+    with:
+      relay: otlp
+      endpoint: https://mitoshi.example.com
+      progress-file: playwright-progress.ndjson
+      setup-go: "true"
+  - run: npx playwright test --shard=${{ matrix.shard }}/3
+  - uses: versatile-sh/mitoshi/action@<commit-sha>
+    if: always()
+    with:
+      command: stop
+      artifact-suffix: e2e-${{ matrix.shard }}
+```
+
+| Who runs the suite | `progress-file` |
+| --- | --- |
+| Playwright, with the reporter below | `playwright-progress.ndjson` |
+| Cypress, with the configuration above | `cypress-progress.ndjson` |
+| [vtc](26-vtc.md) (`vtc spec test --shard <i>`), with nothing to add | `.vtc/spec/<i>/progress.ndjson`, so `.vtc/spec/${{ matrix.shard }}/progress.ndjson` in a matrix; vtc counts `<i>` from 0 |
+
+The path starts at the root of the checkout, so a suite that runs in `web` writes `web/playwright-progress.ndjson`. The file may appear later than the sampler. Keep the upload of the report: only the report has the error, the steps and the screenshots of a test.
+
+For Playwright, save this reporter next to the configuration and add it to the list, `[['blob'], ['line'], ['./mitoshi-progress.mjs']]`. It uses the documented reporter events only and installs no package.
+
+```js
+// mitoshi-progress.mjs
+import { appendFileSync } from 'node:fs'
+
+const outcomes = { expected: 'passed', unexpected: 'failed', flaky: 'flaky', skipped: 'skipped' }
+
+const write = (line) =>
+  appendFileSync('playwright-progress.ndjson', JSON.stringify({ ...line, at: new Date() }) + '\n')
+
+const fileOf = (test) => test.titlePath()[2]
+
+const resultOf = (test) => {
+  const [, project, , ...title] = test.titlePath()
+  const asExpected = test.results.some((r) => r.status === test.expectedStatus)
+  return {
+    title,
+    project,
+    status: test.outcome() === 'skipped' && !asExpected ? 'not_run' : outcomes[test.outcome()],
+    duration_ms: test.results.reduce((sum, r) => sum + r.duration, 0),
+    retries: Math.max(test.results.length - 1, 0),
+  }
+}
+
+export default class MitoshiProgress {
+  specs = new Map()
+
+  printsToStdio() {
+    return false
+  }
+
+  onBegin(config, suite) {
+    for (const test of suite.allTests()) {
+      const spec = this.specs.get(fileOf(test)) ?? { tests: [], left: new Set() }
+      spec.tests.push(test)
+      spec.left.add(test)
+      this.specs.set(fileOf(test), spec)
+    }
+    write({
+      schema: 'mitoshi.spec.progress/1',
+      type: 'start',
+      runner: 'playwright',
+      shard: config.shard?.current,
+      shards: config.shard?.total,
+      specs: this.specs.size,
+    })
+  }
+
+  onTestBegin(test) {
+    const spec = this.specs.get(fileOf(test))
+    if (spec.began) return
+    spec.began = Date.now()
+    write({ type: 'spec', spec: fileOf(test), status: 'running' })
+  }
+
+  onTestEnd(test, result) {
+    const runsAgain = result.status !== test.expectedStatus && result.retry < test.retries
+    const { left } = this.specs.get(fileOf(test))
+    if (!runsAgain) left.delete(test)
+    if (left.size === 0) this.ended(fileOf(test))
+  }
+
+  onEnd(result) {
+    for (const [file, { left }] of this.specs) if (left.size > 0) this.ended(file)
+    write({ type: 'end', status: result.status === 'passed' ? 'passed' : 'failed' })
+  }
+
+  ended(file) {
+    const { tests, began } = this.specs.get(file)
+    const results = tests.map(resultOf)
+    const some = (status) => results.some((t) => t.status === status)
+    write({
+      type: 'spec',
+      spec: file,
+      status: some('failed') ? 'failed' : some('not_run') ? 'not_run' : 'passed',
+      duration_ms: began && Date.now() - began,
+      tests: results,
+    })
+  }
+}
+```
+
+What the Tests tab of the run then shows:
+
+- **Each machine**: the specs that ended of those it was given, the spec it runs now and since when. A machine that stopped sending says when it was last heard, and a shard nobody heard from yet has its row too.
+- **Each spec that ended**, the newest first, with its failed and flaky tests under it. A test opens when the report of its machine is here.
+- **Totals so far.** They are never final. The report of a machine takes the place of what came live, so a test counts once, and when the run ends the tab shows the usual report. A run that ended without a report keeps what came live, and says so. A local `mitoshi serve` reads GitHub only when you ask: live results still come by themselves there, but the reports and the end of the run wait for a refresh or for the auto-refresh interval you pick.
+- **Long suites.** The list shows the newest 100 rows, a button adds more, up to 500. The report has every result.
+- **No spec at work.** Some runners get all their specs in one process and tell the results together at the end. The machine then says how many specs it has and that they may come all at once.
+- **A rerun of failed jobs** starts its own live results. A machine that does not run again keeps its row, with the results and the number of the attempt they are from. A spec that vtc carried over from an earlier attempt counts as done, without a time.
+
+Live results have names, outcomes and times, never the text of an error. They need `read_samples`, like the other live tests of a job, and they are not stored: the report has them. With `relay: checkrun` they come about every 30 seconds and the runner needs no server to reach. Another runner can write the file too: the [contract](../CONTRACT.md#progress-file-of-a-browser-suite) has its lines.
+
 ## Shards and matrices
 
 Mitoshi joins the reports of every machine of the run.
@@ -125,11 +296,19 @@ Mitoshi joins the reports of every machine of the run.
 - **One test on several machines**, such as the same project on Linux, macOS and Windows, is one row: the worst result counts, and its duration is that of the slowest machine. The same test in two browsers is two rows.
 - **The timeline** has one lane per worker of each machine, named after the artifact the report came from. Give each job of the matrix its own artifact name, for example `blob-report-${{ matrix.project }}-${{ matrix.shard }}`. When one artifact holds the reports of several machines, the folder or file inside it is added.
 
+## A run with several attempts
+
+After "Re-run failed jobs", GitHub shows the jobs that did not run again as part of the new attempt, and the Tests tab of that attempt shows their results too: it holds the whole suite, not only the shards that ran again. A line above the results tells how many tests are from an earlier attempt and which shards have no newer report, and each of these tests and spec files names its attempt. When the job of a shard ran again and left no report, the old report does not take its place, and the page says so. "Re-run all jobs" deletes the artifacts of the earlier attempts, so their pages keep only what Mitoshi has stored.
+
+When vtc runs a shard again with `--earlier`, it runs only the specs that failed and keeps the results of the others. The page of that attempt shows the whole shard, and says of each kept result which attempt it is from. The start and the duration of the run are those of what ran again, and the timeline draws the work of an earlier attempt on lanes of its own, from the start of that attempt.
+
+Lists, rates, rankings and histories count each result once, under the attempt that ran it. The list of runs shows a new attempt with the tests it ran, and says how many results are from before.
+
 ## Which artifacts are read
 
-Artifacts whose name matches [`tests.artifact_globs`](../CONFIG.md#tests): by default a name with `junit`, `test-results`, `playwright`, `blob-report` or `cypress` in it. When a run has artifacts and no name matches, its Tests tab names some of them and gives the lines to add. An artifact uploaded with `archive: false` works too; GitHub gives it the name of its file, so choose one that matches, for example with `PLAYWRIGHT_BLOB_OUTPUT_NAME: blob-report-1.zip`. Mitoshi asks GitHub for byte ranges, so a large artifact is not downloaded in full to read a report inside it; when the storage does not honour ranges, it is downloaded once, up to 1 GiB. Everything left out (too large, expired, another run attempt, an unknown version, a missing shard) is listed with the results.
+Artifacts whose name matches [`tests.artifact_globs`](../CONFIG.md#tests): by default a name with `junit`, `test-results`, `playwright`, `blob-report` or `cypress` in it. When a run has artifacts and no name matches, its Tests tab names some of them and gives the lines to add. An artifact uploaded with `archive: false` works too; GitHub gives it the name of its file, so choose one that matches, for example with `PLAYWRIGHT_BLOB_OUTPUT_NAME: blob-report-1.zip`. Mitoshi asks GitHub for byte ranges, so a large artifact is not downloaded in full to read a report inside it; when the storage does not honour ranges, it is downloaded once, up to 1 GiB. Everything left out (too large, expired, made by another run attempt, an unknown version, a missing shard) is listed with the results.
 
-A completed run is read once in the background and stored, so its results stay after the artifact expires. The media do not: a screenshot, video or trace opens until GitHub deletes the artifact.
+A completed run is read once in the background and stored, whether or not somebody opens it, so its results stay after the artifact expires. A local `mitoshi serve` reads on demand by default, and there a run is stored when it is opened; `--sync background` stores every run. After a pause or a restart only the newest runs of the last six hours are caught up; an older one gets no alert and no export, and its tests are stored when somebody opens it. Nothing is read while the GitHub budget is low ([what a run costs](../CONFIG.md#a-completed-run)). The media do not: a screenshot, video or trace opens until GitHub deletes the artifact.
 
 A test has pictures only when the test tool saved them, and the lists mark each test that does. Both tools save them for a failure with the configuration above. For the tests that pass too, set `screenshot: 'on'` in Playwright, or call `cy.screenshot()` in Cypress; the artifact grows with every image.
 
@@ -140,15 +319,72 @@ A test has pictures only when the test tool saved them, and the lists mark each 
 | Failed | The last attempt did not end as the test expects. A test marked as expected to fail that failed is passed |
 | Flaky | It failed and then passed in the same run. The same test in two shards or two browsers is never flaky for that |
 | Mixed | It failed and passed in different runs, or run attempts, of one commit. A separate sign from flaky |
-| Not run | It was planned and never executed, for example because a hook failed or the run stopped. Not the same as skipped |
-| New, known, unknown | The newest earlier result of this test on the default branch passed, failed, or does not exist |
-| Broken | At least the last two runs on the default branch failed after one that passed |
+| Not run | It was planned and never executed, for example because a hook failed or the run stopped. Not the same as skipped. A spec file that a shard never started, because vtc stopped after `max-failures`, is listed as not run with that reason; its tests are not known, so they are in no total |
+| New, known, unknown | The newest earlier result of this test on the base branch passed, failed, or does not exist |
+| Broken | At least the last two runs on the base branch failed after one that passed |
 
-Failures with the same cause are grouped: the first error is compared without its numbers, times, addresses and generated ids.
+A browser test can fail while its job passes, for example with `continue-on-error`. The Failures tab of such a run says that no job failed and lists the browser tests that did, with a link to their causes.
 
-A ranking of tests or spec files reads the newest 200 runs of each repository in the time range. It stops earlier after 200000 results, which a suite of 2000 tests has in 100 runs, or after 8 MB of different test names; those of a normal suite take less than 1 MB. The page then says that older runs were left out and counts only the runs it read. New, known and unknown compare with the newest 50 runs of the default branch.
+A [sink](21-alerting.md#browser-tests-that-broke) can tell your team when a test becomes broken, or when the flaky rate of the default branch goes above a number you choose.
+
+Failures with the same cause are grouped. The text that is compared is the first line of the error and what it was about: the locator, the expected value, the name of the image, or what the test was waiting for. It is compared without what changes from run to run: long numbers, times, addresses, generated ids, the value received and how many pixels differ. The error that only says that the test ran out of time gives way to the one after it, which says at what.
+
+Two limits to know. An assertion that names nothing, such as `expect(received).toBe(expected)`, is grouped by the file it is in, so two of them in one file with the same expected value are one group; a message of your own (`expect(total, 'cart total').toBe(3)`) sets them apart. And a short random word inside a locator or a message looks like a name, so each value makes a group of its own.
+
+A ranking of tests or spec files reads the newest 200 runs of each repository in the time range. It stops earlier after 200000 results, which a suite of 2000 tests has in 100 runs, or after 8 MB of different test names; those of a normal suite take less than 1 MB. The page then says that older runs were left out and counts only the runs it read. New, known and unknown compare with the newest 50 runs of the base branch: the one the pull request goes into, or the default branch for a run of no pull request.
+
+The list of runs, the figures above the lists and the errors read more: the newest 5000 run attempts of each repository. The errors stop earlier after 8 MB of different error texts and test names. Of one run Mitoshi keeps 1 MB of names for its errors; a test past that is listed by its id and still opens.
 
 A test is identified by its repository, tool, project, file and full title. Renaming a test, or moving it to another file, starts a new history; moving it to another line does not.
+
+## Over time
+
+**Tests** in the sidebar, on its **Browser** view, shows every followed repository, or the one you pick, over the time range of the page: the runs, the spec files, the tests and the errors. The tests have three orders: those that fail most, the flaky ones and the slowest.
+
+- **Tests in a run** says if the suite grows: the tests and the spec files of the middle run of each day, with the change since the first day of the range. Two tools of one run count together. A run that misses a shard, or whose report lists failures only, does not count, so a lost shard never looks like deleted tests. With several repositories on the page the middle run mixes their suites; pick one to read its growth.
+- **Errors** says which error costs the most: how many attempts failed with it, retries included, in how many tests and runs, how much time those attempts took, and when it was first and last seen. A row opens the tests that had it, and each test opens in the newest run where it did. The errors of two repositories are never added up. The grouping, and what it cannot tell apart, is the one [above](#how-to-read-the-results).
+- **CSV** saves the list on the screen with every row of the time range, not only the ones shown (a list shows at most 300): runs, spec files, tests, flaky and slowest tests, errors, the tests with one error, the history of a test and, in a run, its tests. A fact that is not available is an empty cell. A cell that starts with `=`, `+`, `-`, `@`, a tab or a line break gets an apostrophe, so a spreadsheet does not run it as a formula. The text of an error is in the file only for a person who has `export`.
+
+## How many machines
+
+Over the Timeline of a finished run stands what another number of machines would change, for example: *7 machines instead of 4, files divided by time: 3m 40s, 3m 09s less, 3 more machine minutes.* The button beside it compares every number from one to twice the present one: how long the run would take, and the time of all machines together, which is the part that costs money.
+
+- **How it is counted.** The files are divided by the times they had in this run: the longest first, each to the machine with the least work. Tests that ran at the same time can be on different machines, tests that waited for each other cannot. A machine also costs what the machines of this run spent outside their tests: checkout, installation, upload.
+- **Files divided by time.** The `--shard` option of Playwright divides by the number of tests or files, not by their time, so a run can also gain without another machine: the sentence then says that the present number is enough and how much time the division would save. To get these times, whatever divides the suite must know how long each file takes.
+- **The best number** is the smallest one whose time is within 10% of the shortest. More machines cost their start-up time and win little.
+- **What sets the limit.** When one file is longer than the share of a machine, more machines do not help, and the sentence names the file. Divide it, or let its tests run in parallel. The limit can also be one test, tests that wait for each other, or a job that runs beside the shards.
+- **A machine with nothing to run** counts among the present ones, and the sentence says so first. It is common when the suite is divided by time and has few files.
+- **How far to trust it.** The last line of the comparison gives the same arithmetic for the run as it was, next to the time it really took. Past 10% of difference there is no forecast.
+- **When it is not available.** The report has no start times (Cypress without its result file, JUnit), a shard left no report or stopped early, the attempt kept results of an earlier one, the machines ran different lists of tests, or the job of a machine was not found in the run. The page says which.
+
+## Open an issue
+
+**New issue** on the page of a failed or flaky test opens the form of a new issue on GitHub, and in Jira when the configuration [names a project](../CONFIG.md#issues). The text is already there: the test, the run, the branch and the commit, since when it fails and how often, and the first lines of the error. You read it and send it in your own session. Mitoshi sends nothing and needs no token for it.
+
+- A link has a limit, so a long error is cut, and the text says how many of its lines are there. **Copy the text** has up to 60 lines, for any other tracker and for a form that opens without it.
+- Everything that comes from CI stands inside code, so the name of a test cannot mention a person or load an image in your issue.
+- Without the `export` permission the text has no error, and the menu says so.
+- The address of the test is in the text only when Mitoshi has an address that others can open, so not on `127.0.0.1`.
+
+## A badge for a README
+
+A badge shows how the browser tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on the **Browser** view of **Tests** and press **Badge** over its runs: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
+
+```md
+[![Browser tests](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/#/e2e/acme/shop)
+```
+
+| It says | When |
+| --- | --- |
+| `passed` | No test failed in the end, and every planned test is known to have run or to be skipped on purpose |
+| `3 failed` | That many tests failed in their last attempt, over every tool, project and shard of the run |
+| `unknown` | Nobody can tell: no run has results yet, the run was interrupted, or a shard or a report is missing. Also when a newer run of the workflow left no results, and that run or the last results have a failure |
+
+- The default branch counts. Add `?branch=release` for another branch and `?workflow=e2e` for one workflow of several: both take only the names the configuration lists, and any other name says `unknown`.
+- A pull request never changes it, not even one from a branch with the same name. A workflow that tests pull requests from the default branch, with `workflow_run` or `issue_comment`, does; name another workflow in the address then.
+- When only the failed jobs of a run start again, both attempts count together. Starting an old run again changes nothing.
+- A result is at most a minute old, and GitHub asks for the picture again on each view of the README. Its image proxy must reach your server, so a badge on `127.0.0.1`, or behind a login of your network, stays broken there.
+- What it can and cannot tell a stranger is in [Security](12-security-and-verification.md#the-badge).
 
 ## Who can see what
 
@@ -156,6 +392,113 @@ Results need `read_runs`. Error text, steps and media need `export` as well, lik
 
 Open a downloaded trace with `npx playwright show-trace trace.zip`.
 
+## What a change did
+
+**Compare** in the Tests tab of a run, and **Browser tests** on the page of a pull request, say what a change did to each suite. A run is compared with its base: the newest run before it of the same workflow that has test reports, on the branch the pull request goes into. A run of no pull request is compared with the default branch.
+
+| List | The tests |
+| --- | --- |
+| New failures | failed here, and passed in their newest earlier result on the base branch |
+| Failures with nothing to compare with | failed here and have no result on the base branch |
+| Known failures | failed here and on the base branch |
+| Fixed | failed in the base and passed here. A test that is gone, skipped or flaky here is not fixed |
+| Newly flaky, Flaky before too, No longer flaky | needed a retry only here, in both runs, or only in the base |
+| Added, Removed | are only here, or only in the base. A renamed test is one of each |
+| In changed spec files | are in a spec file that the pull request changes |
+
+- **Run the suite on the base branch too**, on each push or once a day. A suite that runs only for pull requests has no base, and then nobody can tell a new failure from a known one.
+- **What is not known is not a zero.** When a shard or an artifact is missing, or the run is still going, a list says "at least 3", and the removed tests are left out because they may only be late or lost. The page names what is missing.
+- A JUnit file does not tell retries, so flaky tests cannot be compared with one.
+
+Scripts read the same from `GET /api/run/e2e/compare` and `GET /api/pr/e2e` ([contract](../CONTRACT.md#a-browser-suite-and-its-base)), and agents from the tool `get_e2e_comparison` ([the way to a repair](17-agent-task-guides.md#repair-the-browser-tests-that-a-change-broke)).
+
+## In the pull request
+
+[`mitoshi analyze`](10-cli-tui-mcp.md#analyze) brings the comparison to GitHub: `--comment` keeps one comment on the pull request up to date, and `--status` sets a commit status that a branch rule can require. It needs no server. Add one last job to the workflow that runs the suite:
+
+```yaml
+  browser-tests:
+    if: ${{ always() }}
+    needs: [e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+      - run: go install github.com/versatile-sh/mitoshi/cmd/mitoshi@<commit-sha>
+      - run: mitoshi analyze "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --format md --comment --status
+        env:
+          GH_TOKEN: ${{ github.token }}
+```
+
+- **`needs` names every other job of the workflow**, also those without browser tests. The run counts as complete when only this job is open. With another one open, the status stays pending and the comment says that the run is still going.
+- **`if: ${{ always() }}`** starts the job after a failed or cancelled one too, which is when it matters.
+- **Permissions.** `actions: read` is for the runs and their artifacts, `contents: read` for the checkout, which brings your `mitoshi.yaml`, `pull-requests: write` for the comment and `statuses: write` for the status. Leave out the ones you do not use; without the comment, `pull-requests: read` is enough to find the base branch.
+- **The comment** has the figures of both runs, the new failures with the first line of each error, and the known, fixed and flaky tests, folded. After it come the findings of the run. Names and errors stand inside code, so a test cannot mention a person or load an image there.
+- Add `--summary` to have the same text in the summary of the run.
+- **Two workflows with browser tests** need two names for their statuses, such as `--status-name 'mitoshi / nightly'`. A pull request has one comment, so use `--comment` in one of them only.
+
+### A status that a branch rule can require
+
+Add `mitoshi / browser tests` to the required checks of the branch. Require the status, not the job: the job is green when it could send the status, also a red one.
+
+| Status | When |
+| --- | --- |
+| Green | Every report is there, and no more tests failed than you allow |
+| Red, with the numbers | More tests failed, or were flaky, than you allow. Without limits that is any failed test |
+| Red, with the reason | A report, a shard or an artifact is missing, or tests did not run. Missing results are never green |
+| Pending | Another job of the run is still going |
+
+The limits are [`tests.limits`](../CONFIG.md#tests) in `mitoshi.yaml`. This one lets the failures pass that the base branch already has, and no new one:
+
+```yaml
+tests:
+  limits: { new_failed: 0 }
+```
+
+- A failure with nothing to compare with counts as new.
+- In the run of a pull request the limits come from the files of that pull request, so it can change them. The second workflow below takes them from the default branch.
+- A job that dies before it uploads its report leaves a missing shard, or a project or tool that only the base has. A suite that is split by hand, or has no base yet, can lose a job without a trace, so require its jobs too.
+
+### Pull requests from forks
+
+GitHub gives the run of a fork a token that can only read, so the last job cannot send the comment or the status, and fails. Use a workflow of its own in place of the last job. It starts when the other one is over, and works for every pull request:
+
+```yaml
+name: browser test report
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+permissions: {}
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+      - run: go install github.com/versatile-sh/mitoshi/cmd/mitoshi@<commit-sha>
+      - run: mitoshi analyze "$RUN_URL" --format md --comment --status
+        env:
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          GH_TOKEN: ${{ github.token }}
+```
+
+`workflows` holds the `name` of the workflow that runs the suite. GitHub takes this file, and the checkout, from the default branch, so a pull request can change neither the job nor the limits. Never check out or run the code of the pull request here: this job has a token that can write.
+
 ## API and agents
 
-The routes are `GET /api/run/e2e`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/media`, `/api/e2e`, `/api/e2e/specs`, `/api/e2e/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)). Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test` and `get_e2e_history` ([agents](15-agents.md)).
+The routes are `GET /api/run/e2e`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/media`, `/api/e2e`, `/api/e2e/specs`, `/api/e2e/tests`, `/api/e2e/errors`, `/api/e2e/errors/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)); the lists take `format=csv`. Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history`, `list_e2e_errors` and `get_e2e_machines` ([agents](15-agents.md)).

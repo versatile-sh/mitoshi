@@ -1,0 +1,43 @@
+:root {
+  color-scheme: dark light;
+  font:
+    16px/1.6 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-block-size: 100dvh;
+  place-items: center;
+  margin: 0;
+  padding: 1.5rem;
+  box-sizing: border-box;
+}
+main {
+  inline-size: 100%;
+  max-inline-size: 40rem;
+}
+h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+h2 {
+  margin: 2rem 0 0.25rem;
+  font-size: 1.125rem;
+}
+p {
+  margin: 0 0 1rem;
+}
+pre {
+  overflow-x: auto;
+  margin: 0 0 1.5rem;
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, currentcolor 20%, transparent);
+  border-radius: 0.75rem;
+  line-height: 1.7;
+}
+code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+}

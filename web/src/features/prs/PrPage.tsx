@@ -23,6 +23,7 @@ import { usePrContextQuery, usePrQuery } from './api'
 import { baseDelta, openToGreen } from './baseline'
 import { rollupParts, rollupSummary, rollupText, statCells, workflowTree } from './derive'
 import { PrActions } from '../actions/PrActions'
+import { usePullTests } from '../e2e/compareApi'
 import { canParseHtml, HtmlBody } from './HtmlBody'
 import { PrBody } from './PrBody'
 import { PrFindings } from './PrAside'
@@ -30,6 +31,7 @@ import { PrFacts } from './PrFacts'
 import { PrFiles } from './PrFiles'
 import { PrStateBadge } from './PrBits'
 import { PrStats, PrStatsSkeleton } from './PrStats'
+import { PrTests, type PrTestsProps } from './PrTests'
 import { PrVerdict, PrVerdictSkeleton } from './PrVerdict'
 import { PrWorkflows } from './PrWorkflows'
 import type { PrContext, PrDetail, PrSummary } from './types'
@@ -180,21 +182,21 @@ const Description = ({ pr, context }: { pr: PrSummary; context: PrContext | unde
   )
 }
 
-const Overview = ({
-  data,
-  context,
-  now,
-}: {
+type OverviewProps = {
   data: PrDetail
   context: PrContext | undefined
+  tests: PrTestsProps['answer']
   now: number
-}) => {
+}
+
+const Overview = ({ data, context, tests, now }: OverviewProps) => {
   const { pr } = data
   const runs = useRunsQuery({ repo: pr.repo })
   const delta = runs.data ? baseDelta(data, runs.data) : null
   const deltas = new Map((delta?.workflows ?? []).map((w) => [w.workflow.toLowerCase(), w]))
   const nodes = workflowTree(data)
   const jobCount = nodes.reduce((n, w) => n + w.jobsTotal, 0)
+  const placed = tests.currentData !== undefined || tests.isError
   return (
     <>
       <PrVerdict verdict={verdictOf(pr, context)} detail={data} />
@@ -210,11 +212,12 @@ const Overview = ({
               meta={
                 nodes.length > 0 ? `${plural(nodes.length, 'run')} · ${plural(jobCount, 'job')}` : undefined
               }
-              info="The workflow runs on the latest commit, failing and running jobs first. A job opens on its run's Job graph, selected."
+              info="The workflow runs on the latest commit, failing and running jobs first. A job opens on its run's Timeline, selected."
             >
               <PrWorkflows nodes={nodes} repo={pr.repo} base={pr.base} deltas={deltas} />
             </Cell>
-            <Description pr={pr} context={context} />
+            <PrTests answer={tests} now={now} />
+            <Description key={String(placed)} pr={pr} context={placed ? context : undefined} />
           </>
         }
         aside={
@@ -247,6 +250,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
   const now = useNow()
   const { data, isLoading, isError, error, refetch } = usePrQuery({ repo: route.repo, number: route.number })
   const ctx = usePrContextQuery({ repo: route.repo, number: route.number })
+  const tests = usePullTests({ repo: route.repo, number: route.number })
   const context: PrContext | undefined = ctx.data ?? (ctx.isError ? UNAVAILABLE : undefined)
   const view: PrView = route.tab ?? 'overview'
   const ids = tabIds(BASE, view)
@@ -303,7 +307,11 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
     >
       {tabs}
       <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="page-body" key={view}>
-        {view === 'files' ? <PrFiles pr={pr} /> : <Overview data={data} context={context} now={now} />}
+        {view === 'files' ? (
+          <PrFiles pr={pr} />
+        ) : (
+          <Overview data={data} context={context} tests={tests} now={now} />
+        )}
       </div>
     </Page>
   )

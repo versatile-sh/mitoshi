@@ -21,7 +21,7 @@ export type RunTab = (typeof runTabs)[number]
 export const jobPanes = ['steps', 'logs', 'tests'] as const
 export type JobPane = (typeof jobPanes)[number]
 
-export const testViews = ['causes', 'specs', 'tests', 'timeline'] as const
+export const testViews = ['causes', 'compare', 'specs', 'tests', 'timeline'] as const
 /** What the Tests tab of a run shows; without one it opens on the failure causes when something failed, else on the specs. */
 export type TestView = (typeof testViews)[number]
 
@@ -37,7 +37,7 @@ export type TestFilter = {
 /** What the Tests tab of a run is showing: its view, its filters and the open test with the attempt on screen. */
 export type TestsFocus = TestFilter & { tool?: string; view?: TestView; test?: string; retry?: number }
 
-/** Job graph selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
+/** Timeline selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
 export type RunFocus = LogFocus & {
   tab?: RunTab
   vs?: number
@@ -109,8 +109,8 @@ export const pickTabs = ['insights', 'logs', 'trends'] as const
 /** A page that works on one repository and asks for it first; it never opens one on its own. */
 export type PickTab = (typeof pickTabs)[number]
 
-export const e2eTabs = ['runs', 'specs', 'tests', 'flaky', 'slowest'] as const
-/** The sections of the end-to-end page; the runs are the default and are not written. */
+export const e2eTabs = ['runs', 'specs', 'tests', 'errors', 'flaky', 'slowest'] as const
+/** The lists of the browser tests page; the runs are the default and are not written. */
 export type E2ETab = (typeof e2eTabs)[number]
 
 export type Route =
@@ -130,7 +130,7 @@ export type Route =
   | { name: 'prs'; repo?: string }
   | { name: 'flaky'; repo?: string }
   | { name: 'profile'; repo?: string }
-  | { name: 'e2e'; repo?: string; tab?: E2ETab; spec?: string; test?: string }
+  | { name: 'e2e'; repo?: string; tab?: E2ETab; spec?: string; error?: string; test?: string }
   | { name: 'queue'; only?: string }
   | { name: 'failures' }
   | { name: 'pick'; tab: PickTab }
@@ -255,11 +255,13 @@ const e2eRoute = (parts: string[], query: URLSearchParams): Route => {
   if (parts.length === 2 || parts.length > 3) return { name: 'notfound', path: `/${parts.join('/')}` }
   const tab = oneOf(e2eTabs, query.get('tab'))
   const spec = tab === 'tests' ? query.get('spec') : null
+  const error = tab === 'errors' && 'repo' in repo ? query.get('error') : null
   return {
     name: 'e2e',
     ...repo,
     ...(tab === null || tab === 'runs' ? {} : { tab }),
     ...(spec ? { spec } : {}),
+    ...(error ? { error } : {}),
   }
 }
 
@@ -268,6 +270,7 @@ const e2eHref = (r: Extract<Route, { name: 'e2e' }>): string => {
   const q = new URLSearchParams()
   if (r.tab && r.tab !== 'runs') q.set('tab', r.tab)
   if (r.tab === 'tests' && r.spec) q.set('spec', r.spec)
+  if (r.tab === 'errors' && r.repo && r.error) q.set('error', r.error)
   const rest = q.toString()
   return `#/e2e${r.repo ? `/${r.repo}` : ''}${rest ? `?${rest}` : ''}`
 }
@@ -344,7 +347,8 @@ const parseHash = (hash: string): Route => {
   if (head === 'e2e') return e2eRoute(parts, query)
   if (head === 'profile')
     return parts.length >= 3 ? { name: 'profile', repo: `${parts[1]}/${parts[2]}` } : { name: 'profile' }
-  if ((head === 'pipelines' || head === 'runs') && parts.length < 3) return { name: 'runs', ...runsView(query) }
+  if ((head === 'pipelines' || head === 'runs') && parts.length < 3)
+    return { name: 'runs', ...runsView(query) }
   if (alias && parts.length >= 3) return scoped(`${parts[1]}/${parts[2]}`, alias)
   if (isPickTab(head)) return { name: 'pick', tab: head }
   if (head === 'pr' && parts.length >= 4) {
@@ -512,6 +516,24 @@ export const pageKey = (r: Route): string | undefined => {
 }
 
 export const scopeRepoOf = (r: Route): string | null => (r.name === 'repo' && r.repo ? r.repo : null)
+
+const followedPages: ReadonlySet<Route['name']> = new Set([
+  'overview',
+  'repos',
+  'repo',
+  'runs',
+  'prs',
+  'flaky',
+  'profile',
+  'e2e',
+  'queue',
+  'failures',
+  'pick',
+  'cost',
+])
+
+/** Whether a page lists what the followed repositories did, so it has nothing true to say before they were read. */
+export const showsFollowed = (r: Route): boolean => followedPages.has(r.name)
 
 const legacyHeads = new Set([...Object.keys(tabAliases), 'admin', 'integrations', 'audit'])
 

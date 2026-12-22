@@ -19,14 +19,14 @@ import {
   Th,
   RelativeTime,
 } from '../../ui'
-import { navItem } from '../../shell/nav'
+import { navPage } from '../../shell/nav'
 import { RepoMark } from '../fleet/RepoMark'
 import { GuidedEmpty, NoFollowedRepos } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { filterRepos } from '../overview/derive'
 import type { RepoCardData } from '../overview/types'
 import { SparkBars } from './RepoSummary'
-import { HealthDot } from './RepoHealth'
+import { HealthDot, noRuns } from './RepoHealth'
 import './repos.css'
 
 const focus = {
@@ -70,7 +70,7 @@ export const RepoPicker = ({ tab }: { tab: PickTab }) => {
   const remembered = useAppSelector((s) => s.ui.repo)
   const now = useNow(60_000)
   const [search, setSearch] = useState('')
-  const item = navItem(tab)
+  const item = navPage(tab)
   const label = item?.label ?? tab
   const scoped = useMemo(() => (data?.repos ?? []).filter((r) => matchesRepo(r.repo, vars)), [data, vars])
   const rows = useMemo(() => filterRepos(scoped, 'all', search), [scoped, search])
@@ -141,7 +141,7 @@ export const RepoPicker = ({ tab }: { tab: PickTab }) => {
                 {pct(card.success_rate_7d)}
               </Td>
               <Td label="Last run" className="col-num muted mono">
-                {card.last_run ? <RelativeTime at={card.last_run.created_at} now={now} /> : 'No runs yet'}
+                {card.last_run ? <RelativeTime at={card.last_run.created_at} now={now} /> : noRuns(card)}
               </Td>
             </tr>
           ))}

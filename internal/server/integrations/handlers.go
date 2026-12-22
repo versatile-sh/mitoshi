@@ -21,6 +21,7 @@ type integrationSink struct {
 	Kind          string   `json:"kind"`
 	Target        string   `json:"target"`
 	On            []string `json:"on"`
+	Repos         []string `json:"repos"`
 	URLConfigured bool     `json:"url_configured"`
 	Signed        bool     `json:"signed"`
 }
@@ -78,10 +79,10 @@ func (s *Handlers) sinksView() []integrationSink {
 	if s.opt.Actions == nil {
 		return out
 	}
-	for i, view := range dto.MaskSinks(s.opt.Actions.Sinks) {
-		sp := s.opt.Actions.Sinks[i]
+	for _, view := range dto.MaskSinks(s.opt.Actions.Sinks, dto.AllSinks) {
+		sp := view.Spec
 		out = append(out, integrationSink{
-			ID: view.ID, Kind: view.Kind, Target: view.Target, On: view.On,
+			ID: view.ID, Kind: view.Kind, Target: view.Target, On: view.On, Repos: view.Repos,
 			URLConfigured: sp.URLEnv == "" || os.Getenv(sp.URLEnv) != "", Signed: sp.Type == notify.TypeWebhook && sp.SecretEnv != "" && os.Getenv(sp.SecretEnv) != "",
 		})
 	}

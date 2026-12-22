@@ -17,6 +17,7 @@ import {
   type Machine,
 } from './derive'
 import { useE2ETimeline } from './e2eApi'
+import { MachineForecast } from './MachineForecast'
 import { Waiting } from './parts'
 import type { E2ERun, Lane, Span } from './types'
 
@@ -149,6 +150,7 @@ export const Timeline = ({
   const balance = balanceText(machines, tool.shards)
   return (
     <div className="tlx">
+      <MachineForecast answer={data.machines.find((m) => m.framework === tool.framework)} />
       <p className="tlx-key">
         <span className="tlx-key-item">
           <i className="tlx-swatch is-passed" aria-hidden /> Passed

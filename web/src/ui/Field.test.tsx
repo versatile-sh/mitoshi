@@ -23,6 +23,17 @@ describe('Field', () => {
     expect(/<label[^>]*>[^<]*Shown/.test(html)).toBe(false)
   })
 
+  it('keeps a hidden label as the name of its control', () => {
+    const html = renderToStaticMarkup(
+      <Field hideLabel label="linux multiplier">
+        <input />
+      </Field>,
+    )
+    const ids = idsOf(html)
+    expect(html).toContain('<label class="visually-hidden"')
+    expect(ids.htmlFor).toBe(ids.controlId)
+  })
+
   it('marks the control invalid and describes it by the error', () => {
     const html = renderToStaticMarkup(
       <Field label="Name" error="Required">

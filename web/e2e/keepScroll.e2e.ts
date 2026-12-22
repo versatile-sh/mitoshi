@@ -85,4 +85,17 @@ test.describe('the scroll of the page', () => {
     await page.goBack()
     await expect.poll(() => offset(page)).toBe(400)
   })
+
+  test('returns to its place when the reader scrolled and left within one frame', async ({ page }) => {
+    await open(page, INSIGHTS)
+    await scrollToExactly(page, 200)
+    await page.evaluate((hash) => {
+      document.getElementById('content')?.scrollTo({ top: 400, behavior: 'instant' })
+      location.hash = hash
+    }, `#/run/${RUN}?tab=artifacts`)
+    await expect(page.getByRole('tab', { name: 'Artifacts' })).toHaveAttribute('aria-selected', 'true')
+    await expect.poll(() => offset(page)).toBe(0)
+    await page.goBack()
+    await expect.poll(() => offset(page)).toBe(400)
+  })
 })

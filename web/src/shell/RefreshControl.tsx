@@ -10,9 +10,11 @@ import {
   useRefreshNow,
 } from '../app/refresh'
 import { Button, Picker, Tooltip } from '../ui'
+import { firstReadShort, type FirstRead } from '../features/fleet/firstRead'
 import { useSyncAge } from './syncAge'
 
-export const RefreshControl = () => {
+/** How old the data is, or how far its first reading is, with the button and the interval that refresh it. */
+export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
   const config = useConfig()
   const interval = useRefresh(defaultRefresh(config))
   const age = useSyncAge()
@@ -20,7 +22,9 @@ export const RefreshControl = () => {
   const busy = useRefreshBusy()
   return (
     <div className="refresh">
-      {age ? (
+      {read ? (
+        <span className="refresh-age muted">{firstReadShort(read)}</span>
+      ) : age ? (
         <span className="refresh-age muted" title="This server reads GitHub only when you refresh.">
           {age.text}
         </span>

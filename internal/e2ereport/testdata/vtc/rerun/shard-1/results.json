@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "runner": "cypress",
+  "runner_version": "16.6.0",
+  "browser": {
+    "name": "electron",
+    "version": "150.0.7871.250"
+  },
+  "shard": 1,
+  "of": 2,
+  "pattern": {
+    "include": [
+      "once/*.cy.js"
+    ],
+    "exclude": [
+      "*.hot-update.js"
+    ]
+  },
+  "specs": [
+    {
+      "path": "once/once.cy.js",
+      "ms": 402,
+      "started_at": "2026-12-22T02:10:08.96Z",
+      "ended_at": "2026-12-22T02:10:09.362Z",
+      "video": "results-files/videos/once.cy.js.mp4",
+      "screenshots": [
+        {
+          "path": "results-files/screenshots/once.cy.js/fails in the first attempt of its job (failed).png",
+          "taken_at": "2026-12-22T02:10:09.053Z",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "path": "results-files/screenshots/once.cy.js/fails in the first attempt of its job (failed) (attempt 2).png",
+          "taken_at": "2026-12-22T02:10:09.243Z",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "tests": [
+        {
+          "name": "fails in the first attempt of its job",
+          "title": [
+            "fails in the first attempt of its job"
+          ],
+          "result": "fail",
+          "state": "failed",
+          "ms": 362,
+          "attempts": [
+            "failed",
+            "failed"
+          ],
+          "message": "AssertionError: expected '1' to not equal '1'\n    at Context.eval (webpack:///./once/once.cy.js:2:62)\n    at getRet (http://localhost:33871/__cypress/runner/cypress_runner.js:100839:22)\n    at tryCatcher (http://localhost:33871/__cypress/runner/cypress_runner.js:1364:23)\n    at Promise.attempt.Promise.try (http://localhost:33871/__cypress/runner/cypress_runner.js:3872:29)\n    at Context.thenFn (http://localhost:33871/__cypress/runner/cypress_runner.js:100851:66)\n    at Context.then (http://localhost:33871/__cypress/runner/cypress_runner.js:101231:21)"
+        }
+      ]
+    },
+    {
+      "path": "once/steady.cy.js",
+      "ms": 348,
+      "started_at": "2026-12-22T02:10:10.361Z",
+      "ended_at": "2026-12-22T02:10:10.709Z",
+      "video": "results-files/videos/steady.cy.js.mp4",
+      "screenshots": [
+        {
+          "path": "results-files/screenshots/steady.cy.js/steady.png",
+          "name": "steady",
+          "taken_at": "2026-12-22T02:10:10.415Z",
+          "width": 1000,
+          "height": 660
+        }
+      ],
+      "tests": [
+        {
+          "name": "passes in every attempt",
+          "title": [
+            "passes in every attempt"
+          ],
+          "result": "pass",
+          "state": "passed",
+          "ms": 342,
+          "attempts": [
+            "passed"
+          ]
+        }
+      ]
+    }
+  ]
+}

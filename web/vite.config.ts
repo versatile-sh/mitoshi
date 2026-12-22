@@ -53,7 +53,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    proxy: { '/api': 'http://127.0.0.1:7788' },
+    proxy: { '/api': 'http://127.0.0.1:7788', '/badge': 'http://127.0.0.1:7788' },
   },
   lint: {
     ignorePatterns: [
@@ -62,7 +62,7 @@ export default defineConfig({
       'node_modules/**',
       'e2e/**',
       'scripts/**',
-      'playwright.config.ts',
+      'playwright.*.ts',
       'layout-report/**',
     ],
     plugins: ['react', 'typescript', 'unicorn', 'oxc'],

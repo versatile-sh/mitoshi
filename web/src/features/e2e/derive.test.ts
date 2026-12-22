@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import contract from '../../../../docs/CONTRACT.md?raw'
 import {
   balanceText,
+  carriedText,
   causesOf,
   count,
   coverageText,
@@ -11,6 +12,7 @@ import {
   globsText,
   idleMs,
   isFiltered,
+  keptText,
   laneName,
   lanesOf,
   machinesOf,
@@ -19,11 +21,14 @@ import {
   ms,
   notableText,
   notesFor,
+  notesText,
   placeOf,
   share,
   slowest,
   spanKey,
+  notRunText,
   specRows,
+  specVerdict,
   splitMedia,
   suiteOf,
   titleOf,
@@ -35,7 +40,7 @@ import {
   worstTests,
 } from './derive'
 import { e2eRun, e2eTest, media, totals } from './testData'
-import type { CoverageNote, E2ESpec, FailureGroup, Lane, Span } from './types'
+import type { Carried, CoverageNote, E2ESpec, FailureGroup, Lane, Span } from './types'
 
 const group = (id: string, tests: string[]): FailureGroup => ({ id, message: `cause ${id}`, count: 1, tests })
 
@@ -226,8 +231,13 @@ const spec = (over: Partial<E2ESpec>): E2ESpec => ({
   shards: [],
   duration_ms: 10,
   totals: totals({ tests: 2, passed: 2 }),
+  not_run_reason: '',
+  from_attempt: 0,
   ...over,
 })
+const stopped = 'stopped after 2 failed specs, as max-failures says'
+const idle = (over: Partial<E2ESpec> = {}) =>
+  spec({ totals: totals(), duration_ms: 0, not_run_reason: stopped, ...over })
 
 describe('specRows', () => {
   it('adds up one file over its projects, worst first', () => {
@@ -259,6 +269,35 @@ describe('specRows', () => {
     const all = [spec({}), spec({ project: 'firefox' }), spec({ path: 'b.spec.ts' })]
     expect(specRows(all, { project: ['firefox'] })).toHaveLength(1)
     expect(specRows(all, { spec: ['b.spec.ts'] }).map((r) => r.path)).toEqual(['b.spec.ts'])
+  })
+
+  it('lists a file no machine started after the ones that failed, as not run and with the reason', () => {
+    const failed = spec({ path: 'z.spec.ts', totals: totals({ tests: 1, failed: 1 }) })
+    const rows = specRows([spec({}), idle({ path: 'b.spec.ts' }), failed], {})
+    expect(rows.map((r) => r.path)).toEqual(['z.spec.ts', 'b.spec.ts', 'a.spec.ts'])
+    expect(rows.map(specVerdict)).toEqual(['failed', 'not_run', 'passed'])
+    expect(rows.map(notRunText)).toEqual([null, `Not run: ${stopped}`, null])
+  })
+
+  it('names the projects a file never started for when it ran for others', () => {
+    const [row] = specRows([spec({}), idle({ project: 'firefox' })], {})
+    expect(row && specVerdict(row)).toBe('passed')
+    expect(row && notRunText(row)).toBe(`Not run in firefox: ${stopped}`)
+  })
+})
+
+const keptOf = (...specs: Partial<E2ESpec>[]): string | null | undefined =>
+  specRows(specs.map(spec), {}).map(keptText)[0]
+
+describe('keptText', () => {
+  it('names the earlier attempt of the run that the results of a file are from', () => {
+    expect(keptOf({ from_attempt: 1 }, { project: 'firefox', from_attempt: 1 })).toBe('From attempt 1')
+    expect(keptOf({ from_attempt: 2 }, { project: 'firefox', from_attempt: 1 })).toBe('From attempts 1, 2')
+    expect(keptOf({}, { project: 'firefox' })).toBeNull()
+  })
+
+  it('names the projects when others have a result of this attempt', () => {
+    expect(keptOf({}, { project: 'firefox', from_attempt: 1 })).toBe('From attempt 1 in firefox')
   })
 })
 
@@ -349,6 +388,13 @@ describe('what was left out of a report', () => {
     expect(silent).toEqual(['missing_shard', 'other_names'])
   })
 
+  it('counts the spec files a shard never started', () => {
+    expect(coverageText(note('never_started', { shard: 2, count: 3 }))).toBe(
+      'Shard 2 never started 3 spec files, so their tests are not in the totals.',
+    )
+    expect(coverageText(note('never_started', { count: 1 }))).toMatch(/^A machine never started 1 spec file,/)
+  })
+
   it('counts one as one', () => {
     expect(coverageText(note('truncated', { count: 1 }))).toContain('1 more was')
     expect(coverageText(note('junit_only', { count: 1 }))).toMatch(/^1 test came from a JUnit file only/)
@@ -357,10 +403,37 @@ describe('what was left out of a report', () => {
   })
 
   it('is told beside the tool it concerns, or beside each one when it concerns the run', () => {
-    const own = note('duplicate_test', { framework: 'cypress' })
+    const own = note('truncated', { framework: 'cypress' })
     const all = note('expired')
     expect(notesFor([own, all], 'cypress')).toEqual([own, all])
     expect(notesFor([own, all], 'playwright')).toEqual([all])
+  })
+
+  it('starts with what the totals lack', () => {
+    const notes = ['other_attempt', 'ran_again', 'duplicate_test', 'never_started'].map((r) => note(r))
+    expect(notesFor(notes, 'cypress').map((c) => c.reason)).toEqual([
+      'ran_again',
+      'never_started',
+      'other_attempt',
+      'duplicate_test',
+    ])
+  })
+
+  it('says the same thing once', () => {
+    const left = ['shard-1', 'shard-2'].map((artifact) => note('other_attempt', { artifact }))
+    expect(notesText([...left, note('missing_shard'), note('failed', { artifact: 'shard-3' })])).toEqual([
+      'Uploads of other attempts of this run are not counted here.',
+      'shard-3 could not be read.',
+    ])
+  })
+
+  it('tells an old report that a new one should have replaced from one that may be out of date', () => {
+    expect(coverageText(note('ran_again', { artifact: 'shard-1' }))).toBe(
+      'The job behind shard-1 had to run again in this attempt and has left no new report, so the old one is not counted.',
+    )
+    expect(coverageText(note('maybe_ran_again', { artifact: 'shard-1' }))).toBe(
+      'shard-1 is from an earlier attempt of this run. It is not known whether its job ran again.',
+    )
   })
 
   it('passes over a missing shard, which has a note of its own, and a reason it does not know', () => {
@@ -378,6 +451,12 @@ describe('what was left out of a report', () => {
     expect(missingText(null)).toBeNull()
   })
 
+  it('does not give up on a shard while the run goes', () => {
+    expect(missingText({ total: 3, reported: [1], missing: [2, 3] }, true)).toBe(
+      'Shards 2, 3 of 3 sent no report yet, so the totals are partial.',
+    )
+  })
+
   it('tells a shard no machine reported from one that only a part of a matrix reported', () => {
     expect(missingText({ total: 3, reported: [1, 3], missing: [2, 3] })).toBe(
       'Shard 2 of 3 left no report. Shard 3 of 3 left a report on some machines only, so the totals are partial.',
@@ -389,6 +468,56 @@ describe('what was left out of a report', () => {
     expect(whyUnavailable(media({ available: false, reason: '__proto__' }))).toBe(
       'This file cannot be shown.',
     )
+  })
+})
+
+const keeps = (over: Partial<Carried>): Carried => ({
+  from_attempt: 1,
+  shards: [],
+  specs: 1,
+  tests: 3,
+  ...over,
+})
+const carriedOf = (tests: number, ...carried: Carried[]): string | null =>
+  carriedText({ totals: totals({ tests }), carried })
+
+describe('what a report keeps of earlier attempts of the run', () => {
+  it('counts the tests and names the shards without a newer report', () => {
+    expect(carriedOf(4, keeps({ shards: [1] }))).toBe(
+      '3 of 4 tests are from attempt 1 of this run, with all of shard 1.',
+    )
+    expect(carriedOf(9, keeps({ shards: [1, 3] }))).toMatch(/, with all of shards 1, 3\.$/)
+    expect(carriedOf(4, keeps({ tests: 1 }))).toBe('1 of 4 tests is from attempt 1 of this run.')
+  })
+
+  it('tells several attempts apart', () => {
+    expect(
+      carriedOf(400, keeps({ tests: 200, shards: [1, 2] }), keeps({ from_attempt: 2, tests: 100 })),
+    ).toBe(
+      '300 of 400 tests are from earlier attempts of this run: 200 from attempt 1, with all of shards 1, 2; 100 from attempt 2.',
+    )
+  })
+
+  it('says that the attempt has no result of its own', () => {
+    expect(carriedOf(3, keeps({ shards: [1] }))).toBe(
+      'Every result is from attempt 1 of this run; this attempt has none of its own.',
+    )
+    expect(carriedOf(5, keeps({}), keeps({ from_attempt: 2, tests: 2 }))).toMatch(
+      /^Every result is from attempts 1, 2 of/,
+    )
+  })
+
+  it('does not count a test that only some machines kept', () => {
+    expect(carriedOf(4, keeps({ tests: 0, specs: 0 }))).toBe(
+      'The results of some machines are from attempt 1 of this run.',
+    )
+    expect(carriedOf(4, keeps({}), keeps({ from_attempt: 2, tests: 0 }))).toMatch(
+      /^3 of 4 tests are from attempt 1 of/,
+    )
+  })
+
+  it('is nothing when the attempt ran every test', () => {
+    expect(carriedOf(4)).toBeNull()
   })
 })
 
@@ -413,6 +542,7 @@ const lane = (busy_ms: number, spans: Span[]): Lane => ({
   parallel: 0,
   job_id: 0,
   busy_ms,
+  from_attempt: 0,
   spans,
 })
 const names = (lanes: Lane[]) => machinesOf(lanes).flatMap((m) => m.lanes.map((l) => laneName(m, l)))
@@ -471,6 +601,26 @@ describe('the timeline of a run', () => {
     ])
   })
 
+  it('tells the machines of an earlier attempt of the run from those of this one', () => {
+    expect(
+      names([
+        onMachine({ shard: 1, machine: 'cypress-1' }, 0, 1),
+        onMachine({ shard: 1, machine: 'cypress-1', from_attempt: 1 }, 0, 1),
+        onMachine({ shard: 2, machine: 'chrome-2', parallel: 0 }, 0, 1),
+        onMachine({ shard: 2, machine: 'firefox-2', parallel: 0, from_attempt: 2 }, 0, 1),
+        onMachine({ shard: 2, machine: 'firefox-2', parallel: 1, from_attempt: 2 }, 0, 1),
+        onMachine({ label: 'Worker slot 0', from_attempt: 1 }, 0, 1),
+      ]),
+    ).toEqual([
+      'Shard 1',
+      'Shard 1, from attempt 1',
+      'Shard 2, chrome-2',
+      'Shard 2, firefox-2, worker slot 0, from attempt 2',
+      'Shard 2, firefox-2, worker slot 1, from attempt 2',
+      'Worker slot 0, from attempt 1',
+    ])
+  })
+
   it('compares the longest machine with an even split, only when every machine reported', () => {
     const machines = machinesOf([
       onMachine({ shard: 1, machine: 'a-1' }, 0, 8000),
@@ -481,6 +631,16 @@ describe('the timeline of a run', () => {
     )
     expect(balanceText(machines, { total: 3, reported: [1, 2], missing: [3] })).toBeNull()
     expect(balanceText(machines.slice(0, 1), null)).toBeNull()
+  })
+
+  it('leaves the work of an earlier attempt of the run out of that comparison', () => {
+    const machines = machinesOf([
+      onMachine({ shard: 1, machine: 'a-1' }, 0, 8000),
+      onMachine({ shard: 2, machine: 'a-2' }, 0, 4000),
+      onMachine({ shard: 3, machine: 'a-3', from_attempt: 1 }, 0, 90_000),
+    ])
+    expect(balanceText(machines, null)).toBe('Longest machine 8.0s, even split 6.0s')
+    expect(balanceText(machines.slice(1), null)).toBeNull()
   })
 
   it('ranks the slowest bars over all lanes and tells the attempts of one test apart', () => {
@@ -498,10 +658,32 @@ describe('the timeline of a run', () => {
       framework: 'cypress',
     }
     const both = { lanes: [lane(10, [span({})]), cypress], duration_ms: 1000 }
-    expect(lanesOf(both, 'cypress')).toEqual({ lanes: [cypress], axis: { from: 700, total: 230 } })
+    expect(lanesOf(both, 'cypress')).toEqual({ lanes: [cypress], axis: { from: 700, total: 230 }, took: 230 })
     const alone = { lanes: [cypress], duration_ms: 1000 }
     expect(lanesOf(alone, 'cypress').axis).toEqual({ from: 0, total: 1000 })
-    expect(lanesOf(alone, 'playwright')).toEqual({ lanes: [], axis: { from: 0, total: 0 } })
+    expect(lanesOf(alone, 'playwright')).toEqual({ lanes: [], axis: { from: 0, total: 0 }, took: null })
+  })
+
+  it('draws the work of each attempt of the run from its own start, and counts only the time of this one', () => {
+    const cypress: Lane = { ...lane(10, [span({})]), framework: 'cypress' }
+    const again = onMachine({ shard: 2 }, 300, 1000)
+    const kept = [
+      onMachine({ shard: 1, from_attempt: 1 }, 7000, 2000),
+      onMachine({ shard: 3, from_attempt: 1 }, 5000, 6000),
+      onMachine({ shard: 4, from_attempt: 2 }, 900, 100),
+    ]
+    const { lanes, axis, took } = lanesOf(
+      { lanes: [cypress, again, ...kept], duration_ms: 1300 },
+      'playwright',
+    )
+    expect(lanes.map((l) => l.spans[0]?.offset_ms)).toEqual([0, 2000, 0, 0])
+    expect(axis).toEqual({ from: 0, total: 6000 })
+    expect(took).toBe(1000)
+    expect(lanesOf({ lanes: [again, ...kept.slice(2)], duration_ms: 1300 }, 'playwright')).toMatchObject({
+      axis: { from: 0, total: 1300 },
+      took: 1300,
+    })
+    expect(lanesOf({ lanes: kept, duration_ms: 0 }, 'playwright').took).toBeNull()
   })
 })
 

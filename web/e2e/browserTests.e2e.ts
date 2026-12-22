@@ -1,9 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
+import { demoAnswer } from './demoAnswer'
 import { REPO, RUN } from './pages'
 
 const TESTS = `#/run/${RUN}?tab=tests`
 const CARD = `${TESTS}&test=ea9c3f6d3e0c34f917334f1b7ab7a895`
 const VISUAL = `${TESTS}&test=3894cdafc802da9e7090e580471f10a5&retry=1`
+
+type Detail = { attempts: { steps: object[] }[] }
 
 const open = async (page: Page, hash: string) => {
   await page.goto(`/?demo${hash}`)
@@ -109,9 +112,7 @@ test.describe('browser tests', () => {
   })
 
   test('fold the steps that passed and open the way to the one that failed', async ({ page }) => {
-    await page.route('**/demo/run/e2e/test/ea9c3f6d*.json', async (route) => {
-      const response = await route.fetch()
-      const detail = (await response.json()) as { attempts: { steps: object[] }[] }
+    await demoAnswer<Detail>(page, 'run/e2e/test/ea9c3f6d*.json', (detail) => {
       const looks = Array.from({ length: 30 }, (_, i) => ({
         title: `Look at page ${i}`,
         category: 'test.step',
@@ -120,7 +121,7 @@ test.describe('browser tests', () => {
         duration_ms: 1,
       }))
       for (const a of detail.attempts) a.steps.unshift(...looks)
-      await route.fulfill({ response, json: detail })
+      return detail
     })
     await open(page, CARD)
     await expect(page.getByRole('heading', { name: 'pays with a saved card' })).toBeInViewport()

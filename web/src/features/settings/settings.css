@@ -49,19 +49,21 @@
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: var(--space-3);
 }
+.st-prices :is(th, td).col-num {
+  inline-size: 11rem;
+}
+.st-prices .field-input {
+  text-align: end;
+}
+.st-grid2 > .field {
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+}
 .st-panels th {
   white-space: normal;
 }
 .st-panels td:first-child {
   white-space: nowrap;
-}
-.st-inline {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-2);
-}
-.st-inline .field {
-  flex: 1;
 }
 .st-actions,
 .st-bar {

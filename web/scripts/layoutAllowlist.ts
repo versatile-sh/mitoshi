@@ -191,6 +191,13 @@ export const allowlist: Allow[] = [
   },
   {
     file: 'src/features/run/run.css',
+    rule: 'negative-margin',
+    selector: '.cell-body > :is(.jobs, .brief)',
+    reason:
+      'The rows carry their own inset for the highlight; taking it back puts their text under the panel title.',
+  },
+  {
+    file: 'src/features/run/run.css',
     rule: 'min-height-zero',
     selector: '.job-steps th, .job-steps td',
     reason:

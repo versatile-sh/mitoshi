@@ -233,3 +233,35 @@ func waitLists(t *testing.T, n *atomic.Int32, want int32) {
 		}
 	}
 }
+
+func TestDiscoveryIsListingUntilItsFirstPassEnds(t *testing.T) {
+	t.Parallel()
+	fl := New(newFakeHub(), nil, func(string) PollerHub { return &intervalPoller{fakeHub: newFakeHub()} })
+	answer := make(chan struct{})
+	var none []discover.Repo
+	d, _ := newTestDiscovery(&none, nil, 10, fl)
+	d.OnDemand = true
+	d.List = func(context.Context, int) ([]discover.Repo, bool, error) {
+		<-answer
+		return []discover.Repo{{Name: "o/a"}}, false, nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { d.Run(ctx); close(done) }()
+	if !d.Listing() {
+		t.Fatal("nothing was listed yet and discovery says it is over")
+	}
+	close(answer)
+	deadline := time.Now().Add(2 * time.Second)
+	for d.Listing() {
+		if time.Now().After(deadline) {
+			t.Fatal("discovery never said that its first pass ended")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if got := fl.Repos(); !reflect.DeepEqual(got, []string{"o/a"}) {
+		t.Fatalf("followed %v when the listing ended, want o/a", got)
+	}
+	cancel()
+	<-done
+}

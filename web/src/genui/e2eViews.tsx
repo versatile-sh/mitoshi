@@ -5,6 +5,7 @@ import { Empty, Icon, Note, RouteLink, Table, Th } from '../ui'
 import {
   attemptLabel,
   attemptOutcome,
+  carriedText,
   count,
   frameworkLabel,
   missingText,
@@ -14,11 +15,12 @@ import {
 } from '../features/e2e/derive'
 import '../features/e2e/e2e.css'
 import { OutcomeIcon, outcomeIcon, TermText, TestMarks, Took } from '../features/e2e/parts'
-import { readPast, readRunRow, readTestRow } from '../features/e2e/read'
+import { readCarried, readPast, readRunRow, readTestRow } from '../features/e2e/read'
 import { RunRows } from '../features/e2e/StatRows'
 import { PastResults, PastStrip } from '../features/e2e/TestHistory'
 import { TestRows } from '../features/e2e/TestRows'
 import type { E2ETest } from '../features/e2e/types'
+import { E2ELiveView } from './E2ELiveView'
 import { Fact } from './Fact'
 import type {
   E2EAttemptLine,
@@ -33,7 +35,8 @@ import './genui.css'
 
 const testOf = (line: E2ETestLine): E2ETest => readTestRow({ ...line, title_path: line.title.split(' › ') })
 
-const Showing = ({ shown, of, noun }: { shown: number; of: number; noun: string }) =>
+/** Says how many rows a tool left out, when it did. */
+export const Showing = ({ shown, of, noun }: { shown: number; of: number; noun: string }) =>
   of > shown ? (
     <p className="muted genui-caption">
       Showing {shown} of {plural(of, noun)}.
@@ -66,7 +69,9 @@ const ToolTests = ({ data, tool }: OneTool) => {
   const ref = { repo: data.repo, id: data.run_id, attempt: data.run_attempt }
   const link = (test?: string): string =>
     runHref(ref, { tab: 'tests', tests: { tool: tool.framework, ...(test ? { test } : {}) } })
-  const missing = missingText(tool.shards)
+  const going = data.in_progress === true
+  const missing = missingText(tool.shards, going)
+  const carried = carriedText({ carried: readCarried(tool.carried), totals: tool.totals })
   return (
     <>
       <p className="genui-compare-head">
@@ -84,10 +89,11 @@ const ToolTests = ({ data, tool }: OneTool) => {
           {missing}
         </Note>
       ) : null}
+      {carried ? <Note icon="info">{carried}</Note> : null}
       {tool.tests.length > 0 ? (
         <TestRows tests={tool.tests.map(testOf)} to={(t) => link(t.id)} run={tool} />
       ) : (
-        <Empty title="No test to list">Every test passed or was skipped.</Empty>
+        <Empty title="No test to list">Every test {going ? 'so far ' : ''}passed or was skipped.</Empty>
       )}
       <Showing shown={tool.tests.length} of={tool.matched} noun="test" />
     </>
@@ -95,10 +101,11 @@ const ToolTests = ({ data, tool }: OneTool) => {
 }
 
 export const E2ERunView = ({ data }: { data: E2ERunResult }) =>
-  data.runs.length === 0 ? (
-    <Empty title="No browser tests in this run" />
+  data.runs.length === 0 && !data.live ? (
+    <Empty title={data.in_progress ? 'No browser test result so far' : 'No browser tests in this run'} />
   ) : (
     <div className="genui-stack genui-e2e">
+      {data.live ? <E2ELiveView data={data} live={data.live} /> : null}
       {data.runs.map((tool) => (
         <ToolTests key={tool.framework} data={data} tool={tool} />
       ))}

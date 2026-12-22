@@ -1,9 +1,11 @@
 import { isRecord } from '../../lib/record'
+import { readSuite, type Suite } from './suite'
 
 export type Outcome = 'pass' | 'fail' | 'skip'
 
 export type LiveTest = { pkg: string; name: string; elapsed_s: number; paused: boolean }
 
+/** One result; in a browser suite a row without a `name` is a whole spec file, and `from_attempt` the earlier attempt that ran it. */
 export type TestResult = {
   seq: number
   pkg: string
@@ -11,12 +13,15 @@ export type TestResult = {
   outcome: Outcome
   duration_s: number
   output: string[]
+  at: string
+  from_attempt: number
 }
 
-/** Per-test state of one job; `received_at` is the local clock when it arrived, the anchor of the running timers. */
+/** Per-test state of one job; `t` is the clock of its runner, `received_at` the local clock when the sampler was last heard, the anchor of the running timers. With a `suite` the counters are spec files. */
 export type JobTests = {
   job_id: number
   seq: number
+  t: number
   runner: string
   done: number
   total: number
@@ -25,11 +30,12 @@ export type JobTests = {
   running_more: number
   finished: TestResult[]
   dropped: number
+  suite: Suite | null
   received_at: number
 }
 
-/** Contract of `GET /api/run/tests`. */
-export type RunTests = { jobs: JobTests[] }
+/** Contract of `GET /api/run/tests`: the jobs of one attempt; 0 when the server does not say which. */
+export type RunTests = { run_attempt: number; jobs: JobTests[] }
 
 /** Data of a `run.tests` live event. */
 export type TestBatch = Omit<JobTests, 'received_at' | 'finished' | 'running'> & {
@@ -66,7 +72,13 @@ export type TestProfile = {
   packages: PackageShare[]
 }
 
-export type HistoryPoint = { run_id: number; attempt: number; duration_s: number; outcome: Outcome; at: string }
+export type HistoryPoint = {
+  run_id: number
+  attempt: number
+  duration_s: number
+  outcome: Outcome
+  at: string
+}
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
@@ -76,7 +88,12 @@ const outcomeOf = (v: unknown): Outcome => (v === 'fail' || v === 'skip' ? v : '
 
 const readLive = (v: unknown): LiveTest | null =>
   isRecord(v) && str(v['name']) !== ''
-    ? { pkg: str(v['pkg']), name: str(v['name']), elapsed_s: num(v['elapsed_s']), paused: v['paused'] === true }
+    ? {
+        pkg: str(v['pkg']),
+        name: str(v['name']),
+        elapsed_s: num(v['elapsed_s']),
+        paused: v['paused'] === true,
+      }
     : null
 
 const readResult = (v: unknown): TestResult | null =>
@@ -88,6 +105,8 @@ const readResult = (v: unknown): TestResult | null =>
         outcome: outcomeOf(v['outcome']),
         duration_s: num(v['duration_s']),
         output: list(v['output']).filter((l): l is string => typeof l === 'string'),
+        at: str(v['at']),
+        from_attempt: num(v['from_attempt']),
       }
     : null
 
@@ -99,6 +118,7 @@ export const readBatch = (v: unknown): TestBatch | null => {
   return {
     job_id: num(v['job_id']),
     seq: num(v['seq']),
+    t: Date.parse(str(v['t'])) || 0,
     runner: str(v['runner']),
     done: num(v['done']),
     total: num(v['total']),
@@ -107,14 +127,16 @@ export const readBatch = (v: unknown): TestBatch | null => {
     running_more: num(v['running_more']),
     finished: keep(list(v['finished']), readResult),
     dropped: num(v['dropped']),
+    suite: readSuite(v['suite']),
   }
 }
 
-/** Keeps the valid jobs of a `/api/run/tests` body, stamping them with the arrival time. */
+/** Keeps the valid jobs of a `/api/run/tests` body, each stamped with the time its sampler was last heard. */
 export const readRunTests = (body: unknown, at: number = Date.now()): RunTests => ({
+  run_attempt: num(isRecord(body) ? body['run_attempt'] : 0),
   jobs: keep(list(isRecord(body) ? body['jobs'] : []), (j) => {
     const b = readBatch(j)
-    return b ? { ...b, received_at: at } : null
+    return b && isRecord(j) ? { ...b, received_at: at - num(j['silent_s']) * 1000 } : null
   }),
 })
 
@@ -138,7 +160,13 @@ const row = (v: unknown): ProfileRow | null =>
 
 const share = (v: unknown): PackageShare | null =>
   isRecord(v) && str(v['pkg']) !== ''
-    ? { repo: str(v['repo']), pkg: str(v['pkg']), total_s: num(v['total_s']), share: num(v['share']), tests: num(v['tests']) }
+    ? {
+        repo: str(v['repo']),
+        pkg: str(v['pkg']),
+        total_s: num(v['total_s']),
+        share: num(v['share']),
+        tests: num(v['tests']),
+      }
     : null
 
 export const readProfile = (body: unknown): TestProfile => {

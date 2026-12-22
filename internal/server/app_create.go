@@ -5,7 +5,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"html/template"
 	"io"
@@ -16,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -155,20 +155,17 @@ func appActionURL(webHost, org string) string {
 
 // MainApp runs `mitoshi app create`: the GitHub App manifest flow with a localhost callback.
 func MainApp(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || args[0] != "create" {
-		say(stderr, "usage: mitoshi app create [--org name] [--no-open] [--force]")
-		return 2
-	}
-	fs := flag.NewFlagSet("app create", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	org := fs.String("org", "", "create the app under this organization instead of your account")
-	name := fs.String("name", "", "app name (GitHub app names are global); default mitoshi-<random>")
-	noOpen := fs.Bool("no-open", false, "print the URL instead of opening the browser")
-	force := fs.Bool("force", false, "replace an app already stored on this machine")
-	webHost := fs.String("web-url", defaultWebHost, "GitHub web URL (GitHub Enterprise Server)")
-	apiURL := fs.String("api-url", "", "GitHub API URL for GitHub Enterprise Server")
-	if err := fs.Parse(args[1:]); err != nil {
-		return 2
+	fs := cli.New("app create", "", "Creates a GitHub App of your own that mitoshi serve uses instead of your gh token. You confirm it in the browser.")
+	org := fs.String("org", "", "create it in this `organization` instead of your account")
+	name := fs.String("name", "", "`name` of the app, which nobody else on GitHub may have (default mitoshi-<random>)")
+	noOpen := fs.Bool("no-open", false, "print the address instead of opening the browser")
+	force := fs.Bool("force", false, "replace the app that is stored on this machine")
+	webHost := fs.String("web-url", defaultWebHost, "web `URL` of GitHub Enterprise Server")
+	apiURL := fs.String("api-url", "", "API `URL` of GitHub Enterprise Server")
+	if words, code, ok := fs.Read(args, stdout, stderr); !ok {
+		return code
+	} else if len(words) != 1 || words[0] != "create" {
+		return fs.Misuse(stderr, "it is mitoshi app create.")
 	}
 	stateDir := local.StateDir(os.Getenv, os.UserHomeDir)
 	if _, exists, err := github.LoadAppCredentials(stateDir); err != nil {

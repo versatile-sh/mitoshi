@@ -36,6 +36,9 @@ A registry that turns the typed result of a tool (a tool of the MCP registry) in
 | `e2e_run`      | `{ repo; run_id; run_attempt; runs: [{ totals; shards; tests; matched }] }` | the counts, a missing shard and the tests to look at, per tool | MCP `get_e2e_run`     |
 | `e2e_test`     | `{ test; attempts; attempts_total }`                                        | each attempt with its error, steps and kept media              | MCP `get_e2e_test`    |
 | `e2e_history`  | `{ repo; test; results; first_failing; projects }`                          | the first failing commit, the past results and the projects    | MCP `get_e2e_history` |
+| `e2e_errors`   | `{ errors; total; can_read_text; tests?; tests_total? }`                    | the errors of a time range, or one error with its tests        | MCP `list_e2e_errors` |
+
+`e2e_comparison` is what MCP `get_e2e_comparison` answers: `{ repo; runs: [{ tools: [{ base; gaps; failed; flaky; tests; matched }] }] }`. It shows the base with its totals, what may be missing and the tests of each list, per tool, with the table of the Compare view of a run. Its guard is in `comparisonGuard.ts` and its view in `comparisonView.tsx`, a chunk of its own.
 
 Payload types are our model types (`model/types`, `features/*/types`). Guards in `guards.ts` check the fields the views read, with no schema library: a payload that fails its guard becomes the fallback, never a half-rendered card.
 
@@ -46,7 +49,7 @@ MCP tool payloads put text that comes from CI under an `untrusted` key, next to 
 ## Add a kind
 
 1. Write the guard and the payload type in `guards.ts`.
-2. Write the view in `views.tsx`, from existing components. The views of the browser test tools live in `e2eViews.tsx`, a chunk of its own, because they bring the components and the styles of that page.
+2. Write the view in `views.tsx`, from existing components. The views of the browser test tools live in `e2eViews.tsx`, a chunk of its own, because they bring the components and the styles of that page. `E2ELiveView.tsx` draws the `live` part of `e2e_run`: what each machine of a suite sent while its run went.
 3. Register it in `registry.ts` with `kind(guard, View)`. Add its tool name to `toolKinds` if a tool returns it.
 4. Add guard and `resolveResult` cases to `registry.test.ts`.
 

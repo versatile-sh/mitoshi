@@ -31,29 +31,45 @@ From Help you can:
 
 The empty panels of first use say why they are empty and give the one command or button that fills them.
 
-## Observe
+## The menu
 
-| Page | What it shows |
+Ten entries, in three groups. Pages that answer the same question share one entry, and a switch beside the title moves between them. Each keeps its own address and its own name in the command palette, so `queue` or `flaky` still finds it.
+
+| Entry | What it shows |
 |---|---|
 | **Home** | Tiles for runs, failure rate, median duration, queue time and cost in the time range, and for the default branch (success rate and green or red now), time to green and runs in flight; a note on how far Grafana and OTLP export reaches when exports are on; an attention list; panels you configure under `dashboard.panels` ([config](08-configuration.md#dashboard-and-features)) |
-| **Runs** | Workflow runs of every followed repository, or of one repository from its Runs tab, live, newest first, with duration and a trend against earlier runs, jobs done and findings |
-| **Pull requests** | Pull requests with the state of their checks, wall time and resources. A pull request page lists its workflows, top findings and failing checks. Disabled by `features.prs: false` |
 | **Repositories** | Followed repositories, worst health first: success rate over 7 days, median duration and how it moved against the week before |
-| **Local runs** | Commands recorded with [`mitoshi run`](05-local-runs.md) |
+| **Pull requests** | Pull requests with the state of their checks, wall time and resources. A pull request page lists its workflows, what the change did to the [browser tests](27-end-to-end-tests.md#what-a-change-did), top findings and failing checks. Its **Files changed** tab shows the diff; above 1,000 lines only the rows near the screen are in the page, so the find of your browser sees only those, and **Filter files** still covers every file name. Disabled by `features.prs: false` |
+| **Runs**, CI | Workflow runs of every followed repository, or of one repository from its Runs tab, live, newest first, with duration and a trend against earlier runs, jobs done and findings |
+| **Runs**, Local | Commands recorded with [`mitoshi run`](05-local-runs.md) |
+| **Failures** | Failed runs and what went wrong, ready to diagnose |
+| **Insights** | Findings of every detector across runs, grouped, with the time they could save; below them a Tests section ranks the slowest, most failing and flakiest tests from test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON). See [Test ranking](14-concepts.md#test-ranking-from-junit-reports) |
+| **Tests**, Browser | Browser tests over the time range, for every followed repository or the one you pick: the runs, the spec files, the tests that fail most, the flaky ones and the slowest. A test opens its history: every past result, the commit where the present failures began and the same test under each browser project |
+| **Tests**, Flaky | The tests that failed and passed on the same commit across the organization, or for one repository: flip rate, last seen, the history of each test and, for an admin, quarantine. See [Flaky tests](14-concepts.md#flaky-tests-and-quarantine) |
+| **Tests**, Profile | From the per-test results the sampler stored ([per-test data](04-sampler-action.md#per-test-data)): the slowest tests (p50 and p95 over the latest 10, 30 or 100 runs), the most variable (coefficient of variation), regressions (latest run against the median of the earlier ones, from +50% and 50 ms), the most failing and the share of test time per package; open a row for its duration over the runs. For the organization or one repository |
+| **Performance**, Trends | One repository over the time range: charts of runs, duration, failure rate, queue time and cost; the slowest workflows; default-branch health, flaky runs and waste; the slowest jobs and the runners behind them. See [Trends](#trends) |
+| **Performance**, Queue | How long jobs wait for a runner and how full each runner pool is, across every repository. See [Queue time](#queue-time) |
+| **Performance**, Cost | Billable minutes and money per repository, workflow and runner class. See [CI cost](25-ci-cost.md) |
+| **Logs** | Search log lines by text and by `repo`, `workflow`, `job`, `step`, `level`, `run`; a histogram over time with the error share, and facets of the most frequent values. Example query: `job:build -level:info step:"Run tests" timeout`. Click a facet value to add or remove it. Disabled by `features.logs: false` |
+| **Alerting** | The detector rules, the notification sinks and the thresholds. See [Alerting and Settings](#alerting-and-settings) |
+
+**Runs** and **Failures** carry a count: the runs in progress and the failures of the last 24 hours. Nothing else in the menu does.
 
 ## A run
 
-Open a run from Runs. The header shows title, workflow, branch, elapsed time and ETA. Tabs:
+Open a run from Runs. The header shows title, workflow, branch, elapsed time and ETA. Six tabs; the views of the jobs are a switch at the end of the tabs, and each has its own address:
 
 | Tab | Content |
 |---|---|
 | **Summary** | Stat panels: wall time, queue, runner time and billed minutes (hosted list price, rounded up per job); with samples, CPU average and p95, memory peak, disk I/O wait and pressure; the job list; the top insights, worst first, each with now, ideal and the action. A button copies the analysis as JSON for an AI assistant |
-| **Job graph** | A timeline of the jobs on one shared time axis. Each bar is a job coloured by what its steps did (the legend names every colour), a red ring marks a failure, a hatched bar was cancelled, the black-outlined bars are the critical path that sets when the run ends, and the queue is a number beside the job or, with `Include queue`, a grey segment before the bar. Matrix jobs fold into one row that opens to its shards, a job opens to its steps, and a running job's bar grows live. Hover or focus a row to read its run, queue and share in place; click a bar, or press `Enter` on a row, to open the job detail with wall, queue, CPU, memory, steps, logs and findings. `↑` `↓` move between rows, `→` and `←` open and close, `Esc` closes the detail. The selected job and the open groups are in the address |
-| **Jobs** | The job list on the left; on the right the steps with duration, percent of the job, progress, trend delta against history, saturation tag and, with samples, the footprint per step |
-| **Insights** | Findings grouped as Fix first (critical, high), Worth a look (medium) and Good to know (low, info) |
+| **Jobs**, List | The job list on the left; on the right the steps with duration, percent of the job, progress, trend delta against history, saturation tag and, with samples, the footprint per step |
+| **Jobs**, Timeline | A timeline of the jobs on one shared time axis. Each bar is a job coloured by what its steps did (the legend names every colour), a red ring marks a failure, a hatched bar was cancelled, the black-outlined bars are the critical path that sets when the run ends, and the queue is a number beside the job or, with `Include queue`, a grey segment before the bar. Matrix jobs fold into one row that opens to its shards, a job opens to its steps, and a running job's bar grows live. Hover or focus a row to read its run, queue and share in place; click a bar, or press `Enter` on a row, to open the job detail with wall, queue, CPU, memory, steps, logs and findings. `↑` `↓` move between rows, `→` and `←` open and close, `Esc` closes the detail. The selected job and the open groups are in the address |
+| **Jobs**, Shards | Shown only for matrix groups: each group's slowest shard against the even split; unbalanced groups first |
+| **Jobs**, Workflow file | The YAML of the workflow at the commit the run used |
 | **Failures** | Failures cut out of the job logs with a hint each, delivery problems, and the raw log of the failed job; selecting a failure jumps to its log line |
+| **Insights** | Findings grouped as Fix first (critical, high), Worth a look (medium) and Good to know (low, info) |
 | **Tests** | The browser tests of the run, from its Playwright or Cypress report, and the unit tests its jobs reported. See [Tests of a run](#tests-of-a-run) |
-| **Shards** | Shown only for matrix groups: each group's slowest shard against the even split; unbalanced groups first |
+| **Artifacts** | The artifacts the run uploaded, with their size and when they expire |
 
 ### Insights: now versus ideal
 
@@ -61,7 +77,7 @@ A finding states what happened and what it is compared with. Examples: the slowe
 
 ### Tests of a run
 
-The tab opens on **Causes** when something failed: one entry per distinct error, with the tests it broke and whether each failure is new (the newest earlier result on the default branch passed) or known. **Specs** and **Tests** list everything, worst first, and **Timeline** draws one lane per worker with the idle time, the failures and the three slowest bars marked. Result, project, spec, tag and text filters stay in the address, so a copied link reopens the same list.
+The tab opens on **Causes** when something failed: one entry per distinct error, with the tests it broke and whether each failure is new (the newest earlier result on the base branch passed) or known. **Specs** and **Tests** list everything, worst first, and **Timeline** draws one lane per worker with the idle time, the failures and the three slowest bars marked. **Compare** says [what the change did](27-end-to-end-tests.md#what-a-change-did): the tests it broke, fixed, added and removed against the base branch. Result, project, spec, tag and text filters stay in the address, so a copied link reopens the same list.
 
 Open a test to see each attempt with its error and code, the steps with their times, screenshots and video, and the trace with the command that opens it. A visual check compares the expected and the actual image side by side, with a slider, or as the difference. `j` and `k` go to the next and the previous failure, and **Test history** opens every past result of that test.
 
@@ -73,17 +89,7 @@ A shard that left no report is named above the results, and a fact the report ca
 
 `GET /api/run/logs` serves a completed job's log (ANSI stripped, at most 5 MB, tail kept when longer). A job still running answers `not_ready` (409); the portal shows what the job is doing and checks again by itself.
 
-## Analyze
-
-| Page | What it shows |
-|---|---|
-| **Insights** | Findings of every detector across runs, grouped, with the time they could save; below them a Tests section ranks the slowest, most failing and flakiest tests from test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON). See [Test ranking](14-concepts.md#test-ranking-from-junit-reports) |
-| **Flaky tests** | The tests that failed and passed on the same commit across the organization, or for one repository: flip rate, last seen, the history of each test and, for an admin, quarantine. See [Flaky tests](14-concepts.md#flaky-tests-and-quarantine) |
-| **Test profile** | From the per-test results the sampler stored ([per-test data](04-sampler-action.md#per-test-data)): the slowest tests (p50 and p95 over the latest 10, 30 or 100 runs), the most variable (coefficient of variation), regressions (latest run against the median of the earlier ones, from +50% and 50 ms), the most failing and the share of test time per package; open a row for its duration over the runs. For the organization or one repository |
-| **End-to-end tests** | Browser tests over the time range, for every followed repository or the one you pick: the runs, the spec files, the tests that fail most, the flaky ones and the slowest. A test opens its history: every past result, the commit where the present failures began and the same test under each browser project |
-| **Failures** | Failed runs and what went wrong, ready to diagnose |
-| **Logs explorer** | Search log lines by text and by `repo`, `workflow`, `job`, `step`, `level`, `run`; a histogram over time with the error share, and facets of the most frequent values. Example query: `job:build -level:info step:"Run tests" timeout`. Click a facet value to add or remove it. Disabled by `features.logs: false` |
-| **Trends** | One repository over the time range: charts of runs, duration, failure rate, queue time and cost; the slowest workflows; default-branch health, flaky runs and waste; the slowest jobs and the runners behind them. See [Trends](#trends) |
+## More pages
 
 ### Live tests
 
@@ -91,7 +97,7 @@ On a run, open a job and choose its **Tests** tab: the test functions running no
 
 ### Queue time
 
-**Queue time** in the sidebar (Analyze, address `#/queue`) is the same Queue view for every followed repository at once, plus a table of queue wait per repository. A repository filter in the header starts on **All repositories**; choosing one keeps it in the address (`#/queue?repo=owner/name`). It never opens a repository on its own.
+**Performance**, Queue (address `#/queue`) is the Queue view of [Trends](#trends) for every followed repository at once, plus a table of queue wait per repository. A repository filter in the header starts on **All repositories**; choosing one keeps it in the address (`#/queue?repo=owner/name`). It never opens a repository on its own.
 
 ### Trends
 
@@ -116,9 +122,9 @@ Every panel states how many runs it counted. The poller keeps only the newest ru
 | Page | What it shows |
 |---|---|
 | **Alerting** | Three read-only tabs: **Rules** (every detector by group, your own rules and external detectors, with the YAML to tune each), **Sinks** (notification sinks by kind, with the host of each URL only) and **Thresholds** (every parameter against its default). See [alerting](21-alerting.md); edit `mitoshi.yaml` to change it |
-| **Settings** | One tab per concern: General, Detectors, Display, Data, Tokens and connection, Organizations (administrators: which owners to show, see the [quick start](02-quick-start-local.md)) and Integrations. Administrators of a team server also get Access, Audit log, Policy and Compliance, and, when the operator turned the assistant on, Assistant. See [settings](23-settings.md) |
+| **Settings** | Four tabs, each with a switch between its pages: **General** (repositories, display, data), **Detection** (detectors and, for administrators, CI prices), **Connections** (tokens, integrations and, for administrators, organizations) and, for administrators, **Security** (access, policy, audit log, compliance). When the operator turned the assistant on, administrators also get **Assistant**. See [settings](23-settings.md) |
 
-Settings tabs have their own addresses, such as `#/settings/integrations` and `#/settings/audit`. The old `#/integrations` and `#/admin/...` addresses still open the right tab and keep their query. **Integrations** shows, per repository, whether runs arrive by webhook or by polling and what that costs ([data sources](22-data-sources.md)). The Access, Audit log, Policy and Compliance tabs appear only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
+Every page of Settings has its own address, such as `#/settings/integrations` and `#/settings/audit`. The old `#/integrations` and `#/admin/...` addresses still open the right page and keep their query. **Integrations** shows, per repository, whether runs arrive by webhook or by polling and what that costs ([data sources](22-data-sources.md)). Security appears only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
 
 ## Live behaviour
 

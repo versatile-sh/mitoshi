@@ -98,4 +98,25 @@ describe('RepoSummary row', () => {
     expect(html).toContain('class="rp-health-badge"')
     expect(html).toContain('>Needs attention</span>')
   })
+
+  it('says that a repository without runs never had one', () => {
+    expect(render(blank, 'row')).toContain('No runs yet')
+  })
+})
+
+describe('RepoSummary of a repository Mitoshi has not read', () => {
+  it('says so in place of its runs, in every layout', () => {
+    for (const layout of ['row', 'compact'] as const) {
+      expect(render({ ...blank, unread: 'pending' }, layout)).toContain('Reading')
+      expect(render({ ...blank, unread: 'refused' }, layout)).toContain('Not read')
+    }
+  })
+
+  it('shows no zero that nobody counted', () => {
+    for (const layout of ['row', 'compact'] as const) {
+      const html = render({ ...blank, runs: 0, unread: 'refused' }, layout)
+      expect(html).not.toMatch(/>0</)
+      expect(html).not.toContain('No runs yet')
+    }
+  })
 })

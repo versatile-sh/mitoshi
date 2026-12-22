@@ -189,7 +189,7 @@ const (
 	EventRunCompleted  = "run.completed"
 )
 
-// RepoSync is how fresh the stored runs of one repository are: SyncedAt is the last listing of this process, nil while Syncing; Stored counts the rows served now; Stale is budget while background polling is paused because Mitoshi spent its own share, or rate_limit when GitHub itself refused, with PausedUntil the resume time.
+// RepoSync is how fresh the stored runs of one repository are: SyncedAt is the last listing of this process, nil while Syncing; Stored counts the rows served now; Stale is budget while background polling is paused because Mitoshi spent its own share, or rate_limit when GitHub itself refused, with PausedUntil the resume time. Problem names why the last listing failed, as github.ProblemOf does.
 type RepoSync struct {
 	Repo     string     `json:"repo"`
 	SyncedAt *time.Time `json:"synced_at"`
@@ -198,4 +198,5 @@ type RepoSync struct {
 
 	Stale       string     `json:"stale,omitempty"`
 	PausedUntil *time.Time `json:"paused_until,omitempty"`
+	Problem     string     `json:"problem,omitempty"`
 }

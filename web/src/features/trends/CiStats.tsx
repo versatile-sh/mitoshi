@@ -14,6 +14,8 @@ export type CiStatsProps = {
   flight?: SeeAll
 }
 
+const NO_DEFAULT_RUN = 'No finished default-branch run'
+
 const Sub = ({ children }: { children: string }) => <span className="ci-sub">{children}</span>
 
 /** The default-branch health, time-to-green and in-flight tiles of a set of runs, to sit in any grid of stat tiles. */
@@ -25,11 +27,11 @@ export const CiStats = ({ runs, loading, idPrefix, stale = false, flight: flight
   const redFor = health.redSince === null ? '' : duration(Math.max(0, (now - health.redSince) / 1000))
   const healthSub =
     health.finished === 0
-      ? 'No finished default-branch run'
+      ? NO_DEFAULT_RUN
       : health.red
         ? `Failing for ${redFor} · ${plural(health.finished, 'run')}`
         : `${health.green} of ${health.finished} passed · healthy`
-  const greenSub = greenReading(green)
+  const greenSub = health.finished === 0 ? NO_DEFAULT_RUN : greenReading(green)
   const inFlight = flight.queued + flight.running
   const flightSub = `${flight.running} running · ${flight.queued} queued`
   const healthValue = health.ratePct === null ? '–' : pct(health.ratePct, 0)

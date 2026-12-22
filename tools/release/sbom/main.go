@@ -42,6 +42,8 @@ var allowed = map[string]bool{"MIT": true, "BSD-2-Clause": true, "BSD-3-Clause":
 var (
 	licenceName = regexp.MustCompile(`(?i)^(licen[cs]e|copying|unlicense)([-._].*)?$`)
 	noticeName  = regexp.MustCompile(`(?i)^notice([-._].*)?$`)
+	readmeName  = regexp.MustCompile(`(?i)^readme(\.(md|txt))?$`)
+	declaration = regexp.MustCompile(`(?mi)^#+[ \t]*licen[cs]e[ \t]*\r?\n\s*([A-Za-z0-9.-]+)[ \t]*\r?(?:\n\s*(?:#|\z)|\z)`)
 	sourceExt   = regexp.MustCompile(`(?i)\.(go|ts|tsx|js|mjs|cjs|json|sh|py|rs|yml|yaml|toml|svg|css|html)$`)
 	leading     = regexp.MustCompile(`(?m)^[\s>#*/]+`)
 	space       = regexp.MustCompile(`\s+`)
@@ -359,8 +361,24 @@ func licenceFiles(dir string, match *regexp.Regexp) []string {
 	return out
 }
 
+func declared(dir string) (string, []string) {
+	for _, f := range licenceFiles(dir, readmeName) {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		if says := declaration.FindSubmatch(data); says != nil && allowed[string(says[1])] {
+			return string(says[1]), []string{f}
+		}
+	}
+	return "NOASSERTION", nil
+}
+
 func licenceOf(dir string) (string, []string) {
 	files := licenceFiles(dir, licenceName)
+	if len(files) == 0 {
+		return declared(dir)
+	}
 	ids := map[string]bool{}
 	for _, f := range files {
 		data, err := os.ReadFile(f)
@@ -519,7 +537,8 @@ func writeNotices(w io.Writer, r *release, goroot string) error {
 	scope := strings.Join(r.Platforms, ", ")
 	fmt.Fprintf(&b, "Third-party software in %s %s (%s)\n\n", product, r.Version, scope)
 	fmt.Fprintf(&b, "The %s binary links the Go standard library, the modules below and the upstream code copied into them that is\n", product)
-	fmt.Fprintf(&b, "listed last. Each section reproduces the licence and NOTICE files as their authors ship them.\n")
+	fmt.Fprintf(&b, "listed last. Each section reproduces the licence and NOTICE files as their authors ship them, or the README of a\n")
+	fmt.Fprintf(&b, "module that names its licence there and ships no other text.\n")
 	section := func(title string, files []string) error {
 		fmt.Fprintf(&b, "\n%s\n%s\n%s\n", rule, title, rule)
 		for _, f := range files {

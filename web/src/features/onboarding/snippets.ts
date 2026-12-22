@@ -1,8 +1,10 @@
 export const ACTION_REF = 'versatile-sh/mitoshi/action@main'
 
-export const SERVE_COMMAND = 'mitoshi serve --repo owner/name --open'
+export const SERVE_COMMAND = 'mitoshi serve --open'
 
-export const KEEP_HISTORY_COMMAND = 'mitoshi serve --repo owner/name --store file:$HOME/.local/share/mitoshi'
+export const FOLLOW_COMMAND = 'mitoshi serve --repo owner/name --open'
+
+export const KEEP_HISTORY_COMMAND = 'mitoshi serve --store file:$HOME/.local/share/mitoshi'
 
 export const LOGIN_COMMAND = 'gh auth login'
 
@@ -22,7 +24,6 @@ export const SAMPLER_STEPS = `- uses: ${ACTION_REF}
   if: always()
   with:
     command: stop`
-
 
 export const AI_SETUP_PROMPT = [
   'Set up Mitoshi, a live x-ray of GitHub Actions runs, for this repository. Work step by step, and stop to ask me wherever a step says ask.',

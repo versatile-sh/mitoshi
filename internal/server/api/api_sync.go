@@ -17,6 +17,14 @@ type syncReader interface {
 	Sync(repo string) (model.RepoSync, bool)
 }
 
+func (s *Handlers) syncOf(repo string) (model.RepoSync, bool) {
+	reader, ok := s.deps.Hub.(syncReader)
+	if !ok {
+		return model.RepoSync{}, false
+	}
+	return reader.Sync(repo)
+}
+
 // Sync serves, per visible repository, when its stored runs were last refreshed from GitHub and whether the first refresh is still pending; it never calls GitHub.
 func (s *Handlers) Sync(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
@@ -27,13 +35,10 @@ func (s *Handlers) Sync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := []model.RepoSync{}
-	reader, ok := s.deps.Hub.(syncReader)
-	if ok {
-		for _, repo := range s.visibleRepos(r, false, org) {
-			if st, found := reader.Sync(repo); found {
-				st.Repo = repo
-				out = append(out, st)
-			}
+	for _, repo := range s.visibleRepos(r, false, org) {
+		if st, found := s.syncOf(repo); found {
+			st.Repo = repo
+			out = append(out, st)
 		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)

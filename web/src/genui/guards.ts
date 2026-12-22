@@ -282,10 +282,43 @@ export type E2EToolLine = {
   duration_ms: number | null
   totals: Totals
   shards: Shards | null
+  carried?: unknown
   tests: E2ETestLine[]
   matched: number
 }
-export type E2ERunResult = { repo: string; run_id: number; run_attempt: number; runs: E2EToolLine[] }
+const liveStates = ['running', 'no_result_yet', 'between_specs', 'silent', 'ended', 'reported'] as const
+export type E2ELiveState = (typeof liveStates)[number]
+export type E2ELiveSuite = {
+  job_id: number
+  shard?: number
+  shards?: number
+  state: E2ELiveState
+  specs: { done: number; total: number | null; not_run: number }
+  tests: Totals
+  running?: string
+}
+export type E2ELiveTest = {
+  outcome: Outcome
+  whole_spec?: boolean
+  duration_ms: number | null
+  spec: string
+  project: string
+  title: string
+}
+export type E2ELive = {
+  suites: E2ELiveSuite[]
+  suites_more?: number
+  tests: E2ELiveTest[] | null
+  truncated: boolean
+}
+export type E2ERunResult = {
+  repo: string
+  run_id: number
+  run_attempt: number
+  runs: E2EToolLine[]
+  in_progress?: boolean
+  live?: E2ELive
+}
 export type E2EAttemptLine = {
   retry: number
   status: AttemptStatus
@@ -318,17 +351,21 @@ export type E2EHistoryResult = {
   projects: E2EStatLine[]
 }
 
-const allNumbers = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
+/** Whether each of these keys holds a finite number. */
+export const allNumbers = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
   keys.every((k) => isNumber(o[k]))
 
-const allTexts = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
+/** Whether each of these keys holds a text. */
+export const allTexts = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
   keys.every((k) => typeof o[k] === 'string')
 
-const isFramework = (v: unknown): v is Framework => v === 'playwright' || v === 'cypress'
+/** Whether a value names a tool the pages know. */
+export const isFramework = (v: unknown): v is Framework => v === 'playwright' || v === 'cypress'
 
 const isOutcome = (v: unknown): v is Outcome => outcomes.some((o) => o === v)
 
-const isTotals = (v: unknown): v is Totals =>
+/** Whether a value has the counts of a suite. */
+export const isTotals = (v: unknown): v is Totals =>
   isRecord(v) &&
   allNumbers(v, ['tests', 'passed', 'failed', 'skipped']) &&
   isNullableNumber(v['flaky']) &&
@@ -375,12 +412,47 @@ const isE2EToolLine = (v: unknown): v is E2EToolLine =>
   v['tests'].every(isE2ETestLine) &&
   isNumber(v['matched'])
 
+const isOptional = <T>(v: unknown, is: (v: unknown) => v is T): v is T | undefined => v === undefined || is(v)
+
+const isText = (v: unknown): v is string => typeof v === 'string'
+
+const isFlag = (v: unknown): v is boolean => typeof v === 'boolean'
+
+const isE2ELiveSuite = (v: unknown): v is E2ELiveSuite =>
+  isRecord(v) &&
+  isNumber(v['job_id']) &&
+  isOptional(v['shard'], isNumber) &&
+  isOptional(v['shards'], isNumber) &&
+  liveStates.some((s) => s === v['state']) &&
+  isRecord(v['specs']) &&
+  allNumbers(v['specs'], ['done', 'not_run']) &&
+  isNullableNumber(v['specs']['total']) &&
+  isTotals(v['tests']) &&
+  isOptional(v['running'], isText)
+
+const isE2ELiveTest = (v: unknown): v is E2ELiveTest =>
+  isRecord(v) &&
+  allTexts(v, ['spec', 'project', 'title']) &&
+  isOutcome(v['outcome']) &&
+  isOptional(v['whole_spec'], isFlag) &&
+  isNullableNumber(v['duration_ms'])
+
+const isE2ELive = (v: unknown): v is E2ELive =>
+  isRecord(v) &&
+  Array.isArray(v['suites']) &&
+  v['suites'].every(isE2ELiveSuite) &&
+  isOptional(v['suites_more'], isNumber) &&
+  (v['tests'] === null || (Array.isArray(v['tests']) && v['tests'].every(isE2ELiveTest))) &&
+  isFlag(v['truncated'])
+
 export const isE2ERunResult = (v: unknown): v is E2ERunResult =>
   isRecord(v) &&
   typeof v['repo'] === 'string' &&
   allNumbers(v, ['run_id', 'run_attempt']) &&
   Array.isArray(v['runs']) &&
-  v['runs'].every(isE2EToolLine)
+  v['runs'].every(isE2EToolLine) &&
+  isOptional(v['in_progress'], isFlag) &&
+  isOptional(v['live'], isE2ELive)
 
 const isE2EAttemptLine = (v: unknown): v is E2EAttemptLine =>
   isRecord(v) &&

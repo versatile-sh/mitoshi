@@ -1,4 +1,6 @@
 .files {
+  --diff-line-size: calc(var(--text-label) * var(--leading-body));
+  --diff-hunk-size: calc(var(--text-meta) * var(--leading-body) + 2 * var(--space-1));
   display: grid;
   gap: var(--space-3);
   min-inline-size: 0;
@@ -103,6 +105,15 @@
   padding: 0;
   vertical-align: top;
 }
+.diff-row {
+  block-size: var(--diff-line-size);
+}
+:is(.diff-gap, .diff-rest) {
+  block-size: calc(var(--diff-lines) * var(--diff-line-size) + var(--diff-hunks) * var(--diff-hunk-size));
+}
+.diff.is-split {
+  min-inline-size: max(100%, calc(var(--diff-columns) * 1ch + 14ch + 5 * var(--space-4)));
+}
 .diff-hunk td {
   padding: var(--space-1) var(--space-3);
   background: var(--accent-soft);
@@ -193,7 +204,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.files-diffs .file-head {
+.files-diffs .file.is-near > .file-head {
   position: sticky;
   inset-block-start: calc(var(--pad-card) * -1);
   z-index: var(--z-raise);

@@ -128,23 +128,26 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
         text: 'Wall time, queue, runner time and billed minutes; with the sampler, CPU, memory and disk; the jobs; the top insights.',
       },
       {
-        name: 'Job graph',
-        text: 'The jobs on one time axis, with the critical path marked, queue time optional and a detail panel for the job you pick.',
-      },
-      {
-        name: 'Jobs',
+        name: 'Jobs, List',
         text: 'Steps with duration, share of the job, trend against history and, with the sampler, the footprint of each step.',
       },
-      { name: 'Insights', text: 'Findings grouped as fix first, worth a look and good to know.' },
+      {
+        name: 'Jobs, Timeline',
+        text: 'The jobs on one time axis, with the critical path marked, queue time optional and a detail panel for the job you pick.',
+      },
+      { name: 'Jobs, Shards', text: 'Only for matrix groups: the slowest shard against an even split.' },
       {
         name: 'Failures',
         text: 'Failures cut out of the job logs, with a hint to reproduce each, and the raw log.',
       },
       {
+        name: 'Insights',
+        text: 'Findings grouped as fix first, worth a look and good to know, with the data they are based on.',
+      },
+      {
         name: 'Tests',
         text: 'The browser and unit tests of the run. It opens on what broke: one entry per cause, with the tests it hit and if the failure is new. Open a test for its attempts, error, steps, screenshots, video and trace; j and k go to the next and the previous failure.',
       },
-      { name: 'Shards', text: 'Only for matrix groups: the slowest shard against an even split.' },
     ],
     reading:
       'Wall time runs from the first start to the last end. Runner time adds every job, so it is larger when jobs run in parallel. Each insight states where the run is now, where it could be (ideal) and the action to take.',
@@ -200,21 +203,25 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       'The profile reads the per-test results the sampler stored while jobs ran, so a repository whose jobs never give a test report to the sampler (go test -json, JUnit XML, TRX, Jest or Vitest JSON, TAP or libtest JSON) shows nothing.',
   },
   e2e: {
-    title: 'End-to-end tests',
+    title: 'Browser tests',
     summary:
       'Browser tests of the followed repositories over the time range, read from the Playwright and Cypress reports their runs upload.',
     panels: [
       {
         name: 'Runs',
-        text: 'Each run with its results. Open one to see what broke, with the error, the steps and the screenshots.',
+        text: 'Each run with its results. Open one to see what broke, with the error, the steps and the screenshots. With one repository picked, Badge gives the Markdown that shows its newest result in a README.',
       },
       {
-        name: 'Specs, Tests and Slowest',
-        text: 'Spec files and tests ranked by the share of runs that failed or by their median time. A test opens its history.',
+        name: 'Specs',
+        text: 'Spec files by their median time.',
       },
       {
-        name: 'Flaky',
-        text: 'Two signs, counted apart: passed on a retry of the same run, and failed and passed in separate runs of one commit.',
+        name: 'Tests',
+        text: 'Those that fail most, the flaky ones and the slowest. A flaky test has one of two signs, counted apart: passed on a retry of the same run, or failed and passed in separate runs of one commit. A test opens its history.',
+      },
+      {
+        name: 'Errors',
+        text: 'The errors that cost the most, with how often and in how many tests and runs each one came. A row opens the tests that had it.',
       },
       {
         name: 'Test history',
@@ -274,7 +281,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     ],
   },
   'repo-logs': {
-    title: 'Logs explorer',
+    title: 'Logs',
     summary: 'Search log lines by text and by field.',
     panels: [
       {
@@ -389,7 +396,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   settings: {
     title: 'Settings',
     summary:
-      'How this server is configured and what it reports about itself. Integrations and, for administrators, Access, Audit log, Policy and Compliance are tabs of this page.',
+      'How this server is configured and what it reports about itself, in four tabs: General, Detection, Connections and, for administrators, Security. A switch at the end of the tabs moves between the pages of the open one.',
     panels: [
       { name: 'Session', text: 'Your mode, user, GitHub link and whether the sampler is on.' },
       { name: 'Followed repositories', text: 'The repositories this server polls or receives webhooks for.' },

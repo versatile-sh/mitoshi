@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"io"
 	"net/url"
@@ -10,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -147,21 +147,18 @@ func appReadCheck(cfg srvconfig.Config) GitHubReadFunc {
 
 // MainAccess runs `mitoshi access explain`: it prints allow or deny and the rule that decided.
 func MainAccess(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || args[0] != "explain" {
-		say(stderr, "usage: mitoshi access explain --config file --user login --repo owner/name")
-		return 2
-	}
-	fs := flag.NewFlagSet("access explain", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	path := fs.String("config", "", "path of the team server config file")
-	user := fs.String("user", "", "GitHub login of the person")
-	repo := fs.String("repo", "", "repository as owner/name")
-	if err := fs.Parse(args[1:]); err != nil {
-		return 2
-	}
-	if *path == "" || *user == "" || *repo == "" {
-		say(stderr, "usage: mitoshi access explain --config file --user login --repo owner/name")
-		return 2
+	fs := cli.New("access explain", "", "Says if a person can read a repository on a team server, and which rule decides it.")
+	path := fs.String("config", "", "configuration `file` of the team server")
+	user := fs.String("user", "", "GitHub `login` of the person")
+	repo := fs.String("repo", "", "the repository, as `owner/name`")
+	words, code, ok := fs.Read(args, stdout, stderr)
+	switch {
+	case !ok:
+		return code
+	case len(words) != 1 || words[0] != "explain":
+		return fs.Misuse(stderr, "it is mitoshi access explain, with --config, --user and --repo.")
+	case *path == "" || *user == "" || *repo == "":
+		return fs.Misuse(stderr, "it needs --config, --user and --repo.")
 	}
 	cfg, err := srvconfig.LoadConfig(*path)
 	if err != nil && firstRun(*path) {

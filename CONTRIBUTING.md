@@ -32,6 +32,9 @@ on a free port, not the Docker image) and `lighthouse-site`. Jobs run in paralle
 on 80% of the cores (`--budget`, at most 90). Each job logs to `.ci-local/<job>.log`; the summary prints one line per job
 and the exit code is 1 on any failure. It never pushes and never touches git state.
 
+On GitHub nothing runs by itself. A maintainer puts the label `ci` on a pull request to run these jobs on it (take the
+label off and put it back to run them again), or starts the workflow by hand for a branch.
+
 ```sh
 mise run ci-local -- --fast
 mise run ci-local -- --only check,web

@@ -277,7 +277,7 @@ export type StatsCoverage = {
   pending?: number
 }
 
-/** How fresh the stored runs of one repository are: `syncing` is true until this server lists it once. */
+/** How fresh the stored runs of one repository are: `syncing` is true until this server lists it once, `problem` names why the last listing failed. */
 export type RepoSync = {
   repo: string
   synced_at: string | null
@@ -285,6 +285,7 @@ export type RepoSync = {
   stored: number
   stale?: string
   paused_until?: string
+  problem?: string
 }
 
 export type StatsReport = { jobs: JobStat[]; runners: RunnerStat[]; coverage: StatsCoverage }
@@ -353,6 +354,8 @@ export type AppConfig = {
   features?: Partial<Record<'prs' | 'logs' | 'diagnosis' | 'graph' | 'ai', boolean>>
   version?: string
   sync?: 'on-demand' | 'background'
+  listing?: boolean
+  unread?: boolean
 }
 
 export type LiveEvent<T = unknown> = {

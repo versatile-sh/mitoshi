@@ -19,11 +19,12 @@ describe('the demo transport', () => {
     expect(t.url({ path: 'pr/context', params: { repo: 'o/r', number: 709 } })).toBe(
       'demo/pr/context-709.json',
     )
+    expect(t.url({ path: 'pr/e2e', params: { repo: 'o/r', number: 709 } })).toBe('demo/pr/e2e-709.json')
     expect(t.url({ path: 'run/workflow', params: { repo: 'o/r', id: 1 } })).toBe('demo/run/workflow.json')
     expect(t.url({ path: 'repo/workflows', params: { repo: 'o/r' } })).toBe('demo/repo/workflows.json')
   })
 
-  it('serves the browser tests of the demo run, and those of another tool when the address asks', () => {
+  it('serves the browser tests of the demo run, and those of another run when the address asks', () => {
     const t = createTransport('demo')
     const run = { repo: 'o/r', id: 1, attempt: 1 }
     stubLocation('?demo')
@@ -34,7 +35,32 @@ describe('the demo transport', () => {
     )
     stubLocation('?demo&e2e=cypress')
     expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e-cypress.json')
+    expect(t.url({ path: 'run/e2e/compare', params: run })).toBe('demo/run/e2e/compare-cypress.json')
+    stubLocation('?demo&e2e=rerun')
+    expect(t.url({ path: 'run/e2e/timeline', params: run })).toBe('demo/run/e2e/timeline-rerun.json')
     stubLocation('?demo&e2e=../../secret')
+    expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e.json')
+  })
+
+  it('serves a run whose browser suite still runs when the address asks, and nothing else of it', () => {
+    stubLocation('?demo&run=live')
+    const t = createTransport('demo')
+    const run = { repo: 'o/r', id: 1, attempt: 1 }
+    expect(
+      (
+        ['run', 'run/graph', 'run/diagnosis', 'run/tests', 'run/e2e', 'run/e2e/timeline', 'trends'] as const
+      ).map((path) => t.url({ path, params: run })),
+    ).toEqual([
+      'demo/run-live.json',
+      'demo/graph-live.json',
+      'demo/diagnosis-live.json',
+      'demo/run/tests-live.json',
+      'demo/run/e2e-live.json',
+      'demo/run/e2e/timeline-live.json',
+      'demo/trends.json',
+    ])
+    stubLocation('?demo&run=small')
+    expect(t.url({ path: 'run/tests', params: run })).toBe('demo/run/tests.json')
     expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e.json')
   })
 
@@ -48,6 +74,20 @@ describe('the demo transport', () => {
     expect(t.url({ path: 'e2e/history', params: { test: '../../x' } })).toBe(
       'demo/e2e/history/..%2F..%2Fx.json',
     )
+    expect(t.url({ path: 'e2e/errors', params: { repo: '' } })).toBe('demo/e2e/errors.json')
+    expect(t.url({ path: 'e2e/errors/tests', params: { error: '../../x' } })).toBe(
+      'demo/e2e/errors/..%2F..%2Fx.json',
+    )
+  })
+
+  it('serves one CSV file for each kind of list, whatever the list is filtered by', () => {
+    stubLocation('?demo&e2e=cypress')
+    const t = createTransport('demo')
+    const csv = (path: string, params = {}) => t.url({ path, params: { ...params, format: 'csv' } })
+    expect(csv('run/e2e', { repo: 'o/r', id: 1 })).toBe('demo/run/e2e.csv')
+    expect(csv('e2e/tests', { sort: 'flaky' })).toBe('demo/e2e/tests.csv')
+    expect(csv('e2e/history', { test: '../../x' })).toBe('demo/e2e/history.csv')
+    expect(csv('cost')).toBe('demo/cost.csv')
   })
 
   it('serves the test profile from a fixture that reads whole', () => {
@@ -69,6 +109,13 @@ describe('detectMode', () => {
     vi.stubGlobal('fetch', fetchSpy)
     expect((await detectMode()).mode).toBe('demo')
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('serves the sample as a server that waits to be asked when the address says so', async () => {
+    stubLocation('?demo&sync=on-demand')
+    expect(await detectMode()).toMatchObject({ mode: 'demo', sync: 'on-demand' })
+    stubLocation('?demo&sync=background')
+    expect(await detectMode()).not.toHaveProperty('sync')
   })
 
   it('reads the server config', async () => {

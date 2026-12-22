@@ -1,0 +1,59 @@
+{
+ "framework": "cypress",
+ "source": "cypress-results",
+ "unavailable": [
+  "attempt_durations",
+  "attempt_errors",
+  "run_status",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "e9e5c26451137dfa9d75c7ccc70bef26",
+  "spec": "once/other.cy.js",
+  "project": "electron",
+  "title_path": [
+   "the shard that passes in the first attempt",
+   "is not run again"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 34,
+  "retries": 0,
+  "shards": [
+   1
+  ],
+  "media_count": 0,
+  "pictures": 0,
+  "from_attempt": 1
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": 34,
+   "worker": null,
+   "parallel": null,
+   "shard": 1,
+   "machine": "rerun-shard-0",
+   "errors": [],
+   "steps": [],
+   "from_attempt": 1,
+   "media": []
+  }
+ ],
+ "spec_media": [
+  {
+   "id": "7688b58790e0dc7a2036009affa97836",
+   "kind": "video",
+   "name": "other.cy.js.mp4",
+   "content_type": "video/mp4",
+   "size_bytes": 70593,
+   "inline": true,
+   "available": true,
+   "expires_at": "2027-03-22T02:08:03Z"
+  }
+ ]
+}

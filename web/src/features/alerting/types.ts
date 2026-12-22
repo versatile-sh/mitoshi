@@ -44,7 +44,15 @@ export type AlertExternal = {
   yaml: string
 }
 
-export const sinkKinds = ['webhook', 'slack', 'generic'] as const
+export const sinkKinds = [
+  'webhook',
+  'slack',
+  'teams',
+  'generic',
+  'incident_io',
+  'pagerduty',
+  'opsgenie',
+] as const
 export type SinkKind = (typeof sinkKinds)[number]
 
 export type AlertSink = {
@@ -52,6 +60,8 @@ export type AlertSink = {
   kind: SinkKind
   target: string
   on: string[]
+  repos: string[]
+  repos_hidden?: number
   url_env: string
   summary: string
   enabled: boolean

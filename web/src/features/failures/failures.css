@@ -3,6 +3,9 @@
   gap: var(--gutter-card);
   min-inline-size: 0;
 }
+.failures-body .donut + * {
+  margin-block-start: var(--space-4);
+}
 .failures-list {
   --fill-min: 20rem;
   margin: 0;

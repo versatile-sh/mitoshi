@@ -30,6 +30,7 @@ const draw = (canRead: boolean, test = failed): string =>
         report={e2eRun({ tests: [failed, other, e2eTest({ id: 'ok' })] })}
         test={test}
         canRead={canRead}
+        jira={null}
         retry={undefined}
         back="#/back"
         link={(id) => `#/test/${id}`}
@@ -95,11 +96,27 @@ describe('the head of an open test', () => {
     expect(draw(true, e2eTest({ outcome: 'skipped' }))).not.toContain('Copy for AI')
   })
 
+  it('opens a new issue about a failed or a flaky test, also without the right to read its error', () => {
+    for (const outcome of ['failed', 'flaky'] as const) {
+      expect(draw(true, e2eTest({ outcome }))).toContain('New issue')
+      expect(draw(false, e2eTest({ outcome }))).toContain('New issue')
+    }
+    for (const outcome of ['passed', 'skipped', 'not_run'] as const)
+      expect(draw(true, e2eTest({ outcome }))).not.toContain('New issue')
+  })
+
   it('counts its place among the failures and tells the keys that step through them', () => {
     const out = draw(true)
     expect(out).toContain('Failure 1 of 2')
     expect(out).toMatch(/aria-keyshortcuts="k"[^>]*disabled|disabled[^>]*aria-keyshortcuts="k"/)
     expect(out).toContain('aria-keyshortcuts="j"')
+  })
+})
+
+describe('the details of an attempt', () => {
+  it('say which attempt of the run it was in when that is an earlier one', () => {
+    expect(evidence([attempt({ from_attempt: 1 })])).toMatch(/Ran in<.*>Attempt 1 of this run</s)
+    expect(evidence([attempt()])).not.toContain('Ran in')
   })
 })
 

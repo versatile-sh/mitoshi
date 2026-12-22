@@ -9,8 +9,11 @@ import (
 	"time"
 )
 
-// NoTokenHint tells a person how to provide a GitHub token.
-const NoTokenHint = "set MITOSHI_TOKEN or run gh auth login"
+// NoTokenHelp tells a person at a terminal the two ways to give Mitoshi a GitHub token.
+const NoTokenHelp = `Sign in with the GitHub CLI:
+  gh auth login
+or set a token:
+  export MITOSHI_TOKEN=<token>`
 
 var tokenEnvNames = []string{"MITOSHI_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"}
 
@@ -35,5 +38,5 @@ func TokenSource(ctx context.Context) (token, source string, err error) {
 			return v, "gh", nil
 		}
 	}
-	return "", "", errors.New("github: no token found in MITOSHI_TOKEN, GH_TOKEN, GITHUB_TOKEN or gh auth token; " + NoTokenHint)
+	return "", "", errors.New("github: no token found in MITOSHI_TOKEN, GH_TOKEN, GITHUB_TOKEN or gh auth token; set MITOSHI_TOKEN or run gh auth login")
 }

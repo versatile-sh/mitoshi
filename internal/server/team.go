@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"log/slog"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/ai/conv"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider"
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/discover"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
@@ -29,6 +29,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/e2e"
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -42,6 +43,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/srvconfig"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 	"github.com/versatile-sh/mitoshi/internal/store"
+	"github.com/versatile-sh/mitoshi/web"
 )
 
 const expandEvery = 15 * time.Second
@@ -432,16 +434,14 @@ const orgScopeRefresh = 30 * time.Second
 
 // MainServer runs the team server with webhooks, storage and access control.
 func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("server", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	path := fs.String("config", "", "path of the YAML or JSON config file")
-	setupMode := fs.Bool("setup", false, "create the GitHub App from a manifest and store its credentials")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	fs := cli.New("server", "", "The server of a team: people sign in with GitHub and see the repositories that they can read there.")
+	path := fs.String("config", "", "configuration `file`, YAML or JSON")
+	setupMode := fs.Bool("setup", false, "create the GitHub App of the server and store its credentials")
+	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
+		return code
 	}
 	if *path == "" {
-		say(stderr, "usage: mitoshi server --config file [--setup]")
-		return 2
+		return fs.Misuse(stderr, "it needs --config.")
 	}
 	if *setupMode || firstRun(*path) {
 		return runSetup(ctx, *path, *setupMode, stderr)
@@ -558,14 +558,14 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	browser := act.browserTests(runSrc, st, "", log)
+	browser := act.browserTests(e2e.Config{Source: runSrc, Store: st, Log: log, PublicURL: cfg.PublicURL}, cfg.Store)
 	defer browser.Close()
-	poller := live.New(intake.WithTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, Budget: src.gov, OnCompleted: platform.Completed(browser.Completed(act.completed(eng))), Shared: shared}, act.cfg.Polling))
+	poller := live.New(intake.WithTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, Budget: src.gov, Settler: act.settler, OnSettled: act.settled(eng), OnCompleted: platform.Completed(browser.Completed(nil)), Shared: shared}, act.cfg.Polling))
 	hub := fleet.New(poller, repos, func(repo string) fleet.PollerHub {
 		e := engine.New(runSrc, src)
 		e.Store = st
 		_ = act.configure(e)
-		return live.New(live.Options{Repos: []string{repo}, Source: runSrc, Engine: e, Budget: src.gov, OnCompleted: platform.Completed(browser.Completed(act.completed(e))), Shared: shared})
+		return live.New(live.Options{Repos: []string{repo}, Source: runSrc, Engine: e, Budget: src.gov, Settler: act.settler, OnSettled: act.settled(e), OnCompleted: platform.Completed(browser.Completed(nil)), Shared: shared})
 	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	authn := &auth.Auth{
@@ -687,6 +687,9 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 1
 	}
 	say(stdout, "mitoshi server listening on", ln.Addr().String())
+	if !web.HasDashboard() {
+		log.Warn("this binary was built without the dashboard", "see", cfg.PublicURL)
+	}
 	go ps.stores.Run(ctx, time.Now, func(err error) { log.Warn("state sweep failed", "err", err.Error()) })
 	if orgScope != nil && ps.settings != nil {
 		go orgScope.Run(ctx, orgScopeRefresh, func(err error) { log.Warn("organization scope reload failed", "err", err.Error()) })
@@ -712,6 +715,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		go hub.Run(ctx)
 	}
 	go browser.Work(ctx)
+	go act.settler.Run(ctx)
 	go srv.LearnDefaultBranches(ctx)
 	fleet.Follow(ctx, expandEvery, func(ctx context.Context) ([]string, error) {
 		c, err := src.apiClient(ctx)

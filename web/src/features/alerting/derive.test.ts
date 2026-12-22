@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { eventLabel, sectionAnchor, sectionOptions, overrides, sinkGroups, tunable, unitText } from './derive'
+import {
+  eventLabel,
+  overrides,
+  sectionAnchor,
+  sectionOptions,
+  sinkGroups,
+  sinkRepos,
+  tunable,
+  unitText,
+} from './derive'
 import type { AlertDetector, AlertingView, AlertSink } from './types'
 
 const detector = (over: Partial<AlertDetector> & { id: string }): AlertDetector => ({
@@ -20,6 +29,7 @@ const sink = (over: Partial<AlertSink> & { id: string }): AlertSink => ({
   kind: 'webhook',
   target: '',
   on: ['failure'],
+  repos: [],
   url_env: 'HOOK',
   summary: '',
   enabled: true,
@@ -86,6 +96,26 @@ describe('sinkGroups', () => {
       ['slack', ['a', 'c']],
     ])
   })
+
+  it('leaves out no kind the configuration accepts', () => {
+    const kinds = ['webhook', 'slack', 'teams', 'generic', 'incident_io', 'pagerduty', 'opsgenie'] as const
+    const groups = sinkGroups(kinds.map((kind) => sink({ id: kind, kind })))
+    expect(groups.map((g) => g.kind)).toEqual(kinds)
+  })
+})
+
+describe('sinkRepos', () => {
+  it.each([
+    [[], undefined, [], 0],
+    [['a/x', 'b/*'], undefined, ['a/x', 'b/*'], 0],
+    [['a/1', 'a/2', 'a/3', 'a/4', 'a/5', 'a/6'], undefined, ['a/1', 'a/2', 'a/3', 'a/4'], 2],
+    [['a/x'], 3, ['a/x'], 3],
+  ])('names the first of %j and counts the rest, %s of them hidden', (repos, hidden, shown, more) => {
+    expect(sinkRepos(sink({ id: 'a', repos, ...(hidden ? { repos_hidden: hidden } : {}) }))).toEqual({
+      shown,
+      more,
+    })
+  })
 })
 
 describe('tunable and overrides', () => {
@@ -109,7 +139,10 @@ describe('eventLabel', () => {
   it.each([
     ['failure', 'a run fails'],
     ['regression', 'a run regresses'],
+    ['finding', 'a finding is raised'],
     ['finding:high', 'a high finding is raised'],
+    ['broken_test', 'a browser test breaks'],
+    ['flaky_rate:20', 'the flaky rate goes above 20%'],
     ['custom', 'custom'],
   ])('%s reads as %s', (event, want) => {
     expect(eventLabel(event)).toBe(want)

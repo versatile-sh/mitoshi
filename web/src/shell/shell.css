@@ -238,19 +238,10 @@
 .nav-title:focus-visible {
   outline-offset: -2px;
 }
-.nav-title:hover:not(:disabled) {
-  background: var(--wash);
-  color: var(--brand);
-}
-.nav-title:disabled,
-.nav-title.is-static {
-  cursor: default;
-}
-.nav-title > .icon {
-  transition: transform var(--duration-fast) var(--ease-settle);
-}
-.nav-title[aria-expanded='false'] > .icon {
-  transform: rotate(-90deg);
+.nav-block + .nav-block {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--rail);
 }
 .nav-list {
   display: grid;
@@ -615,7 +606,9 @@ a.crumb:hover {
   gap: var(--space-1);
 }
 .refresh-age {
+  min-inline-size: 14ch;
   font-size: var(--text-meta);
+  text-align: end;
   white-space: nowrap;
 }
 @media (max-width: 900px) {
@@ -685,6 +678,13 @@ a.crumb:hover {
   min-block-size: var(--vars-height);
   padding: var(--space-2) var(--gutter-page);
 }
+.page-tools > .vars {
+  inline-size: auto;
+  max-inline-size: none;
+  margin: 0;
+  min-block-size: auto;
+  padding: 0;
+}
 
 .shortcut-list {
   display: grid;
@@ -733,13 +733,20 @@ a.crumb:hover {
   }
 }
 @media (max-width: 30rem) {
-  .topbar-extra {
+  .topbar-extra,
+  .topbar-btn > .icon:has(+ .topbar-btn-text),
+  .crumb-item:not(:last-child) .crumb-text,
+  .crumb-item:first-child:not(:last-child),
+  .crumb-item:first-child:not(:last-child) + .crumb-sep {
     display: none;
   }
 }
 @media (max-width: 40rem) {
   :root {
     --gutter-page: var(--space-3);
+    --panel-max-s: 75dvh;
+    --panel-max-m: 75dvh;
+    --panel-max-l: 75dvh;
   }
   .topbar {
     gap: var(--space-2);
@@ -750,4 +757,25 @@ a.crumb:hover {
   .shortcut-row {
     grid-template-columns: max-content 1fr;
   }
+}
+.first-read {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  block-size: 100%;
+  min-block-size: 16rem;
+  padding-block-end: var(--space-8);
+}
+.first-read .empty {
+  padding-block-end: 0;
+}
+.first-read .meter {
+  inline-size: min(100%, 16rem);
+}
+.first-read-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
 }

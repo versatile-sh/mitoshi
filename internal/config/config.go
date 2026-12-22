@@ -144,6 +144,7 @@ const (
 type Tests struct {
 	ArtifactGlobs []string
 	Media         string
+	Limits        TestLimits
 }
 
 // TestMedia reports whether the media of browser tests may be opened; it is on unless the file turns it off.
@@ -180,6 +181,8 @@ type Config struct {
 	Features   Features
 	CostPrices map[string]float64
 	Tests      Tests
+	Jira       []Jira
+	Badges     []Badge
 
 	extra []model.Detector
 }
@@ -251,8 +254,8 @@ func Open(path, dir string, env Env) (*Config, error) {
 	if len(c.Detectors) > 0 {
 		return nil, fmt.Errorf("config: %s declares external detectors; pass it with --config to allow running programs from it", p)
 	}
-	if fromRepo && c.sendsData() {
-		return nil, fmt.Errorf("config: %s declares exports or incident sinks; pass it with --config to allow sending data out from it", p)
+	if fromRepo && c.letsDataOut() {
+		return nil, fmt.Errorf("config: %s declares badges, exports, incident sinks or issue trackers; pass it with --config to let data out because of it", p)
 	}
 	return c, nil
 }
@@ -398,7 +401,7 @@ func (d *decoder) texts(p pair, ctx string) []string {
 }
 
 func (d *decoder) top(root *node, c *Config) {
-	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling", "tests", "github")
+	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling", "tests", "github", "issues", "badges")
 	if p, ok := f["cost"]; ok {
 		d.cost(p, c)
 	}
@@ -438,10 +441,19 @@ func (d *decoder) top(root *node, c *Config) {
 	if p, ok := f["tests"]; ok {
 		d.tests(p, c)
 	}
+	if p, ok := f["issues"]; ok {
+		d.issues(p, c)
+	}
+	if p, ok := f["badges"]; ok {
+		d.badges(p, c)
+	}
 }
 
 func (d *decoder) tests(p pair, c *Config) {
-	f := d.fields(p.val, "tests", "artifact_globs", "media")
+	f := d.fields(p.val, "tests", "artifact_globs", "media", "limits")
+	if lp, ok := f["limits"]; ok {
+		d.testLimits(lp, c)
+	}
 	if mp, ok := f["media"]; ok {
 		if c.Tests.Media, ok = d.text(mp, "tests.media"); ok && c.Tests.Media != MediaOff && c.Tests.Media != MediaOnDemand {
 			d.fail(mp.line, "tests.media must be %s or %s", MediaOff, MediaOnDemand)
@@ -763,7 +775,7 @@ func (d *decoder) sinks(p pair, c *Config) {
 		return
 	}
 	for _, it := range items {
-		f := d.fields(it, "a sink", "type", "url_env", "secret_env", "token_env", "routing_key_env", "on", "name")
+		f := d.fields(it, "a sink", "type", "url_env", "secret_env", "token_env", "routing_key_env", "on", "name", "repos")
 		var s notify.Spec
 		for key, dst := range map[string]*string{"type": &s.Type, "url_env": &s.URLEnv, "secret_env": &s.SecretEnv, "token_env": &s.TokenEnv, "routing_key_env": &s.RoutingKeyEnv, "name": &s.Name} {
 			if fp, ok := f[key]; ok {
@@ -774,6 +786,11 @@ func (d *decoder) sinks(p pair, c *Config) {
 		}
 		if fp, ok := f["on"]; ok {
 			s.On = d.texts(fp, "sink on")
+		}
+		if fp, ok := f["repos"]; ok {
+			if s.Repos = d.texts(fp, "sink repos"); len(s.Repos) == 0 {
+				d.fail(fp.line, "sink: repos must list at least one owner/name or owner/*")
+			}
 		}
 		if err := s.Validate(); err != nil {
 			d.fail(it.line, "sink: %v", err)
@@ -948,8 +965,8 @@ func (c *Config) Notifier(ctx context.Context, o notify.Options) (*notify.Notifi
 	return notify.New(ctx, c.Sinks, o)
 }
 
-func (c *Config) sendsData() bool {
-	if c.Exports.Prometheus || c.Exports.OTLP != nil {
+func (c *Config) letsDataOut() bool {
+	if c.Exports.Prometheus || c.Exports.OTLP != nil || len(c.Jira) > 0 || len(c.Badges) > 0 {
 		return true
 	}
 	for _, s := range c.Sinks {
@@ -966,8 +983,8 @@ func (c *Config) Exporter(ctx context.Context, o export.Options) (*export.Export
 	return export.New(ctx, c.Exports, o)
 }
 
-// Configure sets the thresholds, the detectors and the notifier of e; n may be nil.
-func (c *Config) Configure(e *engine.Engine, n *notify.Notifier) error {
+// Configure sets the thresholds, the detectors and the prices of e.
+func (c *Config) Configure(e *engine.Engine) error {
 	ds, err := c.DetectorSet()
 	if err != nil {
 		return err
@@ -980,8 +997,5 @@ func (c *Config) Configure(e *engine.Engine, n *notify.Notifier) error {
 	e.Config = cfg
 	e.Prices = cost.New(c.CostPrices)
 	e.Config.PricePerMinute = c.CostPrices
-	if n != nil {
-		e.OnView = n.Observe
-	}
 	return nil
 }

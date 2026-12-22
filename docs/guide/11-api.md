@@ -19,7 +19,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/config` | Mode, followed repositories, signed-in user, features, dashboard panels, sinks, exports |
 | `GET /api/setup` | Where the GitHub token came from, its scopes and rate limit (never the token) |
 | `POST /api/refresh` | Local server: sync the named repositories from GitHub once (`?repo=o/a,o/b`), deduplicated and rate-limited to one sync per repository every 5 seconds |
-| `GET /api/sync` | How fresh the stored runs of each repository are (`synced_at`, `syncing`, `stored`); never calls GitHub |
+| `GET /api/sync` | How fresh the stored runs of each repository are (`synced_at`, `syncing`, `stored`) and why the last reading of one failed (`problem`); never calls GitHub |
 | `GET /api/runs` | Run summaries of a repository, newest first; `ref=default\|pr\|other` keeps one class of ref |
 | `GET /api/cost` | Billable minutes and cost of the recent runs of a window, per repository, workflow and runner class, with a daily trend, the top cost drivers and `format=csv` |
 | `GET /api/stats` | Jobs (p50, p95, failures) and runners (time, billed minutes, cost) of the recent runs of a window |
@@ -41,13 +41,15 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/me/preferences`, `PUT /api/me/preferences` | The signed-in person's workspace: organization and favourites |
 | `GET /api/prs`, `GET /api/pr` | Pull requests with check rollups |
 | `GET /api/pr/files`, `GET /api/pr/context` | Changed files with patches; closing issues and review state |
+| `GET /api/run/e2e/compare`, `/api/pr/e2e` | What a run, or the runs of a pull request, did to the browser tests: new, known and fixed failures, flaky tests, tests that were added or are gone |
 | `GET /api/run/workflow` | Workflow file of a run at its commit |
 | `GET /api/run/artifacts` | Artifacts a run uploaded (metadata; downloads stay on GitHub) |
-| `GET /api/run/e2e` | The [end-to-end tests](27-end-to-end-tests.md) of a run: totals, shards, specs, tests and failure groups |
+| `GET /api/run/e2e` | The [browser tests](27-end-to-end-tests.md) of a run: totals, shards, specs, tests and failure groups; `format=csv` gives its tests |
 | `GET /api/run/e2e/test`, `/api/run/e2e/media` | One test with its attempts, errors, steps and media; the bytes of one media item. Need `export` |
-| `GET /api/run/e2e/timeline` | One lane per machine and worker slot |
-| `GET /api/e2e` | Stored runs with end-to-end tests, pass and flaky rate, daily trend |
+| `GET /api/run/e2e/timeline` | One lane per machine and worker slot, and how long the run would take on another number of machines |
+| `GET /api/e2e` | Stored runs with browser tests, pass and flaky rate, daily trend with the size of the suite. This and the next three rows take `format=csv` |
 | `GET /api/e2e/specs`, `/api/e2e/tests` | Spec files and tests, slowest, most failing or flakiest first |
+| `GET /api/e2e/errors`, `/api/e2e/errors/tests` | The most common errors with their counts, first and last time and newest run; the tests that had one of them. The text needs `export` |
 | `GET /api/e2e/history` | Past results of one test, newest first, and the same test under each browser project |
 | `GET /api/run/annotations` | Check-run annotations of the jobs of a run |
 | `GET /api/stream` | Server-Sent Events: run lists and run views as they change |
@@ -56,6 +58,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET`, `PUT`, `DELETE /api/admin/service-accounts[/{name}]`, `POST .../{name}/tokens` | Admin only: service accounts and their tokens |
 | `POST /api/ingest` | Sampler push (NDJSON) |
 | `POST /api/webhook` | GitHub webhook, server mode only |
+| `GET /badge/{owner}/{repo}.svg` | The [badge](27-end-to-end-tests.md#a-badge-for-a-readme) of the browser tests: public, for the repositories the configuration lists |
 | `GET /healthz`, `GET /readyz`, `GET /metrics` | Liveness, readiness (database ping) and Prometheus text |
 
 ## Errors

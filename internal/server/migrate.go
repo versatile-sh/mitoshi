@@ -2,11 +2,11 @@ package server
 
 import (
 	"context"
-	"flag"
 	"io"
 	"os"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/server/srvconfig"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
@@ -15,12 +15,11 @@ const migrateDSNEnv = "MITOSHI_STORE"
 
 // MainMigrate applies the pending Postgres migrations with the schema-owner credential and exits; run it as a job before the servers start in verify mode.
 func MainMigrate(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("migrate", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	path := fs.String("config", "", "path of the server config file (JSON or YAML)")
-	dsn := fs.String("store", "", "postgres:// DSN; defaults to the "+migrateDSNEnv+" environment variable")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	fs := cli.New("migrate", "", "Applies the pending migrations of the database with the credential of the schema owner, before the servers start.")
+	path := fs.String("config", "", "configuration `file` of the server")
+	dsn := fs.String("store", "", "postgres:// `DSN` of the schema owner (default $"+migrateDSNEnv+")")
+	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
+		return code
 	}
 	var direct string
 	var vector bool
@@ -37,8 +36,7 @@ func MainMigrate(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		*dsn = os.Getenv(migrateDSNEnv)
 	}
 	if !strings.HasPrefix(*dsn, "postgres") {
-		say(stderr, "usage: mitoshi migrate --config file | --store postgres://...")
-		return 2
+		return fs.Misuse(stderr, "it needs --config, or --store with a postgres:// address.")
 	}
 	applied, err := store.Migrate(ctx, *dsn, direct)
 	if err != nil {

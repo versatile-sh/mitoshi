@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/e2ebase"
 	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
@@ -26,12 +27,14 @@ const (
 	backlog     = 256
 	compareRuns = 50
 	compareIDs  = 500
+	openSuffix  = "#open"
 )
 
 // ErrReading means the reports of the run are still being read; the same request answers from the result a moment later.
 var ErrReading = errors.New("e2e: the reports are still being read")
 
 // Config carries the collaborators of a Service; Store may lack a browser result store, and then nothing outlives the process.
+// Alerts hears of no run that ended before AlertsSince, which is set when the store forgets at a restart; PublicURL is where a message links to.
 type Config struct {
 	Source   model.Source
 	Store    model.Store
@@ -41,6 +44,10 @@ type Config struct {
 	MediaDir string
 	Log      *slog.Logger
 	Now      func() time.Time
+
+	Alerts      Alerts
+	AlertsSince time.Time
+	PublicURL   string
 }
 
 // Service answers browser test questions from the store, reading the artifacts of a run once when it has nothing stored.
@@ -48,6 +55,7 @@ type Service struct {
 	cfg    Config
 	store  model.E2EStore
 	recent *recent
+	asked  answers
 	queue  chan model.Run
 	slots  chan struct{}
 	media  *mediaCache
@@ -72,7 +80,7 @@ func New(cfg Config) *Service {
 	}
 	st, _ := cfg.Store.(model.E2EStore)
 	return &Service{
-		cfg: cfg, store: st, recent: newRecent(cfg.Now), queue: make(chan model.Run, backlog), slots: make(chan struct{}, readSlots),
+		cfg: cfg, store: st, recent: newRecent(cfg.Now), asked: newAnswers(cfg.Now), queue: make(chan model.Run, backlog), slots: make(chan struct{}, readSlots),
 		media: newMediaCache(cfg.MediaDir), reading: map[string]*reading{},
 	}
 }
@@ -101,15 +109,19 @@ func startOf(run model.Run) time.Time {
 }
 
 func unread(notes []model.CoverageNote) bool {
-	return slices.ContainsFunc(notes, func(n model.CoverageNote) bool { return n.Reason == model.SkipFailed })
+	return slices.ContainsFunc(notes, func(n model.CoverageNote) bool {
+		return n.Reason == model.SkipFailed || (n.Reason == model.SkipOtherAttempt && n.Artifact != "")
+	})
 }
 
 func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, error) {
-	key := keyOf(run.RunRef)
+	key, done := keyOf(run.RunRef), run.Status == model.StatusCompleted
+	if !done {
+		key += openSuffix
+	}
 	if rec, ok := s.recent.get(key); ok {
 		return rec, nil
 	}
-	done := run.Status == model.StatusCompleted
 	if s.store != nil && done {
 		rep, ok, err := s.store.E2ERun(ctx, run.RunRef)
 		if err != nil {
@@ -168,7 +180,7 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 		return
 	}
 	if len(rec.Runs) > 0 && s.store != nil {
-		err := s.store.PutE2E(ctx, rec)
+		err := s.keep(ctx, run, rec)
 		if err == nil {
 			if unread(rec.Coverage) {
 				s.recent.put(key, nil, settledTTL)
@@ -183,9 +195,27 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 
 // Report returns the browser tests of a run with their failure states filled in from the history.
 func (s *Service) Report(ctx context.Context, run model.Run) (model.E2ERunReport, error) {
+	rep, _, err := s.report(ctx, run)
+	return rep, err
+}
+
+func (s *Service) report(ctx context.Context, run model.Run) (model.E2ERunReport, *model.E2ERecord, error) {
+	rep, rec, err := s.recorded(ctx, run)
+	if err != nil {
+		return model.E2ERunReport{}, nil, err
+	}
+	return rep, rec, s.annotate(ctx, run, nil, e2ebase.TestsOf(rep))
+}
+
+func (s *Service) raw(ctx context.Context, run model.Run) (model.E2ERunReport, error) {
+	rep, _, err := s.recorded(ctx, run)
+	return rep, err
+}
+
+func (s *Service) recorded(ctx context.Context, run model.Run) (model.E2ERunReport, *model.E2ERecord, error) {
 	rec, err := s.load(ctx, run)
 	if err != nil {
-		return model.E2ERunReport{}, err
+		return model.E2ERunReport{}, nil, err
 	}
 	var rep model.E2ERunReport
 	if rec != nil {
@@ -195,7 +225,7 @@ func (s *Service) Report(ctx context.Context, run model.Run) (model.E2ERunReport
 			rep.Runs[i].FailureGroups = slices.Clone(rep.Runs[i].FailureGroups)
 		}
 	} else if rep, _, err = s.store.E2ERun(ctx, run.RunRef); err != nil {
-		return model.E2ERunReport{}, err
+		return model.E2ERunReport{}, nil, err
 	}
 	rep.Repo, rep.RunID, rep.RunAttempt = run.Repo, run.ID, run.Attempt
 	if rep.Runs == nil {
@@ -204,16 +234,10 @@ func (s *Service) Report(ctx context.Context, run model.Run) (model.E2ERunReport
 	if rep.Coverage == nil {
 		rep.Coverage = []model.CoverageNote{}
 	}
-	var tests []*model.E2ETest
-	for i := range rep.Runs {
-		for j := range rep.Runs[i].Tests {
-			tests = append(tests, &rep.Runs[i].Tests[j])
-		}
-	}
-	return rep, s.annotate(ctx, run, tests)
+	return rep, rec, nil
 }
 
-func (s *Service) annotate(ctx context.Context, run model.Run, tests []*model.E2ETest) error {
+func (s *Service) annotate(ctx context.Context, run model.Run, to *e2ebase.Target, tests []*model.E2ETest) error {
 	var failed, all []string
 	for _, t := range tests {
 		all = append(all, t.ID)
@@ -224,8 +248,7 @@ func (s *Service) annotate(ctx context.Context, run model.Run, tests []*model.E2
 	var base, commit []model.E2ETestFact
 	var err error
 	if s.store != nil && len(failed) > 0 {
-		w := model.E2EWindow{Until: startOf(run), RefClass: model.RefDefault, Tests: failed, Runs: compareRuns}
-		if base, _, err = s.store.E2EFacts(ctx, run.Repo, w); err != nil {
+		if base, err = s.earlier(ctx, run, to, failed); err != nil {
 			return err
 		}
 	}
@@ -258,7 +281,7 @@ func (s *Service) Test(ctx context.Context, run model.Run, id string) (model.E2E
 	if err != nil || !ok {
 		return model.E2ETestDetail{}, false, err
 	}
-	if err := s.annotate(ctx, run, []*model.E2ETest{&d.Test}); err != nil {
+	if err := s.annotate(ctx, run, nil, []*model.E2ETest{&d.Test}); err != nil {
 		return model.E2ETestDetail{}, false, err
 	}
 	d.Attempts, d.SpecMedia = slices.Clone(d.Attempts), s.present(d.SpecMedia)
@@ -280,14 +303,14 @@ func (s *Service) present(list []model.E2EMedia) []model.E2EMedia {
 	return out
 }
 
-// Timeline returns the lanes of a run.
+// Timeline returns the lanes of a run and, once it is over, what another number of machines would change.
 func (s *Service) Timeline(ctx context.Context, run model.Run) (model.E2ETimeline, error) {
 	rec, err := s.load(ctx, run)
 	if err != nil {
 		return model.E2ETimeline{}, err
 	}
 	if rec != nil {
-		return e2estats.Timeline(rec.Report(), rec.Details()), nil
+		return timeline(run, rec.Report(), rec.Details()), nil
 	}
 	rep, _, err := s.store.E2ERun(ctx, run.RunRef)
 	if err != nil {
@@ -297,7 +320,15 @@ func (s *Service) Timeline(ctx context.Context, run model.Run) (model.E2ETimelin
 	if err != nil {
 		return model.E2ETimeline{}, err
 	}
-	return e2estats.Timeline(rep, details), nil
+	return timeline(run, rep, details), nil
+}
+
+func timeline(run model.Run, rep model.E2ERunReport, details []model.E2ETestDetail) model.E2ETimeline {
+	t := e2estats.Timeline(rep, details)
+	if t.Machines = []model.E2EMachines{}; run.Status == model.StatusCompleted {
+		t.Machines = e2estats.Forecasts(rep, details, run.Jobs)
+	}
+	return t
 }
 
 // Runs lists the stored results of one repository.

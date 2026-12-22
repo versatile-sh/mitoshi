@@ -3,36 +3,32 @@ import type { IconName } from '../ui'
 
 export type NavId =
   | 'overview'
-  | 'runs'
-  | 'prs'
   | 'repos'
-  | 'local'
-  | 'insights'
+  | 'prs'
+  | 'runs'
   | 'failures'
-  | 'flaky'
-  | 'profile'
-  | 'e2e'
+  | 'insights'
+  | 'tests'
+  | 'performance'
   | 'logs'
-  | 'trends'
-  | 'queue'
-  | 'cost'
   | 'alerting'
   | 'settings'
 
-export type NavItem = {
-  id: NavId
-  label: string
-  description: string
-  icon: IconName
-}
+export type NavViewId = 'runs' | 'local' | 'e2e' | 'flaky' | 'profile' | 'trends' | 'queue' | 'cost'
 
-export type NavSection = { id: string; title: string | null; icon: IconName; items: NavItem[] }
+type NavPage = { label: string; description: string; icon: IconName }
 
-export const navSections: NavSection[] = [
+/** One of the pages behind a menu entry: `label` is its name in the search, `short` the one on the switch beside the title. */
+export type NavView = NavPage & { id: NavViewId; short: string }
+
+export type NavItem = NavPage & { id: NavId; views?: NavView[] }
+
+export type NavGroup = { id: string; items: NavItem[] }
+
+/** The menu: pages that answer the same question share an entry and become its views. */
+export const navGroups: NavGroup[] = [
   {
-    id: 'home',
-    title: null,
-    icon: 'home',
+    id: 'work',
     items: [
       {
         id: 'overview',
@@ -40,13 +36,6 @@ export const navSections: NavSection[] = [
         description: 'Runs, failures, duration and cost of every followed repository at a glance.',
         icon: 'home',
       },
-    ],
-  },
-  {
-    id: 'observe',
-    title: 'Observe',
-    icon: 'grid',
-    items: [
       {
         id: 'repos',
         label: 'Repositories',
@@ -64,26 +53,28 @@ export const navSections: NavSection[] = [
         label: 'Runs',
         description: 'Workflow runs of every followed repository, newest first, with jobs and steps.',
         icon: 'workflow',
-      },
-      {
-        id: 'local',
-        label: 'Local runs',
-        description: 'Commands you ran on this machine, measured like any other run.',
-        icon: 'terminal',
+        views: [
+          {
+            id: 'runs',
+            label: 'Runs',
+            short: 'CI',
+            description: 'Workflow runs of every followed repository, newest first, with jobs and steps.',
+            icon: 'workflow',
+          },
+          {
+            id: 'local',
+            label: 'Local runs',
+            short: 'Local',
+            description: 'Commands you ran on this machine, measured like any other run.',
+            icon: 'terminal',
+          },
+        ],
       },
     ],
   },
   {
-    id: 'analyze',
-    title: 'Analyze',
-    icon: 'chart',
+    id: 'understand',
     items: [
-      {
-        id: 'insights',
-        label: 'Insights',
-        description: 'Findings of every detector, grouped, with the time they could save.',
-        icon: 'spark',
-      },
       {
         id: 'failures',
         label: 'Failures',
@@ -91,51 +82,85 @@ export const navSections: NavSection[] = [
         icon: 'x-circle',
       },
       {
-        id: 'flaky',
-        label: 'Flaky tests',
-        description:
-          'Tests that failed and passed on the same commit, ranked, with their history and quarantine.',
-        icon: 'alert',
+        id: 'insights',
+        label: 'Insights',
+        description: 'Findings of every detector, grouped, with the time they could save.',
+        icon: 'spark',
       },
       {
-        id: 'profile',
-        label: 'Test profile',
-        description: 'Slowest, most variable, regressed and failing tests, and the time each package takes.',
-        icon: 'cpu',
+        id: 'tests',
+        label: 'Tests',
+        description: 'Browser tests, flaky tests and the slowest tests of every followed repository.',
+        icon: 'flask',
+        views: [
+          {
+            id: 'e2e',
+            label: 'Browser tests',
+            short: 'Browser',
+            description:
+              'Browser tests of every followed repository, from Playwright and Cypress: runs, specs, flaky and slow tests, with their history.',
+            icon: 'browser',
+          },
+          {
+            id: 'flaky',
+            label: 'Flaky tests',
+            short: 'Flaky',
+            description:
+              'Tests that failed and passed on the same commit, ranked, with their history and quarantine.',
+            icon: 'alert',
+          },
+          {
+            id: 'profile',
+            label: 'Test profile',
+            short: 'Profile',
+            description:
+              'Slowest, most variable, regressed and failing tests, and the time each package takes.',
+            icon: 'cpu',
+          },
+        ],
       },
       {
-        id: 'e2e',
-        label: 'End-to-end tests',
-        description:
-          'Browser tests of every followed repository: runs, specs, flaky and slow tests, with their history.',
-        icon: 'browser',
+        id: 'performance',
+        label: 'Performance',
+        description: 'Duration, queue time and cost of the runs over time.',
+        icon: 'trend',
+        views: [
+          {
+            id: 'trends',
+            label: 'Trends',
+            short: 'Trends',
+            description: 'How duration and failure rate move over time, per repository and workflow.',
+            icon: 'trend',
+          },
+          {
+            id: 'queue',
+            label: 'Queue time',
+            short: 'Queue',
+            description:
+              'How long jobs wait for a runner and how full each runner pool is, across every repository.',
+            icon: 'clock',
+          },
+          {
+            id: 'cost',
+            label: 'CI cost',
+            short: 'Cost',
+            description:
+              'Billable minutes and cost per repository, workflow and runner class, with the costliest jobs.',
+            icon: 'dollar',
+          },
+        ],
       },
       {
         id: 'logs',
-        label: 'Logs explorer',
+        label: 'Logs',
         description: 'Search log lines across runs with filters, facets and a histogram.',
         icon: 'logs',
       },
-      {
-        id: 'trends',
-        label: 'Trends',
-        description: 'How duration and failure rate move over time, per repository and workflow.',
-        icon: 'trend',
-      },
-      {
-        id: 'queue',
-        label: 'Queue time',
-        description:
-          'How long jobs wait for a runner and how full each runner pool is, across every repository.',
-        icon: 'clock',
-      },
-      {
-        id: 'cost',
-        label: 'CI cost',
-        description:
-          'Billable minutes and cost per repository, workflow and runner class, with the costliest jobs.',
-        icon: 'dollar',
-      },
+    ],
+  },
+  {
+    id: 'act',
+    items: [
       {
         id: 'alerting',
         label: 'Alerting',
@@ -153,9 +178,15 @@ export const settingsItem: NavItem = {
   icon: 'sliders',
 }
 
-export const allNavItems: NavItem[] = [...navSections.flatMap((s) => s.items), settingsItem]
+const navItems: NavItem[] = [...navGroups.flatMap((g) => g.items), settingsItem]
 
-export const navItem = (id: NavId): NavItem | undefined => allNavItems.find((i) => i.id === id)
+/** Every page of the menu by its own name: an entry with views gives one page for each of them. */
+export const navPages: (NavPage & { id: NavId | NavViewId })[] = navItems.flatMap(
+  (i): (NavPage & { id: NavId | NavViewId })[] => i.views ?? [i],
+)
+
+export const navPage = (id: NavId | NavViewId): NavPage | undefined =>
+  navPages.find((p) => p.id === id) ?? navItems.find((i) => i.id === id)
 
 const tabNav: Record<RepoTab, NavId> = {
   overview: 'repos',
@@ -165,10 +196,11 @@ const tabNav: Record<RepoTab, NavId> = {
   insights: 'insights',
   failures: 'failures',
   logs: 'logs',
-  trends: 'trends',
+  trends: 'performance',
 }
 
-export const navIdOf = (r: Route): NavId => {
+/** The page a route opens, by the name it has in the menu or on a switch. */
+const pageIdOf = (r: Route): NavId | NavViewId => {
   switch (r.name) {
     case 'run':
       return 'runs'
@@ -191,22 +223,50 @@ export const navIdOf = (r: Route): NavId => {
   }
 }
 
-export const navRoute = (id: NavId): Route => {
+const entryOf = (id: NavId | NavViewId): NavItem | undefined =>
+  navItems.find((i) => i.id === id || i.views?.some((v) => v.id === id))
+
+/** The menu entry a route belongs to. */
+export const navIdOf = (r: Route): NavId => entryOf(pageIdOf(r))?.id ?? 'overview'
+
+/** The name and icon of the page a route opens. */
+export const navPageOf = (r: Route): NavPage | undefined => navPage(pageIdOf(r))
+
+export const navRoute = (id: NavId | NavViewId): Route => {
   switch (id) {
-    case 'runs':
-      return { name: 'runs' }
-    case 'prs':
-      return { name: 'prs' }
-    case 'failures':
-      return { name: 'failures' }
     case 'insights':
     case 'logs':
     case 'trends':
       return { name: 'pick', tab: id }
+    case 'tests':
+      return { name: 'e2e' }
+    case 'performance':
+      return { name: 'pick', tab: 'trends' }
     default:
       return { name: id }
   }
 }
 
-export const sectionOf = (id: NavId): string | undefined =>
-  navSections.find((s) => s.items.some((i) => i.id === id))?.id
+const scopedView = (id: NavViewId, repo: string | undefined): Route =>
+  repo && (id === 'e2e' || id === 'flaky' || id === 'profile') ? { name: id, repo } : navRoute(id)
+
+export type NavSwitch = {
+  title: string
+  value: NavViewId
+  views: { value: NavViewId; label: string; route: Route }[]
+}
+
+/** The switch between the pages that share the menu entry of a route; the repository on screen stays when the other page has one too. */
+export const navSwitchOf = (r: Route): NavSwitch | null => {
+  if (r.name === 'run' || r.name === 'repo' || (r.name === 'e2e' && r.test)) return null
+  const id = pageIdOf(r)
+  const entry = entryOf(id)
+  const open = entry?.views?.find((v) => v.id === id)
+  if (!entry?.views || !open) return null
+  const repo = 'repo' in r ? r.repo : undefined
+  return {
+    title: entry.label,
+    value: open.id,
+    views: entry.views.map((v) => ({ value: v.id, label: v.short, route: scopedView(v.id, repo) })),
+  }
+}

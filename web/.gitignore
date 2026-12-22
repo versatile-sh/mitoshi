@@ -3,5 +3,6 @@ static/*
 !static/.gitkeep
 .lighthouseci/
 layout-report/
+captures/
 test-results/
 playwright-report/

@@ -2,12 +2,16 @@
 
 | Symptom | Cause and fix |
 |---|---|
-| `no GitHub token found; set MITOSHI_TOKEN or run gh auth login` | None of `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` is set and `gh auth token` fails. Export one or run `gh auth login`. `serve` without a token and without `--repo` shows local runs only |
+| `no GitHub token found` | None of `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` is set and `gh auth token` fails. Run `gh auth login`, or export one, and start Mitoshi again. `serve` without a token and without `--repo` shows only the runs of this machine |
+| `it is already running on http://127.0.0.1:7788` | Open that address. For a second one, `mitoshi serve --addr 127.0.0.1:0` takes a free port |
+| `another program uses 127.0.0.1:7788` | Choose another port with `--addr`; port 0 takes a free one |
 | `a non-loopback --addr needs --allow-remote` | `serve` and `watch` bind to loopback by default. Add `--allow-remote` and use the one-time URL it prints, or use the [team server](06-team-server.md) |
 | `mitoshi tui: stdout is not a terminal` | The TUI needs a terminal. Run it in one, not in a pipe |
-| `usage: mitoshi tui ...` | Give at least one `--repo` or a run URL |
-| `not a GitHub Actions run URL` | Use `https://github.com/<owner>/<repo>/actions/runs/<id>` |
+| `say what to show` from `mitoshi tui` | Give at least one `--repo`, or the address of a run |
+| `that is not the address of a run` | Use `https://github.com/<owner>/<repo>/actions/runs/<id>` |
+| A request in the page fails and the terminal says nothing | Start with `--verbose`: it prints every request with its status |
 | Rate limited (`429`, code `rate_limited`) | The GitHub API budget is used up. Wait `retry_after_s`, raise `--slow`, follow fewer repositories, or use a GitHub App on the team server |
+| "GitHub did not find `owner/name`" at the top of the page | The name is mistyped, or the token cannot read it. Change it in Settings, General; the other repositories keep working |
 | 404 on a repository you can open on GitHub | The token cannot read it, or on a team server the repository is not in `repos` or the policy denies it |
 | The config stops start-up with `file:line: message` lines | Decoding is strict. Fix every listed line; compare with the [schema](../config.schema.json) |
 | `declares external detectors; pass it with --config` | A file found by name never runs programs. Pass it explicitly with `--config` |

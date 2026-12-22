@@ -8,6 +8,9 @@
   gap: var(--space-2);
   padding-block: var(--space-4) var(--space-6);
 }
+.page.run-page:has(> .note) {
+  grid-template-rows: auto auto auto 1fr;
+}
 .run-panel {
   display: flex;
   flex-direction: column;
@@ -90,18 +93,10 @@
 .state.tone-neutral {
   color: var(--skipped);
 }
-.run-data {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
 .run-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  margin-inline-start: auto;
   gap: var(--space-2);
 }
 .run-progress {
@@ -175,6 +170,9 @@
 }
 .cell-body:has(> :is(.jobs, .brief)) {
   padding-block: 0;
+}
+.cell-body > :is(.jobs, .brief) {
+  margin-inline: calc(var(--space-2) * -1) calc(min(var(--space-2), var(--pad-end, var(--space-2))) * -1);
 }
 .jobs-head,
 .job-row {
@@ -292,9 +290,12 @@
 
 .insights-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-4);
+}
+.insights-copy {
+  margin-inline-start: auto;
 }
 .insights-sum {
   color: var(--muted);
@@ -373,6 +374,23 @@
   font-size: var(--text-meta);
   text-align: end;
   white-space: nowrap;
+}
+@container run (max-width: 40rem) {
+  .brief-head,
+  .brief-row {
+    grid-template-columns: var(--run-sev-col) minmax(0, 1fr);
+  }
+  .brief-head > :last-child {
+    display: none;
+  }
+  .brief-row {
+    row-gap: 0;
+    padding-block: var(--space-2);
+  }
+  .brief-save {
+    grid-column: 2;
+    text-align: start;
+  }
 }
 .insight {
   display: grid;
@@ -897,6 +915,30 @@
 .run-healthy p {
   margin: 0;
 }
+.run-browser {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}
+.run-browser h3 {
+  color: var(--danger);
+  font-size: var(--text-body);
+}
+.run-browser ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.run-browser li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+.run-browser li > span {
+  color: var(--muted);
+}
 .run-healthy-actions,
 .run-job-context,
 .run-graph-context {
@@ -912,6 +954,9 @@
   border-block-end: 1px solid var(--line);
   color: var(--muted);
   font-size: var(--text-meta);
+}
+.run-job-context {
+  padding-inline: 0;
 }
 .run-graph-context strong {
   color: var(--fg);

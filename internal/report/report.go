@@ -5,14 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
-	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
@@ -42,6 +41,10 @@ type options struct {
 	comment bool
 	failOn  string
 	notify  notifier
+
+	status     bool
+	statusName string
+	limits     config.TestLimits
 }
 
 type notifier interface {
@@ -52,9 +55,14 @@ type viewer interface {
 	RunView(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error)
 }
 
+type pullFinder interface {
+	PullOfRun(ctx context.Context, run model.Run) (model.RunPull, bool, error)
+}
+
 type engineViewer struct {
 	src model.Source
 	eng *engine.Engine
+	browserReader
 }
 
 func (e engineViewer) WorkflowText(ctx context.Context, run model.Run) (string, error) {
@@ -77,33 +85,24 @@ func (e engineViewer) RunView(ctx context.Context, repo string, id int64, attemp
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var o options
 	var apiURL, configPath, serverURL string
-	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.StringVar(&o.format, "format", "json", "output format: json, md or prompt")
-	fs.BoolVar(&o.summary, "summary", false, "append the Markdown to $GITHUB_STEP_SUMMARY")
-	fs.BoolVar(&o.comment, "comment", false, "upsert one pull request comment (needs pull-requests: write)")
-	fs.StringVar(&o.failOn, "fail-on", "", "exit 3 when a finding at or above this severity exists (1 is a runtime failure, 2 a usage error)")
-	fs.StringVar(&apiURL, "api-url", "", "GitHub API base URL, for GitHub Enterprise Server")
-	fs.StringVar(&serverURL, "server", "", "read the run from a team server with the session saved by mitoshi login")
-	fs.StringVar(&configPath, "config", "", "mitoshi.yaml or .json (default: the file in the working directory, if any)")
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		o.url, args = args[0], args[1:]
+	fs := cli.New("analyze", "<run-url>", "Reads one run and prints what is slow, broken or flaky in it, for a person, a script or an AI agent.").First("format", "fail-on")
+	fs.StringVar(&o.format, "format", "json", "`json|md|prompt`: data, a report, or a prompt that asks an AI agent for the fix")
+	fs.BoolVar(&o.summary, "summary", false, "append the report to the summary of the job, $GITHUB_STEP_SUMMARY")
+	fs.BoolVar(&o.comment, "comment", false, "keep one comment on the pull request up to date (needs pull-requests: write)")
+	fs.BoolVar(&o.status, "status", false, "post the browser tests of the run as a commit status that a branch rule can require (needs statuses: write)")
+	fs.StringVar(&o.statusName, "status-name", defaultStatusName, "`name` of that commit status, one for each workflow that posts it")
+	fs.StringVar(&o.failOn, "fail-on", "", "exit 3 when there is a finding of this `severity` or a higher one: critical, high, medium, low or info. Exit 1 is a failure at run time and 2 a wrong command")
+	fs.StringVar(&apiURL, "api-url", "", "GitHub API `URL`, for GitHub Enterprise Server")
+	fs.StringVar(&serverURL, "server", "", "read the run from the team server at this `URL`, with the session of mitoshi login")
+	fs.StringVar(&configPath, "config", "", "configuration `file` (default: mitoshi.yaml or .json here, if there is one)")
+	words, code, ok := fs.Read(args, stdout, stderr)
+	if !ok {
+		return code
 	}
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
+	if len(words) != 1 {
+		return fs.Misuse(stderr, "give it the address of one run, https://github.com/owner/name/actions/runs/123.")
 	}
-	extra := fs.NArg()
-	if o.url == "" && extra > 0 {
-		o.url = fs.Arg(0)
-		extra--
-	}
-	if o.url == "" || extra > 0 {
-		_, _ = fmt.Fprintln(stderr, "usage: mitoshi analyze <run-url> [--format json|md|prompt] [--summary] [--comment] [--fail-on severity] [--api-url url] [--config file] [--server url]")
-		return 2
-	}
+	o.url = words[0]
 	if err := o.validate(); err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
 		return 2
@@ -129,18 +128,21 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	eng := engine.New(src, sampler.GitHubSamples(c))
-	if err := cfg.Configure(eng, nil); err != nil {
+	if err := cfg.Configure(eng); err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
 		return 2
 	}
-	n, err := cfg.Notifier(ctx, notify.Options{Getenv: os.Getenv, Now: time.Now, Logger: slog.New(slog.NewTextHandler(stderr, nil))})
+	log := slog.New(slog.NewTextHandler(stderr, nil))
+	n, err := cfg.Notifier(ctx, notify.Options{Getenv: os.Getenv, Now: time.Now, Logger: log})
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
 		return 2
 	}
 	defer n.Close()
-	o.notify = n
-	v := engineViewer{src: src, eng: eng}
+	o.notify, o.limits = n, cfg.TestLimits()
+	v := engineViewer{src, eng, browserReader{
+		reports: github.NewDiagSource(src, c, nil), globs: cfg.TestArtifactGlobs(), here: os.Getenv("GITHUB_RUN_ID"), log: log,
+	}}
 	if err := execute(ctx, o, repo, id, attempt, v, c, os.Getenv("GITHUB_STEP_SUMMARY"), stdout); err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
 		return exitCode(err)
@@ -155,7 +157,7 @@ func (o options) validate() error {
 	if o.failOn != "" && model.SeverityRank(o.failOn) == 0 {
 		return fmt.Errorf("unknown --fail-on severity %q", o.failOn)
 	}
-	return nil
+	return o.validStatus()
 }
 
 func execute(ctx context.Context, o options, repo string, id int64, attempt int, v viewer, api ghAPI, summaryPath string, stdout io.Writer) error {
@@ -163,7 +165,8 @@ func execute(ctx context.Context, o options, repo string, id int64, attempt int,
 	if err != nil {
 		return err
 	}
-	md := Markdown(view)
+	tests := o.browserTests(ctx, v, view.Run)
+	md := tests.section(view.Run.URL, o.status) + Markdown(view)
 	if o.format == "prompt" {
 		in := PromptInput{View: view}
 		if wt, ok := v.(interface {
@@ -189,13 +192,8 @@ func execute(ctx context.Context, o options, repo string, id int64, attempt int,
 			return err
 		}
 	}
-	if o.comment {
-		if view.Run.SHA == "" {
-			return errors.New("--comment: the run has no head SHA")
-		}
-		if err := upsertComments(ctx, api, repo, view.Run.SHA, md); err != nil {
-			return err
-		}
+	if err := o.publish(ctx, v, api, repo, view.Run, md, tests); err != nil {
+		return err
 	}
 	if o.notify != nil {
 		o.notify.Send(ctx, view)
@@ -204,6 +202,23 @@ func execute(ctx context.Context, o options, repo string, id int64, attempt int,
 		return errThreshold
 	}
 	return nil
+}
+
+func (o options) publish(ctx context.Context, v viewer, api ghAPI, repo string, run model.Run, md string, tests browserTests) error {
+	var failed error
+	if o.comment && run.SHA == "" {
+		failed = errors.New("--comment: the run has no head SHA")
+	} else if o.comment {
+		var ofFork pullLookup
+		if f, ok := v.(pullFinder); ok {
+			ofFork = func(ctx context.Context) (model.RunPull, bool, error) { return f.PullOfRun(ctx, run) }
+		}
+		failed = upsertComments(ctx, api, repo, run.SHA, md, ofFork)
+	}
+	if o.status {
+		failed = errors.Join(failed, tests.err, postStatus(ctx, api, repo, run, o.statusName, judge(tests, o.limits)))
+	}
+	return failed
 }
 
 func hasAtLeast(fs []model.Finding, sev string) bool {

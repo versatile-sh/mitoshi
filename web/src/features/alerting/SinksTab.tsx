@@ -1,5 +1,6 @@
+import { Fragment } from 'react'
 import { Badge, Cell } from '../../ui'
-import { eventLabel, sinkBlurb, sinkGroups, sinkLabel } from './derive'
+import { eventLabel, sinkBlurb, sinkGroups, sinkLabel, sinkRepos } from './derive'
 import { ConfigHint, Item, Section } from './Item'
 import type { AlertingView, AlertSink } from './types'
 import { GuidedEmpty } from '../onboarding/empty'
@@ -9,10 +10,26 @@ const example = `sinks:
 
 const when = (s: AlertSink): string => `Sends when ${s.on.map(eventLabel).join(' or ')}.`
 
+const about = (s: AlertSink) => {
+  const { shown, more } = sinkRepos(s)
+  if (shown.length === 0) return 'every repository'
+  return (
+    <>
+      {shown.map((repo, i) => (
+        <Fragment key={repo}>
+          {i === 0 ? '' : i === shown.length - 1 && more === 0 ? ' and ' : ', '}
+          <span className="mono">{repo}</span>
+        </Fragment>
+      ))}
+      {more > 0 ? ` and ${more} more` : ''}
+    </>
+  )
+}
+
 const where = (s: AlertSink) =>
   s.target ? (
     <>
-      Posts to <span className="mono">{s.target}</span>
+      Posts to <span className="mono">{s.target}</span> about {about(s)}.
     </>
   ) : (
     <>

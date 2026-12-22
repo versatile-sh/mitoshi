@@ -1,5 +1,5 @@
 import { Tip } from '../../ui'
-import type { Health } from '../overview/types'
+import type { Health, RepoCardData } from '../overview/types'
 
 export const healthText: Record<Health, { label: string; tip: string }> = {
   ok: { label: 'Healthy', tip: 'Recent runs are passing.' },
@@ -9,6 +9,12 @@ export const healthText: Record<Health, { label: string; tip: string }> = {
 }
 
 export const healthTone = { ok: 'ok', warn: 'warn', failing: 'danger', unknown: 'neutral' } as const
+
+const noRunsText = { pending: 'Reading', paused: 'Not read yet', refused: 'Not read' } as const
+
+/** What stands in for the runs of a repository that has none to show: it is being read, will be, was refused by GitHub, or never ran a workflow. */
+export const noRuns = (card: Pick<RepoCardData, 'unread'>): string =>
+  card.unread ? noRunsText[card.unread] : 'No runs yet'
 
 /** The dot that stands for the health of a repository, with its meaning in a tooltip. */
 export const HealthDot = ({ health }: { health: Health }) => (

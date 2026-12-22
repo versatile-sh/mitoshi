@@ -6,8 +6,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -98,6 +102,100 @@ func TestSourceGetRunExplicitAttemptAndJobPages(t *testing.T) {
 	}
 	if len(run.Jobs) != 2 || run.Jobs[1].ID != 2 || run.Status != model.StatusInProgress || run.CompletedAt != nil {
 		t.Fatalf("run = %+v", run)
+	}
+}
+
+func TestSourceAsksForSmallerPagesOfJobsWhenGitHubGivesUpOnAWholeOne(t *testing.T) {
+	t.Parallel()
+	const jobs = 70
+	rec := &recorder{}
+	status := http.StatusBadGateway
+	s, _ := newSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/jobs") {
+			_, _ = fmt.Fprint(w, `{"id":9,"run_attempt":2,"status":"in_progress","name":"ci"}`)
+			return
+		}
+		rec.add(r.URL.RawQuery)
+		size, _ := strconv.Atoi(r.URL.Query().Get("per_page"))
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		if size > 30 {
+			w.WriteHeader(status)
+			return
+		}
+		var list []string
+		for id := max(page-1, 0)*size + 1; id <= min(max(page, 1)*size, jobs); id++ {
+			list = append(list, fmt.Sprintf(`{"id":%d,"name":"job %d","status":"queued"}`, id, id))
+		}
+		_, _ = fmt.Fprintf(w, `{"total_count":%d,"jobs":[%s]}`, jobs, strings.Join(list, ","))
+	}))
+	for read, asks := range [][]string{
+		{"per_page=100", "per_page=30", "per_page=30&page=2", "per_page=30&page=3"},
+		{"per_page=30", "per_page=30&page=2", "per_page=30&page=3"},
+	} {
+		rec.urls = nil
+		run, err := s.GetRun(context.Background(), "o/r", 9, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := make([]int64, len(run.Jobs))
+		for i, j := range run.Jobs {
+			ids[i] = j.ID
+		}
+		if len(ids) != jobs || !slices.IsSorted(ids) {
+			t.Errorf("read %d: jobs %v, want 1 to %d in order", read, ids, jobs)
+		}
+		slices.Sort(rec.urls)
+		slices.Sort(asks)
+		if !slices.Equal(rec.urls, asks) {
+			t.Errorf("read %d asked for %v, want %v", read, rec.urls, asks)
+		}
+	}
+	status = http.StatusForbidden
+	rec.urls = nil
+	if _, err := s.GetRun(context.Background(), "o/other", 9, 2); err == nil || len(rec.urls) != 1 {
+		t.Errorf("err %v after %v, want the refusal after one question", err, rec.urls)
+	}
+}
+
+func TestSourceGetRunAsksOnlyForTheJobsOfAListedRun(t *testing.T) {
+	t.Parallel()
+	rec := &recorder{}
+	answer := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec.add(r.URL.Path)
+		switch r.URL.Path {
+		case "/repos/o/r/actions/runs":
+			_, _ = fmt.Fprint(w, `{"workflow_runs":[{"id":9,"run_attempt":2,"name":"ci","status":"completed","conclusion":"success","head_branch":"main"}]}`)
+		case "/repos/o/r/actions/runs/9/attempts/2":
+			_, _ = fmt.Fprint(w, `{"id":9,"run_attempt":2,"name":"ci","status":"completed","conclusion":"success","head_branch":"main"}`)
+		case "/repos/o/r/actions/runs/9/attempts/2/jobs":
+			_, _ = fmt.Fprint(w, `{"jobs":[{"id":1,"name":"a","status":"completed","conclusion":"success"}]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	s, _ := newSource(t, answer)
+	runs, err := s.ListRuns(context.Background(), "o/r", model.ListOptions{})
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("runs = %+v err = %v", runs, err)
+	}
+	got, err := s.GetRun(WithListed(context.Background(), runs[0]), "o/r", 9, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rec.has("/attempts/2/jobs") || len(rec.urls) != 2 {
+		t.Fatalf("asked for %v, want the list and the jobs", rec.urls)
+	}
+	other, _ := newSource(t, answer)
+	whole, err := other.GetRun(context.Background(), "o/r", 9, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got.ObservedAt, whole.ObservedAt = time.Time{}, time.Time{}
+	if !reflect.DeepEqual(got, whole) {
+		t.Fatalf("a listed run with its jobs is\n%+v\nwant what GitHub answers for the run\n%+v", got, whole)
+	}
+	if _, err := s.GetRun(WithListed(context.Background(), runs[0]), "o/r", 9, 1); err == nil {
+		t.Fatal("another attempt was answered from the listed one")
 	}
 }
 
@@ -200,5 +298,27 @@ func TestSourceCountRunsReadsTotalCountsWithOneRunPerRequest(t *testing.T) {
 		if !strings.Contains(q, "per_page=1") || !strings.Contains(q, "created=%3E%3D2026-12-11T12%3A00%3A00Z") {
 			t.Fatalf("query = %s", q)
 		}
+	}
+}
+
+func TestSourceCountRunsAsksItsThreeCountsTogether(t *testing.T) {
+	t.Parallel()
+	var arrived atomic.Int32
+	all := make(chan struct{})
+	s, _ := newSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if arrived.Add(1) == 3 {
+			close(all)
+		}
+		select {
+		case <-all:
+			_, _ = fmt.Fprint(w, `{"total_count":5,"workflow_runs":[]}`)
+		case <-r.Context().Done():
+		}
+	}))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	got, err := s.(model.RunCounter).CountRuns(ctx, "o/r", time.Unix(0, 0))
+	if err != nil || got.Total != 5 || got.Failed != 10 {
+		t.Fatalf("count = %+v, err = %v", got, err)
 	}
 }

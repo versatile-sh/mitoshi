@@ -2,23 +2,26 @@ name: ci
 
 on:
   workflow_dispatch:
+  pull_request:
+    types: [labeled]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && github.event.label.name != 'ci' && github.run_id || 'asked' }}
   cancel-in-progress: true
 
 jobs:
   check:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
       actions: read
     steps:
-      - uses: versatile-sh/mitoshi/action@e8136046c3ef62236de1595d06c4c3f3cf40c0d8
+      - uses: versatile-sh/mitoshi/action@51d6868e2aea2652b7dc8abbbb2c481305f3df03
         with:
           setup-go: "true"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,8 +30,14 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - name: The Go of the module
+        run: test "$(go env GOVERSION)" = "$(sed -n 's/^toolchain //p' go.mod)" || { go version; grep '^toolchain' go.mod; exit 1; }
       - name: Format
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: Action pins
+        run: python3 tools/release/verify-actions.py --form
+      - name: Known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - name: Vet
         run: go vet ./...
       - name: Build
@@ -42,12 +51,13 @@ jobs:
           name: go-test-log
           path: go-test.log
           if-no-files-found: ignore
-      - uses: versatile-sh/mitoshi/action@e8136046c3ef62236de1595d06c4c3f3cf40c0d8
+      - uses: versatile-sh/mitoshi/action@51d6868e2aea2652b7dc8abbbb2c481305f3df03
         if: always()
         with:
           command: stop
 
   cross:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -67,6 +77,7 @@ jobs:
         run: go build -o /dev/null ./cmd/mitoshi
 
   postgres:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -106,6 +117,7 @@ jobs:
           go test -race -count=1 -v ./internal/backup/...
 
   web:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -113,6 +125,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/web-setup
+      - name: Licences of the dashboard
+        run: tools/release/web-sbom.sh 0.0.0 "$RUNNER_TEMP/web-sbom"
       - name: Typecheck
         working-directory: web
         run: pnpm typecheck
@@ -134,8 +148,13 @@ jobs:
           if-no-files-found: ignore
 
   layout-integrity:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -154,15 +173,16 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: Layout integrity
         working-directory: web
-        run: pnpm exec playwright test --trace retain-on-failure
+        run: pnpm exec playwright test --trace retain-on-failure --shard ${{ matrix.shard }}/3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: layout-report
+          name: layout-report-${{ matrix.shard }}
           path: web/layout-report
           if-no-files-found: ignore
 
   lighthouse-portal:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -210,6 +230,7 @@ jobs:
           if-no-files-found: ignore
 
   lighthouse-site:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -246,11 +267,19 @@ jobs:
           if-no-files-found: ignore
 
   ci-ok:
-    if: always()
+    name: ${{ (github.event_name != 'pull_request' || github.event.label.name == 'ci') && 'ci-ok' || 'ci was not asked for' }}
+    if: always() && (github.event_name != 'pull_request' || github.event.label.name == 'ci')
     needs: [check, cross, postgres, web, layout-integrity, lighthouse-portal, lighthouse-site]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
+      - name: the base the merge commit was made on
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents[0].sha')
+          echo "::notice title=base::$base"
       - name: every job succeeded
         env:
           CHECK: ${{ needs.check.result }}

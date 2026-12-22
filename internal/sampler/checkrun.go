@@ -49,6 +49,7 @@ type checkRun struct {
 	warn        io.Writer
 	mu          sync.Mutex
 	series      *Series
+	suite       *model.SuiteState
 	last        time.Time
 	off         bool
 	patchWarned bool
@@ -118,6 +119,10 @@ func (r *checkRun) worker() {
 
 func (r *checkRun) Push(s model.Sample) {
 	r.mu.Lock()
+	if s.Progress != nil && s.Progress.Suite != nil {
+		r.suite = s.Progress.Suite
+		s = suited(s, nil)
+	}
 	r.series.Add(s)
 	due := !r.off && r.now().Sub(r.last) >= r.every
 	r.mu.Unlock()
@@ -142,6 +147,9 @@ func (r *checkRun) flush(ctx context.Context, final bool) {
 		return
 	}
 	samples := r.series.Snapshot()
+	if n := len(samples); n > 0 && r.suite != nil && samples[n-1].Progress != nil {
+		samples[n-1] = suited(samples[n-1], r.suite)
+	}
 	r.last = r.now()
 	r.mu.Unlock()
 	text, err := EncodeText(samples, maxTextChars)
@@ -167,6 +175,13 @@ func (r *checkRun) flush(ctx context.Context, final bool) {
 			warnf(r.warn, "check-run update failed: %v", err)
 		}
 	}
+}
+
+func suited(s model.Sample, suite *model.SuiteState) model.Sample {
+	p := *s.Progress
+	p.Suite = suite
+	s.Progress = &p
+	return s
 }
 
 func shortSummary(samples []model.Sample) string {

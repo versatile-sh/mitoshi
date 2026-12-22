@@ -45,6 +45,18 @@ The build ends with five checks that fail it: the patches are applied, no intern
 
 The schema reference is built from `docs/config.schema.json`.
 
+## Pictures of the panel
+
+The tour of the landing page and the guides show the panel with its demo data. `app/lib/shot-files.ts` names the page behind each picture, by its id in `web/e2e/pages.ts`. After a change of the panel, from the root of the repository, with ImageMagick and `avifenc` installed:
+
+```sh
+(cd web && pnpm build) && go build ./cmd/mitoshi
+(cd web && pnpm captures)
+(cd docs/site && bun scripts/build-shots.ts ../../web/captures)
+```
+
+`pnpm captures` opens each page as the layout suite does, in both themes, at a fixed time of the demo.
+
 ## Install route and the release switch
 
 `/install` is a copy of the repository's `install.sh`. Until a release is published, `released` in `src/site.ts` is `false`: the page says the installer builds the main branch with Go, and the supply-chain wording is in the future tense. Set it to `true` when the first release exists.

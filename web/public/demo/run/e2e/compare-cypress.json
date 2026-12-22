@@ -1,0 +1,85 @@
+{
+ "repo": "versatile-sh/vtc",
+ "run_id": 50322554218,
+ "run_attempt": 1,
+ "run_number": 1117,
+ "workflow": "ci",
+ "running": false,
+ "base_branch": "main",
+ "pull_request": 712,
+ "runs": [
+  {
+   "framework": "cypress",
+   "base": null,
+   "no_base": "no_report",
+   "looked": 10,
+   "gaps": [],
+   "duration_ms": 21750,
+   "totals": {
+    "tests": 5,
+    "passed": 2,
+    "failed": 1,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": 0
+   },
+   "failed": {
+    "new": null,
+    "known": null,
+    "unknown": {
+     "count": 1,
+     "tests": [
+      {
+       "id": "d878d56625f0375c46785f8a2136db04",
+       "spec": "cypress/e2e/profile.cy.ts",
+       "project": "chrome",
+       "title_path": [
+        "Profile",
+        "uploads a picture"
+       ],
+       "outcome": "failed",
+       "duration_ms": 11840,
+       "base_duration_ms": null,
+       "failure": "unknown",
+       "error": "AssertionError: Timed out retrying after 4000ms: expected '\u003cimg.avatar\u003e' to have attribute 'src'"
+      }
+     ]
+    },
+    "fixed": null
+   },
+   "flaky": {
+    "new": null,
+    "known": null,
+    "unknown": {
+     "count": 1,
+     "tests": [
+      {
+       "id": "0131f2a639693e4f9487e88b70dee2e8",
+       "spec": "cypress/e2e/profile.cy.ts",
+       "project": "chrome",
+       "title_path": [
+        "Profile",
+        "changes the display name"
+       ],
+       "outcome": "flaky",
+       "duration_ms": 6120,
+       "base_duration_ms": null,
+       "flaky_reasons": [
+        "retry_in_run"
+       ]
+      }
+     ]
+    },
+    "gone": null
+   },
+   "added": null,
+   "removed": null,
+   "changed": {
+    "count": 0,
+    "tests": []
+   }
+  }
+ ],
+ "coverage": [],
+ "can_read_detail": true
+}

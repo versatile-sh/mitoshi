@@ -30,6 +30,7 @@ export const e2eTest = (over: Partial<E2ETest> = {}): E2ETest => ({
   flaky_reasons: [],
   failure: null,
   broken: false,
+  from_attempt: 0,
   ...over,
 })
 
@@ -48,6 +49,7 @@ export const e2eRun = (over: Partial<E2ERun> = {}): E2ERun => ({
   tests: [],
   global_errors: 0,
   failure_groups: [],
+  carried: [],
   ...over,
 })
 
@@ -68,6 +70,7 @@ export const attempt = (over: Partial<E2EAttempt> = {}): E2EAttempt => ({
   steps_cut: 0,
   fingerprint: '',
   media: [],
+  from_attempt: 0,
   ...over,
 })
 
