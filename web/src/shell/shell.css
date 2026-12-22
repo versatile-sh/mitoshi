@@ -544,6 +544,10 @@
 .crumb-item:first-child {
   flex-shrink: 3;
 }
+.crumb-item:last-child {
+  flex: 1 0 8rem;
+  max-inline-size: max-content;
+}
 .crumb-sep {
   display: flex;
   flex: none;
@@ -593,7 +597,7 @@ a.crumb:hover {
   flex: none;
 }
 .topbar-tools > .search-trigger {
-  flex: 0 1 var(--search-width);
+  flex: 0 1 calc(var(--search-width) * 0.7);
   min-inline-size: var(--control-height);
 }
 .topbar-btn-text {
@@ -705,6 +709,14 @@ a.crumb:hover {
   gap: var(--space-1);
 }
 
+@media (max-width: 88rem) {
+  .crumb-item:first-child:not(:last-child) {
+    flex-shrink: 0;
+  }
+  .crumb-item:first-child:not(:last-child) .crumb-text {
+    display: none;
+  }
+}
 @media (max-width: 64rem) {
   .topbar-tools > .search-trigger {
     flex: none;
@@ -730,6 +742,9 @@ a.crumb:hover {
   .crumb-item:not(:last-child) {
     flex-shrink: 99;
     min-inline-size: var(--space-6);
+  }
+  .crumb-item:last-child {
+    flex: 0 1 auto;
   }
 }
 @media (max-width: 30rem) {

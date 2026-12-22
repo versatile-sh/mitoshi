@@ -11,7 +11,7 @@ export const PaletteTrigger = () => {
   return (
     <SearchTrigger
       label={LABEL}
-      placeholder={`${LABEL}…`}
+      placeholder="Search…"
       trailing={<Kbd>{paletteHint}</Kbd>}
       aria-haspopup="dialog"
       aria-keyshortcuts="Control+K Meta+K"
