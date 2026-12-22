@@ -177,18 +177,20 @@ steps:
       relay: otlp
       endpoint: https://mitoshi.example.com
       progress-file: playwright-progress.ndjson
+      setup-go: "true"
   - run: npx playwright test --shard=${{ matrix.shard }}/3
   - uses: versatile-sh/mitoshi/action@<commit-sha>
     if: always()
     with:
       command: stop
+      artifact-suffix: e2e-${{ matrix.shard }}
 ```
 
 | Who runs the suite | `progress-file` |
 | --- | --- |
 | Playwright, with the reporter below | `playwright-progress.ndjson` |
 | Cypress, with the configuration above | `cypress-progress.ndjson` |
-| [vtc](26-vtc.md) (`vtc spec test`), with nothing to add | `.vtc/spec/1/progress.ndjson`; with shards, the number of the shard in place of `1` |
+| [vtc](26-vtc.md) (`vtc spec test --shard <i>`), with nothing to add | `.vtc/spec/<i>/progress.ndjson`, so `.vtc/spec/${{ matrix.shard }}/progress.ndjson` in a matrix; vtc counts `<i>` from 0 |
 
 The path starts at the root of the checkout, so a suite that runs in `web` writes `web/playwright-progress.ndjson`. The file may appear later than the sampler. Keep the upload of the report: only the report has the error, the steps and the screenshots of a test.
 
@@ -281,7 +283,7 @@ What the Tests tab of the run then shows:
 - **Each spec that ended**, the newest first, with its failed and flaky tests under it. A test opens when the report of its machine is here.
 - **Totals so far.** They are never final. The report of a machine takes the place of what came live, so a test counts once, and when the run ends the tab shows the usual report. A run that ended without a report keeps what came live, and says so.
 - **No spec at work.** Some runners get all their specs in one process and tell the results together at the end. The machine then says how many specs it has and that they may come all at once.
-- **A rerun of failed jobs** starts its own live results. A spec that an earlier attempt ran counts as done, without a time.
+- **A rerun of failed jobs** starts its own live results, with only the machines that run again. A spec that vtc carried over from an earlier attempt counts as done, without a time.
 
 Live results have names, outcomes and times, never the text of an error. They need `read_samples`, like the other live tests of a job, and they are not stored: the report has them. With `relay: checkrun` they come about every 30 seconds and the runner needs no server to reach. Another runner can write the file too: the [contract](../CONTRACT.md#progress-file-of-a-browser-suite) has its lines.
 
