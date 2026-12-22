@@ -57,6 +57,7 @@ func groups() []group {
 			{"migrate", "apply the pending migrations of its database", server.MainMigrate},
 			{"backup", "write a backup", server.MainBackup},
 			{"restore", "restore one into an empty database", server.MainRestore},
+			{"support-bundle", "one file to send when you ask for help", server.MainSupportBundle},
 		}},
 	}
 }
@@ -111,7 +112,7 @@ func usage(w io.Writer) {
 	for _, g := range groups() {
 		_, _ = fmt.Fprintf(w, "\n%s:\n", g.title)
 		for _, c := range g.commands {
-			_, _ = fmt.Fprintf(w, "  %-9s %s\n", c.name, c.summary)
+			_, _ = fmt.Fprintf(w, "  %-15s %s\n", c.name, c.summary)
 		}
 	}
 	_, _ = fmt.Fprint(w, "\nmitoshi <command> --help shows its flags. mitoshi version prints the version.\n")

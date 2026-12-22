@@ -1,7 +1,9 @@
 package server
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -15,6 +17,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/platform/leader"
 	"github.com/versatile-sh/mitoshi/internal/store"
+	"github.com/versatile-sh/mitoshi/internal/support"
 )
 
 func TestTwoReplicas(t *testing.T) {
@@ -205,7 +208,41 @@ func TestTwoReplicas(t *testing.T) {
 		}
 	})
 
+	t.Run("a support bundle holds no secret and no name", func(t *testing.T) { c.assertBundleIsClean(t, alice, follow) })
+
 	t.Run("no audit row was lost on the way", func(t *testing.T) { c.assertAuditArrived(t) })
+}
+
+func (c *cluster) assertBundleIsClean(t *testing.T, admin *visitor, r *replica) {
+	t.Helper()
+	resp, body := admin.ask(r, http.MethodPost, "/api/tokens", `{"name":"watcher","scopes":["metrics"],"expires_in_days":1}`)
+	var issued issuedToken
+	if err := json.Unmarshal([]byte(body), &issued); err != nil || issued.Secret == "" {
+		t.Fatalf("token: %d %s", resp.StatusCode, body)
+	}
+	in := supportInput(r.path, r.url)
+	in.Environ, in.Token, in.Log = r.cmd.Env, issued.Secret, strings.NewReader(r.logs.String())
+	var out bytes.Buffer
+	checks, err := support.Write(t.Context(), &out, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, check := range checks {
+		if check.State != "ok" && check.Name != "secrets" {
+			t.Errorf("%s: %s, %s", check.Name, check.State, check.Found)
+		}
+	}
+	parts := unzip(t, out.Bytes())
+	if n := strings.Count(parts["log.jsonl"], "\n"); n < 50 || !strings.Contains(parts["log.jsonl"], `"route":"GET /api/runs"`) {
+		t.Errorf("%d lines of the log", n)
+	}
+	for name, text := range parts {
+		for _, word := range []string{issued.Secret, "of-this-test", strings.Repeat("k", 32), "acme", "alice", replicaHost, "127.0.0.1", c.dir, "watcher", "siem"} {
+			if i := strings.Index(text, word); i >= 0 {
+				t.Errorf("%s holds %q: %q", name, word, text[max(0, i-80):min(len(text), i+40)])
+			}
+		}
+	}
 }
 
 func teamReads(t *testing.T) []string {

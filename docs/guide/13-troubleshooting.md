@@ -29,4 +29,4 @@
 | A repository is polled although you set up a webhook | The state is **Webhook** only while a verified delivery arrived in the last 15 minutes. Check the delivery list of the App, the secret and the URL `<public_url>/api/webhook` |
 | Settings cannot be saved | The page is read only when the file or the server manages that section; it says why. Edit the file, or see [settings](23-settings.md) |
 
-Quick answers are in the [FAQ](24-faq.md). Still stuck? Open an issue with the command, the output (token redacted) and `mitoshi version`.
+Quick answers are in the [FAQ](24-faq.md). Still stuck? Open an issue with the command, the output (token redacted) and `mitoshi version`. For a team server, `mitoshi support-bundle` writes one file with what a maintainer asks for, without your secrets and names ([support-bundle](10-cli-tui-mcp.md#support-bundle)); send it in private, not in the issue.

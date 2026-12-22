@@ -214,7 +214,7 @@ type cluster struct {
 	dir    string
 }
 
-func newCluster(t *testing.T) *cluster {
+func freshDatabase(t *testing.T) string {
 	t.Helper()
 	dsn := os.Getenv("MITOSHI_TEST_POSTGRES_DSN")
 	if dsn == "" {
@@ -225,7 +225,7 @@ func newCluster(t *testing.T) *cluster {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = admin.Close(context.Background()) })
-	name := fmt.Sprintf("mitoshi_replicas_%d", time.Now().UnixNano())
+	name := fmt.Sprintf("mitoshi_server_%d", time.Now().UnixNano())
 	if _, err := admin.Exec(t.Context(), "CREATE DATABASE "+name); err != nil {
 		t.Fatal(err)
 	}
@@ -239,11 +239,21 @@ func newCluster(t *testing.T) *cluster {
 		t.Fatal(err)
 	}
 	u.Path = "/" + name
-	db, err := pgx.Connect(t.Context(), u.String())
+	return u.String()
+}
+
+func newCluster(t *testing.T) *cluster {
+	t.Helper()
+	dsn := freshDatabase(t)
+	db, err := pgx.Connect(t.Context(), dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close(context.Background()) })
+	u, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
 	q := u.Query()
 	q.Set("mitoshi_role", "mitoshi_app")
 	u.RawQuery = q.Encode()
@@ -269,6 +279,7 @@ func newCluster(t *testing.T) *cluster {
 type replica struct {
 	name string
 	url  string
+	path string
 	cmd  *exec.Cmd
 	logs *syncBuffer
 	addr chan string
@@ -322,7 +333,7 @@ func (c *cluster) launch(name string) *replica {
 	if err := os.WriteFile(path, raw, 0o600); err != nil {
 		c.t.Fatal(err)
 	}
-	r := &replica{name: name, logs: &syncBuffer{}, addr: make(chan string, 1), gone: make(chan struct{})}
+	r := &replica{name: name, path: path, logs: &syncBuffer{}, addr: make(chan string, 1), gone: make(chan struct{})}
 	r.cmd = exec.Command(os.Args[0])
 	r.cmd.Env = []string{
 		replicaConfigEnv + "=" + path, "HOME=" + home, "XDG_STATE_HOME=" + home, "XDG_CACHE_HOME=" + home, "XDG_DATA_HOME=" + home, "XDG_RUNTIME_DIR=" + home, "TMPDIR=" + home,

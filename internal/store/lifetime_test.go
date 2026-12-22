@@ -41,7 +41,7 @@ func TestEveryTableHasALifetimeInTheSecurityModel(t *testing.T) {
 	if !found {
 		t.Fatal("docs/SECURITY-MODEL.md has no section Every table")
 	}
-	var written, created []string
+	var written []string
 	for line := range strings.Lines(section) {
 		if cell, _, ok := strings.Cut(strings.TrimPrefix(line, "| "), " |"); ok && strings.HasPrefix(line, "| `") {
 			for _, m := range regexp.MustCompile("`([a-z0-9_]+)`").FindAllStringSubmatch(cell, -1) {
@@ -49,19 +49,11 @@ func TestEveryTableHasALifetimeInTheSecurityModel(t *testing.T) {
 			}
 		}
 	}
-	vector, err := os.ReadFile("migrations_vector/0019_chunk_embeddings.notx.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, m := range createTable.FindAllStringSubmatch(migrationText(t)+"\n"+string(vector), -1) {
-		if !strings.HasSuffix(m[1], "_default") {
-			created = append(created, m[1])
-		}
-	}
-	created = append(created, "schema_migrations")
+	schema, err := ReadSchema()
+	must(t, err)
+	created := schema.Tables
 	slices.Sort(written)
-	slices.Sort(created)
-	if created = slices.Compact(created); !slices.Equal(written, created) {
+	if !slices.Equal(written, created) {
 		t.Fatalf("the section Every table names\n%v\nand the migrations create\n%v", written, created)
 	}
 }

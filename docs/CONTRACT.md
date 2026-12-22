@@ -21,6 +21,8 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | `internal/progress` | Test-runner adapters that turn `go test -json`, vtc and JUnit output, and the progress file of a browser suite, into `model.TestProgress` | `model`, `e2ereport` |
 | `internal/store` | `model.Store` in memory, in local files and in Postgres (row-level security per tenant); retention; `PGPool` | `model`, `platform/pg` |
 | `internal/platform/state` | Ports and memory and Postgres adapters for sessions, pending sign-ins, identity links, revocations, MCP sessions, webhook de-duplication and device flows; `Sealer`, `Notifier`, the 5 s session cache | `platform/pg`, `store` |
+| `internal/reach` | What one request may read or change, filled by the checks that allowed it and asked by every store method and every read with the token of the GitHub App | none |
+| `internal/support` | The bundle a person sends when they ask for help: what may be in it, the check that no secret is, the state of the database, the figures and the log | `platform/pg` |
 | `internal/settings` | Versioned settings store (memory, file, Postgres): `Get`, `Put`, `PutAll`, `History`, `Rollback`, `ErrConflict`; the AI policy adapter | `platform/pg`, `ai/policy` |
 | `internal/platform/pg` | Postgres pool, per-transaction tenant scope, dedicated session connection, migration runner and modes | none |
 | `internal/platform/blob` | `Store` port (put, ranged get, head, delete, list, presign), content-addressed tenant keys, the orphan `Sweeper`; adapters `file` and `s3`; the shared contract suite `blobtest` | none (the `s3` adapter is standard library only) |
@@ -50,6 +52,8 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | `internal/server/auditlog` | The audit writer: `Audit`, `Err`, `Required` and `Denied`, with metrics and denial rate limiting |
 | `internal/server/auth` | Sessions, cookies, OAuth and OIDC login state, providers, membership, device flow, refresh, and the login, callback, logout and link handlers |
 | `internal/server/guard` | The authorization kernel: `Check`, `CheckWith`, policy authorizer, the SCIM token check, security middleware (headers, CSRF, auth rate limit, request meta), the ingest token holder |
+| `internal/server/secrets` | Secrets from a variable or from a file that is read again when it changes, and the ring of signing keys |
+| `internal/server/authcheck` | The tests of `auth check`: discovery, keys, client, addresses and claims of each sign-in provider, with what to fix |
 | `internal/server/accessapi` | The admin access API: users, bindings, resolve, revoke |
 | `internal/server/auditstream` | Sends the audit log as syslog over TLS, HTTPS JSON lines or OTLP logs: at least once, in chain order, with a mark per tenant in the store ([GOVERNANCE.md](GOVERNANCE.md#audit-stream)) |
 | `internal/server/governance` | Admin audit view, verify and export, compliance (SBOM, provenance, build info), policy check and rules |
@@ -76,6 +80,8 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mito
 | `watch <run-url>` | Same as `serve` for the run's repository, opened on that run |
 | `server --config file [--setup]` | Team server (its YAML or JSON file may name a `mitoshi.yaml` in `actions_config`): webhooks, GitHub App, storage, sessions, OIDC sample ingest, audit. `--setup`, or a config with no `github.app_id` and no `github.client_id`, runs the first-run setup instead ([below](#first-run-setup-setup-mode-only)) |
 | `access explain --config file --user login --repo owner/name` | Prints allow or deny and the rule behind each step (repository allowlist, GitHub read permission when a GitHub App is configured, role and policy); exit 0 allow, 1 deny, 2 usage |
+| `auth check --config file [--provider id] [--json]` | Tests each sign-in provider of a configuration: discovery, keys, client, addresses and claims, and says what to fix; signs nobody in; exit 1 when one is not ready |
+| `support-bundle --config file --out file [--log file] [--address url]` | One ZIP file for a maintainer: version, shape of the settings, health, figures, database and log, without a secret or a chosen name; writes nothing when it finds a secret in it |
 | `migrate [--config file \| --store dsn]` | Applies the pending Postgres migrations with the schema-owner credential (`direct_dsn` when set), prints the versions applied and exits; exit 2 on a bad flag or a non-Postgres store, 1 on failure |
 | `analyze <run-url> [--format json\|md\|prompt] [--summary] [--comment] [--status [--status-name name]] [--config file] [--server url]` | One run to JSON, Markdown or the AI fix prompt; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` updates one pull request comment; `--status` posts the browser tests of the run as a [commit status](#browser-tests-as-a-commit-status) |
 | `sample [--interval 2s] [--out file] [--relay checkrun\|otlp\|none] [--endpoint url] [--background] [--progress-file f] [--progress-format gojson\|vtc\|junit\|trx\|jest\|tap\|libtest\|specs\|auto] [--progress-plan plan.json] [--progress-shard n] [--progress-total n] [--stop [--summary]]` | Starts or stops the sampler in a job; `--summary` only with `--stop`; always exits 0 |
