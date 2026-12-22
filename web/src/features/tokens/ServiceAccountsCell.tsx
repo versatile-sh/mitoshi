@@ -30,7 +30,7 @@ const fallbackLimits: TokenLimits = {
   defaultDays: 90,
   maxDays: 365,
   maxTokens: 50,
-  scopes: ['read', 'ingest', 'admin'],
+  scopes: ['read', 'ingest', 'metrics', 'admin'],
 }
 
 const emptyAccount = (role: string): AccountForm => ({ name: '', description: '', role, repos: '' })

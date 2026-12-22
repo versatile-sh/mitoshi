@@ -448,7 +448,7 @@ func (p *postgres) PruneAudit(ctx context.Context, before time.Time) (int, error
 	if err := p.pool.QueryRow(ctx, "SELECT audit_prune($1)", before).Scan(&n); err != nil {
 		return 0, err
 	}
-	return int(n), nil
+	return int(n), p.pruneActors(ctx, before)
 }
 
 func (p *postgres) AuditHead(ctx context.Context, tenant string) (AuditHead, bool, error) {
@@ -505,6 +505,8 @@ func (p *postgres) PruneAnalyses(ctx context.Context, before time.Time) (int, er
 		for _, q := range []string{
 			"DELETE FROM analyses WHERE at < $1",
 			"DELETE FROM test_results WHERE finished_at < $1",
+			"DELETE FROM run_completions WHERE claimed_at < $1",
+			"DELETE FROM ai_usage WHERE day < ($1::timestamptz AT TIME ZONE 'UTC')::date",
 			"DELETE FROM runs WHERE created_at < $1",
 		} {
 			tag, err := tx.Exec(ctx, q, before)

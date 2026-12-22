@@ -41,6 +41,10 @@ Every row has an actor, an action, a target and a detail. The detail of every ro
 | `ai.conversation.delete` | tenant (target is the conversation id) |
 | `session.rotated`, `session.revoked` | the reason |
 
+A decision about a repository that was read with the GitHub App for somebody without a GitHub account carries `via=github-app`, and the sign-in of that person carries `access=without-github` ([People without a GitHub account](AUTHZ.md#people-without-a-github-account)).
+
+A request that asks for a repository that none of its checks allowed is not in this log: it is a defect of Mitoshi, counted in `mitoshi_out_of_reach_total` and written to the log of the server ([Tenant isolation](SECURITY-MODEL.md#tenant-isolation)).
+
 Failed attempts are recorded too and rate limited, so a flood of denials cannot fill the log (`mitoshi_audit_denials_dropped_total` counts what was dropped): policy denials, `authz.unauthenticated`, `authz.repo-not-allowed`, `csrf.denied`, `ratelimit.auth`, `ingest.denied`, `webhook.denied`, `mcp.report.denied`, `scim.denied`, `authz.metrics`. The rate limit is per person and action, or per address and action, at 1 per second with a burst of 30.
 
 ### Tamper evidence
@@ -124,9 +128,11 @@ With `platform.settings: database` (implied by `platform.mode: ha`) the access b
 "retention": {"runs_days": 365, "samples_days": 30, "logs_days": 7, "audit_days": 365, "e2e_days": 90}
 ```
 
-A field left out or `0` takes the default (the legacy `retention_days.samples` and `.analyses` still seed `samples_days` and `runs_days`). `-1` keeps that kind forever. Every other value must be at least 1, and `audit_days` at least 30. `runs_days` also removes the analyses of the runs. `e2e_days` removes the stored end-to-end results (outcomes, error text, steps and media metadata; the media themselves live in GitHub artifacts).
+A field left out or `0` takes the default (the legacy `retention_days.samples` and `.analyses` still seed `samples_days` and `runs_days`). `-1` keeps that kind forever. Every other value must be at least 1, and `audit_days` at least 30. `runs_days` also removes the analyses and test results of the runs, the note that a run was announced, and the daily usage figures of the assistant. `audit_days` also removes API tokens that ended that long ago, and the salt of each name that no row of the audit log uses any more. `e2e_days` removes the stored end-to-end results (outcomes, error text, steps and media metadata; the media themselves live in GitHub artifacts).
 
 In Postgres `samples` is partitioned by day (UTC): the sweeper creates `platform.postgres.partitions.ahead_days` (default 7) partitions ahead and drops each partition whose whole day ends at or before the `samples_days` cutoff, so expiry costs no row deletes and leaves no bloat. A sample therefore lives up to one day longer than `samples_days`. A sample whose day has no partition (a skewed runner clock, or a day before the first partition) goes to the `samples_default` partition; the sweeper deletes the rows of that partition older than the cutoff. The maintainer runs at start and daily on every pod; both calls take an advisory lock, so it is idempotent and safe to run concurrently. File and memory stores still prune rows. `audit` and `runs` are not partitioned: the audit chain must not be dropped by partition and the `runs` primary key has no time column.
+
+What each table holds and what ends a row of it is in [the security model](SECURITY-MODEL.md#every-table).
 
 A daily sweeper (first run at start) applies it in the file and Postgres stores and records the last outcome. The memory store is never swept. `logs_days` is enforced when `platform.blobs` and `platform.logs.index` are on (see [CONFIG.md](CONFIG.md#blob-store-and-job-logs)): the stored log of a job gets an expiry of `logs_days`, the sweeper drops the day partition of the indexed lines (`log_chunks`, up to one day later, like `samples`), deletes the `job_logs` rows older than the cutoff, and removes the expired object and its reference from the blob store. `-1` keeps logs forever. With blobs off, raw job logs are not stored and only a bounded in-memory cache holds them.
 

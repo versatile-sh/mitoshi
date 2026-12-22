@@ -190,7 +190,7 @@ secrets:
 
 metrics:
   serviceMonitor:
-    # -- Render a Prometheus Operator ServiceMonitor that scrapes /metrics with the ingest token as a bearer token.
+    # -- Render a Prometheus Operator ServiceMonitor that scrapes /metrics with an API token of the scope metrics.
     enabled: false
     # -- Namespace of the ServiceMonitor. Empty uses the release namespace.
     namespace: ""
@@ -201,7 +201,7 @@ metrics:
     # -- Scrape timeout. Must not exceed the interval.
     scrapeTimeout: 10s
     tokenSecret:
-      # -- Secret holding the ingest token. The chart never creates it.
+      # -- Secret holding that token. The chart never creates it.
       name: mitoshi-metrics
       # -- Key inside that Secret.
       key: token

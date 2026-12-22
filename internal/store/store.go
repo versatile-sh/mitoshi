@@ -55,7 +55,7 @@ type LogMaintainer interface {
 	MaintainLogs(ctx context.Context, now, cutoff time.Time) (int, error)
 }
 
-// Retention is how long samples, runs with their analyses, job logs, browser test results and audit rows are kept; a zero duration keeps that kind forever.
+// Retention is how long each kind of row is kept; a zero duration keeps that kind forever. Runs go with their analyses and test results, and the audit window also holds for tokens that ended.
 type Retention struct {
 	Samples  time.Duration
 	Analyses time.Duration
@@ -71,10 +71,11 @@ type Swept struct {
 	Audit   int `json:"audit"`
 	Logs    int `json:"logs"`
 	E2E     int `json:"e2e"`
+	Tokens  int `json:"tokens"`
 }
 
 // Total is the number of rows removed across kinds.
-func (w Swept) Total() int { return w.Samples + w.Runs + w.Audit + w.Logs + w.E2E }
+func (w Swept) Total() int { return w.Samples + w.Runs + w.Audit + w.Logs + w.E2E + w.Tokens }
 
 // Sweep prunes s as of now; a kind whose cutoff is not a strict past instant is left alone.
 func (r Retention) Sweep(ctx context.Context, s model.Store, now time.Time) (Swept, error) {
@@ -114,6 +115,11 @@ func (r Retention) Sweep(ctx context.Context, s model.Store, now time.Time) (Swe
 	}
 	if es, ok := s.(model.E2EStore); ok && r.E2E > 0 {
 		if out.E2E, err = es.PruneE2E(ctx, now.Add(-r.E2E)); err != nil {
+			return out, err
+		}
+	}
+	if tp, ok := s.(TokenPruner); ok && r.Audit > 0 {
+		if out.Tokens, err = tp.PruneTokens(ctx, now.Add(-r.Audit)); err != nil {
 			return out, err
 		}
 	}

@@ -98,18 +98,53 @@ Optional (`platform.blobs`, `platform.logs`, see [CONFIG.md](CONFIG.md#blob-stor
 
 | Data | Default | Setting |
 | --- | --- | --- |
-| Runs and analyses | 365 days | `retention.runs_days` |
+| Runs, analyses, test results and the assistant's usage figures | 365 days | `retention.runs_days` |
 | Runner samples | 30 days | `retention.samples_days` |
 | Job logs | 7 days | `retention.logs_days` |
 | End-to-end results: outcomes, error text, steps, media metadata | 90 days | `retention.e2e_days` |
-| Audit entries | 365 days, at least 30 | `retention.audit_days` |
+| Audit entries, and API tokens after they ended | 365 days, at least 30 | `retention.audit_days` |
 | Assistant conversations and messages | 30 days | the organization's `retention_days` setting (`PUT /api/admin/ai`); swept hourly |
 
 Zero or an omitted field selects the default and `-1` keeps that kind forever; the legacy `retention_days.samples` and `.analyses` still seed `samples_days` and `runs_days`. Any other value must be at least 1 day, and `audit_days` at least 30 (`internal/server/retention/retention.go`).
 
-The team server starts a sweeper at start-up and runs it once a day. It prunes samples, logs, analyses and, through `store.PruneAudit`, audit entries older than their window, and writes a `retention.sweep` audit entry with the rows removed. In Postgres the audit prune runs through the `audit_prune(cutoff)` function (see [GOVERNANCE.md](GOVERNANCE.md#retention)). Stored blobs are swept hourly. In-memory audit is capped at 10,000 entries.
+The team server starts a sweeper at start-up and runs it once a day, on every store but `memory`, which ends with the process. It writes a `retention.sweep` audit entry with the rows removed. In Postgres the audit prune runs through the `audit_prune(cutoff)` function (see [GOVERNANCE.md](GOVERNANCE.md#retention)). Stored blobs are swept hourly. In-memory audit is capped at 10,000 entries.
 
-Still owned by the operator: erasing the entries of one person on request (the audit log is append-only and is pruned only by age), backups and database snapshots, which keep data past these windows, and anything copied out through exports.
+Still owned by the operator: backups and database snapshots, which keep data past these windows, and anything copied out through exports or the [audit stream](GOVERNANCE.md#audit-stream).
+
+### Every table
+
+What each table of the database holds, and what ends a row of it. The erasure of a repository, an organization or a person ends its rows at any time ([Governance](GOVERNANCE.md#data-erasure)). A test compares this list with the migrations, so a new table cannot appear without a line here.
+
+| Table | Holds | A row ends |
+| --- | --- | --- |
+| `runs`, `analyses`, `test_results` | Runs with their jobs, the findings, the tests of each job | `runs_days` |
+| `run_completions` | Which runs were already announced to the sinks, so that two replicas do not announce one twice | `runs_days` |
+| `ai_usage` | Tokens and cost of the assistant, for each person, model and day | `runs_days` |
+| `samples`, `sample_chunks` | Runner samples, as they arrive and sealed | `samples_days` |
+| `job_logs`, `log_chunks` | Index of stored job logs and the excerpts that search reads | `logs_days` |
+| `chunk_embeddings` | Vectors of those excerpts, when embeddings are on | With the excerpt |
+| `blob_refs` | Address, size and kind of each stored object | With the log it belongs to; the hourly sweep then deletes the object |
+| `e2e_runs`, `e2e_tests`, `e2e_media` | Results, error text, steps and the index of screenshots and videos | `e2e_days` |
+| `test_quarantine` | Muted tests: who, when, why | When a person lifts it |
+| `audit` | The audit log | `audit_days` |
+| `audit_actors` | The salt that ties a name to its rows in the audit log | With the last of those rows |
+| `audit_head`, `audit_marks` | The last hash of each chain; how far each audit stream has sent | Never; one row for each organization and stream, no person in it |
+| `ai_conversations`, `ai_messages` | Questions and answers of the assistant | The organization's `retention_days`, or when the person deletes them |
+| `ai_turns` | An answer that is being written | Minutes |
+| `sessions` | Signed-in people: name, subject, hashed session id; GitHub token encrypted | At sign-out, or after `session.ttl_minutes` (12 hours) |
+| `login_states`, `device_flows` | A sign-in that is in progress | 10 and 15 minutes |
+| `mcp_sessions` | Connected agents | An hour without a call |
+| `identity_links` | Which GitHub account belongs to a company subject | When it is unlinked |
+| `identity_revocations` | People whose sessions were ended | When no older session can be valid |
+| `scim_users`, `scim_groups`, `scim_group_members` | The directory that the identity provider writes | When the provider deletes them |
+| `api_tokens` | Name, owner, scopes and SHA-256 of each token | `audit_days` after it was revoked or expired |
+| `service_accounts` | Accounts for automation | When an administrator deletes them |
+| `settings_versions` | Every version of the settings and bindings, with who changed them | Kept, because it is the way back to an older version |
+| `user_preferences` | Followed repositories and view settings of a person, under a hash of the login | When the person is erased |
+| `webhook_deliveries` | Ids of handled deliveries | 48 hours |
+| `jobs` | Background work: ids, never content | When done; a failed one after 14 days |
+| `cache_entries` | Answers of GitHub, in local mode only | The oldest first, above 256 MB |
+| `schema_migrations` | Versions of the schema | Never |
 
 ## Audit log
 

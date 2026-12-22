@@ -69,6 +69,8 @@ func (t TokenIdentity) AllowsRequest(method, p string) bool {
 		return false
 	case t.HasScope(model.ScopeAdmin):
 		return true
+	case p == "/metrics" && (t.HasScope(model.ScopeMetrics) || t.HasScope(model.ScopeIngest)):
+		return true
 	case t.HasScope(model.ScopeRead):
 		return !strings.HasPrefix(p, "/api/admin/") && (method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions)
 	}

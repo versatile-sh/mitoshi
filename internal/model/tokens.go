@@ -9,9 +9,10 @@ import (
 
 // Scopes an API token can carry.
 const (
-	ScopeRead   = "read"
-	ScopeIngest = "ingest"
-	ScopeAdmin  = "admin"
+	ScopeRead    = "read"
+	ScopeIngest  = "ingest"
+	ScopeMetrics = "metrics"
+	ScopeAdmin   = "admin"
 )
 
 // TokenPrefix starts every API token so a secret scanner and the server can tell it from other bearers.

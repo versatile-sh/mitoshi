@@ -122,7 +122,7 @@ func (s *Handlers) views(ts []model.APIToken) []tokenView {
 
 func (s *Handlers) limits() limitsView {
 	def, maxTTL := s.svc.Limits()
-	return limitsView{DefaultDays: int(def.Hours() / 24), MaxDays: int(maxTTL.Hours() / 24), MaxTokens: model.MaxTokensPerOwner, Scopes: []string{model.ScopeRead, model.ScopeIngest, model.ScopeAdmin}}
+	return limitsView{DefaultDays: int(def.Hours() / 24), MaxDays: int(maxTTL.Hours() / 24), MaxTokens: model.MaxTokensPerOwner, Scopes: []string{model.ScopeRead, model.ScopeIngest, model.ScopeMetrics, model.ScopeAdmin}}
 }
 
 func (s *Handlers) fail(w http.ResponseWriter, r *http.Request, err error) {

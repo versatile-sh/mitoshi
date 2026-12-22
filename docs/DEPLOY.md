@@ -236,7 +236,9 @@ The pod may use 512Mi (`resources.limits.memory`), and `goMemLimit` sets `GOMEML
 
 ### Scraping /metrics
 
-In team mode `GET /metrics` answers only to the ingest token as a bearer token or to an admin session (`internal/server/ops.go`); anything else gets `401` and an `authz.metrics` audit entry. Prometheus has no session, so it sends the ingest token. Create or rotate the token in Settings (`POST /api/settings/ingest-token/rotate`, an admin action), keep it in a Secret and reference it from the scrape config:
+In team mode `GET /metrics` answers only to an API token with the scope `metrics` and no repository limits, or to an admin session (`internal/server/ops.go`); anything else gets `401` and an `authz.metrics` audit entry. A token with the scope `ingest` is accepted too, for servers that were set up before `metrics` existed, but it can also write samples: prefer `metrics`.
+
+Give the monitoring system an account of its own in **Settings, Access, Service accounts**: name `monitoring`, role `viewer`, and a token with the scope `metrics` ([AUTH.md](AUTH.md#service-accounts)). The secret is shown once. It ends after 90 days unless you choose another time, so put the date in the calendar of your team. Keep it in a Secret and reference it from the scrape config:
 
 ```yaml
 scrape_configs:
@@ -245,7 +247,7 @@ scrape_configs:
     metrics_path: /metrics
     authorization:
       type: Bearer
-      credentials_file: /etc/prometheus/secrets/mitoshi-ingest-token
+      credentials_file: /etc/prometheus/secrets/mitoshi-metrics-token
     static_configs:
       - targets: ["mitoshi.example.org"]
 ```
@@ -253,12 +255,12 @@ scrape_configs:
 With the Prometheus Operator the chart can render a `ServiceMonitor`, off by default. Create the Secret first, then enable it:
 
 ```sh
-kubectl create secret generic mitoshi-metrics --from-literal=token="$INGEST_TOKEN"
+kubectl create secret generic mitoshi-metrics --from-literal=token="$METRICS_TOKEN"
 helm upgrade mitoshi deploy/helm/mitoshi -f my-values.yaml \
   --set metrics.serviceMonitor.enabled=true
 ```
 
-`metrics.serviceMonitor.tokenSecret.name` and `.key` name the Secret (default `mitoshi-metrics`, key `token`); `interval`, `scrapeTimeout`, `labels` (for a Prometheus that selects monitors by label) and `namespace` are values too. The token is shared with samplers: rotating it means updating this Secret as well. Local mode serves `/metrics` open on loopback only.
+`metrics.serviceMonitor.tokenSecret.name` and `.key` name the Secret (default `mitoshi-metrics`, key `token`); `interval`, `scrapeTimeout`, `labels` (for a Prometheus that selects monitors by label) and `namespace` are values too. Local mode serves `/metrics` open on loopback only.
 
 ### Chart and blueprint checks
 

@@ -229,7 +229,7 @@ A person or an automation can call the API without a browser with a token that s
 | Property | Rule |
 | --- | --- |
 | Secret | 32 random bytes after the `mts_` prefix, shown once at creation. Only its SHA-256 is stored, so a database copy cannot be replayed; the 256 bits of entropy make a pepper unnecessary. The last 4 characters are kept as a hint |
-| Scopes | `read` views runs, samples and analysis and never writes. `ingest` sends sampler data and reads nothing. `admin` reaches every action the owner's own role allows, writes included |
+| Scopes | `read` views runs, samples and analysis and never writes. `ingest` sends sampler data and reads no run. `metrics` reads `/metrics` and nothing else, for a monitoring system. `admin` reaches every action the owner's own role allows, writes included |
 | Repositories | An optional list of `owner/name` or `owner/*` limits, applied to every call and to ingest |
 | Expiry | Required. The default is 90 days (`tokens.default_days`), the ceiling 365 days (`tokens.max_days`, at most 3650). A token can never be extended |
 | Owner | A signed-in person, or a service account. One owner holds at most 50 active tokens |
@@ -265,7 +265,7 @@ A service account is a non-human identity with a built-in role and optional repo
 
 ### Ingest
 
-An `ingest` token works wherever the shared ingest token works: `POST /api/ingest`, `POST /api/mcp/report` and `/metrics` (a token with repository limits is refused on the last two, which have no repository). The shared ingest token keeps working unchanged. Ingest is not a policy action, so an ingest token needs no role: its scope and repository limits are its whole authority.
+An `ingest` token works at `POST /api/ingest`, `POST /api/mcp/report` and `/metrics` (a token with repository limits is refused on the last two, which have no repository). A team server has no shared ingest token: jobs send samples with their own [OIDC token](guide/12-security-and-verification.md) or with an API token of this scope. Ingest is not a policy action, so an ingest token needs no role: its scope and repository limits are its whole authority.
 
 ```json
 {
