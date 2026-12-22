@@ -33,13 +33,14 @@ const (
 // ErrReading means the reports of the run are still being read; the same request answers from the result a moment later.
 var ErrReading = errors.New("e2e: the reports are still being read")
 
-// Config carries the collaborators of a Service; Store may lack a browser result store, and then nothing outlives the process.
+// Config carries the collaborators of a Service; Store may lack a browser result store, and then nothing outlives the process. Readers is the digest of the test readers in force.
 // Alerts hears of no run that ended before AlertsSince, which is set when the store forgets at a restart; PublicURL is where a message links to.
 type Config struct {
 	Source   model.Source
 	Store    model.Store
 	Branches *model.BranchBook
 	Globs    func() []string
+	Readers  func() string
 	Media    func() bool
 	MediaDir string
 	Log      *slog.Logger
@@ -67,6 +68,9 @@ type Service struct {
 }
 
 type reading struct {
+	by    string
+	again bool
+
 	done chan struct{}
 	rec  *model.E2ERecord
 	err  error
@@ -116,12 +120,26 @@ func unread(notes []model.CoverageNote) bool {
 	})
 }
 
+func readBy(rep model.E2ERunReport) string {
+	if len(rep.Runs) == 0 {
+		return ""
+	}
+	return rep.Runs[0].Readers
+}
+
+func gone(rec model.E2ERecord) bool {
+	return rec.Artifacts == 0 || slices.ContainsFunc(rec.Coverage, func(n model.CoverageNote) bool { return n.Reason == model.SkipExpired })
+}
+
 func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, error) {
-	key, done := keyOf(run.RunRef), run.Status == model.StatusCompleted
+	key, done, by, again := keyOf(run.RunRef), run.Status == model.StatusCompleted, "", false
+	if s.cfg.Readers != nil {
+		by = s.cfg.Readers()
+	}
 	if !done {
 		key += openSuffix
 	}
-	if rec, ok := s.recent.get(key); ok {
+	if rec, ok := s.recent.get(key, by); ok {
 		return rec, nil
 	}
 	if s.store != nil && done {
@@ -129,15 +147,16 @@ func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, er
 		if err != nil {
 			return nil, err
 		}
-		if ok && (!unread(rep.Coverage) || s.cfg.Now().Sub(startOf(run)) > retryWindow) {
+		again = ok && readBy(rep) != by
+		if ok && !again && (!unread(rep.Coverage) || s.cfg.Now().Sub(startOf(run)) > retryWindow) {
 			return nil, nil
 		}
 	}
 	s.mu.Lock()
-	r := s.reading[key]
+	r := s.reading[key+"#"+by]
 	if r == nil {
-		r = &reading{done: make(chan struct{})}
-		s.reading[key] = r
+		r = &reading{by: by, again: again, done: make(chan struct{})}
+		s.reading[key+"#"+by] = r
 		go s.read(context.WithoutCancel(ctx), key, run, r)
 	}
 	s.mu.Unlock()
@@ -155,8 +174,13 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 			r.rec, r.err = nil, errors.New("e2e: reading the reports failed")
 			s.cfg.Log.Error("browser test reports panicked", "repo", run.Repo, "run", run.ID)
 		}
+		if r.again && r.err != nil {
+			s.cfg.Log.Warn("browser test reports not read again", "repo", run.Repo, "run", run.ID, "err", r.err.Error())
+			s.recent.put(key, r.by, nil, liveTTL)
+			r.rec, r.err = nil, nil
+		}
 		s.mu.Lock()
-		delete(s.reading, key)
+		delete(s.reading, key+"#"+r.by)
 		s.mu.Unlock()
 		close(r.done)
 	}()
@@ -176,22 +200,35 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 		}
 	}
 	rec.RefClass, rec.Actor, rec.OS = model.RefClassOf(run, s.cfg.Branches.Get(run.Repo)), run.Actor, model.SystemsOf(run.Jobs)
+	for i := range rec.Runs {
+		rec.Runs[i].Run.Readers = r.by
+	}
 	if run.Status != model.StatusCompleted {
-		s.recent.put(key, &rec, liveTTL)
+		s.recent.put(key, r.by, &rec, liveTTL)
 		r.rec = &rec
 		return
 	}
-	if len(rec.Runs) > 0 && s.store != nil {
-		err := s.keep(ctx, run, rec)
-		if err == nil {
+	if r.again && gone(rec) {
+		s.recent.put(key, r.by, nil, settledTTL)
+		return
+	}
+	settled := len(rec.Runs) > 0
+	if r.again {
+		settled = !unread(rec.Coverage)
+	}
+	if settled && s.store != nil {
+		err := s.keep(ctx, run, rec, r.again)
+		if err == nil && len(rec.Runs) > 0 {
 			if unread(rec.Coverage) {
-				s.recent.put(key, nil, settledTTL)
+				s.recent.put(key, r.by, nil, settledTTL)
 			}
 			return
 		}
-		s.cfg.Log.Warn("browser test results not stored", "repo", run.Repo, "run", run.ID, "err", err.Error())
+		if err != nil {
+			s.cfg.Log.Warn("browser test results not stored", "repo", run.Repo, "run", run.ID, "err", err.Error())
+		}
 	}
-	s.recent.put(key, &rec, settledTTL)
+	s.recent.put(key, r.by, &rec, settledTTL)
 	r.rec = &rec
 }
 

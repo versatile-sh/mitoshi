@@ -94,25 +94,29 @@ func (j *e2eRead) free() {
 	j.seat.free()
 }
 
-func (d *DiagSource) gather(ctx context.Context, repo, base string, wanted []upload, large *turn) (*e2ereport.Run, []model.CoverageNote, error) {
-	held, notes, err := d.gatherOnce(ctx, repo, base, wanted, large)
+func (d *DiagSource) gather(ctx context.Context, run model.Run, base string, wanted []upload, large *turn) (*e2ereport.Run, []model.CoverageNote, error) {
+	held, notes, err := d.gatherOnce(ctx, run, base, wanted, large)
 	if errors.Is(err, errCrowded) {
 		if err := large.take(ctx); err != nil {
 			return nil, nil, err
 		}
-		return d.gatherOnce(ctx, repo, base, wanted, large)
+		return d.gatherOnce(ctx, run, base, wanted, large)
 	}
 	return held, notes, err
 }
 
-func (d *DiagSource) gatherOnce(ctx context.Context, repo, base string, wanted []upload, large *turn) (*e2ereport.Run, []model.CoverageNote, error) {
+func (d *DiagSource) gatherOnce(ctx context.Context, run model.Run, base string, wanted []upload, large *turn) (*e2ereport.Run, []model.CoverageNote, error) {
 	reading, stop := context.WithCancel(ctx)
 	defer stop()
 	var notes []model.CoverageNote
 	held, after, crowded := e2ereport.NewRun(), len(wanted), false
-	for j := range d.readInOrder(reading, repo, base, wanted) {
+	more := d.readerPass(run.Repo, base, run.ID, maxE2EReads)
+	for j := range d.readInOrder(reading, run.Repo, base, wanted) {
 		after--
 		j.wait()
+		if !crowded {
+			j.err = more.extend(ctx, j.a.wireRunArtifact, &j.got, j.err)
+		}
 		switch {
 		case crowded:
 		case errors.Is(j.err, errTooManyReads):

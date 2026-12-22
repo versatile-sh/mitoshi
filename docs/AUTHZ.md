@@ -222,6 +222,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /metrics` | API token with the scope `metrics` or `ingest` and no repository limits, or an admin session | `admin_settings` | none | denials |
 | `GET /badge/{owner}/{repo}.svg` | none | none | the repositories the configuration lists under [`badges`](CONFIG.md#badges); every other address gets the same `404` | no |
 | `GET /api/config` | optional session | none | repositories listed are the ones the person may read | no |
+| `GET /api/github/budget` | none; a team server answers without a number | none | none | no |
 | `GET /api/auth/providers` | none | none | none | no |
 | `GET /api/runs`, `/api/trends`, `/api/prs`, `/api/prs/page`, `/api/prs/counts`, `/api/pr`, `/api/run/artifacts`, `/api/run/annotations`, `/api/run/diagnosis`, `/api/run/graph` | session, linked | `read_runs` | one repository, per request | decisions |
 | `GET /api/pr/runs`, `/api/pr/files`, `/api/pr/context`, `/api/run/workflow` | session, linked | `read_runs`, and the person's own GitHub account reads the repository (`read_source`) | one repository, per request | decisions |
