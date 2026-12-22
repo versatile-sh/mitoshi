@@ -112,8 +112,7 @@ spec:
             defaultMode: 0400
         - name: tmp
           emptyDir:
-            medium: Memory
-            sizeLimit: 64Mi
+            sizeLimit: {{ .Values.tmp.sizeLimit }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

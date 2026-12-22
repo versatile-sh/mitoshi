@@ -278,6 +278,10 @@ resources:
     memory: 512Mi
 # -- Memory the Go runtime aims to stay under (GOMEMLIMIT, in MiB or GiB): three quarters of resources.limits.memory. Empty leaves it unset.
 goMemLimit: 384MiB
+# -- Scratch volume of the server at /tmp, on the disk of the node: archives of end-to-end reports while they are read, and up to 256 MB of opened
+# screenshots and videos. The server needs 12Gi of it at most, and Kubernetes evicts a pod that goes over sizeLimit.
+tmp:
+  sizeLimit: 16Gi
 
 # -- Pod annotations.
 podAnnotations: {}
