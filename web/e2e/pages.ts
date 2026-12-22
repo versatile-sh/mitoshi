@@ -102,6 +102,19 @@ const patched = (path: string, over: Record<string, unknown>) => async (page: Pa
   })
 }
 
+const noErrors = { errors: [], total: 0, failures: 0 }
+
+type SampleErrors = { can_read_text?: boolean; error?: { message?: string }; errors?: { message?: string }[] }
+
+const withoutErrorText = (path: string) => async (page: Page) => {
+  await page.route(`**/demo/${path}.json`, async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as SampleErrors
+    for (const e of [body.error, ...(body.errors ?? [])]) delete e?.message
+    await route.fulfill({ response, json: { ...body, can_read_text: false } })
+  })
+}
+
 const noRuns = { runs: [], run_count: 0, pass_rate: null, flaky_rate: null, p50_ms: null, trend: [] }
 
 const actualOnly = {
@@ -193,11 +206,23 @@ const runTests: PageCase[] = [
   },
 ]
 
+const ERROR = `#/e2e/${REPO}?tab=errors&error=bb8253d5d158fe64`
+
 const e2ePages: PageCase[] = [
   { id: 'fleet-e2e-specs', hash: '#/e2e?tab=specs' },
+  { id: 'fleet-e2e-errors', hash: '#/e2e?tab=errors' },
+  { id: 'fleet-e2e-errors-no-text', hash: '#/e2e?tab=errors', mock: withoutErrorText('e2e/errors') },
+  { id: 'fleet-e2e-errors-none', hash: '#/e2e?tab=errors', mock: patched('e2e/errors', noErrors) },
+  { id: 'repo-e2e-error', hash: ERROR },
+  { id: 'repo-e2e-error-no-text', hash: ERROR, mock: withoutErrorText('e2e/errors/bb8253d5d158fe64') },
+  {
+    id: 'repo-e2e-error-gone',
+    hash: ERROR,
+    mock: patched('e2e/errors/bb8253d5d158fe64', { error: null, tests: [], total: 0 }),
+  },
   { id: 'fleet-e2e-none', hash: '#/e2e', mock: patched('e2e', noRuns) },
   { id: 'repo-e2e', hash: `#/e2e/${REPO}` },
-  ...['specs', 'tests', 'flaky', 'slowest'].map((tab) => ({
+  ...['specs', 'tests', 'errors', 'flaky', 'slowest'].map((tab) => ({
     id: `repo-e2e-${tab}`,
     hash: `#/e2e/${REPO}?tab=${tab}`,
   })),

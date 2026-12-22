@@ -1,28 +1,13 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo } from 'react'
 import { go } from '../../app/navigate'
 import { e2eTabs, href, type E2ETab, type Route } from '../../app/route'
 import { plural } from '../../lib/format'
-import {
-  Button,
-  Cell,
-  Empty,
-  ErrorState,
-  Page,
-  Picker,
-  Skeleton,
-  Stat,
-  StatGrid,
-  Tabs,
-  tabIds,
-  type PickerOption,
-} from '../../ui'
+import { Button, Empty, Page, Picker, Stat, StatGrid, Tabs, tabIds, type PickerOption } from '../../ui'
 import '../bounded.css'
-import { GuidedEmpty, NoFollowedRepos, useWidenAction } from '../onboarding/empty'
-import { KEEP_HISTORY_COMMAND } from '../onboarding/snippets'
+import { NoFollowedRepos } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { ms, share } from './derive'
 import {
-  PAGE_ROWS,
   useE2EScope,
   useE2eFleetInfiniteQuery,
   useE2eSpecsInfiniteQuery,
@@ -30,8 +15,9 @@ import {
   type TestSort,
 } from './e2eApi'
 import './e2e.css'
-import { setUpReports } from './parts'
+import { ErrorsList, ErrorTests } from './ErrorsList'
 import { grownText, suiteSize } from './size'
+import { NoReports, rankedOver, StatList } from './StatList'
 import { RunRows, SpecStatRows, TestStatRows } from './StatRows'
 import { TestHistory } from './TestHistory'
 import type { Coverage, E2EFleet, TrendDay } from './types'
@@ -43,6 +29,7 @@ export const e2eTabLabel: Record<E2ETab, string> = {
   runs: 'Runs',
   specs: 'Specs',
   tests: 'Tests',
+  errors: 'Errors',
   flaky: 'Flaky',
   slowest: 'Slowest',
 }
@@ -53,7 +40,7 @@ const sortOf: Record<'tests' | 'flaky' | 'slowest', TestSort> = {
   slowest: 'slowest',
 }
 
-const listText: Record<E2ETab, { title: string; info: string }> = {
+const listText: Record<Exclude<E2ETab, 'errors'>, { title: string; info: string }> = {
   runs: {
     title: 'Runs with browser tests',
     info: 'The workflow runs that uploaded a browser test report, newest first, with one row for each tool. Open one to see what broke in it.',
@@ -186,94 +173,13 @@ const Overall = ({ repo }: { repo: string }) => {
   )
 }
 
-type ListQuery = {
-  isError: boolean
-  error?: unknown
-  refetch: () => unknown
-  hasNextPage: boolean
-  isFetchingNextPage: boolean
-  fetchNextPage: () => unknown
-}
-
-const List = ({
-  tab,
-  meta,
-  query,
-  loaded,
-  rows,
-  empty,
-  actions,
-  children,
-}: {
-  tab: E2ETab
-  meta: string | undefined
-  query: ListQuery
-  loaded: boolean
-  rows: number
-  empty: ReactNode
-  actions?: ReactNode
-  children: ReactNode
-}) => (
-  <Cell
-    id="e2e-list"
-    size="fill"
-    body="list"
-    scroll
-    title={listText[tab].title}
-    info={listText[tab].info}
-    meta={meta}
-    actions={actions}
-    stale={query.isError && loaded}
-  >
-    {query.isError && !loaded ? (
-      <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-    ) : !loaded ? (
-      <Skeleton lines={8} />
-    ) : rows === 0 ? (
-      empty
-    ) : (
-      <>
-        {children}
-        {query.hasNextPage ? (
-          <p className="e2e-more">
-            <Button
-              variant="ghost"
-              disabled={query.isFetchingNextPage}
-              onClick={() => void query.fetchNextPage()}
-            >
-              Show {PAGE_ROWS} more
-            </Button>
-          </p>
-        ) : null}
-      </>
-    )}
-  </Cell>
-)
-
-const NoReports = ({ kept }: { kept: boolean }) => {
-  const widen = useWidenAction()
-  return kept ? (
-    <GuidedEmpty
-      title="No browser test run in this time range"
-      why="Upload a Playwright blob report or Cypress results as an artifact of a workflow run and it is listed here."
-      action={widen ?? setUpReports}
-    />
-  ) : (
-    <GuidedEmpty
-      title="This server keeps no test history"
-      why="The runs, specs and tests over time are read from the store. Start Mitoshi with one, and each new run is added."
-      action={{ kind: 'command', code: KEEP_HISTORY_COMMAND, label: 'keep history command' }}
-    />
-  )
-}
-
 const RunsList = ({ repo }: { repo: string }) => {
   const query = useE2eFleetInfiniteQuery(useE2EScope(repo))
   const data = query.data?.pages[0]
   const runs = query.data?.pages.flatMap((p) => p.runs) ?? []
   return (
-    <List
-      tab="runs"
+    <StatList
+      {...listText.runs}
       meta={data ? coverageOf(data.coverage) : undefined}
       query={query}
       loaded={data !== undefined}
@@ -281,7 +187,7 @@ const RunsList = ({ repo }: { repo: string }) => {
       empty={<NoReports kept={data?.coverage.stored_history ?? true} />}
     >
       <RunRows runs={runs} fleet={!repo} />
-    </List>
+    </StatList>
   )
 }
 
@@ -290,16 +196,16 @@ const SpecsList = ({ repo }: { repo: string }) => {
   const data = query.data?.pages[0]
   const specs = query.data?.pages.flatMap((p) => p.specs) ?? []
   return (
-    <List
-      tab="specs"
-      meta={data ? `${plural(data.total, 'spec')} in ${plural(data.coverage.runs, 'run')}` : undefined}
+    <StatList
+      {...listText.specs}
+      meta={data ? rankedOver(plural(data.total, 'spec'), data.coverage) : undefined}
       query={query}
       loaded={data !== undefined}
       rows={specs.length}
       empty={<NoReports kept={data?.coverage.stored_history ?? true} />}
     >
       <SpecStatRows specs={specs} fleet={!repo} />
-    </List>
+    </StatList>
   )
 }
 
@@ -318,13 +224,9 @@ const TestsList = ({
     (t) => spec === undefined || t.spec === spec,
   )
   return (
-    <List
-      tab={tab}
-      meta={
-        data
-          ? `${plural(spec ? rows.length : data.total, 'test')} in ${plural(data.coverage.runs, 'run')}`
-          : undefined
-      }
+    <StatList
+      {...listText[tab]}
+      meta={data ? rankedOver(plural(spec ? rows.length : data.total, 'test'), data.coverage) : undefined}
       query={query}
       loaded={data !== undefined}
       rows={rows.length}
@@ -352,22 +254,24 @@ const TestsList = ({
       }
     >
       <TestStatRows tests={rows} tab={tab} fleet={!repo} />
-    </List>
+    </StatList>
   )
 }
 
-const Body = ({ repo, tab, spec }: { repo: string; tab: E2ETab; spec: string | undefined }) => {
+type E2ERoute = Extract<Route, { name: 'e2e' }>
+
+const Body = ({ repo, tab, route }: { repo: string; tab: E2ETab; route: E2ERoute }) => {
   switch (tab) {
     case 'runs':
       return <RunsList repo={repo} />
     case 'specs':
       return <SpecsList repo={repo} />
+    case 'errors':
+      return repo && route.error ? <ErrorTests repo={repo} error={route.error} /> : <ErrorsList repo={repo} />
     default:
-      return <TestsList repo={repo} tab={tab} spec={spec} />
+      return <TestsList repo={repo} tab={tab} spec={route.spec} />
   }
 }
-
-type E2ERoute = Extract<Route, { name: 'e2e' }>
 
 const Scope = ({ route }: { route: E2ERoute }) => {
   const repo = route.repo ?? ALL
@@ -429,9 +333,9 @@ const Scope = ({ route }: { route: E2ERoute }) => {
           role="tabpanel"
           id={ids.panel}
           aria-labelledby={ids.tab}
-          key={`${repo}/${tab}`}
+          key={`${repo}/${tab}/${route.error ?? ''}`}
         >
-          <Body repo={repo} tab={tab} spec={route.spec} />
+          <Body repo={repo} tab={tab} route={route} />
         </div>
       </div>
     </Page>

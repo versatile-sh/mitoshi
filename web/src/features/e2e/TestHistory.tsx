@@ -35,7 +35,8 @@ const SHOWN = 60
 const runOf = (repo: string, r: PastResult, test: string): string =>
   runHref({ repo, id: r.run_id, attempt: r.run_attempt }, { tab: 'tests', tests: { test } })
 
-const runName = (r: PastResult): string =>
+/** The workflow and number of a run, or its id when it has no number. */
+export const runName = (r: Pick<PastResult, 'workflow' | 'run_number' | 'run_id'>): string =>
   [r.workflow, r.run_number ? `#${r.run_number}` : runIdLabel(r.run_id)].filter(Boolean).join(' ')
 
 const same = (a: PastResult, b: PastResult | null): boolean =>

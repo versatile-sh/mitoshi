@@ -87,7 +87,8 @@ export const RowName = ({ to, tip, lead, trail, repo, sub, children }: RowNamePr
           <RepoName repo={repo} />
         </span>
       ) : null}
-      <span className="e2e-name-rest clip">{repo && sub ? ` · ${sub}` : sub}</span>
+      {repo && sub ? <span className="e2e-name-dot">{' · '}</span> : null}
+      <span className="e2e-name-rest clip">{sub}</span>
     </span>
   </span>
 )

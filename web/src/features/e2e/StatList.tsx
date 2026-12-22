@@ -1,0 +1,97 @@
+import type { ReactNode } from 'react'
+import { plural } from '../../lib/format'
+import { Button, Cell, ErrorState, Skeleton } from '../../ui'
+import { GuidedEmpty, useWidenAction } from '../onboarding/empty'
+import { KEEP_HISTORY_COMMAND } from '../onboarding/snippets'
+import { PAGE_ROWS } from './e2eApi'
+import { setUpReports } from './parts'
+import type { Coverage } from './types'
+
+/** How many rows a ranking has and over how many runs; when a repository has more runs than are read, it says that only the newest count. */
+export const rankedOver = (rows: string, c: Coverage): string =>
+  `${rows} in ${plural(c.runs, 'run')}${c.truncated ? `, the newest ${c.runs_per_repo} per repository` : ''}`
+
+type ListQuery = {
+  isError: boolean
+  error?: unknown
+  refetch: () => unknown
+  hasNextPage: boolean
+  isFetchingNextPage: boolean
+  fetchNextPage: () => unknown
+}
+
+/** One list over the time range with its paging, waiting, failed and empty states. */
+export const StatList = ({
+  title,
+  info,
+  meta,
+  query,
+  loaded,
+  rows,
+  empty,
+  actions,
+  children,
+}: {
+  title: string
+  info: string
+  meta: string | undefined
+  query: ListQuery
+  loaded: boolean
+  rows: number
+  empty: ReactNode
+  actions?: ReactNode
+  children: ReactNode
+}) => (
+  <Cell
+    id="e2e-list"
+    size="fill"
+    body="list"
+    scroll
+    title={title}
+    info={info}
+    meta={meta}
+    actions={actions}
+    stale={query.isError && loaded}
+  >
+    {query.isError && !loaded ? (
+      <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+    ) : !loaded ? (
+      <Skeleton lines={8} />
+    ) : rows === 0 ? (
+      empty
+    ) : (
+      <>
+        {children}
+        {query.hasNextPage ? (
+          <p className="e2e-more">
+            <Button
+              variant="ghost"
+              disabled={query.isFetchingNextPage}
+              onClick={() => void query.fetchNextPage()}
+            >
+              Show {PAGE_ROWS} more
+            </Button>
+          </p>
+        ) : null}
+      </>
+    )}
+  </Cell>
+)
+
+/** Why a list over the time range is empty and what fills it. */
+export const NoReports = ({ kept }: { kept: boolean }) => {
+  const widen = useWidenAction()
+  return kept ? (
+    <GuidedEmpty
+      title="No browser test run in this time range"
+      why="Upload a Playwright blob report or Cypress results as an artifact of a workflow run and it is listed here."
+      action={widen ?? setUpReports}
+    />
+  ) : (
+    <GuidedEmpty
+      title="This server keeps no test history"
+      why="The runs, specs and tests over time are read from the store. Start Mitoshi with one, and each new run is added."
+      action={{ kind: 'command', code: KEEP_HISTORY_COMMAND, label: 'keep history command' }}
+    />
+  )
+}

@@ -23,20 +23,22 @@ import type {
   E2ETimeline,
 } from './types'
 
-type ScopeArg = TimeQuery & { repo: string; org: string }
+export type ScopeArg = TimeQuery & { repo: string; org: string }
 export type TestSort = 'failing' | 'flaky' | 'slowest'
 
 /** How many rows one page of a list holds. */
 export const PAGE_ROWS = 50
 
-const byCursor = {
+/** How the next page of a list is asked for: by the cursor of the last one. */
+export const byCursor = {
   initialPageParam: '',
   getNextPageParam: (last: { next: string }): string | undefined => last.next || undefined,
 }
 
 type PageOf<A> = { queryArg: A; pageParam: string }
 
-const pageOf = <A extends ScopeArg>({ queryArg, pageParam }: PageOf<A>) => ({
+/** The query of one page of a list. */
+export const pageOf = <A extends ScopeArg>({ queryArg, pageParam }: PageOf<A>) => ({
   ...queryArg,
   limit: PAGE_ROWS,
   cursor: pageParam,

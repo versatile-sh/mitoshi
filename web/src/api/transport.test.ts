@@ -48,6 +48,20 @@ describe('the demo transport', () => {
     expect(t.url({ path: 'e2e/history', params: { test: '../../x' } })).toBe(
       'demo/e2e/history/..%2F..%2Fx.json',
     )
+    expect(t.url({ path: 'e2e/errors', params: { repo: '' } })).toBe('demo/e2e/errors.json')
+    expect(t.url({ path: 'e2e/errors/tests', params: { error: '../../x' } })).toBe(
+      'demo/e2e/errors/..%2F..%2Fx.json',
+    )
+  })
+
+  it('serves one CSV file for each kind of list, whatever the list is filtered by', () => {
+    stubLocation('?demo&e2e=cypress')
+    const t = createTransport('demo')
+    const csv = (path: string, params = {}) => t.url({ path, params: { ...params, format: 'csv' } })
+    expect(csv('run/e2e', { repo: 'o/r', id: 1 })).toBe('demo/run/e2e.csv')
+    expect(csv('e2e/tests', { sort: 'flaky' })).toBe('demo/e2e/tests.csv')
+    expect(csv('e2e/history', { test: '../../x' })).toBe('demo/e2e/history.csv')
+    expect(csv('cost')).toBe('demo/cost.csv')
   })
 
   it('serves the test profile from a fixture that reads whole', () => {

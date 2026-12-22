@@ -21,6 +21,7 @@ const e2eVariant = (): string => {
 }
 
 const demoPath = ({ path, params }: Route): string => {
+  if (params?.format === 'csv') return `demo/${path}.csv`
   switch (path) {
     case 'runs':
       return 'demo/runs.json'
@@ -46,6 +47,8 @@ const demoPath = ({ path, params }: Route): string => {
       return `demo/run/e2e/test/${encodeURIComponent(params?.test ?? '')}.json`
     case 'e2e/tests':
       return `demo/e2e/tests-${params?.sort ?? 'failing'}.json`
+    case 'e2e/errors/tests':
+      return `demo/e2e/errors/${encodeURIComponent(params?.error ?? '')}.json`
     case 'e2e/history':
       return `demo/e2e/history/${encodeURIComponent(params?.test ?? '')}.json`
     case 'trends':

@@ -1,6 +1,7 @@
-import { Badge, Table, Td, Th } from '../../ui'
+import { Badge, Table, Td, Th, Tooltip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { plural } from '../../lib/format'
+import { causeParts } from './causeText'
 import { ms, totalsText, verdict, type Cause, type SpecRow } from './derive'
 import {
   AgeBadge,
@@ -96,7 +97,19 @@ export const TestRows = ({ tests, ...link }: { tests: readonly E2ETest[] } & Lin
   )
 }
 
-const causeTitle = (c: Cause): string => c.message || 'Failed without an error message'
+const CauseName = ({ message }: { message: string }) => {
+  const { name, about } = causeParts(message)
+  return (
+    <Tooltip title={<span className="e2e-tip-text">{message}</span>}>
+      {(bind) => (
+        <span {...bind} tabIndex={0} className="clip e2e-cause-text mono">
+          <span>{name}</span>
+          {about ? <span className="e2e-cause-about ln-quiet"> {about}</span> : null}
+        </span>
+      )}
+    </Tooltip>
+  )
+}
 
 /** The causes of a run, each with the tests it broke under it, so one mistake reads as one entry. */
 export const CauseRows = ({ causes, ...link }: { causes: readonly Cause[] } & Linked) => {
@@ -110,12 +123,7 @@ export const CauseRows = ({ causes, ...link }: { causes: readonly Cause[] } & Li
             <tr className="dt-group">
               <td colSpan={2}>
                 <span className="e2e-cause">
-                  <ClipText
-                    className="e2e-cause-text mono"
-                    tip={<span className="e2e-tip-text">{causeTitle(c)}</span>}
-                  >
-                    {causeTitle(c).split('\n')[0] ?? ''}
-                  </ClipText>
+                  <CauseName message={c.message || 'Failed without an error message'} />
                   <span className="e2e-signs">
                     {c.age ? <AgeBadge age={c.age} /> : null}
                     <Badge tone="neutral">{plural(c.tests.length, 'test')}</Badge>

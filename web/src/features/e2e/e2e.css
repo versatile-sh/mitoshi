@@ -126,6 +126,9 @@
 .e2e-name-repo {
   flex: 0 1 auto;
 }
+.e2e-name-dot {
+  flex: none;
+}
 .e2e-name-rest {
   flex: 1 1 0;
 }
@@ -143,7 +146,7 @@
   }
 }
 @container page (min-width: 48rem) {
-  .e2e-name-rest {
+  :is(.e2e-name-rest, .e2e-name-dot) {
     display: none;
   }
   .e2e-name > .ln-name {
@@ -174,6 +177,30 @@
     display: flex;
   }
 }
+.e2e-lines .e2e-name {
+  padding-block: var(--space-2);
+}
+.e2e-lines .e2e-name-sub {
+  display: flex;
+}
+.e2e-lines :is(.e2e-name-rest, .e2e-name-dot) {
+  display: block;
+}
+@container page (min-width: 58rem) {
+  .e2e-lines :is(.e2e-name-repo, .e2e-name-dot) {
+    display: none;
+  }
+}
+.e2e-last {
+  color: var(--fg-soft);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+.e2e-last:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
 .e2e-table :is(.e2e-opt-signs, .e2e-opt-project, .e2e-opt-attempts) {
   display: none;
 }
@@ -189,6 +216,14 @@
 }
 @container page (min-width: 58rem) {
   .e2e-table .e2e-opt-signs {
+    display: table-cell;
+  }
+}
+.e2e-table .e2e-opt-first {
+  display: none;
+}
+@container page (min-width: 72rem) {
+  .e2e-table .e2e-opt-first {
     display: table-cell;
   }
 }
@@ -233,6 +268,20 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+}
+@container page (min-width: 36rem) {
+  .e2e-cause > .e2e-cause-text {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .e2e-cause-text > span {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .e2e-cause-text > .e2e-cause-about {
+    flex: 1 1 0;
   }
 }
 .e2e-cause-text {
@@ -386,6 +435,18 @@
 }
 .e2e-long {
   justify-self: start;
+}
+.e2e-said {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+  padding-block-end: var(--space-3);
+}
+.e2e-said-text {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 .e2e-frame,
 .e2e-stack pre {

@@ -40,7 +40,8 @@ const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v ? v
 const nums = (v: unknown): number[] =>
   Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number' && Number.isFinite(x)) : []
 
-const framework = (v: unknown): Framework => (v === 'cypress' ? 'cypress' : 'playwright')
+/** Reads the tool of a report. */
+export const framework = (v: unknown): Framework => (v === 'cypress' ? 'cypress' : 'playwright')
 
 const totals = (v: unknown): Totals => {
   const o = asRecord(v)
@@ -224,7 +225,8 @@ export const readTimeline = (body: unknown): E2ETimeline => {
   }
 }
 
-const coverage = (v: unknown): Coverage => {
+/** Reads how many runs fed a list over time. */
+export const coverage = (v: unknown): Coverage => {
   const o = asRecord(v)
   return {
     repos: num(o['repos']),
