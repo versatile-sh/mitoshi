@@ -244,6 +244,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
               setOver(null)
               tips.onPointerLeave()
             }}
+            onPointerDown={tips.onPointerDown}
           >
             <div
               className="cv-world"

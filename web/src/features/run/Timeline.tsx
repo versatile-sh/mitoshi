@@ -254,6 +254,7 @@ export const Timeline = ({
                   lightRow(e.currentTarget, null)
                   tips.onPointerLeave()
                 }}
+                onPointerDown={tips.onPointerDown}
               >
                 <div className="tl-axis" aria-hidden>
                   <div className="tl-plot" data-plot>
