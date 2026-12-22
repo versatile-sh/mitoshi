@@ -352,7 +352,7 @@ func init() {
 	}, listE2ERuns)
 	Register(Spec{
 		Name:        "get_e2e_run",
-		Description: "Get the browser tests of one run: totals, shards that left no report, and the failed, flaky and not executed tests, each with whether the failure is new, known or unknown on the default branch. Set outcome to list other tests.",
+		Description: "Get the browser tests of one run: totals, shards that left no report, and the failed, flaky and not executed tests, each with whether the failure is new, known or unknown on the base branch. Set outcome to list other tests.",
 		Schema: objectSchema([]string{"repo", "run_id"}, run(map[string]any{
 			"outcome": map[string]any{"type": "string", "description": "Only tests with this outcome.", "enum": []string{"passed", "failed", "flaky", "skipped", "not_run"}},
 			"limit":   prop("integer", "Maximum tests per tool, 1 to 50. Default 20."),

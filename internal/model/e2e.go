@@ -151,7 +151,7 @@ type E2ESpecRun struct {
 }
 
 // E2ETest is one test of one project in one run attempt. DurationMS and Retries are nil when the report cannot tell, Duplicate marks a test
-// that several shards ran, Failure is new, known or unknown, and Broken says its last two or more default-branch runs failed after a pass.
+// that several shards ran, Failure is new, known or unknown, and Broken says its last two or more base-branch runs failed after a pass.
 type E2ETest struct {
 	ID         string     `json:"id"`
 	Spec       string     `json:"spec"`
