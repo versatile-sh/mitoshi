@@ -18,6 +18,9 @@
   "oidc" (dict
     "issuer" .Values.config.oidc.issuer
     "audience" (.Values.config.oidc.audience | default "mitoshi")) -}}
+{{- if .Values.ha.enabled -}}
+{{- $cfg = mustMergeOverwrite $cfg (dict "platform" (dict "mode" "ha" "leader" (dict "enabled" true) "bus" (dict "enabled" true))) -}}
+{{- end -}}
 {{- $cfg = mustMergeOverwrite $cfg (deepCopy .Values.config.extra) -}}
 apiVersion: v1
 kind: ConfigMap

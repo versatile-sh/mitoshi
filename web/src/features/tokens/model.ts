@@ -12,11 +12,17 @@ import type {
 
 const REPO_LIMIT = /^[^/\s]+\/[^/\s]+$/
 
-export const scopeLabel: Record<TokenScope, string> = { read: 'Read', ingest: 'Ingest', admin: 'Admin' }
+export const scopeLabel: Record<TokenScope, string> = {
+  read: 'Read',
+  ingest: 'Ingest',
+  metrics: 'Metrics',
+  admin: 'Admin',
+}
 
 export const scopeHint: Record<TokenScope, string> = {
   read: 'View runs, samples and analysis. Never writes.',
-  ingest: 'Send sampler data. Reads nothing.',
+  ingest: 'Send sampler data. Reads no run.',
+  metrics: 'Read /metrics for a monitoring system. Nothing else.',
   admin: 'Everything your own role allows, writes included.',
 }
 
@@ -56,7 +62,7 @@ export const emptyTokenForm = (limits: TokenLimits): TokenForm => ({
 })
 
 export const toggleScope = (scopes: TokenScope[], scope: TokenScope, on: boolean): TokenScope[] =>
-  (['read', 'ingest', 'admin'] as const).filter((s) => (s === scope ? on : scopes.includes(s)))
+  (['read', 'ingest', 'metrics', 'admin'] as const).filter((s) => (s === scope ? on : scopes.includes(s)))
 
 /** The first problem with a service account form, or an empty string. */
 export const accountProblem = (form: AccountForm): string => {

@@ -11,29 +11,35 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
-// Provider kinds and ids the sign-in configuration accepts.
+// Provider kinds and ids the sign-in configuration accepts; the other kinds are the presets.
 const (
 	kindOIDCGeneric = "oidc"
-	kindOkta        = "okta"
-	kindKeycloak    = "keycloak"
 	kindEntra       = "entra"
-	kindGoogle      = "google"
 	GitHubProvider  = "github"
 	LegacyIDPID     = "idp"
 	maxProviders    = 16
 )
 
-// ProviderConfig is one sign-in method of the team server; secrets are named by environment variable, never held.
+// Where a sign-out ends the session: only in Mitoshi, or at the identity provider as well.
+const (
+	LogoutHere     = "mitoshi"
+	LogoutProvider = "provider"
+)
+
+// ProviderConfig is one sign-in method of the team server; a secret is named by variable or by file, never held.
 type ProviderConfig struct {
-	ID              string   `json:"id"`
-	Kind            string   `json:"kind"`
-	DisplayName     string   `json:"display_name,omitempty"`
-	Issuer          string   `json:"issuer,omitempty"`
-	Tenant          string   `json:"tenant,omitempty"`
-	ClientID        string   `json:"client_id,omitempty"`
-	ClientSecretEnv string   `json:"client_secret_env,omitempty"`
-	Scopes          []string `json:"scopes,omitempty"`
-	GroupsClaim     string   `json:"groups_claim,omitempty"`
+	ID               string      `json:"id"`
+	Kind             string      `json:"kind"`
+	DisplayName      string      `json:"display_name,omitempty"`
+	Issuer           string      `json:"issuer,omitempty"`
+	Tenant           string      `json:"tenant,omitempty"`
+	ClientID         string      `json:"client_id,omitempty"`
+	ClientSecretEnv  string      `json:"client_secret_env,omitempty"`
+	ClientSecretFile string      `json:"client_secret_file,omitempty"`
+	Scopes           []string    `json:"scopes,omitempty"`
+	GroupsClaim      string      `json:"groups_claim,omitempty"`
+	Require          LevelConfig `json:"require,omitzero"`
+	Logout           string      `json:"logout,omitempty"`
 }
 
 // ProviderInfo is the public description of a provider shown on the login page; it never carries a secret.
@@ -52,49 +58,31 @@ func (p ProviderConfig) Info() ProviderInfo {
 	return ProviderInfo{ID: p.ID, Kind: p.Kind, DisplayName: p.DisplayName, LoginURL: "/auth/login/" + p.ID}
 }
 
-var multiTenantEntra = []string{"common", "organizations", "consumers"}
-
-func presetIssuer(p ProviderConfig) (string, error) {
-	if p.Issuer != "" {
-		return p.Issuer, nil
+// Preset is what is known about the provider of this entry; the GitHub entry has none.
+func (p ProviderConfig) Preset() Preset {
+	known, _ := presetOf(p.Kind)
+	if known.LogoutReturn == "" {
+		known.LogoutReturn = defaultLogoutTo
 	}
-	t := strings.Trim(strings.TrimSpace(p.Tenant), "/")
-	switch p.Kind {
-	case kindGoogle:
-		return "https://accounts.google.com", nil
-	case kindOkta, kindKeycloak:
-		if t == "" {
-			return "", fmt.Errorf("config: auth.providers %q: %s needs issuer or tenant", p.ID, p.Kind)
-		}
-		return "https://" + t, nil
-	case kindEntra:
-		if t == "" {
-			return "", fmt.Errorf("config: auth.providers %q: entra needs issuer or tenant", p.ID)
-		}
-		if slices.Contains(multiTenantEntra, strings.ToLower(t)) {
-			return "", fmt.Errorf("config: auth.providers %q: entra needs a tenant-specific issuer, never %q", p.ID, t)
-		}
-		return "https://login.microsoftonline.com/" + t + "/v2.0", nil
-	}
-	return "", fmt.Errorf("config: auth.providers %q: oidc needs issuer", p.ID)
+	return known
 }
 
 func presetDefaults(p *ProviderConfig) {
-	names := map[string]string{
-		kindOkta: "Okta", kindKeycloak: "Keycloak", kindEntra: "Microsoft Entra ID",
-		kindGoogle: "Google", kindOIDCGeneric: "Single sign-on", GitHubProvider: "GitHub",
+	known, _ := presetOf(p.Kind)
+	if !p.IsOIDC() {
+		known = Preset{Name: "GitHub"}
 	}
 	if p.DisplayName == "" {
-		p.DisplayName = names[p.Kind]
+		p.DisplayName = known.Name
 	}
-	if p.GroupsClaim == "" && p.IsOIDC() {
-		p.GroupsClaim = "groups"
+	if p.GroupsClaim == "" {
+		p.GroupsClaim = known.GroupsClaim
 	}
 	if len(p.Scopes) == 0 && p.IsOIDC() {
-		p.Scopes = []string{"openid", "email", "profile"}
-		if p.Kind == kindOkta {
-			p.Scopes = append(p.Scopes, "groups")
-		}
+		p.Scopes = append([]string{"openid", "email", "profile"}, known.Scopes...)
+	}
+	if p.Logout == "" && p.IsOIDC() {
+		p.Logout = LogoutHere
 	}
 }
 
@@ -109,22 +97,34 @@ func (p ProviderConfig) validate() error {
 		if p.ID != GitHubProvider {
 			return fmt.Errorf("config: auth.providers %q: the github provider id must be %q", p.ID, GitHubProvider)
 		}
-		if p.Issuer != "" || p.Tenant != "" || p.GroupsClaim != "" || p.ClientID != "" || p.ClientSecretEnv != "" {
+		if p.Issuer != "" || p.Tenant != "" || p.GroupsClaim != "" || p.ClientID != "" || p.ClientSecretEnv != "" || p.ClientSecretFile != "" {
 			return errors.New("config: auth.providers github takes its client from the github section; set only id, kind, display_name and scopes")
+		}
+		if !p.Require.IsZero() || p.Logout != "" {
+			return errors.New("config: auth.providers github has no require and no logout: GitHub reports neither; demand a second factor in the settings of the organization")
 		}
 		return nil
 	}
 	if p.ID == GitHubProvider || p.ID == LegacyIDPID {
 		return fmt.Errorf("config: auth.providers id %q is reserved", p.ID)
 	}
-	if iu, err := url.Parse(p.Issuer); err != nil || iu.Scheme != "https" || iu.Host == "" {
-		return fmt.Errorf("config: auth.providers %q: issuer must be an https URL", p.ID)
+	if iu, err := url.Parse(p.Issuer); err != nil || iu.Scheme != "https" || iu.Host == "" || iu.User != nil || iu.RawQuery != "" || iu.Fragment != "" {
+		return fmt.Errorf("config: auth.providers %q: issuer must be an https URL without a user, a query or a fragment", p.ID)
+	}
+	if strings.HasSuffix(p.Issuer, "/.well-known/openid-configuration") {
+		return fmt.Errorf("config: auth.providers %q: issuer is the address before /.well-known/openid-configuration", p.ID)
 	}
 	if p.ClientID == "" {
 		return fmt.Errorf("config: auth.providers %q: client_id is required", p.ID)
 	}
-	if !core.EnvName.MatchString(p.ClientSecretEnv) {
-		return fmt.Errorf("config: auth.providers %q: client_secret_env must name an environment variable, never hold the secret", p.ID)
+	if err := p.validateSecret(); err != nil {
+		return err
+	}
+	if p.Logout != LogoutHere && p.Logout != LogoutProvider {
+		return fmt.Errorf("config: auth.providers %q: logout must be %s or %s", p.ID, LogoutHere, LogoutProvider)
+	}
+	if err := p.Require.Validate(); err != nil {
+		return fmt.Errorf("config: auth.providers %q: %w", p.ID, err)
 	}
 	if !slices.Contains(p.Scopes, "openid") {
 		return fmt.Errorf("config: auth.providers %q: scopes must include openid", p.ID)
@@ -132,7 +132,22 @@ func (p ProviderConfig) validate() error {
 	return nil
 }
 
-// ExpandProviders applies the preset of every entry (okta, keycloak, entra, google), fills defaults and validates the list.
+func (p ProviderConfig) validateSecret() error {
+	switch {
+	case p.ClientSecretEnv != "" && p.ClientSecretFile != "":
+		return fmt.Errorf("config: auth.providers %q: set either client_secret_env or client_secret_file, not both", p.ID)
+	case p.ClientSecretFile != "":
+		if strings.ContainsAny(p.ClientSecretFile, "\r\n") {
+			return fmt.Errorf("config: auth.providers %q: client_secret_file must be a path", p.ID)
+		}
+		return nil
+	case core.EnvName.MatchString(p.ClientSecretEnv):
+		return nil
+	}
+	return fmt.Errorf("config: auth.providers %q: client_secret_env must name an environment variable, never hold the secret (or set client_secret_file)", p.ID)
+}
+
+// ExpandProviders applies the preset of every entry, fills defaults and validates the list.
 func ExpandProviders(in []ProviderConfig) ([]ProviderConfig, error) {
 	if len(in) == 0 {
 		return in, nil
@@ -144,22 +159,21 @@ func ExpandProviders(in []ProviderConfig) ([]ProviderConfig, error) {
 	seen := map[string]bool{}
 	for _, p := range in {
 		p.Kind = strings.ToLower(strings.TrimSpace(p.Kind))
-		switch p.Kind {
-		case GitHubProvider:
-			if p.ID == "" {
-				p.ID = GitHubProvider
+		if p.ID == "" {
+			p.ID = p.Kind
+		}
+		if p.IsOIDC() {
+			known, ok := presetOf(p.Kind)
+			if !ok {
+				return nil, fmt.Errorf("config: auth.providers %q: kind must be %s", p.ID, presetKinds())
 			}
-		case kindOIDCGeneric, kindOkta, kindKeycloak, kindEntra, kindGoogle:
-			if p.ID == "" {
-				p.ID = p.Kind
+			if p.Issuer == "" {
+				iss, err := known.issuerOf(p.ID, p.Tenant)
+				if err != nil {
+					return nil, err
+				}
+				p.Issuer = iss
 			}
-			iss, err := presetIssuer(p)
-			if err != nil {
-				return nil, err
-			}
-			p.Issuer = iss
-		default:
-			return nil, fmt.Errorf("config: auth.providers %q: kind must be github, oidc, okta, keycloak, entra or google", p.ID)
 		}
 		presetDefaults(&p)
 		if err := p.validate(); err != nil {

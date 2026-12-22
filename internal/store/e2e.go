@@ -351,7 +351,10 @@ func (m *memory) e2eBriefs(repo string, visit func(e2eBrief) (bool, error)) erro
 	return nil
 }
 
-func (m *memory) PruneE2E(_ context.Context, before time.Time) (int, error) {
+func (m *memory) PruneE2E(ctx context.Context, before time.Time) (int, error) {
+	if err := requireMaintenance(ctx); err != nil {
+		return 0, err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	n := 0

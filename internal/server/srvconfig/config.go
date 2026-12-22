@@ -18,12 +18,12 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/ai/provider/builtin"
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
-	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
+	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 )
 
 // Config is the JSON file of the team server; secrets are named by environment variable, never held.
@@ -54,6 +54,7 @@ type Config struct {
 	ActionsConfig  string              `json:"actions_config"`
 	Platform       PlatformConfig      `json:"platform"`
 	AI             policy.Operator     `json:"ai"`
+	Audit          AuditConfig         `json:"audit"`
 }
 
 // DiscoverConfig lets each signed-in person see every allowed repository their own GitHub token can read; it is on unless enabled is false.
@@ -150,13 +151,17 @@ func (c SessionConfig) Idle() time.Duration { return time.Duration(c.IdleMinutes
 
 // IdentityConfig selects how people sign in: GitHub OAuth, or a generic OIDC provider linked to a GitHub login.
 type IdentityConfig struct {
-	Provider        string   `json:"provider"`
-	Issuer          string   `json:"issuer"`
-	ClientID        string   `json:"client_id"`
-	ClientSecretEnv string   `json:"client_secret_env"`
-	GroupsClaim     string   `json:"groups_claim"`
-	Scopes          []string `json:"scopes"`
-	SCIMTokenEnv    string   `json:"scim_token_env"`
+	Provider         string           `json:"provider"`
+	Issuer           string           `json:"issuer"`
+	ClientID         string           `json:"client_id"`
+	ClientSecretEnv  string           `json:"client_secret_env"`
+	ClientSecretFile string           `json:"client_secret_file"`
+	GroupsClaim      string           `json:"groups_claim"`
+	Scopes           []string         `json:"scopes"`
+	Require          auth.LevelConfig `json:"require,omitzero"`
+	Logout           string           `json:"logout"`
+	SCIMTokenEnv     string           `json:"scim_token_env"`
+	SCIMTokenFile    string           `json:"scim_token_file"`
 
 	SCIMGroupRoles []rbac.GroupRole `json:"scim_group_roles"`
 }
@@ -166,6 +171,7 @@ type AuthConfig struct {
 	Providers    []auth.ProviderConfig `json:"providers"`
 	Bindings     []rbac.Binding        `json:"bindings"`
 	BindingsFile string                `json:"bindings_file"`
+	SCIM         SCIMConfig            `json:"scim"`
 }
 
 // Enforced reports whether any role binding is configured.
@@ -236,14 +242,29 @@ type OIDCConfig struct {
 	Audience string `json:"audience"`
 }
 
-// Secrets are the values resolved from the environment variables a Config names.
+// Secrets are the values resolved from the variables and files a Config names; the ones from a file follow it, except the webhook secret.
 type Secrets struct {
 	Webhook      []byte
-	Session      []byte
-	ClientSecret string
-	IDPSecret    string
-	SCIMToken    string
-	Providers    map[string]string
+	Session      *secrets.Ring
+	ClientSecret *secrets.Value
+	IDPSecret    *secrets.Value
+	SCIMToken    *secrets.Value
+	Providers    map[string]*secrets.Value
+	AuditStreams map[string]*secrets.Value
+}
+
+// OnError sets who hears that a changed secret file could not be used; the last good value stays in use.
+func (s Secrets) OnError(fn func(error)) {
+	s.Session.OnError(fn)
+	for _, v := range []*secrets.Value{s.ClientSecret, s.IDPSecret, s.SCIMToken} {
+		v.OnError(fn)
+	}
+	for _, v := range s.Providers {
+		v.OnError(fn)
+	}
+	for _, v := range s.AuditStreams {
+		v.OnError(fn)
+	}
 }
 
 // ParseConfig decodes and validates a JSON config file, applying defaults.
@@ -286,6 +307,9 @@ func (c Config) withDefaults() (Config, error) {
 	}
 	if len(c.Identity.Scopes) == 0 {
 		c.Identity.Scopes = []string{"openid", "email", "profile"}
+	}
+	if c.Identity.Logout == "" {
+		c.Identity.Logout = auth.LogoutHere
 	}
 	c.Retention = c.Retention.WithDefaults(c.RetentionDays.Analyses, c.RetentionDays.Samples)
 	if c.OIDC.Issuer == "" {
@@ -427,10 +451,13 @@ func (c Config) validate() error {
 	if err := c.Auth.validate(c.Identity.Provider); err != nil {
 		return err
 	}
+	if err := c.validateOpened(); err != nil {
+		return err
+	}
 	if err := c.Identity.validate(policySource != "" || c.Auth.Enforced()); err != nil {
 		return err
 	}
-	if err := c.validateSCIMGroupRoles(); err != nil {
+	if err := c.validateSCIM(); err != nil {
 		return err
 	}
 	if err := c.Retention.Validate(); err != nil {
@@ -445,6 +472,9 @@ func (c Config) validate() error {
 	if err := c.Discover.validate(); err != nil {
 		return err
 	}
+	if err := c.Audit.validate(); err != nil {
+		return err
+	}
 	if err := c.Platform.validate(c.Store); err != nil {
 		return err
 	}
@@ -457,28 +487,11 @@ func (c Config) validate() error {
 	return nil
 }
 
-func (c Config) validateSCIMGroupRoles() error {
-	roles := c.Identity.SCIMGroupRoles
-	if len(roles) == 0 {
-		return nil
-	}
-	if err := rbac.ValidateGroupRoles(roles); err != nil {
-		return fmt.Errorf("config: identity.scim_group_roles: %w", err)
-	}
-	if c.Identity.SCIMTokenEnv == "" {
-		return errors.New("config: identity.scim_group_roles needs identity.scim_token_env")
-	}
-	if !c.Auth.Enforced() {
-		return errors.New("config: identity.scim_group_roles needs auth.bindings or auth.bindings_file")
-	}
-	return nil
-}
-
 func (i IdentityConfig) validate(hasPolicy bool) error {
 	switch i.Provider {
 	case "github":
-		if i.SCIMTokenEnv != "" {
-			return errors.New("config: identity.scim_token_env needs provider oidc")
+		if i.SCIMTokenEnv != "" || i.SCIMTokenFile != "" {
+			return errors.New("config: identity.scim_token_env needs provider oidc; with auth.providers set auth.scim")
 		}
 		return nil
 	case "oidc":
@@ -491,11 +504,14 @@ func (i IdentityConfig) validate(hasPolicy bool) error {
 	if i.ClientID == "" {
 		return errors.New("config: identity.client_id is required")
 	}
-	if !core.EnvName.MatchString(i.ClientSecretEnv) {
-		return errors.New("config: identity.client_secret_env must name an environment variable, never hold the secret")
+	if err := checkSecretRef("identity.client_secret", i.ClientSecretEnv, i.ClientSecretFile); err != nil {
+		return err
 	}
-	if i.SCIMTokenEnv != "" && !core.EnvName.MatchString(i.SCIMTokenEnv) {
-		return errors.New("config: identity.scim_token_env must name an environment variable, never hold the secret")
+	if i.Logout != auth.LogoutHere && i.Logout != auth.LogoutProvider {
+		return fmt.Errorf("config: identity.logout must be %s or %s", auth.LogoutHere, auth.LogoutProvider)
+	}
+	if err := i.Require.Validate(); err != nil {
+		return fmt.Errorf("config: identity.%w", err)
 	}
 	if !slices.Contains(i.Scopes, "openid") {
 		return errors.New("config: identity.scopes must include openid")
@@ -523,59 +539,71 @@ func (c Config) Prefixes() ([]netip.Prefix, error) {
 	return out, nil
 }
 
-// Resolve reads the named environment variables and refuses missing or too short values.
+// Resolve reads the named variables and files and refuses missing or too short values.
 func (c Config) Resolve(getenv func(string) string) (Secrets, error) {
-	var s Secrets
-	read := func(name string) (string, error) {
-		v := getenv(name)
-		if v == "" {
-			return "", fmt.Errorf("config: environment variable %s is empty", name)
-		}
-		return v, nil
-	}
-	w, err := readSecret(getenv, "github.webhook_secret", c.GitHub.WebhookSecretEnv, c.GitHub.WebhookSecretFile)
+	var out Secrets
+	w, err := readSecret(getenv, "github.webhook_secret", c.GitHub.WebhookSecretEnv, c.GitHub.WebhookSecretFile, nil)
 	if err != nil {
-		return s, err
+		return Secrets{}, err
 	}
-	k, err := readSecret(getenv, "session_key", c.SessionKeyEnv, c.SessionKeyFile)
-	if err != nil {
-		return s, err
+	out.Webhook = []byte(w.Get())
+	if out.Session, err = c.sessionKeys(getenv); err != nil {
+		return Secrets{}, err
 	}
-	if len(k) < 32 {
-		return s, errors.New("config: the session key must hold at least 32 bytes")
+	if out.ClientSecret, err = c.GitHubSecret(getenv); err != nil {
+		return Secrets{}, err
 	}
-	cs, err := readSecret(getenv, "github.client_secret", c.GitHub.ClientSecretEnv, c.GitHub.ClientSecretFile)
-	if err != nil {
-		return s, err
-	}
-	out := Secrets{Webhook: []byte(w), Session: []byte(k), ClientSecret: cs}
 	if c.Identity.Provider == "oidc" {
-		if out.IDPSecret, err = read(c.Identity.ClientSecretEnv); err != nil {
-			return s, err
+		if out.IDPSecret, err = SecretOf(getenv, c.IdentityProvider()); err != nil {
+			return Secrets{}, err
 		}
-		if c.Identity.SCIMTokenEnv != "" {
-			if out.SCIMToken, err = read(c.Identity.SCIMTokenEnv); err != nil {
-				return s, err
-			}
-			if len(out.SCIMToken) < 32 {
-				return s, fmt.Errorf("config: %s must hold at least 32 bytes", c.Identity.SCIMTokenEnv)
-			}
-		}
+	}
+	if out.SCIMToken, err = c.SCIMSecret(getenv); err != nil {
+		return Secrets{}, err
 	}
 	for _, p := range c.Auth.Providers {
 		if !p.IsOIDC() {
 			continue
 		}
-		v, err := read(p.ClientSecretEnv)
+		v, err := SecretOf(getenv, p)
 		if err != nil {
-			return s, err
+			return Secrets{}, err
 		}
 		if out.Providers == nil {
-			out.Providers = map[string]string{}
+			out.Providers = map[string]*secrets.Value{}
 		}
 		out.Providers[p.ID] = v
 	}
+	if out.AuditStreams, err = c.Audit.tokens(getenv); err != nil {
+		return Secrets{}, err
+	}
 	return out, nil
+}
+
+// GitHubSecret reads the client secret of the GitHub sign-in.
+func (c Config) GitHubSecret(getenv func(string) string) (*secrets.Value, error) {
+	return readSecret(getenv, "github.client_secret", c.GitHub.ClientSecretEnv, c.GitHub.ClientSecretFile, nil)
+}
+
+func (c Config) sessionKeys(getenv func(string) string) (*secrets.Ring, error) {
+	key, err := readSecret(getenv, "session_key", c.SessionKeyEnv, c.SessionKeyFile, func(text string) error {
+		if len(text) < secrets.MinKey {
+			return fmt.Errorf("the session key must hold at least %d bytes", secrets.MinKey)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	var previous []string
+	if env := c.Platform.SessionKeyPreviousEnv; env != "" {
+		prev := getenv(env)
+		if len(prev) < secrets.MinKey {
+			return nil, fmt.Errorf("config: %s must hold at least %d bytes", env, secrets.MinKey)
+		}
+		previous = append(previous, prev)
+	}
+	return secrets.NewRing(key, previous...), nil
 }
 
 // WebBase returns the browser origin that matches a GitHub API URL.

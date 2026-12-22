@@ -45,12 +45,12 @@ Mitoshi is the stage before Grafana, not a replacement for it: the portal answer
 
 ## Prometheus
 
-`exports.prometheus.enabled: true` appends the CI series to `/metrics`. The operational series stay as they are. `/metrics` keeps its access rule (ingest token or admin session in team mode).
+`exports.prometheus.enabled: true` appends the CI series to `/metrics`. The operational series stay as they are. `/metrics` keeps its access rule: in team mode an API token with the scope `metrics`, or an admin session ([Scraping /metrics](DEPLOY.md#scraping-metrics)).
 
 ```yaml
 scrape_configs:
   - job_name: mitoshi
-    authorization: { credentials_file: /etc/prometheus/mitoshi-ingest-token }
+    authorization: { credentials_file: /etc/prometheus/mitoshi-metrics-token }
     static_configs: [{ targets: ["mitoshi.internal:8080"] }]
 ```
 

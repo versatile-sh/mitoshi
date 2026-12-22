@@ -174,7 +174,10 @@ func damagedE2E(err error) bool {
 	return err != nil && !errors.As(err, &file)
 }
 
-func (f *fileStore) PruneE2E(_ context.Context, before time.Time) (int, error) {
+func (f *fileStore) PruneE2E(ctx context.Context, before time.Time) (int, error) {
+	if err := requireMaintenance(ctx); err != nil {
+		return 0, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	n := 0

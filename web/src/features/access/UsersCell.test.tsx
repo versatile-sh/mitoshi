@@ -25,18 +25,30 @@ const user: UserRow = {
   email: 'ana@example.com',
   provider: 'github',
   roles: ['admin'],
-  grants: [{ source: 'org:acme', role: 'admin', repos: [] }],
+  grants: [{ source: 'org:acme', role: 'admin', repos: [], withoutGitHub: false }],
   since: '2026-12-01T10:00:00Z',
+  withoutGitHub: false,
 }
 
-const html = (config: AppConfig): string =>
+const html = (config: AppConfig, users: UserRow[] = [user]): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
       <ConfigProvider value={config}>
-        <UsersCell users={[user]} />
+        <UsersCell users={users} />
       </ConfigProvider>
     </Provider>,
   )
+
+describe('UsersCell person', () => {
+  it('says who reads without a GitHub account', () => {
+    expect(html({ mode: 'server', repos: [] })).not.toContain('No GitHub account')
+    const out = html({ mode: 'server', repos: [] }, [
+      { ...user, login: '', sub: '00u1', withoutGitHub: true },
+    ])
+    expect(out).toContain('00u1')
+    expect(out).toContain('No GitHub account')
+  })
+})
 
 describe('UsersCell end-session button', () => {
   it('is enabled on a team server', () => {

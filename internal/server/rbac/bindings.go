@@ -47,14 +47,16 @@ func (g *GlobList) UnmarshalJSON(b []byte) error {
 }
 
 // Binding gives a role to everyone a condition matches at one provider; exactly one condition is set.
+// WithoutGitHub lets them use it with no GitHub account, for the repositories that Repos names in full and read only.
 type Binding struct {
-	Provider    string   `json:"provider"`
-	Group       string   `json:"group,omitempty"`
-	GitHubTeam  string   `json:"github_team,omitempty"`
-	GitHubOrg   string   `json:"github_org,omitempty"`
-	EmailDomain string   `json:"email_domain,omitempty"`
-	Role        string   `json:"role"`
-	Repos       GlobList `json:"repos,omitempty"`
+	Provider      string   `json:"provider"`
+	Group         string   `json:"group,omitempty"`
+	GitHubTeam    string   `json:"github_team,omitempty"`
+	GitHubOrg     string   `json:"github_org,omitempty"`
+	EmailDomain   string   `json:"email_domain,omitempty"`
+	Role          string   `json:"role"`
+	Repos         GlobList `json:"repos,omitempty"`
+	WithoutGitHub bool     `json:"without_github,omitempty"`
 }
 
 // Principal is the verified identity a binding is evaluated for.
@@ -68,11 +70,12 @@ type Principal struct {
 	Teams         []string
 }
 
-// Grant is one role a binding gave to a person, optionally limited to repository globs.
+// Grant is one role a binding gave to a person, optionally limited to repository globs; WithoutGitHub says that it holds with no GitHub account.
 type Grant struct {
-	Role   string   `json:"role"`
-	Repos  []string `json:"repos,omitempty"`
-	Source string   `json:"source"`
+	Role          string   `json:"role"`
+	Repos         []string `json:"repos,omitempty"`
+	Source        string   `json:"source"`
+	WithoutGitHub bool     `json:"without_github,omitempty"`
 }
 
 func (b Binding) conditions() int {
@@ -118,10 +121,11 @@ func (b Binding) validate() error {
 			return fmt.Errorf("binding: bad repos glob %q", g)
 		}
 	}
-	return nil
+	return b.validateWithoutGitHub()
 }
 
-func (b Binding) describe() string {
+// Matches is the condition of the binding as one word, such as group=testers.
+func (b Binding) Matches() string {
 	switch {
 	case b.Group != "":
 		return "group=" + b.Group
@@ -156,9 +160,10 @@ func ResolveBindings(bindings []Binding, p Principal) []Grant {
 			continue
 		}
 		out = append(out, Grant{
-			Role:   b.Role,
-			Repos:  slices.Clone([]string(b.Repos)),
-			Source: "binding " + strconv.Itoa(i+1) + ": " + b.describe(),
+			Role:          b.Role,
+			Repos:         slices.Clone([]string(b.Repos)),
+			Source:        "binding " + strconv.Itoa(i+1) + ": " + b.Matches(),
+			WithoutGitHub: b.WithoutGitHub,
 		})
 	}
 	return out
@@ -368,9 +373,13 @@ func (s *BindingStore) Version() int {
 }
 
 // Gen changes whenever the bindings change; sessions resolved under an older value are re-resolved.
+// Replicas that share the bindings also share the value, because they share the sessions that carry it.
 func (s *BindingStore) Gen() uint64 {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	if s.backend != nil && !s.file {
+		return uint64(s.version)
+	}
 	return s.gen
 }
 

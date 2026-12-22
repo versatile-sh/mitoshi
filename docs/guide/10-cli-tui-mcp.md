@@ -9,26 +9,28 @@ Start here:
   mitoshi serve --open
 
 On this machine:
-  serve     the dashboard of your repositories
-  watch     the dashboard, opened on one run
-  tui       the same runs in the terminal
-  analyze   one run as data, a report or a prompt
-  mcp       the same answers for an AI agent
-  run       run commands or a workflow job here, recorded
-  token     the token to send data to a server
-  app       a GitHub App for serve, instead of your token
+  serve           the dashboard of your repositories
+  watch           the dashboard, opened on one run
+  tui             the same runs in the terminal
+  analyze         one run as data, a report or a prompt
+  mcp             the same answers for an AI agent
+  run             run commands or a workflow job here, recorded
+  token           the token to send data to a server
+  app             a GitHub App for serve, instead of your token
 
 In a job of GitHub Actions:
-  sample    record CPU, memory, disk and tests while it runs
+  sample          record CPU, memory, disk and tests while it runs
 
 For a team:
-  server    the server of a team
-  login     sign in to it
-  logout    sign out of it
-  access    why somebody can or cannot read a repository
-  migrate   apply the pending migrations of its database
-  backup    write a backup
-  restore   restore one into an empty database
+  server          the server of a team
+  login           sign in to it
+  logout          sign out of it
+  auth            test the sign-in providers of a configuration
+  access          why somebody can or cannot read a repository
+  migrate         apply the pending migrations of its database
+  backup          write a backup
+  restore         restore one into an empty database
+  support-bundle  one file to send when you ask for help
 
 mitoshi <command> --help shows its flags. mitoshi version prints the version.
 ```
@@ -270,6 +272,16 @@ It never fails a job: a wrong flag is an annotation and the exit status is still
 |---|---|---|
 | `--server` | `$MITOSHI_SERVER` | URL of the team server |
 
+## auth
+
+`mitoshi auth check [flags]` tests every sign-in provider of a configuration: the secret, discovery, the keys, the client, the redirect address, the claims, the level and the sign-out. It signs nobody in, prints no secret, and says what to fix and which addresses to register. It exits 0 when all is ready and 1 when something is to fix. The fields of each provider are in [AUTH-PROVIDERS.md](../AUTH-PROVIDERS.md).
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--config` | | Configuration file of the team server |
+| `--provider` | | The `id` of one provider; without it every provider is tested |
+| `--json` | `false` | Print the result as JSON |
+
 ## access
 
 `mitoshi access explain [flags]` prints allow or deny and the rule behind every step. On a configuration that has no GitHub App or OAuth client yet it tells you to run `mitoshi server --config <file> --setup` first.
@@ -312,3 +324,25 @@ It never fails a job: a wrong flag is an annotation and the exit status is still
 | `--admin-store` | `$MITOSHI_RESTORE_ADMIN_STORE`, else the DSN of the owner | `postgres://` DSN of a role with `BYPASSRLS` and `CREATEROLE` that runs `pg_restore` |
 | `--blobs` | `platform.blobs.file.dir` of the configuration | Folder for the blobs |
 | `--clean` | `false` | Delete what is in the database first, instead of refusing one that is not empty |
+
+## support-bundle
+
+`mitoshi support-bundle [flags]` writes one ZIP file to send to a maintainer when you ask for help with a team server. Run it on the machine or in the container of the server, with the same variables.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--config` | | Configuration file of the team server |
+| `--out` | | New file for the bundle; `-` writes it to the standard output |
+| `--log` | | File with the log of the server; `-` reads the standard input |
+| `--address` | The listen address of the configuration | URL of the running server |
+
+What it holds: the version and the modules, the settings as switches, numbers and choices, what the server answers to its health checks, its figures (with an API token of the scope `metrics` in `MITOSHI_METRICS_TOKEN`), the version, size and migrations of the database, and the last 5,000 lines of the log. What it leaves out: every secret, every name (repositories, organizations, people, groups), every address and path, and the text of your runs. An error keeps its known words and loses the rest: `dial tcp … connect: connection refused`. Before the file is written, the value of each secret that the settings name, and of each variable that looks like one, is searched in it; if one is found, nothing is written.
+
+In Kubernetes:
+
+```sh
+kubectl logs deploy/mitoshi --tail=5000 |
+  kubectl exec -i deploy/mitoshi -- /mitoshi support-bundle --config /etc/mitoshi/config.json --log - --out - > bundle.zip
+```
+
+Open the file and read it before you send it. Send it in private, for example in a [private report](https://github.com/versatile-sh/mitoshi/security/advisories/new) when the problem is one of security, never in a public issue.

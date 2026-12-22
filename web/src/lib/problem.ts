@@ -111,7 +111,7 @@ const recovery: Record<string, string> = {
   rate_limited: 'GitHub or this server is throttling requests. Wait a moment, then retry.',
   upstream_unavailable: 'GitHub or the server could not be reached. Retry in a moment.',
   bad_request: 'The request was malformed. Reload the page; if it persists, report the request id.',
-  not_linked: 'This repository is not linked yet. Link it in the settings, then retry.',
+  not_linked: 'This needs a GitHub account. Link yours at /auth/link, then retry.',
   conflict: 'The data changed while loading. Retry.',
   internal: 'This is a server fault. Retry, and report the request id if it persists.',
 }

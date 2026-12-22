@@ -1,6 +1,7 @@
 package governance
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/http"
 	"runtime/debug"
@@ -57,6 +58,14 @@ type dependencyPolicy struct {
 type docLink struct {
 	Label string `json:"label"`
 	URL   string `json:"url"`
+}
+
+// Version is the version of this binary: the one of its release, or the one the Go tool recorded.
+func Version() string {
+	if bi, ok := debug.ReadBuildInfo(); ok && buildVersion == "" && bi.Main.Version != "" {
+		return bi.Main.Version
+	}
+	return cmp.Or(buildVersion, "unknown")
 }
 
 // ComplianceView is the compliance document.

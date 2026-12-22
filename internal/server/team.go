@@ -26,6 +26,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/platform/leader"
 	"github.com/versatile-sh/mitoshi/internal/platform/queue"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/reach"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
@@ -84,8 +85,15 @@ func (r *rotating) get(ctx context.Context) (*github.DiagSource, model.SampleSou
 	return r.source, r.samples, nil
 }
 
-func (r *rotating) prSource(ctx context.Context) (model.PRSource, error) {
-	if _, _, err := r.get(ctx); err != nil {
+func (r *rotating) of(ctx context.Context, repo string) (*github.DiagSource, model.SampleSource, error) {
+	if err := reach.Repo(ctx, repo); err != nil {
+		return nil, nil, err
+	}
+	return r.get(ctx)
+}
+
+func (r *rotating) prSource(ctx context.Context, repo string) (model.PRSource, error) {
+	if _, _, err := r.of(ctx, repo); err != nil {
 		return nil, err
 	}
 	r.mu.Lock()
@@ -94,7 +102,7 @@ func (r *rotating) prSource(ctx context.Context) (model.PRSource, error) {
 }
 
 func (r *rotating) PullRequests(ctx context.Context, repo, state string, limit int) ([]model.PRSummary, error) {
-	p, err := r.prSource(ctx)
+	p, err := r.prSource(ctx, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +110,7 @@ func (r *rotating) PullRequests(ctx context.Context, repo, state string, limit i
 }
 
 func (r *rotating) PullRequestsPage(ctx context.Context, repo, state string, limit int, cursor string) (model.PRPage, error) {
-	p, err := r.prSource(ctx)
+	p, err := r.prSource(ctx, repo)
 	if err != nil {
 		return model.PRPage{}, err
 	}
@@ -114,7 +122,7 @@ func (r *rotating) PullRequestsPage(ctx context.Context, repo, state string, lim
 }
 
 func (r *rotating) PRCounts(ctx context.Context, repo string) (model.PRCounts, error) {
-	p, err := r.prSource(ctx)
+	p, err := r.prSource(ctx, repo)
 	if err != nil {
 		return model.PRCounts{}, err
 	}
@@ -126,7 +134,7 @@ func (r *rotating) PRCounts(ctx context.Context, repo string) (model.PRCounts, e
 }
 
 func (r *rotating) PullRequest(ctx context.Context, repo string, number int) (model.PRSummary, error) {
-	p, err := r.prSource(ctx)
+	p, err := r.prSource(ctx, repo)
 	if err != nil {
 		return model.PRSummary{}, err
 	}
@@ -134,7 +142,7 @@ func (r *rotating) PullRequest(ctx context.Context, repo string, number int) (mo
 }
 
 func (r *rotating) Checks(ctx context.Context, repo, sha, base string) ([]model.Check, error) {
-	p, err := r.prSource(ctx)
+	p, err := r.prSource(ctx, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +150,7 @@ func (r *rotating) Checks(ctx context.Context, repo, sha, base string) ([]model.
 }
 
 func (r *rotating) OpenPRCount(ctx context.Context, repo string) (int, error) {
-	p, err := r.prSource(ctx)
+	p, err := r.prSource(ctx, repo)
 	if err != nil {
 		return 0, err
 	}
@@ -150,7 +158,7 @@ func (r *rotating) OpenPRCount(ctx context.Context, repo string) (int, error) {
 }
 
 func (r *rotating) DefaultBranch(ctx context.Context, repo string) (string, error) {
-	p, err := r.prSource(ctx)
+	p, err := r.prSource(ctx, repo)
 	if err != nil {
 		return "", err
 	}
@@ -158,7 +166,7 @@ func (r *rotating) DefaultBranch(ctx context.Context, repo string) (string, erro
 }
 
 func (r *rotating) WorkflowJobs(ctx context.Context, run model.Run) ([]model.WorkflowJob, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, run.Repo)
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +174,7 @@ func (r *rotating) WorkflowJobs(ctx context.Context, run model.Run) ([]model.Wor
 }
 
 func (r *rotating) HasWorkflows(ctx context.Context, repo string) (bool, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return false, err
 	}
@@ -174,7 +182,7 @@ func (r *rotating) HasWorkflows(ctx context.Context, repo string) (bool, error) 
 }
 
 func (r *rotating) PushedAt(ctx context.Context, repo string) (time.Time, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -202,7 +210,7 @@ func (r *rotating) apiClient(ctx context.Context) (*github.Client, error) {
 func (r *rotating) Provider() string { return "github" }
 
 func (r *rotating) ListRuns(ctx context.Context, repo string, opt model.ListOptions) ([]model.Run, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +218,7 @@ func (r *rotating) ListRuns(ctx context.Context, repo string, opt model.ListOpti
 }
 
 func (r *rotating) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return model.RunCount{}, err
 	}
@@ -218,7 +226,7 @@ func (r *rotating) CountRuns(ctx context.Context, repo string, since time.Time) 
 }
 
 func (r *rotating) Runners(ctx context.Context, repo string) ([]model.RunnerInfo, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +234,7 @@ func (r *rotating) Runners(ctx context.Context, repo string) ([]model.RunnerInfo
 }
 
 func (r *rotating) GetRun(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return model.Run{}, err
 	}
@@ -234,7 +242,7 @@ func (r *rotating) GetRun(ctx context.Context, repo string, id int64, attempt in
 }
 
 func (r *rotating) History(ctx context.Context, run model.Run, n int) ([]model.Run, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, run.Repo)
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +250,7 @@ func (r *rotating) History(ctx context.Context, run model.Run, n int) ([]model.R
 }
 
 func (r *rotating) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return model.JobLog{}, err
 	}
@@ -250,7 +258,7 @@ func (r *rotating) JobLog(ctx context.Context, repo string, jobID int64, complet
 }
 
 func (r *rotating) Annotations(ctx context.Context, repo string, jobID int64) ([]model.Annotation, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +266,7 @@ func (r *rotating) Annotations(ctx context.Context, repo string, jobID int64) ([
 }
 
 func (r *rotating) RunArtifacts(ctx context.Context, repo string, runID int64) ([]model.Artifact, bool, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return nil, false, err
 	}
@@ -266,7 +274,7 @@ func (r *rotating) RunArtifacts(ctx context.Context, repo string, runID int64) (
 }
 
 func (r *rotating) CheckSuites(ctx context.Context, repo, sha string) ([]model.CheckSuite, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +290,7 @@ func (r *rotating) Deliveries(ctx context.Context, from, to time.Time) ([]model.
 }
 
 func (r *rotating) Samples(ctx context.Context, run model.Run) (map[int64][]model.Sample, error) {
-	_, smp, err := r.get(ctx)
+	_, smp, err := r.of(ctx, run.Repo)
 	if err != nil {
 		return nil, err
 	}
@@ -328,10 +336,7 @@ const allowPrivilegedDBEnv = "MITOSHI_ALLOW_PRIVILEGED_DB"
 
 func newIdentity(ctx context.Context, cfg srvconfig.Config, secrets srvconfig.Secrets, policy *rbac.Policy, authn *auth.Auth, bindings settings.Store) error {
 	if cfg.Identity.Provider == "oidc" {
-		authn.IDP = &oidc.IDP{
-			Issuer: cfg.Identity.Issuer, ClientID: cfg.Identity.ClientID, ClientSecret: secrets.IDPSecret,
-			PublicURL: cfg.PublicURL, GroupsClaim: cfg.Identity.GroupsClaim, Scopes: cfg.Identity.Scopes,
-		}
+		authn.IDP = oidc.New(cfg.IdentityProvider(), secrets.IDPSecret, cfg.PublicURL)
 		if policy != nil {
 			authn.StaticLinks = policy.Links
 		}
@@ -344,10 +349,7 @@ func newIdentity(ctx context.Context, cfg srvconfig.Config, secrets srvconfig.Se
 				authn.Scope = strings.Join(p.Scopes, " ")
 				continue
 			}
-			authn.IDPs[p.ID] = &oidc.IDP{
-				Issuer: p.Issuer, ClientID: p.ClientID, ClientSecret: secrets.Providers[p.ID],
-				PublicURL: cfg.PublicURL, GroupsClaim: p.GroupsClaim, Scopes: p.Scopes, CallbackPath: "/auth/callback/" + p.ID,
-			}
+			authn.IDPs[p.ID] = oidc.New(p, secrets.Providers[p.ID], cfg.PublicURL)
 		}
 	}
 	stored, err := storedBindings(ctx, bindings)
@@ -402,15 +404,7 @@ func openPlatformState(ctx context.Context, cfg srvconfig.Config, secrets srvcon
 		if !isPostgres {
 			return out, errors.New("platform.mode ha needs a postgres:// store")
 		}
-		var previous [][]byte
-		if env := cfg.Platform.SessionKeyPreviousEnv; env != "" {
-			prev := os.Getenv(env)
-			if len(prev) < 32 {
-				return out, fmt.Errorf("%s must hold at least 32 bytes", env)
-			}
-			previous = append(previous, []byte(prev))
-		}
-		sealer, err := state.NewSealer(secrets.Session, previous...)
+		sealer, err := state.NewRingSealer(secrets.Session.Keys)
 		if err != nil {
 			return out, err
 		}
@@ -458,6 +452,9 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	proxies, _ := cfg.Prefixes()
 	log := newLogger(stderr)
+	secrets.OnError(func(err error) {
+		log.Warn("a changed secret file could not be used; the last good value stays", "err", err.Error())
+	})
 	var aiProviders *provider.Set
 	if cfg.AI.Enabled {
 		set, err := srvconfig.BuildAIProviders(cfg.AI, os.Getenv, log)
@@ -569,7 +566,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	authn := &auth.Auth{
-		Key: secrets.Session, ClientID: cfg.GitHub.ClientID, ClientSecret: secrets.ClientSecret,
+		Keys: secrets.Session, ClientID: cfg.GitHub.ClientID, ClientSecret: secrets.ClientSecret,
 		PublicURL: cfg.PublicURL, WebBase: srvconfig.WebBase(cfg.GitHub.APIURL), Secure: secure,
 		SessionTTL: cfg.Session.TTL(), IdleTimeout: cfg.Session.Idle(), State: ps.stores, Log: log,
 		NewClient: func(token string) core.RepoReader {
@@ -592,11 +589,19 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if policy == nil && authn.Bindings != nil {
 		policy = rbac.BindingsPolicy()
 	}
+	if cfg.GitHub.AppID != 0 {
+		authn.AppReader = func(ctx context.Context) (core.RepoReader, error) { return src.apiClient(ctx) }
+	}
+	if authn.Bindings != nil {
+		for _, bad := range cfg.OpenedProblems(authn.Bindings.List()) {
+			log.Warn("a repository stays closed to people without a GitHub account", "why", bad.Error())
+		}
+	}
 	policy = applySimpleAccess(cfg, authn, policy)
 	opt := Options{
 		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, PublicURL: cfg.PublicURL, Auth: authn,
 		OIDC:           &oidc.OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
-		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, SCIMRoles: cfg.Identity.SCIMGroupRoles, Actions: act.cfg, Retention: sweeper,
+		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, SCIMRoles: cfg.SCIM().GroupRoles, SCIMProvider: cfg.SCIM().Provider, Actions: act.cfg, Retention: sweeper,
 		AI: core.AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores, Org: strings.Join(cfg.Org, ","), TokenDefaultTTL: cfg.Tokens.Default(), TokenMaxTTL: cfg.Tokens.Max(), GitHubWrite: cfg.GitHub.Actions.Write, GitHubApprove: cfg.GitHub.Actions.Approve, GitHubApp: cfg.GitHub.AppID != 0,
 	}
 	if ps.settings != nil {
@@ -673,9 +678,15 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 			return teamFind.Finder.Owners(r.Context(), "team:"+strings.ToLower(sess.Login()), fleet.ViewerList(c))
 		}
 	}
+	streams, err := auditStreams(cfg, secrets, st, log)
+	if err != nil {
+		say(stderr, "mitoshi:", err)
+		return 2
+	}
 	srv := New(Deps{
-		Hub: hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos, E2E: browser,
-		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: rt.WriteMetrics, Discover: teamFind, HookClient: src.apiClient,
+		AuditStreams: streams,
+		Hub:          hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos, E2E: browser,
+		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: func(w io.Writer) { rt.WriteMetrics(w); streams.WriteMetrics(w) }, Discover: teamFind, HookClient: src.apiClient,
 		UserClient: func(token string) *github.Client { return github.NewClient(token, cfg.GitHub.APIURL) },
 	}, opt)
 	if retr != nil {
@@ -725,6 +736,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return expandRepos(ctx, c, cfg.Repos)
 	}, hub.Add, log)
 	go sweeper.Run(ctx)
+	go runAuditStreams(ctx, rt, streams)
 	go platform.Run(ctx)
 	srv.StartAssistantSweeper(ctx)
 	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey, srv.Drain); err != nil {
@@ -811,7 +823,7 @@ func openSharedRuns(cfg srvconfig.Config, st model.Store, rt *platform.Runtime, 
 }
 
 func (r *rotating) E2EReport(ctx context.Context, run model.Run, globs []string) (model.E2ERecord, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, run.Repo)
 	if err != nil {
 		return model.E2ERecord{}, err
 	}
@@ -819,7 +831,7 @@ func (r *rotating) E2EReport(ctx context.Context, run model.Run, globs []string)
 }
 
 func (r *rotating) OpenArtifact(ctx context.Context, repo string, artifactID, size int64) (model.ArtifactFile, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -832,7 +844,7 @@ var (
 )
 
 func (r *rotating) RunTests(ctx context.Context, repo string, runID int64, globs []string) (model.RunTests, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return model.RunTests{}, err
 	}

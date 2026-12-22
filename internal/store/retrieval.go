@@ -13,6 +13,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/ai/retrieval"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/pg"
+	"github.com/versatile-sh/mitoshi/internal/reach"
 )
 
 //go:embed migrations_vector/*.sql
@@ -133,7 +134,7 @@ func retrievalScope(ctx context.Context, q retrieval.Query) (retrieval.Query, er
 	if err != nil {
 		return q, err
 	}
-	return q, guardTenant(ctx, q.Tenant)
+	return q, guardRepos(ctx, q.Tenant, q.Repos)
 }
 
 // LexicalSearch ranks the lines of q.Repos inside q.Tenant by full-text rank; the tenant and the repositories are SQL predicates applied before ranking and LIMIT.
@@ -185,6 +186,9 @@ func (p *postgres) VectorSearch(ctx context.Context, q retrieval.Query, ref retr
 
 // EnsureIndex creates the partial HNSW index of ref when it does not exist.
 func (p *postgres) EnsureIndex(ctx context.Context, ref retrieval.ModelRef) error {
+	if err := reach.All(ctx); err != nil {
+		return err
+	}
 	if err := retrieval.ValidateRef(ref); err != nil {
 		return err
 	}
@@ -277,6 +281,9 @@ func (p *postgres) PurgeStale(ctx context.Context, tenant string, ref retrieval.
 func (p *postgres) Tenants(ctx context.Context, limit int) ([]string, error) {
 	if _, scoped := scopedTenant(ctx); scoped {
 		return nil, ErrTenantMismatch
+	}
+	if err := reach.All(ctx); err != nil {
+		return nil, err
 	}
 	if limit <= 0 || limit > tenantListCap {
 		limit = tenantListCap

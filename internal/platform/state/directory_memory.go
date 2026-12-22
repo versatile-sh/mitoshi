@@ -15,6 +15,7 @@ type memoryDirectory struct {
 	groups map[string]DirGroup
 	seq    map[string]int
 	next   int
+	writes uint64
 }
 
 // NewMemoryDirectory returns a process-local Directory.
@@ -59,6 +60,7 @@ func (m *memoryDirectory) CreateUser(_ context.Context, u DirUser) (DirUser, err
 	u.Version = 1
 	m.next++
 	m.seq[u.ID] = m.next
+	m.writes++
 	m.users[u.ID] = cloneUser(u)
 	return cloneUser(u), nil
 }
@@ -88,6 +90,7 @@ func (m *memoryDirectory) UpdateUser(_ context.Context, u DirUser) (DirUser, err
 	}
 	u.Version = cur.Version + 1
 	u.Created = cur.Created
+	m.writes++
 	m.users[u.ID] = cloneUser(u)
 	return cloneUser(u), nil
 }
@@ -158,6 +161,7 @@ func (m *memoryDirectory) DeleteUser(_ context.Context, id string) (bool, error)
 	if _, ok := m.users[id]; !ok {
 		return false, nil
 	}
+	m.writes++
 	delete(m.users, id)
 	delete(m.seq, id)
 	for gid, g := range m.groups {
@@ -181,6 +185,7 @@ func (m *memoryDirectory) CreateGroup(_ context.Context, g DirGroup) (DirGroup, 
 	g.Members = uniqueMembers(g.Members)
 	m.next++
 	m.seq[g.ID] = m.next
+	m.writes++
 	m.groups[g.ID] = cloneGroup(g)
 	return cloneGroup(g), nil
 }
@@ -200,6 +205,7 @@ func (m *memoryDirectory) UpdateGroup(_ context.Context, g DirGroup) (DirGroup, 
 	g.Version = cur.Version + 1
 	g.Created = cur.Created
 	g.Members = uniqueMembers(g.Members)
+	m.writes++
 	m.groups[g.ID] = cloneGroup(g)
 	return cloneGroup(g), nil
 }
@@ -232,10 +238,17 @@ func (m *memoryDirectory) ListGroups(_ context.Context, f []DirFilter, offset, l
 func (m *memoryDirectory) DeleteGroup(_ context.Context, id string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.writes++
 	_, ok := m.groups[id]
 	delete(m.groups, id)
 	delete(m.seq, id)
 	return ok, nil
+}
+
+func (m *memoryDirectory) Mark(context.Context) (uint64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.writes, nil
 }
 
 func (m *memoryDirectory) GroupNamesOf(_ context.Context, identities []string) ([]string, error) {

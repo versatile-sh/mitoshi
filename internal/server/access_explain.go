@@ -74,6 +74,9 @@ func ExplainAccess(ctx context.Context, cfg srvconfig.Config, login, repo string
 		e.Allow = allow
 		return e, nil
 	}
+	if err := explainOpened(cfg, repo, step); err != nil {
+		return e, err
+	}
 	d := pol.Decide(rbac.Subject{Login: login, Grants: grants}, rbac.Resource{Owner: ownerOf(repo), Name: nameOf(repo)}, rbac.ActionReadRuns)
 	verdict := "deny"
 	if d.Allow {
@@ -84,6 +87,19 @@ func ExplainAccess(ctx context.Context, cfg srvconfig.Config, login, repo string
 	step("%s: %s (rule %s: %s)", rbac.ActionReadRuns, verdict, d.Rule, d.Reason)
 	e.Allow = allow
 	return e, nil
+}
+
+func explainOpened(cfg srvconfig.Config, repo string, step func(string, ...any)) error {
+	bindings, err := bindingsOf(cfg)
+	if err != nil {
+		return err
+	}
+	for i, b := range bindings {
+		if (rbac.Grant{Role: b.Role, Repos: b.Repos, WithoutGitHub: b.WithoutGitHub}).Opens(ownerOf(repo), nameOf(repo)) {
+			step("binding %d also opens %s, read only, to people of %s who have no GitHub account (%s)", i+1, repo, b.Provider, b.Matches())
+		}
+	}
+	return nil
 }
 
 func grantSources(grants []rbac.Grant) string {

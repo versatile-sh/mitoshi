@@ -93,7 +93,7 @@ func TestResolveSecrets(t *testing.T) {
 		"MITOSHI_WEBHOOK_SECRET": "w", "MITOSHI_CLIENT_SECRET": "c", "MITOSHI_SESSION_KEY": strings.Repeat("k", 32),
 	}
 	s, err := c.Resolve(func(k string) string { return env[k] })
-	if err != nil || string(s.Webhook) != "w" || s.ClientSecret != "c" || len(s.Session) != 32 {
+	if err != nil || string(s.Webhook) != "w" || s.ClientSecret.Get() != "c" || len(s.Session.Keys()[0]) != 32 {
 		t.Fatalf("resolve = %+v %v", s, err)
 	}
 	for _, drop := range []string{"MITOSHI_WEBHOOK_SECRET", "MITOSHI_CLIENT_SECRET", "MITOSHI_SESSION_KEY"} {

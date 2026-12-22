@@ -21,6 +21,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/aiapi"
 	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
+	"github.com/versatile-sh/mitoshi/internal/server/auditstream"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/e2e"
@@ -41,6 +42,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
 	"github.com/versatile-sh/mitoshi/internal/server/scim"
+	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/server/stream"
@@ -78,6 +80,7 @@ type Deps struct {
 	UserClient    func(token string) *github.Client
 
 	PlatformMetrics func(w io.Writer)
+	AuditStreams    *auditstream.Streamer
 }
 
 // Options select the mode and the security posture of a Server.
@@ -93,12 +96,14 @@ type Options struct {
 	Authz           auth.Authorizer
 	OIDC            *oidc.OIDCVerifier
 	Policy          *rbac.Policy
-	SCIMToken       string
+	SCIMToken       *secrets.Value
+	SCIMProvider    string
 	SCIMRoles       []rbac.GroupRole
 	TrustedProxies  []netip.Prefix
 	SecureCookies   bool
 	PingEvery       time.Duration
 	MaxStreams      int
+	Limits          guard.Limits
 	LocalRuns       bool
 	Actions         *config.Config
 	Retention       *retention.Sweeper
@@ -144,6 +149,7 @@ type Server struct {
 	integrationsH *integrations.Handlers
 	ghActionsH    *ghactions.Handlers
 	draining      atomic.Bool
+	readiness     readiness
 	streamH       *stream.Handlers
 	mcpLimiter    *httpx.Limiter
 	mcpStore      state.MCPSessions
@@ -177,6 +183,9 @@ func New(deps Deps, opt Options) *Server {
 	if opt.MaxStreams <= 0 {
 		opt.MaxStreams = 512
 	}
+	if opt.Limits == (guard.Limits{}) {
+		opt.Limits = guard.DefaultLimits
+	}
 	s := &Server{
 		deps:    deps,
 		opt:     opt,
@@ -191,20 +200,21 @@ func New(deps Deps, opt Options) *Server {
 	limiter := httpx.NewLimiter(10, 20, deps.Now)
 	authLimit := httpx.NewLimiter(guard.AuthRate, guard.AuthBurst, deps.Now)
 	denyLimiter := httpx.NewLimiter(guard.DenyAuditRate, guard.DenyAuditBurst, deps.Now)
+	logoutLimit := httpx.NewLimiter(guard.LogoutRate, guard.LogoutBurst, deps.Now)
 	s.auditW = &auditlog.Writer{Store: deps.Store, Log: deps.Logger, Now: deps.Now, Metrics: s.metrics, DenyLimiter: denyLimiter, TrustedProxies: opt.TrustedProxies}
 	s.authH = &auth.Handlers{Auth: opt.Auth, Audit: s.auditW, Log: s.log, Limiter: limiter, TrustedProxies: opt.TrustedProxies}
 	var tokenAuthority auth.TokenAuthority
 	if s.tokenSvc = s.newTokens(); s.tokenSvc != nil {
 		tokenAuthority = s.tokenSvc
 	}
-	s.guard = guard.New(guard.Config{Tokens: tokenAuthority, Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: limiter, AuthLimit: authLimit, DenyLimit: denyLimiter, Log: s.log})
+	s.guard = guard.New(guard.Config{Tokens: tokenAuthority, Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: limiter, AuthLimit: authLimit, LogoutLimit: logoutLimit, DenyLimit: denyLimiter, Limits: opt.Limits, Now: deps.Now, Log: s.log})
 	if s.tokenSvc != nil && opt.Auth != nil {
 		s.tokenH = tokenapi.New(tokenapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Tokens: s.tokenSvc, Log: s.log, Now: s.now})
 		opt.Auth.OnLoginEnded = s.revokeTokensOf
 	}
-	s.accessH = accessapi.New(accessapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Policy: opt.Policy, Metrics: s.metrics, Log: s.log})
+	s.accessH = accessapi.New(accessapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Policy: opt.Policy, Repos: s.repos, Metrics: s.metrics, Log: s.log})
 	s.erasureH = s.newErasure()
-	s.govH = governance.New(governance.Config{Guard: s.guard, Sessions: s.authH, Policy: opt.Policy, Store: deps.Store})
+	s.govH = governance.New(governance.Config{Guard: s.guard, Sessions: s.authH, Policy: opt.Policy, Store: deps.Store, Streams: deps.AuditStreams})
 	s.scimH = s.newSCIM()
 	s.discoverScope = httpx.NewAllowlist(opt.Repos)
 	deliveries, mcpStore := s.stateStores()
@@ -294,14 +304,14 @@ func (s *Server) newStream() *stream.Handlers {
 
 func (s *Server) newSCIM() *scim.Handlers {
 	a := s.opt.Auth
-	if s.opt.SCIMToken == "" || a == nil {
+	if s.opt.SCIMToken.Get() == "" || a == nil {
 		return nil
 	}
 	a.Init()
 	if a.State.Directory == nil {
 		a.State.Directory = state.NewMemoryDirectory()
 	}
-	grants := scim.NewGrants(a.State.Directory, s.opt.SCIMRoles)
+	grants := scim.NewGrants(a.State.Directory, s.opt.SCIMRoles, s.opt.SCIMProvider, a.State.Notify)
 	if len(s.opt.SCIMRoles) > 0 {
 		a.Directory = grants
 	}
@@ -352,7 +362,9 @@ func (s *Server) Handler() http.Handler {
 	h = s.guard.TokenAuth(h)
 	h = s.guard.CSRFGuard(h)
 	h = s.guard.LimitAuth(h)
+	h = s.guard.LimitRequests(h)
 	h = s.instrument(h)
+	h = s.guard.BindReach(h)
 	h = httpx.WithCookieSlot(h)
 	return httpx.WithRequestID(s.guard.WithRequestMeta(s.guard.SecureHeaders(h)))
 }
@@ -391,9 +403,11 @@ func (s *Server) routes(mux httpx.Router) {
 		if s.opt.Auth.HasIDP() {
 			mux.HandleFunc("GET /auth/link", s.authH.Link)
 			mux.HandleFunc("GET /auth/link/callback", s.authH.LinkCallback)
+			mux.HandleFunc("GET /auth/logout/continue", s.authH.LogoutContinue)
+			mux.HandleFunc("POST /auth/backchannel-logout/{provider}", s.authH.BackchannelLogout)
 		}
 	}
-	if s.opt.SCIMToken != "" && s.opt.Auth != nil {
+	if s.opt.SCIMToken.Get() != "" && s.opt.Auth != nil {
 		s.scimH.Mount(mux)
 	}
 	mux.Handle("GET /", s.ui)

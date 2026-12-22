@@ -8,15 +8,17 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const (
-	migrationLockKey = 7277740112
-	noTxSuffix       = ".notx.sql"
-	sqlSuffix        = ".sql"
+	migrationLockKey  = 7277740112
+	migrationLockPoll = 100 * time.Millisecond
+	noTxSuffix        = ".notx.sql"
+	sqlSuffix         = ".sql"
 )
 
 // Mode says what a process does about the schema at start-up.
@@ -113,7 +115,22 @@ func apply(ctx context.Context, conn *pgx.Conn, fsys fs.FS, m migration) error {
 	return err
 }
 
+func lockMigrations(ctx context.Context, conn *pgx.Conn) error {
+	for {
+		var mine bool
+		if err := conn.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", int64(migrationLockKey)).Scan(&mine); err != nil || mine {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(migrationLockPoll):
+		}
+	}
+}
+
 // Migrate applies the pending migrations of fsys over one session connection to dsn under an advisory lock and returns the versions it applied. A .notx.sql file runs statement by statement outside any transaction and must be safe to run again.
+// It polls for the lock: a statement that waits for it holds a snapshot, and an index that another replica builds concurrently would wait for that snapshot.
 func Migrate(ctx context.Context, dsn string, fsys fs.FS) ([]string, error) {
 	clean, _, err := SplitRole(dsn)
 	if err != nil {
@@ -128,7 +145,7 @@ func Migrate(ctx context.Context, dsn string, fsys fs.FS) ([]string, error) {
 		return nil, fmt.Errorf("pg: connect: %w", err)
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
-	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", int64(migrationLockKey)); err != nil {
+	if err := lockMigrations(ctx, conn); err != nil {
 		return nil, err
 	}
 	defer func() {

@@ -123,7 +123,7 @@ export type Route =
   | { name: 'cost' }
   | { name: 'alerting'; tab?: AlertingTab }
   | { name: 'settings'; tab?: SettingsTab; query?: string }
-  | { name: 'login'; error?: string }
+  | { name: 'login'; error?: string; reason?: string; provider?: string; request?: string }
   | { name: 'setup'; token?: string; error?: string }
   | { name: 'notfound'; path: string }
   | ({ name: 'runs'; repo?: string } & RunsView)
@@ -374,8 +374,11 @@ const parseHash = (hash: string): Route => {
     return only ? { name: 'queue', only } : { name: 'queue' }
   }
   if (head === 'login') {
-    const error = query.get('error')
-    return error ? { name: 'login', error } : { name: 'login' }
+    const said = (['error', 'reason', 'provider', 'request'] as const).flatMap((k) => {
+      const v = query.get(k)
+      return v ? [[k, v]] : []
+    })
+    return { name: 'login', ...Object.fromEntries(said) }
   }
   if (head === 'setup') {
     const token = query.get('token')
@@ -505,8 +508,12 @@ export const href = (r: Route): string => {
       return '#/alerting/sinks'
     case 'settings':
       return `${r.tab ? `#/settings/${r.tab}` : '#/settings'}${r.query ? `?${r.query}` : ''}`
-    case 'login':
-      return r.error ? `#/login?error=${encodeURIComponent(r.error)}` : '#/login'
+    case 'login': {
+      const q = new URLSearchParams()
+      for (const k of ['error', 'reason', 'provider', 'request'] as const) if (r[k]) q.set(k, r[k])
+      const rest = q.toString()
+      return rest ? `#/login?${rest}` : '#/login'
+    }
     case 'setup': {
       const q = new URLSearchParams()
       if (r.token) q.set('token', r.token)

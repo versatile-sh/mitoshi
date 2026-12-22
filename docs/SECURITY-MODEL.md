@@ -2,7 +2,7 @@
 
 What mitoshi stores, who can read it, what can go wrong and which control answers each risk. To report a vulnerability, follow [SECURITY.md](../SECURITY.md).
 
-The storage controls (row-level security, tenant guard, append-only audit, retention) live in `internal/store`. The HTTP-layer controls (sessions, webhook and OIDC checks, limits, audit events) are requirements `internal/server` must meet and are tested there.
+The storage controls (row-level security, the reach of a request, append-only audit, retention) live in `internal/store` and `internal/reach`. The HTTP-layer controls (sessions, webhook and OIDC checks, limits, audit events) live in `internal/server` and are tested there.
 
 ## Data inventory
 
@@ -36,11 +36,20 @@ There are no dedicated telemetry fields for workflow logs, credentials, process 
 
 ## Tenant isolation
 
-The tenant is the repository owner. Runs, samples and analyses check the tenant against the owner in the repository name. Postgres forces row-level security on these tables and audit. Store transactions set `app.tenant` locally. A maintenance wildcard permits cross-tenant reads and deletes on the three non-audit tables. This design relies on the application selecting the correct scope.
+The tenant is the repository owner. Four layers keep one apart from another, and each of them has to fail for data to cross:
+
+1. **The decision.** Every route asks the guard for one action on one repository, one tenant or the whole server ([the route matrix](AUTHZ.md#route-authorization-matrix)).
+2. **The reach of the request** (`internal/reach`). In team mode a request starts with an empty reach, and only a decision adds to it: an allowed action on a repository adds that repository, a verified run token adds the repository of its run, an allowed audit action adds the rows of that tenant, and an allowed action on the whole server adds everything. Each method of each store that takes a repository or a tenant, and each read with the token of the GitHub App, asks the reach first. So a route that forgets its check, or checks one repository and reads another, gets an error and no data. That is a defect and never a normal answer: it is counted in `mitoshi_out_of_reach_total` and logged with the name of the route, and the tests fail when any of their requests causes one.
+3. **The scope of the statement.** Store transactions set `app.tenant` locally, from the owner in the repository name, and refuse a repository of another owner. Work of the server itself has no request: the poller and the sweepers reach every tenant, and a job of the queue is bound to one with `store.WithTenant`.
+4. **Forced row-level security** in Postgres on every table that holds data of a tenant, for the role `mitoshi_app`, which owns no table and cannot bypass a policy. A maintenance wildcard permits cross-tenant reads and deletes for the sweepers; a request that was not allowed on the whole server cannot use it.
+
+`audit` and `audit_head` have no wildcard policy: the only way to read the chain of a tenant is to name it.
+
+Local mode is not bound to a reach: one person owns the machine, the token and the files.
 
 `samples` is a partitioned table: the parent, `samples_default` and every daily partition force row-level security with the tenant policy, so a direct read of any partition is isolated too. The app role has privileges on the parent only. It creates and drops partitions through two `SECURITY DEFINER` functions (`samples_ensure_partition(date)`, `samples_drop_partitions_before(timestamptz)`) owned by the schema owner, with a fixed `search_path`, `EXECUTE` revoked from `PUBLIC` and granted to `mitoshi_app`; they take dates and timestamps only and build names from them with `%I`. Pods can therefore run as a login role with no DDL (see [runtime login role](DEPLOY.md#runtime-login-role)).
 
-Configure `mitoshi_role=mitoshi_app` to switch roles after migration. The server checks at start that the effective role has neither superuser nor BYPASSRLS and refuses to run otherwise (`MITOSHI_ALLOW_PRIVILEGED_DB=1` overrides it for development). The Go guard checks contexts bound by `store.WithTenant`, but the team server does not bind incoming requests. See [the approval checklist](SECURITY-HOMOLOGATION.md) for the remaining isolation work.
+Configure `mitoshi_role=mitoshi_app` to switch roles after migration. The server checks at start that the effective role has neither superuser nor BYPASSRLS and refuses to run otherwise (`MITOSHI_ALLOW_PRIVILEGED_DB=1` overrides it for development).
 
 ## Blob store, logs and sealed samples
 
@@ -89,21 +98,76 @@ Optional (`platform.blobs`, `platform.logs`, see [CONFIG.md](CONFIG.md#blob-stor
 
 | Data | Default | Setting |
 | --- | --- | --- |
-| Runs and analyses | 365 days | `retention.runs_days` |
+| Runs, analyses, test results and the assistant's usage figures | 365 days | `retention.runs_days` |
 | Runner samples | 30 days | `retention.samples_days` |
 | Job logs | 7 days | `retention.logs_days` |
 | End-to-end results: outcomes, error text, steps, media metadata | 90 days | `retention.e2e_days` |
-| Audit entries | 365 days, at least 30 | `retention.audit_days` |
+| Audit entries, and API tokens after they ended | 365 days, at least 30 | `retention.audit_days` |
 | Assistant conversations and messages | 30 days | the organization's `retention_days` setting (`PUT /api/admin/ai`); swept hourly |
 
 Zero or an omitted field selects the default and `-1` keeps that kind forever; the legacy `retention_days.samples` and `.analyses` still seed `samples_days` and `runs_days`. Any other value must be at least 1 day, and `audit_days` at least 30 (`internal/server/retention/retention.go`).
 
-The team server starts a sweeper at start-up and runs it once a day. It prunes samples, logs, analyses and, through `store.PruneAudit`, audit entries older than their window, and writes a `retention.sweep` audit entry with the rows removed. In Postgres the audit prune runs through the `audit_prune(cutoff)` function (see [GOVERNANCE.md](GOVERNANCE.md#retention)). Stored blobs are swept hourly. In-memory audit is capped at 10,000 entries.
+The team server starts a sweeper at start-up and runs it once a day, on every store but `memory`, which ends with the process. It writes a `retention.sweep` audit entry with the rows removed. In Postgres the audit prune runs through the `audit_prune(cutoff)` function (see [GOVERNANCE.md](GOVERNANCE.md#retention)). Stored blobs are swept hourly. In-memory audit is capped at 10,000 entries.
 
-Still owned by the operator: erasing the entries of one person on request (the audit log is append-only and is pruned only by age), backups and database snapshots, which keep data past these windows, and anything copied out through exports.
+Still owned by the operator: backups and database snapshots, which keep data past these windows, and anything copied out through exports or the [audit stream](GOVERNANCE.md#audit-stream).
+
+### Every table
+
+What each table of the database holds, and what ends a row of it. The erasure of a repository, an organization or a person ends its rows at any time ([Governance](GOVERNANCE.md#data-erasure)). A test compares this list with the migrations, so a new table cannot appear without a line here.
+
+| Table | Holds | A row ends |
+| --- | --- | --- |
+| `runs`, `analyses`, `test_results` | Runs with their jobs, the findings, the tests of each job | `runs_days` |
+| `run_completions` | Which runs were already announced to the sinks, so that two replicas do not announce one twice | `runs_days` |
+| `ai_usage` | Tokens and cost of the assistant, for each person, model and day | `runs_days` |
+| `samples`, `sample_chunks` | Runner samples, as they arrive and sealed | `samples_days` |
+| `job_logs`, `log_chunks` | Index of stored job logs and the excerpts that search reads | `logs_days` |
+| `chunk_embeddings` | Vectors of those excerpts, when embeddings are on | With the excerpt |
+| `blob_refs` | Address, size and kind of each stored object | With the log it belongs to; the hourly sweep then deletes the object |
+| `e2e_runs`, `e2e_tests`, `e2e_media` | Results, error text, steps and the index of screenshots and videos | `e2e_days` |
+| `test_quarantine` | Muted tests: who, when, why | When a person lifts it |
+| `audit` | The audit log | `audit_days` |
+| `audit_actors` | The salt that ties a name to its rows in the audit log | With the last of those rows |
+| `audit_head`, `audit_marks` | The last hash of each chain; how far each audit stream has sent | Never; one row for each organization and stream, no person in it |
+| `ai_conversations`, `ai_messages` | Questions and answers of the assistant | The organization's `retention_days`, or when the person deletes them |
+| `ai_turns` | An answer that is being written | Minutes |
+| `sessions` | Signed-in people: name, subject, hashed session id; GitHub token encrypted | At sign-out, or after `session.ttl_minutes` (12 hours) |
+| `login_states`, `device_flows` | A sign-in that is in progress | 10 and 15 minutes |
+| `mcp_sessions` | Connected agents | An hour without a call |
+| `identity_links` | Which GitHub account belongs to a company subject | When it is unlinked |
+| `identity_revocations` | People whose sessions were ended | When no older session can be valid |
+| `scim_users`, `scim_groups`, `scim_group_members` | The directory that the identity provider writes | When the provider deletes them |
+| `api_tokens` | Name, owner, scopes and SHA-256 of each token | `audit_days` after it was revoked or expired |
+| `service_accounts` | Accounts for automation | When an administrator deletes them |
+| `settings_versions` | Every version of the settings and bindings, with who changed them | Kept, because it is the way back to an older version |
+| `user_preferences` | Followed repositories and view settings of a person, under a hash of the login | When the person is erased |
+| `webhook_deliveries` | Ids of handled deliveries | 48 hours |
+| `jobs` | Background work: ids, never content | When done; a failed one after 14 days |
+| `cache_entries` | Answers of GitHub, in local mode only | The oldest first, above 256 MB |
+| `schema_migrations` | Versions of the schema | Never |
+
+## Limits of a request
+
+A team server bounds every route (`internal/server/guard/limits.go`, `LimitAuth` in `security.go`). Local mode has one person and only the limits on size and time.
+
+| What | Limit | Answer |
+| --- | --- | --- |
+| Requests of one address | 500 per second, burst 5,000 | `429` |
+| Requests of one session or token | 50 per second, burst 600 | `429` |
+| Requests of one address answered at the same time | 1,024 | `429` |
+| Requests of one session or token answered at the same time | 64 | `429` |
+| All requests answered at the same time | 4,096 | `503` |
+| Body | 1 MiB; the routes that machines write to have their own, 25 MiB at the most (the webhook) | `413` |
+| Headers | 64 KiB | `431` |
+| Time | 10 seconds to send the headers, 30 seconds for the whole request, 30 seconds to take the answer (a live stream, a download of the audit log and a video have longer) | The connection closes |
+
+Some routes are stricter: sign-in and the changes of an administrator (2 per second for each address, burst 60), samples, webhook deliveries, reports and SCIM (10 per second for each address, burst 20). The routes that machines write to count by address and not by token, because many jobs share one token.
+
+A refusal carries `Retry-After`, counts in `mitoshi_requests_refused_total` by reason, and a `429` goes to the audit log as `ratelimit.request`, rate limited itself. `/healthz` and `/readyz` always pass, so a flood cannot make the orchestrator restart a server that works; all the probes of one second share one question to the database.
+
+What these limits do not do: every replica counts for itself, everybody behind a proxy that is not in `trusted_proxies` counts as one address, and a flood from many addresses is for the network in front of the server to stop.
 
 ## Audit log
-
 Authentication, policy decisions, admin changes, denied credentials, cross-site write refusals, throttling, retention sweeps and webhook events attempt audit writes, each with the request id and the client address. Denials are rate limited. Failed writes log warnings. See [GOVERNANCE.md](GOVERNANCE.md#what-is-recorded). The table is append-only for the app role (no `UPDATE` or `DELETE` grant) and guarded by triggers that refuse changes and truncation. Entries carry the actor login, never a token; the client address is the one the trusted proxies forward.
 
 ## Threat model (STRIDE)
@@ -114,7 +178,7 @@ Authentication, policy decisions, admin changes, denied credentials, cross-site 
 | Tampering | Editing history or audit rows; a malicious step name altering the UI | Append-only audit with grants and triggers; the app role cannot rewrite the audit table; dashboard rendering requires review |
 | Repudiation | A user denies viewing a private run | Partial event history only. Individual run views cannot be reconstructed |
 | Information disclosure | Tenant A reads tenant B; secrets in samples; token to the browser | Forced RLS with maintenance exception; samples hold process names only; job logs are stored only when `platform.logs.index` is on, under a tenant-scoped key, KMS-encrypted on S3, with only an excerpt indexed; token never leaves the server; an answer is compressed only for the dashboard itself, so its size tells another site nothing (BREACH) |
-| Denial of service | Flooding ingest or the webhook | Body size limits, per-run sample caps, per-token rate limits, bounded in-memory store, request timeouts |
+| Denial of service | Flooding a route, ingest or the webhook | [Limits of a request](#limits-of-a-request) on every route, per-run sample caps, bounded in-memory store |
 | Elevation of privilege | App role writes everywhere; a compromised pod | Read-only GitHub permissions; app role without `BYPASSRLS`; non-root, read-only filesystem, no capabilities, seccomp, configure explicit GitHub CIDRs for egress |
 
 ## Supply chain

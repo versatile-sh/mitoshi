@@ -14,6 +14,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 )
 
 var testKey = []byte("0123456789abcdef0123456789abcdef")
@@ -65,7 +66,7 @@ func newAuthFixture(t *testing.T) *authFixture {
 	}))
 	t.Cleanup(f.idp.Close)
 	f.auth = &auth.Auth{
-		Key: testKey, ClientID: "cid", ClientSecret: "csecret", PublicURL: "https://va.example.com",
+		Keys: secrets.FixedRing(testKey), ClientID: "cid", ClientSecret: secrets.Fixed("csecret"), PublicURL: "https://va.example.com",
 		WebBase: f.idp.URL, Secure: true, Now: func() time.Time { return f.now },
 		NewClient: func(token string) core.RepoReader {
 			return fakeReader{mu: &f.mu, token: token, readable: f.readable, calls: &f.calls}

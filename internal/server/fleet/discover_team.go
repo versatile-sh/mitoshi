@@ -3,6 +3,7 @@ package fleet
 import (
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/discover"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
 const (
@@ -139,16 +141,20 @@ func discoveryKey(sess *auth.Session) string { return "team:" + strings.ToLower(
 // DiscoveredFor lists the repositories sess can read inside the allowlist and org, following the new ones.
 func (v *Resolver) DiscoveredFor(r *http.Request, sess *auth.Session, org string) []string {
 	d := v.Discover
-	if v.Mode(sess) != DiscoveryGitHub {
+	if d == nil {
 		return nil
 	}
-	res, err := d.Finder.Find(r.Context(), discoveryKey(sess), nil, d.List(sess.Token()))
-	if err != nil {
-		v.Log.Warn("repository discovery failed", "err", err.Error())
+	found := slices.DeleteFunc(rbac.OpenedRepos(sess.Grants()), func(repo string) bool { return !d.Finder.InScope(repo) })
+	if v.Mode(sess) == DiscoveryGitHub {
+		res, err := d.Finder.Find(r.Context(), discoveryKey(sess), nil, d.List(sess.Token()))
+		if err != nil {
+			v.Log.Warn("repository discovery failed", "err", err.Error())
+		}
+		notePushes(d.Push, res)
+		found = append(found, res.Repos...)
 	}
-	notePushes(d.Push, res)
-	out := make([]string, 0, len(res.Repos))
-	for _, repo := range res.Repos {
+	out := make([]string, 0, len(found))
+	for _, repo := range found {
 		if !httpx.ValidRepo(repo) || !v.Scope.Allows(repo) || !inOrg(repo, org) {
 			continue
 		}

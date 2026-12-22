@@ -22,10 +22,11 @@ type Role string
 
 // The roles a pod can lead.
 const (
-	Poller     Role = "poller"
-	Sweeper    Role = "sweeper"
-	Partitions Role = "partitions"
-	Reconciler Role = "reconciler"
+	Poller      Role = "poller"
+	Sweeper     Role = "sweeper"
+	Partitions  Role = "partitions"
+	Reconciler  Role = "reconciler"
+	AuditStream Role = "audit-stream"
 )
 
 const defaultRetry = 5 * time.Second

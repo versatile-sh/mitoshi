@@ -295,6 +295,43 @@ func TestMetricsNeedTheIngestTokenOrAnAdmin(t *testing.T) {
 	}
 }
 
+func TestAMonitoringSystemReadsTheMetricsAndNothingElse(t *testing.T) {
+	t.Parallel()
+	f, c := govAdmin(t)
+	if rec := tokenCall(f, c, http.MethodPut, "/api/admin/service-accounts/monitoring", `{"role":"viewer"}`); rec.Code != http.StatusCreated && rec.Code != http.StatusOK {
+		t.Fatalf("service account: %d %s", rec.Code, rec.Body)
+	}
+	issue := func(body string) issuedToken {
+		rec := tokenCall(f, c, http.MethodPost, "/api/admin/service-accounts/monitoring/tokens", body)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("token: %d %s", rec.Code, rec.Body)
+		}
+		return decodeIssued(t, rec)
+	}
+	scrape := issue(`{"name":"scrape","scopes":["metrics"]}`)
+	for name, tc := range map[string]struct {
+		secret, method, path string
+		want                 int
+	}{
+		"metrics":             {scrape.Secret, http.MethodGet, "/metrics", http.StatusOK},
+		"runs":                {scrape.Secret, http.MethodGet, "/api/runs?repo=o/web", http.StatusForbidden},
+		"samples":             {scrape.Secret, http.MethodPost, "/api/ingest", http.StatusUnauthorized},
+		"one repository":      {issue(`{"name":"x","scopes":["metrics"],"repos":["o/web"]}`).Secret, http.MethodGet, "/metrics", http.StatusUnauthorized},
+		"another scope":       {issue(`{"name":"y","scopes":["read"]}`).Secret, http.MethodGet, "/metrics", http.StatusUnauthorized},
+		"the scope of before": {issue(`{"name":"z","scopes":["ingest"]}`).Secret, http.MethodGet, "/metrics", http.StatusOK},
+	} {
+		if got := bearerCall(f, tc.secret, tc.method, tc.path, "").Code; got != tc.want {
+			t.Errorf("%s: %d, want %d", name, got, tc.want)
+		}
+	}
+	if rec := tokenCall(f, c, http.MethodDelete, "/api/admin/tokens/"+scrape.ID, ""); rec.Code != http.StatusOK {
+		t.Fatalf("revoke: %d %s", rec.Code, rec.Body)
+	}
+	if got := bearerCall(f, scrape.Secret, http.MethodGet, "/metrics", "").Code; got != http.StatusUnauthorized {
+		t.Errorf("a revoked token still reads the metrics: %d", got)
+	}
+}
+
 func TestSessionRotatesWhenTheRoleChanges(t *testing.T) {
 	t.Parallel()
 	f, old := govViewer(t)

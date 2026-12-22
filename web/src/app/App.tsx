@@ -119,7 +119,7 @@ export const App = ({ config }: { config: AppConfig }) => {
   if (route.name === 'login' || loginRequired(config))
     return (
       <Standalone config={config} hash={hash}>
-        <LoginPage {...(route.name === 'login' && route.error ? { error: route.error } : {})} />
+        <LoginPage said={route.name === 'login' ? route : {}} />
       </Standalone>
     )
   return (

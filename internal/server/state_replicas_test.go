@@ -20,7 +20,7 @@ func replicaOf(t *testing.T, f *authFixture, shared *state.Stores) http.Handler 
 	t.Helper()
 	src := f.auth
 	other := &auth.Auth{
-		Key: src.Key, ClientID: src.ClientID, ClientSecret: src.ClientSecret, PublicURL: src.PublicURL,
+		Keys: src.Keys, ClientID: src.ClientID, ClientSecret: src.ClientSecret, PublicURL: src.PublicURL,
 		WebBase: src.WebBase, Scope: src.Scope, HTTP: src.HTTP, Now: src.Now, NewClient: src.NewClient,
 		Secure: src.Secure, IDP: src.IDP, IDPs: src.IDPs, Providers: src.Providers, Device: src.Device,
 		Membership: src.Membership, RefreshEvery: src.RefreshEvery, StaticLinks: src.StaticLinks,
@@ -105,6 +105,33 @@ func TestBindingEditConflictIsRefused(t *testing.T) {
 	}
 	if err := b.Reload(ctx); err != nil || b.Gen() == before || b.List()[0].Role != "maintainer" {
 		t.Fatalf("reload = %v gen %d list %v", err, b.Gen(), b.List())
+	}
+}
+
+func TestBindingGenerationNamesTheStoredVersion(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := settings.NewMemory(time.Now)
+	binding := func(role string) []rbac.Binding {
+		return []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: role}}
+	}
+	first, err := rbac.NewBindingStoreOn(ctx, binding("admin"), st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := first.Gen()
+	if _, err := first.Edit(ctx, binding("viewer"), 1, "alice", nil); err != nil {
+		t.Fatal(err)
+	}
+	restarted, err := rbac.NewBindingStoreOn(ctx, binding("admin"), st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restarted.Gen() != first.Gen() {
+		t.Fatal("replicas with the same bindings must agree, or every request resolves the grants again")
+	}
+	if restarted.Gen() == stale {
+		t.Fatal("a replica that restarts after an edit must not accept grants that were resolved before it")
 	}
 }
 

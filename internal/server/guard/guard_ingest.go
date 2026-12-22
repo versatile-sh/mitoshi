@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
@@ -62,5 +63,11 @@ func (g *Guard) sharedIngestOK(r *http.Request) bool {
 // IngestTokenOK reports whether the request carries the current ingest token or an unrestricted API token with the ingest scope.
 func (g *Guard) IngestTokenOK(r *http.Request) bool {
 	id, ok := g.IngestAuthorize(r)
+	return ok && len(id.Repos) == 0
+}
+
+// MetricsTokenOK reports whether the request carries the ingest token or an API token with the scope metrics or ingest and no repository limits.
+func (g *Guard) MetricsTokenOK(r *http.Request) bool {
+	id, ok := g.scopedToken(r, model.ScopeMetrics, model.ScopeIngest)
 	return ok && len(id.Repos) == 0
 }

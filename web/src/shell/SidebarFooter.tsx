@@ -26,9 +26,11 @@ type Actions = {
   toggleTheme: () => void
   showHelp: () => void
   signOut: (() => void) | null
+  mayLink: boolean
 }
 
 const SETTINGS = href({ name: 'settings' })
+const LINK = '/auth/link'
 
 const Tools = ({ a, expanded }: { a: Actions; expanded: boolean }) => {
   const signOut = a.signOut
@@ -55,6 +57,7 @@ const Tools = ({ a, expanded }: { a: Actions; expanded: boolean }) => {
         {...(a.onSettings ? { 'aria-current': 'page' as const } : {})}
       />
       <OrgSwitcher expanded={expanded} />
+      {a.mayLink ? <LinkButton href={LINK} icon="link" label="Link GitHub account" /> : null}
       {signOut ? <Button variant="ghost" icon="logout" aria-label="Sign out" onClick={signOut} /> : null}
     </div>
   )
@@ -101,6 +104,11 @@ const RailMenu = ({ a }: { a: Actions }) => (
         <MenuItem icon="sliders" to={SETTINGS} active={a.onSettings} onSelect={close}>
           Settings
         </MenuItem>
+        {a.mayLink ? (
+          <MenuItem icon="link" onSelect={() => location.assign(LINK)}>
+            Link GitHub account
+          </MenuItem>
+        ) : null}
         {a.signOut ? (
           <MenuItem
             icon="logout"
@@ -136,12 +144,13 @@ export const SidebarFooter = ({ expanded }: FooterProps) => {
     toggleTheme: () => dispatch(toggleTheme()),
     showHelp: () => dispatch(setHelp(true)),
     signOut: session.mode === 'team' && session.signedIn ? signOut : null,
+    mayLink: session.mayLink,
   }
 
   return (
     <footer className="side-foot">
       <div className="side-user">
-        <Avatar name={session.name} github={session.signedIn} />
+        <Avatar name={session.name} github={session.onGitHub} />
         <div className="side-user-text" aria-hidden={!expanded}>
           <span className="side-user-name">{session.name}</span>
           <span className="side-user-sub">

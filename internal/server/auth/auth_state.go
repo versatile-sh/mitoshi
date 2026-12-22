@@ -21,19 +21,27 @@ type sessionBody struct {
 	Refreshed time.Time         `json:"refreshed"`
 	Gen       uint64            `json:"gen,omitempty"`
 	RetryAt   time.Time         `json:"retry_at,omitzero"`
+	ACR       string            `json:"acr,omitempty"`
+	AMR       []string          `json:"amr,omitempty"`
+	AuthAt    time.Time         `json:"auth_at,omitzero"`
 }
 
 func (s *Session) record() (state.Session, error) {
 	data, err := json.Marshal(sessionBody{
 		Groups: s.groups, Claims: s.claims, Linked: s.linked, Cap: s.cap, Provider: s.provider, Grants: s.grants,
 		Orgs: s.orgs, Teams: s.teams, Since: s.since, Refreshed: s.refreshed, Gen: s.gen, RetryAt: s.retryAt,
+		ACR: s.acr, AMR: s.amr, AuthAt: s.authAt,
 	})
 	if err != nil {
 		return state.Session{}, err
 	}
-	return state.Session{
-		ID: s.sid, Login: s.login, Sub: s.sub, Email: s.email, Token: s.token, Data: data, Exp: s.exp, Seen: s.seen,
-	}, nil
+	rec := state.Session{
+		ID: s.sid, Login: s.login, Sub: s.sub, Email: s.email, Token: s.token, Data: data, Exp: s.exp, Seen: s.seen, Opened: s.since,
+	}
+	if s.attached {
+		rec.Provider, rec.ProviderSID, rec.Hint = s.provider, s.idpSID, s.hint
+	}
+	return rec, nil
 }
 
 func sessionOf(r state.Session) (*Session, error) {
@@ -45,6 +53,7 @@ func sessionOf(r state.Session) (*Session, error) {
 		sid: r.ID, login: r.Login, token: r.Token, sub: r.Sub, email: r.Email, groups: b.Groups, claims: b.Claims,
 		linked: b.Linked, cap: b.Cap, exp: r.Exp, provider: b.Provider, grants: b.Grants, orgs: b.Orgs, teams: b.Teams,
 		since: b.Since, refreshed: b.Refreshed, seen: r.Seen, gen: b.Gen, retryAt: b.RetryAt,
+		acr: b.ACR, amr: b.AMR, authAt: b.AuthAt, idpSID: r.ProviderSID, hint: r.Hint, attached: r.Provider != "",
 	}, nil
 }
 

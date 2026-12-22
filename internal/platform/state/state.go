@@ -22,22 +22,46 @@ func HashID(id string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Session is one signed-in browser or CLI session; Token is the user's GitHub token and is sealed at rest.
+// Session is one signed-in browser or CLI session; Token is the user's GitHub token, Hint the ID token of the sign-in, and both are sealed at rest.
+// Provider and ProviderSID name the session at the identity provider that this one ends with; a copy made for an API token has neither.
 type Session struct {
-	ID    string
-	Login string
-	Sub   string
-	Email string
-	Token string
-	Data  []byte
-	Exp   time.Time
-	Seen  time.Time
+	ID          string
+	Login       string
+	Sub         string
+	Email       string
+	Token       string
+	Data        []byte
+	Exp         time.Time
+	Seen        time.Time
+	Provider    string
+	ProviderSID string
+	Opened      time.Time
+	Hint        string
 }
 
 // Selector picks the sessions of one person: by GitHub login, or by IDP subject or email; both compare lower-cased.
 type Selector struct {
 	Login   string
 	Subject string
+}
+
+// ProviderEnd is a sign-out that an identity provider reports: the sessions of Provider under SID, or every one of Subject when SID is empty.
+// A session without a SID of its own ends by Subject, and one opened after Before stays.
+type ProviderEnd struct {
+	Provider string
+	SID      string
+	Subject  string
+	Before   time.Time
+}
+
+func (e ProviderEnd) matches(s Session) bool {
+	if e.Provider == "" || s.Provider != e.Provider || s.Opened.After(e.Before) {
+		return false
+	}
+	if e.SID != "" && s.ProviderSID == e.SID {
+		return true
+	}
+	return e.Subject != "" && s.Sub == e.Subject && (e.SID == "" || s.ProviderSID == "")
 }
 
 // Sessions stores sessions by raw id.
@@ -49,17 +73,19 @@ type Sessions interface {
 	Rotate(ctx context.Context, oldID string, next Session, graceUntil time.Time) (bool, error)
 	Delete(ctx context.Context, id string) (Session, bool, error)
 	DeleteBy(ctx context.Context, sel Selector) ([]Session, error)
+	EndAtProvider(ctx context.Context, end ProviderEnd) ([]Session, error)
 	List(ctx context.Context, now time.Time) ([]Session, error)
 	Sweep(ctx context.Context, now time.Time) (int, error)
 }
 
-// LoginState is a pending sign-in: the PKCE verifier, nonce and the session a link flow belongs to.
+// LoginState is a pending sign-in: the PKCE verifier, nonce and the session a link flow belongs to; Target is where a pending sign-out goes on to.
 type LoginState struct {
 	Kind     string
 	Verifier string
 	Nonce    string
 	SID      string
 	Provider string
+	Target   string
 }
 
 // LoginStates stores pending sign-ins until their callback or expiry.

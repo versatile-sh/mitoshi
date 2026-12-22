@@ -50,7 +50,7 @@ func TestLoadConfigYAMLOrgShorthand(t *testing.T) {
 				t.Fatalf("org not expanded: repos=%v discover=%v", c.Repos, c.Discover.Orgs)
 			}
 			s, err := c.Resolve(func(string) string { return "" })
-			if err != nil || string(s.Webhook) != "wh" || s.ClientSecret != "cs" || len(s.Session) != 40 {
+			if err != nil || string(s.Webhook) != "wh" || s.ClientSecret.Get() != "cs" || len(s.Session.Keys()[0]) != 40 {
 				t.Fatalf("secrets from files: %v", err)
 			}
 		})

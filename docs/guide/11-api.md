@@ -82,6 +82,6 @@ Every error is `application/problem+json` (RFC 9457) and every response carries 
 | `serve`, `watch` | No sign-in, loopback only. With `--allow-remote`, open the one-time URL once to get a cookie |
 | `server` | A session cookie from `/auth/login`. Without a valid session the answer is `401`. With an identity provider, until the GitHub account is linked the answer is `403`. Each endpoint needs an action of the policy ([auth and access](07-auth-and-access.md)) |
 | Sampler ingest | `Authorization: Bearer <OIDC token>` in server mode; a per-process token in local mode; an `ingest` API token in either |
-| Scripts and automation | `Authorization: Bearer mts_...`, an API token with `read`, `ingest` or `admin` scopes, optional repository limits and a required expiry. It can do what its scopes and its owner's role both allow ([AUTH.md](../AUTH.md#api-tokens)) |
+| Scripts and automation | `Authorization: Bearer mts_...`, an API token with `read`, `ingest`, `metrics` or `admin` scopes, optional repository limits and a required expiry. It can do what its scopes and its owner's role both allow ([AUTH.md](../AUTH.md#api-tokens)) |
 
 The GitHub token never leaves the server and no endpoint returns it.

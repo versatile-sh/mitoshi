@@ -11,6 +11,7 @@
 | `that is not the address of a run` | Use `https://github.com/<owner>/<repo>/actions/runs/<id>` |
 | A request in the page fails and the terminal says nothing | Start with `--verbose`: it prints every request with its status |
 | Rate limited (`429`, code `rate_limited`) | The GitHub API budget is used up. Wait `retry_after_s`, raise `--slow`, follow fewer repositories, or use a GitHub App on the team server |
+| `too many requests from you` on a team server | The [limits of the server](../SECURITY-MODEL.md#limits-of-a-request). When it happens to everybody at once, the proxy in front is missing in `trusted_proxies` and all people count as one address |
 | "GitHub did not find `owner/name`" at the top of the page | The name is mistyped, or the token cannot read it. Change it in Settings, General; the other repositories keep working |
 | 404 on a repository you can open on GitHub | The token cannot read it, or on a team server the repository is not in `repos` or the policy denies it |
 | The config stops start-up with `file:line: message` lines | Decoding is strict. Fix every listed line; compare with the [schema](../config.schema.json) |
@@ -29,4 +30,4 @@
 | A repository is polled although you set up a webhook | The state is **Webhook** only while a verified delivery arrived in the last 15 minutes. Check the delivery list of the App, the secret and the URL `<public_url>/api/webhook` |
 | Settings cannot be saved | The page is read only when the file or the server manages that section; it says why. Edit the file, or see [settings](23-settings.md) |
 
-Quick answers are in the [FAQ](24-faq.md). Still stuck? Open an issue with the command, the output (token redacted) and `mitoshi version`.
+Quick answers are in the [FAQ](24-faq.md). Still stuck? Open an issue with the command, the output (token redacted) and `mitoshi version`. For a team server, `mitoshi support-bundle` writes one file with what a maintainer asks for, without your secrets and names ([support-bundle](10-cli-tui-mcp.md#support-bundle)); send it in private, not in the issue.

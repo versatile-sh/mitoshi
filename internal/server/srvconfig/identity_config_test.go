@@ -40,7 +40,7 @@ func TestIdentityOIDCConfigAndSecrets(t *testing.T) {
 		"MITOSHI_IDP_SECRET": "idp", "MITOSHI_SCIM_TOKEN": strings.Repeat("s", 32),
 	}
 	s, err := c.Resolve(func(k string) string { return env[k] })
-	if err != nil || s.IDPSecret != "idp" || s.SCIMToken != strings.Repeat("s", 32) {
+	if err != nil || s.IDPSecret.Get() != "idp" || s.SCIMToken.Get() != strings.Repeat("s", 32) {
 		t.Fatalf("secrets = %+v err=%v", s, err)
 	}
 	env["MITOSHI_SCIM_TOKEN"] = "short"

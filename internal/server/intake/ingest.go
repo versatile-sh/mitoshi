@@ -11,6 +11,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/reach"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
@@ -30,6 +31,14 @@ type ingestLine struct {
 }
 
 func (s *Handlers) ingestRef(w http.ResponseWriter, r *http.Request) (model.RunRef, bool) {
+	ref, ok := s.claimedRef(w, r)
+	if ok {
+		reach.AddRepo(r.Context(), ref.Repo)
+	}
+	return ref, ok
+}
+
+func (s *Handlers) claimedRef(w http.ResponseWriter, r *http.Request) (model.RunRef, bool) {
 	tok := httpx.Bearer(r)
 	q := r.URL.Query()
 	if s.opt.OIDC != nil && !strings.HasPrefix(tok, model.TokenPrefix) {

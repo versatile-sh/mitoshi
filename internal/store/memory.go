@@ -49,6 +49,7 @@ type memory struct {
 	analyses   map[model.RunRef][]memAnalysis
 	audit      []memAudit
 	heads      map[string]auditHead
+	marks      markBook
 	cache      map[string]model.CacheEntry
 	prefs      map[string][]byte
 	quarantine map[string][]model.QuarantineEntry
@@ -345,6 +346,9 @@ func (m *memory) AuditEntries(ctx context.Context, tenant string) ([]model.Audit
 }
 
 func (m *memory) Prune(ctx context.Context, before time.Time) (int, error) {
+	if err := requireMaintenance(ctx); err != nil {
+		return 0, err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	n := 0
@@ -363,6 +367,9 @@ func (m *memory) Prune(ctx context.Context, before time.Time) (int, error) {
 }
 
 func (m *memory) PruneAnalyses(ctx context.Context, before time.Time) (int, error) {
+	if err := requireMaintenance(ctx); err != nil {
+		return 0, err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	n := m.pruneTestResults(before)
@@ -416,6 +423,9 @@ func (m *memory) ScanAudit(ctx context.Context, tenant string, after int64, desc
 }
 
 func (m *memory) PruneAudit(ctx context.Context, before time.Time) (int, error) {
+	if err := requireMaintenance(ctx); err != nil {
+		return 0, err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	kept := m.audit[:0:0]

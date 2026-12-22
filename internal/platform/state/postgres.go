@@ -46,21 +46,31 @@ func orObject(b []byte) []byte {
 
 type pgSessions struct{ *postgresState }
 
-func (p pgSessions) sealToken(id, token string) []byte {
-	if token == "" {
+func (p pgSessions) sealed(aad, text string) []byte {
+	if text == "" {
 		return nil
 	}
-	return p.seal.Seal(token, id)
+	return p.seal.Seal(text, aad)
+}
+
+func hintRow(id string) string { return id + "/hint" }
+
+const sessionInsert = `INSERT INTO sessions (id, login, sub, email, token_enc, data, exp, seen, provider, provider_sid, opened, hint_enc)
+	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`
+
+func (p pgSessions) args(s Session) []any {
+	h, opened := HashID(s.ID), s.Opened
+	if opened.IsZero() {
+		opened = s.Seen
+	}
+	return []any{h, s.Login, s.Sub, s.Email, p.sealed(h, s.Token), orObject(s.Data), s.Exp, s.Seen, s.Provider, s.ProviderSID, opened, p.sealed(hintRow(h), s.Hint)}
 }
 
 func (p pgSessions) Put(ctx context.Context, s Session) error {
-	h := HashID(s.ID)
 	return p.tx(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO sessions (id, login, sub, email, token_enc, data, exp, seen)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-			ON CONFLICT (id) DO UPDATE SET login = EXCLUDED.login, sub = EXCLUDED.sub, email = EXCLUDED.email,
-			token_enc = EXCLUDED.token_enc, data = EXCLUDED.data, exp = EXCLUDED.exp, seen = EXCLUDED.seen`,
-			h, s.Login, s.Sub, s.Email, p.sealToken(h, s.Token), orObject(s.Data), s.Exp, s.Seen)
+		_, err := tx.Exec(ctx, sessionInsert+` ON CONFLICT (id) DO UPDATE SET login = EXCLUDED.login, sub = EXCLUDED.sub, email = EXCLUDED.email,
+			token_enc = EXCLUDED.token_enc, data = EXCLUDED.data, exp = EXCLUDED.exp, seen = EXCLUDED.seen,
+			provider = EXCLUDED.provider, provider_sid = EXCLUDED.provider_sid, opened = EXCLUDED.opened, hint_enc = EXCLUDED.hint_enc`, p.args(s)...)
 		return err
 	})
 }
@@ -73,12 +83,16 @@ type sessionRow struct {
 	rotatedTo         string
 	rotatedSID        []byte
 	rotatedUntil      *time.Time
+	provider, sid     string
+	opened            time.Time
+	hint              []byte
 }
 
 func loadSession(ctx context.Context, tx pgx.Tx, h string) (sessionRow, bool, error) {
 	var r sessionRow
-	err := tx.QueryRow(ctx, `SELECT login, sub, email, token_enc, data, exp, seen, rotated_to, rotated_sid, rotated_until
-		FROM sessions WHERE id = $1`, h).Scan(&r.login, &r.sub, &r.email, &r.token, &r.data, &r.exp, &r.seen, &r.rotatedTo, &r.rotatedSID, &r.rotatedUntil)
+	err := tx.QueryRow(ctx, `SELECT login, sub, email, token_enc, data, exp, seen, rotated_to, rotated_sid, rotated_until, provider, provider_sid, opened, hint_enc
+		FROM sessions WHERE id = $1`, h).Scan(&r.login, &r.sub, &r.email, &r.token, &r.data, &r.exp, &r.seen, &r.rotatedTo, &r.rotatedSID, &r.rotatedUntil,
+		&r.provider, &r.sid, &r.opened, &r.hint)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return sessionRow{}, false, nil
 	}
@@ -116,7 +130,10 @@ func (p pgSessions) Get(ctx context.Context, id string, now time.Time) (Session,
 				return nil
 			}
 		}
-		out = Session{ID: id, Login: r.login, Sub: r.sub, Email: r.email, Token: token, Data: r.data, Exp: r.exp, Seen: r.seen}
+		out = Session{ID: id, Login: r.login, Sub: r.sub, Email: r.email, Token: token, Data: r.data, Exp: r.exp, Seen: r.seen, Provider: r.provider, ProviderSID: r.sid, Opened: r.opened}
+		if r.hint != nil {
+			out.Hint, _ = p.seal.Open(r.hint, hintRow(h))
+		}
 		found = true
 		return nil
 	})
@@ -125,18 +142,17 @@ func (p pgSessions) Get(ctx context.Context, id string, now time.Time) (Session,
 
 func (p pgSessions) Touch(ctx context.Context, id string, seen time.Time) error {
 	return p.tx(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE sessions SET seen = $2 WHERE id = $1 AND rotated_to = '' AND seen < $2 - make_interval(secs => $3)`,
+		_, err := tx.Exec(ctx, `UPDATE sessions SET seen = $2 WHERE id = $1 AND rotated_to = '' AND seen < $2::timestamptz - make_interval(secs => $3)`,
 			HashID(id), seen, touchEvery.Seconds())
 		return err
 	})
 }
 
 func (p pgSessions) Update(ctx context.Context, s Session) (bool, error) {
-	h := HashID(s.ID)
 	var n int64
 	err := p.tx(ctx, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE sessions SET login = $2, sub = $3, email = $4, token_enc = $5, data = $6, exp = $7, seen = $8
-			WHERE id = $1 AND rotated_to = ''`, h, s.Login, s.Sub, s.Email, p.sealToken(h, s.Token), orObject(s.Data), s.Exp, s.Seen)
+		tag, err := tx.Exec(ctx, `UPDATE sessions SET login = $2, sub = $3, email = $4, token_enc = $5, data = $6, exp = $7, seen = $8,
+			provider = $9, provider_sid = $10, opened = $11, hint_enc = $12 WHERE id = $1 AND rotated_to = ''`, p.args(s)...)
 		n = tag.RowsAffected()
 		return err
 	})
@@ -147,14 +163,14 @@ func (p pgSessions) Rotate(ctx context.Context, oldID string, next Session, grac
 	oldH, nextH := HashID(oldID), HashID(next.ID)
 	var moved bool
 	err := p.tx(ctx, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE sessions SET rotated_to = $2, rotated_sid = $3, rotated_until = $4, exp = $4, token_enc = NULL, data = '{}'
+		tag, err := tx.Exec(ctx, `UPDATE sessions SET rotated_to = $2, rotated_sid = $3, rotated_until = $4, exp = $4,
+			token_enc = NULL, hint_enc = NULL, provider = '', provider_sid = '', data = '{}'
 			WHERE id = $1 AND rotated_to = ''`, oldH, nextH, p.seal.Seal(next.ID, oldH), graceUntil)
 		if err != nil || tag.RowsAffected() == 0 {
 			return err
 		}
 		moved = true
-		_, err = tx.Exec(ctx, `INSERT INTO sessions (id, login, sub, email, token_enc, data, exp, seen) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-			nextH, next.Login, next.Sub, next.Email, p.sealToken(nextH, next.Token), orObject(next.Data), next.Exp, next.Seen)
+		_, err = tx.Exec(ctx, sessionInsert, p.args(next)...)
 		return err
 	})
 	return moved, err
@@ -187,12 +203,18 @@ func (p pgSessions) Delete(ctx context.Context, id string) (Session, bool, error
 }
 
 func (p pgSessions) DeleteBy(ctx context.Context, sel Selector) ([]Session, error) {
-	login, subject := lower(sel.Login), lower(sel.Subject)
+	return p.end(ctx, `($1 <> '' AND lower(login) = $1) OR ($2 <> '' AND sub <> '' AND (lower(sub) = $2 OR email = $2))`, lower(sel.Login), lower(sel.Subject))
+}
+
+func (p pgSessions) EndAtProvider(ctx context.Context, end ProviderEnd) ([]Session, error) {
+	return p.end(ctx, `$1 <> '' AND provider = $1 AND opened <= $4
+		AND (($2 <> '' AND provider_sid = $2) OR ($3 <> '' AND sub = $3 AND ($2 = '' OR provider_sid = '')))`, end.Provider, end.SID, end.Subject, end.Before)
+}
+
+func (p pgSessions) end(ctx context.Context, where string, args ...any) ([]Session, error) {
 	var out []Session
 	err := p.tx(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `DELETE FROM sessions WHERE rotated_to = ''
-			AND (($1 <> '' AND lower(login) = $1) OR ($2 <> '' AND sub <> '' AND (lower(sub) = $2 OR email = $2)))
-			RETURNING id, login, sub`, login, subject)
+		rows, err := tx.Query(ctx, `DELETE FROM sessions WHERE rotated_to = '' AND (`+where+`) RETURNING id, login, sub`, args...)
 		if err != nil {
 			return err
 		}

@@ -15,6 +15,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/reach"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 )
@@ -56,6 +57,7 @@ func (s *Handlers) Badge(w http.ResponseWriter, r *http.Request) {
 	var v e2estats.Verdict
 	q := r.URL.Query()
 	if workflow, branch, ok := open.Names(q.Get("workflow"), q.Get("branch")); ok {
+		reach.AddRepo(r.Context(), open.Repo)
 		v = s.badgeVerdict(r.Context(), open.Repo, workflow, branch)
 	}
 	svg := badge.SVG(v.Passed, v.Failed)

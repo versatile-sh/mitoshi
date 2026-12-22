@@ -49,16 +49,13 @@ func (b *Postgres) Subscribe(ctx context.Context, kinds ...string) <-chan Event 
 	return b.h.subscribe(ctx, kinds)
 }
 
-// Run listens until ctx ends, reconnecting after a failure and sending a Resync to every subscriber once it listens again.
+// Run listens until ctx ends, reconnecting after a failure. Every time it begins to listen it sends a Resync, because what was published before that was not heard.
 func (b *Postgres) Run(ctx context.Context) error {
-	needResync := false
 	for ctx.Err() == nil {
 		conn, err := b.pool.Direct(ctx)
 		if err == nil {
 			if _, err = conn.Exec(ctx, "LISTEN "+channel); err == nil {
-				if needResync {
-					b.h.resync()
-				}
+				b.h.resync()
 				for err == nil {
 					var n *pgconn.Notification
 					n, err = conn.WaitForNotification(ctx)
@@ -72,7 +69,6 @@ func (b *Postgres) Run(ctx context.Context) error {
 			}
 			_ = conn.Close(context.Background())
 		}
-		needResync = true
 		select {
 		case <-ctx.Done():
 		case <-time.After(b.reconnect):

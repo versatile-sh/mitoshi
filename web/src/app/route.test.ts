@@ -462,6 +462,7 @@ describe('href', () => {
       ...(['insights', 'logs', 'trends'] as const).map((tab): Route => ({ name: 'pick', tab })),
       { name: 'login' },
       { name: 'login', error: 'denied' },
+      { name: 'login', error: 'login_failed', reason: 'level_too_low', provider: 'okta', request: 'a1B2' },
       { name: 'setup' },
       { name: 'setup', token: 'a1b2-c3' },
       { name: 'setup', token: 'a1b2-c3', error: 'github_refused' },

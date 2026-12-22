@@ -1,0 +1,253 @@
+{
+  "id": "mitoshi-test",
+  "realm": "mitoshi-test",
+  "displayName": "Test values only, never for a real server",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "bruteForceProtected": false,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA256",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyCodeReusable": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "ci-viewer",
+        "description": "Reads the runs"
+      },
+      {
+        "name": "ci-owner",
+        "description": "Runs Mitoshi"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "name": "platform",
+      "realmRoles": [
+        "ci-owner"
+      ]
+    },
+    {
+      "name": "quality",
+      "realmRoles": [
+        "ci-viewer"
+      ]
+    },
+    {
+      "name": "sales"
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "mitoshi",
+      "name": "Mitoshi under test, test values only",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "test-value-client-secret-mitoshi",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "http://127.0.0.1:7999/auth/callback/keycloak"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:7999/",
+        "backchannel.logout.url": "http://127.0.0.1:7999/auth/backchannel-logout/keycloak",
+        "backchannel.logout.session.required": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "mitoshi-otp",
+      "name": "Mitoshi under test, test values only",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "test-value-client-secret-mitoshi-otp",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "http://127.0.0.1:7999/auth/callback/keycloak-otp"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:7999/",
+        "backchannel.logout.url": "http://127.0.0.1:7999/auth/backchannel-logout/keycloak-otp",
+        "backchannel.logout.session.required": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "ada",
+      "enabled": true,
+      "email": "ada@mitoshi.test",
+      "emailVerified": true,
+      "firstName": "Ada",
+      "lastName": "Test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-value-password-ada"
+        }
+      ],
+      "groups": [
+        "/platform"
+      ]
+    },
+    {
+      "username": "vera",
+      "enabled": true,
+      "email": "vera@mitoshi.test",
+      "emailVerified": true,
+      "firstName": "Vera",
+      "lastName": "Test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-value-password-vera"
+        }
+      ],
+      "groups": [
+        "/quality"
+      ]
+    },
+    {
+      "username": "tess",
+      "enabled": true,
+      "email": "tess@mitoshi.test",
+      "emailVerified": true,
+      "firstName": "Tess",
+      "lastName": "Test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-value-password-tess"
+        },
+        {
+          "type": "otp",
+          "userLabel": "test value",
+          "secretData": "{\"value\":\"test-value-otp-seed\"}",
+          "credentialData": "{\"subType\":\"totp\",\"digits\":6,\"counter\":0,\"period\":30,\"algorithm\":\"HmacSHA256\"}"
+        }
+      ],
+      "groups": [
+        "/quality"
+      ]
+    },
+    {
+      "username": "otto",
+      "enabled": true,
+      "email": "otto@mitoshi.test",
+      "emailVerified": true,
+      "firstName": "Otto",
+      "lastName": "Test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-value-password-otto"
+        }
+      ],
+      "groups": [
+        "/sales"
+      ]
+    },
+    {
+      "username": "dora",
+      "enabled": true,
+      "email": "dora@mitoshi.test",
+      "emailVerified": true,
+      "firstName": "Dora",
+      "lastName": "Test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-value-password-dora"
+        }
+      ],
+      "groups": [
+        "/quality"
+      ]
+    },
+    {
+      "username": "root",
+      "enabled": true,
+      "email": "root@mitoshi.test",
+      "emailVerified": true,
+      "firstName": "Root",
+      "lastName": "Test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-value-password-root"
+        }
+      ],
+      "clientRoles": {
+        "realm-management": [
+          "realm-admin"
+        ]
+      }
+    }
+  ]
+}
