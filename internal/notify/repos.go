@@ -11,11 +11,12 @@ const maxSinkRepos = 200
 
 var repoPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/(\*|[A-Za-z0-9_.-]+)$`)
 
-func (s Spec) validateRepos() error {
-	if len(s.Repos) > maxSinkRepos {
-		return fmt.Errorf("repos has %d entries, at most %d", len(s.Repos), maxSinkRepos)
+// CheckRepos refuses a list that is too long or holds an entry that is neither owner/name nor owner/*.
+func CheckRepos(list []string) error {
+	if len(list) > maxSinkRepos {
+		return fmt.Errorf("repos has %d entries, at most %d", len(list), maxSinkRepos)
 	}
-	for _, r := range s.Repos {
+	for _, r := range list {
 		if !repoPattern.MatchString(r) {
 			return fmt.Errorf("repos %q must be owner/name or owner/*", r)
 		}
@@ -23,10 +24,13 @@ func (s Spec) validateRepos() error {
 	return nil
 }
 
-// Takes reports whether the sink is told about repo: one it lists, one of an owner it lists as owner/*, or any when it lists none.
-func (s Spec) Takes(repo string) bool {
+// Covers reports whether repo is one that list names, or one of an owner it names as owner/*; an empty list covers every repository.
+func Covers(list []string, repo string) bool {
 	owner, _, full := strings.Cut(repo, "/")
-	return len(s.Repos) == 0 || full && slices.ContainsFunc(s.Repos, func(r string) bool {
+	return len(list) == 0 || full && slices.ContainsFunc(list, func(r string) bool {
 		return strings.EqualFold(r, repo) || strings.EqualFold(r, owner+"/*")
 	})
 }
+
+// Takes reports whether the sink is told about repo.
+func (s Spec) Takes(repo string) bool { return Covers(s.Repos, repo) }

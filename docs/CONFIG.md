@@ -237,6 +237,28 @@ tests:
   media: on_demand
 ```
 
+## issues
+
+The page of a failed or flaky end-to-end test has **New issue**: it opens the form of a new issue with its title and text filled in. GitHub needs no configuration and is always offered, for the repository of the run. `issues.jira` adds a Jira project.
+
+| Key | Meaning |
+| --- | --- |
+| `site` | The https address of the Jira site, with its path when it has one |
+| `project` | The number (`id`) of the project, not its key |
+| `issue_type` | The number (`id`) of the issue type |
+| `repos` | Optional. The repositories this project is for, as `owner/name` or `owner/*`; without it, every repository. The first entry that covers a repository is the one offered |
+
+```yaml
+issues:
+  jira:
+    - { site: "https://jira.example.com", project: 10000, issue_type: 10004, repos: ["acme/*"] }
+```
+
+- Mitoshi only builds the address. It holds no credential of a tracker and calls none: a person reads the text and sends it in their own session.
+- To find both numbers, open `<site>/rest/api/2/issue/<KEY-1>?expand=names` for an issue that exists and read `fields.project.id` and `fields.issuetype.id`.
+- The address is the one of an [Atlassian article](https://confluence.atlassian.com/jirakb/how-to-create-issues-using-direct-html-links-in-jira-159474.html), and Atlassian does not support it: the article is for Jira Data Center before 9.0, later versions turned it off, and Jira Cloud makes no promise about it. Try it once with your site. Where the form opens empty, **Copy the text** in the same menu has the whole text.
+- Like `exports`, `issues` is refused in a file found by name in the working directory; pass the file with `--config`.
+
 ## github actions
 
 `github.actions.write` (default `false`) switches the portal actions that write to GitHub: rerun a run, rerun its failed jobs, cancel it, dispatch a workflow, approve a pull request and merge it. While it is false the buttons are hidden and the routes answer 404. The local file reads it under `github`; the team server reads `github.actions.write` in its JSON configuration. A change needs a restart.

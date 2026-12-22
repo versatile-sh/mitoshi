@@ -12,7 +12,7 @@ Mitoshi can push the CI data of every repository it follows into the observabili
 
 The `exports` block is read by `serve` and `server` only. Mitoshi exports a run once, when it has completed and its jobs are read, whether or not somebody opened it, and only if it completed after the process started, so a restart never replays history: a run that ended while the server was off is never exported, nor is one that ended more than 6 hours before a server that was asleep saw it. An export reads every completed run in full, for its findings; the cost is in [CONFIG.md](CONFIG.md#a-completed-run). While the GitHub budget is low a run is exported without them: its span has no `mitoshi.findings.count`. A local `serve` that reads on demand exports only the runs somebody opens. Settings are read at start; restart to change them.
 
-A config file found by name in the working directory cannot turn on `exports` or an incident sink: such a file is refused with a message to pass it with `--config`, the same rule that protects external detectors. A file given with `--config`, the user file and the `server` `actions_config` are trusted.
+A config file found by name in the working directory cannot turn on `exports`, an incident sink or [`issues`](CONFIG.md#issues): such a file is refused with a message to pass it with `--config`, the same rule that protects external detectors. A file given with `--config`, the user file and the `server` `actions_config` are trusted.
 
 ## Set up in 3 steps
 

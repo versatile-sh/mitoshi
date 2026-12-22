@@ -99,7 +99,7 @@ func (s Spec) Validate() error {
 			return err
 		}
 	}
-	return s.validateRepos()
+	return CheckRepos(s.Repos)
 }
 
 func parseOn(o string) (kind, limit string, err error) {

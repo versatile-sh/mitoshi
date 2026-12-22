@@ -183,6 +183,51 @@
         }
       }
     },
+    "issues": {
+      "description": "Where a person can open an issue about a failed browser test, beside the issues of the repository on GitHub. Mitoshi only builds a link with the text in it: it holds no credential and calls no tracker.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "jira": {
+          "description": "Jira projects; the first one that covers a repository is offered on its failed tests.",
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["site", "project", "issue_type"],
+            "properties": {
+              "site": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^https://[^/?#@\\s]+(/[^?#@\\s]*)?$",
+                "description": "The address of the Jira site, such as https://acme.atlassian.net."
+              },
+              "project": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The number (id) of the project, not its key."
+              },
+              "issue_type": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The number (id) of the issue type."
+              },
+              "repos": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.-]+/(\\*|[A-Za-z0-9_.-]+)$"
+                },
+                "description": "The only repositories this project is for: owner/name, or owner/* for every repository of an owner. Without it, every repository."
+              }
+            }
+          }
+        }
+      }
+    },
     "tests": {
       "description": "Per-test reports read from run artifacts.",
       "type": "object",
