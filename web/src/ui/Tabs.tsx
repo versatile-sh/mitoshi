@@ -1,5 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { Carry, regionOf } from './Carry'
 import { revealInline } from './reveal'
+import { useSlide } from './slide'
 
 export type TabItem<T extends string> = { value: T; label: string; count?: number | undefined }
 
@@ -16,8 +18,11 @@ export const tabIds = (base: string, value: string) => ({
   panel: `${base}-panel-${value}`,
 })
 
+const MARK = ['::after'] as const
+
 export const Tabs = <T extends string>({ label, base, value, tabs, onChange }: TabsProps<T>) => {
   const list = useRef<HTMLDivElement>(null)
+  useSlide(list, '.tab.is-active', MARK, value)
   const counts = tabs.map((t) => t.count ?? 0).join()
   useEffect(
     function keepActiveTabInStrip() {
@@ -46,6 +51,14 @@ export const Tabs = <T extends string>({ label, base, value, tabs, onChange }: T
   }
   return (
     <div className="tabs" role="tablist" aria-label={label} ref={list} onKeyDown={move}>
+      <Carry
+        on={value}
+        order={tabs.map((t) => t.value)}
+        from={list}
+        region={(strip) =>
+          document.getElementById(tabIds(base, value).panel)?.parentElement ?? regionOf(strip)
+        }
+      />
       {tabs.map((t) => {
         const ids = tabIds(base, t.value)
         const on = t.value === value

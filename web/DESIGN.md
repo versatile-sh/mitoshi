@@ -2,7 +2,7 @@
 
 The app shares the landing page’s paper and ink surfaces, violet actions and focus rings. `src/ui/tokens.css` defines both themes. Space Grotesk sets titles and figures, Noto Sans sets interface text and JetBrains Mono sets badges, logs and measurements. The compact type scale and density settings keep the existing panel geometry.
 
-Success uses green, failure red, running blue, queued amber and skipped muted ink. Labels, icons and patterns identify states alongside color. The live pill uses a lime dot and a pulsing halo. Motion uses transform and opacity and respects reduced motion.
+Success uses green, failure red, running blue, queued amber and skipped muted ink. Labels, icons and patterns identify states alongside color. The live pill uses a lime dot and a pulsing halo. What moves, for how long and with which part of the kit is in [Movement](#movement).
 
 ## Chart palette
 
@@ -47,6 +47,36 @@ Color says what a step was. The state of the job is said by shape, never by colo
 | Matrix group | thin summary bar with end caps in the accent ink, never grey; red when a shard failed | `--accent-line`, `--bar-fail` |
 
 The queue series of a trend (`--chart-queue`) uses the same amber as the lead segment. The failure ring keeps its own red to stay distinguishable from the step colors under simulated color blindness. A step kind is never a flat grey: `other` is a hatch.
+
+## Movement
+
+Nothing on a page is swapped without a movement, and no movement is something to look at. It says what a change did: this came, this left, this is the same row in another place. The kit does it, so a page moves because it is built from the parts of the kit, and never with an animation of its own.
+
+| What changes | What moves | Part of the kit |
+| --- | --- | --- |
+| The page | The content fades over: 10 px sideways into a thing or back out of it, 8 px up between pages of one level | `go` (`src/app/navigate.ts`) |
+| A tab, a view, an attempt, a filter | What was swapped fades over, old and new at once, 10 px toward the side the reader went to; the mark of the strip slides to the new choice | `Tabs`, `Segmented`, `AttemptStrip` |
+| The item of the menu | The active mark slides to it | `useSlide` |
+| Something that opens, closes or grows | Its content fades, and the blocks under it glide to their new place | `Collapse`, `PageMotion` (mounted once, in `App`) |
+| The order or the rows of a list | A row that stays glides, a new one fades in, one that left fades out | `Table`, and `useFlip` for any other list |
+| A figure | Its digits roll, up for more and down for less | `Stat` |
+| The data of a chart | The marks grow in once, then go from the old value to the new one | the chart forms, `Donut`, `Trendline`, `ShareStack`, `Meter` |
+| A placeholder that becomes content | The placeholder fades out over it | `Skeleton` |
+| Any other content with a name of its own | The old content fades out over the new one, and the height is kept | `Swap` |
+| A dialog, a drawer, a menu, a hint | It fades in and out where it was called, and keeps its content until it is gone | the overlays |
+
+- **Time.** `--duration-out` (150 ms) for what leaves, `--duration-in` (160 ms) for what answers the pointer, `--duration-settle` (220 ms) for what comes or glides, `--duration-morph` (300 ms) for the marks of a chart. Nothing takes more than 320 ms. `MOTION` and `EASE` of `src/lib/motion.ts` are the same values for a movement that code starts. Only a mark that means "this is under way" runs longer, in a loop, and it goes when the thing ends: a spinner, the dot and the bar of a live run, the line of a fetch.
+- **Only `transform` and `opacity`** move, and colors change in place. The layout takes its final size at once and the movement starts from where things stood. So the new content can be read and clicked from the first frame, nothing waits for a movement, and a click in the middle of one starts the next from what is on screen.
+- **No layout shift.** `e2e/motion.e2e.ts` changes a tab, a view, a filter, a range, a search and more, records every `layout-shift` the browser reports, also the ones right after a click that it would forgive, and expects none. It also holds the longest movement, the properties that move, that nothing still moves at rest, and that a table of 300 rows moves only the rows on screen.
+- **Nothing moves for a reader who asked for less** (`prefers-reduced-motion`). The rule in `base.css` stops every movement of a stylesheet, and code asks `prefersReducedMotion()` first.
+- **When not.** A clock that ticks, a log that grows and text that is typed change in place. A page that opens fades in once and its blocks take their place while it fills. A list that loses more than 12 rows at once is another list: only the new one fades in. Content of more than 1,500 elements goes at once, because a copy of it costs more than the fade is worth.
+
+Four things the browser does, and why the kit is built as it is:
+
+- React moves the node of a row when a list is sorted, and a node that moves starts its CSS animations again. An entrance never sits on something inside a row.
+- A glide starts in the same task as the change that caused it, from a layout effect or a mutation observer. From an animation frame or a resize observer the browser counts the move as a layout shift, although nobody sees one.
+- A box that scrolls or clips counts as shifted even when a transform holds it in place, so the movement goes on a plain box around it.
+- An entrance fills `backwards`, never `both`: `both` keeps the effect and its layer after the end.
 
 ## Lists of failures
 

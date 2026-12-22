@@ -27,12 +27,6 @@
     opacity: 0;
   }
 }
-@keyframes row-in {
-  from {
-    opacity: 0;
-    transform: translateY(-2px);
-  }
-}
 @keyframes fade-out {
   to {
     opacity: 0;
@@ -41,25 +35,51 @@
 @keyframes view-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translate(var(--vt-x, 0px), var(--vt-y, 8px));
+  }
+}
+@keyframes view-out {
+  to {
+    opacity: 0;
+    transform: translate(calc(var(--vt-x, 0px) * -1), calc(var(--vt-y, 8px) * -1));
   }
 }
 .tip[data-closing][data-placement] {
   animation: fade-out var(--duration-out) var(--ease-settle) both;
 }
 .shell-content > .page,
-.shell-content > main,
-[role='tabpanel'] {
-  animation: page-in var(--duration-page) var(--ease-settle) both;
+.shell-content > main {
+  animation: page-in var(--duration-page) var(--ease-settle) backwards;
 }
-.cell-body > * {
-  animation: fade-up var(--duration-in) var(--ease-settle) both;
+.cell-body > *,
+.section-tabs > .segmented-host,
+.stat-sub,
+.stat > .spark,
+.stat-gauge {
+  animation: fade-up var(--duration-in) var(--ease-settle) backwards;
 }
-tbody > tr:nth-child(-n + 12) {
-  animation: row-in var(--duration-in) var(--ease-settle) both;
+[data-ghost],
+[data-ghost] * {
+  animation: none !important;
+  transition: none !important;
+}
+[data-ghost] {
+  pointer-events: none;
+}
+[data-sliding] {
+  z-index: calc(var(--z-sticky) + 2);
+  background: radial-gradient(var(--dot) 1px, transparent 1px) -1rem 0 / 1.5rem 1.5rem var(--canvas);
 }
 html[data-vt] {
   view-transition-name: none;
+}
+html[data-vt='in'] {
+  --vt-x: 10px;
+  --vt-y: 0px;
+}
+html[data-vt='out'] {
+  --vt-x: -10px;
+  --vt-y: 0px;
 }
 html[data-vt] .shell-content {
   view-transition-name: content;
@@ -72,13 +92,17 @@ html[data-vt] [role='tabpanel'] {
 ::view-transition-group(content) {
   animation-duration: 0s;
 }
+::view-transition {
+  pointer-events: none;
+}
 ::view-transition-old(content) {
-  animation: fade-out var(--duration-out) var(--ease-settle) both;
+  animation: view-out var(--duration-out) var(--ease-settle) both;
 }
 ::view-transition-new(content) {
-  animation: view-in var(--duration-page) var(--ease-settle) var(--duration-out) both;
+  animation: view-in var(--duration-settle) var(--ease-settle) both;
 }
 .collapse {
+  position: relative;
   display: grid;
   grid-template-rows: 0fr;
 }
@@ -116,9 +140,11 @@ html[data-vt] [role='tabpanel'] {
   }
   .shell-content > .page,
   .shell-content > main,
-  [role='tabpanel'],
   .cell-body > *,
-  tbody > tr {
+  .section-tabs > .segmented-host,
+  .stat-sub,
+  .stat > .spark,
+  .stat-gauge {
     animation: none;
   }
   .shell-top[data-fetching]::after {
@@ -157,4 +183,39 @@ html[data-vt] [role='tabpanel'] {
   to {
     transform: scaleX(1);
   }
+}
+.swap {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+}
+.swap-now {
+  min-inline-size: 0;
+}
+.swap-ghost {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  pointer-events: none;
+}
+.stat-figure {
+  display: inline-block;
+}
+.roll-copy {
+  position: absolute;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.roll {
+  position: relative;
+  display: inline-block;
+  clip-path: inset(0 -0.1em);
+}
+.roll > span {
+  display: inline-block;
+}
+.roll > .roll-was {
+  position: absolute;
+  inset: 0;
 }

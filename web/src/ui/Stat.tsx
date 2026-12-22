@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import { panelParam } from '../lib/panelLink'
+import { Figure } from './Figure'
 import { Icon } from './Icon'
 import { PanelHead, type SeeAll } from './PanelHead'
 import { RouteLink } from './RouteLink'
@@ -25,22 +26,6 @@ export type StatProps = {
   stale?: boolean
   drill?: SeeAll
 }
-
-const UNIT = /(\d[\d.,]*)|([^\d]+)/g
-
-const Figure = ({ text }: { text: string }) => (
-  <>
-    {Array.from(text.matchAll(UNIT), (m, i) =>
-      m[1] ? (
-        <span key={i}>{m[1]}</span>
-      ) : (
-        <span key={i} className="stat-unit">
-          {m[2]}
-        </span>
-      ),
-    )}
-  </>
-)
 
 export const Stat = ({
   id,
@@ -100,7 +85,11 @@ export const Stat = ({
             ) : null}
           </p>
           {sub ? (
-            <p className="stat-sub" {...(typeof sub === 'string' ? { title: sub } : {})}>
+            <p
+              key={/\d/.test(value ?? '') ? 'figure' : 'none'}
+              className="stat-sub"
+              {...(typeof sub === 'string' ? { title: sub } : {})}
+            >
               {sub}
             </p>
           ) : null}

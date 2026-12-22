@@ -1,6 +1,7 @@
 import { Suspense, useDeferredValue, useLayoutEffect, useMemo, type ReactNode } from 'react'
 import { Boundary } from '../ui/Boundary'
 import { CrashState } from '../ui/CrashState'
+import { PageMotion } from '../ui/PageMotion'
 import type { AppConfig } from '../model/types'
 import { loginRequired } from '../features/login/read'
 import { OverviewPage } from '../features/overview/OverviewPage'
@@ -127,6 +128,7 @@ export const App = ({ config }: { config: AppConfig }) => {
               <Page route={route} mode={config.mode} />
             </Suspense>
           </Boundary>
+          <PageMotion address={hash} />
         </ShownHashProvider>
       </Shell>
     </ConfigProvider>

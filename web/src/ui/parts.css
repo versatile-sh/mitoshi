@@ -202,6 +202,13 @@
   padding: var(--space-6) var(--gutter-page) var(--space-6);
   grid-template-columns: minmax(0, 1fr);
 }
+@media (min-height: 34rem) {
+  @container main (min-width: 59rem) {
+    .page {
+      padding-block-start: var(--space-4);
+    }
+  }
+}
 .page-body {
   display: grid;
   gap: var(--gutter-card);
@@ -1338,14 +1345,6 @@
   display: block;
   inline-size: 100%;
   block-size: 100%;
-  transform-origin: center;
-  animation: donut-in var(--duration-page) var(--ease-settle) both;
-}
-@keyframes donut-in {
-  from {
-    opacity: 0;
-    transform: scale(0.94);
-  }
 }
 .donut-track {
   fill: none;
