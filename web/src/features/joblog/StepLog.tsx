@@ -16,7 +16,7 @@ const NO_FOCUS = {}
 const why = (step: StepView): { title: string; children: string } =>
   step.conclusion === 'skipped'
     ? { title: 'This step was skipped', children: 'It wrote no log.' }
-    : { title: 'No output', children: 'This step wrote nothing to the log.' }
+    : { title: 'No output', children: 'The log has no lines for this step.' }
 
 /** What one step wrote, in the place where the step was picked: the same viewer as the whole log, cut to its lines. */
 export const StepLog = ({ view, job, step }: { view: RunView; job: JobView; step: StepView }) => {

@@ -1,6 +1,6 @@
 import type { GraphEdge } from './graph'
 import type { Layout } from './layout'
-import { HEAD, LEG, legColumns, NODE_WIDTH } from './node'
+import { HEAD, LEG, NODE_WIDTH } from './node'
 import type { Box } from './plan'
 import type { Rect } from './viewport'
 
@@ -26,7 +26,7 @@ export const spotsOf = (boxes: readonly Box[], layout: Layout): Spot[] =>
         width: at.width,
         height: at.height,
       }))
-    const rows = Math.ceil(box.legs.length / legColumns(box.legs.length))
+    const rows = Math.ceil(box.legs.length / Math.round(at.width / NODE_WIDTH))
     return box.legs.map((l, i) => ({
       job: l.job.id,
       box: box.id,

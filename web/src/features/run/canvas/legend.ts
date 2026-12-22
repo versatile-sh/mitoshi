@@ -1,4 +1,4 @@
-import type { Strip, Tone } from './strip'
+import type { Piece, Tone } from './strip'
 
 export type LegendKey = Tone | 'wait' | 'crit'
 
@@ -16,8 +16,8 @@ export const legendText: readonly (readonly [LegendKey, string])[] = [
 ]
 
 /** The marks that are on screen, so that a legend never explains what nobody sees. */
-export const marksOf = (strips: Iterable<Strip>, more: readonly LegendKey[] = []): LegendKey[] => {
+export const marksOf = (pieces: Iterable<Piece>, more: readonly LegendKey[] = []): LegendKey[] => {
   const seen = new Set<LegendKey>(more)
-  for (const s of strips) for (const p of s.pieces) seen.add(p.tone)
+  for (const p of pieces) seen.add(p.tone)
   return legendText.flatMap(([key]) => (seen.has(key) ? [key] : []))
 }

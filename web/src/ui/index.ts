@@ -14,16 +14,7 @@ export { Meter } from './Meter'
 export { Donut, DonutSkeleton, type DonutDatum, type DonutProps } from './Donut'
 export { ShareStack, type ShareStackProps } from './ShareStack'
 export { layoutShares, shareText, type ShareDatum } from './donutMath'
-export {
-  InTopBar,
-  NestedPages,
-  Page,
-  PageHold,
-  PageTools,
-  PageTop,
-  PageViews,
-  type PageWidth,
-} from './Page'
+export { InTopBar, NestedPages, Page, PageHold, PageTools, PageTop, PageViews, type PageWidth } from './Page'
 export { Note } from './Note'
 export { Row } from './Row'
 export { Segmented } from './Segmented'
@@ -68,7 +59,7 @@ export { Delta, type DeltaProps } from './Delta'
 export { RepoName } from './RepoName'
 export { OrgScope } from './OrgScope'
 export { Tabs, tabIds, type TabItem } from './Tabs'
-export { SectionTabs, sectionOf, type TabSection } from './SectionTabs'
+export { AtTabsEnd, SectionTabs, sectionOf, type TabSection } from './SectionTabs'
 export { RelativeTime } from './RelativeTime'
 export { Tip } from './Tip'
 export { Dialog } from './Dialog'

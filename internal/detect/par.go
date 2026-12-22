@@ -85,15 +85,29 @@ func (criticalPath) Detect(in model.Input) []model.Finding {
 		names = append(names, byID[id].Name)
 	}
 	wall := RunEnd(in.Run, now).Sub(RunStart(in.Run)).Seconds()
-	f := newFinding(in, "PAR002", "run", "Critical path: "+itoa(len(ids))+" jobs set the run end", model.SeverityInfo, "medium")
+	f := newFinding(in, "PAR002", "run", criticalPathTitle(len(ids)), model.SeverityInfo, "medium")
 	f.JobID = ids[len(ids)-1]
 	f.Vs = "wall clock " + f0(wall) + " s"
 	f.Evidence["jobs"] = metric(float64(len(ids)), "count")
 	f.Evidence["path_s"] = metric(pathS, "s")
 	f.Evidence["wall_s"] = metric(wall, "s")
-	f.Action = model.Action{Kind: "shorten_critical_path", Text: "Shorten or parallelize the " + itoa(len(ids)) + " jobs on this chain: they ran one after another up to the end of the " + f0(wall) + " s run, so only they set when it ends. Speeding up any other job does not shorten the run."}
+	f.Action = model.Action{Kind: "shorten_critical_path", Text: criticalPathAdvice(len(ids), wall)}
 	f.Untrusted = map[string]string{"path": strings.Join(names, " > ")}
 	return []model.Finding{f}
+}
+
+func criticalPathTitle(jobs int) string {
+	if jobs == 1 {
+		return "Critical path: 1 job sets the run end"
+	}
+	return "Critical path: " + nJobs(jobs) + " set the run end"
+}
+
+func criticalPathAdvice(jobs int, wall float64) string {
+	if jobs == 1 {
+		return "Shorten or split this job: it alone sets the end of the " + f0(wall) + " s run. Speeding up any other job does not shorten the run."
+	}
+	return "Shorten or parallelize the " + nJobs(jobs) + " on this chain: they ran one after another up to the end of the " + f0(wall) + " s run, so only they set when it ends. Speeding up any other job does not shorten the run."
 }
 
 // DominantStepMinS is the shortest step PAR004 reports: a step under it is too small to be worth splitting.
@@ -272,14 +286,14 @@ func (queueWait) Detect(in model.Input) []model.Finding {
 	if worst >= 300 {
 		sev = model.SeverityMedium
 	}
-	f := newFinding(in, "PAR006", "run", itoa(count)+" jobs waited for a runner: "+f0(total)+" s in total", sev, "high")
+	f := newFinding(in, "PAR006", "run", nJobs(count)+" waited for a runner: "+f0(total)+" s in total", sev, "high")
 	f.JobID = worstJob.ID
 	f.Vs = "rule: queue of at least " + f0(cfg.QueueMinS) + " s per job"
 	f.Evidence["jobs"] = metric(float64(count), "count")
 	f.Evidence["total_s"] = metric(total, "s")
 	f.Evidence["worst_s"] = metric(worst, "s")
 	f.Savings = model.Savings{Seconds: ptr(round2(worst)), Method: "upper bound: the longest wait removed; the gain on wall clock is bounded by the critical path"}
-	f.Action = model.Action{Kind: "add_runner_capacity", Text: "Add runner capacity or start fewer jobs at once: " + itoa(count) + " jobs waited at least " + f0(cfg.QueueMinS) + " s and the longest wait was " + f0(worst) + " s."}
+	f.Action = model.Action{Kind: "add_runner_capacity", Text: "Add runner capacity or start fewer jobs at once: " + nJobs(count) + " waited at least " + f0(cfg.QueueMinS) + " s and the longest wait was " + f0(worst) + " s."}
 	f.Untrusted = map[string]string{"worst_job": worstJob.Name}
 	return []model.Finding{f}
 }

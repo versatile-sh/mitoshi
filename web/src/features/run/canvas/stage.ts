@@ -2,13 +2,16 @@ import { createExternalStore, type ExternalStore } from '../../../lib/externalSt
 import { MOTION, prefersReducedMotion } from '../../../lib/motion'
 import { isModalOpen } from '../../../ui'
 import { listenHands, listenZoomKeys } from './gestures'
+import type { Flow } from './layout'
 import {
+  detailAt,
   dotPatch,
   fitView,
   heldView,
   limitsOf,
   revealView,
   STEP,
+  textScale,
   zoomAt,
   type Area,
   type Rect,
@@ -18,6 +21,7 @@ import {
 /** The surface the canvas lies on: it owns where the picture stands, outside React, so a gesture draws nothing again. */
 export type Stage = {
   percent: ExternalStore<number>
+  flow: ExternalStore<Flow>
   attach: (host: HTMLElement | null) => (() => void) | undefined
   content: (next: Area) => void
   hold: (on: boolean) => void
@@ -28,8 +32,11 @@ export type Stage = {
 
 const NONE: Area = { width: 0, height: 0 }
 
+const NARROW = 832
+
 export const createStage = (): Stage => {
   const percent = createExternalStore(100)
+  const flow = createExternalStore<Flow>('across')
   let host: HTMLElement | null = null
   let world: HTMLElement | null = null
   let dots: HTMLElement | null = null
@@ -42,10 +49,15 @@ export const createStage = (): Stage => {
   let moved = false
   let held = false
   let soft = false
+  let text = 0
   let gliding: ReturnType<typeof setTimeout> | undefined
+  let painted = 0
 
   const measure = (): void => {
-    if (host) room = { width: host.clientWidth, height: host.clientHeight }
+    if (!host) return
+    room = { width: host.clientWidth, height: host.clientHeight }
+    const frame = host.closest('.panel-frame') ?? host
+    if (frame.clientWidth > 0) flow.set(frame.clientWidth < NARROW ? 'down' : 'across')
   }
   const spread = (): void => {
     const next = dotPatch(view, room, patch, gap)
@@ -65,6 +77,12 @@ export const createStage = (): Stage => {
       }, MOTION.morph)
     } else delete host.dataset.glide
     world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`
+    const scale = textScale(view.z)
+    if (scale !== text) {
+      text = scale
+      world.style.setProperty('--text', scale.toFixed(3))
+    }
+    host.dataset.detail = detailAt(view.z)
     spread()
     percent.set(Math.round(view.z * 100))
   }
@@ -77,7 +95,7 @@ export const createStage = (): Stage => {
   const fit = (glide = true): void => {
     if (!ready()) return
     moved = false
-    place(fitView(picture, room), glide && placed)
+    place(fitView(picture, room), glide && host?.dataset.settled !== undefined)
     placed = true
   }
   const keep = (next: View, glide: boolean): void => place(heldView(next, picture, room), glide)
@@ -100,13 +118,18 @@ export const createStage = (): Stage => {
 
   return {
     percent,
+    flow,
     attach: (el) => {
       if (!el) return undefined
       host = el
       world = el.querySelector<HTMLElement>('[data-world]')
       dots = el.querySelector<HTMLElement>('[data-dots]')
       placed = false
+      text = 0
       measure()
+      painted = requestAnimationFrame(() => {
+        painted = requestAnimationFrame(() => (el.dataset.settled = ''))
+      })
       const observer = new ResizeObserver(resized)
       observer.observe(el)
       const stopHands = listenHands(el, {
@@ -133,6 +156,8 @@ export const createStage = (): Stage => {
       const stopKeys = listenZoomKeys({ zoom, fit: () => fit(), blocked: isModalOpen })
       return () => {
         clearTimeout(gliding)
+        cancelAnimationFrame(painted)
+        delete el.dataset.settled
         observer.disconnect()
         stopHands()
         stopKeys()

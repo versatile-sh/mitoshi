@@ -1,5 +1,6 @@
-import { approx, duration, pct, ratio as ratioLabel, usd } from '../../lib/format'
+import { duration, pct, ratio as ratioLabel, usd } from '../../lib/format'
 import type { Finding } from '../../model/types'
+import { plainTitle } from '../run/insight'
 
 export type Fix = { lang: 'yaml' | 'bash'; code: string; note: string }
 
@@ -23,6 +24,18 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 const seconds = (v: number | null): string => (v === null ? '–' : duration(v))
 
 const share = (v: number | null): string => (v === null ? '–' : pct(v * 100, 0))
+
+/** A sentence of a detector in the words of the page: a duration instead of raw seconds, one job instead of 1 jobs, no word twice. */
+export const readable = (sentence: string): string =>
+  sentence
+    .replace(/^(\d+)x the same (.+?) step:/, 'The same $2 step $1 times,')
+    .replace(/\b(\d+) s\b/g, (_, s: string) => duration(Number(s)))
+    .replace(/\b1 (job|step|run|time|test)s\b/g, '1 $1')
+    .replace(/^(\w)(\w*) \1\2\b/, (_, first: string, rest: string) => first.toUpperCase() + rest)
+
+/** The title of an insight as a list shows it. */
+export const titleOf = ({ occurrence, title }: { occurrence: Finding | null; title: string }): string =>
+  readable(occurrence ? plainTitle(occurrence) : title).replace(/ of runner time$/, ' in all')
 
 /** One sentence that says what the detector saw, built only from the finding's own numbers; falls back to its title. */
 export const happenedOf = (f: Finding): string => {
@@ -156,7 +169,7 @@ export const costOf = (f: Finding): { text: string; method: string } | null => {
   const u = f.savings.usd
   if (!s && !u) return null
   const parts = [
-    s ? `${approx(s)} of ${f.detector === 'PAR005' ? 'runner time' : 'time'}` : '',
+    s ? `${duration(s)} of ${f.detector === 'PAR005' ? 'runner time' : 'time'}` : '',
     u ? usd(u) : '',
   ]
   return { text: parts.filter(Boolean).join(' and '), method: f.savings.method ?? '' }

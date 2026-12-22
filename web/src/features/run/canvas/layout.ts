@@ -1,3 +1,4 @@
+import { clamp } from '../../../lib/stats'
 import type { GraphEdge } from './graph'
 
 export type Size = { id: string; width: number; height: number }
@@ -9,7 +10,11 @@ export type Wire = { id: string; path: string; from: ReadonlySet<string>; to: st
 
 export type Layout = { boxes: ReadonlyMap<string, Placed>; wires: Wire[]; width: number; height: number }
 
+/** The room between two stages, between two boxes of a stage, and between the parts of a stage that wrapped. */
 export type Gaps = { across: number; down: number; beside: number }
+
+/** Which way a run is read: from left to right, or from top to bottom where the screen is narrow. */
+export type Flow = 'across' | 'down'
 
 type Item = Size & { real: boolean; target: string }
 
@@ -25,7 +30,10 @@ const SPLIT_BELOW = 0.85
 
 const WORTH = 1.12
 
-const SHEET = { width: 1600, height: 720 }
+const SHEETS: Record<Flow, { width: number; height: number }> = {
+  across: { width: 1600, height: 720 },
+  down: { width: 640, height: 640 },
+}
 
 const EMPTY: readonly string[] = []
 
@@ -84,31 +92,34 @@ const wrapped = (column: readonly Size[], tall: number, down: number): Size[][] 
   return out
 }
 
-const zoomOf = (stages: readonly (readonly Size[][])[], gaps: Gaps): number => {
+const zoomOf = (stages: readonly (readonly Size[][])[], gaps: Gaps, flow: Flow): number => {
+  const sheet = SHEETS[flow]
   const width = stages.reduce(
     (w, stage) => w + stage.reduce((s, c) => s + widest(c) + gaps.beside, -gaps.beside) + gaps.across,
     -gaps.across,
   )
   const height = Math.max(...stages.flatMap((stage) => stage.map((c) => stack(c, gaps.down))))
-  return Math.min(1, SHEET.width / width, SHEET.height / height)
+  return Math.min(1, sheet.width / width, sheet.height / height)
 }
 
-const inSheet = (stages: readonly (readonly Size[])[], gaps: Gaps): Size[][][] => {
+const inSheet = (stages: readonly (readonly Size[])[], gaps: Gaps, flow: Flow): Size[][][] => {
   const whole = stages.map((s) => [[...s]])
-  const start = zoomOf(whole, gaps)
+  const start = zoomOf(whole, gaps, flow)
   if (start >= SPLIT_BELOW) return whole
   const least = Math.max(...stages.flat().map((b) => b.height))
   const most = Math.max(...stages.map((s) => stack(s, gaps.down)))
   let best = { stages: whole, zoom: start * WORTH }
   for (let tall = most; tall >= least; tall *= 0.88) {
     const tried = stages.map((s) => wrapped(s, tall, gaps.down))
-    const zoom = zoomOf(tried, gaps)
+    const zoom = zoomOf(tried, gaps, flow)
     if (zoom > best.zoom + 0.001) best = { stages: tried, zoom }
   }
   return best.stages
 }
 
-const settle = (column: Item[], near: Near, middle: Map<string, number>, down: number): void => {
+type Room = { down: number; whole: number }
+
+const settle = (column: Item[], near: Near, middle: Map<string, number>, { down, whole }: Room): void => {
   const want = new Map(
     column.map((b) => {
       const around = near.get(b.id) ?? EMPTY
@@ -133,7 +144,10 @@ const settle = (column: Item[], near: Near, middle: Map<string, number>, down: n
     }
     blocks.push(block)
   })
-  for (const b of blocks) for (const m of b.members) middle.set(m.id, b.sum / b.n + m.offset)
+  const least = (column[0]?.height ?? 0) / 2
+  const most = whole - (column.at(-1)?.height ?? 0) / 2 - offset
+  for (const b of blocks)
+    for (const m of b.members) middle.set(m.id, clamp(b.sum / b.n, least, most) + m.offset)
 }
 
 const routed = (
@@ -167,9 +181,25 @@ const routed = (
   return [...hops.values()]
 }
 
-/** Places boxes in columns by how long the way to them is, wraps a stage too tall for a screen, and draws one curve per link. */
-export const layoutOf = (sizes: readonly Size[], links: readonly GraphEdge[], gaps: Gaps): Layout => {
-  if (sizes.length === 0) return { boxes: new Map(), wires: [], width: 0, height: 0 }
+const turned = <T extends Size>(b: T): T => ({ ...b, width: b.height, height: b.width })
+
+const pens: Record<Flow, { at: (along: number, side: number) => string; straight: (to: number) => string }> =
+  {
+    across: { at: (along, side) => `${along} ${side}`, straight: (to) => `H${to}` },
+    down: { at: (along, side) => `${side} ${along}`, straight: (to) => `V${to}` },
+  }
+
+/** Places boxes in stages by how long the way to them is, wraps a stage too big for a screen, and draws one curve per link. */
+export const layoutOf = (
+  boxesIn: readonly Size[],
+  links: readonly GraphEdge[],
+  gaps: Gaps,
+  flow: Flow = 'across',
+): Layout => {
+  if (boxesIn.length === 0) return { boxes: new Map(), wires: [], width: 0, height: 0 }
+  const down = flow === 'down'
+  const sizes = down ? boxesIn.map(turned) : boxesIn
+  const pen = pens[flow]
   const ids = new Set(sizes.map((s) => s.id))
   const known = links.filter((l) => l.from !== l.to && ids.has(l.from) && ids.has(l.to))
   const depth = depths([...ids], known)
@@ -178,6 +208,7 @@ export const layoutOf = (sizes: readonly Size[], links: readonly GraphEdge[], ga
   const parts = inSheet(
     Array.from(stages, (s) => s ?? []).filter((s) => s.length > 0),
     gaps,
+    flow,
   )
   const columns: Item[][] = parts.flat().map((c) => c.map((s) => ({ ...s, real: true, target: '' })))
   const columnOf = new Map(columns.flatMap((c, i) => c.map((b) => [b.id, i] as const)))
@@ -192,14 +223,15 @@ export const layoutOf = (sizes: readonly Size[], links: readonly GraphEdge[], ga
       y += b.height + gaps.down
     }
   }
+  const room: Room = { down: gaps.down, whole: Math.max(...columns.map((c) => stack(c, gaps.down))) }
   const before = group(hops.map((h) => [h.to, h.from]))
   const after = group(hops.map((h) => [h.from, h.to]))
   for (let i = 0; i < SWEEPS; i++) {
     columns.forEach((c, k) => {
-      if (k > 0) settle(c, before, middle, gaps.down)
+      if (k > 0) settle(c, before, middle, room)
     })
     columns.toReversed().forEach((c, k) => {
-      if (k > 0) settle(c, after, middle, gaps.down)
+      if (k > 0) settle(c, after, middle, room)
     })
   }
 
@@ -221,14 +253,12 @@ export const layoutOf = (sizes: readonly Size[], links: readonly GraphEdge[], ga
   const boxes = new Map<string, Placed>()
   columns.forEach((c, i) => {
     for (const b of c)
-      if (b.real)
-        boxes.set(b.id, {
-          id: b.id,
-          width: b.width,
-          height: b.height,
-          x: lefts[i] ?? 0,
-          y: round(yOf(b.id) - b.height / 2),
-        })
+      if (b.real) {
+        const along = lefts[i] ?? 0
+        const side = round(yOf(b.id) - b.height / 2)
+        const { id, width, height } = down ? turned(b) : b
+        boxes.set(id, { id, width, height, x: down ? side : along, y: down ? along : side })
+      }
   })
   const wires = hops.map((h): Wire => {
     const a = placeOf.get(h.from)
@@ -238,14 +268,16 @@ export const layoutOf = (sizes: readonly Size[], links: readonly GraphEdge[], ga
     const end = lefts[b?.column ?? 0] ?? 0
     const bend = round((edge + end) / 2)
     const [y1, y2] = [yOf(h.from), yOf(h.to)]
-    const lead = edge > start ? `H${edge}` : ''
-    const rest = b?.item.real ? '' : `H${rights[b?.column ?? 0] ?? 0}`
+    const lead = edge > start ? pen.straight(edge) : ''
+    const rest = b?.item.real ? '' : pen.straight(rights[b?.column ?? 0] ?? 0)
     return {
       id: `${h.from}>${h.to}`,
-      path: `M${start} ${y1}${lead}C${bend} ${y1} ${bend} ${y2} ${end} ${y2}${rest}`,
+      path: `M${pen.at(start, y1)}${lead}C${pen.at(bend, y1)} ${pen.at(bend, y2)} ${pen.at(end, y2)}${rest}`,
       from: h.sources,
       to: h.target,
     }
   })
-  return { boxes, wires, width: rights.at(-1) ?? 0, height: round(bottom - top) }
+  const along = rights.at(-1) ?? 0
+  const side = round(bottom - top)
+  return { boxes, wires, width: down ? side : along, height: down ? along : side }
 }

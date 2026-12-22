@@ -21,12 +21,6 @@
 .fail-red > :last-child {
   flex: none;
 }
-.is-fleet .cause .ins-title {
-  grid-template-columns: minmax(0, 1fr) auto auto;
-}
-.is-fleet .cause.is-run .ins-title {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
 .is-fleet .cause .ins-toggle {
   grid-template-columns: auto 7.25rem minmax(0, 8rem) minmax(0, 1fr);
 }
@@ -61,24 +55,6 @@
   font-size: var(--text-meta);
 }
 
-.fail-open {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4) var(--space-8);
-  padding-block: var(--space-1) var(--space-5);
-  padding-inline-start: calc(var(--icon-status) + var(--space-2));
-  font-size: var(--text-label);
-}
-.fail-logs {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: var(--space-4);
-  min-inline-size: 0;
-}
-.fail-logs > * {
-  max-inline-size: 100%;
-}
 .fail-log {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -97,16 +73,11 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-.fail-log-head > :is(.muted:not(.clip), .fail-open-run) {
+.fail-log-head > :is(.muted:not(.clip), .open-leave) {
   flex: none;
 }
-.fail-log-head > .fail-open-run {
+.fail-log-head > .open-leave {
   margin-inline-start: auto;
-}
-.fail-open-run {
-  justify-self: start;
-  text-decoration: underline;
-  text-decoration-color: var(--line-strong);
 }
 .fail-lines {
   align-content: start;
@@ -119,42 +90,6 @@
 .fail-lines > .ex-line {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.fail-note {
-  max-inline-size: var(--measure);
-  margin: 0;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-.fail-side {
-  display: grid;
-  align-content: start;
-  gap: var(--space-4);
-  min-inline-size: 0;
-}
-.fail-facts {
-  display: grid;
-  grid-template-columns: 4rem minmax(0, 1fr);
-  gap: var(--space-2) var(--space-3);
-  margin: 0;
-}
-.fail-fact {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-}
-.fail-facts dt {
-  color: var(--muted);
-}
-.fail-facts dd {
-  min-inline-size: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-.fail-facts code {
-  font-size: var(--text-meta);
 }
 .fail-job {
   display: block;
@@ -175,23 +110,34 @@
 .fail-runs > ul {
   display: grid;
   margin: 0;
-  margin-inline: calc(var(--space-2) * -1);
   padding: 0;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-key);
+  background: var(--control);
   list-style: none;
+}
+.fail-runs > ul > li + li {
+  border-block-start: 1px solid var(--control-edge);
 }
 .fail-runs > .btn {
   justify-self: start;
-  margin-inline: calc(var(--space-2) * -1);
-  padding-inline: var(--space-2);
+}
+.fail-runs .list-option {
+  min-block-size: 2rem;
+  padding-inline: var(--space-3);
 }
 .fail-runs .list-option.is-selected {
-  background: var(--neutral-soft);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--fg) 12%, var(--control));
   color: var(--fg);
 }
-@container fleet-insights (min-width: 48rem) {
-  .fail-open {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
-  }
+.fail-runs li:first-child > .list-option {
+  border-start-start-radius: var(--radius-inner);
+  border-start-end-radius: var(--radius-inner);
+}
+.fail-runs li:last-child > .list-option {
+  border-end-start-radius: var(--radius-inner);
+  border-end-end-radius: var(--radius-inner);
 }
 @container fleet-insights (max-width: 44rem) {
   .is-fleet .cause .ins-toggle {
@@ -211,9 +157,6 @@
   }
 }
 @container fleet-insights (max-width: 30rem) {
-  .is-fleet .cause .ins-title {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
   .is-fleet .cause .cause-reach {
     display: flex;
     grid-column: 1 / -1;

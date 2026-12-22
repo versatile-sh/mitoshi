@@ -1,5 +1,5 @@
 .is-fleet {
-  container: fleet-insights / inline-size;
+  container: fleet-insights rows / inline-size;
 }
 @container page (min-width: 56.01rem) {
   .ins-frame > :first-child {
@@ -9,30 +9,21 @@
     grid-column: span 1;
   }
 }
-.is-fleet .ins-title {
-  grid-template-columns: minmax(0, 1fr) auto 9rem;
-}
 .is-fleet .ins-toggle {
-  grid-template-columns: auto 4.5rem minmax(0, 7rem) auto minmax(0, 1fr) auto;
+  grid-template-columns: auto 4.5rem minmax(0, 8rem) minmax(0, 1fr) auto;
 }
 .is-fleet .ins-toggle > .badge {
   justify-self: start;
 }
-.is-fleet .ins-copy {
-  inline-size: var(--control-height);
-  padding: 0;
-}
-.is-fleet .ins-copy .btn-label {
-  display: none;
-}
 .is-fleet .ins-impact {
+  display: grid;
   grid-column: auto;
+  grid-template-columns: 4.5rem auto;
+  align-items: baseline;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   text-align: end;
-}
-.is-fleet .ins-id {
-  display: inline;
 }
 .is-fleet .ins-name {
   font-weight: 400;
@@ -45,7 +36,7 @@
     align-items: start;
   }
   .is-fleet .ins-toggle {
-    grid-template-columns: auto auto auto auto minmax(0, 1fr);
+    grid-template-columns: auto auto auto minmax(0, 1fr);
     padding-block: var(--space-2);
   }
   .is-fleet .ins-toggle > .ins-name {
@@ -54,31 +45,21 @@
     overflow: visible;
     white-space: normal;
   }
-  .is-fleet .ins-copy {
-    margin-block-start: var(--space-1);
-  }
   .is-fleet .ins-impact {
+    grid-template-columns: auto;
+    gap: 0;
     padding-block-start: var(--space-2);
-    line-height: var(--leading-body);
   }
 }
 @container fleet-insights (max-width: 30rem) {
-  .is-fleet .ins-title {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
   .is-fleet .ins-toggle {
     padding-block-end: 0;
   }
   .is-fleet .ins-impact {
+    display: flex;
     grid-column: 1 / -1;
+    gap: var(--space-2);
     margin-block: 0 var(--space-2);
     padding: 0 0 0 calc(var(--icon-status) + var(--space-2));
-    text-align: start;
   }
-  .is-fleet .ins-id {
-    display: none;
-  }
-}
-.is-whole .is-fleet .codeblock-pre {
-  max-block-size: none;
 }

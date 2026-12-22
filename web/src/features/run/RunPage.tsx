@@ -211,7 +211,14 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
               />
             )}
             {picked ? (
-              <JobDetail key={picked.id} view={view} job={picked} drift={d} onClose={() => pick(undefined)} />
+              <JobDetail
+                key={picked.id}
+                view={view}
+                job={picked}
+                drift={d}
+                step={route.step}
+                onClose={() => pick(undefined)}
+              />
             ) : null}
           </div>
         )

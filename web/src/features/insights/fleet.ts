@@ -1,6 +1,6 @@
 import type { Severity } from '../../model/types'
 import { csvOf, type CsvColumn } from '../fleet/csv'
-import { plainTitle } from '../run/insight'
+import { titleOf } from './explain'
 import { detectorNames, type FindingGroup, type FindingsCoverage, type Insight } from './types'
 
 export type Savings = { seconds: number; usd: number }
@@ -139,7 +139,7 @@ const columns: readonly CsvColumn<Insight>[] = [
   ['workflows', (i) => i.workflows.join(' ')],
   ['detector', (i) => i.detector],
   ['name', (i) => detectorNames[i.detector]],
-  ['finding', (i) => (i.occurrence ? plainTitle(i.occurrence) : i.title)],
+  ['finding', titleOf],
   ['severity', (i) => i.severity],
   ['confidence', (i) => i.confidence],
   ['new', (i) => (i.isNew ? 'yes' : 'no')],
