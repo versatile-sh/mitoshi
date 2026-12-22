@@ -77,7 +77,7 @@ func TestFixedNeedsTheTestToPassHere(t *testing.T) {
 
 func TestARunThatLacksTestsClaimsOnlyWhatItSaw(t *testing.T) {
 	t.Parallel()
-	for _, gap := range []string{model.E2EGapRunning, model.SkipMissingShard, model.SkipFailed, model.SkipExpired} {
+	for _, gap := range []string{model.E2EGapRunning, model.E2EGapStopped, model.SkipMissingShard, model.SkipExpired} {
 		base := side([]model.E2ETest{made("fixed", model.E2EFailed), made("not seen", model.E2EFailed), made("calm", model.E2EFlaky)})
 		here := side([]model.E2ETest{made("fixed", model.E2EPassed), made("calm", model.E2EPassed), made("extra", model.E2EPassed)}, gap)
 		got := Compare(here, &base, nil)
@@ -282,21 +282,35 @@ func TestGapsNameWhatHidesTests(t *testing.T) {
 	note := func(reason, framework string) model.CoverageNote {
 		return model.CoverageNote{Reason: reason, Framework: framework}
 	}
+	done := model.Run{Status: model.StatusCompleted, Conclusion: model.ConclusionFailure}
+	done.Attempt = 1
+	going, cancelled, part, again := done, done, done, done
+	going.Status, going.Conclusion = model.StatusInProgress, ""
+	cancelled.Conclusion = model.ConclusionCancelled
+	part.Jobs = []model.Job{{Conclusion: model.ConclusionFailure}, {Conclusion: model.ConclusionTimedOut}}
+	again.Attempt = 2
+	whole := &model.E2EShards{Total: 2, Reported: []int{1, 2}, Missing: []int{}}
+	left := &model.E2EShards{Total: 2, Reported: []int{1}, Missing: []int{2}}
 	for name, c := range map[string]struct {
-		attempt int
-		running bool
-		notes   []model.CoverageNote
-		want    []string
+		run    model.Run
+		shards *model.E2EShards
+		notes  []model.CoverageNote
+		want   []string
 	}{
-		"a whole report":               {1, false, []model.CoverageNote{note(model.SkipDuplicateTest, model.E2EPlaywright), note(model.SkipJUnitOnly, ""), note(model.SkipOtherNames, "")}, nil},
-		"still going":                  {1, true, nil, []string{model.E2EGapRunning}},
-		"a shard left nothing":         {1, false, []model.CoverageNote{note(model.SkipMissingShard, model.E2EPlaywright), note(model.SkipMissingShard, model.E2EPlaywright)}, []string{model.SkipMissingShard}},
-		"the other tool lacks a shard": {1, false, []model.CoverageNote{note(model.SkipMissingShard, model.E2ECypress)}, nil},
-		"an artifact nobody read":      {1, false, []model.CoverageNote{note(model.SkipTooLarge, ""), note(model.SkipFailed, "")}, []string{model.SkipTooLarge, model.SkipFailed}},
-		"left by a later attempt":      {1, false, []model.CoverageNote{note(model.SkipOtherAttempt, "")}, nil},
-		"a run of the failed jobs":     {2, false, []model.CoverageNote{note(model.SkipOtherAttempt, "")}, []string{model.SkipOtherAttempt}},
+		"a whole report":               {done, nil, []model.CoverageNote{note(model.SkipDuplicateTest, model.E2EPlaywright), note(model.SkipJUnitOnly, ""), note(model.SkipOtherNames, "")}, nil},
+		"still going":                  {going, whole, nil, []string{model.E2EGapRunning}},
+		"cancelled":                    {cancelled, nil, nil, []string{model.E2EGapStopped}},
+		"cancelled with one shard out": {cancelled, left, []model.CoverageNote{note(model.SkipMissingShard, model.E2EPlaywright)}, []string{model.E2EGapStopped, model.SkipMissingShard}},
+		"cancelled after every shard":  {cancelled, whole, nil, nil},
+		"a job ran out of time":        {part, nil, nil, []string{model.E2EGapStopped}},
+		"a shard left nothing":         {done, left, []model.CoverageNote{note(model.SkipMissingShard, model.E2EPlaywright), note(model.SkipMissingShard, model.E2EPlaywright)}, []string{model.SkipMissingShard}},
+		"the other tool lacks a shard": {done, nil, []model.CoverageNote{note(model.SkipMissingShard, model.E2ECypress)}, nil},
+		"an artifact nobody read":      {done, whole, []model.CoverageNote{note(model.SkipTooLarge, ""), note(model.SkipFailed, "")}, []string{model.SkipTooLarge, model.SkipFailed}},
+		"left by a later attempt":      {done, nil, []model.CoverageNote{note(model.SkipOtherAttempt, "")}, nil},
+		"the failed jobs again":        {again, nil, []model.CoverageNote{note(model.SkipOtherAttempt, "")}, []string{model.SkipOtherAttempt}},
+		"every job again":              {again, whole, []model.CoverageNote{note(model.SkipOtherAttempt, "")}, nil},
 	} {
-		got := Gaps(model.E2ERunReport{RunAttempt: c.attempt, Coverage: c.notes}, model.E2EPlaywright, c.running)
+		got := Gaps(c.run, model.E2ERunReport{Coverage: c.notes}, model.E2ERun{Framework: model.E2EPlaywright, Shards: c.shards})
 		if got == nil || !slices.Equal(got, append([]string{}, c.want...)) {
 			t.Errorf("%s: gaps = %v, want %v", name, got, c.want)
 		}

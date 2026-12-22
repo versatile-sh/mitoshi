@@ -27,20 +27,36 @@ var losesTests = []string{
 	model.SkipTruncated, model.SkipUnknownFormat, model.SkipUnknownVersion, model.SkipOnlyFailures,
 }
 
-// Gaps names what may hide tests of one tool in a report: a run that is not over, a shard that left nothing, an artifact that was not read or a cut.
+// Hides reports whether a coverage note means that tests of one tool may be missing from a report.
+func Hides(n model.CoverageNote, framework string) bool {
+	return (n.Framework == "" || n.Framework == framework) && slices.Contains(losesTests, n.Reason)
+}
+
+// AllShards reports whether the report itself proves that every shard of the tool is in.
+func AllShards(tool model.E2ERun) bool { return tool.Shards != nil && len(tool.Shards.Missing) == 0 }
+
+// Gaps names what may hide tests of one tool: the run is not over, a job was stopped, a shard left nothing, an artifact was not read or cut.
 // An artifact of another attempt hides tests only in a later attempt, which runs the failed jobs again and leaves the others out.
-func Gaps(rep model.E2ERunReport, framework string, running bool) []string {
+func Gaps(run model.Run, rep model.E2ERunReport, tool model.E2ERun) []string {
 	out := []string{}
-	if running {
+	if run.Status != model.StatusCompleted {
 		out = append(out, model.E2EGapRunning)
 	}
+	if !AllShards(tool) && stopped(run) {
+		out = append(out, model.E2EGapStopped)
+	}
 	for _, n := range rep.Coverage {
-		loses := slices.Contains(losesTests, n.Reason) || (n.Reason == model.SkipOtherAttempt && rep.RunAttempt > 1)
-		if loses && (n.Framework == "" || n.Framework == framework) && !slices.Contains(out, n.Reason) {
+		rerun := n.Reason == model.SkipOtherAttempt && run.Attempt > 1 && !AllShards(tool)
+		if (rerun || Hides(n, tool.Framework)) && !slices.Contains(out, n.Reason) {
 			out = append(out, n.Reason)
 		}
 	}
 	return out
+}
+
+func stopped(run model.Run) bool {
+	cut := func(c model.Conclusion) bool { return c == model.ConclusionCancelled || c == model.ConclusionTimedOut }
+	return cut(run.Conclusion) || slices.ContainsFunc(run.Jobs, func(j model.Job) bool { return cut(j.Conclusion) })
 }
 
 // Comparable reports whether the tests of two reports have the same identity. A JUnit file of Cypress joins the titles of a test into one text.
