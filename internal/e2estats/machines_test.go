@@ -215,3 +215,109 @@ func TestMachinesKeepTestsWithoutAttemptsWithTheirShard(t *testing.T) {
 		t.Fatalf("%+v", list)
 	}
 }
+
+func unsent(list []model.E2EMachine) string {
+	var out []string
+	for _, m := range list {
+		s := m.Machine
+		if u := m.Unsent; u != nil {
+			s += fmt.Sprintf("+%d/%d", u.Specs, u.Totals.Tests)
+			for _, x := range u.List {
+				s += fmt.Sprintf(" %s=%s", x.Spec, x.Outcome)
+			}
+		}
+		out = append(out, s)
+	}
+	return strings.Join(out, ", ")
+}
+
+func TestMachinesTellTheSpecsThatNoJobSent(t *testing.T) {
+	t.Parallel()
+	a, b, c := row("m", 1, "a.spec.ts", "", 100), row("m", 1, "b.spec.ts", "", 200), row("m", 1, "c.spec.ts", "", 300)
+	c.status = model.E2EAttemptFailed
+	other := row("other", 2, "d.spec.ts", "", 150)
+	odd := row("", 1, "named-in-another-way.spec.ts", "", 101)
+	fire := func(spec string, ended int) ran1 { return row("firefox", 0, spec, "firefox", ended) }
+	chrome := func(spec string, ended int) ran1 { return row("", 0, spec, "chromium", ended) }
+	tests := map[string]struct {
+		rec  model.E2ERecord
+		live []model.JobTests
+		want string
+	}{
+		"the last ones never came": {record("playwright", a, b, c), []model.JobTests{sent(1, "playwright", 1, a)}, "m+2/2 c.spec.ts=failed b.spec.ts=passed"},
+		"every one came":           {record("playwright", a, b), []model.JobTests{sent(1, "playwright", 1, a, b)}, "m"},
+		"a machine without a job":  {record("playwright", a, other), []model.JobTests{sent(1, "playwright", 1, a)}, "m, other+1/1 d.spec.ts=passed"},
+		"a run without a live job": {record("playwright", a, other), nil, "m, other"},
+		"a name nobody reported stands for the oldest one": {
+			record("playwright", a, b, c), []model.JobTests{sent(1, "playwright", 1, b, odd)}, "m+1/1 c.spec.ts=failed",
+		},
+		"never a spec of the twin that still goes": {
+			record("playwright", fire("a.spec.ts", 100), fire("b.spec.ts", 200)),
+			[]model.JobTests{sent(1, "playwright", 0, chrome("a.spec.ts", 140), chrome("x.spec.ts", 180)), sent(2, "playwright", 0, fire("a.spec.ts", 100))},
+			"firefox+1/1 b.spec.ts=passed",
+		},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			list := Machines(tc.rec, tc.live)
+			if got := unsent(list); got != tc.want {
+				t.Fatalf("%s, want %s", got, tc.want)
+			}
+			for _, m := range list {
+				sum := m.Unsent != nil && m.Totals.Tests != m.Unsent.Totals.Tests+sentTests(m)
+				if sum || m.Unsent == nil && len(tc.live) > 0 && m.Totals.Tests != sentTests(m) {
+					t.Fatalf("a test counts twice or not at all: %+v", m)
+				}
+			}
+		})
+	}
+}
+
+func sentTests(m model.E2EMachine) int {
+	n := 0
+	for _, j := range m.Jobs {
+		n += j.Totals.Tests
+	}
+	return n
+}
+
+func TestMachinesTellHowAnUnsentSpecEnded(t *testing.T) {
+	t.Parallel()
+	tests := map[model.E2EOutcome]model.E2ETotals{
+		model.E2EFailed:  {Tests: 3, Passed: 1, Failed: 1, Flaky: ptr(1), NotRun: ptr(0)},
+		model.E2EFlaky:   {Tests: 2, Passed: 1, Flaky: ptr(1), NotRun: ptr(0)},
+		model.E2EPassed:  {Tests: 3, Passed: 1, Skipped: 1, Flaky: ptr(0), NotRun: ptr(1)},
+		model.E2ENotRun:  {Tests: 2, Skipped: 1, Flaky: ptr(0), NotRun: ptr(1)},
+		model.E2ESkipped: {Tests: 1, Skipped: 1},
+	}
+	for want, totals := range tests {
+		if got := (&specPart{totals: totals}).outcome(); got != want {
+			t.Errorf("%+v is %s, want %s", totals, got, want)
+		}
+	}
+	timed := record("cypress", row("m", 0, "a.cy.ts", "", 0), row("m", 0, "b.cy.ts", "", 0))
+	timed.Runs[0].Run.Specs = []model.E2ESpec{{Path: "a.cy.ts", Runs: []model.E2ESpecRun{{Machine: "m", StartedAt: at, DurationMS: 4000}}}}
+	live := []model.JobTests{sent(1, "cypress", 0, row("", 0, "c.cy.ts", "", 0))}
+	live[0].Suite.Specs, live[0].Finished = 0, nil
+	list := Machines(timed, live)[0].Unsent.List
+	if *list[0].DurationMS != 4000 || !list[0].At.Equal(at.Add(4*time.Second)) || list[1].DurationMS != nil || list[1].At != nil {
+		t.Fatalf("%+v", list)
+	}
+	byTests := Machines(record("playwright", row("m", 0, "a.spec.ts", "", 10), row("m", 0, "a.spec.ts", "two", 20)), []model.JobTests{sent(1, "playwright", 0)})[0].Unsent.List
+	if len(byTests) != 1 || *byTests[0].DurationMS != 4000 || !byTests[0].At.Equal(at.Add(20*time.Second)) {
+		t.Fatalf("%+v", byTests)
+	}
+}
+
+func TestMachinesListTheNewestUnsentSpecsAndCountThemAll(t *testing.T) {
+	t.Parallel()
+	var rows []ran1
+	for i := range model.MaxUnsentSpecs + 5 {
+		rows = append(rows, row("m", 0, fmt.Sprintf("s%03d.spec.ts", i), "", 10+i))
+	}
+	u := Machines(record("playwright", rows...), []model.JobTests{sent(1, "playwright", 0)})[0].Unsent
+	if u.Specs != model.MaxUnsentSpecs+5 || u.Totals.Passed != u.Specs || len(u.List) != model.MaxUnsentSpecs || u.List[0].Spec != rows[len(rows)-1].spec {
+		t.Fatalf("%d specs, %d listed, first %s", u.Specs, len(u.List), u.List[0].Spec)
+	}
+}

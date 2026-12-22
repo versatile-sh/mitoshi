@@ -18,9 +18,35 @@ const (
 )
 
 type specPart struct {
-	totals model.E2ETotals
-	ended  time.Time
-	taken  bool
+	totals         model.E2ETotals
+	ended          time.Time
+	testMS, specMS int64
+	taken          bool
+}
+
+func (p *specPart) outcome() model.E2EOutcome {
+	switch t := p.totals; {
+	case t.Failed > 0:
+		return model.E2EFailed
+	case t.Flaky != nil && *t.Flaky > 0:
+		return model.E2EFlaky
+	case t.Passed > 0:
+		return model.E2EPassed
+	case t.NotRun != nil && *t.NotRun > 0:
+		return model.E2ENotRun
+	}
+	return model.E2ESkipped
+}
+
+func (p *specPart) unsent(spec string) model.E2EUnsentSpec {
+	out := model.E2EUnsentSpec{Spec: spec, Outcome: p.outcome()}
+	if took := cmp.Or(p.specMS, p.testMS); took > 0 {
+		out.DurationMS = &took
+	}
+	if !p.ended.IsZero() {
+		out.At = &p.ended
+	}
+	return out
 }
 
 type troubled struct {
@@ -92,8 +118,10 @@ func (m *machine) part(spec string, ended time.Time) *specPart {
 	return p
 }
 
-func (m *machine) add(t model.E2ETest, o model.E2EOutcome, ended time.Time) {
-	addTotals(&m.part(t.Spec, ended).totals, oneLike(m.like, o))
+func (m *machine) add(t model.E2ETest, o model.E2EOutcome, ended time.Time, tookMS int64) {
+	p := m.part(t.Spec, ended)
+	addTotals(&p.totals, oneLike(m.like, o))
+	p.testMS += tookMS
 	if t.Project != "" {
 		m.projects[t.Project] = true
 		m.names = append(m.names, model.SuiteTestName(t.Project, t.TitlePath))
@@ -101,6 +129,31 @@ func (m *machine) add(t model.E2ETest, o model.E2EOutcome, ended time.Time) {
 	if o == model.E2EFailed || o == model.E2EFlaky {
 		m.trouble = append(m.trouble, troubled{t.ID, t.Spec, ended})
 	}
+}
+
+func (m *machine) oldestFirst() []string {
+	return slices.SortedFunc(maps.Keys(m.specs), func(a, b string) int {
+		return cmp.Or(m.specs[a].ended.Compare(m.specs[b].ended), cmp.Compare(a, b))
+	})
+}
+
+func (m *machine) unsent() *model.E2EUnsent {
+	out := &model.E2EUnsent{Totals: zeroLike(m.like)}
+	for _, spec := range slices.Backward(m.oldestFirst()) {
+		p := m.specs[spec]
+		if p.taken {
+			continue
+		}
+		out.Specs++
+		addTotals(&out.Totals, p.totals)
+		if len(out.List) < model.MaxUnsentSpecs {
+			out.List = append(out.List, p.unsent(spec))
+		}
+	}
+	if out.Specs == 0 {
+		return nil
+	}
+	return out
 }
 
 func (m *machine) answer() model.E2EMachine {
@@ -157,11 +210,14 @@ func reported(run model.E2ERunRecord) []*machine {
 			idle = append(idle, t.Test)
 		}
 		for m, attempts := range by {
-			outcome, ended := t.Test.Outcome, time.Time{}
+			outcome, ended, took := t.Test.Outcome, time.Time{}, int64(0)
 			if len(by) > 1 {
 				outcome = outcomeOf(attempts, t.Test.Expected)
 			}
 			for _, a := range attempts {
+				if a.DurationMS != nil {
+					took += *a.DurationMS
+				}
 				if a.StartedAt == nil || a.DurationMS == nil {
 					continue
 				}
@@ -169,12 +225,13 @@ func reported(run model.E2ERunRecord) []*machine {
 					ended = end
 				}
 			}
-			m.add(t.Test, outcome, ended)
+			m.add(t.Test, outcome, ended, took)
 		}
 	}
 	for _, s := range run.Run.Specs {
 		for _, r := range s.Runs {
-			at(r.Shard, r.Machine).part(s.Path, r.StartedAt.Add(time.Duration(r.DurationMS)*time.Millisecond))
+			p := at(r.Shard, r.Machine).part(s.Path, r.StartedAt.Add(time.Duration(r.DurationMS)*time.Millisecond))
+			p.specMS += r.DurationMS
 		}
 	}
 	list := slices.SortedFunc(maps.Values(index), func(a, b *machine) int { return a.compare(b.laneKey) })
@@ -186,7 +243,7 @@ func reported(run model.E2ERunRecord) []*machine {
 			}
 		}
 		if len(fit) == 1 {
-			fit[0].add(t, t.Outcome, time.Time{})
+			fit[0].add(t, t.Outcome, time.Time{}, 0)
 		}
 	}
 	return list
@@ -315,8 +372,18 @@ func join(list []*machine, from []*sender) {
 			}
 		}
 	}
+	for _, s := range from {
+		for name, r := range s.specs {
+			if r.Outcome != model.OutcomeSkip && !s.taken[name] {
+				s.lost++
+			}
+		}
+	}
 	for _, p := range pairs {
-		for _, spec := range slices.Sorted(maps.Keys(p.m.specs)) {
+		if p.m.jobs[p.s.job] == nil {
+			continue
+		}
+		for _, spec := range p.m.oldestFirst() {
 			if part := p.m.specs[spec]; p.s.lost > 0 && !part.taken {
 				p.s.lost--
 				p.cover(part, true)
@@ -325,15 +392,24 @@ func join(list []*machine, from []*sender) {
 	}
 }
 
+// AddTotals adds t to sum; a count that either of them cannot tell is unknown in the sum.
+func AddTotals(sum *model.E2ETotals, t model.E2ETotals) {
+	addTotals(sum, t)
+}
+
 // Machines returns the machines whose reports a run that still goes already has, each with the jobs that sent the same results live.
 // The names of the specs do not tell the machines of a matrix apart, so times, projects and shards have to agree too.
 func Machines(rec model.E2ERecord, live []model.JobTests) []model.E2EMachine {
 	out := []model.E2EMachine{}
 	for _, run := range rec.Runs {
-		list := reported(run)
-		join(list, senders(run.Run.Framework, live))
+		list, from := reported(run), senders(run.Run.Framework, live)
+		join(list, from)
 		for _, m := range list {
-			out = append(out, m.answer())
+			answer := m.answer()
+			if len(from) > 0 {
+				answer.Unsent = m.unsent()
+			}
+			out = append(out, answer)
 		}
 	}
 	return out

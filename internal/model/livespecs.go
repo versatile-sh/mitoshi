@@ -66,7 +66,7 @@ func SuiteTestName(project string, titles []string) string {
 }
 
 // E2EMachine is one machine whose report arrived while its run still goes, named as in E2EAttempt.
-// Jobs are the jobs that sent the same results live, and Trouble the newest failed and flaky tests of this report.
+// Jobs sent the same results live, Unsent is what no job sent, and Trouble has the newest failed and flaky tests of the report.
 type E2EMachine struct {
 	Framework string          `json:"framework"`
 	Machine   string          `json:"machine"`
@@ -75,6 +75,7 @@ type E2EMachine struct {
 	Specs     int             `json:"specs"`
 	Totals    E2ETotals       `json:"totals"`
 	Jobs      []E2EMachineJob `json:"jobs"`
+	Unsent    *E2EUnsent      `json:"unsent,omitempty"`
 	Trouble   []E2EMoment     `json:"trouble"`
 }
 
@@ -83,6 +84,24 @@ type E2EMachineJob struct {
 	JobID  int64     `json:"job_id"`
 	Specs  int       `json:"specs"`
 	Totals E2ETotals `json:"totals"`
+}
+
+// MaxUnsentSpecs bounds the specs an E2EUnsent lists.
+const MaxUnsentSpecs = 200
+
+// E2EUnsent is the part of a report that no job sent live: Specs and Totals count all of it, and List has its newest specs.
+type E2EUnsent struct {
+	Specs  int             `json:"specs"`
+	Totals E2ETotals       `json:"totals"`
+	List   []E2EUnsentSpec `json:"list"`
+}
+
+// E2EUnsentSpec is a spec file only a report tells of; DurationMS and At are nil when the report has no times.
+type E2EUnsentSpec struct {
+	Spec       string     `json:"spec"`
+	Outcome    E2EOutcome `json:"outcome"`
+	DurationMS *int64     `json:"duration_ms"`
+	At         *time.Time `json:"at"`
 }
 
 // E2EMoment is when a test of a report ended; At is nil when the report has no times.
