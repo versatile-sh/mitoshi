@@ -14,8 +14,11 @@ const (
 	E2ENoBaseFormat   = "other_format"
 )
 
-// E2EGapRunning is the gap of a run that is not over; every other gap is the reason of a coverage note.
-const E2EGapRunning = "still_running"
+// What else may hide tests of a run besides the reasons of its coverage notes: it is not over, or a job of it was cancelled or timed out.
+const (
+	E2EGapRunning = "still_running"
+	E2EGapStopped = "stopped"
+)
 
 // E2EComparedTest is one test of a comparison: Outcome is empty when only the base has it, BaseOutcome when the base has no result of it.
 // Added means that the base lacks it for certain, and Error is the first line of its error, untrusted, empty when the caller may not read errors.
@@ -74,12 +77,13 @@ type E2EBase struct {
 	Gaps       []string  `json:"gaps"`
 }
 
-// E2EToolComparison compares the tests of one tool. Base is nil when there is nothing to compare with, and NoBase says why.
-// Gaps names what may hide tests of this run. Changed is nil for a run of no pull request.
+// E2EToolComparison compares the tests of one tool. Base is nil when there is nothing to compare with: NoBase says why, and Looked how many
+// earlier runs were looked at. Gaps names what may hide tests of this run. Changed is nil without a pull request or when its files are unknown.
 type E2EToolComparison struct {
 	Framework  string         `json:"framework"`
 	Base       *E2EBase       `json:"base"`
 	NoBase     string         `json:"no_base,omitempty"`
+	Looked     int            `json:"looked,omitempty"`
 	Gaps       []string       `json:"gaps"`
 	DurationMS *int64         `json:"duration_ms"`
 	Totals     E2ETotals      `json:"totals"`
@@ -136,11 +140,12 @@ type RunPull struct {
 	Base   string
 }
 
-// E2EBaseSource finds what a run is compared with. PullOfRun is false for a run of no pull request, RunsBefore lists the completed runs
-// of the same workflow on branch that started before run, newest first, and ChangedFiles is not whole when the list was cut.
+// E2EBaseSource finds what a run is compared with. PullOfRun is false for a run of no pull request, RunsBefore lists the completed runs of the
+// same workflow on branch that started before run, newest first, RunsOf the runs of a commit, and whole is false when the files were cut.
 type E2EBaseSource interface {
 	DefaultBranch(ctx context.Context, repo string) (string, error)
 	PullOfRun(ctx context.Context, run Run) (RunPull, bool, error)
 	RunsBefore(ctx context.Context, run Run, branch string) ([]Run, error)
+	RunsOf(ctx context.Context, repo, sha string) ([]Run, error)
 	ChangedFiles(ctx context.Context, repo string, pull int) (paths []string, whole bool, err error)
 }
