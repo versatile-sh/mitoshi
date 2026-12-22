@@ -31,7 +31,10 @@ func newMedia(name, contentType, file string, embedded bool) model.E2EMedia {
 			}
 		}
 	}
-	if name == "trace" && (ext == ".zip" || contentType == "application/zip") {
+	switch base := strings.ToLower(path.Base(file)); {
+	case isRecording(base):
+		m.Kind, m.ContentType = model.E2EMediaReplay, "application/x-ndjson"
+	case base == "trace.zip", name == "trace" && (ext == ".zip" || contentType == "application/zip"):
 		m.Kind, m.ContentType = model.E2EMediaTrace, "application/zip"
 	}
 	if m.Name == "" || (!strings.Contains(m.Name, ".") && file != "" && len(path.Base(file)) < 40) {
@@ -48,5 +51,7 @@ func newMedia(name, contentType, file string, embedded bool) model.E2EMedia {
 	}
 	return m
 }
+
+func isRecording(name string) bool { return strings.HasSuffix(name, ".replay.ndjson") }
 
 func internalAttachment(name string) bool { return strings.HasPrefix(name, "_") }

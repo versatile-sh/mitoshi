@@ -50,7 +50,7 @@ Cypress itself writes no file that keeps the retries of a test. Without vtc, add
 // cypress.config.js
 const { defineConfig } = require('cypress')
 const { createHash } = require('node:crypto')
-const { appendFileSync, mkdirSync, writeFileSync } = require('node:fs')
+const { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { env, pid } = require('node:process')
 
@@ -66,14 +66,32 @@ function outcomeOf({ state, attempts }) {
   return { pending: 'skipped', skipped: 'not_run' }[state] || state
 }
 
+function fileOf(ending, ...parts) {
+  const id = createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 16)
+  mkdirSync('cypress/results', { recursive: true })
+  return join('cypress/results', [env.GITHUB_RUN_ATTEMPT || 1, env.SHARD || 0, pid, id].join('-') + ending)
+}
+
+function replayOf(spec, title, retry) {
+  return fileOf('.replay.ndjson', spec, ...title, retry)
+}
+
+function keepReplay({ spec, title, retry, from, text, last }) {
+  const source = last && existsSync(spec) && { type: 'source', file: spec, text: readFileSync(spec, 'utf8') }
+  writeFileSync(replayOf(spec, title, retry), source ? text + JSON.stringify(source) + '\n' : text, { flag: from ? 'a' : 'w' })
+  return null
+}
+
+function attemptOf(spec, title, { state }, retry) {
+  const replay = replayOf(spec, title, retry)
+  return existsSync(replay) ? { state, replay } : { state }
+}
+
 function writeResults(spec, results) {
   if (!results || !results.stats) return
   const { startedAt, endedAt, failures } = results.stats
   const tests = results.tests || []
-  const id = createHash('sha256').update(spec.relative).digest('hex').slice(0, 16)
-  const name = [env.GITHUB_RUN_ATTEMPT || 1, env.SHARD || 0, pid, id].join('-') + '.json'
-  mkdirSync('cypress/results', { recursive: true })
-  writeFileSync(join('cypress/results', name), JSON.stringify({
+  writeFileSync(fileOf('.json', spec.relative), JSON.stringify({
     schema: 'mitoshi.cypress/1',
     cypress: launched.cypressVersion,
     browser: launched.browser && launched.browser.name,
@@ -85,7 +103,7 @@ function writeResults(spec, results) {
       state: t.state,
       duration_ms: t.duration,
       error: t.displayError || '',
-      attempts: (t.attempts || []).map((a) => ({ state: a.state })),
+      attempts: (t.attempts || []).map((a, retry) => attemptOf(spec.relative, t.title, a, retry)),
     })),
     screenshots: (results.screenshots || []).map((s) => ({ path: s.path })),
     video: results.video || '',
@@ -125,6 +143,7 @@ module.exports = defineConfig({
         writeProgress({ type: 'spec', spec: spec.relative, status: 'running' })
       })
       on('after:spec', writeResults)
+      on('task', { 'mitoshi:replay': keepReplay })
       on('after:run', (results) => {
         writeProgress({ type: 'end', status: results && results.totalFailed === 0 ? 'passed' : 'failed' })
       })
@@ -154,6 +173,26 @@ module.exports = defineConfig({
 - Several `cypress run` commands on one machine: set `trashAssetsBeforeRuns: false`, or each run deletes the screenshots and videos of the one before.
 - A spec file that does not compile has no tests, so it is shown as one failed test named after the file, with the error of the compiler and without a duration.
 - What Cypress does not report stays "not available": the error and the duration of each single attempt, the steps, and the worker. The run keeps the state of each attempt, so flaky tests are exact.
+
+### Record the steps of a Cypress test
+
+A screenshot shows how a test ended. A recording lets you [step through it](#replay-a-test): the page before and after each command, the console, the network and the source. The configuration above already keeps what the tests send; two things are left.
+
+1. Save the recorder of your Mitoshi, `https://mitoshi.example.com/replay/mitoshi-replay.js`, as `cypress/support/mitoshi-replay.js`. It is one readable file that needs no package.
+2. Start it in the support file:
+
+```js
+// cypress/support/e2e.js
+import './mitoshi-replay.js'
+
+globalThis.MitoshiReplay.cypress({ mask: ['[data-private]'] })
+```
+
+- **What is recorded.** Each failed attempt, and every attempt of a test that was tried again. `keep: 'all'` records the tests that passed too. Nothing is written under `cypress open`, unless you set `interactive: true`.
+- **Where it goes.** One file per attempt next to the results, at most 8 MB; `limits: { total: 4_000_000 }` makes it smaller. When an attempt has more, its steps and the page of the failure stay, other late pages are left out, and the replay says so.
+- **What is never written.** Passwords, one-time codes and card fields, the values of parameters such as `token` or `secret` in an address, headers, cookies, storage, and the bodies of requests. Name the rest in `mask`, a list of selectors: text and values inside them become dots before anything leaves the page. A command with `{ log: false }` is not recorded, and what it types is hidden.
+- **What a recording lacks.** Pages of another origin (`cy.origin`), the console and the network of an inner frame, WebSocket messages, and the styles of a sheet from another origin unless its `<link>` has `crossorigin`.
+- The recorder uses only documented events of Cypress, asks the network for nothing and does not change the result of a test.
 
 ## Only JUnit
 

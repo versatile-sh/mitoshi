@@ -113,6 +113,7 @@ func (c *collector) read(f zipfetch.File) error {
 		name, ext := strings.ToLower(e.Name), strings.ToLower(path.Ext(e.Name))
 		size := int64(min(e.UncompressedSize64, 1<<62))
 		switch {
+		case isRecording(name):
 		case ext == ".zip" && c.mayBeBlob(name):
 			if nested++; nested > maxNestedZips {
 				c.out.note(model.SkipTruncated, 1)
