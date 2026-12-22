@@ -19,19 +19,25 @@ type specMediaRow struct {
 
 const e2eRunWhere = " WHERE provider = $1 AND repo = $2 AND run_id = $3 AND attempt = $4"
 
-func (p *postgres) PutE2E(ctx context.Context, rec model.E2ERecord) error {
+type e2eRows struct {
+	tenant             string
+	ref                model.RunRef
+	runs, tests, media [][]any
+}
+
+func rowsOfE2E(ctx context.Context, rec model.E2ERecord) (e2eRows, error) {
 	if err := validRef(rec.Ref); err != nil {
-		return err
+		return e2eRows{}, err
 	}
 	tenant, err := tenantForRepo(ctx, rec.Ref.Repo)
 	if err != nil {
-		return err
+		return e2eRows{}, err
 	}
 	ref := rec.Ref
 	var runs, tests, media [][]any
 	coverage, err := json.Marshal(rec.Report().Coverage)
 	if err != nil {
-		return err
+		return e2eRows{}, err
 	}
 	addMedia := func(m model.E2EMedia) error {
 		raw, err := json.Marshal(m)
@@ -46,17 +52,17 @@ func (p *postgres) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 		for _, t := range r.Tests {
 			row, err := json.Marshal(t.Test)
 			if err != nil {
-				return err
+				return e2eRows{}, err
 			}
 			attempts, err := json.Marshal(t.Attempts)
 			if err != nil {
-				return err
+				return e2eRows{}, err
 			}
 			tests = append(tests, []any{tenant, ref.Provider, ref.Repo, ref.ID, ref.Attempt, t.Test.ID, r.Run.Framework, rec.At, row, attempts})
 			for _, a := range t.Attempts {
 				for _, m := range a.Media {
 					if err := addMedia(m); err != nil {
-						return err
+						return e2eRows{}, err
 					}
 				}
 			}
@@ -66,49 +72,66 @@ func (p *postgres) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 			spec = append(spec, specMediaRow{key, list})
 			for _, m := range list {
 				if err := addMedia(m); err != nil {
-					return err
+					return e2eRows{}, err
 				}
 			}
 		}
 		specRaw, err := json.Marshal(spec)
 		if err != nil {
-			return err
+			return e2eRows{}, err
 		}
 		n := len(r.Run.Tests)
 		r.Run.Tests = nil
 		report, err := json.Marshal(r.Run)
 		if err != nil {
-			return err
+			return e2eRows{}, err
 		}
 		runs = append(runs, []any{
 			tenant, ref.Provider, ref.Repo, ref.ID, ref.Attempt, r.Run.Framework, rec.At, rec.RunNumber, rec.Workflow, rec.Branch, rec.SHA, rec.RefClass,
 			n, report, specRaw, coverage,
 		})
 	}
-	key := []string{"tenant", "provider", "repo", "run_id", "attempt"}
-	return p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 28))", ref.Repo); err != nil {
+	return e2eRows{tenant, ref, runs, tests, media}, nil
+}
+
+func (r e2eRows) write(ctx context.Context, tx pgx.Tx) error {
+	for _, table := range []string{"e2e_runs", "e2e_tests", "e2e_media"} {
+		if _, err := tx.Exec(ctx, "DELETE FROM "+table+e2eRunWhere, r.ref.Provider, r.ref.Repo, r.ref.ID, r.ref.Attempt); err != nil {
 			return err
 		}
-		for _, table := range []string{"e2e_runs", "e2e_tests", "e2e_media"} {
-			if _, err := tx.Exec(ctx, "DELETE FROM "+table+e2eRunWhere, ref.Provider, ref.Repo, ref.ID, ref.Attempt); err != nil {
-				return err
-			}
+	}
+	key := []string{"tenant", "provider", "repo", "run_id", "attempt"}
+	for _, c := range []struct {
+		table string
+		cols  []string
+		rows  [][]any
+	}{
+		{"e2e_runs", append(key[:5:5], "framework", "at", "run_number", "workflow", "branch", "sha", "ref_class", "tests", "report", "spec_media", "coverage"), r.runs},
+		{"e2e_tests", append(key[:5:5], "test_id", "framework", "at", "test", "attempts"), r.tests},
+		{"e2e_media", append(key[:5:5], "media_id", "at", "media", "location"), r.media},
+	} {
+		if err := insertRows(ctx, tx, c.table, c.cols, c.rows); err != nil {
+			return err
 		}
-		for _, c := range []struct {
-			table string
-			cols  []string
-			rows  [][]any
-		}{
-			{"e2e_runs", append(key[:5:5], "framework", "at", "run_number", "workflow", "branch", "sha", "ref_class", "tests", "report", "spec_media", "coverage"), runs},
-			{"e2e_tests", append(key[:5:5], "test_id", "framework", "at", "test", "attempts"), tests},
-			{"e2e_media", append(key[:5:5], "media_id", "at", "media", "location"), media},
-		} {
-			if err := insertRows(ctx, tx, c.table, c.cols, c.rows); err != nil {
-				return err
-			}
+	}
+	return nil
+}
+
+func lockE2E(ctx context.Context, tx pgx.Tx, repo string) error {
+	_, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 28))", repo)
+	return err
+}
+
+func (p *postgres) PutE2E(ctx context.Context, rec model.E2ERecord) error {
+	rows, err := rowsOfE2E(ctx, rec)
+	if err != nil {
+		return err
+	}
+	return p.withTenant(ctx, rows.tenant, func(tx pgx.Tx) error {
+		if err := lockE2E(ctx, tx, rec.Ref.Repo); err != nil {
+			return err
 		}
-		return nil
+		return rows.write(ctx, tx)
 	})
 }
 
@@ -331,86 +354,92 @@ func e2eWindowRuns(ctx context.Context, tx pgx.Tx, repo string, w model.E2EWindo
 	return out, false, rows.Err()
 }
 
-func (p *postgres) E2ERuns(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ERunSummary, bool, error) {
+func e2eSummaries(ctx context.Context, tx pgx.Tx, repo string, w model.E2EWindow) ([]model.E2ERunSummary, bool, error) {
+	runs, more, err := e2eWindowRuns(ctx, tx, repo, w)
+	var out []model.E2ERunSummary
+	for _, r := range runs {
+		out = append(out, r.rec.Summary(r.run.Run))
+	}
+	return out, more, err
+}
+
+func (p *postgres) E2ERuns(ctx context.Context, repo string, w model.E2EWindow) (out []model.E2ERunSummary, more bool, err error) {
 	tenant, err := tenantForRepo(ctx, repo)
 	if err != nil {
 		return nil, false, err
 	}
-	var out []model.E2ERunSummary
-	more := false
 	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
-		runs, cut, err := e2eWindowRuns(ctx, tx, repo, w)
-		more = cut
-		for _, r := range runs {
-			out = append(out, r.rec.Summary(r.run.Run))
-		}
+		out, more, err = e2eSummaries(ctx, tx, repo, w)
 		return err
 	})
 	return out, more, err
 }
 
-func (p *postgres) E2EFacts(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ETestFact, bool, error) {
+func e2eFacts(ctx context.Context, tx pgx.Tx, repo string, w model.E2EWindow) ([]model.E2ETestFact, bool, error) {
+	runs, more, err := e2eWindowRuns(ctx, tx, repo, w)
+	if err != nil {
+		return nil, false, err
+	}
+	type key struct {
+		id      int64
+		attempt int
+	}
+	order := map[key]int{}
+	var heads []model.E2ERecord
+	var ids []int64
+	var attempts []int32
+	tests := 0
+	for _, r := range runs {
+		k := key{r.rec.Ref.ID, r.rec.Ref.Attempt}
+		tests += r.tests
+		if _, seen := order[k]; seen {
+			continue
+		}
+		if len(ids) > 0 && tests > maxE2EFacts {
+			more = true
+			break
+		}
+		order[k] = len(heads)
+		heads = append(heads, r.rec)
+		ids, attempts = append(ids, k.id), append(attempts, int32(k.attempt))
+	}
+	rows, err := tx.Query(ctx, `SELECT t.run_id, t.attempt, t.framework, t.test FROM e2e_tests t
+		JOIN unnest($2::bigint[], $3::int[]) AS r(run_id, attempt) ON r.run_id = t.run_id AND r.attempt = t.attempt
+		WHERE lower(t.repo) = lower($1) AND (cardinality($4::text[]) = 0 OR t.test_id = ANY($4))`, repo, ids, attempts, append([]string{}, w.Tests...))
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	perRun := make([][]model.E2ETestFact, len(heads))
+	for rows.Next() {
+		var k key
+		var f model.E2ETestFact
+		var raw []byte
+		if err := rows.Scan(&k.id, &k.attempt, &f.Framework, &raw); err != nil {
+			return nil, false, err
+		}
+		if err := json.Unmarshal(raw, &f.Test); err != nil {
+			return nil, false, err
+		}
+		i := order[k]
+		f.RefClass, f.Result = heads[i].RefClass, heads[i].Result(f.Test)
+		perRun[i] = append(perRun[i], f)
+	}
+	var out []model.E2ETestFact
+	for _, list := range perRun {
+		out = append(out, list...)
+	}
+	return out, more, rows.Err()
+}
+
+func (p *postgres) E2EFacts(ctx context.Context, repo string, w model.E2EWindow) (out []model.E2ETestFact, more bool, err error) {
 	tenant, err := tenantForRepo(ctx, repo)
 	if err != nil {
 		return nil, false, err
 	}
-	var out []model.E2ETestFact
-	more := false
 	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
-		runs, cut, err := e2eWindowRuns(ctx, tx, repo, w)
-		if err != nil {
-			return err
-		}
-		more = cut
-		type key struct {
-			id      int64
-			attempt int
-		}
-		order := map[key]int{}
-		var heads []model.E2ERecord
-		var ids []int64
-		var attempts []int32
-		tests := 0
-		for _, r := range runs {
-			k := key{r.rec.Ref.ID, r.rec.Ref.Attempt}
-			tests += r.tests
-			if _, seen := order[k]; seen {
-				continue
-			}
-			if len(ids) > 0 && tests > maxE2EFacts {
-				more = true
-				break
-			}
-			order[k] = len(heads)
-			heads = append(heads, r.rec)
-			ids, attempts = append(ids, k.id), append(attempts, int32(k.attempt))
-		}
-		rows, err := tx.Query(ctx, `SELECT t.run_id, t.attempt, t.framework, t.test FROM e2e_tests t
-			JOIN unnest($2::bigint[], $3::int[]) AS r(run_id, attempt) ON r.run_id = t.run_id AND r.attempt = t.attempt
-			WHERE lower(t.repo) = lower($1) AND (cardinality($4::text[]) = 0 OR t.test_id = ANY($4))`, repo, ids, attempts, append([]string{}, w.Tests...))
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		perRun := make([][]model.E2ETestFact, len(heads))
-		for rows.Next() {
-			var k key
-			var f model.E2ETestFact
-			var raw []byte
-			if err := rows.Scan(&k.id, &k.attempt, &f.Framework, &raw); err != nil {
-				return err
-			}
-			if err := json.Unmarshal(raw, &f.Test); err != nil {
-				return err
-			}
-			i := order[k]
-			f.RefClass, f.Result = heads[i].RefClass, heads[i].Result(f.Test)
-			perRun[i] = append(perRun[i], f)
-		}
-		for _, list := range perRun {
-			out = append(out, list...)
-		}
-		return rows.Err()
+		out, more, err = e2eFacts(ctx, tx, repo, w)
+		return err
 	})
 	return out, more, err
 }

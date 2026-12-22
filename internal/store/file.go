@@ -35,6 +35,8 @@ type fileStore struct {
 	repos  map[string]*repoIndex
 	heads  map[string]auditHead
 	tokens *tokenBook
+
+	e2eStep sync.Mutex
 }
 
 type fileAudit struct {

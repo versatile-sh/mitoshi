@@ -56,6 +56,7 @@ type memory struct {
 	logs       map[logKey]string
 	results    map[resultKey]model.TestResult
 	e2e        map[model.RunRef]memE2E
+	e2eStep    sync.Mutex
 }
 
 type logKey struct {

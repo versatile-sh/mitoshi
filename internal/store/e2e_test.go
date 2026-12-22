@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -200,6 +202,55 @@ func TestE2EStoreForgets(t *testing.T) {
 		must(t, err)
 		if has(b) || !has(f) {
 			t.Error("erasing a tenant must remove its browser results only")
+		}
+	})
+}
+
+func TestE2EStepSeesEveryEarlierWrite(t *testing.T) {
+	eachStore(t, func(t *testing.T, st model.Store) {
+		ctx, steps, repo := context.Background(), st.(model.E2EStepper), freshOwner()+"/App"
+		const writers = 12
+		var mu sync.Mutex
+		seen := map[int]int{}
+		var wg sync.WaitGroup
+		for id := range writers {
+			wg.Go(func() {
+				err := steps.E2EStep(ctx, repo, func(ctx context.Context, tx model.E2ETx) error {
+					runs, _, err := tx.E2ERuns(ctx, repo, model.E2EWindow{RefClass: "default"})
+					if err != nil {
+						return err
+					}
+					facts, _, err := tx.E2EFacts(ctx, repo, model.E2EWindow{RefClass: "default", Tests: []string{"t1"}})
+					if err != nil {
+						return err
+					}
+					if len(facts) != len(runs) {
+						t.Errorf("%d results of one test in %d runs", len(facts), len(runs))
+					}
+					mu.Lock()
+					seen[len(runs)]++
+					mu.Unlock()
+					return tx.PutE2E(ctx, e2eRecord(repo, int64(id+1), "aaa", model.E2EFailed))
+				})
+				if err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Wait()
+		for n := range writers {
+			if seen[n] != 1 {
+				t.Errorf("%d steps saw %d runs before their own: two steps ran at once", seen[n], n)
+			}
+		}
+		stop := errors.New("stop")
+		if err := steps.E2EStep(ctx, repo, func(context.Context, model.E2ETx) error { return stop }); !errors.Is(err, stop) {
+			t.Errorf("a failed step returned %v", err)
+		}
+		runs, _, err := st.(model.E2EStore).E2ERuns(ctx, repo, model.E2EWindow{})
+		must(t, err)
+		if len(runs) != writers {
+			t.Errorf("%d runs stored", len(runs))
 		}
 	})
 }
