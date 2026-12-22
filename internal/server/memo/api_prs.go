@@ -59,15 +59,19 @@ func (c *Cache[V]) Get(key string) (V, bool) {
 // Held returns the value under key for the answer under ctx, and records what it was made from there.
 // It is false for a value made from something that changed since, and for a person who asked GitHub for a fresh one.
 func (c *Cache[V]) Held(ctx context.Context, key string) (V, bool) {
+	e, ok := c.held(ctx, key)
+	return e.v, ok
+}
+
+func (c *Cache[V]) held(ctx context.Context, key string) (cacheEntry[V], bool) {
 	c.mu.Lock()
 	e, ok := c.m[key]
 	ok = ok && c.now().Before(e.until)
 	c.mu.Unlock()
 	if !ok || !e.made.Take(ctx) || github.Asked(ctx) {
-		var zero V
-		return zero, false
+		return cacheEntry[V]{}, false
 	}
-	return e.v, true
+	return e, true
 }
 
 // Note records for the answer under ctx what the value under key was made from; its reader is told to read again when something of that changed since.
@@ -105,7 +109,7 @@ func (c *Cache[V]) DropWhere(match func(key string) bool) {
 // Put stores v under key for the TTL, evicting the expired entries and, when the cache is still full, an arbitrary one.
 func (c *Cache[V]) Put(key string, v V) { c.put(key, v, trail.Made{}) }
 
-func (c *Cache[V]) put(key string, v V, made trail.Made) {
+func (c *Cache[V]) put(key string, v V, made trail.Made) cacheEntry[V] {
 	e := cacheEntry[V]{v: v, made: made}
 	if c.size != nil {
 		e.size = c.size(v)
@@ -124,6 +128,7 @@ func (c *Cache[V]) put(key string, v V, made trail.Made) {
 	if c.size == nil || c.makeRoom(e.size) {
 		c.m[key] = e
 	}
+	return e
 }
 
 func (c *Cache[V]) makeRoom(size int) bool {
