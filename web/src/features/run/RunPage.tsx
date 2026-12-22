@@ -210,11 +210,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
           </div>
         )
       case 'insights':
-        return (
-          <div className="pane">
-            <Insights view={view} onOpenJob={openJob} />
-          </div>
-        )
+        return <Insights view={view} route={route} />
       case 'failures': {
         const clean =
           diagnosis.currentData !== undefined && !failedRun && failures.length === 0 && delivery.length === 0

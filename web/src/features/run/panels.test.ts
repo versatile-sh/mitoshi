@@ -14,7 +14,9 @@ describe('run panel css', () => {
   })
 
   it('puts the two panels of a tab side by side in its frame', () => {
-    expect(run).toMatch(/:is\(\.pane-failures, \.pane-jobs\):has\(> :nth-child\(2\)\) \{\s*--frame-cols: /)
+    expect(run).toMatch(
+      /:is\(\.pane-failures, \.pane-insights, \.pane-jobs\):has\(> :nth-child\(2\)\) \{\s*--frame-cols: /,
+    )
     expect(run).toMatch(/\.pane-summary > \.panel-frame\.has-top \{\s*--frame-cols: /)
     expect(detail).toMatch(/\.pane-graph\.has-detail \{\s*--frame-cols: /)
   })
