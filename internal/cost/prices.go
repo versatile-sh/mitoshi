@@ -40,11 +40,12 @@ type Rate struct {
 	RateMicros int64 `json:"rate_micros"`
 }
 
-// Prices is the editable price table: a Rate per runner class, as named by Class, and the cost of a self-hosted minute.
+// Prices is the editable price table: a Rate per runner class, as named by Class, the cost of a self-hosted minute, and the budget of a month when one is set.
 type Prices struct {
 	Currency             string          `json:"currency"`
 	Classes              map[string]Rate `json:"classes"`
 	SelfHostedRateMicros int64           `json:"self_hosted_rate_micros"`
+	Budget               *Budget         `json:"budget,omitempty"`
 }
 
 var sizedLinux = []struct {
@@ -116,7 +117,7 @@ func (p Prices) Validate() error {
 	if p.SelfHostedRateMicros < 0 || p.SelfHostedRateMicros > maxRateMicros {
 		return fmt.Errorf("cost: self_hosted_rate_micros must be between 0 and %d", int64(maxRateMicros))
 	}
-	return nil
+	return p.Budget.validate()
 }
 
 // Decode reads a stored price table, refusing unknown fields and invalid values.
