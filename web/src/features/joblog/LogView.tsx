@@ -118,8 +118,10 @@ export const LogView = ({
     return failures.find((i) => i >= step.from && i < step.to) ?? step.from
   }, [focus.line, focus.step, lines, sections, failures])
   const start = asked >= 0 ? asked : running ? -1 : (failures[0] ?? -1)
-  const jump = useRef<number>(start)
-  const [here, setHere] = useState(focus.line || failures.includes(start) ? start : -1)
+  const jump = useRef(-1)
+  const placed = useRef(false)
+  const [chosen, setChosen] = useState<number | null>(null)
+  const here = chosen ?? (focus.line || failures.includes(start) ? start : -1)
   const [follow, setFollow] = useState(running && asked < 0)
   const [open, setOpen] = useState<Record<number, boolean>>(() => {
     const section = lines[asked]?.section
@@ -189,13 +191,15 @@ export const LogView = ({
   useLayoutEffect(
     function showTheLineAskedFor() {
       const el = scroller.current
-      const row = jump.current < 0 ? -1 : (built.rowOfLine[jump.current] ?? -1)
+      const line = jump.current < 0 && !placed.current ? start : jump.current
+      const row = line < 0 ? -1 : (built.rowOfLine[line] ?? -1)
       if (!el || row < 0 || size.w === 0) return
       jump.current = -1
+      placed.current = true
       el.scrollTop = Math.max(0, (offsets[row] ?? 0) - el.clientHeight / 3)
       setTop(el.scrollTop)
     },
-    [built, offsets, size.w],
+    [built, offsets, size.w, start],
   )
 
   useEffect(
@@ -210,7 +214,7 @@ export const LogView = ({
     const line = lines[idx]
     if (!line) return
     jump.current = idx
-    setHere(idx)
+    setChosen(idx)
     setFollow(false)
     setOpen((o) => ({ ...o, [line.section]: true }))
   }
@@ -233,6 +237,7 @@ export const LogView = ({
   const onScroll = () => {
     const el = scroller.current
     if (!el) return
+    placed.current = true
     setTop(el.scrollTop)
     if (follow && el.scrollHeight - el.scrollTop - el.clientHeight > 48) setFollow(false)
   }
@@ -280,7 +285,7 @@ export const LogView = ({
           aria-label={`Copy the link to line ${line.n}`}
           title="Copy the link to this line"
           onClick={() => {
-            setHere(row.idx)
+            setChosen(row.idx)
             void copy(linkTo(row.idx))
           }}
         >
