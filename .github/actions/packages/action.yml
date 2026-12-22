@@ -24,17 +24,23 @@ runs:
       run: |
         system=$(. /etc/os-release && echo "$ID-$VERSION_ID-$(uname -m)")
         echo "key=packages-$NAME-$system-$(printf '%s' "$INSTALL" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-        echo "file=$HOME/.cache/packages/$NAME.tar.zst" >> "$GITHUB_OUTPUT"
-    - id: cache
-      uses: ./.github/actions/cache
+    - id: read-files
+      if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ steps.content.outputs.file }}
+        path: ~/.cache/packages/${{ inputs.name }}.tar.zst
+        key: ${{ steps.content.outputs.key }}
+    - id: keep-files
+      if: github.event_name != 'pull_request'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/packages/${{ inputs.name }}.tar.zst
         key: ${{ steps.content.outputs.key }}
     - name: Install ${{ inputs.name }}
       shell: bash
       env:
-        FILE: ${{ steps.content.outputs.file }}
-        HIT: ${{ steps.cache.outputs.hit }}
+        NAME: ${{ inputs.name }}
+        HIT: ${{ steps.read-files.outputs.cache-hit || steps.keep-files.outputs.cache-hit }}
         INSTALL: ${{ inputs.install }}
         NEEDS: ${{ inputs.needs }}
       run: bash "$GITHUB_ACTION_PATH/packages.sh"

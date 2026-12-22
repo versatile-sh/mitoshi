@@ -9,7 +9,15 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: ./.github/actions/cache
+    - id: read-tools
+      if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/mitoshi/tools
+        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.names }}-${{ hashFiles('tools/gate/tools.sh') }}
+    - id: keep-tools
+      if: github.event_name != 'pull_request'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/mitoshi/tools
         key: tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.names }}-${{ hashFiles('tools/gate/tools.sh') }}

@@ -197,7 +197,7 @@ jobs:
       - name: Plan the layout suite
         id: plan
         run: |
-          vtc playwright plan layout
+          vtc playwright plan layout --shards "$(yq .gates.ci.steps[0].split.shards vtc.yml)"
           cp .vtc/playwright-plan.json "$(command -v vtc)" built/
           echo "shards=$(jq -c '[range(.plan.shards | length)]' built/playwright-plan.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -380,18 +380,22 @@ jobs:
         with:
           path: .vtc/playwright-times.json
           key: layout-times-${{ github.run_id }}-${{ github.run_attempt }}
-      - uses: ./.github/actions/lhci/cli
+      - name: Put the Lighthouse runs together
         if: always()
+        run: |
+          mkdir -p docs/site/lighthouse-runs
+          for part in parts/lighthouse-portal-*; do cp -r "$part/lighthouse-runs" web/; done
+          for part in parts/lighthouse-site-*; do cp -r "$part"/* docs/site/lighthouse-runs/; done
       - name: Every page of the portal meets its budget
         if: always()
-        run: |
-          for part in parts/lighthouse-portal-*; do cp -r "$part/lighthouse-runs" web/; done
-          cd web && ../.github/actions/lhci/judge.sh lighthouserc.json
+        uses: ./.github/actions/lhci
+        with:
+          working-directory: web
       - name: Every page of the site meets its budget
         if: always()
-        run: |
-          for part in parts/lighthouse-site-*; do mkdir -p docs/site/lighthouse-runs && cp -r "$part"/* docs/site/lighthouse-runs/; done
-          cd docs/site && ../../.github/actions/lhci/judge.sh lighthouserc.json
+        uses: ./.github/actions/lhci
+        with:
+          working-directory: docs/site
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

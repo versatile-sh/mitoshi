@@ -12,7 +12,17 @@ runs:
       run: |
         corepack enable
         echo "COREPACK_HOME=$HOME/.cache/corepack" >> "$GITHUB_ENV"
-    - uses: ./.github/actions/cache
+    - id: read-packages
+      if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cache/corepack
+          web/node_modules
+        key: web-packages-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/package.json') }}
+    - id: keep-packages
+      if: github.event_name != 'pull_request'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.cache/corepack
