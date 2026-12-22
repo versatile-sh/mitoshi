@@ -152,26 +152,28 @@ func (e *Engine) diagnoseJob(ctx context.Context, src diagSource, repo string, j
 	if j, ok := e.diags.job(job.ID); ok {
 		return j, true
 	}
-	in := diag.Input{Job: job}
-	jl, err := src.JobLog(ctx, repo, job.ID, true)
+	var anns []model.Annotation
+	var annErr error
+	var wg sync.WaitGroup
+	wg.Go(func() { anns, annErr = src.Annotations(ctx, repo, job.ID) })
+	jl, logErr := src.JobLog(ctx, repo, job.ID, true)
+	wg.Wait()
+	in := diag.Input{Job: job, Annotations: anns}
 	switch {
-	case err == nil:
+	case annErr != nil:
+		return jobDiag{}, false
+	case logErr == nil:
 		in.Log = jl
-	case errors.Is(err, model.ErrLogNotReady), errors.Is(err, model.ErrLogGone):
+	case errors.Is(logErr, model.ErrLogNotReady), errors.Is(logErr, model.ErrLogGone):
 	default:
 		return jobDiag{}, false
 	}
-	anns, err := src.Annotations(ctx, repo, job.ID)
-	if err != nil {
-		return jobDiag{}, false
-	}
-	in.Annotations = anns
 	out := jobDiag{failures: diag.Diagnose(in), annotations: anns}
 	e.diags.putJob(job.ID, out)
 	return out, true
 }
 
-func (e *Engine) diagnoseJobs(ctx context.Context, src diagSource, repo string, jobs []model.Job) ([]jobDiag, bool) {
+func (e *Engine) diagnoseJobs(ctx context.Context, src diagSource, repo string, jobs []model.Job) []jobDiag {
 	results := make([]jobDiag, len(jobs))
 	oks := make([]bool, len(jobs))
 	var wg sync.WaitGroup
@@ -186,35 +188,41 @@ func (e *Engine) diagnoseJobs(ctx context.Context, src diagSource, repo string, 
 		}(i)
 	}
 	wg.Wait()
-	if ctx.Err() != nil {
-		return nil, false
-	}
 	var kept []jobDiag
 	for i, ok := range oks {
 		if ok {
 			kept = append(kept, results[i])
 		}
 	}
-	return kept, len(kept) > 0
+	return kept
 }
 
-func (e *Engine) flakyContext(ctx context.Context, run model.Run, history []model.Run) diag.FlakyInput {
-	in := diag.FlakyInput{Run: run, History: history, KnownRuns: map[int64][]model.Failure{}}
-	if e.Source != nil {
-		if latest, err := e.Source.GetRun(ctx, run.Repo, run.ID, 0); err == nil {
-			for a := run.Attempt + 1; a <= latest.Attempt && a <= run.Attempt+diagMaxAttempts; a++ {
-				r, err := e.Source.GetRun(ctx, run.Repo, run.ID, a)
-				if err != nil {
-					continue
-				}
-				in.Attempts = append(in.Attempts, r)
-				if fs, ok := e.diags.knownFailures(r.RunRef); ok {
-					if in.AttemptFailures == nil {
-						in.AttemptFailures = map[int][]model.Failure{}
-					}
-					in.AttemptFailures[a] = fs
-				}
+func (e *Engine) laterAttempts(ctx context.Context, run model.Run) []model.Run {
+	latest, err := e.Source.GetRun(ctx, run.Repo, run.ID, 0)
+	if err != nil {
+		return nil
+	}
+	var out []model.Run
+	for a := run.Attempt + 1; a <= latest.Attempt && a <= run.Attempt+diagMaxAttempts; a++ {
+		if a == latest.Attempt && len(latest.Jobs) > 0 {
+			out = append(out, latest)
+			continue
+		}
+		if r, err := e.Source.GetRun(ctx, run.Repo, run.ID, a); err == nil {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func (e *Engine) flakyInput(run model.Run, history, later []model.Run) diag.FlakyInput {
+	in := diag.FlakyInput{Run: run, History: history, Attempts: later, KnownRuns: map[int64][]model.Failure{}}
+	for _, r := range later {
+		if fs, ok := e.diags.knownFailures(r.RunRef); ok {
+			if in.AttemptFailures == nil {
+				in.AttemptFailures = map[int][]model.Failure{}
 			}
+			in.AttemptFailures[r.Attempt] = fs
 		}
 	}
 	seen := 0
@@ -233,10 +241,6 @@ func (e *Engine) flakyContext(ctx context.Context, run model.Run, history []mode
 	return in
 }
 
-func (e *Engine) diagnosis(ctx context.Context, run model.Run, history []model.Run) *model.Diagnosis {
-	return e.withQuarantine(ctx, run.Repo, e.diagnose(ctx, run, history))
-}
-
 func (e *Engine) withQuarantine(ctx context.Context, repo string, d *model.Diagnosis) *model.Diagnosis {
 	q, ok := e.Store.(model.QuarantineStore)
 	if !ok || d == nil || len(d.Failures) == 0 {
@@ -251,42 +255,55 @@ func (e *Engine) withQuarantine(ctx context.Context, repo string, d *model.Diagn
 	return &out
 }
 
-func (e *Engine) diagnose(ctx context.Context, run model.Run, history []model.Run) *model.Diagnosis {
+type failedJobs struct {
+	key   diagKey
+	known *model.Diagnosis
+	jobs  []jobDiag
+	later []model.Run
+}
+
+func (e *Engine) readFailed(ctx context.Context, run model.Run) failedJobs {
 	src, ok := e.Source.(diagSource)
 	if !ok {
-		return nil
+		return failedJobs{}
 	}
 	jobs := failedCompleted(run)
 	if len(jobs) == 0 {
-		return nil
+		return failedJobs{}
 	}
-	key := diagKey{ref: run.RunRef, rev: revOf(jobs)}
-	if d, ok := e.diags.run(key); ok {
-		return d
+	got := failedJobs{key: diagKey{ref: run.RunRef, rev: revOf(jobs)}}
+	if d, ok := e.diags.run(got.key); ok {
+		got.known = d
+		return got
 	}
 	ctx, cancel := context.WithTimeout(ctx, e.diagTimeout())
 	defer cancel()
-	results, ok := e.diagnoseJobs(ctx, src, run.Repo, jobs)
-	if !ok {
-		return nil
+	var wg sync.WaitGroup
+	wg.Go(func() { got.later = e.laterAttempts(ctx, run) })
+	read := e.diagnoseJobs(ctx, src, run.Repo, jobs)
+	wg.Wait()
+	if ctx.Err() == nil {
+		got.jobs = read
+	}
+	return got
+}
+
+func (e *Engine) diagnosis(run model.Run, history []model.Run, got failedJobs) *model.Diagnosis {
+	if got.known != nil || len(got.jobs) == 0 {
+		return got.known
 	}
 	res := &model.Diagnosis{Failures: []model.Failure{}, Annotations: []model.Annotation{}, Delivery: []model.DeliveryIssue{}}
 	var failures []model.Failure
-	for _, r := range results {
+	for _, r := range got.jobs {
 		failures = append(failures, r.failures...)
 		res.Annotations = append(res.Annotations, r.annotations...)
 	}
 	if len(failures) > 0 {
-		failures = diag.Refine(diag.RefineInput{Run: run, History: history, Failures: failures})
-		in := e.flakyContext(ctx, run, history)
-		in.Failures = failures
-		failures = diag.MarkFlaky(in)
-		res.Failures = failures
-	}
-	if ctx.Err() != nil {
-		return nil
+		in := e.flakyInput(run, history, got.later)
+		in.Failures = diag.Refine(diag.RefineInput{Run: run, History: history, Failures: failures})
+		res.Failures = diag.MarkFlaky(in)
 	}
 	e.diags.putKnown(run.RunRef, res.Failures)
-	e.diags.putRun(key, res)
+	e.diags.putRun(got.key, res)
 	return res
 }

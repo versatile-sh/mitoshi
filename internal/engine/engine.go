@@ -3,7 +3,6 @@ package engine
 
 import (
 	"context"
-	"errors"
 	"math"
 	"sync"
 	"time"
@@ -112,38 +111,19 @@ func (e *Engine) Reconfigure(ds []model.Detector, cfg model.Config) {
 	}
 }
 
-// View fetches history and samples for run, runs every detector and builds the RunView.
+// View reads what it needs beside run at the same time, runs every detector and builds the RunView.
 // A failing source is recorded in Coverage.Skipped and passed to OnSourceError; View fails only when ctx ends.
 func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error) {
 	ds, raw := e.detection()
 	cfg := detect.Resolve(raw)
 	in := model.Input{Run: run, Now: e.now(), Config: cfg}
-	var notes []model.Skipped
-	if e.Source != nil {
-		h, err := e.Source.History(ctx, run, cfg.HistoryRuns)
-		var partial *model.PartialError
-		switch {
-		case errors.As(err, &partial):
-			notes = append(notes, model.Skipped{ID: "history", Reason: partial.Reason})
-		case err != nil:
-			notes = append(notes, model.Skipped{ID: "history", Reason: "history unavailable"})
-			e.sourceError("history", err)
-		}
-		in.History = h
-	}
-	if e.Samples != nil {
-		s, err := e.Samples.Samples(ctx, run)
-		if err != nil {
-			notes = append(notes, model.Skipped{ID: "samples", Reason: "samples unavailable"})
-			e.sourceError("samples", err)
-		}
-		in.Samples = s
-	}
+	got := e.read(ctx, run, cfg.HistoryRuns)
+	in.History, in.Samples, in.VTC = got.history, got.samples, got.vtc
+	notes := e.missing(got)
 	if err := ctx.Err(); err != nil {
 		return model.RunView{}, err
 	}
-	in.Diagnosis = e.diagnosis(ctx, run, in.History)
-	in.VTC = e.vtcRecords(ctx, run)
+	in.Diagnosis = e.withQuarantine(ctx, run.Repo, e.diagnosis(run, got.history, got.failed))
 	ain := in
 	ain.Diagnosis = withInferredDelivery(in.Diagnosis, run, in.Now)
 	analysis := detect.Analyze(ain, ds)
