@@ -22,7 +22,10 @@ const (
 	maxDedupKey  = 255
 )
 
-type openAlert struct{ scope, rule string }
+type openAlert struct {
+	scope, rule string
+	at          time.Time
+}
 
 type alert struct {
 	key      string
@@ -169,21 +172,25 @@ func (n *Notifier) incidentJobs(s *sink, v model.RunView, now time.Time) []job {
 		return nil
 	}
 	raisedNow := s.alertsOf(v)
-	scope := v.Run.Repo + "|" + v.Run.Workflow
+	scope, ended := v.Run.Repo+"|"+v.Run.Workflow, completedAt(v.Run)
 	var jobs []job
 	n.mu.Lock()
 	current := map[string]bool{}
 	for _, a := range raisedNow {
+		if s.green[scope].After(ended) {
+			break
+		}
 		current[a.key] = true
-		if len(s.open) < maxOpenKeys {
-			s.open[a.key] = openAlert{scope, a.rule}
+		if o := s.open[a.key]; len(s.open) < maxOpenKeys && !o.at.After(ended) {
+			s.open[a.key] = openAlert{scope, a.rule, ended}
 		}
 		jobs = append(jobs, job{key: a.key, kind: a.rule, payload: payloadOf(a.rule, v, nil, now), alert: a})
 	}
 	if v.Run.Conclusion == model.ConclusionSuccess {
+		s.noteGreen(scope, ended)
 		var stale []string
 		for k, o := range s.open {
-			if o.scope == scope && !current[k] {
+			if o.scope == scope && !current[k] && !o.at.After(ended) {
 				stale = append(stale, k)
 			}
 		}
@@ -196,6 +203,15 @@ func (n *Notifier) incidentJobs(s *sink, v model.RunView, now time.Time) []job {
 	}
 	n.mu.Unlock()
 	return jobs
+}
+
+func (s *sink) noteGreen(scope string, at time.Time) {
+	if len(s.green) >= maxOpenKeys {
+		clear(s.green)
+	}
+	if at.After(s.green[scope]) {
+		s.green[scope] = at
+	}
 }
 
 func clip(s string, max int) string {

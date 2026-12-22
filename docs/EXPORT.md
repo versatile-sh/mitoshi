@@ -167,6 +167,7 @@ sinks:
 - The dedup key is `mitoshi:<repo>:<workflow>:<rule>`, where `<rule>` is `failure` for a failed run or the detector id (`PAR001`) for a finding. Repeated failures of one workflow update one incident instead of opening many. A key longer than 255 characters is replaced by a SHA-256 of it.
 - A run that concludes `success` resolves every incident Mitoshi opened for the same repository and workflow whose rule did not fire again in that run.
 - Severities map to the tool: `critical` to PagerDuty `critical` and Opsgenie P1, `high` and a failed run to `error` and P2, `medium` to `warning` and P3, lower to `info` and P4 or P5.
+- An incident follows the newest run. A green run resolves only what an earlier run opened, and a failed run that ended before the last green one opens nothing, whatever the order in which they are read.
 - Open incidents are remembered in memory (at most 4096 per sink). After a restart Mitoshi does not know what it opened, so an incident left open at restart is closed from the tool, not by the next green run.
 - The key does not include the branch. A green run of one branch resolves an incident opened by another branch of the same workflow; point alerting sinks at workflows that run on your default branch.
 

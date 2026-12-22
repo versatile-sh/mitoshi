@@ -216,6 +216,7 @@ type sink struct {
 	token  string
 	route  string
 	open   map[string]openAlert
+	green  map[string]time.Time
 }
 
 // Notifier fans completed runs out to its sinks; Observe never blocks and never fails.
@@ -304,7 +305,7 @@ func newSink(i int, sp Spec, o Options) (*sink, error) {
 			return nil, fmt.Errorf("sink %s: %s: %w", name, sp.URLEnv, err)
 		}
 	}
-	s := &sink{spec: sp, name: name, url: raw, kinds: map[string]string{}, queue: make(chan job, o.Queue), open: map[string]openAlert{}}
+	s := &sink{spec: sp, name: name, url: raw, kinds: map[string]string{}, queue: make(chan job, o.Queue), open: map[string]openAlert{}, green: map[string]time.Time{}}
 	if err := s.loadCredentials(o.Getenv); err != nil {
 		return nil, fmt.Errorf("sink %s: %w", name, err)
 	}
