@@ -90,6 +90,22 @@ func TestAnnotateSaysNewKnownOrUnknown(t *testing.T) {
 	}
 }
 
+func TestARerunIsNoHistoryOfItself(t *testing.T) {
+	t.Parallel()
+	first := fact(9, "x", model.RefDefault, "a", "", model.E2EFailed, nil)
+	earlier := fact(8, "w", model.RefDefault, "a", "", model.E2EPassed, nil)
+	again := model.E2ETest{ID: "a", Outcome: model.E2EFailed}
+	Annotate(model.RunRef{ID: 9, Attempt: 2}, []*model.E2ETest{&again}, []model.E2ETestFact{first, earlier}, []model.E2ETestFact{first})
+	if again.Failure != model.E2EFailureNew {
+		t.Errorf("failure = %q, the first attempt of the same run is no earlier result", again.Failure)
+	}
+	passes := model.E2ETest{ID: "a", Outcome: model.E2EPassed}
+	Annotate(model.RunRef{ID: 9, Attempt: 2}, []*model.E2ETest{&passes}, nil, []model.E2ETestFact{first})
+	if !slices.Contains(passes.FlakyReasons, model.E2EFlakyCommit) {
+		t.Error("the first attempt still shows that the commit has both results")
+	}
+}
+
 func TestSpecsAndHistory(t *testing.T) {
 	t.Parallel()
 	zero := 0

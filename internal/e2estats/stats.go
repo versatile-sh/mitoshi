@@ -409,13 +409,13 @@ func History(repo, testID string, facts []model.E2ETestFact, limit int) (model.E
 	return out, true
 }
 
-// Annotate compares the tests of one run with earlier default-branch results and with other runs of the same commit, both newest first.
-// It fills Failure and Broken of failed tests and adds the mixed-commit sign, which never changes the outcome.
+// Annotate compares the tests of one run with earlier results on its base branch and with other runs of the same commit, both newest first.
+// It fills Failure and Broken of failed tests and adds the mixed-commit sign, which never changes the outcome. No attempt of the run is an earlier result.
 func Annotate(ref model.RunRef, tests []*model.E2ETest, base, commit []model.E2ETestFact) {
 	self := runKey{ref.ID, ref.Attempt}
 	earlier := map[string][]model.E2ETestFact{}
 	for _, f := range base {
-		if keyOf(f) != self {
+		if f.Result.RunID != ref.ID {
 			earlier[f.Test.ID] = append(earlier[f.Test.ID], f)
 		}
 	}
