@@ -77,7 +77,7 @@ const coverageOf = (c: Coverage): string =>
     plural(c.runs, 'run'),
     c.runs_missing_shards > 0 ? `${c.runs_missing_shards} with a missing shard` : '',
     c.runs_limited > 0 ? `${c.runs_limited} with a limited report` : '',
-    c.truncated ? `the newest ${c.runs_per_repo} per repository` : '',
+    c.truncated ? 'older runs left out' : '',
   ]
     .filter(Boolean)
     .join(', ')

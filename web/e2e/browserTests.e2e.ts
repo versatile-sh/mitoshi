@@ -126,7 +126,7 @@ test.describe('browser tests', () => {
     await expect(page.getByRole('heading', { name: 'pays with a saved card' })).toBeInViewport()
     const panel = page.locator('#e2e-steps')
     const row = (hasText: string | RegExp) => panel.locator('.e2e-step-name', { hasText })
-    await panel.scrollIntoViewIfNeeded()
+    await panel.getByRole('button', { name: 'Go to the failed step' }).click()
     await expect(row(/^Look at page 0$/)).not.toBeInViewport()
     await expect(row('Expect "toHaveText"')).toBeInViewport({ ratio: 1 })
     await expect(panel.getByRole('button', { name: /Check the payment status/ })).toHaveAttribute(

@@ -38,6 +38,9 @@ type Run struct {
 // NewRun returns an empty Run.
 func NewRun() *Run { return &Run{results: budget{maxRunResults}, details: budget{maxRunDetails}} }
 
+// Weight estimates the bytes the artifacts take in memory.
+func (r *Run) Weight() int { return maxRunResults - r.results.left + maxRunDetails - r.details.left }
+
 // Add keeps an artifact in the memory that is left, or in half of it when more artifacts may follow. What does not fit is cut and noted:
 // the errors, steps and media of passed attempts first, then those of failed ones, and at last whole tests.
 func (r *Run) Add(a *Artifact, more bool) {
@@ -143,6 +146,7 @@ func fitDetails(t *model.E2ETestRecord, failed bool, left *budget) (cut int) {
 		}
 		cut++
 		t.Test.MediaCount -= len(a.Media)
+		t.Test.Pictures -= pictures(a.Media)
 		a.StepsCut += len(a.Steps)
 		a.Errors, a.Steps, a.Media = []model.E2EError{}, []model.E2EStep{}, []model.E2EMedia{}
 	}

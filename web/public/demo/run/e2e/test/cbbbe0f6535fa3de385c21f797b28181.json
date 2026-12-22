@@ -21,7 +21,8 @@
   "outcome": "skipped",
   "duration_ms": 0,
   "retries": 0,
-  "media_count": 0
+  "media_count": 0,
+  "pictures": 0
  },
  "attempts": [
   {

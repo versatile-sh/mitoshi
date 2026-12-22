@@ -140,23 +140,28 @@ func Bytes(raw []byte) File { return inMemory{bytes.NewReader(raw)} }
 
 type spooled struct {
 	*os.File
-	size int64
+	size    int64
+	removed bool
 }
 
 func (s *spooled) Size() int64 { return s.size }
 
 func (s *spooled) Close() error {
 	err := s.File.Close()
+	if s.removed {
+		return err
+	}
 	return errors.Join(err, os.Remove(s.Name()))
 }
 
-// Spool copies at most limit bytes of r to a private temporary file that Close removes; longer content is ErrTooLarge.
+// Spool copies at most limit bytes of r to a private temporary file; longer content is ErrTooLarge. Close frees the file, and where the system
+// can remove an open file so does the end of the process.
 func Spool(r io.Reader, limit int64) (File, error) {
 	f, err := os.CreateTemp("", "mitoshi-archive-*")
 	if err != nil {
 		return nil, err
 	}
-	s := &spooled{File: f}
+	s := &spooled{File: f, removed: os.Remove(f.Name()) == nil}
 	s.size, err = io.Copy(f, io.LimitReader(r, limit+1))
 	if err == nil && s.size > limit {
 		err = ErrTooLarge

@@ -25,6 +25,7 @@ export const e2eTest = (over: Partial<E2ETest> = {}): E2ETest => ({
   retries: 0,
   shards: [],
   media_count: 0,
+  pictures: 0,
   duplicate: false,
   flaky_reasons: [],
   failure: null,

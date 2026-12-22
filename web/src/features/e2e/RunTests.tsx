@@ -12,6 +12,7 @@ import {
   type TestView,
 } from '../../app/route'
 import { plural } from '../../lib/format'
+import { useRoomForLists } from '../../lib/media'
 import type { RunSummary } from '../../model/types'
 import {
   Button,
@@ -250,6 +251,7 @@ type BrowserProps = {
 }
 
 const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => {
+  const room = useRoomForLists(48)
   const view = viewOf(tool, focus.view)
   const absent = tool.unavailable.includes('start_times') ? fullReportFor(tool) : null
   const work = useE2ETimeline(run, view !== 'timeline' || absent !== null).currentData
@@ -324,9 +326,9 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
       <Filters run={tool} focus={focus} onChange={onFocus} />
       <Cell
         id="e2e-view"
-        size="fill"
+        size={room ? 'fill' : 'grow'}
         body="list"
-        scroll={view !== 'timeline'}
+        scroll={room && view !== 'timeline'}
         title={viewTitle[view]}
         meta={meta[view]}
         info={viewInfo[view]}

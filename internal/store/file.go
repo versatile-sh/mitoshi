@@ -252,12 +252,24 @@ func writeAtomic(path string, lines [][]byte) error {
 		}
 		return err
 	}
+	return replaceFile(path, func(w io.Writer) error {
+		var buf bytes.Buffer
+		for _, l := range lines {
+			buf.Write(l)
+			buf.WriteByte('\n')
+		}
+		_, err := w.Write(buf.Bytes())
+		return err
+	})
+}
+
+func replaceFile(path string, write func(io.Writer) error) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".compact-*")
 	if err != nil {
 		return err
 	}
 	name := tmp.Name()
-	if err := fillTemp(tmp, lines); err != nil {
+	if err := fillTemp(tmp, write); err != nil {
 		_ = os.Remove(name)
 		return err
 	}
@@ -268,18 +280,13 @@ func writeAtomic(path string, lines [][]byte) error {
 	return atomicfile.SyncDir(filepath.Dir(path))
 }
 
-func fillTemp(tmp *os.File, lines [][]byte) (err error) {
+func fillTemp(tmp *os.File, write func(io.Writer) error) (err error) {
 	defer func() {
 		if cerr := tmp.Close(); err == nil {
 			err = cerr
 		}
 	}()
-	var buf bytes.Buffer
-	for _, l := range lines {
-		buf.Write(l)
-		buf.WriteByte('\n')
-	}
-	if _, err = tmp.Write(buf.Bytes()); err != nil {
+	if err = write(tmp); err != nil {
 		return err
 	}
 	if err = tmp.Chmod(fileMode); err != nil {

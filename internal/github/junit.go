@@ -209,6 +209,18 @@ func (t *turn) take(ctx context.Context) error {
 	}
 }
 
+func (t *turn) try() bool {
+	if t.held {
+		return true
+	}
+	select {
+	case t.slots <- struct{}{}:
+		t.held = true
+	default:
+	}
+	return t.held
+}
+
 func (t *turn) free() {
 	if t.held {
 		<-t.slots
@@ -291,10 +303,11 @@ func (d *DiagSource) smallArtifact(ctx context.Context, base string, id int64, g
 		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, junit.MaxArtifactBytes+1))
-	if err != nil {
+	body := bytes.NewBuffer(make([]byte, 0, int(min(max(resp.ContentLength, 0), junit.MaxArtifactBytes))+bytes.MinRead))
+	if _, err := body.ReadFrom(io.LimitReader(resp.Body, junit.MaxArtifactBytes+1)); err != nil {
 		return errors.New("github: reading artifact failed")
 	}
+	raw := body.Bytes()
 	if len(raw) > junit.MaxArtifactBytes {
 		return junit.ErrTooLarge
 	}

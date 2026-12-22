@@ -172,13 +172,13 @@ func TestAViewWithNoStoredDataSyncsOnceWithoutARefresh(t *testing.T) {
 	for range 10 {
 		p.Runs("o/b")
 	}
-	waitCond(t, func() bool { return gh.lists("o/b") == 1 })
+	waitCond(t, func() bool {
+		st, _ := p.Sync("o/b")
+		return st.SyncedAt != nil && !st.Syncing
+	})
 	time.Sleep(50 * time.Millisecond)
 	if gh.lists("o/b") != 1 || gh.lists("o/a") != 0 {
 		t.Fatalf("lists b=%d a=%d", gh.lists("o/b"), gh.lists("o/a"))
-	}
-	if st, _ := p.Sync("o/b"); st.SyncedAt == nil || st.Syncing {
-		t.Fatalf("sync after the first view = %+v", st)
 	}
 }
 

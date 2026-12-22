@@ -161,7 +161,7 @@ export const TestDetail = ({ run, report, test, canRead, retry, back, link, onAt
       </span>
       <Head run={run} report={report} test={test} back={back} link={link} copy={copy} />
       {!canRead ? (
-        <Cell id="e2e-facts" title="Details are not open to you" size="fill">
+        <Cell id="e2e-facts" title="Details are not open to you" size="grow">
           <Empty title="You can see the result, not the evidence">
             Errors, steps, screenshots and traces need the export permission. Ask an admin of this workspace
             for it.{' '}
@@ -171,11 +171,11 @@ export const TestDetail = ({ run, report, test, canRead, retry, back, link, onAt
           </Empty>
         </Cell>
       ) : isError && !currentData && !reading ? (
-        <Cell id="e2e-facts" title="Attempts" size="fill">
+        <Cell id="e2e-facts" title="Attempts" size="grow">
           <ErrorState error={error} onRetry={() => void refetch()} />
         </Cell>
       ) : !currentData ? (
-        <Cell title="Attempts" size="fill" body="list">
+        <Cell title="Attempts" size="grow" body="list">
           <Waiting reading={reading} lines={8} />
         </Cell>
       ) : (

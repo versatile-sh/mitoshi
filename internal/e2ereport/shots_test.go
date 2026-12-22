@@ -80,7 +80,7 @@ func TestTheScreenshotOfARealHookIsOnItsTest(t *testing.T) {
 	t.Parallel()
 	got, _ := run(t, realCypress(t)...)
 	opens := find(t, got, "electron", "opens")
-	if media := opens.Attempts[0].Media; len(media) != 1 || media[0].Name != "session -- opens -- before all hook (failed).png" || !media[0].Available || opens.Test.MediaCount != 1 {
+	if media := opens.Attempts[0].Media; len(media) != 1 || media[0].Name != "session -- opens -- before all hook (failed).png" || !media[0].Available || opens.Test.MediaCount != 1 || opens.Test.Pictures != 1 {
 		t.Errorf("media of the test = %+v", media)
 	}
 	if rest := got.SpecMedia[SpecKey("electron", opens.Test.Spec)]; len(rest) != 1 || rest[0].Kind != model.E2EMediaVideo {
