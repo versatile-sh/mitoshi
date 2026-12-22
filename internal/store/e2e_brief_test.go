@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -208,6 +209,20 @@ func TestManyCausesOfOneRunShareTheirRoom(t *testing.T) {
 			t.Errorf("the report of the run keeps %d bytes of the text", len(got))
 		}
 	})
+}
+
+func TestAStoredHeadIsNotHeldWholeWhileItIsRead(t *testing.T) {
+	const size = 8 << 20
+	raw := strings.NewReader(`{"Unknown":[` + strings.Repeat("1,", size/2) + `1],"SHA":"aaa"}`)
+	var before, after runtime.MemStats
+	var rec model.E2ERecord
+	runtime.ReadMemStats(&before)
+	err := readE2EHead(raw, &rec)
+	runtime.ReadMemStats(&after)
+	must(t, err)
+	if used := after.TotalAlloc - before.TotalAlloc; rec.SHA != "aaa" || used > size/8 {
+		t.Errorf("%d KB allocated to read %q past %d KB", used>>10, rec.SHA, size>>10)
+	}
 }
 
 func headFile(t *testing.T, dir string, id string) string {

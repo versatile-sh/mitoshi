@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
@@ -80,7 +79,7 @@ func writeE2EHead(w io.Writer, rec, head model.E2ERecord) error {
 }
 
 func openE2EHead(r io.Reader) (stream *jsontext.Decoder, version int, err error) {
-	stream = jsontext.NewDecoder(r, json.DefaultOptionsV1())
+	stream = jsontext.NewDecoder(r, streamJSON)
 	if stream.PeekKind() == jsontext.KindNumber {
 		err = jsonv2.UnmarshalDecode(stream, &version)
 	}

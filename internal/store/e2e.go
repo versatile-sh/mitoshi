@@ -31,7 +31,10 @@ var (
 	_ model.E2EStore = (*postgres)(nil)
 )
 
-var plainJSON = jsonv2.JoinOptions(json.DefaultOptionsV1(), jsontext.EscapeForHTML(false), jsontext.EscapeForJS(false))
+var (
+	plainJSON  = jsonv2.JoinOptions(json.DefaultOptionsV1(), jsontext.EscapeForHTML(false), jsontext.EscapeForJS(false))
+	streamJSON = jsonv2.JoinOptions(json.DefaultOptionsV1(), json.ReportErrorsWithLegacySemantics(false))
+)
 
 type e2eBlob struct {
 	head, detail []byte
