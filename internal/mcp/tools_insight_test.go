@@ -88,6 +88,8 @@ func TestInsightToolsKeepCIOnlyUnderUntrustedAndCapResults(t *testing.T) {
 		"get_e2e_run":      `{"repo":"o/r","run_id":1}`,
 		"get_e2e_test":     `{"repo":"o/r","run_id":1,"test":"0123456789abcdef0123456789abcdef"}`,
 		"get_e2e_history":  `{"repo":"o/r","test":"0123456789abcdef0123456789abcdef"}`,
+
+		"get_e2e_comparison": `{"repo":"o/r","number":7}`,
 	}
 	for name, args := range calls {
 		res, ok := c.Call(context.Background(), name, json.RawMessage(args))

@@ -3,6 +3,7 @@ import {
   isAnalysisResult,
   isCompareResult,
   isDiagnosisResult,
+  isE2EComparisonResult,
   isE2EHistoryResult,
   isE2ERunResult,
   isE2ERunsResult,
@@ -42,6 +43,7 @@ const from =
 
 const view = from(() => import('./views'))
 const e2eView = from(() => import('./e2eViews'))
+const comparisonView = from(() => import('./comparisonView'))
 
 /** Result kinds the portal can render, each with the guard that vets its payload. */
 export const registry = {
@@ -59,6 +61,7 @@ export const registry = {
   e2e_run: kind(isE2ERunResult, e2eView('E2ERunView')),
   e2e_test: kind(isE2ETestResult, e2eView('E2ETestView')),
   e2e_history: kind(isE2EHistoryResult, e2eView('E2EHistoryView')),
+  e2e_comparison: kind(isE2EComparisonResult, comparisonView('E2EComparisonView')),
 } as const satisfies Record<string, ResultKind>
 
 export type ResultKindName = keyof typeof registry
@@ -81,6 +84,7 @@ export const toolKinds: Readonly<Record<string, ResultKindName>> = {
   get_e2e_run: 'e2e_run',
   get_e2e_test: 'e2e_test',
   get_e2e_history: 'e2e_history',
+  get_e2e_comparison: 'e2e_comparison',
 }
 
 export const kindOfTool = (tool: string): ResultKindName | null =>

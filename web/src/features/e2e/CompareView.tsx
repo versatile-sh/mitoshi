@@ -12,6 +12,7 @@ import {
   keptRows,
   noBaseText,
   quietText,
+  type Place,
 } from './compareDerive'
 import { CompareRows, isCut, type ShownGroup } from './CompareRows'
 import type { CompareBase, RunComparison, ToolComparison } from './compareTypes'
@@ -50,17 +51,74 @@ const Facts = ({ c, tool, base }: { c: RunComparison; tool: ToolComparison; base
   )
 }
 
-const Doubts = ({ c, tool }: { c: RunComparison; tool: ToolComparison }) => {
+const Doubts = ({ c, tool, place }: { c: RunComparison; tool: ToolComparison; place: Place }) => {
   const closed = closedText(c, tool)
   return (
     <>
-      {doubtsOf(c, tool.framework, 'run').map((text) => (
+      {doubtsOf(c, tool.framework, place).map((text) => (
         <Note key={text} icon="alert">
           {text}
         </Note>
       ))}
       {closed ? <Note icon="info">{closed}</Note> : null}
     </>
+  )
+}
+
+const noPictures = () => 0
+
+type ComparedToolProps = {
+  c: RunComparison
+  tool: ToolComparison
+  shown: readonly ShownGroup[]
+  place: Place
+  to: (id: string) => string
+  pictures?: (id: string) => number
+  none: ReactNode
+}
+
+/** One tool of a comparison: the base with its totals, what may be missing, then the lists that are `shown`; `none` stands in when lists exist and none is shown. A test that only the base has opens there. */
+export const ComparedTool = ({
+  c,
+  tool,
+  shown,
+  place,
+  to,
+  pictures = noPictures,
+  none,
+}: ComparedToolProps) => {
+  const { base } = tool
+  const quiet = quietText(tool, c)
+  const toBase = (id: string): string =>
+    base
+      ? runHref(
+          { repo: c.repo, id: base.run_id, attempt: base.run_attempt },
+          { tab: 'tests', tests: { tool: tool.framework, test: id } },
+        )
+      : to(id)
+  return (
+    <div className="e2e-vs">
+      <div className="e2e-vs-top">
+        {base ? (
+          <Facts c={c} tool={tool} base={base} />
+        ) : (
+          <Note icon="info">Nothing to compare with. {noBaseText(tool, c)}</Note>
+        )}
+        <Doubts c={c} tool={tool} place={place} />
+      </div>
+      {shown.length > 0 ? (
+        <CompareRows
+          groups={shown}
+          branch={c}
+          to={(t) => (t.outcome ? to(t.id) : toBase(t.id))}
+          pictures={pictures}
+        />
+      ) : groupsOf(tool).length > 0 ? (
+        none
+      ) : (
+        <Empty title={quiet.title}>{quiet.text}</Empty>
+      )}
+    </div>
   )
 }
 
@@ -106,38 +164,15 @@ export const CompareView = ({ report, answer, focus, to, none }: CompareViewProp
     list,
     kept: isFiltered(focus) ? keptRows(list.tests, focus, here) : null,
   }))
-  const shown = groups.filter((g) => g.kept?.length !== 0 || isCut(g.list))
-  const { base } = tool
-  const quiet = quietText(tool, c)
-  const toBase = (id: string): string =>
-    base
-      ? runHref(
-          { repo: c.repo, id: base.run_id, attempt: base.run_attempt },
-          { tab: 'tests', tests: { tool: tool.framework, test: id } },
-        )
-      : to(id)
   return (
-    <div className="e2e-vs">
-      <div className="e2e-vs-top">
-        {base ? (
-          <Facts c={c} tool={tool} base={base} />
-        ) : (
-          <Note icon="info">Nothing to compare with. {noBaseText(tool, c)}</Note>
-        )}
-        <Doubts c={c} tool={tool} />
-      </div>
-      {shown.length > 0 ? (
-        <CompareRows
-          groups={shown}
-          branch={c}
-          to={(t) => (t.outcome ? to(t.id) : toBase(t.id))}
-          pictures={(id) => here.get(id)?.pictures ?? 0}
-        />
-      ) : groups.length > 0 ? (
-        none
-      ) : (
-        <Empty title={quiet.title}>{quiet.text}</Empty>
-      )}
-    </div>
+    <ComparedTool
+      c={c}
+      tool={tool}
+      shown={groups.filter((g) => g.kept?.length !== 0 || isCut(g.list))}
+      place="run"
+      to={to}
+      pictures={(id) => here.get(id)?.pictures ?? 0}
+      none={none}
+    />
   )
 }

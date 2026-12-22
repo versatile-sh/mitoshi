@@ -29,6 +29,7 @@ var newToolCalls = map[string]string{
 	"get_e2e_run":        `{"repo":"x/y","run_id":5}`,
 	"get_e2e_test":       `{"repo":"x/y","run_id":5,"test":"00000000000000000000000000000000"}`,
 	"get_e2e_history":    `{"repo":"x/y","test":"00000000000000000000000000000000"}`,
+	"get_e2e_comparison": `{"repo":"x/y","number":7}`,
 }
 
 func TestMCPHTTPListsTheReadTools(t *testing.T) {
@@ -39,7 +40,7 @@ func TestMCPHTTPListsTheReadTools(t *testing.T) {
 	for _, raw := range rpcResult(t, rec)["result"].(map[string]any)["tools"].([]any) {
 		names[raw.(map[string]any)["name"].(string)] = true
 	}
-	if len(names) != 20 {
+	if len(names) != 21 {
 		t.Fatalf("tools = %v", names)
 	}
 	for name := range newToolCalls {
@@ -155,5 +156,29 @@ func TestMCPHTTPGetCostReadsTheCostEndpoint(t *testing.T) {
 	}
 	if out.MicrosPerUnit != 1_000_000 || out.Totals.CostMicros != 12000 || out.Totals.BillableMinutes != 2 {
 		t.Fatalf("out = %s", text)
+	}
+}
+
+func TestMCPHTTPComparesTheBrowserTestsOfAPullRequest(t *testing.T) {
+	t.Parallel()
+	const slow = 2600 * time.Millisecond
+	src := &fakeBase{fakeBrowser: newBrowserFake(t), head: []model.Run{headRun("o/r")}, hold: make(chan struct{})}
+	hub := newFakeHub()
+	hub.view = diagView("o/r")
+	st, _ := withMemory(t)
+	s := newTestServer(t, hub, st, Options{Mode: core.ModeLocal, IngestToken: "tok"})
+	s.deps.Source, s.deps.Branches = src, &model.BranchBook{}
+	s.deps.PRs = &fakePRs{list: []model.PRSummary{{Repo: "o/r", Number: 7, Base: "main", HeadSHA: "abc1234"}}}
+	s.resyncAPI()
+	h := s.Handler()
+	time.AfterFunc(slow, func() { close(src.hold) })
+	for _, args := range []string{`{"repo":"o/r","number":7}`, `{"repo":"o/r","run_id":1}`} {
+		text, isErr := toolText(t, mcpPostReq(h, mcpCall("get_e2e_comparison", args), withToken))
+		if isErr || !strings.Contains(text, `"list":"failed.new"`) || !strings.Contains(text, `"untrusted":{"base_branch":"main","workflow":"ci"}`) || !strings.Contains(text, payID) {
+			t.Errorf("%s = %s", args, text)
+		}
+		if strings.Contains(text, "secret text") {
+			t.Errorf("%s shows the text of an error: %s", args, text)
+		}
 	}
 }
