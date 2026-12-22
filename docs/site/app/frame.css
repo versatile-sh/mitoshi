@@ -404,20 +404,22 @@ html:not(.dark) .shot[data-theme='dark'],
 }
 
 .page-main {
-  min-height: 60vh;
+  min-height: 70vh;
 }
 .not-found {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
   justify-items: start;
-  padding-block: var(--space-9);
+  padding: var(--space-9) var(--gutter);
 }
 .not-found p {
   color: var(--muted);
+  font-size: var(--text-lead);
 }
 .not-found h1 {
-  font: 500 var(--text-h2) / 1.05 var(--font-serif);
+  font: 500 var(--text-hero) / 1 var(--font-serif);
   letter-spacing: var(--tracking-display);
+  text-wrap: balance;
 }
 @media (max-width: 22rem) {
   .site-tools .icon-button {

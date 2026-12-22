@@ -1,5 +1,5 @@
 import './blog.css';
-import { ArrowRight } from '@/components/icons';
+import { CaretDown } from '@/components/icons';
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import { Link } from '@/components/site-link';
 import { SiteHeader } from '@/components/site-header';
@@ -38,7 +38,7 @@ const format = (date: string) => new Date(date).toLocaleDateString('en', { year:
 export default function Blog({ loaderData: posts }: { loaderData: ReturnType<typeof loader> }) {
   return (
     <HomeLayout {...baseOptions()} slots={{ header: SiteHeader, container: PageShell }}>
-      <main id="main" className="frame page-main blog">
+      <main id="main" className="page-main">
         <header className="blog-head">
           <h1>Blog</h1>
           <p className="lead">{description}</p>
@@ -47,17 +47,14 @@ export default function Blog({ loaderData: posts }: { loaderData: ReturnType<typ
           {posts.map((post) => (
             <li key={post.url}>
               <article>
-                <p className="blog-meta">
-                  <time dateTime={post.date}>{format(post.date)}</time>
-                  <span>{post.author}</span>
-                </p>
+                <time dateTime={post.date}>{format(post.date)}</time>
                 <div>
                   <h2>
                     <Link to={post.url}>{post.title}</Link>
                   </h2>
                   <p>{post.description}</p>
                 </div>
-                <ArrowRight aria-hidden="true" />
+                <CaretDown aria-hidden="true" />
               </article>
             </li>
           ))}

@@ -20,7 +20,7 @@ export default function NotFound({ error }: { error?: string }) {
     <PageShell>
       <SiteHeader />
       {error ? <title>Mitoshi · Error</title> : <NotFoundMeta />}
-      <main id="main" className="frame page-main">
+      <main id="main" className="page-main">
         <div className="not-found">
           <h1>{error ? 'This page could not load.' : 'This page is not here.'}</h1>
           <p>{error ?? 'Check the address, or start from the documentation.'}</p>

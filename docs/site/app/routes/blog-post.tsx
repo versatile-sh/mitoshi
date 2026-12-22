@@ -1,6 +1,5 @@
 import '../prose.css';
 import './blog.css';
-import { ArrowRight } from '@/components/icons';
 import type { Route } from './+types/blog-post';
 import { use } from 'react';
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
@@ -62,18 +61,13 @@ function Body({ path }: { path: string }) {
 export default function Post({ loaderData: post }: Route.ComponentProps) {
   return (
     <HomeLayout {...baseOptions()} slots={{ header: SiteHeader, container: PageShell }}>
-      <main id="main" className="frame page-main blog">
-        <article className="blog-post">
-          <nav aria-label="Breadcrumb" className="blog-back">
-            <Link to="/blog"><ArrowRight /> All posts</Link>
-          </nav>
-          <header className="blog-head">
-            <h1>{post.title}</h1>
-            <p className="lead">{post.description}</p>
-            <p className="blog-meta">
-              <time dateTime={post.date}>{format(post.date)}</time> · {post.author}
-            </p>
-          </header>
+      <main id="main" className="page-main">
+        <article>
+          <h1>{post.title}</h1>
+          <p>{post.description}</p>
+          <p className="post-meta">
+            <time dateTime={post.date}>{format(post.date)}</time>, {post.author}. <Link to="/blog">All posts</Link>
+          </p>
           <Body path={post.path} />
         </article>
       </main>
