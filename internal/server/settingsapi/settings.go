@@ -112,6 +112,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("POST /api/settings/rollback", s.handleSettingsRollback)
 	mux.HandleFunc("POST /api/settings/ingest-token/rotate", s.handleRotateToken)
 	mux.HandleFunc("POST /api/settings/cache/clear", s.handleClearCache)
+	mux.HandleFunc("POST /api/settings/sinks/{name}/test", s.handleSinkTest)
 	s.MountCost(mux)
 	s.MountOrgs(mux)
 	s.MountExtensions(mux)

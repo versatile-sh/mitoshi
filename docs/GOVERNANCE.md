@@ -53,11 +53,11 @@ Postgres rows are append-only by trigger, and the application role holds no `DEL
 
 ## Versioned settings
 
-With `platform.settings: database` (implied by `platform.mode: ha`) the access bindings and the `detectors`, `polling` and `dashboard` sections are stored in Postgres (`settings_versions`, migration `0013`) instead of the files. Each key is append-only and versioned: a change inserts version `n+1` only when the editor saw version `n`, so two concurrent edits cannot both win; the loser gets `409` and reloads. Every change writes its audit entry in the same step and a failed audit abandons the change.
+With `platform.settings: database` (implied by `platform.mode: ha`) the access bindings and the `detectors`, `polling`, `dashboard` and `sinks` sections are stored in Postgres (`settings_versions`, migration `0013`) instead of the files. Each key is append-only and versioned: a change inserts version `n+1` only when the editor saw version `n`, so two concurrent edits cannot both win; the loser gets `409` and reloads. Every change writes its audit entry in the same step and a failed audit abandons the change.
 
 - `PUT /api/admin/access/bindings` accepts `expected_version`; `GET /api/admin/access` returns `version`. The first start seeds version 1 (actor `config`) from `auth.bindings`; `auth.bindings_file` is refused in `ha` mode.
 - `PATCH /api/settings` writes the keys it changed with their expected versions. A key the file already sets is managed by the file and answers `409`. `GET /api/settings` returns `source`, `versions` and `managed`.
-- `GET /api/settings/versions?key=<detectors|polling|dashboard>` lists the history (version, digest, actor, time); `POST /api/settings/rollback` with `{key, version, expected_version}` writes an old body as a new version and audits `settings.rollback`.
+- `GET /api/settings/versions?key=<detectors|polling|dashboard|sinks>` lists the history (version, digest, actor, time); `POST /api/settings/rollback` with `{key, version, expected_version}` writes an old body as a new version and audits `settings.rollback`.
 - Replicas reload on a `platform.bus` hint and re-check versions every 30 seconds, then apply detectors, polling and bindings live.
 - The CI price table is the global key `cost`, edited through `GET` and `PUT /api/settings/cost` with the same version check and an audit row (`settings.update`, digests before and after); every request reads the current version, so replicas agree without a reload. Without `platform.settings: database` it is held in memory.
 - The per-organization AI policy opt-in reads the same store (key `ai`, scope = the organization), with the same version check and audit.

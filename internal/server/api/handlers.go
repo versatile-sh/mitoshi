@@ -14,6 +14,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/extension"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/notify"
 	"github.com/versatile-sh/mitoshi/internal/platform/logs"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
@@ -23,6 +24,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
+	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
 // Discovery reports how repositories are discovered for a session and adds the discovered ones to a repository list.
@@ -37,6 +39,8 @@ type Settings interface {
 	Followed() []string
 	LiveDashboard() (config.Dashboard, bool)
 	PreferencesAvailable() bool
+	Alerting() settings.Alerting
+	Deliveries() []notify.Delivery
 }
 
 type deps struct {
@@ -135,6 +139,7 @@ type Handlers struct {
 	live        func(r *http.Request) (*auth.Session, bool)
 	discovery   Discovery
 	settings    Settings
+	started     time.Time
 	oidc        RunVerifier
 	timings     *httpx.Limiter
 	media       *httpx.Limiter
@@ -181,6 +186,7 @@ func New(cfg Config) *Handlers {
 		live:      cfg.Live,
 		discovery: cfg.Discovery,
 		settings:  cfg.Settings,
+		started:   cfg.Now().UTC(),
 		oidc:      cfg.OIDC,
 		timings:   httpx.NewLimiter(1, 10, cfg.Now),
 		media:     httpx.NewLimiter(e2eMediaRate, e2eMediaBurst, cfg.Now),
@@ -211,6 +217,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	}
 	mux.HandleFunc("GET /api/config", s.Config)
 	mux.HandleFunc("GET /api/alerting", s.Alerting)
+	mux.HandleFunc("GET /api/alerting/recent", s.RecentAlerts)
 	mux.HandleFunc("GET /api/panel", s.Panel)
 	mux.HandleFunc("GET /api/runs", s.Runs)
 	mux.HandleFunc("GET /api/sync", s.Sync)

@@ -12,16 +12,20 @@ const (
 	SettingDetectors = "detectors"
 	SettingPolling   = "polling"
 	SettingDashboard = "dashboard"
+	SettingSinks     = "sinks"
 )
 
 var settingSections = map[string][]string{
 	SettingDetectors: {"disable", "thresholds", "rules"},
 	SettingPolling:   {"fast_s", "slow_s", "reconcile_s", "idle_max_s", "hook_window_s", "sync"},
 	SettingDashboard: {"panels"},
+	SettingSinks:     {"sinks"},
 }
 
 // SettingKeys lists the keys Overlay understands, in a fixed order.
-func SettingKeys() []string { return []string{SettingDetectors, SettingPolling, SettingDashboard} }
+func SettingKeys() []string {
+	return []string{SettingDetectors, SettingPolling, SettingDashboard, SettingSinks}
+}
 
 func settingDocument(key string, body []byte) ([]byte, error) {
 	allowed, ok := settingSections[key]
@@ -59,7 +63,7 @@ func ValidateSetting(key string, body []byte, env Env) error {
 	return err
 }
 
-// Overlay returns a copy of c whose detector, polling or dashboard section is replaced by the stored document of the same key; a key without a document keeps the file's section.
+// Overlay returns a copy of c whose detector, polling, dashboard or sinks section is replaced by the stored document of the same key; a key without a document keeps the file's section.
 func (c *Config) Overlay(docs map[string][]byte, env Env) (*Config, error) {
 	out := *c
 	out.extra = slices.Clone(c.extra)
@@ -84,10 +88,15 @@ func (c *Config) Overlay(docs map[string][]byte, env Env) (*Config, error) {
 			out.Polling = part.Polling
 		case SettingDashboard:
 			out.Dashboard = part.Dashboard
+		case SettingSinks:
+			out.Sinks, out.storedSinks = part.Sinks, true
 		}
 	}
 	return &out, nil
 }
+
+// StoredSinks reports whether the sinks come from the stored settings and not from the file.
+func (c *Config) StoredSinks() bool { return c.storedSinks }
 
 // ManagedByFile reports which settings keys the file's own sections already set; the database may not override those.
 func (c *Config) ManagedByFile() []string {
@@ -100,6 +109,9 @@ func (c *Config) ManagedByFile() []string {
 	}
 	if len(c.Dashboard.Panels) > 0 {
 		keys = append(keys, SettingDashboard)
+	}
+	if len(c.Sinks) > 0 {
+		keys = append(keys, SettingSinks)
 	}
 	return keys
 }

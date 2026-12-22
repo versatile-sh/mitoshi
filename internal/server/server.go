@@ -17,6 +17,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/extension"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/notify"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/accessapi"
 	"github.com/versatile-sh/mitoshi/internal/server/aiapi"
@@ -47,6 +48,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/stream"
 	"github.com/versatile-sh/mitoshi/internal/server/tokenapi"
 	"github.com/versatile-sh/mitoshi/internal/server/tokens"
+	"github.com/versatile-sh/mitoshi/internal/settings"
 	"github.com/versatile-sh/mitoshi/web"
 )
 
@@ -410,6 +412,10 @@ func (a apiSettings) Followed() []string { return a.s.settings.Followed() }
 func (a apiSettings) LiveDashboard() (config.Dashboard, bool) { return a.s.settings.LiveDashboard() }
 
 func (a apiSettings) PreferencesAvailable() bool { return a.s.settingsH.PreferencesAvailable() }
+
+func (a apiSettings) Alerting() settings.Alerting { return a.s.settings.Alerting() }
+
+func (a apiSettings) Deliveries() []notify.Delivery { return a.s.settings.Deliveries() }
 
 func (s *Server) configNow() *config.Config {
 	if s.opt.Current != nil {

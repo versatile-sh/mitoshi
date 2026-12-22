@@ -557,12 +557,10 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	fileCfg := act.cfg
 	var settingsVersions map[string]int
 	if ps.settings != nil {
-		var stored *config.Config
-		if stored, settingsVersions, err = settingsapi.LoadSettings(ctx, ps.settings, fileCfg, os.Getenv); err != nil {
+		if settingsVersions, err = act.useStored(ctx, ps.settings); err != nil {
 			say(stderr, "mitoshi: settings:", err)
 			return 2
 		}
-		act.use(stored)
 	}
 	shared, runSrc, err := openSharedRuns(cfg, st, rt, src)
 	if err != nil {
@@ -628,7 +626,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	hooks := &settingsapi.Hooks{
 		Path: cfg.ActionsConfig, Env: os.Getenv, Config: act.cfg,
 		Reconfigure: act.reconfigure,
-		Open:        act.from.Open, File: fileCfg, StartOnly: startOnly(*path),
+		Open:        act.from.Open, Accept: act.from.Accept, File: fileCfg, StartOnly: startOnly(*path),
 		Applied: func(c *config.Config) {
 			tuning := intake.Tuning(c.Polling)
 			poller.SetTuning(tuning)
@@ -645,6 +643,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		StoreDSN:   cfg.Store,
 		Retention:  sweeper,
 		Extensions: act.extensionHooks(ps.stores.Notify),
+		Alerting:   settingsapi.Alerting{Sinks: act.n, Variables: func() []string { return settingsapi.SinkVariables(os.Environ()) }},
 	}
 	if cfg.GitHub.AppID != 0 {
 		hooks.TokenSource = "app"

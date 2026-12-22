@@ -68,22 +68,37 @@ var envName = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 // Spec declares one sink; the address and the secrets live in the variables or the files that it names.
 // HTTP is the request of a sink of type http and Extension the extension that brought the sink.
 type Spec struct {
-	Type          string
-	URLEnv        string
-	SecretEnv     string
-	TokenEnv      string
-	RoutingKeyEnv string
-	On            []string
-	Name          string
-	Repos         []string
+	Name          string   `json:"name,omitempty"`
+	Type          string   `json:"type"`
+	URLEnv        string   `json:"url_env,omitempty"`
+	SecretEnv     string   `json:"secret_env,omitempty"`
+	TokenEnv      string   `json:"token_env,omitempty"`
+	RoutingKeyEnv string   `json:"routing_key_env,omitempty"`
+	On            []string `json:"on,omitempty"`
+	Repos         []string `json:"repos,omitempty"`
 
-	URLFile        string
-	SecretFile     string
-	TokenFile      string
-	RoutingKeyFile string
+	URLFile        string `json:"url_file,omitempty"`
+	SecretFile     string `json:"secret_file,omitempty"`
+	TokenFile      string `json:"token_file,omitempty"`
+	RoutingKeyFile string `json:"routing_key_file,omitempty"`
 
-	HTTP      *HTTP
-	Extension string
+	HTTP      *HTTP  `json:"-"`
+	Extension string `json:"-"`
+}
+
+// Types lists the types of a sink that a configuration may name.
+func Types() []string {
+	return []string{TypeSlack, TypeTeams, TypeWebhook, TypeGeneric, TypeIncidentIO, TypePagerDuty, TypeOpsgenie}
+}
+
+// CheckEvents refuses the first of on that is no event a sink can ask for.
+func CheckEvents(on []string) error {
+	for _, o := range on {
+		if _, _, err := parseOn(o); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Validate checks the shape of s without reading the environment.
@@ -119,10 +134,8 @@ func (s Spec) Validate() error {
 			return err
 		}
 	}
-	for _, o := range s.On {
-		if _, _, err := parseOn(o); err != nil {
-			return err
-		}
+	if err := CheckEvents(s.On); err != nil {
+		return err
 	}
 	return CheckRepos(s.Repos)
 }

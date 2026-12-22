@@ -122,7 +122,6 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mito
 | Exports | `Exporter.Prepare`: the Prometheus series go on when only OTLP changed |
 | Intervals, budget, repositories | `live.Poller.SetTuning`, `fleet.Fleet.SetTuning`, `github.Governor.SetPercent`, and the follow and unfollow of the poller |
 | Everything read at a request (features, dashboard, badges, issues, artifact patterns, Grafana address) | `core.Options.Current`, a function that answers with the configuration in force |
-
 | Extensions | `extension.Host.Look`, see below; what they add comes in through `config.Config.With` and then goes the ways above |
 
 `settingsapi.Handlers.ApplyFile` is the one door: it overlays the stored settings, names the keys that wait for a start (`config.NeedsRestart`) or lose to a flag, applies, and audits `settings.file`. A save of the Settings page goes through it first, so that it never writes over a change of the file it has not read.
@@ -147,6 +146,20 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mito
 | `GET /api/panel?panel=<extension>:<id>[&repo=o/r[&id=N&attempt=A]][&org=][&zone_min=]` | What a panel draws: `{unit, since, until, time?, step_s?, rows, cols, values, bins?, counted, left_out?, coverage}`. Without `repo` it is the panel on Home, with it the one on the repository, with `id` the one on the run. `zone_min` is the offset of the browser from UTC in minutes, for days and hours. `values[i][j]` is the value of row `i` in column `j`, `null` when nothing was counted; with `time` the columns are instants, `step_s` apart. A histogram has `bins:[{from, to, count}]`. `left_out` counts the names that `limit` left out. Needs `read_runs`, and `read_analysis` for findings; a repository without them is left out |
 
 `GET /api/config` has `extensions:{panels:[{id, extension, title, on, chart, from, measure, by, since_s}], links:[{id, extension, title, on, url}]}` while an extension adds one.
+
+### Alerting
+
+The page writes what a person would write in the file. `detect.RuleSpec` and `notify.Spec` have one JSON form, the one of the file, and `config.Save` rewrites only the item that changed, so comments and the order of the others stay. A change is put to work first (`Hooks.Accept`, `Hooks.Reconfigure`) and written after, and what cannot be used or written is taken back; with settings in the database the `rules` go into the key `detectors` and the sinks into the key `sinks`.
+
+- **Addresses and keys of a sink** are named, never shown: every answer has the variable or the file and the host. `serve` keeps a pasted one in `secrets/sinks` beside the configuration of the user (files of mode `0600` under a new name for every value, removed when no sink names them any more). A team server keeps none: a sink of the page names a variable that starts with `MITOSHI_SINK_`, so an administrator of the page cannot send another secret of the process away.
+- **Deliveries** are kept in memory, the last 200 of this process, so each replica answers with its own.
+
+| Method and path | Returns |
+| --- | --- |
+| `GET /api/alerting` | `{config_file, sampler, edit?, detectors, rules:[{id, title, severity, action, scope, when, enabled, extension?, rule, yaml}], external:[{id, program, enabled, extension?, yaml}], sinks:[{id, kind, target, on, repos, repos_hidden?, summary, enabled, problem?, extension?, url?, secret?, token?, routing_key?, yaml}]}`. `rule` is the rule as `PATCH /api/settings` takes it, a secret is `{env}` or `{file, kept?}`. `edit` is there for a caller who may change settings: `{rules_reason?, sinks_reason?, paste, variables}`, where a reason says why that part is changed in the file only |
+| `GET /api/alerting/recent` | `{since, deliveries:[{at, sink, type, extension?, event, repo, run_id, attempt, workflow, outcome, status, tries, ms, error?}]}`, the newest first, about the repositories the caller may read (a message of a test, which has no repository, is for who may change settings); `outcome` is `sent`, `failed` or `dropped` |
+| `PATCH /api/settings` | Takes `rules:{<ID>: rule or null}` and `sinks:{<name>: {type, on, repos, url?, secret?, token?, routing_key?} or null}` beside `general` and `detectors`; `null` removes. A secret is `{env}` or `{value}`, and one that is left out stays as it is. A mistake is a 422 that names the field: `rules.SLOW001.duration_s`, `sinks.team-chat.url` |
+| `POST /api/settings/sinks/{name}/test` | Sends a message of a test now, waits for what came of it and answers with that delivery. Needs `admin_settings`; 404 for a name that is no sink. Audit: `settings.sink.test` |
 
 ## Token
 

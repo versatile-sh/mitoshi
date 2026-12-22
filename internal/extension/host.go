@@ -327,6 +327,7 @@ func assemble(entries map[string]*entry, now *Set) *Set {
 			analysis = append(analysis, name, v.digest, v.from)
 		}
 		out.Extra.Detectors = append(out.Extra.Detectors, v.detectors...)
+		out.Detectors = append(out.Detectors, v.detects...)
 		out.Extra.Sinks = append(out.Extra.Sinks, v.sinks...)
 		for label, price := range v.manifest.Prices {
 			if out.Extra.Prices == nil {

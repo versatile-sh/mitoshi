@@ -13,6 +13,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/extension"
+	"github.com/versatile-sh/mitoshi/internal/notify"
 	"github.com/versatile-sh/mitoshi/internal/orgscope"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
@@ -60,7 +61,7 @@ func newSettingsDB(h Hooks) *settingsDB {
 	return d
 }
 
-// LoadSettings reads the stored detector, polling and dashboard documents and overlays them on the file configuration; a key the file already sets stays the file's.
+// LoadSettings reads the stored detector, polling, dashboard and sinks documents and overlays them on the file configuration; a key the file already sets stays the file's.
 func LoadSettings(ctx context.Context, st settings.Store, base *config.Config, env config.Env) (*config.Config, map[string]int, error) {
 	managed := map[string]bool{}
 	for _, k := range base.ManagedByFile() {
@@ -91,27 +92,13 @@ func LoadSettings(ctx context.Context, st settings.Store, base *config.Config, e
 	return eff, versions, nil
 }
 
-func (c *Ctl) dbManaged(keys ...string) string {
-	for _, k := range keys {
-		if c.db.managed[k] {
-			return k
-		}
-	}
-	return ""
-}
-
-func detectorsBody(cfg *config.Config, current []byte) ([]byte, error) {
+func detectorsBody(cfg *config.Config) ([]byte, error) {
 	doc := map[string]any{"disable": append([]string{}, cfg.Disable...), "thresholds": cfg.Thresholds}
 	if cfg.Thresholds == nil {
 		doc["thresholds"] = map[string]map[string]float64{}
 	}
-	if len(current) > 0 {
-		var old map[string]json.RawMessage
-		if json.Unmarshal(current, &old) == nil {
-			if rules, ok := old["rules"]; ok {
-				doc["rules"] = rules
-			}
-		}
+	if len(cfg.Rules) > 0 {
+		doc["rules"] = cfg.Rules
 	}
 	return json.Marshal(doc)
 }
@@ -143,17 +130,12 @@ func changedWith(changed []string, prefixes ...string) bool {
 func (c *Ctl) commitDB(ctx context.Context, next *config.Config, res *applyResult, repos []string, actor string, audit func(res applyResult) error) {
 	db := c.db
 	var writes []settings.Write
-	if changedWith(res.changed, "detectors.", "general.history_runs") {
-		if k := c.dbManaged(settings.KeyDetectors); k != "" {
+	if changedWith(res.changed, "detectors.", "general.history_runs", "rules.") {
+		if db.managed[settings.KeyDetectors] {
 			res.status, res.detail = http.StatusConflict, "detectors are managed by the file: change them in the configuration file"
 			return
 		}
-		cur, _, err := db.store.Get(ctx, settings.GlobalScope, settings.KeyDetectors)
-		if err != nil {
-			res.status, res.detail = http.StatusInternalServerError, "the settings could not be read"
-			return
-		}
-		body, err := detectorsBody(next, cur.Body)
+		body, err := detectorsBody(next)
 		if err != nil {
 			res.status, res.detail = http.StatusInternalServerError, "the settings could not be encoded"
 			return
@@ -171,6 +153,18 @@ func (c *Ctl) commitDB(ctx context.Context, next *config.Config, res *applyResul
 			return
 		}
 		writes = append(writes, settings.Write{Scope: settings.GlobalScope, Key: settings.KeyPolling, Expected: db.versions[settings.KeyPolling], Body: body, Actor: actor})
+	}
+	if changedWith(res.changed, "sinks.") {
+		if db.managed[settings.KeySinks] {
+			res.status, res.detail = http.StatusConflict, "sinks are managed by the file: change them in the configuration file"
+			return
+		}
+		body, err := json.Marshal(map[string]any{"sinks": append([]notify.Spec{}, next.Sinks...)})
+		if err != nil {
+			res.status, res.detail = http.StatusInternalServerError, "the settings could not be encoded"
+			return
+		}
+		writes = append(writes, settings.Write{Scope: settings.GlobalScope, Key: settings.KeySinks, Expected: db.versions[settings.KeySinks], Body: body, Actor: actor})
 	}
 	if len(writes) == 0 {
 		res.status, res.detail = http.StatusConflict, "these settings are managed by the file"
@@ -219,6 +213,7 @@ func (c *Ctl) reloadLocked(ctx context.Context) error {
 		return nil
 	}
 	db.versions = versions
+	c.reconfigure(eff)
 	c.applyLive(eff, nil, nil)
 	c.put(eff)
 	return nil

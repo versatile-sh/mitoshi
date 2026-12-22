@@ -19,6 +19,15 @@ type Source struct {
 // Open reads the configuration as the start of the process does, with the same limits on a file found by its name.
 func (s Source) Open() (*Config, error) { return Open(s.Path, s.Dir, s.Env) }
 
+// Accept says why Open would refuse c once it is in its file: one that was found by its name may not run programs or let data out.
+func (s Source) Accept(c *Config) error {
+	if s.Path != "" {
+		return nil
+	}
+	p, ok := Find(s.Dir)
+	return c.found(ok && p == c.Path)
+}
+
 func (s Source) places() []string {
 	if s.Path != "" {
 		return []string{s.Path}

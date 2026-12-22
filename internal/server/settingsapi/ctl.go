@@ -8,6 +8,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/discover"
 	"github.com/versatile-sh/mitoshi/internal/orgscope"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
+	"maps"
 	"net/http"
 	"os"
 	"slices"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/notify"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
@@ -35,7 +37,7 @@ const (
 )
 
 // Hooks connects the settings API to the running process; a nil hook disables the matching change. File is what the file said when that differs from Config,
-// Pinned lists the repositories that a flag follows, Applied puts polling and the GitHub budget to work, and StartOnly lists what waits for a start.
+// Accept says why the file may not hold a configuration, Pinned lists the repositories that a flag follows, Applied puts polling and the GitHub budget to work, and StartOnly lists what waits for a start.
 type Hooks struct {
 	Path            string
 	ManagedReason   string
@@ -65,6 +67,7 @@ type Hooks struct {
 	OrgOwners       func(r *http.Request, sess *auth.Session) (discover.Owners, error)
 
 	Open    func() (*config.Config, error)
+	Accept  func(*config.Config) error
 	File    *config.Config
 	Pinned  []string
 	Flags   []FlagWins
@@ -73,6 +76,7 @@ type Hooks struct {
 	StartOnly func() []config.Restart
 
 	Extensions *Extensions
+	Alerting   Alerting
 }
 
 // FlagWins is a key of the file that a flag of this process overrides, so a change of the file waits for a start without the flag.
@@ -97,8 +101,10 @@ type TokenProbe struct {
 }
 
 type settingsPatch struct {
-	General   *generalPatch            `json:"general"`
-	Detectors map[string]detectorPatch `json:"detectors"`
+	General   *generalPatch               `json:"general"`
+	Detectors map[string]detectorPatch    `json:"detectors"`
+	Rules     map[string]*detect.RuleSpec `json:"rules"`
+	Sinks     map[string]*sinkPatch       `json:"sinks"`
 }
 
 type generalPatch struct {
@@ -326,6 +332,9 @@ func (c *Ctl) apply(ctx context.Context, p settingsPatch, actor string, audit fu
 	next := *c.cfg
 	next.Thresholds = cloneThresholds(c.cfg.Thresholds)
 	next.Disable = slices.Clone(c.cfg.Disable)
+	if c.db == nil && next.Path == "" {
+		next.Path = c.filePath()
+	}
 	followed := c.Followed()
 	res.before = settingsDigest(c.cfg, followed)
 	var follow, unfollow []string
@@ -336,16 +345,11 @@ func (c *Ctl) apply(ctx context.Context, p settingsPatch, actor string, audit fu
 			c.setThreshold(&next, "REG001", historyKey, g.HistoryRuns, "general.history_runs", &res)
 		}
 	}
-	ids := make([]string, 0, len(p.Detectors))
-	for id := range p.Detectors {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	known := map[string]bool{}
-	for _, d := range detect.Describe() {
-		known[d.ID] = true
-	}
-	for _, id := range ids {
+	files := c.planSinks(&next, p.Sinks, &res)
+	defer func() { files.settle(res.status == 0) }()
+	c.planRules(&next, p.Rules, &res)
+	known := c.known(&next)
+	for _, id := range slices.Sorted(maps.Keys(p.Detectors)) {
 		dp := p.Detectors[id]
 		field := "detectors." + id
 		if !known[id] {
@@ -373,34 +377,101 @@ func (c *Ctl) apply(ctx context.Context, p settingsPatch, actor string, audit fu
 		return res
 	}
 	repos := mergeFollowed(followed, follow, unfollow)
-	if c.CanFollow() {
+	if len(follow)+len(unfollow) > 0 {
 		next.Repos = repos
 	}
 	if _, err := next.DetectorSet(); err != nil {
 		res.status, res.detail = http.StatusUnprocessableEntity, err.Error()
 		return res
 	}
-	if c.db != nil {
-		c.commitDB(ctx, &next, &res, repos, actor, audit)
+	if !c.usable(&next, &res) {
 		return res
 	}
-	patch := config.Patch{Disable: &next.Disable, Thresholds: &next.Thresholds}
-	if c.CanFollow() {
-		patch.Repos = &next.Repos
+	if c.db != nil {
+		if c.commitDB(ctx, &next, &res, repos, actor, audit); res.status != 0 {
+			c.reconfigure(c.cfg)
+		}
+		return res
 	}
-	if next.Polling != c.cfg.Polling {
-		patch.Polling = &next.Polling
-	}
-	if err := config.Save(c.filePath(), patch, c.h.Env); err != nil {
+	if err := config.Save(c.filePath(), c.patch(&next), c.h.Env); err != nil {
+		c.reconfigure(c.cfg)
 		res.status = http.StatusConflict
 		res.detail = "the configuration file could not be written: " + saveReason(err)
 		return res
 	}
 	eff := c.savedAs(&next)
+	if len(next.Changed(eff)) > 0 {
+		c.reconfigure(eff)
+	}
 	c.applyLive(eff, follow, unfollow)
 	c.put(eff)
 	res.after = settingsDigest(eff, repos)
 	return res
+}
+
+func (c *Ctl) known(next *config.Config) map[string]bool {
+	known := map[string]bool{}
+	for _, d := range detect.Describe() {
+		known[d.ID] = true
+	}
+	for _, r := range next.Rules {
+		known[r.ID] = true
+	}
+	for _, d := range next.Detectors {
+		known[d.ID] = true
+	}
+	if x := c.h.Extensions; x != nil {
+		for _, d := range x.Host.Current().Extra.Detectors {
+			known[d.ID()] = true
+		}
+	}
+	return known
+}
+
+func (c *Ctl) usable(next *config.Config, res *applyResult) bool {
+	var err error
+	if c.db == nil && c.h.Accept != nil {
+		err = c.h.Accept(next)
+	}
+	if err == nil && c.h.Reconfigure != nil {
+		err = c.h.Reconfigure(next)
+	}
+	if err != nil {
+		res.status, res.detail = http.StatusUnprocessableEntity, fileErrors(err)[0].Message
+	}
+	return err == nil
+}
+
+func (c *Ctl) reconfigure(cfg *config.Config) {
+	if c.h.Reconfigure == nil {
+		return
+	}
+	if err := c.h.Reconfigure(cfg); err != nil {
+		c.loaded.Errors, c.loaded.FailedAt = fileErrors(err), c.now()
+	}
+}
+
+func (c *Ctl) patch(next *config.Config) config.Patch {
+	var p config.Patch
+	for _, key := range c.cfg.Changed(next) {
+		switch key {
+		case "repos":
+			p.Repos = &next.Repos
+		case "disable":
+			p.Disable = &next.Disable
+		case "thresholds":
+			p.Thresholds = &next.Thresholds
+		case "polling":
+			polling := next.Polling
+			polling.Sync = c.file.Polling.Sync
+			p.Polling = &polling
+		case "rules":
+			p.Rules = &next.Rules
+		case "sinks":
+			p.Sinks = &next.Sinks
+		}
+	}
+	return p
 }
 
 func settingsDigest(cfg *config.Config, followed []string) string {
@@ -411,7 +482,9 @@ func settingsDigest(cfg *config.Config, followed []string) string {
 		Thresholds map[string]map[string]float64
 		Polling    config.Polling
 		Repos      []string
-	}{cfg.Disable, cfg.Thresholds, cfg.Polling, repos})
+		Rules      []detect.RuleSpec
+		Sinks      []notify.Spec
+	}{cfg.Disable, cfg.Thresholds, cfg.Polling, repos, cfg.Rules, cfg.Sinks})
 }
 
 func saveReason(err error) string {
@@ -436,11 +509,6 @@ func (c *Ctl) applyLive(next *config.Config, follow, unfollow []string) {
 		c.h.SetIntervals(time.Duration(next.Polling.FastS)*time.Second, time.Duration(next.Polling.SlowS)*time.Second)
 	case c.db != nil && c.h.Applied != nil:
 		c.h.Applied(next)
-	}
-	if c.h.Reconfigure != nil {
-		if err := c.h.Reconfigure(next); err != nil {
-			c.loaded.Errors, c.loaded.FailedAt = fileErrors(err), c.now()
-		}
 	}
 }
 

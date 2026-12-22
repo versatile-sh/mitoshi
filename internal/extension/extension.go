@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
+	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -152,13 +153,22 @@ type Link struct {
 
 // Set is what the extensions in force add. It never changes: a look at the folder that finds something else makes another one.
 type Set struct {
-	Extra  config.Extra
-	Panels []Panel
-	Links  []Link
+	Extra     config.Extra
+	Detectors []Detector
+	Panels    []Panel
+	Links     []Link
 
 	readers []*reader
 	digest  string
 	id      string
+}
+
+// Detector is a detector of an extension under the ID its findings carry: a rule as data, or the name of a program.
+type Detector struct {
+	Extension string
+	ID        string
+	Rule      *detect.RuleSpec
+	Program   string
 }
 
 // Panel returns the panel that is called id, as in "my-extension:failures", when it stands on the page called on.

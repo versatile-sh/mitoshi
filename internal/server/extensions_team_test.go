@@ -32,21 +32,30 @@ func startReplica(t *testing.T, f *ssoFixture, file string, stored settings.Stor
 		t.Fatal(err)
 	}
 	t.Cleanup(act.close)
+	fromFile := act.cfg
+	versions, err := act.useStored(t.Context(), stored)
+	if err != nil {
+		t.Fatal(err)
+	}
 	srv := New(Deps{
 		Hub: f.hub, UI: testUI, Store: f.store, Now: func() time.Time { return f.now },
-		Settings: &settingsapi.Hooks{Config: act.cfg, File: act.cfg, Reconfigure: act.reconfigure, Extensions: act.extensionHooks(note)},
+		Settings: &settingsapi.Hooks{
+			Env: os.Getenv, Config: act.current(), File: fromFile, Base: fromFile, Versions: versions, Reconfigure: act.reconfigure, Store: stored, Notify: note, Extensions: act.extensionHooks(note),
+			Alerting: settingsapi.Alerting{Sinks: act.n, Variables: func() []string { return settingsapi.SinkVariables(os.Environ()) }},
+		},
 	}, Options{
 		Mode: core.ModeServer, Auth: f.auth, Authz: &guard.PolicyAuthorizer{Auth: f.auth, Policy: f.policy}, Policy: f.policy,
 		Repos: []string{"o/*"}, SecureCookies: true, SCIMToken: ssoScimToken, Current: act.current, Extensions: act.ext.host.Current,
 	})
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{}, 2)
+	done := make(chan struct{}, 3)
+	go func() { srv.settings.Watch(ctx, func(err error) { t.Error(err) }); done <- struct{}{} }()
 	go func() { srv.followConfig(ctx, act, nil); done <- struct{}{} }()
 	go func() {
 		act.followSwitches(ctx, note, func(err error) { t.Error(err) })
 		done <- struct{}{}
 	}()
-	t.Cleanup(func() { cancel(); <-done; <-done })
+	t.Cleanup(func() { cancel(); <-done; <-done; <-done })
 	return &replica{act: act, h: srv.Handler()}
 }
 

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"sync"
@@ -19,6 +21,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/notify"
 	"github.com/versatile-sh/mitoshi/internal/server/e2e"
+	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
+	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
 type actions struct {
@@ -29,6 +33,7 @@ type actions struct {
 	from     config.Source
 	ext      *extensions
 	stamp    string
+	log      *slog.Logger
 
 	changing sync.Mutex
 	mu       sync.Mutex
@@ -62,7 +67,7 @@ func loadActions(ctx context.Context, path, dir string, at extensionsPlace, stde
 		return nil, cfg.At("exports", err)
 	}
 	ext.said(found.Keep())
-	a := &actions{cfg: cfg, n: n, x: x, branches: branches, from: from, ext: ext, stamp: stamp + ext.host.Seen()}
+	a := &actions{cfg: cfg, n: n, x: x, branches: branches, from: from, ext: ext, stamp: stamp + ext.host.Seen(), log: newLogger(stderr)}
 	a.settler = live.NewSettler(live.SettlerOptions{Needs: func(run model.Run) bool { return n.Wants(run) || x.Wants(run) }, Log: newLogger(stderr)})
 	return a, nil
 }
@@ -73,6 +78,14 @@ func sinkError(cfg *config.Config, err error) error {
 		return cfg.At("sinks."+strconv.Itoa(bad.Index), err)
 	}
 	return err
+}
+
+func sinkSecrets() string {
+	path := config.UserPath(os.Getenv)
+	if path == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(path), "secrets", "sinks")
 }
 
 func (a *actions) configure(e *engine.Engine) error {
@@ -106,10 +119,29 @@ func (a *actions) settled(e *engine.Engine) func(model.RunView) {
 	}
 }
 
-func (a *actions) use(file *config.Config) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.cfg = file.With(a.ext.host.Current().Extra)
+func (a *actions) useStored(ctx context.Context, st settings.Store) (map[string]int, error) {
+	stored, versions, err := settingsapi.LoadSettings(ctx, st, a.current(), os.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	return versions, a.reconfigure(stored)
+}
+
+func (a *actions) sinks(next *config.Config) []notify.Spec {
+	all := next.SinkSpecs()
+	if !next.StoredSinks() {
+		return all
+	}
+	return slices.DeleteFunc(slices.Clone(all), func(s notify.Spec) bool {
+		if s.Extension != "" {
+			return false
+		}
+		err := s.Ready(os.Getenv)
+		if err != nil {
+			a.log.Warn("a sink of the settings cannot be used", "sink", s.Name, "reason", err.Error())
+		}
+		return err != nil
+	})
 }
 
 func (a *actions) reconfigure(next *config.Config) error {
@@ -135,7 +167,7 @@ func (a *actions) put(next *config.Config) error {
 	if err != nil {
 		return next.At("detectors", err)
 	}
-	sinks, err := a.n.Prepare(next.SinkSpecs())
+	sinks, err := a.n.Prepare(a.sinks(next))
 	if err != nil {
 		return sinkError(next, err)
 	}

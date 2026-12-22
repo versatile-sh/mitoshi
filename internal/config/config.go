@@ -196,6 +196,8 @@ type Config struct {
 	extra []model.Detector
 	added Extra
 	lines map[string]int
+
+	storedSinks bool
 }
 
 // Extra is what the extensions add to a configuration; Digest names the detectors and the prices among it.
@@ -317,16 +319,22 @@ func Open(path, dir string, env Env) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(c.Detectors) > 0 {
-		return nil, fmt.Errorf("config: %s declares external detectors; pass it with --config to allow running programs from it", p)
-	}
-	if fromRepo && !c.Extensions.zero() {
-		return nil, fmt.Errorf("config: %s has an extensions section; pass it with --config to let it say which extensions run", p)
-	}
-	if fromRepo && c.letsDataOut() {
-		return nil, fmt.Errorf("config: %s declares badges, exports, incident sinks or issue trackers; pass it with --config to let data out because of it", p)
+	if err := c.found(fromRepo); err != nil {
+		return nil, err
 	}
 	return c, nil
+}
+
+func (c *Config) found(fromRepo bool) error {
+	switch {
+	case len(c.Detectors) > 0:
+		return fmt.Errorf("config: %s declares external detectors; pass it with --config to allow running programs from it", c.Path)
+	case fromRepo && !c.Extensions.zero():
+		return fmt.Errorf("config: %s has an extensions section; pass it with --config to let it say which extensions run", c.Path)
+	case fromRepo && c.letsDataOut():
+		return fmt.Errorf("config: %s declares badges, exports, incident sinks or issue trackers; pass it with --config to let data out because of it", c.Path)
+	}
+	return nil
 }
 
 // Load reads and validates the file at path; .json and .yaml/.yml share one strict decoder.

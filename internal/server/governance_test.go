@@ -228,7 +228,7 @@ func TestEveryReadRouteRejectsAnonymousCallersInTeamMode(t *testing.T) {
 		"/api/run/analysis?repo=o/web&id=1", "/api/run/logs?repo=o/web&id=1&job=1", "/api/run/diagnosis?repo=o/web&id=1",
 		"/api/run/graph?repo=o/web&id=1", "/api/trends?repo=o/web", "/api/overview", "/api/logs?query=x", "/api/findings", "/api/stats", "/api/queue", "/api/tests", "/api/tests/timings?repo=o/web",
 		"/api/prs?repo=o/web", "/api/pr?repo=o/web&number=1", "/api/stream?repo=o/web", "/api/settings", "/api/integrations",
-		"/api/setup", "/api/retention", "/api/alerting", "/api/admin/audit", "/api/admin/audit/verify", "/api/admin/audit/export",
+		"/api/setup", "/api/retention", "/api/alerting", "/api/alerting/recent", "/api/extensions", "/api/panel?panel=x:y", "/api/admin/audit", "/api/admin/audit/verify", "/api/admin/audit/export",
 		"/api/admin/policy/rules", "/api/admin/compliance", "/api/admin/access", "/api/admin/access/resolve?provider=github", "/metrics",
 	} {
 		if code := do(f.h, http.MethodGet, target, nil).Code; code != http.StatusUnauthorized {

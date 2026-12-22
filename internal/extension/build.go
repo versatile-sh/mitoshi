@@ -29,6 +29,7 @@ type version struct {
 	parts    []Part
 
 	detectors []model.Detector
+	detects   []Detector
 	readers   []*reader
 	sinks     []notify.Spec
 	links     []Link
@@ -165,7 +166,9 @@ func (b *builder) detectors(v *version) {
 			b.wrong(r.Line, "rule %s: %v", r.Spec.ID, err)
 			continue
 		}
-		v.detectors = append(v.detectors, detect.Named(v.name+":"+r.Spec.ID, &detector{Detector: d, act: b.act, now: b.now}))
+		id := v.name + ":" + r.Spec.ID
+		v.detectors = append(v.detectors, detect.Named(id, &detector{Detector: d, act: b.act, now: b.now}))
+		v.detects = append(v.detects, Detector{Extension: v.name, ID: id, Rule: &r.Spec})
 	}
 	for _, m := range v.manifest.Detectors {
 		if !b.program(m.Line, m.Exec) {
@@ -176,7 +179,9 @@ func (b *builder) detectors(v *version) {
 			b.wrong(m.Line, "detector %s: %v", m.ID, err)
 			continue
 		}
-		v.detectors = append(v.detectors, detect.Named(v.name+":"+m.ID, &detector{Detector: x, program: x.In(v.home.dir), home: v.home, act: b.act, now: b.now}))
+		id := v.name + ":" + m.ID
+		v.detectors = append(v.detectors, detect.Named(id, &detector{Detector: x, program: x.In(v.home.dir), home: v.home, act: b.act, now: b.now}))
+		v.detects = append(v.detects, Detector{Extension: v.name, ID: id, Program: path.Base(m.Exec)})
 	}
 }
 

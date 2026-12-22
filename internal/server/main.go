@@ -357,7 +357,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 			hub.SetIntervals(fast, slow)
 		},
 		Reconfigure: act.reconfigure,
-		Open:        act.from.Open, File: file, Pinned: pinned, Flags: f.wins(),
+		Open:        act.from.Open, Accept: act.from.Accept, File: file, Pinned: pinned, Flags: f.wins(),
 		Applied: func(c *config.Config) {
 			fast, slow := f.intervals(c.Polling)
 			tuning := intake.Tuning(c.Polling)
@@ -375,6 +375,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		PublishToken:    func(t string) (string, error) { return tokenFile.Path, tokenFile.Publish(t) },
 		IngestTokenPath: tokenPath,
 		Extensions:      act.extensionHooks(nil),
+		Alerting:        settingsapi.Alerting{Sinks: act.n, Secrets: sinkSecrets()},
 	}
 	if orgScope != nil {
 		hooks.OrgScope, hooks.OrgPersisted = orgScope, true

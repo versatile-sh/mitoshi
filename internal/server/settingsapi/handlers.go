@@ -54,6 +54,7 @@ type Handlers struct {
 	cache     *memo.Set
 	metrics   *obs.Metrics
 	prefLimit *httpx.Limiter
+	testLimit *httpx.Limiter
 	costs     settings.Store
 	costsKept bool
 	log       *slog.Logger
@@ -79,6 +80,7 @@ func New(c Config) *Handlers {
 		cache:     c.Cache,
 		metrics:   c.Metrics,
 		prefLimit: httpx.NewLimiter(preferencesRate, preferencesBurst, c.Now),
+		testLimit: httpx.NewLimiter(testRate, testBurst, c.Now),
 		log:       c.Log,
 		now:       c.Now,
 	}
