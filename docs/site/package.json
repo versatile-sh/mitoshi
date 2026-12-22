@@ -8,7 +8,7 @@
     "generate": "bun scripts/generate.ts",
     "dates": "bun scripts/dates.ts",
     "test": "bun test src",
-    "build": "bun test src && bun scripts/check-patches.ts && bun scripts/generate.ts && react-router build && bun scripts/postbuild.ts && bun scripts/check-links.ts && bun scripts/check-sidebar.ts && bun scripts/check-client.ts && bun scripts/check-client-loaders.ts && bun scripts/check-claims.ts && bun scripts/check-seo.ts && bun scripts/check-dates.ts",
+    "build": "bun test src && bun scripts/check-patches.ts && bun scripts/generate.ts && react-router build && bun scripts/postbuild.ts && bun scripts/check-links.ts && bun scripts/check-sidebar.ts && bun scripts/check-client.ts && bun scripts/check-weight.ts && bun scripts/check-client-loaders.ts && bun scripts/check-claims.ts && bun scripts/check-seo.ts && bun scripts/check-dates.ts",
     "start": "bun src/main.ts",
     "typecheck": "react-router typegen && tsc --noEmit"
   },

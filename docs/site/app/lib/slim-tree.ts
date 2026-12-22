@@ -34,7 +34,7 @@ const full = (node: SlimNode): Record<string, unknown> => {
   return out;
 };
 
-/** Reduces the page tree to plain JSON for the route data: sprite glyph names instead of rendered SVG, no descriptions (the page footer gets its two neighbours from the loader). */
+/** Reduces the page tree to plain JSON: sprite glyph names instead of rendered SVG, no descriptions (the page footer gets its two neighbours from the loader). */
 export const slimTree = (tree: Root): SlimNode => slim(tree as unknown as Record<string, unknown>);
 
 /** Rebuilds the page tree the docs layout renders from its plain JSON form. */

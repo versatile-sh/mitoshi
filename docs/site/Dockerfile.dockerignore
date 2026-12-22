@@ -4,4 +4,5 @@
 **/.react-router
 **/.lighthouseci
 docs/site/content/docs
+docs/site/content/docs-tree.json
 docs/site/public/favicon.svg

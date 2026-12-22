@@ -3,6 +3,7 @@ build/
 .react-router/
 .lighthouseci/
 content/docs/
+content/docs-tree.json
 public/favicon.svg
 public/favicon*.png
 public/favicon.ico

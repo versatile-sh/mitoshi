@@ -1,7 +1,8 @@
 import '../prose.css';
 import '../docs.css';
 import type { Route } from './+types/docs';
-import { use, useEffect, useMemo } from 'react';
+import { isDeepStrictEqual } from 'node:util';
+import { use, useEffect } from 'react';
 import { DocsLayout } from 'fumadocs-ui/layouts/notebook';
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/layouts/notebook/page';
 import { getBreadcrumbItems } from 'fumadocs-core/breadcrumb';
@@ -16,12 +17,21 @@ import { useMDXComponents } from '@/components/mdx';
 import { seo } from '@/lib/seo';
 import monoAscii from '../assets/jetbrains-mono-ascii.woff2?url';
 import { preloadAllDocsPages } from '@/lib/docs-preload';
+import tree from '../../content/docs-tree.json';
 
 export const links: Route.LinksFunction = () => [{ rel: 'preload', href: monoAscii, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' }];
 
-let slimmedTree: SlimNode | undefined;
+const pageTree = fullTree(tree as SlimNode);
+
+let sameTree = false;
+
+function checkTree() {
+  sameTree ||= isDeepStrictEqual(slimTree(source.getPageTree()), tree);
+  if (!sameTree) throw new Error('content/docs-tree.json is not the tree of the docs; see src/docs-tree.ts');
+}
 
 async function pageData(params: { '*'?: string }) {
+  checkTree();
   const slugs = (params['*'] ?? '').split('/').filter((v) => v.length > 0);
   const page = source.getPage(slugs);
   if (!page) throw new Response('Not found', { status: 404 });
@@ -30,7 +40,7 @@ async function pageData(params: { '*'?: string }) {
     .map((c) => ({ name: c.name as string, path: c.url! }));
   const near = findNeighbour(source.getPageTree(), page.url);
   const link = (item?: Item) => (item && typeof item.name === 'string' ? { name: item.name, url: item.url, description: typeof item.description === 'string' ? item.description : undefined } : undefined);
-  return { path: page.path, neighbours: { previous: link(near.previous), next: link(near.next) }, url: page.url, title: page.data.title, description: page.data.description ?? '', updated: page.data.updated, crumbs, pageTree: (slimmedTree ??= slimTree(source.getPageTree())) };
+  return { path: page.path, neighbours: { previous: link(near.previous), next: link(near.next) }, url: page.url, title: page.data.title, description: page.data.description ?? '', updated: page.data.updated, crumbs };
 }
 
 export function loader({ params }: Route.LoaderArgs) {
@@ -67,7 +77,6 @@ function Content({ path, neighbours }: { path: string; neighbours: Neighbours })
 }
 
 export default function Page({ loaderData }: Route.ComponentProps) {
-  const pageTree = useMemo(() => fullTree(loaderData.pageTree), [loaderData.pageTree]);
   const base = baseOptions();
   useEffect(() => preloadAllDocsPages(), []);
   return (
