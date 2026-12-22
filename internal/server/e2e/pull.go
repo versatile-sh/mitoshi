@@ -62,9 +62,8 @@ func pick(runs []model.Run, known map[string]bool) (picked []pullRun, left int) 
 	return append(picked, others[:n]...), len(others) - n
 }
 
-// Pull compares the newest run of each workflow on the head commit of a pull request, when it has browser tests, by the name of the workflow.
-// It looks into every workflow known to have such tests and at most 8 others, and counts what ctx leaves no time for. A known workflow that is
-// still going, or that failed and left no report, comes back without any tool.
+// Pull compares the newest run of each workflow on the head commit of a pull request, when it has browser tests, and counts what ctx leaves no
+// time for. A workflow known to have such tests comes back without any tool while it is going, and when it failed and left no report.
 func (s *Service) Pull(ctx context.Context, pr model.PRSummary) (model.E2EPullReport, error) {
 	out := model.E2EPullReport{Repo: pr.Repo, Number: pr.Number, SHA: pr.HeadSHA, Runs: []model.E2EComparison{}}
 	src := s.bases(pr.Repo)
