@@ -12,6 +12,7 @@ mitoshi works with no configuration. Add `mitoshi.yaml` (or `.json`) to the repo
 
 `mitoshi serve` and `mitoshi server` follow the file. A saved change is in force about two seconds later, without a restart, and an open page stays open. `kill -HUP <pid>` reads the file now, also when nothing about it seems to have changed. The other commands read it once, when they start.
 
+- A run that is open is analysed again at once, and an older one when its page is opened or the findings are listed. Until then the list of runs says how many findings it had before.
 - Everything is checked before anything changes. A file with a mistake changes nothing: the last good configuration stays in force, and the log and Settings name every line that is wrong.
 - What a key held before is let go of. A sink that is gone sends nothing more, an export that is gone stops, and a repository that is gone from `repos` is no longer followed, unless `--repo` names it.
 - A new sink hears only of runs that end after it appeared, so a change never replays history. An alert that a `pagerduty`, `opsgenie` or `incident_io` sink opened is still closed after the sink changed, as long as it keeps its `name`.

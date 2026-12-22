@@ -1,6 +1,9 @@
 package config
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"reflect"
 	"slices"
 )
@@ -59,6 +62,29 @@ func (c *Config) Changed(next *Config) []string {
 		}
 	}
 	return out
+}
+
+var analysisKeys = []string{"thresholds", "disable", "rules", "detectors", "cost"}
+
+// AnalysisDigest names all of c that an analysis depends on, so what another configuration made can be told apart; the defaults have none.
+func (c *Config) AnalysisDigest() string {
+	parts := []any{c.added.Digest}
+	plain := c.added.Digest == ""
+	for _, key := range analysisKeys {
+		for _, v := range c.section(key) {
+			plain = plain && empty(v)
+			parts = append(parts, v)
+		}
+	}
+	if plain {
+		return ""
+	}
+	raw, err := json.Marshal(parts)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:8])
 }
 
 // Restart is a key whose new value waits for the next start, and why.

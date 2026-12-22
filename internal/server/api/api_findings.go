@@ -84,6 +84,8 @@ func (s *Handlers) FindingTargets(repos []string, since, until time.Time) (refs 
 }
 
 func (s *Handlers) analysedRuns(ctx context.Context, refs []scanRef) (views []model.RunView, failed, pending int) {
+	digest := s.analysisDigest()
+	s.viewLoader.drop(func(v model.RunView) bool { return !v.Analysis.Unread() && v.Analysis.Config != digest })
 	return s.viewLoader.gather(ctx, refs, s.lightWait)
 }
 

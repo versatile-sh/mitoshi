@@ -198,8 +198,9 @@ type Config struct {
 	lines map[string]int
 }
 
-// Extra is what the extensions add to a configuration.
+// Extra is what the extensions add to a configuration; Digest names the detectors and the prices among it.
 type Extra struct {
+	Digest    string
 	Detectors []model.Detector
 	Sinks     []notify.Spec
 	Prices    map[string]float64
@@ -1066,6 +1067,7 @@ func (c *Config) Apply(base model.Config) model.Config {
 	if err != nil {
 		return base
 	}
+	out.Digest = c.AnalysisDigest()
 	return out
 }
 

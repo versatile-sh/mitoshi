@@ -264,7 +264,7 @@ type Totals struct {
 // SchemaVersion is the version of the Analysis and Event JSON contracts.
 const SchemaVersion = "mitoshi/1"
 
-// Analysis is the AI-ready snapshot of one run.
+// Analysis is the AI-ready snapshot of one run. Config is the digest of the configuration that made it, empty for the defaults.
 type Analysis struct {
 	Schema   string    `json:"schema"`
 	Run      RunRef    `json:"run"`
@@ -274,5 +274,6 @@ type Analysis struct {
 	Coverage Coverage  `json:"coverage"`
 	Findings []Finding `json:"findings"`
 	Engine   string    `json:"engine"`
+	Config   string    `json:"config,omitempty"`
 	At       time.Time `json:"at"`
 }

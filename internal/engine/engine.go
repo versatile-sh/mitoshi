@@ -119,6 +119,13 @@ func (e *Engine) SetPrices(t cost.Table) {
 	e.detMu.Unlock()
 }
 
+// ConfigDigest names the configuration of the next View, as its Analysis will say.
+func (e *Engine) ConfigDigest() string {
+	e.detMu.RLock()
+	defer e.detMu.RUnlock()
+	return e.Config.Digest
+}
+
 // Price is what run cost with the prices of now, nil when it has none.
 func (e *Engine) Price(run model.Run, now time.Time) *float64 {
 	e.detMu.RLock()
@@ -162,6 +169,7 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 	ain := in
 	ain.Diagnosis = withInferredDelivery(in.Diagnosis, run, in.Now)
 	analysis := detect.Analyze(ain, ds)
+	analysis.Config = cfg.Digest
 	analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, notes...)
 	if e.Store != nil {
 		if err := e.Store.PutAnalysis(ctx, analysis); err != nil {

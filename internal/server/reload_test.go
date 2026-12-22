@@ -71,6 +71,29 @@ func TestServeAppliesASavedFileWithoutARestart(t *testing.T) {
 	}
 }
 
+func TestARunThatWasAnalysedFollowsTheFileOnDemand(t *testing.T) {
+	r := startServe(t, "# nothing yet\n")
+	severities := func() []string {
+		var out []string
+		groups, _ := r.get("/api/findings?repo=o/r")["groups"].([]any)
+		for _, g := range groups {
+			if g := g.(map[string]any); g["detector"] == "SLOW001" {
+				out = append(out, g["severity"].(string))
+			}
+		}
+		return slices.Compact(out)
+	}
+	if r.found("SLOW001") || len(severities()) != 0 {
+		t.Fatal("a rule before there was one")
+	}
+	r.save(r.file, slowRule)
+	r.until("the rule finds the slow job", func() bool { return r.found("SLOW001") && slices.Equal(severities(), []string{"high"}) })
+	r.save(r.file, strings.Replace(slowRule, "severity: high", "severity: low", 1))
+	r.until("the changed rule is in force", func() bool { return slices.Equal(severities(), []string{"low"}) })
+	r.save(r.file, "disable: [PAR001]\n")
+	r.until("the rule is gone", func() bool { return !r.found("SLOW001") && len(severities()) == 0 })
+}
+
 func TestAPageSaveKeepsWhatTheFileSaysNow(t *testing.T) {
 	r := startServe(t, "disable: [PAR001]\n")
 	r.save(r.file, slowRule)

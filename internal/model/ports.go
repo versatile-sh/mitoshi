@@ -56,7 +56,7 @@ type Detector interface {
 	Detect(in Input) []Finding
 }
 
-// Config holds detector thresholds and prices; zero values mean the documented defaults.
+// Config holds detector thresholds and prices; zero values mean the documented defaults. Digest names the configuration that they came from.
 type Config struct {
 	ShardRatio        float64            `json:"shard_ratio"`
 	ShardMinGapS      float64            `json:"shard_min_gap_s"`
@@ -70,6 +70,8 @@ type Config struct {
 	BudgetUSD         float64            `json:"budget_usd"`
 
 	Thresholds map[string]map[string]float64 `json:"thresholds,omitempty"`
+
+	Digest string `json:"digest,omitempty"`
 }
 
 // Store keeps runs, samples and findings; implementations are in-memory, file-backed or Postgres.

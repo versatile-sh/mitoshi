@@ -48,6 +48,7 @@ const (
 	modeFull = iota
 	modeLight
 	modeWatch
+	modeKnown
 )
 
 type viewer interface {
@@ -450,6 +451,7 @@ func (p *Poller) demandLoop(ctx context.Context, r *repoState) {
 		}
 		mode := p.touchMode(r)
 		if !p.demanded(r) {
+			p.remakeSeen(ctx, r)
 			continue
 		}
 		p.syncCycle(ctx, r, mode, true)
@@ -907,10 +909,10 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 	defer w.fetch.Unlock()
 	r.mu.Lock()
 	light := mode == modeLight || mode == modeWatch && p.now().Sub(w.lastFetch) < watchSafety
-	skip := w.done && !w.dirty
+	skip := w.done && !w.dirty && !(w.has && p.outdated(w.view))
 	run := w.run
 	fetched := !w.done || !w.has
-	if fetched && w.has && !w.stale && (light || w.pushed) {
+	if fetched && w.has && (mode == modeKnown || !w.stale && (light || w.pushed)) {
 		fetched = false
 	}
 	pushed := w.pushed
@@ -931,15 +933,19 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 		return err
 	}
 	restale := false
-	var settled *model.RunView
+	var settled, remade *model.RunView
+	var rows []model.RunSummary
 	r.mu.Lock()
 	defer func() {
 		if restale {
 			r.kickSamples = true
 		}
 		r.mu.Unlock()
-		if settled != nil && w.key.attempt > 0 {
-			p.persist(kindView, viewKey(r.name, w.key), *settled)
+		if kept := cmp.Or(settled, remade); kept != nil && w.key.attempt > 0 {
+			p.persist(kindView, viewKey(r.name, w.key), *kept)
+		}
+		if rows != nil {
+			p.persist(kindRuns, r.name, rows)
 		}
 		if restale {
 			p.signal(r)
@@ -957,7 +963,9 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 		w.run = run
 	}
 	if p.v != nil {
-		r.remember(p.v.Summary(run), run.Status == model.StatusCompleted, p.now().Add(activeRecount))
+		row := p.v.Summary(run)
+		r.remember(row, run.Status == model.StatusCompleted, p.now().Add(activeRecount))
+		rows = p.retallyLocked(r, row)
 	}
 	if run.Status != model.StatusCompleted {
 		w.done, w.finalPending, w.completed = false, false, false
@@ -973,6 +981,9 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 		} else {
 			w.stale, restale = true, true
 		}
+	}
+	if w.done && w.completed && w.has && p.outdated(w.view) {
+		remade = &view
 	}
 	if !w.has || !sameView(w.view, view) {
 		w.rev = p.nextViewRev(w, view.Run.RunRef)
@@ -1083,13 +1094,17 @@ func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (
 	r.mu.Lock()
 	has, view := w.has, w.view
 	r.mu.Unlock()
+	if !has {
+		view, has = p.warmView(r, w)
+	}
+	mode := modeFull
 	if has {
-		return view, nil
+		if !p.outdated(view) {
+			return view, nil
+		}
+		mode = modeKnown
 	}
-	if v, ok := p.warmView(r, w); ok {
-		return v, nil
-	}
-	if err := p.refreshWatch(ctx, r, w, modeFull); err != nil {
+	if err := p.refreshWatch(ctx, r, w, mode); err != nil {
 		p.noteError(r, err)
 		return model.RunView{}, err
 	}

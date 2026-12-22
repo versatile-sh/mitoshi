@@ -114,7 +114,7 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mito
 
 | Part | How |
 | --- | --- |
-| Detectors, thresholds, prices | `Engine.Reconfigure` and `Engine.SetPrices`; the open runs are analysed again |
+| Detectors, thresholds, prices | `Engine.Reconfigure` and `Engine.SetPrices`; the open runs are analysed again. `Analysis.config` is `config.Config.AnalysisDigest`, the configuration an analysis was made with (absent for the defaults): a view, in memory or stored, that another one made is made again when it is next asked for, from what is known of the run and without reading it from GitHub |
 | Sinks | `Notifier.Prepare`: a sink whose description did not change keeps its queue, its open alerts and what it sent; one that is gone ends after the message it is sending |
 | Exports | `Exporter.Prepare`: the Prometheus series go on when only OTLP changed |
 | Intervals, budget, repositories | `live.Poller.SetTuning`, `fleet.Fleet.SetTuning`, `github.Governor.SetPercent`, and the follow and unfollow of the poller |
