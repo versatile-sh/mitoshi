@@ -1264,7 +1264,7 @@
   }
 }
 .seg-ok {
-  --seg: var(--success);
+  --seg: var(--chart-passed);
 }
 .seg-danger {
   --seg: var(--failure);

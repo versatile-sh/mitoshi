@@ -28,6 +28,7 @@ import {
   type Layer,
   type Scene,
 } from '../scene'
+import { useChartSource } from '../source'
 import { useElementSize } from '../useElementSize'
 import { useMorph } from '../useMorph'
 import { ChartTip, type Swatch, type TipRow } from './ChartTip'
@@ -35,10 +36,12 @@ import { exact, measured } from './exact'
 import { Legend, useSwitched, type LegendEntry } from './Legend'
 import { LimitLine, TimeMarks } from './Reference'
 import { BAND, bucketsOf, scaleOf, sceneOf, slotOf, zeroBuckets } from './seriesScene'
+import { marksIn, seriesSource } from './sources'
 import type { Series, SeriesForm, TimeSeriesProps } from './types'
+import { Vacant } from './Vacant'
 import './forms.css'
 
-type Part = 'band' | 'wash' | 'line' | 'dots' | 'bars'
+type Part = 'band' | 'wash' | 'line' | 'dots' | 'bars' | 'before'
 
 const parts: Record<SeriesForm, Part[]> = {
   line: ['line', 'dots'],
@@ -47,7 +50,9 @@ const parts: Record<SeriesForm, Part[]> = {
   stack: ['bars'],
 }
 
-const swatchOf: Record<SeriesForm, Swatch> = { line: 'line', area: 'line', bars: 'bar', stack: 'bar' }
+const usual: Record<SeriesForm, Swatch> = { line: 'line', area: 'line', bars: 'bar', stack: 'bar' }
+
+const swatchOf = (s: Series, form: SeriesForm): Swatch => (s.before ? 'before' : usual[form])
 
 const sparse = (i: number, n: number): boolean => n <= SPARSE_POINTS || i === n - 1
 
@@ -59,22 +64,23 @@ const draw = (part: Part, l: Layer, w: number): string => {
       return dotsPath(l, sparse)
     case 'line':
       return linePath(l)
+    case 'before':
+      return l.x.length === 1 ? dotsPath(l, () => true) : linePath(l)
     default:
       return areaPath(l)
   }
 }
 
-type Reader = Pick<TimeSeriesProps, 'label' | 'kind' | 'band' | 'marks' | 'limit' | 'onPick'> & {
+type Reader = Pick<TimeSeriesProps, 'form' | 'kind' | 'band' | 'marks' | 'limit' | 'note'> & {
   series: readonly Series[]
   buckets: readonly TimeBucket[]
-  as: Swatch
 }
 
-const rowsAt = ({ series, band, kind, as, limit }: Reader, i: number): TipRow[] => {
+const rowsAt = ({ series, band, kind, form, limit }: Reader, i: number): TipRow[] => {
   const rows = series.flatMap((s): TipRow[] => {
     const v = s.values[i]
     return measured(v)
-      ? [{ key: s.key, label: s.label, value: exact(kind, v), color: s.color, swatch: as }]
+      ? [{ key: s.key, label: s.label, value: exact(kind, v), color: s.color, swatch: swatchOf(s, form) }]
       : []
   })
   const low = band?.low[i]
@@ -82,8 +88,8 @@ const rowsAt = ({ series, band, kind, as, limit }: Reader, i: number): TipRow[] 
   if (band && measured(low) && measured(high))
     rows.push({
       key: BAND,
-      label: band.label,
-      value: `${exact(kind, low)} to ${exact(kind, high)}`,
+      label: band.top ?? band.label,
+      value: band.top === undefined ? `${exact(kind, low)} to ${exact(kind, high)}` : exact(kind, high),
       color: series[0]?.color ?? 'var(--accent)',
       swatch: 'band',
     })
@@ -92,17 +98,13 @@ const rowsAt = ({ series, band, kind, as, limit }: Reader, i: number): TipRow[] 
   return rows
 }
 
-const marksIn = (marks: TimeSeriesProps['marks'], b: TimeBucket): string =>
-  (marks ?? [])
-    .filter((m) => m.t >= b.start && m.t < b.end)
-    .map((m) => m.label)
-    .join(', ')
+const noteAt = (r: Reader, i: number, vacant: boolean): string =>
+  [marksIn(r.marks, r.buckets[i]!), r.note?.(i) ?? (vacant ? 'No data in this interval' : '')]
+    .filter(Boolean)
+    .join('. ')
 
-const spokenAt = (r: Reader, i: number, title: string): string => {
-  const rows = rowsAt(r, i).map((row) => `${row.label} ${row.value}`)
-  const events = marksIn(r.marks, r.buckets[i]!)
-  return [title, rows.length > 0 ? rows.join(', ') : 'No data', events].filter(Boolean).join('. ')
-}
+const spokenAt = (title: string, rows: readonly TipRow[], note: string): string =>
+  [title, rows.map((row) => `${row.label} ${row.value}`).join(', '), note].filter(Boolean).join('. ')
 
 type LayerProps = {
   axis: string
@@ -159,44 +161,33 @@ const Reading = ({ axis, owner, scene, reader, size, zone }: LayerProps) => {
   if (!b || index === null) return <span className="visually-hidden" aria-live="polite" />
   const title = bucketTitle(b.start, b.end, size, zone)
   const rows = rowsAt(reader, index)
-  const events = marksIn(reader.marks, b)
+  const note = noteAt(reader, index, rows.length === 0)
   return (
     <>
       <span className="visually-hidden" aria-live="polite">
-        {spokenAt(reader, index, title)}
+        {spokenAt(title, rows, note)}
       </span>
-      <ChartTip
-        x={centreOf(scene, b)}
-        plot={scene.plot}
-        title={title}
-        rows={rows}
-        note={events || (rows.length === 0 ? 'No data in this interval' : null)}
-      />
+      <ChartTip x={centreOf(scene, b)} plot={scene.plot} title={title} rows={rows} note={note} />
     </>
   )
 }
 
 /** Values over time as lines, areas, bars or a stack, with an optional band, limit and events: one legend to switch series, one crosshair shared by the charts of a page on the same axis, and a move from the old shape to the new one when the data changes. */
-export const TimeSeries = ({
-  label,
-  axis,
-  size,
-  series,
-  form,
-  kind,
-  band,
-  limit,
-  marks,
-  picked,
-  onPick,
-}: TimeSeriesProps) => {
+export const TimeSeries = (props: TimeSeriesProps) => {
+  const { label, axis, size, series, form, kind, band, limit, marks, floor, note, picked, onPick } = props
   const { timezone: zone } = usePrefs()
   const owner = useId()
   const [plot, plotRef] = useElementSize()
   const paths = useRef(new Map<string, SVGPathElement>())
   const entries = useMemo<LegendEntry[]>(
     () => [
-      ...series.map((s) => ({ key: s.key, label: s.label, color: s.color, as: swatchOf[form] })),
+      ...series.map((s) => ({
+        key: s.key,
+        label: s.label,
+        color: s.color,
+        as: swatchOf(s, form),
+        total: s.total,
+      })),
       ...(band
         ? [{ key: BAND, label: band.label, color: series[0]?.color ?? 'var(--accent)', as: 'band' as const }]
         : []),
@@ -205,7 +196,7 @@ export const TimeSeries = ({
   )
   const { off, toggle } = useSwitched(entries.map((e) => e.key))
   const { buckets, scale, scene, slot } = useMemo(() => {
-    const input = { axis, size, series, form, kind, band, limit, off }
+    const input = { axis, size, series, form, kind, band, limit, floor, off }
     const cut = bucketsOf(axis, size, series)
     const top = scaleOf(input)
     const px = slotOf(axis, size, plot)
@@ -215,13 +206,16 @@ export const TimeSeries = ({
       slot: px,
       scene: sceneOf(input, cut, plot, top),
     }
-  }, [axis, size, series, form, kind, band, limit, off, plot])
+  }, [axis, size, series, form, kind, band, limit, floor, off, plot])
+  const figure = useChartSource(() => seriesSource(props, buckets))
   const ticks = useMemo(
     () => placeTicks(timeTicks(axis.from, axis.to, innerWidth(plot), zone), xScale(axis, plot), plot.w),
     [axis, plot, zone],
   )
   const ready = plot.w > 0 && plot.h > 0 && buckets.length > 0
-  const partsOf = (l: Layer): Part[] => (l.key === BAND ? ['band'] : parts[form])
+  const earlier = new Set(series.filter((s) => s.before).map((s) => s.key))
+  const partsOf = (l: Layer): Part[] =>
+    l.key === BAND ? ['band'] : earlier.has(l.key) ? ['before'] : parts[form]
 
   useMorph(scene, {
     origin: (shown, next) => (ready ? sceneOrigin(shown?.plot.w ? shown : null, next) : null),
@@ -236,15 +230,14 @@ export const TimeSeries = ({
   const onAxis = axisKey(axis, size)
   const visible = series.filter((s) => !off.has(s.key))
   const reader: Reader = {
-    label,
+    form,
     kind,
     limit,
     marks,
-    onPick,
+    note,
     band: off.has(BAND) ? undefined : band,
     series: visible,
     buckets,
-    as: swatchOf[form],
   }
   const latest = (): number =>
     lastIndexWith(buckets.length, (i) => visible.some((s) => measured(s.values[i])))
@@ -294,7 +287,7 @@ export const TimeSeries = ({
     size,
     zone,
     reader,
-    bars: swatchOf[form] === 'bar',
+    bars: usual[form] === 'bar',
     tops: new Map(scene.layers.map((l) => [l.key, l])),
   }
   const colors = new Map(entries.map((e) => [e.key, e.color]))
@@ -303,7 +296,7 @@ export const TimeSeries = ({
     else paths.current.delete(id)
   }
   return (
-    <figure className="ch" data-form={form}>
+    <figure className="ch" data-form={form} ref={figure}>
       {entries.length > 1 ? <Legend label={label} entries={entries} off={off} toggle={toggle} /> : null}
       <ChartFrame
         size={plot}
@@ -314,7 +307,12 @@ export const TimeSeries = ({
         yLabel={(t) => axisLabel(kind, t)}
         ticks={ticks}
         plotProps={plotProps}
-        overlay={<Reading {...layer} />}
+        overlay={
+          <>
+            <Vacant when={!series.some((s) => s.values.some(measured))}>No data in this range</Vacant>
+            <Reading {...layer} />
+          </>
+        }
       >
         {picked ? <Picked scene={scene} picked={picked} plot={plot} /> : null}
         <Under {...layer} />
@@ -335,7 +333,7 @@ export const TimeSeries = ({
               ))}
             </g>
           ))}
-          {swatchOf[form] === 'bar'
+          {usual[form] === 'bar'
             ? zeroBuckets(series, off, buckets.length).map((i) => (
                 <rect
                   key={i}

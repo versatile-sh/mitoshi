@@ -62,6 +62,17 @@ describe('scaleOf', () => {
     expect(scaleOf(input({ form: 'line', band: { label: 'p95', low: [1], high: [77] } })).top).toBe(80)
   })
 
+  it('keeps a tiny value small when the axis has a floor', () => {
+    const tiny = [{ ...ok, values: [0.5] }]
+    expect(scaleOf(input({ form: 'bars', kind: 'percent', series: tiny, floor: 10 })).top).toBe(10)
+    expect(scaleOf(input({ form: 'bars', kind: 'percent', series: tiny })).top).toBeLessThan(10)
+  })
+
+  it('does not stack the values of the period before on the ones of this one', () => {
+    const before = { ...bad, before: true, values: [9] }
+    expect(scaleOf(input({ series: [{ ...ok, values: [9] }, before] })).top).toBe(10)
+  })
+
   it('forgets a series and a band that are switched off', () => {
     const band = { label: 'p95', low: [1], high: [77] }
     expect(scaleOf(input({ form: 'line', band, off: new Set(['ok', BAND]) })).top).toBe(2)
@@ -109,6 +120,26 @@ describe('sceneOf', () => {
     const layers = layout({ form: 'line', band: { label: 'p95', low: [1, null], high: [9, 9] } }).layers
     expect(layers[0]?.key).toBe(BAND)
     expect(layers[0]?.t).toEqual([0])
+  })
+})
+
+describe('a series of the period before', () => {
+  const before: Series = { ...bad, key: 'before', before: true, values: [6, 6, 6, 6] }
+
+  it('is a line over the stack, at its own height', () => {
+    const layers = layout({ series: [ok, before] }).layers
+    const last = layers.at(-1)
+    expect(last?.key).toBe('before')
+    expect(new Set(last?.hi).size).toBe(1)
+    expect(last?.hi[0]).toBeGreaterThan(layers[0]?.hi[1] ?? 0)
+  })
+
+  it('leaves the width of the bars to the series of now', () => {
+    expect(layout({ form: 'bars', series: [ok, before] }).w).toBe(layout({ form: 'bars', series: [ok] }).w)
+  })
+
+  it('does not count as a measured zero', () => {
+    expect(zeroBuckets([{ ...before, values: [0, 0, 0, 0] }], none, 4)).toEqual([])
   })
 })
 

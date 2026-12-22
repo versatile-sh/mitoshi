@@ -221,6 +221,7 @@
   --chart-mem: #008f89;
   --chart-io: #a15c07;
   --chart-queue: var(--queued);
+  --chart-passed: color-mix(in srgb, var(--success) 55%, var(--raised));
   --chart-grid: var(--line);
   --selection: color-mix(in srgb, var(--accent) 26%, transparent);
   --syn-keyword: var(--brand);
@@ -297,6 +298,7 @@
   --chart-mem: var(--viz-4);
   --chart-io: #f0b44c;
   --chart-queue: var(--queued);
+  --chart-passed: color-mix(in srgb, var(--success) 55%, var(--raised));
   --chart-grid: var(--line);
   --selection: color-mix(in srgb, var(--accent) 26%, transparent);
   --syn-keyword: var(--brand);

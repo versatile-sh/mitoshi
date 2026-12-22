@@ -48,6 +48,47 @@ Color says what a step was. The state of the job is said by shape, never by colo
 
 The queue series of a trend (`--chart-queue`) uses the same amber as the lead segment. The failure ring keeps its own red to stay distinguishable from the step colors under simulated color blindness. A step kind is never a flat grey: `other` is a hatch.
 
+## Chart forms
+
+A page never draws a chart of its own. It picks the form that answers the question of the reader from `src/lib/chart`, and gives it data and a color. The forms share one frame, axis, tooltip, legend and keyboard, so a chart learned on one page is read on every other.
+
+| The question | Form | Not for |
+| --- | --- | --- |
+| How did a measure go, and how far does it spread? | `TimeSeries form="line"`, with a `band` from the median up to p95 | two measures of different units: those are two charts |
+| How much was it all together, over time? | `TimeSeries form="area"` | more than one series: areas hide each other |
+| How many, or what share, in each interval? | `TimeSeries form="bars"` | more than three series side by side |
+| What was a total made of, over time? | `TimeSeries form="stack"`, the part that needs attention on the baseline, where heights compare | more than five parts |
+| When does it happen? | `HeatGrid`: weekday by hour, job by day | reading an exact value: the readout and the table say it |
+| How is one measure spread? | `Histogram` | fewer than about 20 values: a table says more |
+| Which ones stand out in two measures at once? | `Scatter` | a ranking |
+| Where does it all go, over many parts in two levels? | `Treemap`, for values that are sizes: money, minutes, bytes | rates and medians, which do not add up |
+| Which are the worst? | `RankBars`: whole names, one bar each | an order that has no meaning |
+| What share of one whole? | `Donut` for up to five parts, `ShareStack` and `Meter` in a row or a card | change over time |
+| Which way does a figure go? | `Trendline` or `Sparkline` beside the figure, without an axis | a value that must be read |
+
+**A measure has one color on every page**, so a reader knows the chart before the title.
+
+| Measure | Color |
+| --- | --- |
+| Duration | `--viz-1`, its band the same color at a low strength |
+| Failures and the failure rate | `--failure` |
+| Waiting for a runner | `--chart-queue` |
+| Cost | `--chart-mem` |
+| Runs by how they ended (`resultSeries`) | from the baseline up `--failure`, `--muted` for cancelled or skipped, `--chart-passed`, `--running` |
+
+Passed runs are most of every stack, so their green is a soft one (`--chart-passed`, the success green at 55% on the panel) and the failures stand out. The order is not free: it keeps neighbours at least 15 apart in OKLab (x100) in normal vision and 6 under protanopia and deuteranopia, which failed beside passed is not. `src/ui/palette.test.ts` holds it. The 2 px gap, the legend and the readout carry what color cannot.
+
+What every form does, so a page does not have to:
+
+- **One axis, from zero.** Never a second scale. `floor` keeps a tiny rate from filling the plot. A `limit` is a dashed line with its name and its number, and `marks` name what happened at a moment.
+- **Nothing measured is not zero.** A bar leaves its place empty, a line runs on to the next measured value and has a dot on each one while they are few, and a measured zero is a 2 px mark on the baseline. The tooltip says which one it is (`note`).
+- **The legend is a row of switches** from two series up. An entry that is off gives its room to the others, and the last one off brings all of them back. `total` is the figure of a series over the whole range, so the panel head does not repeat it.
+- **One tooltip**, value and name per series, only on the chart the reader points at. The other charts of the page with the same axis show the same moment with their crosshair.
+- **The keyboard reads it.** The plot takes the focus once: arrows, Home and End go through it, Esc leaves, Enter picks where picking does something. A live region says what the tooltip shows.
+- **The period before** is a thin dotted line in the color of its series (`before`), never a second set of bars.
+- **Marks move from the old value to the new one** (see [Movement](#movement)), and the previous chart stays while new data is on the way.
+- **A range with nothing in it** says so inside the plot. A panel whose chart could not have data at all shows an empty state in place of the chart.
+
 ## Movement
 
 Nothing on a page is swapped without a movement, and no movement is something to look at. It says what a change did: this came, this left, this is the same row in another place. The kit does it, so a page moves because it is built from the parts of the kit, and never with an animation of its own.

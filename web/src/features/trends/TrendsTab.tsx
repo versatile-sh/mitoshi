@@ -9,12 +9,18 @@ import { ExportsBanner } from '../exports/ExportsBanner'
 import { ClipText } from '../fleet/ClipText'
 import { useJobsPending } from '../fleet/useJobsPending'
 import { RUN_LIMIT, useRepoRuns } from './api'
-import { FEW_RUNS } from '../../lib/chart/chartKit'
-import { Chart, ChartKey, type Key, type Series } from './charts'
 import { overlayValues } from './compare'
 import { Jobs } from './Jobs'
 import { Queue } from './Queue'
-import { FailureRateChart, Note, previousSeries } from './parts'
+import {
+  CostChart,
+  DurationChart,
+  FailureRateChart,
+  Note,
+  RunsChart,
+  WaitChart,
+  type Previous,
+} from './parts'
 import { Reliability } from './Reliability'
 import { TrendTiles } from './TrendTiles'
 import { useComparison, type Comparison } from './useComparison'
@@ -43,7 +49,7 @@ const Waiting = ({ summary, repo }: { summary: Summary; repo: string }) => (
 type Metric = {
   id: string
   title: string
-  meta: ReactNode
+  meta: string
   info: string
   means: string
   wide?: boolean
@@ -51,231 +57,98 @@ type Metric = {
   chart: ReactNode
 }
 
-const runsLine = (b: Bucket): string => plural(b.runs, 'run', 'runs')
-
-const line = (
-  id: string,
-  tone: Series['tone'],
-  label: string,
-  values: (number | null)[],
-  extra: Partial<Series> = {},
-): Series => ({ id, kind: 'line', tone, label, values, format: (v) => duration(v), ...extra })
-const bars = (
-  id: string,
-  tone: Series['tone'],
-  label: string,
-  values: (number | null)[],
-  format: (v: number) => string,
-): Series => ({ id, kind: 'bar', tone, label, values, format })
-
-type Overlay = {
-  summary: Summary
-  runs: (number | null)[]
-  p50: (number | null)[]
-  p95: (number | null)[]
-  failure: (number | null)[]
-}
+type Overlay = Record<'runs' | 'p50' | 'failure', Previous>
 
 const failureOf = (b: Bucket): number | null => (b.finished === 0 ? null : (100 * b.failed) / b.finished)
 
-const overlayOf = (frame: Frame, comparison: Comparison): Overlay | null => {
-  if (comparison.state !== 'ready') return null
-  const over = (pick: (b: Bucket) => number | null) =>
-    overlayValues(frame.buckets, comparison.buckets, comparison.shiftMs, pick)
+const overlayOf = (frame: Frame, comparison: Comparison): Partial<Overlay> => {
+  if (comparison.state !== 'ready') return {}
+  const { buckets, shiftMs, summary } = comparison
+  const over = (pick: (b: Bucket) => number | null, total: string): Previous => ({
+    values: overlayValues(frame.buckets, buckets, shiftMs, pick),
+    total,
+  })
   return {
-    summary: comparison.summary,
-    runs: over((b) => b.runs),
-    p50: over((b) => b.p50),
-    p95: over((b) => b.p95),
-    failure: over(failureOf),
+    runs: over((b) => b.runs, String(summary.runs)),
+    p50: over((b) => b.p50, duration(summary.p50)),
+    failure: over(failureOf, pct(summary.failureRate)),
   }
 }
 
-const previousKey = (tone: Series['tone'], value: string): Key => ({
-  tone,
-  label: 'previous period',
-  dashed: true,
-  previous: true,
-  value,
-})
-
-const metricsOf = (frame: Frame, summary: Summary, over: Overlay | null): Metric[] => {
-  const { buckets } = frame
-  return [
-    {
-      id: 'trends-runs',
-      title: 'Runs',
-      meta: over ? (
-        <ChartKey
-          items={[
-            { tone: 'count', label: 'runs', kind: 'bar', value: String(summary.runs) },
-            previousKey('count', String(over.summary.runs)),
-          ]}
-        />
-      ) : (
-        `${summary.runs} in range`
-      ),
-      info: 'How many runs were created in each interval, including runs still going and cancelled ones.',
-      means: 'The activity behind the other charts: how many runs each interval holds.',
-      wide: true,
-      needsFinished: false,
-      chart: (
-        <Chart
-          label="Runs per interval"
-          frame={frame}
-          axis="count"
-          series={[
-            bars(
-              'runs',
-              'count',
-              'runs',
-              buckets.map((b) => b.runs),
-              (v) => String(v),
-            ),
-            ...(over ? [previousSeries('runs-previous', 'count', 'previous period', over.runs, String)] : []),
-          ]}
-          detail={(b) => (b.runs === 0 ? null : `${b.finished} finished, ${b.failed} failed`)}
-          vacant={() => 'No run started in this interval'}
-        />
-      ),
-    },
-    {
-      id: 'trends-duration',
-      title: 'Run duration',
-      meta: (
-        <ChartKey
-          items={[
-            { tone: 'p50', label: 'p50', value: duration(summary.p50) },
-            { tone: 'p95', label: 'p95', value: duration(summary.p95), dashed: true },
-            ...(over ? [previousKey('p50', duration(over.summary.p50))] : []),
-          ]}
-        />
-      ),
-      info: 'How long finished runs took in each interval: the median (p50) and the slow tail (p95).',
-      means: 'p50 is the typical run. p95 is the slow tail that one run in twenty reaches.',
-      needsFinished: true,
-      chart: (
-        <Chart
-          label="Duration p50 and p95 per interval"
-          frame={frame}
-          axis="seconds"
-          series={[
-            line(
-              'p95',
-              'p95',
-              'p95',
-              buckets.map((b) => b.p95),
-              { dashed: true },
-            ),
-            line(
-              'p50',
-              'p50',
-              'p50',
-              buckets.map((b) => b.p50),
-            ),
-            ...(over
-              ? [
-                  previousSeries('p95-previous', 'p95', 'p95 previous', over.p95, (v) => duration(v)),
-                  previousSeries('p50-previous', 'p50', 'p50 previous', over.p50, (v) => duration(v)),
-                ]
-              : []),
-          ]}
-          detail={(b) =>
-            b.finished === 0
-              ? runsLine(b)
-              : b.finished < FEW_RUNS
-                ? `${plural(b.finished, 'finished run', 'finished runs')}. With under ${FEW_RUNS}, p95 is the slowest one.`
-                : plural(b.finished, 'finished run', 'finished runs')
-          }
-          vacant={(b) => (b.runs === 0 ? 'No run in this interval' : 'No run finished in this interval')}
-        />
-      ),
-    },
-    {
-      id: 'trends-failures',
-      title: 'Failure rate',
-      meta: over ? (
-        <ChartKey
-          items={[
-            { tone: 'failed', label: 'failure rate', kind: 'bar', value: pct(summary.failureRate, 0) },
-            previousKey('failed', pct(over.summary.failureRate, 0)),
-          ]}
-        />
-      ) : (
-        `${pct(summary.failureRate, 0)} overall`
-      ),
-      info: 'Failed and timed-out runs over finished runs in each interval. Cancelled runs are left out.',
-      means: 'The share of finished runs that failed in each interval.',
-      needsFinished: true,
-      chart: <FailureRateChart frame={frame} {...(over ? { previous: over.failure } : {})} />,
-    },
-    {
-      id: 'trends-queue',
-      title: 'Queue time',
-      meta: `p50 ${duration(summary.queueP50)}`,
-      info: 'Median reported wait per completed run in each interval. Zero and missing waits are excluded.',
-      means: 'Only runs with a positive reported wait are included.',
-      needsFinished: true,
-      chart: (
-        <Chart
-          label="Median queue time per interval"
-          frame={frame}
-          axis="seconds"
-          series={[
-            line(
-              'queue',
-              'queue',
-              'queue p50',
-              buckets.map((b) => b.queueP50),
-            ),
-          ]}
-          detail={(b) => (b.runs === 0 ? null : runsLine(b))}
-          vacant={(b) => (b.runs === 0 ? 'No run in this interval' : 'No queue time measured')}
-        />
-      ),
-    },
-    {
-      id: 'trends-cost',
-      title: 'Estimated cost · USD',
-      meta: `${usd(summary.costUsd)} in range`,
-      info: 'Estimated billed runner cost of the runs created in each interval, from list prices.',
-      means: 'What the runs of each interval cost to run, from list prices.',
-      needsFinished: false,
-      chart: (
-        <Chart
-          label="Cost per interval"
-          frame={frame}
-          axis="usd"
-          series={[
-            bars(
-              'cost',
-              'cost',
-              'cost',
-              buckets.map((b) => b.costUsd),
-              (v) => usd(v),
-            ),
-          ]}
-          detail={(b) => (b.runs === 0 ? null : runsLine(b))}
-          vacant={(b) => (b.runs === 0 ? 'No run in this interval' : 'No priced run in this interval')}
-        />
-      ),
-    },
-  ]
-}
+const metricsOf = (
+  frame: Frame,
+  runs: readonly RunSummary[],
+  summary: Summary,
+  over: Partial<Overlay>,
+): Metric[] => [
+  {
+    id: 'trends-runs',
+    title: 'Runs',
+    meta: `${summary.runs} in range`,
+    info: 'How many runs were created in each interval, by how they ended. Failures stand at the base, so their heights compare.',
+    means: 'The activity behind the other charts: how many runs each interval holds, and how they ended.',
+    wide: true,
+    needsFinished: false,
+    chart: <RunsChart frame={frame} runs={runs} previous={over.runs} />,
+  },
+  {
+    id: 'trends-duration',
+    title: 'Run duration',
+    meta: `p50 ${duration(summary.p50)} · p95 ${duration(summary.p95)}`,
+    info: 'How long finished runs took in each interval: the line is the median (p50) and the band reaches up to the slow tail (p95).',
+    means:
+      'The line is the typical run and runs on over intervals without one. The band ends at p95, the slow tail that one run in twenty reaches.',
+    needsFinished: true,
+    chart: <DurationChart frame={frame} summary={summary} previous={over.p50} />,
+  },
+  {
+    id: 'trends-failures',
+    title: 'Failure rate',
+    meta: `${pct(summary.failureRate)} overall`,
+    info: 'Failed and timed-out runs over finished runs in each interval. Cancelled runs are left out.',
+    means:
+      'The share of finished runs that failed in each interval. A gap is an interval without a finished run.',
+    needsFinished: true,
+    chart: <FailureRateChart frame={frame} summary={summary} previous={over.failure} />,
+  },
+  {
+    id: 'trends-queue',
+    title: 'Queue time',
+    meta: `p50 ${duration(summary.queueP50)}`,
+    info: 'Median reported wait per completed run in each interval. Zero and missing waits are excluded.',
+    means:
+      'Only runs with a positive reported wait are included. The line runs on over intervals without one.',
+    needsFinished: true,
+    chart: <WaitChart frame={frame} />,
+  },
+  {
+    id: 'trends-cost',
+    title: 'Estimated cost · USD',
+    meta: `${usd(summary.costUsd)} in range`,
+    info: 'Estimated billed runner cost of the runs created in each interval, from list prices.',
+    means:
+      'What the runs of each interval cost, from list prices. A gap is an interval without a priced run.',
+    needsFinished: false,
+    chart: <CostChart frame={frame} />,
+  },
+]
 
 const Charts = ({
   frame,
+  runs,
   summary,
   repo,
   comparison,
 }: {
   frame: Frame
+  runs: readonly RunSummary[]
   summary: Summary
   repo: string
   comparison: Comparison
 }) => {
   const priced = frame.buckets.some((b) => b.costUsd !== null)
-  const metrics = metricsOf(frame, summary, overlayOf(frame, comparison))
+  const over = useMemo(() => overlayOf(frame, comparison), [frame, comparison])
+  const metrics = metricsOf(frame, runs, summary, over)
   return (
     <div className="tr-grid">
       {metrics.map((m) => (
@@ -315,7 +188,7 @@ const Charts = ({
             ) : (
               m.chart
             )}
-            <p className="muted tr-coverage">{m.means} Gaps mean no measured samples.</p>
+            <p className="muted tr-coverage">{m.means}</p>
           </div>
         </Cell>
       ))}
@@ -480,7 +353,7 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
           />
         </Cell>
       ) : view === 'charts' ? (
-        <Charts frame={frame} summary={summary} repo={repo} comparison={comparison} />
+        <Charts frame={frame} runs={runs} summary={summary} repo={repo} comparison={comparison} />
       ) : view === 'health' ? (
         <Reliability runs={runs} />
       ) : (
