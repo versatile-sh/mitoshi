@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom'
 import { MOTION } from '../lib/motion'
 import { closeNow, isTooltipOpen, requestClose, requestOpen, subscribeTooltip } from './tooltipStore'
 import { useLinger } from './useLinger'
+import { focusedByKeyboard } from '../lib/keyboardFocus'
 
 export type TooltipPlacement = 'above' | 'below' | 'right'
 export type TooltipAlign = 'start' | 'center' | 'end'
@@ -122,7 +123,7 @@ export const Tooltip = ({
     },
     onPointerLeave: () => requestClose(id),
     onFocus: (e) => {
-      if (disabled || !e.currentTarget.matches(':focus-visible')) return
+      if (disabled || !focusedByKeyboard(e.currentTarget)) return
       arm(e.currentTarget)
     },
     onBlur: () => closeNow(),

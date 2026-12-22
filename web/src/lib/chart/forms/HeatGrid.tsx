@@ -8,6 +8,7 @@ import { cellStep, HEAT_MAX, hottest, labelLeft, peakOf, shade, strideOf, type C
 import { gridSource } from './sources'
 import type { HeatGridProps } from './types'
 import { Vacant } from './Vacant'
+import { focusedByKeyboard } from '../../keyboardFocus'
 import './forms.css'
 
 const STEPS = [0.2, 0.4, 0.6, 0.8, 1]
@@ -82,7 +83,7 @@ export const HeatGrid = (props: HeatGridProps) => {
           onClick={pick}
           onKeyDown={keys}
           onFocus={(e: FocusEvent<HTMLDivElement>) => {
-            if (e.currentTarget.matches(':focus-visible')) setAt(hottest(values))
+            if (focusedByKeyboard(e.currentTarget)) setAt(hottest(values))
           }}
           onBlur={() => setAt(null)}
         >

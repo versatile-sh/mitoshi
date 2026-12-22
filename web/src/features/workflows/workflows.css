@@ -42,8 +42,8 @@
 .wf-pick:hover {
   background: var(--sunken);
 }
-.wf-pick:focus-visible,
-.wf-last:focus-visible {
+.wf-pick[data-keyboard-focus]:focus-visible,
+.wf-last[data-keyboard-focus]:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
