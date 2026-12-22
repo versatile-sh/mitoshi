@@ -2,10 +2,8 @@ package e2ereport
 
 import (
 	"strconv"
-	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
-	"github.com/versatile-sh/mitoshi/internal/textx"
 )
 
 // SpecPath cleans the path of a spec that came live the way the readers of the reports do, so that both carry the same one.
@@ -43,15 +41,6 @@ func SuiteShards(shard, shards int) (int, int) {
 		return shard, 0
 	}
 	return shard, shards
-}
-
-// LiveName is a test as the lists of plain results show it: its project in brackets, then its titles.
-func LiveName(project string, titles []string) string {
-	name := strings.Join(titles, titleSep)
-	if project != "" {
-		name = "[" + project + "] " + name
-	}
-	return textx.Clip(name, model.MaxTestNameLen)
 }
 
 // Nth tells the nth test of a spec with one name apart from the first.

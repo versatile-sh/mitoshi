@@ -1,6 +1,11 @@
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/textx"
+)
 
 // Limits of the live state of a browser suite, shared by the sampler and the server so that a message never grows past them.
 const (
@@ -49,6 +54,15 @@ type SuiteTest struct {
 	Retries     *int       `json:"retries,omitempty"`
 	FromAttempt int        `json:"from_attempt,omitempty"`
 	At          time.Time  `json:"at"`
+}
+
+// SuiteTestName is a test of a suite as the lists of plain results show it: its project in brackets, then its titles.
+func SuiteTestName(project string, titles []string) string {
+	name := strings.Join(titles, " › ")
+	if project != "" {
+		name = "[" + project + "] " + name
+	}
+	return textx.Clip(name, MaxTestNameLen)
 }
 
 // E2EMachine is one machine whose report arrived while its run still goes, named as in E2EAttempt.

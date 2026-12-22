@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/versatile-sh/mitoshi/internal/e2ereport"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -53,7 +52,7 @@ func sent(job int64, tool string, shard int, rows ...ran1) model.JobTests {
 	j := model.JobTests{JobID: job, Runner: tool, Suite: &model.SuiteState{Shard: shard}}
 	seen := map[string]bool{}
 	for _, r := range rows {
-		j.Finished = append(j.Finished, model.TestResult{Pkg: r.spec, Name: e2ereport.LiveName(r.project, []string{r.title}), Outcome: model.OutcomePass})
+		j.Finished = append(j.Finished, model.TestResult{Pkg: r.spec, Name: model.SuiteTestName(r.project, []string{r.title}), Outcome: model.OutcomePass})
 		if !seen[r.spec] {
 			seen[r.spec] = true
 			j.Suite.Specs++

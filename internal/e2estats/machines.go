@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/versatile-sh/mitoshi/internal/e2ereport"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -97,7 +96,7 @@ func (m *machine) add(t model.E2ETest, o model.E2EOutcome, ended time.Time) {
 	addTotals(&m.part(t.Spec, ended).totals, oneLike(m.like, o))
 	if t.Project != "" {
 		m.projects[t.Project] = true
-		m.names = append(m.names, e2ereport.LiveName(t.Project, t.TitlePath))
+		m.names = append(m.names, model.SuiteTestName(t.Project, t.TitlePath))
 	}
 	if o == model.E2EFailed || o == model.E2EFlaky {
 		m.trouble = append(m.trouble, troubled{t.ID, t.Spec, ended})

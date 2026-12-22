@@ -267,10 +267,10 @@ func (s *specs) test(f *specFile, t specTest, outcome model.E2EOutcome, at time.
 	if len(titles) == 0 {
 		titles = []string{untitled}
 	}
-	name := e2ereport.LiveName(project, titles)
+	name := model.SuiteTestName(project, titles)
 	if names[name]++; names[name] > 1 {
 		titles[len(titles)-1] += e2ereport.Nth(names[name])
-		name = e2ereport.LiveName(project, titles)
+		name = model.SuiteTestName(project, titles)
 	}
 	if outcome == model.E2EFailed || outcome == model.E2EFlaky {
 		x := model.SuiteTest{Spec: f.name, Project: project, Title: titles, Outcome: outcome, DurationMS: ms, FromAttempt: f.from, At: at}
