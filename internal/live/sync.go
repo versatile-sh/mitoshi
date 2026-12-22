@@ -54,9 +54,11 @@ func (p *Poller) pace() github.Pace {
 	return p.opt.Budget.Pace()
 }
 
-// spare reports whether the budget has room for the jobs of runs nobody opened: on demand they stop at half of it, so the lists a person asks for still fit.
-func (p *Poller) spare(r *repoState) bool {
-	return !p.onDemand(r) || p.pace().Stretch <= 1
+// roomForJobs reports whether the budget has room for the jobs of runs nobody opened: none while it is paused, and on demand they stop at half of it,
+// so the lists a person asks for still fit.
+func (p *Poller) roomForJobs(r *repoState) bool {
+	pc := p.pace()
+	return !pc.Paused && (!p.onDemand(r) || pc.Stretch <= 1)
 }
 
 // Sync reports how fresh the stored runs of repo are: when this process last listed it, whether the first listing is still pending, how many rows are stored and why the last listing failed.

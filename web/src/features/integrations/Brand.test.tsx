@@ -9,6 +9,7 @@ describe('BrandMark', () => {
     ['pagerduty', 'PagerDuty'],
     ['opsgenie', 'Opsgenie'],
     ['slack', 'Slack'],
+    ['teams', 'Microsoft Teams'],
   ]
   it.each(names)('renders the %s logo with its accessible name', (brand, name) => {
     const out = renderToStaticMarkup(<BrandMark brand={brand} />)

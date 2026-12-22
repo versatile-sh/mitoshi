@@ -64,6 +64,17 @@ Optional (`platform.blobs`, `platform.logs`, see [CONFIG.md](CONFIG.md#blob-stor
 - **CSV.** The name of a test or a branch can be a spreadsheet formula. A cell that starts like one has an apostrophe in front of it, in every CSV file of these results.
 - **At rest.** `e2e_runs`, `e2e_tests` and `e2e_media` force row-level security with the tenant policy and are part of the erasure of a repository and of an organisation, together with the cached reading of each artifact. `tests.media: off` serves no media.
 
+## The badge
+
+`GET /badge/<owner>/<repo>.svg` is the one route that gives a result without a session, for the repositories the operator lists under [`badges`](CONFIG.md#badges).
+
+- **What is open.** An entry opens one repository, by its exact name in ASCII; there is no pattern, and a file found by name in a working directory cannot hold one. The repository must also be followed by the server, so the badge closes when it is unfollowed.
+- **Finding out names.** Every other address gets one and the same `404`, also when no badge is open, and a branch or workflow that is not listed gets the `unknown` picture. Both are decided from the configuration, before a store, a run or a cache is read. Only the spelling of the configuration goes on to a query.
+- **What it tells.** One of `passed`, `unknown` and a number of failed tests. Nothing of the request, the repository or the run is in the picture, its headers or its error.
+- **Cost.** Nothing is read from GitHub. A result is kept for a minute, for up to 512 addresses, and is worked out one at a time under a limit of 5 seconds. A request that is given up does not leave a wrong answer behind.
+- **Browser.** `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff`, no cookie and no CORS header. `Cross-Origin-Resource-Policy` is `cross-origin` for this route only, because a README is another site.
+- **Known limit.** The class of a run comes from its event: `workflow_run` and `issue_comment` runs count as the branch they run on, so a workflow that tests the code of a pull request there can change the badge of that branch.
+
 ## Assistant retrieval
 
 `search_logs` in the assistant uses `internal/ai/retrieval` over `log_chunks` and, when embeddings are on, `chunk_embeddings`.

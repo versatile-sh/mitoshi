@@ -112,7 +112,10 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 		if live, ok := s.settings.LiveDashboard(); ok {
 			doc["dashboard"] = live
 		}
-		doc["sinks"] = dto.MaskSinks(ac.Sinks)
+		doc["sinks"] = dto.MaskSinks(ac.Sinks, s.sinkReader(repos))
+		if open := s.badgeViews(ac, s.sinkReader(repos)); len(open) > 0 {
+			doc["badges"] = open
+		}
 		doc["github_actions"] = s.githubActionsView(roles)
 		if s.opt.Retention != nil {
 			doc["retention"] = s.opt.Retention.View()

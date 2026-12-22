@@ -3,12 +3,14 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"reflect"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -275,6 +277,55 @@ func TestE2EStoreForgets(t *testing.T) {
 	})
 }
 
+func TestE2EStepSeesEveryEarlierWrite(t *testing.T) {
+	eachStore(t, func(t *testing.T, st model.Store) {
+		ctx, steps, repo := context.Background(), st.(model.E2EStepper), freshOwner()+"/App"
+		const writers = 12
+		var mu sync.Mutex
+		seen := map[int]int{}
+		var wg sync.WaitGroup
+		for id := range writers {
+			wg.Go(func() {
+				err := steps.E2EStep(ctx, repo, func(ctx context.Context, tx model.E2ETx) error {
+					runs, _, err := tx.E2ERuns(ctx, repo, model.E2EWindow{RefClass: "default"})
+					if err != nil {
+						return err
+					}
+					facts, _, err := tx.E2EFacts(ctx, repo, model.E2EWindow{RefClass: "default", Tests: []string{"t1"}})
+					if err != nil {
+						return err
+					}
+					if len(facts) != len(runs) {
+						t.Errorf("%d results of one test in %d runs", len(facts), len(runs))
+					}
+					mu.Lock()
+					seen[len(runs)]++
+					mu.Unlock()
+					return tx.PutE2E(ctx, e2eRecord(repo, int64(id+1), "aaa", model.E2EFailed))
+				})
+				if err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Wait()
+		for n := range writers {
+			if seen[n] != 1 {
+				t.Errorf("%d steps saw %d runs before their own: two steps ran at once", seen[n], n)
+			}
+		}
+		stop := errors.New("stop")
+		if err := steps.E2EStep(ctx, repo, func(context.Context, model.E2ETx) error { return stop }); !errors.Is(err, stop) {
+			t.Errorf("a failed step returned %v", err)
+		}
+		runs, _, err := st.(model.E2EStore).E2ERuns(ctx, repo, model.E2EWindow{})
+		must(t, err)
+		if len(runs) != writers {
+			t.Errorf("%d runs stored", len(runs))
+		}
+	})
+}
+
 func largeE2E(repo string, id int64, tests int, text string) model.E2ERecord {
 	rec := e2eRecord(repo, id, "aaa", model.E2EFailed)
 	run := &rec.Runs[0]
@@ -341,6 +392,13 @@ func TestAHistoryStopsAtARunBeforeItFillsTheMemory(t *testing.T) {
 		} {
 			facts, more, err := es.E2EFacts(t.Context(), owner+c.repo, model.E2EWindow{Tests: c.tests})
 			must(t, err)
+			must(t, st.(model.E2EStepper).E2EStep(t.Context(), owner+c.repo, func(ctx context.Context, tx model.E2ETx) error {
+				list, cut, err := tx.E2EFacts(ctx, owner+c.repo, model.E2EWindow{Tests: c.tests})
+				if len(list) != len(facts) || cut != more {
+					t.Errorf("%s: a step read %d results, more %v; outside of one %d, more %v", name, len(list), cut, len(facts), more)
+				}
+				return err
+			}))
 			perID, names := map[int64]int{}, map[string]*model.E2ETestName{}
 			for i, f := range facts {
 				perID[f.Result.RunID]++

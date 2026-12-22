@@ -59,7 +59,8 @@ type resetter interface {
 	RateLimitReset() time.Time
 }
 
-// Options configures a Poller; zero durations mean the defaults.
+// Options configures a Poller; zero durations mean the defaults. Every completed run reaches OnSettled and then OnCompleted once, watched or not.
+// OnSettled must not read GitHub; OnCompleted may, so it is left out for a run nobody opened while the budget is low.
 type Options struct {
 	Repos  []string
 	Source model.Source
@@ -74,7 +75,9 @@ type Options struct {
 	RateFloor int
 	Remaining func() int
 
+	OnSettled     func(model.RunView)
 	OnCompleted   func(model.RunView)
+	Settler       *Settler
 	OnError       func(source string, err error)
 	Cache         model.Cache
 	ClientCounted bool
@@ -168,6 +171,7 @@ type Poller struct {
 	v       viewer
 	shared  *Shared
 	claims  memClaims
+	settler *Settler
 	samples *sampleStore
 	tests   *testStore
 	seq     atomic.Int64
@@ -220,8 +224,12 @@ func New(opt Options) *Poller {
 		now:          time.Now,
 		unwatchAfter: unwatchAfter,
 		shared:       opt.Shared,
+		settler:      opt.Settler,
 		cold:         make(chan struct{}, coldStarts),
 		counting:     make(chan struct{}, countReads),
+	}
+	if p.settler == nil {
+		p.settler = NewSettler(SettlerOptions{})
 	}
 	if opt.Source != nil {
 		p.opt.Source = countedSource{inner: opt.Source, p: p}
@@ -371,6 +379,13 @@ func (p *Poller) Run(ctx context.Context) error {
 	p.running, p.stopped, p.runCtx = true, false, ctx
 	for _, r := range p.repos {
 		p.startLocked(r)
+	}
+	if p.opt.Settler == nil {
+		p.loops.Add(1)
+		go func() {
+			defer p.loops.Done()
+			p.settler.Run(ctx)
+		}()
 	}
 	p.mu.Unlock()
 	<-ctx.Done()
@@ -811,7 +826,7 @@ func (p *Poller) enrich(ctx context.Context, r *repoState, runs []model.Run) int
 		}
 		wg.Go(func() {
 			defer func() { <-p.counting }()
-			if ctx.Err() != nil || !p.spare(r) {
+			if ctx.Err() != nil || !p.roomForJobs(r) {
 				return
 			}
 			fetched.Add(1)
@@ -849,18 +864,18 @@ func (p *Poller) uncounted(r *repoState, runs []model.Run) []model.Run {
 }
 
 func (p *Poller) countJobs(ctx context.Context, r *repoState, run model.Run) error {
-	now := p.now()
 	got, err := p.opt.Source.GetRun(github.WithListed(github.WithoutDefs(ctx), run), r.name, run.ID, run.Attempt)
 	if err != nil && ctx.Err() != nil {
 		return nil
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	if err != nil {
-		r.counts[run.RunRef] = jobCounts{until: now.Add(failedRecount)}
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.counts[run.RunRef] = jobCounts{until: p.now().Add(failedRecount)}
 		return err
 	}
-	r.remember(p.v.Summary(got), got.Status == model.StatusCompleted, now.Add(activeRecount))
+	p.counted(r, got, got.Status == model.StatusCompleted)
+	p.notice(r, unsettled{run: got, read: true})
 	return nil
 }
 
@@ -914,8 +929,8 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 		if restale {
 			p.signal(r)
 		}
-		if settled != nil && p.opt.OnCompleted != nil && p.claim(settled.Run.RunRef) {
-			p.opt.OnCompleted(*settled)
+		if settled != nil {
+			p.completed(*settled)
 		}
 	}()
 	wasCompleted := w.has && w.run.Status == model.StatusCompleted

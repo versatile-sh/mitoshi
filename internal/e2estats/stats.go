@@ -234,17 +234,23 @@ func testStat(repo string, facts []*model.E2ETestFact) model.E2ETestStat {
 }
 
 func broken(facts []*model.E2ETestFact, class string) bool {
+	_, is := brokenSince(facts, class)
+	return is
+}
+
+func brokenSince(facts []*model.E2ETestFact, class string) (first model.E2EResult, is bool) {
 	streak := 0
 	for _, f := range facts {
 		switch {
 		case (class != "" && f.RefClass != class) || !ran(f.Result.Outcome):
 		case f.Result.Outcome == model.E2EFailed:
 			streak++
+			first = f.Result
 		default:
-			return streak >= 2
+			return first, streak >= 2
 		}
 	}
-	return false
+	return model.E2EResult{}, false
 }
 
 func less[T any](sort string, p95 func(T) int64, failed func(T) (int, float64), flakyOf func(T) (int, float64), name func(T) string) func(a, b T) int {

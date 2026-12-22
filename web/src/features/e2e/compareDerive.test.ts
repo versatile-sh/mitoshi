@@ -279,6 +279,7 @@ const reportWith = (failure: 'new' | 'unknown'): E2EReport => ({
   runs: [e2eRun({ tests: [e2eTest({ id: 'a', outcome: 'failed', failure })] })],
   coverage: [],
   can_read_detail: true,
+  jira: null,
 })
 
 describe('isOutdated', () => {

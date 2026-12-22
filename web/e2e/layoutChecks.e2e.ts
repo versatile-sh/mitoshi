@@ -165,4 +165,26 @@ test.describe('layoutChecks', () => {
     const even = await run(page, grid('1fr 1fr', `${cell('block-size:80px')}${cell()}`))
     expect(heights(even.violations)).toEqual([])
   })
+
+  const head = (menu: string, line = '') =>
+    `<div id="content" class="shell-content"><header class="page-head"><button>New issue</button>${menu}<p style="margin:0">Failed in the last run</p>${line}</header></div>`
+  const menu = (items: string) =>
+    `<div style="position:fixed;inset:0 auto auto 0;inline-size:200px">${items}</div>`
+  const overlaps = (violations: { check: string }[]) => violations.filter((v) => v.check === 'row-overlap')
+
+  test('an open menu covers the row it hangs from and is not an overlap', async ({ page }) => {
+    const result = await run(
+      page,
+      head(menu('<p style="margin:0">On GitHub</p><p style="margin:0">Copy</p>')),
+    )
+    expect(overlaps(result.violations)).toEqual([])
+  })
+
+  test('lines that overlap in an open menu, or in the row under it, are reported', async ({ page }) => {
+    const over = '<p style="margin:-1em 0 0">One over the other</p>'
+    const inside = await run(page, head(menu(`<p style="margin:0">On GitHub</p>${over}`)))
+    expect(overlaps(inside.violations)).toHaveLength(1)
+    const under = await run(page, head(menu('<p style="margin:0">On GitHub</p>'), over))
+    expect(overlaps(under.violations)).toHaveLength(1)
+  })
 })

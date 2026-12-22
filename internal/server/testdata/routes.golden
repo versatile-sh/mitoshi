@@ -51,6 +51,8 @@ GET /api/repo/workflows
 GET /api/run/graph
 GET /api/run/artifacts
 GET /api/run/annotations
+GET /badge/{owner}/{file}
+GET /badge/
 GET /api/retention
 GET /api/stream
 GET /api/github/actions
@@ -143,6 +145,8 @@ GET /api/repo/workflows
 GET /api/run/graph
 GET /api/run/artifacts
 GET /api/run/annotations
+GET /badge/{owner}/{file}
+GET /badge/
 GET /api/retention
 GET /api/stream
 GET /api/github/actions
@@ -256,6 +260,8 @@ GET /api/repo/workflows
 GET /api/run/graph
 GET /api/run/artifacts
 GET /api/run/annotations
+GET /badge/{owner}/{file}
+GET /badge/
 GET /api/retention
 GET /api/stream
 GET /api/github/actions
@@ -386,6 +392,8 @@ GET /api/repo/workflows
 GET /api/run/graph
 GET /api/run/artifacts
 GET /api/run/annotations
+GET /badge/{owner}/{file}
+GET /badge/
 GET /api/retention
 GET /api/stream
 GET /api/github/actions
@@ -501,6 +509,8 @@ GET /api/repo/workflows
 GET /api/run/graph
 GET /api/run/artifacts
 GET /api/run/annotations
+GET /badge/{owner}/{file}
+GET /badge/
 GET /api/retention
 GET /api/stream
 GET /api/github/actions

@@ -1,4 +1,5 @@
 import { isPlainRecord, isRecord } from '../../lib/record'
+import { isLoopback } from '../../lib/loopback'
 import { own } from '../../lib/own'
 import { safeHref } from '../../lib/safeHref'
 import { listOrgs } from '../../lib/workspace'
@@ -25,8 +26,6 @@ export type SetupInfo = {
 
 /** The address GitHub receives the manifest at, and the manifest as the JSON string the form field carries. */
 export type ManifestHandoff = { postUrl: string; manifest: string }
-
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 const isSetupState = (v: unknown): v is SetupStateName => setupStates.some((s) => s === v)
 
@@ -68,7 +67,7 @@ export const readSetupInfo = (body: unknown): SetupInfo | null => {
 
 const isSecurePost = (url: string): boolean => {
   const { protocol, hostname } = new URL(url)
-  return protocol === 'https:' || (protocol === 'http:' && LOOPBACK.has(hostname))
+  return protocol === 'https:' || (protocol === 'http:' && isLoopback(hostname))
 }
 
 const manifestText = (v: unknown): string => {

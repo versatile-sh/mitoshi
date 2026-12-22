@@ -124,17 +124,28 @@ detectors:
 
 | Key | Meaning |
 | --- | --- |
-| `type` | `webhook` (signed JSON), `slack` (incoming webhook, `{"text": ...}`), `generic` (unsigned JSON), or the incident sinks `incident_io`, `pagerduty` and `opsgenie` (see [EXPORT.md](EXPORT.md#alert-sinks)) |
+| `type` | `webhook` (signed JSON), `slack` (incoming webhook, `{"text": ...}`), `teams` (a card, see [Microsoft Teams](#microsoft-teams)), `generic` (unsigned JSON), or the incident sinks `incident_io`, `pagerduty` and `opsgenie` (see [EXPORT.md](EXPORT.md#alert-sinks)) |
 | `url_env` | name of the environment variable that holds the URL. The URL is a secret and cannot be written in the file. It must be `https` (`http` only for loopback). Optional for `pagerduty` and `opsgenie`, which have a default endpoint |
 | `token_env` | `incident_io` and `opsgenie`: variable with the API token, required |
 | `routing_key_env` | `pagerduty`: variable with the Events v2 routing key, required |
 | `secret_env` | webhook only: variable with the signing secret, default `<url_env>_SECRET`. Start-up fails when it is empty |
-| `on` | `failure` (conclusion failure or timed out), `regression` (a REG001 finding), `finding:<severity>` (a finding at or above it); default `failure` |
+| `on` | `failure` (conclusion failure or timed out), `regression` (a REG001 finding), `finding:<severity>` (a finding at or above it), `broken_test` and `flaky_rate:<0-99>` (see [Browser tests](#browser-tests)); default `failure` |
+| `repos` | the repositories the sink is told about, at most 200: `owner/name`, or `owner/*` for every repository of an owner. Without it the sink takes every repository the server follows, whichever organization owns it. An empty list is an error |
 | `name` | label in logs |
+
+A server that follows several organizations keeps them apart with `repos`: a run never reaches a sink that does not name its repository, and it does not count toward what that sink makes Mitoshi read.
+
+```yaml
+sinks:
+  - { type: slack, url_env: ACME_SLACK_URL, on: [failure], repos: ["acme/*"] }
+  - { type: slack, url_env: BETA_SLACK_URL, on: [failure], repos: [beta/shop, beta/api] }
+```
 
 Delivery:
 
+- A run notifies when it completes, whether or not somebody has it open. A local `serve` reads GitHub on demand by default, and there only the runs somebody opens notify; `--sync background` reports every run.
 - Only runs that complete after the process started notify, each event once per sink and run attempt, so a restart does not replay history.
+- While the [GitHub budget](#a-completed-run) is low, a failed run nobody opened still notifies, with what GitHub's listing says of it. Its findings are then not read: the body carries `"findings_unread": true`, and `regression` and `finding:<severity>` send nothing for it.
 - Analysis never waits for a sink: events go to a bounded queue per sink and are dropped when it is full.
 - Up to 4 attempts, backoff 1 s, 2 s, 4 s (`Retry-After` honoured, capped at 30 s) on network errors, 408, 425, 429 and 5xx; other 4xx are final. Redirects are not followed. Each attempt has a 10 s timeout.
 - Logs name the sink, never the URL.
@@ -148,11 +159,48 @@ Webhook body (`mitoshi/notify/1`):
  "findings":[{"id":"FAIL001:ab12cd34","detector":"FAIL001","severity":"high","title":"...","target":"build/2"}]}
 ```
 
+`broken_test` and `flaky_rate` add one key each, and their `findings` are empty:
+
+```json
+"broken_tests":{"total":1,"tests":[{"id":"9f86d081884c7d659a2feaa0c55ad015","framework":"playwright","spec":"tests/pay.spec.ts",
+  "title":"checkout › pays by card","project":"chromium","url":"https://mitoshi.example.com/#/e2e/acme/app/test/9f86d081884c7d659a2feaa0c55ad015",
+  "failing_since":{"run_id":6,"attempt":1,"sha":"0a1b2c3d4e5f60718293a4b5c6d7e8f901234567","at":"2026-12-18T10:00:00Z"}}]}
+"flaky_rate":{"percent":22,"above":20,"flaky_runs":11,"runs":50,"total":1,"tests":[{"id":"...","framework":"playwright","spec":"...","title":"...","flaky_runs":9}]}
+```
+
+`tests` has at most ten entries and `total` counts all of them. `url` is there when the server has a `public_url`, `project` when the test has one.
+
 Headers: `X-Versatile-Event`, `X-Versatile-Delivery` (same value on every retry, use it to deduplicate), `X-Versatile-Timestamp` (Unix seconds) and `X-Versatile-Signature: sha256=<hex>`, the HMAC-SHA256 of `<timestamp>.<body>` with the secret. Verify in constant time and reject old timestamps:
 
 ```go
 ok := notify.Verify(secret, r.Header.Get("X-Versatile-Timestamp"), body, r.Header.Get("X-Versatile-Signature"))
 ```
+
+### Browser tests
+
+`broken_test` and `flaky_rate:<0-99>` look at the [browser tests](guide/27-end-to-end-tests.md) of the default branch. They are sent when the results of a run are stored, so they come after the `failure` of the same run.
+
+- `broken_test` is sent when a test becomes broken: it failed in at least the last two runs of the default branch that ran it, after one that passed. The runs that fail after that send nothing; the next message about the same test needs a pass and two failures more.
+- `flaky_rate:20` is sent when more than 20% of the newest 50 runs had a flaky test. Only runs that can tell count (a JUnit file knows no retries), and there must be 20 of them. It is sent when the rate goes above the number and was not above it at any of the 20 runs before, so a rate that moves around the number sends one message. A rate that is already above the number when you add the event sends nothing until it has come down.
+- One run sends at most one message per event and sink. It names up to ten tests, for `flaky_rate` the ones that were flaky in most runs, and says how many more there are.
+- A test in quarantine is never reported as broken.
+- What was sent follows from the stored results, so a restart repeats nothing. The runs that a server catches up after it was off do count here, unlike for the other events. Without a store that lasts (`--store memory`), the runs that ended before the start are only the history of the next ones.
+- A run whose results are read more than 6 hours after it ended is stored and sends nothing. While the GitHub budget is low the results of a run are not read, and that run counts for nothing here.
+- Neither event costs a GitHub request: the results are read and stored anyway.
+
+### Microsoft Teams
+
+`teams` posts an [Adaptive Card](https://learn.microsoft.com/en-us/microsoftteams/platform/webhooks-and-connectors/how-to/connectors-using) to a webhook of the Workflows app. In Teams, open the menu of the channel, choose **Workflows**, take the template **Send webhook alerts to a channel**, save it and copy the webhook URL into the variable that `url_env` names. The template must be the one that accepts a request from anyone who has the URL: Mitoshi signs in to nothing.
+
+```yaml
+sinks:
+  - { type: teams, url_env: MITOSHI_TEAMS_URL, on: [failure, broken_test, "flaky_rate:20"] }
+```
+
+- The URL holds its own key, so treat it as a password. The address of an Office 365 connector (`*.webhook.office.com`) stops start-up with a message, because Microsoft retired them in May 2026.
+- A message is at most 28 KB. A card that would be larger names fewer tests and counts the rest.
+- The names of tests, workflows and branches are plain text in the card: Markdown in them is not read. A link is made only from an `https` address.
+- An answer of 2xx means that the workflow took the message. What the workflow does with it is in its run history in Power Automate.
 
 ## exports
 
@@ -179,7 +227,7 @@ exports:
 
 `tests.artifact_globs` lists the artifact name patterns (at most 16, case-insensitive, `*` and `?`) that Mitoshi reads as test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON, Playwright blob and JSON reports, the [Cypress result files](guide/27-end-to-end-tests.md#cypress), the `vtc.spec.results` of a Cypress shard; the format is told from the content). The default is `["*junit*", "*test-results*", "*playwright*", "*blob-report*", "*cypress*"]`. Only artifacts that match and are not expired are read. Artifacts over 20 MiB are read over byte ranges, so only the reports inside them are transferred; one that was not read before is left out of the per-test ranking over 128 MiB and of the end-to-end pages over 1 GiB, and the coverage of the page says so.
 
-Each completed run costs one GitHub request for its artifact list, plus one per matching artifact, to store its end-to-end results in the background; on the pages of one run the stored results are used.
+Each completed run costs one GitHub request for its artifact list, plus one per matching artifact, to store its end-to-end results in the background, whether or not somebody opens it; on the pages of one run the stored results are used. See [a completed run](#a-completed-run) for the runs that are left out.
 
 `tests.media` is `on_demand` (default) or `off`. On demand, a screenshot, video or trace of an end-to-end test is fetched from its artifact when a person who has the `export` permission opens it, and kept in a private directory of at most 256 MiB (in the state directory of `mitoshi serve`, else in the temporary directory). `off` serves none.
 
@@ -199,6 +247,49 @@ tests:
   media: on_demand
   limits: { failed: 5, new_failed: 0, flaky: 10 }
 ```
+
+## issues
+
+The page of a failed or flaky end-to-end test has **New issue**: it opens the form of a new issue with its title and text filled in. GitHub needs no configuration and is always offered, for the repository of the run. `issues.jira` adds a Jira project.
+
+| Key | Meaning |
+| --- | --- |
+| `site` | The https address of the Jira site, with its path when it has one |
+| `project` | The number (`id`) of the project, not its key |
+| `issue_type` | The number (`id`) of the issue type |
+| `repos` | Optional. The repositories this project is for, as `owner/name` or `owner/*`; without it, every repository. The first entry that covers a repository is the one offered |
+
+```yaml
+issues:
+  jira:
+    - { site: "https://jira.example.com", project: 10000, issue_type: 10004, repos: ["acme/*"] }
+```
+
+- Mitoshi only builds the address. It holds no credential of a tracker and calls none: a person reads the text and sends it in their own session.
+- To find both numbers, open `<site>/rest/api/2/issue/<KEY-1>?expand=names` for an issue that exists and read `fields.project.id` and `fields.issuetype.id`.
+- The address is the one of an [Atlassian article](https://confluence.atlassian.com/jirakb/how-to-create-issues-using-direct-html-links-in-jira-159474.html), and Atlassian does not support it: the article is for Jira Data Center before 9.0, later versions turned it off, and Jira Cloud makes no promise about it. Try it once with your site. Where the form opens empty, **Copy the text** in the same menu has the whole text.
+- Like `exports`, `issues` is refused in a file found by name in the working directory; pass the file with `--config`.
+
+## badges
+
+`badges` opens one picture per repository to anybody who has its address, **without a login**: how the end-to-end tests of its newest completed run ended, at `/badge/<owner>/<repo>.svg`, for a README. There is none until a repository is listed here.
+
+| Key | Meaning |
+| --- | --- |
+| `repo` | One repository, as `owner/name`, that this server follows. There is no `owner/*`: each repository is opened by its own entry |
+| `workflows` | Optional. The workflows the address may name with `?workflow=`. Without a name, the newest run of any workflow with end-to-end tests counts |
+| `branches` | Optional. The branches the address may name with `?branch=`. Without a name, the default branch counts |
+
+```yaml
+badges:
+  - { repo: acme/shop, workflows: [e2e], branches: [release] }
+```
+
+- A private repository in this list shows its result to everybody who can reach the server, which is what a badge is for. It says `passed`, `unknown` or how many tests failed, and nothing else: no name, error, commit or date.
+- A name that is not in `workflows` or `branches` answers `unknown`, whether or not it exists, so that nobody finds out the names of a private repository by trying them.
+- Up to 200 repositories, with up to 20 workflows and 20 branches each.
+- The page of the end-to-end tests of a listed repository gives the Markdown to paste. When it says what, and how to use it, is in [the guide](guide/27-end-to-end-tests.md#a-badge-for-a-readme); what it cannot do is in [Security](guide/12-security-and-verification.md#the-badge).
+- Like `exports`, `badges` is refused in a file found by name in the working directory; pass the file with `--config`. A change needs a restart.
 
 ## github actions
 
@@ -223,6 +314,25 @@ The credential needs the matching permissions: `actions: write` for rerun, cance
 ```yaml
 github: { budget_percent: 20 }
 ```
+
+### A completed run
+
+Every completed run of a repository that is read in the background is reported once: to the sinks, to the exports, and to the store of browser test results. What is configured decides how much of it is read. Billed requests for one run with one page of jobs:
+
+| Configured | Requests |
+| --- | --- |
+| Nothing, or a sink with `broken_test` or `flaky_rate` | 3: the run list, its jobs and its artifact list. One more per artifact that matches `tests.artifact_globs` |
+| A sink with `failure` | The same 3 for a run that did not fail. 10 for a failed run, which is read in full: also the workflow file, the earlier green runs, the check runs, the newest attempt, and the log and the annotations of the failed job (2 per failed job, at most 12 jobs) |
+| A sink with `regression` or `finding:<severity>` that takes the run, or an export | 7 for a run that did not fail, 10 for a failed one |
+
+The first run read in full of a workflow and branch also reads the jobs of up to ten earlier green runs (`history_runs` of `thresholds.REG001`), which are kept from then on. `logs.index` of a team server adds the logs it stores.
+
+These requests are background work and use the same share. Runs are read one at a time, and nothing is read for a run nobody opened while less than a quarter of the share is left, fewer than 100 requests remain, or the repository waits after an error. Its browser results are then stored when somebody opens the run.
+
+After a start, or when a repository is read again after a long pause, Mitoshi does not catch up on everything it missed. A run that ended before the process started, or more than 20 minutes before it was seen, is late: late runs are taken newest first, at most 20 an hour for the whole server, and only when they ended in the last 6 hours. The log says when runs are left out.
+
+- A run that ended more than 6 hours before the server came back gets no alert and no export, now or later. Its browser results are stored when somebody opens it.
+- After a restart the sinks and the exports take no run that ended before the start, however recent. Of a run that ended while the server was off, only the browser results are caught up, and with them `broken_test` and `flaky_rate`.
 
 ## repos and polling
 

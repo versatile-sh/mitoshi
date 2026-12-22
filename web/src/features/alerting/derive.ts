@@ -31,25 +31,45 @@ export const categoryBlurb: Record<Category, string> = {
 export const sinkLabel: Record<SinkKind, string> = {
   webhook: 'Webhook',
   slack: 'Slack',
+  teams: 'Microsoft Teams',
   generic: 'Generic JSON',
+  incident_io: 'incident.io',
+  pagerduty: 'PagerDuty',
+  opsgenie: 'Opsgenie',
 }
 
 export const sinkBlurb: Record<SinkKind, string> = {
   webhook: 'Signed JSON posted to your endpoint, verifiable with a shared secret.',
   slack: 'A message posted to a Slack incoming webhook.',
+  teams: 'A card posted to a channel through a webhook of the Workflows app.',
   generic: 'Unsigned JSON posted to your endpoint.',
+  incident_io: 'An alert that is resolved when the workflow is green again.',
+  pagerduty: 'An event that is resolved when the workflow is green again.',
+  opsgenie: 'An alert that is closed when the workflow is green again.',
 }
 
-export const eventLabel = (event: string): string =>
-  event === 'failure'
-    ? 'a run fails'
-    : event === 'regression'
-      ? 'a run regresses'
-      : event === 'finding'
-        ? 'a finding is raised'
-        : event.startsWith('finding:')
-          ? `a ${event.slice('finding:'.length)} finding is raised`
-          : event
+const events: Record<string, (limit: string) => string> = {
+  failure: () => 'a run fails',
+  regression: () => 'a run regresses',
+  finding: (severity) => (severity ? `a ${severity} finding is raised` : 'a finding is raised'),
+  broken_test: () => 'a browser test breaks',
+  flaky_rate: (percent) => `the flaky rate goes above ${percent}%`,
+}
+
+export const eventLabel = (event: string): string => {
+  const [kind = '', limit = ''] = event.split(':')
+  return events[kind]?.(limit) ?? event
+}
+
+const shownRepos = 4
+
+/** The repositories a sink is told about, the first ones by name and the rest as a number; none when it takes every repository. */
+export const sinkRepos = (
+  s: Pick<AlertSink, 'repos' | 'repos_hidden'>,
+): { shown: string[]; more: number } => ({
+  shown: s.repos.slice(0, shownRepos),
+  more: Math.max(0, s.repos.length - shownRepos) + (s.repos_hidden ?? 0),
+})
 
 export type RuleSection = Category | 'yours'
 

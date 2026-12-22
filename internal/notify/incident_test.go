@@ -202,7 +202,7 @@ func TestIncidentSpecsNeedTheirCredentialVariables(t *testing.T) {
 		"incident_io without a url variable":   {Type: notify.TypeIncidentIO, TokenEnv: "T"},
 		"a lowercase token variable":           {Type: notify.TypeOpsgenie, TokenEnv: "token"},
 		"pagerduty with a token variable":      {Type: notify.TypePagerDuty, RoutingKeyEnv: "R", TokenEnv: "T"},
-		"an unknown type":                      {Type: "teams", URLEnv: "U"},
+		"an unknown type":                      {Type: "pager", URLEnv: "U"},
 		"opsgenie with a routing key variable": {Type: notify.TypeOpsgenie, TokenEnv: "T", RoutingKeyEnv: "R"},
 	}
 	for name, sp := range cases {

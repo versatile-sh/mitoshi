@@ -6,6 +6,7 @@ import { Button, Empty, Page, Picker, Stat, StatGrid, Tabs, tabIds, type PickerO
 import '../bounded.css'
 import { NoFollowedRepos } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
+import { BadgeAction } from './BadgeDialog'
 import { ms, share } from './derive'
 import {
   useE2EScope,
@@ -188,6 +189,7 @@ const RunsList = ({ repo }: { repo: string }) => {
     <StatList
       {...listText.runs}
       csv={{ path: 'e2e', params: scope, name: 'the runs' }}
+      actions={repo ? <BadgeAction repo={repo} /> : undefined}
       meta={data ? coverageOf(data.coverage) : undefined}
       query={query}
       loaded={data !== undefined}

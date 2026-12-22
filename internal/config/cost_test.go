@@ -19,7 +19,7 @@ func TestCostPricesAreParsedAndConfigureTheEngine(t *testing.T) {
 		t.Fatalf("prices = %v", c.CostPrices)
 	}
 	e := engine.New(nil, nil)
-	if err := c.Configure(e, nil); err != nil {
+	if err := c.Configure(e); err != nil {
 		t.Fatal(err)
 	}
 }

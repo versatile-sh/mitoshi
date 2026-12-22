@@ -162,7 +162,7 @@
         "required": ["type"],
         "description": "url_env is required except for pagerduty and opsgenie.",
         "properties": {
-          "type": { "enum": ["webhook", "slack", "generic", "incident_io", "pagerduty", "opsgenie"] },
+          "type": { "enum": ["webhook", "slack", "teams", "generic", "incident_io", "pagerduty", "opsgenie"] },
           "name": { "type": "string" },
           "url_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
           "secret_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "description": "Webhook only; defaults to <url_env>_SECRET." },
@@ -170,7 +170,89 @@
           "routing_key_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "description": "pagerduty: variable with the Events v2 routing key." },
           "on": {
             "type": "array",
-            "items": { "type": "string", "pattern": "^(failure|regression|finding:(critical|high|medium|low|info))$" }
+            "items": { "type": "string", "pattern": "^(failure|regression|finding:(critical|high|medium|low|info)|broken_test|flaky_rate:[1-9]?[0-9])$" },
+            "description": "failure, regression, finding:<severity>, broken_test (a browser test broke on the default branch) or flaky_rate:<0-99> (the share of its runs with a flaky browser test went above that percentage)."
+          },
+          "repos": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/(\\*|[A-Za-z0-9_.-]+)$" },
+            "description": "The only repositories this sink is told about: owner/name, or owner/* for every repository of an owner. Without it, every repository."
+          }
+        }
+      }
+    },
+    "issues": {
+      "description": "Where a person can open an issue about a failed browser test, beside the issues of the repository on GitHub. Mitoshi only builds a link with the text in it: it holds no credential and calls no tracker.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "jira": {
+          "description": "Jira projects; the first one that covers a repository is offered on its failed tests.",
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["site", "project", "issue_type"],
+            "properties": {
+              "site": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^https://[^/?#@\\s]+(/[^?#@\\s]*)?$",
+                "description": "The address of the Jira site, such as https://acme.atlassian.net."
+              },
+              "project": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The number (id) of the project, not its key."
+              },
+              "issue_type": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The number (id) of the issue type."
+              },
+              "repos": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.-]+/(\\*|[A-Za-z0-9_.-]+)$"
+                },
+                "description": "The only repositories this project is for: owner/name, or owner/* for every repository of an owner. Without it, every repository."
+              }
+            }
+          }
+        }
+      }
+    },
+    "badges": {
+      "description": "Repositories whose newest browser test result anybody may read without a login, as the picture at /badge/<owner>/<repo>.svg. Without an entry there is none.",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["repo"],
+        "properties": {
+          "repo": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+            "description": "One repository, as owner/name. There is no owner/*: each repository is opened by its own entry."
+          },
+          "branches": {
+            "type": "array",
+            "maxItems": 20,
+            "items": { "type": "string", "minLength": 1, "maxLength": 255 },
+            "description": "The branches the address may name with ?branch=. Any other name answers unknown."
+          },
+          "workflows": {
+            "type": "array",
+            "maxItems": 20,
+            "items": { "type": "string", "minLength": 1, "maxLength": 255 },
+            "description": "The workflows the address may name with ?workflow=. Any other name answers unknown."
           }
         }
       }

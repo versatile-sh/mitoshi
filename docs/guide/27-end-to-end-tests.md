@@ -137,7 +137,7 @@ Lists, rates, rankings and histories count each result once, under the attempt t
 
 Artifacts whose name matches [`tests.artifact_globs`](../CONFIG.md#tests): by default a name with `junit`, `test-results`, `playwright`, `blob-report` or `cypress` in it. When a run has artifacts and no name matches, its Tests tab names some of them and gives the lines to add. An artifact uploaded with `archive: false` works too; GitHub gives it the name of its file, so choose one that matches, for example with `PLAYWRIGHT_BLOB_OUTPUT_NAME: blob-report-1.zip`. Mitoshi asks GitHub for byte ranges, so a large artifact is not downloaded in full to read a report inside it; when the storage does not honour ranges, it is downloaded once, up to 1 GiB. Everything left out (too large, expired, made by another run attempt, an unknown version, a missing shard) is listed with the results.
 
-A completed run is read once in the background and stored, so its results stay after the artifact expires. The media do not: a screenshot, video or trace opens until GitHub deletes the artifact.
+A completed run is read once in the background and stored, whether or not somebody opens it, so its results stay after the artifact expires. A local `mitoshi serve` reads on demand by default, and there a run is stored when it is opened; `--sync background` stores every run. After a pause or a restart only the newest runs of the last six hours are caught up; an older one gets no alert and no export, and its tests are stored when somebody opens it. Nothing is read while the GitHub budget is low ([what a run costs](../CONFIG.md#a-completed-run)). The media do not: a screenshot, video or trace opens until GitHub deletes the artifact.
 
 A test has pictures only when the test tool saved them, and the lists mark each test that does. Both tools save them for a failure with the configuration above. For the tests that pass too, set `screenshot: 'on'` in Playwright, or call `cy.screenshot()` in Cypress; the artifact grows with every image.
 
@@ -153,6 +153,8 @@ A test has pictures only when the test tool saved them, and the lists mark each 
 | Broken | At least the last two runs on the base branch failed after one that passed |
 
 A browser test can fail while its job passes, for example with `continue-on-error`. The Failures tab of such a run says that no job failed and lists the browser tests that did, with a link to their causes.
+
+A [sink](21-alerting.md#browser-tests-that-broke) can tell your team when a test becomes broken, or when the flaky rate of the default branch goes above a number you choose.
 
 Failures with the same cause are grouped. The text that is compared is the first line of the error and what it was about: the locator, the expected value, the name of the image, or what the test was waiting for. It is compared without what changes from run to run: long numbers, times, addresses, generated ids, the value received and how many pixels differ. The error that only says that the test ran out of time gives way to the one after it, which says at what.
 
@@ -182,6 +184,35 @@ Over the Timeline of a finished run stands what another number of machines would
 - **What sets the limit.** When one file is longer than the share of a machine, more machines do not help, and the sentence names the file. Divide it, or let its tests run in parallel. The limit can also be one test, tests that wait for each other, or a job that runs beside the shards.
 - **How far to trust it.** The last line of the comparison gives the same arithmetic for the run as it was, next to the time it really took. Past 10% of difference there is no forecast.
 - **When it is not available.** The report has no start times (Cypress without its result file, JUnit), a shard left no report or stopped early, the attempt kept results of an earlier one, the machines ran different lists of tests, or the job of a machine was not found in the run. The page says which.
+
+## Open an issue
+
+**New issue** on the page of a failed or flaky test opens the form of a new issue on GitHub, and in Jira when the configuration [names a project](../CONFIG.md#issues). The text is already there: the test, the run, the branch and the commit, since when it fails and how often, and the first lines of the error. You read it and send it in your own session. Mitoshi sends nothing and needs no token for it.
+
+- A link has a limit, so a long error is cut, and the text says how many of its lines are there. **Copy the text** has up to 60 lines, for any other tracker and for a form that opens without it.
+- Everything that comes from CI stands inside code, so the name of a test cannot mention a person or load an image in your issue.
+- Without the `export` permission the text has no error, and the menu says so.
+- The address of the test is in the text only when Mitoshi has an address that others can open, so not on `127.0.0.1`.
+
+## A badge for a README
+
+A badge shows how the end-to-end tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on **End-to-end tests** and press **Badge** over its runs: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
+
+```md
+[![Browser tests](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/#/e2e/acme/shop)
+```
+
+| It says | When |
+| --- | --- |
+| `passed` | No test failed in the end, and every planned test is known to have run or to be skipped on purpose |
+| `3 failed` | That many tests failed in their last attempt, over every tool, project and shard of the run |
+| `unknown` | Nobody can tell: no run has results yet, the run was interrupted, or a shard or a report is missing. Also when a newer run of the workflow left no results, and that run or the last results have a failure |
+
+- The default branch counts. Add `?branch=release` for another branch and `?workflow=e2e` for one workflow of several: both take only the names the configuration lists, and any other name says `unknown`.
+- A pull request never changes it, not even one from a branch with the same name. A workflow that tests pull requests from the default branch, with `workflow_run` or `issue_comment`, does; name another workflow in the address then.
+- When only the failed jobs of a run start again, both attempts count together. Starting an old run again changes nothing.
+- A result is at most a minute old, and GitHub asks for the picture again on each view of the README. Its image proxy must reach your server, so a badge on `127.0.0.1`, or behind a login of your network, stays broken there.
+- What it can and cannot tell a stranger is in [Security](12-security-and-verification.md#the-badge).
 
 ## Who can see what
 

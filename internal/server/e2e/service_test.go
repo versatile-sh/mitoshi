@@ -113,6 +113,21 @@ func TestAnOpenRunIsNeverStoredAndIsReadAgain(t *testing.T) {
 	}
 }
 
+func TestTheFinalResultsReplaceTheOnesOfAnOpenPage(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	src := &source{rec: oneTest()}
+	s, st := setup(t, src, func() time.Time { return now })
+	for _, status := range []model.Status{model.StatusInProgress, model.StatusCompleted} {
+		if _, err := s.Report(context.Background(), run(status, now)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if runs, _, _ := st.E2ERuns(context.Background(), "o/r", model.E2EWindow{}); len(runs) != 1 || src.calls.Load() != 2 {
+		t.Errorf("%d stored, %d reads: what was read while the run was open must not stand for its final results", len(runs), src.calls.Load())
+	}
+}
+
 func TestAPartlyFailedReadIsTriedAgainForADay(t *testing.T) {
 	t.Parallel()
 	again, once := [4]int32{1, 1, 2, 2}, [4]int32{1, 1, 1, 1}

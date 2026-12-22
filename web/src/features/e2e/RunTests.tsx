@@ -450,6 +450,7 @@ export const RunTests = ({
         report={tool}
         test={test}
         canRead={data.can_read_detail}
+        jira={data.jira}
         retry={retry}
         back={href({ ...route, tests: list })}
         link={(id) => runHref(route, { tab: 'tests', tests: { ...list, test: id } })}

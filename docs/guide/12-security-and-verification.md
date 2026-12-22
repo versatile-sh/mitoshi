@@ -8,6 +8,17 @@
 - The sampler reads counters, process names and memory. It never records process arguments or environment.
 - External detectors and `mitoshi.yaml` rules run with no token and no shell, and only from a file you pass with `--config`.
 
+## The badge
+
+The [badge](27-end-to-end-tests.md#a-badge-for-a-readme) of a repository is the only result Mitoshi gives without a login. It is off until the operator [lists the repository](../CONFIG.md#badges), and a private repository in that list shows its result to everybody who can reach the server.
+
+- It says `passed`, `unknown`, or how many tests failed. No test, error, branch, workflow, commit or date is in the picture or in its headers.
+- A repository that is not listed, one that does not exist and an address that makes no sense get the same 404, before anything is read.
+- A branch or a workflow that is not listed answers `unknown`, whether or not it exists.
+- Nothing of the request goes into the picture, which has no script, style or link.
+- A request never calls GitHub, and a result is kept for a minute, so many requests for one badge cost a single read of the store.
+- The runs of pull requests do not count. A workflow that runs on the default branch and tests the code of a pull request there (`workflow_run`, `issue_comment`) does count: leave it out by naming another workflow in the address.
+
 ## Documents
 
 | Document | For |

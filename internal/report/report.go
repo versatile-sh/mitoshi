@@ -140,7 +140,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	eng := engine.New(src, sampler.GitHubSamples(c))
-	if err := cfg.Configure(eng, nil); err != nil {
+	if err := cfg.Configure(eng); err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
 		return 2
 	}

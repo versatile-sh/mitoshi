@@ -62,7 +62,7 @@ func (s *Handlers) RunE2E(w http.ResponseWriter, r *http.Request) {
 		s.e2eProblem(w, r, v.Run, err)
 		return
 	}
-	rep.CanReadDetail = s.CanDo(r, v.Run.Repo, rbac.ActionReadRuns, rbac.ActionExport)
+	rep.CanReadDetail, rep.Jira = s.CanDo(r, v.Run.Repo, rbac.ActionReadRuns, rbac.ActionExport), s.opt.Actions.JiraFor(v.Run.Repo)
 	if !rep.CanReadDetail {
 		for i := range rep.Runs {
 			for j := range rep.Runs[i].FailureGroups {

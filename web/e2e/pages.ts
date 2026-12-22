@@ -192,6 +192,21 @@ const pickReport = async (page: Page) => {
   await page.getByRole('option').first().click()
 }
 
+const openIssueMenu = async (page: Page) => {
+  await page.locator('.e2e-head-actions .popover-trigger').click()
+  await page.getByRole('menuitem', { name: 'New issue on GitHub' }).waitFor()
+}
+
+const issueMenus: PageCase[] = [
+  { id: 'run-test-issue', hash: `${RUN_TESTS}&test=${testIds.failed}`, prepare: openIssueMenu },
+  {
+    id: 'run-test-closed-issue',
+    hash: `${RUN_TESTS}&test=${testIds.failed}`,
+    mock: patched('run/e2e', { can_read_detail: false, jira: null }),
+    prepare: openIssueMenu,
+  },
+]
+
 const runTests: PageCase[] = [
   ...['compare', 'specs', 'tests', 'timeline'].map((view) => ({
     id: `run-tests-${view}`,
@@ -261,6 +276,11 @@ const runTests: PageCase[] = [
 
 const ERROR = `#/e2e/${REPO}?tab=errors&error=bb8253d5d158fe64`
 
+const openBadge = async (page: Page) => {
+  await page.locator('#e2e-list .cell-actions').getByRole('button', { name: 'Badge' }).click()
+  await page.getByRole('dialog').locator('.e2e-badge').waitFor()
+}
+
 const e2ePages: PageCase[] = [
   { id: 'fleet-e2e-specs', hash: '#/e2e?tab=specs' },
   { id: 'fleet-e2e-errors', hash: '#/e2e?tab=errors' },
@@ -275,6 +295,13 @@ const e2ePages: PageCase[] = [
   },
   { id: 'fleet-e2e-none', hash: '#/e2e', mock: patched('e2e', noRuns) },
   { id: 'repo-e2e', hash: `#/e2e/${REPO}` },
+  { id: 'repo-e2e-badge', hash: `#/e2e/${REPO}`, prepare: openBadge },
+  {
+    id: 'repo-e2e-no-badge',
+    hash: `#/e2e/${REPO}`,
+    mock: patched('config', { badges: [] }),
+    prepare: openBadge,
+  },
   ...['specs', 'tests', 'errors', 'flaky', 'slowest'].map((tab) => ({
     id: `repo-e2e-${tab}`,
     hash: `#/e2e/${REPO}?tab=${tab}`,
@@ -303,6 +330,7 @@ export const pages: PageCase[] = [
     hash: t === 'summary' ? `#/run/${RUN}` : `#/run/${RUN}?tab=${t}`,
   })),
   ...runTests,
+  ...issueMenus,
   ...e2ePages,
   ...comparePages(RUN_TESTS, `#/pr/${REPO}/712`),
   { id: 'run-small', hash: `#/run/${RUN}`, query: 'run=small' },

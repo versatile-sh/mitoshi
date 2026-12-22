@@ -159,6 +159,27 @@ func TestARateLimitStopsReadingTheOtherRunsWithoutBlamingThem(t *testing.T) {
 	}
 }
 
+type pacerFunc func() github.Pace
+
+func (f pacerFunc) Pace() github.Pace { return f() }
+
+func TestAPausedBudgetStopsReadingTheJobsOfTheOtherRuns(t *testing.T) {
+	t.Parallel()
+	src := newSlowRuns(enrichPerCycle)
+	close(src.free)
+	var paused atomic.Bool
+	src.fail = func(int64) error {
+		paused.Store(true)
+		return nil
+	}
+	p := New(Options{Repos: []string{repo}, Source: src, Budget: pacerFunc(func() github.Pace { return github.Pace{Stretch: 1, Paused: paused.Load()} })})
+	p.v = fakeViewer{}
+	p.cycle(context.Background(), p.repo(repo), modeFull)
+	if n := src.getN.Load(); n < 1 || n > countReads {
+		t.Fatalf("read the jobs of %d runs with a paused budget, want at most the %d already under way", n, countReads)
+	}
+}
+
 func TestSyncNamesWhyTheLastListingFailedUntilOneWorks(t *testing.T) {
 	t.Parallel()
 	src := newFakeSource()

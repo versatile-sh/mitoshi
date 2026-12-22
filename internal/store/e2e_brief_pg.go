@@ -51,42 +51,28 @@ func e2eShorts(ctx context.Context, tx pgx.Tx, repo string, w model.E2EWindow) (
 	return runs, more, err
 }
 
-func (p *postgres) E2ERuns(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ERunSummary, bool, error) {
-	tenant, err := tenantForRepo(ctx, repo)
-	if err != nil {
-		return nil, false, err
-	}
-	var out []model.E2ERunSummary
-	more := false
-	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
-		runs, cut, err := e2eShorts(ctx, tx, repo, w)
-		for _, r := range runs {
-			for _, tool := range r.tools {
-				if !tool.OnlyKept() {
-					out = append(out, tool.E2ERunSummary)
-				}
+func (t e2eTx) E2ERuns(ctx context.Context, repo string, w model.E2EWindow) (out []model.E2ERunSummary, more bool, err error) {
+	runs, more, err := e2eShorts(ctx, t.tx, repo, w)
+	for _, r := range runs {
+		for _, tool := range r.tools {
+			if !tool.OnlyKept() {
+				out = append(out, tool.E2ERunSummary)
 			}
 		}
-		more = cut
-		return err
-	})
+	}
 	return out, more, err
 }
 
 func (p *postgres) E2EFailures(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ERunFailures, bool, error) {
-	tenant, err := tenantForRepo(ctx, repo)
-	if err != nil {
-		return nil, false, err
-	}
 	var list e2eCauseList
 	more := false
-	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
-		runs, cut, err := e2eShorts(ctx, tx, repo, w)
+	err := p.inE2E(ctx, repo, func(t e2eTx) error {
+		runs, cut, err := e2eShorts(ctx, t.tx, repo, w)
 		if err != nil {
 			return err
 		}
 		for size := 1; len(runs) > 0 && !list.full(); size = min(2*size, maxE2EBatch) {
-			read, err := readE2ECauses(ctx, tx, runs, size, &list)
+			read, err := readE2ECauses(ctx, t.tx, runs, size, &list)
 			if err != nil {
 				return err
 			}

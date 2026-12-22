@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -22,7 +23,10 @@ const (
 	maxDedupKey  = 255
 )
 
-type openAlert struct{ scope, rule string }
+type openAlert struct {
+	scope, rule string
+	at          time.Time
+}
 
 type alert struct {
 	key      string
@@ -39,11 +43,14 @@ func (s Spec) incidentType() bool {
 
 func (s Spec) urlOptional() bool { return s.Type == TypePagerDuty || s.Type == TypeOpsgenie }
 
-func defaultURL(typ string) string {
-	switch typ {
-	case TypePagerDuty:
+// Endpoint is the address the sink posts to: the value of its variable, or the one of the service when it names no variable. It is a secret.
+func (s Spec) Endpoint(getenv func(string) string) string {
+	switch {
+	case s.URLEnv != "":
+		return getenv(s.URLEnv)
+	case s.Type == TypePagerDuty:
 		return pagerDutyURL
-	case TypeOpsgenie:
+	case s.Type == TypeOpsgenie:
 		return opsgenieURL
 	}
 	return ""
@@ -169,21 +176,26 @@ func (n *Notifier) incidentJobs(s *sink, v model.RunView, now time.Time) []job {
 		return nil
 	}
 	raisedNow := s.alertsOf(v)
-	scope := v.Run.Repo + "|" + v.Run.Workflow
+	scope, ended := v.Run.Repo+"|"+v.Run.Workflow, completedAt(v.Run)
 	var jobs []job
 	n.mu.Lock()
 	current := map[string]bool{}
 	for _, a := range raisedNow {
+		if s.green[scope].After(ended) {
+			break
+		}
 		current[a.key] = true
-		if len(s.open) < maxOpenKeys {
-			s.open[a.key] = openAlert{scope, a.rule}
+		if o := s.open[a.key]; len(s.open) < maxOpenKeys && !o.at.After(ended) {
+			s.open[a.key] = openAlert{scope, a.rule, ended}
 		}
 		jobs = append(jobs, job{key: a.key, kind: a.rule, payload: payloadOf(a.rule, v, nil, now), alert: a})
 	}
 	if v.Run.Conclusion == model.ConclusionSuccess {
+		s.noteGreen(scope, ended)
 		var stale []string
 		for k, o := range s.open {
-			if o.scope == scope && !current[k] {
+			unknown := v.Analysis.Unread() && o.rule != EventFailure
+			if o.scope == scope && !current[k] && !unknown && !o.at.After(ended) {
 				stale = append(stale, k)
 			}
 		}
@@ -196,6 +208,15 @@ func (n *Notifier) incidentJobs(s *sink, v model.RunView, now time.Time) []job {
 	}
 	n.mu.Unlock()
 	return jobs
+}
+
+func (s *sink) noteGreen(scope string, at time.Time) {
+	if len(s.green) >= maxOpenKeys {
+		clear(s.green)
+	}
+	if at.After(s.green[scope]) {
+		s.green[scope] = at
+	}
 }
 
 func clip(s string, max int) string {
@@ -231,11 +252,22 @@ func opsgeniePriority(sev string) string {
 
 func details(j job) map[string]any {
 	p := j.payload
-	return map[string]any{
+	d := map[string]any{
 		"repo": p.Run.Repo, "workflow": p.Run.Workflow, "branch": p.Run.Branch, "run_id": p.Run.ID,
 		"attempt": p.Run.Attempt, "conclusion": p.Run.Conclusion, "url": p.Run.URL, "rule": j.alert.rule,
-		"findings": j.alert.findings,
 	}
+	switch {
+	case p.BrokenTests != nil:
+		d["broken_tests"] = p.BrokenTests
+	case p.FlakyRate != nil:
+		d["flaky_rate"] = p.FlakyRate
+	default:
+		d["findings"] = j.alert.findings
+	}
+	if p.FindingsUnread {
+		d["findings_unread"] = true
+	}
+	return d
 }
 
 func incidentBody(s *sink, j job) []byte {
@@ -258,7 +290,7 @@ func incidentBody(s *sink, j job) []byte {
 		out = m
 	case TypeOpsgenie:
 		if a.resolve {
-			out = map[string]string{"source": "mitoshi", "note": "The workflow run succeeded."}
+			out = map[string]string{"source": "mitoshi", "note": cmp.Or(a.title, "The workflow run succeeded.")}
 			break
 		}
 		d := map[string]string{"repo": p.Run.Repo, "workflow": p.Run.Workflow, "branch": p.Run.Branch, "url": p.Run.URL, "rule": a.rule}
@@ -287,7 +319,7 @@ func incidentBody(s *sink, j job) []byte {
 }
 
 func titleOf(j job) string {
-	if j.alert.resolve {
+	if j.alert.resolve && j.alert.title == "" {
 		return fmt.Sprintf("%s recovered in %s", j.payload.Run.Workflow, j.payload.Run.Repo)
 	}
 	return j.alert.title
@@ -301,6 +333,16 @@ func describe(j job) string {
 	}
 	for _, f := range j.alert.findings {
 		fmt.Fprintf(&b, "\n- %s %s: %s", f.Severity, f.Detector, f.Title)
+	}
+	if j.payload.FindingsUnread && !j.alert.resolve {
+		b.WriteString("\n" + unreadNote)
+	}
+	_, tests, more := testLines(j.payload)
+	for _, l := range tests {
+		b.WriteString("\n- " + l.name + ", " + l.note)
+	}
+	if more > 0 {
+		fmt.Fprintf(&b, "\nand %d more", more)
 	}
 	return b.String()
 }

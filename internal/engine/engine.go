@@ -25,7 +25,6 @@ type Engine struct {
 	Config        model.Config
 	Now           func() time.Time
 	DiagTimeout   time.Duration
-	OnView        func(model.RunView)
 	Prices        cost.Table
 	OnReconfigure func()
 	OnSourceError func(source string, err error)
@@ -159,9 +158,6 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 	rv := view.Build(in, analysis.Findings)
 	rv.Analysis = analysis
 	rv.Diagnosis = in.Diagnosis
-	if e.OnView != nil {
-		e.OnView(rv)
-	}
 	return rv, nil
 }
 

@@ -30,6 +30,7 @@ const draw = (canRead: boolean, test = failed): string =>
         report={e2eRun({ tests: [failed, other, e2eTest({ id: 'ok' })] })}
         test={test}
         canRead={canRead}
+        jira={null}
         retry={undefined}
         back="#/back"
         link={(id) => `#/test/${id}`}
@@ -93,6 +94,15 @@ describe('the head of an open test', () => {
     expect(draw(true)).toMatch(/aria-label="Copy this test for AI"/)
     expect(draw(true, e2eTest({ outcome: 'flaky' }))).toContain('Copy for AI')
     expect(draw(true, e2eTest({ outcome: 'skipped' }))).not.toContain('Copy for AI')
+  })
+
+  it('opens a new issue about a failed or a flaky test, also without the right to read its error', () => {
+    for (const outcome of ['failed', 'flaky'] as const) {
+      expect(draw(true, e2eTest({ outcome }))).toContain('New issue')
+      expect(draw(false, e2eTest({ outcome }))).toContain('New issue')
+    }
+    for (const outcome of ['passed', 'skipped', 'not_run'] as const)
+      expect(draw(true, e2eTest({ outcome }))).not.toContain('New issue')
   })
 
   it('counts its place among the failures and tells the keys that step through them', () => {

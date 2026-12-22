@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"io"
-	"log/slog"
 	"os"
 	"sync"
 	"time"
@@ -12,6 +11,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/export"
+	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/notify"
 	"github.com/versatile-sh/mitoshi/internal/server/e2e"
@@ -20,6 +20,7 @@ import (
 type actions struct {
 	n        *notify.Notifier
 	x        *export.Exporter
+	settler  *live.Settler
 	branches *model.BranchBook
 
 	mu      sync.Mutex
@@ -42,7 +43,9 @@ func loadActions(ctx context.Context, path, dir string, stderr io.Writer) (*acti
 		n.Close()
 		return nil, err
 	}
-	return &actions{cfg: cfg, n: n, x: x, branches: branches}, nil
+	a := &actions{cfg: cfg, n: n, x: x, branches: branches}
+	a.settler = live.NewSettler(live.SettlerOptions{Needs: func(run model.Run) bool { return n.Wants(run) || x.Wants(run) }, Log: newLogger(stderr)})
+	return a, nil
 }
 
 func (a *actions) configure(e *engine.Engine) error {
@@ -51,7 +54,7 @@ func (a *actions) configure(e *engine.Engine) error {
 	a.engines = append(a.engines, e)
 	a.mu.Unlock()
 	e.DefaultBranch = a.branches.Get
-	return cfg.Configure(e, a.n)
+	return cfg.Configure(e)
 }
 
 func (a *actions) current() *config.Config {
@@ -60,18 +63,21 @@ func (a *actions) current() *config.Config {
 	return a.cfg
 }
 
-func (a *actions) browserTests(src model.Source, st model.Store, dir string, log *slog.Logger) *e2e.Service {
-	return e2e.New(e2e.Config{
-		Source: src, Store: st, Branches: a.branches, MediaDir: dir, Log: log,
-		Globs: func() []string { return a.current().TestArtifactGlobs() }, Media: func() bool { return a.current().TestMedia() },
-	})
+func (a *actions) browserTests(cfg e2e.Config, storeDSN string) *e2e.Service {
+	cfg.Branches, cfg.Alerts = a.branches, a.n
+	cfg.Globs = func() []string { return a.current().TestArtifactGlobs() }
+	cfg.Media = func() bool { return a.current().TestMedia() }
+	if storeDSN == "memory" {
+		cfg.AlertsSince = time.Now()
+	}
+	return e2e.New(cfg)
 }
 
-func (a *actions) completed(e *engine.Engine) func(model.RunView) {
-	if a.x == nil {
-		return nil
+func (a *actions) settled(e *engine.Engine) func(model.RunView) {
+	return func(v model.RunView) {
+		a.n.Observe(v)
+		a.x.Observe(v, e.Prices.Run(v.Run, v.At))
 	}
-	return func(v model.RunView) { a.x.Observe(v, e.Prices.Run(v.Run, v.At)) }
 }
 
 func (a *actions) reconfigure(next *config.Config) error {

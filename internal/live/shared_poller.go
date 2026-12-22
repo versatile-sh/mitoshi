@@ -251,7 +251,7 @@ func (p *Poller) claim(ref model.RunRef) bool {
 }
 
 func (p *Poller) sweepCompleted(ctx context.Context, window time.Duration) {
-	if p.opt.OnCompleted == nil || p.v == nil {
+	if !p.reports() || p.v == nil {
 		return
 	}
 	p.mu.RLock()
@@ -262,24 +262,20 @@ func (p *Poller) sweepCompleted(ctx context.Context, window time.Duration) {
 	p.mu.RUnlock()
 	cutoff := p.now().Add(-window)
 	for _, r := range repos {
+		if ctx.Err() != nil {
+			return
+		}
 		runs, err := p.shared.runs.ListRuns(ctx, r.name, model.ListOptions{Status: string(model.StatusCompleted), Limit: storedRunsLimit})
 		if err != nil {
 			p.report(err)
 			continue
 		}
 		for _, run := range runs {
-			if ctx.Err() != nil {
-				return
-			}
 			if run.UpdatedAt.Before(cutoff) || !p.claim(run.RunRef) {
 				continue
 			}
-			view, err := p.v.View(ctx, run)
-			if err != nil {
-				p.report(err)
-				continue
-			}
-			p.opt.OnCompleted(view)
+			run.Repo = r.name
+			p.notice(r, unsettled{run: run, claimed: true})
 		}
 	}
 }

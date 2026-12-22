@@ -435,6 +435,11 @@ export const layoutChecks = (): LayoutResult => {
   const leafText = (el: Element): boolean =>
     el.matches(INTERACTIVE) ||
     [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '')
+  const layerIn = (row: Element, el: Element): Element | null => {
+    for (let cur = el.parentElement; cur && cur !== row; cur = cur.parentElement)
+      if (getComputedStyle(cur).position === 'fixed') return cur
+    return null
+  }
   for (const row of document.body.querySelectorAll(ROWS)) {
     if (!visibleSet.has(row)) continue
     const parts = [...row.querySelectorAll('*')]
@@ -452,7 +457,7 @@ export const layoutChecks = (): LayoutResult => {
         const b = parts[j]
         if (!b || a.contains(b) || b.contains(a)) continue
         const o = overlapOf(ra, lineBoxes(b))
-        if (o)
+        if (o && layerIn(row, a) === layerIn(row, b))
           add(
             'row-overlap',
             a,

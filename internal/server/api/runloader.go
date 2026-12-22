@@ -20,7 +20,6 @@ const (
 	loaderFailTTL   = 15 * time.Second
 	lightWait       = 1500 * time.Millisecond
 	testsTTL        = 5 * time.Minute
-	lightEngine     = "mitoshi/light"
 )
 
 type runJobsReader interface {
@@ -189,7 +188,7 @@ func (s *Handlers) fetchRun(ctx context.Context, ref scanRef) (model.RunView, er
 			for _, j := range run.Jobs {
 				jobs = append(jobs, model.JobView{Job: j})
 			}
-			return model.RunView{Run: run, Jobs: jobs, Analysis: model.Analysis{Engine: lightEngine}}, nil
+			return model.RunView{Run: run, Jobs: jobs, Analysis: model.Analysis{Engine: model.LightEngine}}, nil
 		}
 	}
 	return s.deps.Hub.View(ctx, ref.repo, ref.rs.ID, ref.rs.Attempt)
@@ -213,7 +212,7 @@ func (s *Handlers) timedRuns(ctx context.Context, refs []scanRef) (views []model
 	now := s.now()
 	out := make([]model.RunView, len(views))
 	for i, v := range views {
-		if v.Analysis.Engine == lightEngine {
+		if v.Analysis.Unread() {
 			built := view.Build(model.Input{Run: v.Run, Now: now}, nil)
 			built.Rev = v.Rev
 			v = built
