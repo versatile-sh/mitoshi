@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { comparePages } from './comparePages'
 
 export const REPO = 'versatile-sh/vtc'
 export const RUN = `${REPO}/50322554217/0`
@@ -141,7 +142,7 @@ const pickReport = async (page: Page) => {
 }
 
 const runTests: PageCase[] = [
-  ...['specs', 'tests', 'timeline'].map((view) => ({
+  ...['compare', 'specs', 'tests', 'timeline'].map((view) => ({
     id: `run-tests-${view}`,
     hash: `${RUN_TESTS}&view=${view}`,
   })),
@@ -149,7 +150,7 @@ const runTests: PageCase[] = [
   { id: 'run-tests-no-match', hash: `${RUN_TESTS}&view=tests&q=zzzz` },
   { id: 'run-tests-timeline-filtered', hash: `${RUN_TESTS}&view=timeline&project=firefox` },
   ...['cypress', 'junit'].flatMap((tool) =>
-    ['causes', 'timeline'].map((view) => ({
+    ['causes', 'compare', 'timeline'].map((view) => ({
       id: `run-tests-${tool}-${view}`,
       hash: `${RUN_TESTS}&view=${view}`,
       query: `e2e=${tool}`,
@@ -226,6 +227,7 @@ export const pages: PageCase[] = [
   })),
   ...runTests,
   ...e2ePages,
+  ...comparePages(RUN_TESTS, `#/pr/${REPO}/712`),
   { id: 'run-small', hash: `#/run/${RUN}`, query: 'run=small' },
   ...['704', '709', '712'].map((n) => ({ id: `pr-${n}`, hash: `#/pr/${REPO}/${n}` })),
   { id: 'pr-709-files', hash: `#/pr/${REPO}/709?tab=files` },
