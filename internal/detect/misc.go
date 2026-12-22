@@ -9,6 +9,13 @@ import (
 
 func itoa(i int) string { return strconv.Itoa(i) }
 
+func nJobs(n int) string {
+	if n == 1 {
+		return "1 job"
+	}
+	return itoa(n) + " jobs"
+}
+
 type setupOverhead struct{}
 
 func (setupOverhead) ID() string { return "SET001" }
