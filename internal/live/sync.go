@@ -10,10 +10,12 @@ import (
 )
 
 const (
-	coldStarts   = 4
+	coldStarts   = 8
+	countReads   = 4
 	coldPatience = 250 * time.Millisecond
 )
 
+// coldSlot waits for one of the places of a repository nobody has listed yet and returns what frees it, which is due as soon as its runs are listed.
 func (p *Poller) coldSlot(ctx context.Context, r *repoState) func() {
 	r.mu.Lock()
 	cold := !r.hasRuns
@@ -52,7 +54,12 @@ func (p *Poller) pace() github.Pace {
 	return p.opt.Budget.Pace()
 }
 
-// Sync reports how fresh the stored runs of repo are: when this process last listed it, whether the first listing is still pending, and how many rows are stored.
+// spare reports whether the budget has room for the jobs of runs nobody opened: on demand they stop at half of it, so the lists a person asks for still fit.
+func (p *Poller) spare(r *repoState) bool {
+	return !p.onDemand(r) || p.pace().Stretch <= 1
+}
+
+// Sync reports how fresh the stored runs of repo are: when this process last listed it, whether the first listing is still pending, how many rows are stored and why the last listing failed.
 func (p *Poller) Sync(repo string) (model.RepoSync, bool) {
 	r := p.repo(repo)
 	if r == nil {
@@ -70,6 +77,7 @@ func (p *Poller) Sync(repo string) (model.RepoSync, bool) {
 		out.PausedUntil = &until
 		out.Syncing = false
 	}
+	out.Problem = r.problem
 	if !r.syncedAt.IsZero() {
 		at := r.syncedAt
 		out.SyncedAt = &at

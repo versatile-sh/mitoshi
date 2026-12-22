@@ -2,6 +2,7 @@
 package live
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"math/rand/v2"
@@ -146,6 +147,7 @@ type repoState struct {
 	fails       int
 	lastErr     string
 	lastErrAt   time.Time
+	problem     string
 	reconciled  time.Time
 	actions     int
 	actionsAt   time.Time
@@ -177,6 +179,8 @@ type Poller struct {
 	runCtx context.Context
 	loops  sync.WaitGroup
 	cold   chan struct{}
+
+	counting chan struct{}
 
 	running bool
 	stopped bool
@@ -217,6 +221,7 @@ func New(opt Options) *Poller {
 		unwatchAfter: unwatchAfter,
 		shared:       opt.Shared,
 		cold:         make(chan struct{}, coldStarts),
+		counting:     make(chan struct{}, countReads),
 	}
 	if opt.Source != nil {
 		p.opt.Source = countedSource{inner: opt.Source, p: p}
@@ -385,15 +390,8 @@ func (p *Poller) loop(ctx context.Context, r *repoState) {
 		return
 	}
 	mode := modeFull
-	first := true
 	for {
-		release := func() {}
-		if first {
-			release = p.coldSlot(ctx, r)
-			first = false
-		}
 		active := p.syncCycle(ctx, r, mode, false)
-		release()
 		timer := time.NewTimer(p.nextWait(r, active))
 		select {
 		case <-ctx.Done():
@@ -413,7 +411,6 @@ func (p *Poller) onDemand(r *repoState) bool {
 }
 
 func (p *Poller) demandLoop(ctx context.Context, r *repoState) {
-	first := true
 	for {
 		select {
 		case <-ctx.Done():
@@ -424,13 +421,7 @@ func (p *Poller) demandLoop(ctx context.Context, r *repoState) {
 		if !p.demanded(r) {
 			continue
 		}
-		release := func() {}
-		if first {
-			release = p.coldSlot(ctx, r)
-			first = false
-		}
 		p.syncCycle(ctx, r, mode, true)
-		release()
 	}
 }
 
@@ -596,6 +587,8 @@ func (p *Poller) nextWait(r *repoState, active bool) time.Duration {
 }
 
 func (p *Poller) cycle(ctx context.Context, r *repoState, mode int) bool {
+	listed := sync.OnceFunc(p.coldSlot(ctx, r))
+	defer listed()
 	r.mu.Lock()
 	backoff := r.until.After(p.now())
 	wake := r.wake
@@ -610,7 +603,7 @@ func (p *Poller) cycle(ctx context.Context, r *repoState, mode int) bool {
 		return false
 	}
 	if mode == modeFull {
-		p.refreshList(ctx, r)
+		p.refreshList(ctx, r, listed)
 		r.mu.Lock()
 		r.reconciled = p.now()
 		r.mu.Unlock()
@@ -697,9 +690,19 @@ func (p *Poller) errBackoff(fails int) time.Duration {
 	return d + time.Duration(rand.Int64N(int64(d)/jitterFraction+1))
 }
 
+func (p *Poller) listFailed(r *repoState, err error) {
+	p.noteError(r, err)
+	if errors.Is(err, context.Canceled) || isRateLimit(err) {
+		return
+	}
+	r.mu.Lock()
+	r.problem = github.ProblemOf(err)
+	r.mu.Unlock()
+}
+
 func (p *Poller) listOK(r *repoState) {
 	r.mu.Lock()
-	r.fails, r.lastErr, r.lastErrAt = 0, "", time.Time{}
+	r.fails, r.lastErr, r.lastErrAt, r.problem = 0, "", time.Time{}, ""
 	now := p.now()
 	r.syncedAt = now
 	r.mu.Unlock()
@@ -725,14 +728,15 @@ func (p *Poller) expire(r *repoState) {
 	}
 }
 
-func (p *Poller) refreshList(ctx context.Context, r *repoState) {
+func (p *Poller) refreshList(ctx context.Context, r *repoState, listed func()) {
 	runs, err := p.opt.Source.ListRuns(ctx, r.name, model.ListOptions{Limit: p.opt.Limit})
 	if err != nil {
-		p.noteError(r, err)
+		p.listFailed(r, err)
 		return
 	}
 	p.listOK(r)
 	p.publishRows(ctx, r, runs)
+	listed()
 	if p.v != nil && p.enrich(ctx, r, runs) > 0 {
 		p.publishRows(ctx, r, runs)
 	}
@@ -793,41 +797,71 @@ func (p *Poller) enrich(ctx context.Context, r *repoState, runs []model.Run) int
 		}
 	}
 	r.mu.Unlock()
-	fetched := 0
-	var failed error
-	for _, run := range runs {
-		if fetched >= enrichPerCycle || ctx.Err() != nil {
-			break
+	wanted := p.uncounted(r, runs)
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	failures := make([]error, len(wanted))
+	var fetched atomic.Int32
+	var wg sync.WaitGroup
+	for i, run := range wanted {
+		select {
+		case p.counting <- struct{}{}:
+		case <-ctx.Done():
+			continue
 		}
-		now := p.now()
-		r.mu.Lock()
+		wg.Go(func() {
+			defer func() { <-p.counting }()
+			if ctx.Err() != nil || !p.spare(r) {
+				return
+			}
+			fetched.Add(1)
+			if failures[i] = p.countJobs(ctx, r, run); isRateLimit(failures[i]) {
+				stop()
+			}
+		})
+	}
+	wg.Wait()
+	for _, err := range failures {
+		if isRateLimit(err) {
+			p.noteError(r, err)
+			return int(fetched.Load())
+		}
+	}
+	p.noteError(r, cmp.Or(failures...))
+	return int(fetched.Load())
+}
+
+func (p *Poller) uncounted(r *repoState, runs []model.Run) []model.Run {
+	now := p.now()
+	out := make([]model.Run, 0, enrichPerCycle)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, run := range runs {
 		c, known := r.counts[run.RunRef]
-		r.mu.Unlock()
 		if len(run.Jobs) > 0 || known && (c.final || now.Before(c.until)) {
 			continue
 		}
-		got, err := p.opt.Source.GetRun(github.WithoutDefs(ctx), r.name, run.ID, run.Attempt)
-		fetched++
-		r.mu.Lock()
-		if err != nil {
-			r.counts[run.RunRef] = jobCounts{until: now.Add(failedRecount)}
-		} else {
-			done := got.Status == model.StatusCompleted
-			r.remember(p.v.Summary(got), done, now.Add(activeRecount))
-		}
-		r.mu.Unlock()
-		if err != nil {
-			if isRateLimit(err) {
-				p.noteError(r, err)
-				break
-			}
-			if failed == nil {
-				failed = err
-			}
+		if out = append(out, run); len(out) == enrichPerCycle {
+			break
 		}
 	}
-	p.noteError(r, failed)
-	return fetched
+	return out
+}
+
+func (p *Poller) countJobs(ctx context.Context, r *repoState, run model.Run) error {
+	now := p.now()
+	got, err := p.opt.Source.GetRun(github.WithListed(github.WithoutDefs(ctx), run), r.name, run.ID, run.Attempt)
+	if err != nil && ctx.Err() != nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err != nil {
+		r.counts[run.RunRef] = jobCounts{until: now.Add(failedRecount)}
+		return err
+	}
+	r.remember(p.v.Summary(got), got.Status == model.StatusCompleted, now.Add(activeRecount))
+	return nil
 }
 
 func isRateLimit(err error) bool {
