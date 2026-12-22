@@ -231,6 +231,45 @@ describe('liveView', () => {
       expect(first && stateOf(first, NOW)).toBe('running')
     })
 
+    describe('and its job sends the rest after all', () => {
+      const search = spec('tests/search.spec.ts', 'pass', 4)
+      const caught = (...rest: object[]) =>
+        job(1, {
+          done: 2 + rest.length,
+          running: [],
+          finished: [spec('tests/cart.spec.ts', 'pass', 1), spec('tests/pay.spec.ts', 'fail', 2), ...rest],
+          suite: suite({
+            specs: 2 + rest.length,
+            tests: { tests: 6 + rest.length, passed: 5 + rest.length, failed: 1 },
+            trouble: [bad('tests/pay.spec.ts', ['Pay', 'by card'], 2)],
+          }),
+        })
+
+      it('counts each result once, before the report is read again', () => {
+        const seen = view([caught(search)], [whole], [pay(), tax])
+        expect(seen.totals).toMatchObject({ tests: 11, passed: 9, failed: 2 })
+        expect(seen.specs.map((s) => s.spec)).toEqual([
+          'tests/search.spec.ts',
+          'tests/tax.spec.ts',
+          'tests/pay.spec.ts',
+          'tests/cart.spec.ts',
+        ])
+        expect(seen.machines[0]).toMatchObject({
+          reported: true,
+          planned: 4,
+          specs: { passed: 2, failed: 2, running: 0, left: 0 },
+        })
+        expect(seen.hidden).toEqual({ specs: 0, tests: 0 })
+      })
+
+      it('adds no result of the report to a suite that went on without it', () => {
+        const next = spec('api/health.spec.ts', 'pass', 5)
+        const seen = view([caught(search, next)], [whole], [pay(), tax])
+        expect(seen.totals).toMatchObject({ tests: 8, passed: 7, failed: 1 })
+        expect(seen.machines[0]).toMatchObject({ reported: false, specs: { passed: 3, failed: 2 } })
+      })
+    })
+
     it('counts those its list leaves out', () => {
       const many = machine({ ...whole, unsent: { ...more, specs: 9 } })
       const seen = view([job(1, { total: 30 })], [many], [pay(), tax])

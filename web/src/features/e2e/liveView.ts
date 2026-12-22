@@ -96,30 +96,55 @@ const addAll = (all: readonly Counts[]): Counts => each((k) => sum(all.map((c) =
 
 const countsOf = (t: Totals): Counts => each((k) => t[k] ?? 0)
 
-/** The specs of a report that no job sent live, by what became of them. */
-type Late = { failed: number; not_run: number; passed: number; counts: Counts; list: UnsentSpec[] }
+/** The specs of a report that its job did not send live, by what became of them; `came` counts the ones that it sent after the report was read. */
+type Late = {
+  failed: number
+  not_run: number
+  passed: number
+  came: number
+  counts: Counts
+  list: UnsentSpec[]
+}
 
-const lateOf = (all: readonly Unsent[]): Late => {
+const baseOf = (file: string): string => file.slice(file.lastIndexOf('/') + 1)
+
+/** Tells whether a job sent the result of a spec file; most names differ in the file itself, so few are compared whole. */
+const sentBy = (job: SuiteJob): ((file: string) => boolean) => {
+  const names = job.finished.flatMap((r) => (r.name === '' ? [r.pkg] : []))
+  const bases = new Set(names.map(baseOf))
+  return (file) => bases.has(baseOf(file)) && names.some((n) => sameFile(n, file))
+}
+
+const lateOf = (job: SuiteJob, all: readonly Unsent[]): Late => {
   const listed = all.flatMap((u) => u.list)
-  const failed = listed.filter((s) => s.outcome === 'failed').length
-  const not_run = listed.filter((s) => s.outcome === 'not_run').length
+  const isSent = listed.length > 0 ? sentBy(job) : () => false
+  const list = listed.filter((s) => !isSent(s.spec))
+  const failed = list.filter((s) => s.outcome === 'failed').length
+  const not_run = list.filter((s) => s.outcome === 'not_run').length
+  const came = listed.filter((s) => s.outcome !== 'not_run' && isSent(s.spec)).length
   return {
     failed,
     not_run,
-    passed: Math.max(0, sum(all.map((u) => u.specs)) - failed - not_run),
+    passed: Math.max(0, sum(all.map((u) => u.specs)) - (listed.length - list.length) - failed - not_run),
+    came,
     counts: addAll(all.map((u) => countsOf(u.totals))),
-    list: listed,
+    list,
   }
 }
 
-/** The part of a job that reports tell: `covers` when they have everything its sampler sent, `flaky` when they can tell a flaky test, and `late` is what its sampler never sent. */
+/** The part of a job that reports tell: `covers` when they have everything its sampler sent, `flaky` when they can tell a flaky test, and `late` is what its sampler had not sent when they were read. */
 type Cover = { covers: boolean; reported: boolean; flaky: boolean; counts: Counts; late: Late }
 
 const isOnlyJob = (m: MachineReport, job: number): boolean => m.jobs.length === 1 && m.jobs[0]?.job_id === job
 
-const coverOf = ({ job_id, suite }: SuiteJob, reports: readonly MachineReport[]): Cover => {
+const coverOf = (job: SuiteJob, reports: readonly MachineReport[]): Cover => {
+  const { job_id, suite } = job
   const parts = reports.flatMap((m) => m.jobs.filter((j) => j.job_id === job_id))
-  const specs = sum(parts.map((p) => p.specs))
+  const late = lateOf(
+    job,
+    reports.flatMap((m) => (m.unsent && isOnlyJob(m, job_id) ? [m.unsent] : [])),
+  )
+  const specs = sum(parts.map((p) => p.specs)) + late.came
   const ended = suite.specs + suite.specs_only
   const covers =
     parts.length > 0 &&
@@ -129,7 +154,7 @@ const coverOf = ({ job_id, suite }: SuiteJob, reports: readonly MachineReport[])
     reported: covers || (parts.length > 0 && specs >= ended - suite.carried),
     flaky: parts.some((p) => p.totals.flaky !== null),
     counts: addAll(parts.map((p) => countsOf(p.totals))),
-    late: lateOf(reports.flatMap((m) => (m.unsent && isOnlyJob(m, job_id) ? [m.unsent] : []))),
+    late: covers || late.came === 0 ? late : { ...late, counts: each(() => 0) },
   }
 }
 
