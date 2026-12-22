@@ -1,26 +1,24 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { RunKey } from '../../api/api'
-import { useAddressShown, type TestsFocus } from '../../app/route'
+import type { TestsFocus } from '../../app/route'
 import { plural } from '../../lib/format'
 import { MOTION } from '../../lib/motion'
-import {
-  Badge,
-  Button,
-  Cell,
-  Collapse,
-  ErrorState,
-  MultiSelect,
-  Note,
-  SearchField,
-  Skeleton,
-  Tip,
-  Tooltip,
-  useLinger,
-} from '../../ui'
+import { Badge, Button, Cell, Collapse, ErrorState, Note, Skeleton, Tip, Tooltip, useLinger } from '../../ui'
+import type { ListFilter } from '../e2e/ListBar'
 import type { E2EReport } from '../e2e/types'
 import { docsAction, GuidedEmpty } from '../onboarding/empty'
 import { Caret } from '../run/Caret'
-import { markLabel, severityOf, shareOf, shareText, splitView, stateOf, type Mark, type Move } from './derive'
+import {
+  markLabel,
+  severityOf,
+  shareOf,
+  shareText,
+  splitView,
+  stateOf,
+  type Doubts as Told,
+  type Mark,
+  type Move,
+} from './derive'
 import type { Asked } from './interfaceApi'
 import type { ChangeState, Count, Severity } from './types'
 
@@ -73,8 +71,8 @@ export const ViewName = ({ view }: { view: string }) => {
   const [path, end] = splitView(view)
   return (
     <span className="ui-address">
-      <span className={path.length > SHORT_PATH ? 'is-path' : 'is-short'}>{path}</span>
-      <span>{end}</span>
+      <span className={path.length > SHORT_PATH ? 'clip is-path' : 'is-short'}>{path}</span>
+      <span className="clip">{end}</span>
     </span>
   )
 }
@@ -105,12 +103,12 @@ export const Usage = ({ count, move }: { count: Count; move?: Move | null }) => 
 
 const NOTED = 2
 
-/** What may be missing in the answers of a run, two sentences spelled out and the rest in a tooltip. */
-export const Doubts = ({ said }: { said: readonly string[] }) => {
+/** What a reader has to know of the numbers of a run, a warning only when something is missing: two sentences spelled out and the rest in a tooltip. */
+export const Doubts = ({ lacking, said }: Told) => {
   const rest = said.slice(NOTED)
   if (said.length === 0) return null
   return (
-    <Note icon="alert" tone="warn">
+    <Note icon={lacking ? 'alert' : 'info'} {...(lacking ? { tone: 'warn' as const } : {})}>
       {said.slice(0, NOTED).join(' ')}{' '}
       {rest.length > 0 ? (
         <Tip tip={<span className="e2e-tip-text">{rest.join('\n')}</span>}>
@@ -121,26 +119,27 @@ export const Doubts = ({ said }: { said: readonly string[] }) => {
   )
 }
 
-/** The panel of an answer that is not here: a wait, also while the server reads the files of the run, or what went wrong. */
-export const Unanswered = ({ asked, title }: { asked: Asked<unknown>; title: string }) => {
-  const failed = asked.isError && !asked.reading
-  return (
-    <Cell title={title} size="fill" body="list">
-      {failed ? (
-        <ErrorState error={asked.error} onRetry={() => void asked.refetch()} />
-      ) : (
-        <div className="e2e-wait">
-          {asked.reading ? (
-            <Note icon="clock">
-              Reading what the tests of this run left about the interface. This page checks again by itself.
-            </Note>
-          ) : null}
-          <Skeleton lines={8} />
-        </div>
-      )}
-    </Cell>
+/** An answer that is not here: a wait, also while the server reads the files of the run, or what went wrong. */
+export const Unread = ({ asked }: { asked: Asked<unknown> }) =>
+  asked.isError && !asked.reading ? (
+    <ErrorState error={asked.error} onRetry={() => void asked.refetch()} />
+  ) : (
+    <div className="e2e-wait ui-wait">
+      {asked.reading ? (
+        <Note icon="clock">
+          Reading what the tests of this run left about the interface. This page checks again by itself.
+        </Note>
+      ) : null}
+      <Skeleton lines={8} />
+    </div>
   )
-}
+
+/** The panel of an answer that is not here. */
+export const Unanswered = ({ asked, title }: { asked: Asked<unknown>; title: string }) => (
+  <Cell title={title} size="fill" body="list">
+    <Unread asked={asked} />
+  </Cell>
+)
 
 /** The panel of a run without the files that a view needs, with the way to get them. */
 export const NothingLeft = ({ title, why, headline }: { title: string; headline: string; why: string }) => (
@@ -158,62 +157,35 @@ export type Facet = {
   labels?: Readonly<Record<string, string>>
 }
 
-const cleared = ({ q: _q, state: _s, kind: _k, place: _p, severity: _v, rule: _r, ...rest }: TestsFocus) =>
-  rest
+/** The focus without its filters. */
+export const cleared = ({
+  q: _q,
+  state: _s,
+  kind: _k,
+  place: _p,
+  severity: _v,
+  rule: _r,
+  ...rest
+}: TestsFocus) => rest
 
 export const isNarrowed = (f: TestsFocus): boolean =>
   Boolean(f.q || f.state?.length || f.kind?.length || f.place?.length || f.severity?.length || f.rule?.length)
 
-export type FilterBarProps = {
-  facets: readonly Facet[]
-  search: string
-  focus: TestsFocus
-  onFocus: (next: TestsFocus) => void
-}
-
-/** The filters of a list in one row, each kept in the address; a filter with one choice is left out unless it is set. */
-export const FilterBar = ({ facets, search, focus, onFocus }: FilterBarProps) => {
-  const shown = useAddressShown()
-  const [text, setText] = useState(focus.q ?? '')
-  if (shown && (focus.q ?? '') !== text) setText(focus.q ?? '')
-  return (
-    <div className="e2e-filters" role="group" aria-label="Filters">
-      {facets
-        .filter((f) => f.options.length > 1 || focus[f.key]?.length)
-        .map(({ key, label, options, labels }) => (
-          <MultiSelect
-            key={key}
-            label={label}
-            options={[...options]}
-            {...(labels ? { labels } : {})}
-            value={focus[key] ?? []}
-            onChange={(value) => onFocus({ ...focus, [key]: value })}
-          />
-        ))}
-      <SearchField
-        label={search}
-        placeholder={search}
-        value={text}
-        onChange={(q) => {
-          setText(q)
-          onFocus({ ...focus, q })
-        }}
-      />
-      {isNarrowed(focus) ? (
-        <Button
-          variant="ghost"
-          icon="x"
-          onClick={() => {
-            setText('')
-            onFocus(cleared(focus))
-          }}
-        >
-          Clear
-        </Button>
-      ) : null}
-    </div>
-  )
-}
+/** The filters of a list for its bar, each kept in the address; one with a single choice is left out unless it is set. */
+export const filtersOf = (
+  facets: readonly Facet[],
+  focus: TestsFocus,
+  onFocus: (next: TestsFocus) => void,
+): ListFilter[] =>
+  facets
+    .filter((f) => f.options.length > 1 || focus[f.key]?.length)
+    .map(({ key, label, options, labels }) => ({
+      name: label,
+      options,
+      labels,
+      value: focus[key],
+      onChange: (value) => onFocus({ ...focus, [key]: value }),
+    }))
 
 /** What a list says when its filters leave nothing, with the way back. */
 export const NoMatch = ({

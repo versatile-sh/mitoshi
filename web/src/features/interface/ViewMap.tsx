@@ -1,7 +1,7 @@
 import { useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { plural } from '../../lib/format'
 import { Icon, Tooltip } from '../../ui'
-import { controlTitle, roleText, markLabel, markOf } from './derive'
+import { controlTitle, markOf, roleText } from './derive'
 import { stackOf, stepOf, type Drawn, type Scene } from './mapMath'
 import type { Box, MapControl } from './types'
 
@@ -75,18 +75,18 @@ const Boxes = ({ drawn, size, chosen, active, kept, on }: BoxesProps) => {
 const idOf = (at: EventTarget): string | undefined =>
   at instanceof Element ? at.closest<HTMLElement>('[data-control]')?.dataset['control'] : undefined
 
-/** Marks of the map with their meaning, which the lists use too. */
+/** The marks of the map with their meaning: used by a test or not, and an accessibility problem. */
 export const MapKey = ({ problems }: { problems: boolean }) => (
   <ul className="ui-map-key">
     <li>
-      <span className="ui-key is-used" aria-hidden /> {markLabel.used}
+      <span className="ui-key is-used" aria-hidden /> Used
     </li>
     <li>
-      <span className="ui-key is-unused" aria-hidden /> {markLabel.unused}
+      <span className="ui-key is-unused" aria-hidden /> Not used
     </li>
     {problems ? (
       <li>
-        <Icon name="alert" size={12} className="ui-key-problem" /> Accessibility problem
+        <Icon name="alert" size={12} className="ui-key-problem" /> Problem
       </li>
     ) : null}
   </ul>

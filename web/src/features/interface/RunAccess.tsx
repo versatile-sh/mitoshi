@@ -1,20 +1,16 @@
-import { Fragment, useEffect, useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useRunQuery } from '../../api/api'
-import type { TestsFocus } from '../../app/route'
 import { plural } from '../../lib/format'
-import { useRoomForLists } from '../../lib/media'
-import { Cell, CopyButton, Empty, Icon, RouteLink, Segmented, Stat, StatGrid, Table, Td, Th } from '../../ui'
-import { CsvButton } from '../e2e/csv'
+import { Empty, Stat, StatGrid } from '../../ui'
+import { Beside, useBeside } from '../e2e/Beside'
 import { facet } from '../e2e/derive'
-import { RowName, usePaged } from '../e2e/parts'
+import { CopyItem, ListBar, SaveItem } from '../e2e/ListBar'
 import {
   baseName,
-  criteriaOf,
-  criterionText,
+  byRule,
   doubtsOf,
-  elementText,
+  isGoing,
   matchesProblem,
-  matchesRule,
   noBaseText,
   ruleTexts,
   severitiesIn,
@@ -22,65 +18,59 @@ import {
   severityOf,
   stateOf,
   sumOf,
-  type RuleTexts,
 } from './derive'
 import { problemsForAI } from './forAI'
 import { paths, useRunAccess, useRunInterface } from './interfaceApi'
+import { OpenProblem } from './OpenProblem'
 import {
+  cleared,
   Doubts,
-  FilterBar,
-  Fold,
+  filtersOf,
   isNarrowed,
   NoMatch,
   NothingLeft,
-  SeverityMark,
-  StateMark,
   Unanswered,
-  ViewName,
   type Facet,
   type SurfaceProps,
 } from './parts'
+import { ProblemList, type TextsOf } from './ProblemList'
 import { INTERFACE } from './sources'
 import {
   changeStates,
   severities,
   type AccessProblem,
-  type AccessRule,
   type RunAccess as Answer,
   type SeverityCount,
 } from './types'
 
-const lists = ['problems', 'rules', 'fixed', 'review'] as const
+const LIST = 'access-view'
+
+const lists = ['problems', 'fixed', 'review'] as const
 type List = (typeof lists)[number]
 
 const listLabel: Record<List, string> = {
   problems: 'Problems',
-  rules: 'Rules',
   fixed: 'Fixed',
   review: 'To review',
 }
 
 const listTitle: Record<List, string> = {
   problems: 'Accessibility problems',
-  rules: 'Rules that found something',
   fixed: 'Fixed since the base run',
   review: 'For a person to judge',
 }
 
 const listInfo: Record<List, string> = {
   problems:
-    'One rule about one element is one problem, however many views have the element. New ones are first, then the worst. New means that the base run checked the same view and did not find it.',
-  rules: 'The rules that found something in this run, the worst first. Open one to see its problems.',
+    'One rule about one element is one problem, however many views have the element, and the problems of a rule are together. New ones are first, then the worst. New means that the base run checked the same view and did not find it.',
   fixed: 'Problems of the base run that are gone from views which this run checked too.',
   review:
     'Elements that the tool could not decide about, such as text over a picture. They are in no number of this page.',
 }
 
 const REST = 'Filter the list, or save all of it as CSV.'
-const FEW_VIEWS = 20
 
 type Known = Answer & { total: SeverityCount[] }
-type TextsOf = (p: Pick<AccessProblem, 'rule' | 'tool'>) => RuleTexts
 
 const checkedText = (data: Answer): string => {
   const failed = data.checks.reduce((n, c) => n + c.failed, 0)
@@ -90,6 +80,7 @@ const checkedText = (data: Answer): string => {
 
 const Figures = ({ data, link }: { data: Known; link: SurfaceProps['link'] }) => {
   const { base, change, total } = data
+  const soFar = isGoing(data) ? ' so far' : ''
   const count = sumOf(total)
   const checked = new Set(data.checks.filter((c) => c.checks > c.failed).map((c) => c.view)).size
   const grave = total.some((s) => severityOf(s.severity).tone === 'danger')
@@ -107,7 +98,7 @@ const Figures = ({ data, link }: { data: Known; link: SurfaceProps['link'] }) =>
                 tone: change.fresh > 0 ? ('danger' as const) : ('neutral' as const),
                 sub:
                   `against ${baseName(base)}` +
-                  (change.unknown > 0 ? `; ${change.unknown} could not be compared` : ''),
+                  (change.unknown > 0 ? `, ${change.unknown} not compared` : ''),
                 ...(change.fresh > 0
                   ? { drill: { to: link({ state: ['new'] }), label: 'List the new problems' } }
                   : {}),
@@ -119,7 +110,7 @@ const Figures = ({ data, link }: { data: Known; link: SurfaceProps['link'] }) =>
           info="One rule about one element is one problem, however many views have the element. The severity is the word of the tool; no score is made of it."
           value={String(count)}
           tone={count === 0 ? 'neutral' : grave ? 'danger' : 'warn'}
-          sub={count === 0 ? 'on the views that were checked' : severityCounts(total)}
+          sub={`${count === 0 ? 'on the views that were checked' : severityCounts(total)}${soFar}`}
         />
         <Stat
           id="access-fixed"
@@ -147,183 +138,6 @@ const Figures = ({ data, link }: { data: Known; link: SurfaceProps['link'] }) =>
   )
 }
 
-type DetailProps = {
-  problem: AccessProblem
-  rule: RuleTexts
-  canRead: boolean
-  mapOf: (view: string, control: string) => string | null
-}
-
-const Detail = ({ problem: p, rule, canRead, mapOf }: DetailProps) => {
-  const shown = p.places.slice(0, FEW_VIEWS)
-  const left = p.places.length - shown.length
-  return (
-    <>
-      <div className="ui-block">
-        {p.message ? (
-          <p className="ui-said">{p.message}</p>
-        ) : canRead ? null : (
-          <p className="muted">What the tool said about this element needs the export permission.</p>
-        )}
-        {rule.help_url ? (
-          <a className="ui-out" href={rule.help_url} target="_blank" rel="noreferrer">
-            How to fix it <Icon name="external" size={12} />
-            <span className="visually-hidden"> (opens in a new tab)</span>
-          </a>
-        ) : null}
-      </div>
-      <div className="ui-block">
-        <h3 className="ui-block-title">On {plural(p.places.length, 'view')}</h3>
-        <ul className="ui-tests">
-          {shown.map((at) => {
-            const to = mapOf(at.view, at.control)
-            return (
-              <li key={at.view} className="is-line">
-                {to ? (
-                  <RouteLink className="row-link mono" to={to}>
-                    {at.view}
-                  </RouteLink>
-                ) : (
-                  <span className="mono">{at.view}</span>
-                )}
-                {p.places.length > 1 && at.state !== p.state ? <StateMark state={at.state} /> : null}
-              </li>
-            )
-          })}
-        </ul>
-        {left > 0 ? <p className="muted">and {plural(left, 'more view')}</p> : null}
-      </div>
-      <dl className="ui-facts">
-        {(
-          [
-            ['Element', elementText(p)],
-            ['Selector', p.selector],
-            ['Success criteria', rule.wcag.map(criterionText).join(', ')],
-            ['Rule', [p.rule, p.tool].filter(Boolean).join(', ')],
-            ['Times on a view', p.count > 1 ? `up to ${p.count}` : ''],
-          ] as const
-        )
-          .filter(([, value]) => value)
-          .map(([key, value]) => (
-            <div key={key}>
-              <dt>{key}</dt>
-              <dd className={key === 'Selector' ? 'mono' : ''}>{value}</dd>
-            </div>
-          ))}
-      </dl>
-    </>
-  )
-}
-
-const RowHead = ({ problem: p, title }: { problem: AccessProblem; title: string }) => (
-  <>
-    <span className="ui-fold-tag">
-      <SeverityMark severity={p.severity} />
-    </span>
-    <span className="ui-fold-name">
-      <span className="clip">{title}</span>
-      <span className="clip ln-quiet">{elementText(p)}</span>
-    </span>
-    <StateMark state={p.state} />
-    <span className="ui-fold-end ln-quiet">
-      {p.places.length === 1 && p.places[0] ? (
-        <ViewName view={p.places[0].view} />
-      ) : (
-        plural(p.places.length, 'view')
-      )}
-    </span>
-  </>
-)
-
-const problemId = (id: string): string => `problem-${id}`
-
-type RowsProps = {
-  rows: readonly AccessProblem[]
-  rest: string
-  textsOf: TextsOf
-  canRead: boolean
-  mapOf: DetailProps['mapOf']
-  focus: TestsFocus
-  onFocus: SurfaceProps['onFocus']
-}
-
-const ProblemRows = ({ rows, rest, textsOf, canRead, mapOf, focus, onFocus }: RowsProps) => {
-  const { shown, more } = usePaged(rows, rest)
-  const open = rows.find((p) => p.id === focus.problem)
-  const listed = open && !shown.includes(open) ? [open, ...shown] : shown
-  const { problem: _problem, ...closed } = focus
-  return (
-    <>
-      <ul className="ui-folds">
-        {listed.map((p) => {
-          const rule = textsOf(p)
-          return (
-            <Fold
-              key={p.id}
-              anchor={problemId(p.id)}
-              open={p === open}
-              onToggle={() => onFocus(p === open ? closed : { ...focus, problem: p.id })}
-              head={<RowHead problem={p} title={rule.title} />}
-            >
-              <Detail problem={p} rule={rule} canRead={canRead} mapOf={mapOf} />
-            </Fold>
-          )
-        })}
-      </ul>
-      {more}
-    </>
-  )
-}
-
-const RuleRows = ({ rules, to }: { rules: readonly AccessRule[]; to: (id: string) => string }) => {
-  const { shown, more } = usePaged(rules, REST)
-  return (
-    <>
-      <Table className="ln-table e2e-table e2e-lines" label="Accessibility rules that found something" sticky>
-        <thead>
-          <tr>
-            <Th>Rule</Th>
-            <Th className="ui-w-severity">Severity</Th>
-            <Th className="ui-w-criteria e2e-opt-signs" tip="Success criteria of the WCAG, with their level.">
-              Criteria
-            </Th>
-            <Th num className="e2e-w-tight e2e-opt-attempts">
-              Views
-            </Th>
-            <Th num className="e2e-w-num">
-              Problems
-            </Th>
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map((r) => (
-            <tr key={`${r.tool} ${r.id}`}>
-              <Td label="Rule">
-                <RowName to={to(r.id)} tip={`${r.title} (${r.id}, ${r.tool})`} sub={r.id}>
-                  {r.title}
-                </RowName>
-              </Td>
-              <Td label="Severity">
-                <SeverityMark severity={r.severity} />
-              </Td>
-              <Td label="Criteria" className="mono e2e-opt-signs">
-                {criteriaOf(r) || '–'}
-              </Td>
-              <Td label="Views" className="col-num mono e2e-opt-attempts">
-                {r.views}
-              </Td>
-              <Td label="Problems" className="col-num mono">
-                {r.problems || '–'}
-              </Td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
-      {more}
-    </>
-  )
-}
-
 const severityFacet = (rated: Parameters<typeof severitiesIn>[0]): Facet => ({
   key: 'severity',
   label: 'Severity',
@@ -347,118 +161,130 @@ const facetsOf = (problems: readonly AccessProblem[], textsOf: TextsOf): Facet[]
   ]
 }
 
+const nothing: Record<List, ReactNode> = {
+  problems: (
+    <Empty title="No problem found">
+      The tools found nothing on the views that they checked. They see only a part of what can be wrong: try
+      the page with the keyboard and a screen reader too.
+    </Empty>
+  ),
+  fixed: <Empty title="Nothing was fixed">Every problem of the base run is still there.</Empty>,
+  review: <Empty title="Nothing to review" />,
+}
+
 const Lists = ({ data, run, focus, onFocus, link }: SurfaceProps & { data: Known }) => {
-  const room = useRoomForLists(48)
+  const beside = useBeside()
   const facts = useRunQuery(run).currentData?.run ?? run
   const views = useRunInterface(run).currentData?.views
   const textsOf = useMemo(() => ruleTexts(data.rules), [data])
   const mapped = useMemo(() => new Set((views ?? []).map((v) => v.view)), [views])
-  const options = lists.filter(
-    (l) => (l !== 'fixed' || data.change !== null) && (l !== 'review' || data.review > 0),
-  )
-  const asked = data.problems.find((p) => p.id === focus.problem)
-  const list = options.find((l) => l === focus.list) ?? (asked?.review ? 'review' : 'problems')
-  const sure = data.problems.filter((p) => !p.review)
-  const broken = data.rules.filter((r) => r.problems > 0)
-  const rules = broken.filter((r) => matchesRule(r, focus))
-  const all = {
-    problems: sure,
+  const known = data.problems.find((p) => p.id === focus.problem)
+  const asked = lists.find((l) => l === focus.list)
+  const list = asked ?? (known?.review ? 'review' : 'problems')
+  const all: readonly AccessProblem[] = {
+    problems: data.problems.filter((p) => !p.review),
     fixed: data.fixed,
     review: data.problems.filter((p) => p.review),
-    rules: sure.filter((p) => rules.some((r) => r.id === p.rule && r.tool === p.tool)),
   }[list]
-  const rows = list === 'rules' ? all : all.filter((p) => matchesProblem(p, textsOf(p).title, focus))
-  const count = { problems: sumOf(data.total), rules: broken.length, fixed: all.length, review: data.review }[
-    list
-  ]
-  useEffect(
-    function showAsked() {
-      if (asked) document.getElementById(problemId(asked.id))?.scrollIntoView({ block: 'nearest' })
-    },
-    [asked],
-  )
+  const count = { problems: sumOf(data.total), fixed: all.length, review: data.review }[list]
+  const filled = { problems: true, fixed: data.fixed.length > 0, review: data.review > 0 }
+  const options = lists.filter((l) => filled[l] || l === list)
+  const rows = all.filter((p) => matchesProblem(p, textsOf(p).title, focus))
+  const order = byRule(rows).flatMap((g) => g.problems)
+  const { problem: _problem, ...bare } = focus
+  const id = focus.problem ?? (beside ? order[0]?.id : undefined)
+  const open = id === undefined ? undefined : all.find((p) => p.id === id)
+  const close = () => onFocus(bare)
   const mapOf = (view: string, control: string): string | null =>
     mapped.has(view) ? link({ tool: INTERFACE, page: view, ...(control ? { control } : {}) }) : null
   const rest =
     all.length < count
       ? `The first ${all.length} of ${count} are in this page. The CSV file has all of them.`
       : REST
-  const nothing = {
-    problems: (
-      <Empty title="No problem found">
-        The tools found nothing on the views that they checked. They see only a part of what can be wrong: try
-        the page with the keyboard and a screen reader too.
-      </Empty>
-    ),
-    rules: <Empty title="No rule found a problem" />,
-    fixed: <Empty title="Nothing was fixed">Every problem of the base run is still there.</Empty>,
-    review: <Empty title="Nothing to review" />,
-  }[list]
-  const body = () => {
-    if (count === 0) return nothing
-    if (list === 'rules')
-      return rules.length > 0 ? (
-        <RuleRows rules={rules} to={(id) => link({ list: 'problems', rule: [id] })} />
-      ) : (
-        <NoMatch what="rule" focus={focus} onFocus={onFocus} />
-      )
-    if (rows.length === 0) return <NoMatch what="problem" focus={focus} onFocus={onFocus} />
-    return (
-      <ProblemRows
-        rows={rows}
+  const body =
+    count === 0 ? (
+      nothing[list]
+    ) : rows.length === 0 ? (
+      <NoMatch what="problem" focus={focus} onFocus={onFocus} />
+    ) : (
+      <ProblemList
+        problems={rows}
         rest={rest}
         textsOf={textsOf}
-        canRead={data.can_read_detail}
-        mapOf={mapOf}
-        focus={focus}
-        onFocus={onFocus}
+        open={open?.id}
+        to={(problem) => link({ ...bare, problem })}
       />
     )
-  }
   return (
     <>
-      <FilterBar
-        facets={list === 'rules' ? [severityFacet(broken)] : facetsOf(all, textsOf)}
-        search={list === 'rules' ? 'Search rules' : 'Search problems'}
-        focus={focus}
-        onFocus={onFocus}
-      />
-      <Cell
-        id="access-view"
-        size={room ? 'fill' : 'grow'}
-        body="list"
-        scroll={room}
-        title={listTitle[list]}
-        meta={isNarrowed(focus) ? `${(list === 'rules' ? rules : rows).length} of ${count}` : String(count)}
-        info={listInfo[list]}
-        actions={
+      <ListBar<List>
+        switcher={
+          options.length > 1
+            ? {
+                label: 'Lists about accessibility',
+                value: list,
+                options: options.map((l) => ({ value: l, label: listLabel[l] })),
+                onChange: (l) => {
+                  document.querySelector(`#${LIST} > .cell-body`)?.scrollTo({ top: 0 })
+                  onFocus({ list: l })
+                },
+                title: listTitle[list],
+                about: listInfo[list],
+              }
+            : undefined
+        }
+        search={{
+          label: 'Search problems',
+          q: focus.q,
+          onSearch: (q) => onFocus({ ...focus, q }),
+        }}
+        filters={filtersOf(facetsOf(all, textsOf), focus, onFocus)}
+        left={`${rows.length} of ${plural(count, 'problem')}`}
+        onClear={isNarrowed(focus) ? () => onFocus(cleared(focus)) : null}
+        more="More about the accessibility of this run"
+        menu={(shut) => (
           <>
-            <Segmented<List>
-              label="Lists about accessibility"
-              value={list}
-              options={options.map((l) => ({ value: l, label: listLabel[l] }))}
-              onChange={(l) => {
-                document.querySelector('#access-view > .cell-body')?.scrollTo({ top: 0 })
-                onFocus({ list: l })
-              }}
-            />
-            <CopyButton
-              className="e2e-copy"
+            <CopyItem
               text={() => problemsForAI(data, rows, textsOf, facts, location.href)}
-              subject="problems for AI"
-              label="Copy problems for AI"
               disabled={list === 'fixed' || rows.length === 0}
-            />
-            <CsvButton
+            >
+              Copy problems for AI
+            </CopyItem>
+            <SaveItem
               path={paths.problems}
               params={{ repo: run.repo, id: run.id, attempt: run.attempt }}
-              name="the problems of this run"
-            />
+              onDone={shut}
+            >
+              Save the problems as CSV
+            </SaveItem>
           </>
+        )}
+      />
+      <Beside
+        id={LIST}
+        className="is-problems"
+        label={listTitle[list]}
+        view={list}
+        beside={beside}
+        list={body}
+        opened={
+          open ? (
+            <OpenProblem
+              key={open.id}
+              problem={open}
+              rule={textsOf(open)}
+              canRead={data.can_read_detail}
+              mapOf={mapOf}
+              onClose={beside ? undefined : close}
+            />
+          ) : null
         }
-      >
-        <Fragment key={list}>{body()}</Fragment>
-      </Cell>
+        openId={open?.id}
+        openLabel="The open problem"
+        name={open ? `Problem ${textsOf(open).title}` : 'Problem'}
+        asked={focus.problem !== undefined}
+        onClose={close}
+      />
     </>
   )
 }
@@ -468,7 +294,7 @@ export const RunAccess = (props: SurfaceProps) => {
   const asked = useRunAccess(props.run)
   const data = asked.currentData
   if (!data) return <Unanswered asked={asked} title="Accessibility" />
-  const doubts = <Doubts said={doubtsOf(data)} />
+  const doubts = <Doubts {...doubtsOf(data)} />
   const { total } = data
   if (total === null)
     return (
