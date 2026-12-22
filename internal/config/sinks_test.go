@@ -91,7 +91,7 @@ func TestTheSchemaOfASinkAcceptsWhatTheFileAccepts(t *testing.T) {
 		pattern string
 		values  []string
 	}{
-		"on":    {schema.On.Items.Pattern, []string{"failure", "regression", "finding:high", "finding:info", "finding", "finding:", "finding:all", "", "Failure", "failures"}},
+		"on":    {schema.On.Items.Pattern, []string{"failure", "regression", "finding:high", "finding:info", "finding", "finding:", "finding:all", "", "Failure", "failures", "broken_test", "broken", "flaky_rate:0", "flaky_rate:20", "flaky_rate:99", "flaky_rate", "flaky_rate:100", "flaky_rate:05", "flaky_rate:x"}},
 		"repos": {schema.Repos.Items.Pattern, []string{"acme/app", "acme/*", "a.b-c_d/e", "acme", "*", "*/*", "acme/ap*", "acme/", ""}},
 	} {
 		re := regexp.MustCompile(c.pattern)

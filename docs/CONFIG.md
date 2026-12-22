@@ -129,7 +129,7 @@ detectors:
 | `token_env` | `incident_io` and `opsgenie`: variable with the API token, required |
 | `routing_key_env` | `pagerduty`: variable with the Events v2 routing key, required |
 | `secret_env` | webhook only: variable with the signing secret, default `<url_env>_SECRET`. Start-up fails when it is empty |
-| `on` | `failure` (conclusion failure or timed out), `regression` (a REG001 finding), `finding:<severity>` (a finding at or above it); default `failure` |
+| `on` | `failure` (conclusion failure or timed out), `regression` (a REG001 finding), `finding:<severity>` (a finding at or above it), `broken_test` and `flaky_rate:<0-99>` (see [Browser tests](#browser-tests)); default `failure` |
 | `repos` | the repositories the sink is told about, at most 200: `owner/name`, or `owner/*` for every repository of an owner. Without it the sink takes every repository the server follows, whichever organization owns it. An empty list is an error |
 | `name` | label in logs |
 
@@ -159,11 +159,34 @@ Webhook body (`mitoshi/notify/1`):
  "findings":[{"id":"FAIL001:ab12cd34","detector":"FAIL001","severity":"high","title":"...","target":"build/2"}]}
 ```
 
+`broken_test` and `flaky_rate` add one key each, and their `findings` are empty:
+
+```json
+"broken_tests":{"total":1,"tests":[{"id":"9f86d081884c7d659a2feaa0c55ad015","framework":"playwright","spec":"tests/pay.spec.ts",
+  "title":"checkout › pays by card","project":"chromium","url":"https://mitoshi.example.com/#/e2e/acme/app/test/9f86d081884c7d659a2feaa0c55ad015",
+  "failing_since":{"run_id":6,"attempt":1,"sha":"0a1b2c3d4e5f60718293a4b5c6d7e8f901234567","at":"2026-12-18T10:00:00Z"}}]}
+"flaky_rate":{"percent":22,"above":20,"flaky_runs":11,"runs":50,"total":1,"tests":[{"id":"...","framework":"playwright","spec":"...","title":"...","flaky_runs":9}]}
+```
+
+`tests` has at most ten entries and `total` counts all of them. `url` is there when the server has a `public_url`, `project` when the test has one.
+
 Headers: `X-Versatile-Event`, `X-Versatile-Delivery` (same value on every retry, use it to deduplicate), `X-Versatile-Timestamp` (Unix seconds) and `X-Versatile-Signature: sha256=<hex>`, the HMAC-SHA256 of `<timestamp>.<body>` with the secret. Verify in constant time and reject old timestamps:
 
 ```go
 ok := notify.Verify(secret, r.Header.Get("X-Versatile-Timestamp"), body, r.Header.Get("X-Versatile-Signature"))
 ```
+
+### Browser tests
+
+`broken_test` and `flaky_rate:<0-99>` look at the [browser tests](guide/27-end-to-end-tests.md) of the default branch. They are sent when the results of a run are stored, so they come after the `failure` of the same run.
+
+- `broken_test` is sent when a test becomes broken: it failed in at least the last two runs of the default branch that ran it, after one that passed. The runs that fail after that send nothing; the next message about the same test needs a pass and two failures more.
+- `flaky_rate:20` is sent when more than 20% of the newest 50 runs had a flaky test. Only runs that can tell count (a JUnit file knows no retries), and there must be 20 of them. It is sent when the rate goes above the number and was not above it at any of the 20 runs before, so a rate that moves around the number sends one message. A rate that is already above the number when you add the event sends nothing until it has come down.
+- One run sends at most one message per event and sink. It names up to ten tests, for `flaky_rate` the ones that were flaky in most runs, and says how many more there are.
+- A test in quarantine is never reported as broken.
+- What was sent follows from the stored results, so a restart repeats nothing. The runs that a server catches up after it was off do count here, unlike for the other events. Without a store that lasts (`--store memory`), the runs that ended before the start are only the history of the next ones.
+- A run whose results are read more than 24 hours after it ended is stored and sends nothing. While the GitHub budget is low the results of a run are not read, and that run counts for nothing here.
+- Neither event costs a GitHub request: the results are read and stored anyway.
 
 ## exports
 

@@ -170,7 +170,8 @@
           "routing_key_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "description": "pagerduty: variable with the Events v2 routing key." },
           "on": {
             "type": "array",
-            "items": { "type": "string", "pattern": "^(failure|regression|finding:(critical|high|medium|low|info))$" }
+            "items": { "type": "string", "pattern": "^(failure|regression|finding:(critical|high|medium|low|info)|broken_test|flaky_rate:[1-9]?[0-9])$" },
+            "description": "failure, regression, finding:<severity>, broken_test (a browser test broke on the default branch) or flaky_rate:<0-99> (the share of its runs with a flaky browser test went above that percentage)."
           },
           "repos": {
             "type": "array",

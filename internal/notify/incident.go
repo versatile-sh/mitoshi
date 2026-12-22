@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -251,7 +252,14 @@ func details(j job) map[string]any {
 	d := map[string]any{
 		"repo": p.Run.Repo, "workflow": p.Run.Workflow, "branch": p.Run.Branch, "run_id": p.Run.ID,
 		"attempt": p.Run.Attempt, "conclusion": p.Run.Conclusion, "url": p.Run.URL, "rule": j.alert.rule,
-		"findings": j.alert.findings,
+	}
+	switch {
+	case p.BrokenTests != nil:
+		d["broken_tests"] = p.BrokenTests
+	case p.FlakyRate != nil:
+		d["flaky_rate"] = p.FlakyRate
+	default:
+		d["findings"] = j.alert.findings
 	}
 	if p.FindingsUnread {
 		d["findings_unread"] = true
@@ -279,7 +287,7 @@ func incidentBody(s *sink, j job) []byte {
 		out = m
 	case TypeOpsgenie:
 		if a.resolve {
-			out = map[string]string{"source": "mitoshi", "note": "The workflow run succeeded."}
+			out = map[string]string{"source": "mitoshi", "note": cmp.Or(a.title, "The workflow run succeeded.")}
 			break
 		}
 		d := map[string]string{"repo": p.Run.Repo, "workflow": p.Run.Workflow, "branch": p.Run.Branch, "url": p.Run.URL, "rule": a.rule}
@@ -308,7 +316,7 @@ func incidentBody(s *sink, j job) []byte {
 }
 
 func titleOf(j job) string {
-	if j.alert.resolve {
+	if j.alert.resolve && j.alert.title == "" {
 		return fmt.Sprintf("%s recovered in %s", j.payload.Run.Workflow, j.payload.Run.Repo)
 	}
 	return j.alert.title
@@ -325,6 +333,13 @@ func describe(j job) string {
 	}
 	if j.payload.FindingsUnread && !j.alert.resolve {
 		b.WriteString("\n" + unreadNote)
+	}
+	_, tests, more := testLines(j.payload)
+	for _, l := range tests {
+		b.WriteString("\n- " + l.name + ", " + l.note)
+	}
+	if more > 0 {
+		fmt.Fprintf(&b, "\nand %d more", more)
 	}
 	return b.String()
 }

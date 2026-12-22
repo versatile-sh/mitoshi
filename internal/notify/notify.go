@@ -101,17 +101,29 @@ func (s Spec) Validate() error {
 	return s.validateRepos()
 }
 
-func parseOn(o string) (kind, sev string, err error) {
+func parseOn(o string) (kind, limit string, err error) {
 	switch {
-	case o == EventFailure || o == EventRegression:
+	case o == EventFailure || o == EventRegression || o == EventBrokenTest:
 		return o, "", nil
 	case strings.HasPrefix(o, "finding:"):
-		sev = strings.TrimPrefix(o, "finding:")
-		if model.SeverityRank(sev) > 0 {
-			return EventFinding, sev, nil
+		limit = strings.TrimPrefix(o, "finding:")
+		if model.SeverityRank(limit) > 0 {
+			return EventFinding, limit, nil
+		}
+	case strings.HasPrefix(o, "flaky_rate:"):
+		limit = strings.TrimPrefix(o, "flaky_rate:")
+		if flakyLimit.MatchString(limit) {
+			return EventFlakyRate, limit, nil
 		}
 	}
-	return "", "", fmt.Errorf("on %q must be failure, regression or finding:<critical|high|medium|low|info>", o)
+	return "", "", fmt.Errorf("on %q must be failure, regression, finding:<critical|high|medium|low|info>, broken_test or flaky_rate:<0-99>", o)
+}
+
+func wider(kind, a, b string) bool {
+	if kind == EventFlakyRate {
+		return number(a) < number(b)
+	}
+	return model.SeverityRank(a) < model.SeverityRank(b)
 }
 
 func (s Spec) secretName() string {
@@ -143,6 +155,7 @@ type FindingInfo struct {
 }
 
 // Payload is the JSON body of a webhook or generic delivery. FindingsUnread says no detector looked at the run, so Findings is empty for want of data.
+// BrokenTests and FlakyRate come only with their own event.
 type Payload struct {
 	Schema         string        `json:"schema"`
 	Event          string        `json:"event"`
@@ -150,6 +163,8 @@ type Payload struct {
 	Run            RunInfo       `json:"run"`
 	Findings       []FindingInfo `json:"findings"`
 	FindingsUnread bool          `json:"findings_unread,omitempty"`
+	BrokenTests    *BrokenTests  `json:"broken_tests,omitempty"`
+	FlakyRate      *FlakyRate    `json:"flaky_rate,omitempty"`
 }
 
 const (
@@ -220,6 +235,7 @@ type sink struct {
 	route  string
 	open   map[string]openAlert
 	green  map[string]time.Time
+	tests  map[string]map[string]time.Time
 }
 
 // Notifier fans completed runs out to its sinks; Observe never blocks and never fails.
@@ -308,7 +324,7 @@ func newSink(i int, sp Spec, o Options) (*sink, error) {
 			return nil, fmt.Errorf("sink %s: %s: %w", name, sp.URLEnv, err)
 		}
 	}
-	s := &sink{spec: sp, name: name, url: raw, kinds: map[string]string{}, queue: make(chan job, o.Queue), open: map[string]openAlert{}, green: map[string]time.Time{}}
+	s := &sink{spec: sp, name: name, url: raw, kinds: map[string]string{}, queue: make(chan job, o.Queue), open: map[string]openAlert{}, green: map[string]time.Time{}, tests: map[string]map[string]time.Time{}}
 	if err := s.loadCredentials(o.Getenv); err != nil {
 		return nil, fmt.Errorf("sink %s: %w", name, err)
 	}
@@ -317,9 +333,9 @@ func newSink(i int, sp Spec, o Options) (*sink, error) {
 		on = []string{EventFailure}
 	}
 	for _, e := range on {
-		k, sev, _ := parseOn(e)
-		if cur, ok := s.kinds[k]; !ok || model.SeverityRank(sev) < model.SeverityRank(cur) {
-			s.kinds[k] = sev
+		k, limit, _ := parseOn(e)
+		if cur, ok := s.kinds[k]; !ok || wider(k, limit, cur) {
+			s.kinds[k] = limit
 		}
 	}
 	if sp.Type == TypeWebhook {
@@ -420,7 +436,7 @@ func (n *Notifier) Wants(run model.Run) bool {
 			continue
 		}
 		for kind := range s.kinds {
-			if kind != EventFailure || failed(run) {
+			if kind == EventRegression || kind == EventFinding || kind == EventFailure && failed(run) {
 				return true
 			}
 		}
@@ -451,17 +467,20 @@ func (n *Notifier) Observe(v model.RunView) {
 			if !ok {
 				continue
 			}
-			key := jobKey(s, v, kind, sev)
-			if !n.markSeen(key) {
-				continue
-			}
-			select {
-			case s.queue <- job{key: key, kind: kind, payload: payloadOf(kind, v, fs, now)}:
-			default:
-				n.forget(key)
-				n.opt.Logger.Warn("notification dropped: queue full", "sink", s.name, "event", eventName(kind, sev))
-			}
+			n.offer(s, job{key: jobKey(s, v, kind, sev), kind: kind, payload: payloadOf(kind, v, fs, now)}, eventName(kind, sev))
 		}
+	}
+}
+
+func (n *Notifier) offer(s *sink, j job, event string) {
+	if !n.markSeen(j.key) {
+		return
+	}
+	select {
+	case s.queue <- j:
+	default:
+		n.forget(j.key)
+		n.opt.Logger.Warn("notification dropped: queue full", "sink", s.name, "event", event)
 	}
 }
 
@@ -520,6 +539,8 @@ func raised(kind, sev string, v model.RunView) ([]model.Finding, bool) {
 			}
 		}
 		return out, len(out) > 0
+	case EventBrokenTest, EventFlakyRate:
+		return nil, false
 	default:
 		var out []model.Finding
 		for _, f := range fs {
@@ -692,7 +713,7 @@ func slackText(p Payload) string {
 	if p.FindingsUnread {
 		lines = append(lines, unreadNote)
 	}
-	return strings.Join(lines, "\n")
+	return strings.Join(append(lines, slackTests(p)...), "\n")
 }
 
 // Close stops accepting work, delivers what is queued for at most five seconds, then stops the delivery goroutines.
