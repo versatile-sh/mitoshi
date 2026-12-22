@@ -67,7 +67,7 @@ export const MenuItem = ({
       {icon ? <Icon name={icon} /> : null}
       <span className="menu-item-label truncate">{children}</span>
       {trailing}
-      {href ? <Icon name="external" size={12} /> : null}
+      {href && icon !== 'external' ? <Icon name="external" size={12} /> : null}
     </>
   )
   if (to !== undefined)

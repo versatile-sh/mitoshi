@@ -37,6 +37,16 @@
   fill: currentColor;
   color: var(--accent);
 }
+@media (max-width: 48rem) {
+  .follow-word {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 .follow-panel {
   display: grid;
   gap: var(--space-3);

@@ -1,12 +1,7 @@
 import { plural } from '../../lib/format'
 import { safeHref } from '../../lib/safeHref'
-import { Badge } from '../../ui'
-import type { Annotation, AnnotationLevel } from '../diagnosis/types'
-
-const tone = { failure: 'danger', warning: 'warn', notice: 'neutral' } as const satisfies Record<
-  AnnotationLevel,
-  'danger' | 'warn' | 'neutral'
->
+import { Icon } from '../../ui'
+import type { Annotation } from '../diagnosis/types'
 
 /** The `file:line` of an annotation, or none when it is not tied to a file. */
 export const where = (a: Annotation): string => {
@@ -33,15 +28,15 @@ const Place = ({ a }: { a: Annotation }) => {
 /** The annotations of one job, worst level first as the provider returns them, each linking to its file at the run commit. */
 export const JobNotes = ({ notes }: { notes: readonly Annotation[] }) => (
   <section className="job-notes" aria-label={`Annotations, ${plural(notes.length, 'annotation')}`}>
-    <h3 className="job-notes-title">Annotations</h3>
+    <h3 className="job-notes-title">What the job said about itself</h3>
     <ul className="job-notes-list">
       {notes.map((a, i) => (
-        <li key={i} className="job-note">
-          <Badge tone={tone[a.level]}>{a.level}</Badge>
+        <li key={i} className={`job-note is-${a.level}`}>
+          <Icon name={a.level === 'notice' ? 'info' : 'alert'} size={14} label={a.level} />
           <div className="job-note-body">
-            <Place a={a} />
             {a.title ? <strong className="job-note-title">{a.title}</strong> : null}
             <p className="job-note-msg">{a.message}</p>
+            <Place a={a} />
           </div>
         </li>
       ))}
