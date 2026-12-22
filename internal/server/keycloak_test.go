@@ -519,8 +519,13 @@ func kcDisabled(t *testing.T, k *keycloakRun) {
 	}
 	k.admin.signOut(t, "dora")
 	k.ends(t, b)
-	if p := k.signIn(t, k.browser("dora-gh"), byGroup, "dora"); strings.HasPrefix(p.at.String(), k.public) {
-		t.Fatalf("a disabled person signs in from another browser: %s", p.at.Path)
+	another := k.browser("dora-gh")
+	p := k.signIn(t, another, byGroup, "dora")
+	if got := k.signedIn(t, another); got != [2]bool{} {
+		t.Fatalf("a disabled person signs in from another browser: %v", got)
+	}
+	if strings.HasPrefix(p.at.String(), k.public) {
+		t.Fatalf("a disabled person came back from another browser: %d at %s#%s", p.code, p.at.Path, p.at.Fragment)
 	}
 }
 

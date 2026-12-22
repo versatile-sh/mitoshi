@@ -45,7 +45,7 @@ A decision about a repository that was read with the GitHub App for somebody wit
 
 A request that asks for a repository that none of its checks allowed is not in this log: it is a defect of Mitoshi, counted in `mitoshi_out_of_reach_total` and written to the log of the server ([Tenant isolation](SECURITY-MODEL.md#tenant-isolation)).
 
-Failed attempts are recorded too and rate limited, so a flood of denials cannot fill the log (`mitoshi_audit_denials_dropped_total` counts what was dropped): policy denials, `authz.unauthenticated`, `authz.repo-not-allowed`, `csrf.denied`, `ratelimit.auth`, `ingest.denied`, `webhook.denied`, `mcp.report.denied`, `scim.denied`, `authz.metrics`. The rate limit is per person and action, or per address and action, at 1 per second with a burst of 30.
+Failed attempts are recorded too and rate limited, so a flood of denials cannot fill the log (`mitoshi_audit_denials_dropped_total` counts what was dropped): policy denials, `authz.unauthenticated`, `authz.repo-not-allowed`, `csrf.denied`, `ratelimit.auth`, `ratelimit.request`, `ingest.denied`, `webhook.denied`, `mcp.report.denied`, `scim.denied`, `authz.metrics`. The rate limit is per person and action, or per address and action, at 1 per second with a burst of 30.
 
 ### Tamper evidence
 

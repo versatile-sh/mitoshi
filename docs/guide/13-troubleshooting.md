@@ -11,6 +11,7 @@
 | `that is not the address of a run` | Use `https://github.com/<owner>/<repo>/actions/runs/<id>` |
 | A request in the page fails and the terminal says nothing | Start with `--verbose`: it prints every request with its status |
 | Rate limited (`429`, code `rate_limited`) | The GitHub API budget is used up. Wait `retry_after_s`, raise `--slow`, follow fewer repositories, or use a GitHub App on the team server |
+| `too many requests from you` on a team server | The [limits of the server](../SECURITY-MODEL.md#limits-of-a-request). When it happens to everybody at once, the proxy in front is missing in `trusted_proxies` and all people count as one address |
 | "GitHub did not find `owner/name`" at the top of the page | The name is mistyped, or the token cannot read it. Change it in Settings, General; the other repositories keep working |
 | 404 on a repository you can open on GitHub | The token cannot read it, or on a team server the repository is not in `repos` or the policy denies it |
 | The config stops start-up with `file:line: message` lines | Decoding is strict. Fix every listed line; compare with the [schema](../config.schema.json) |

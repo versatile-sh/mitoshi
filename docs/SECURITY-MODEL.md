@@ -146,8 +146,28 @@ What each table of the database holds, and what ends a row of it. The erasure of
 | `cache_entries` | Answers of GitHub, in local mode only | The oldest first, above 256 MB |
 | `schema_migrations` | Versions of the schema | Never |
 
-## Audit log
+## Limits of a request
 
+A team server bounds every route (`internal/server/guard/limits.go`, `LimitAuth` in `security.go`). Local mode has one person and only the limits on size and time.
+
+| What | Limit | Answer |
+| --- | --- | --- |
+| Requests of one address | 500 per second, burst 5,000 | `429` |
+| Requests of one session or token | 50 per second, burst 600 | `429` |
+| Requests of one address answered at the same time | 1,024 | `429` |
+| Requests of one session or token answered at the same time | 64 | `429` |
+| All requests answered at the same time | 4,096 | `503` |
+| Body | 1 MiB; the routes that machines write to have their own, 25 MiB at the most (the webhook) | `413` |
+| Headers | 64 KiB | `431` |
+| Time | 10 seconds to send the headers, 30 seconds for the whole request, 30 seconds to take the answer (a live stream, a download of the audit log and a video have longer) | The connection closes |
+
+Some routes are stricter: sign-in and the changes of an administrator (2 per second for each address, burst 60), samples, webhook deliveries, reports and SCIM (10 per second for each address, burst 20). The routes that machines write to count by address and not by token, because many jobs share one token.
+
+A refusal carries `Retry-After`, counts in `mitoshi_requests_refused_total` by reason, and a `429` goes to the audit log as `ratelimit.request`, rate limited itself. `/healthz` and `/readyz` always pass, so a flood cannot make the orchestrator restart a server that works; all the probes of one second share one question to the database.
+
+What these limits do not do: every replica counts for itself, everybody behind a proxy that is not in `trusted_proxies` counts as one address, and a flood from many addresses is for the network in front of the server to stop.
+
+## Audit log
 Authentication, policy decisions, admin changes, denied credentials, cross-site write refusals, throttling, retention sweeps and webhook events attempt audit writes, each with the request id and the client address. Denials are rate limited. Failed writes log warnings. See [GOVERNANCE.md](GOVERNANCE.md#what-is-recorded). The table is append-only for the app role (no `UPDATE` or `DELETE` grant) and guarded by triggers that refuse changes and truncation. Entries carry the actor login, never a token; the client address is the one the trusted proxies forward.
 
 ## Threat model (STRIDE)
@@ -158,7 +178,7 @@ Authentication, policy decisions, admin changes, denied credentials, cross-site 
 | Tampering | Editing history or audit rows; a malicious step name altering the UI | Append-only audit with grants and triggers; the app role cannot rewrite the audit table; dashboard rendering requires review |
 | Repudiation | A user denies viewing a private run | Partial event history only. Individual run views cannot be reconstructed |
 | Information disclosure | Tenant A reads tenant B; secrets in samples; token to the browser | Forced RLS with maintenance exception; samples hold process names only; job logs are stored only when `platform.logs.index` is on, under a tenant-scoped key, KMS-encrypted on S3, with only an excerpt indexed; token never leaves the server |
-| Denial of service | Flooding ingest or the webhook | Body size limits, per-run sample caps, per-token rate limits, bounded in-memory store, request timeouts |
+| Denial of service | Flooding a route, ingest or the webhook | [Limits of a request](#limits-of-a-request) on every route, per-run sample caps, bounded in-memory store |
 | Elevation of privilege | App role writes everywhere; a compromised pod | Read-only GitHub permissions; app role without `BYPASSRLS`; non-root, read-only filesystem, no capabilities, seccomp, configure explicit GitHub CIDRs for egress |
 
 ## Supply chain

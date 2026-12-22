@@ -59,7 +59,6 @@ func (s *syslogSink) frame(out []byte, r Record) []byte {
 
 var errClosed = errors.New("the other side closed the connection")
 
-// Standing reports whether the connection that carried the last batches is still open.
 func (s *syslogSink) Standing() bool {
 	if s.conn == nil {
 		return false

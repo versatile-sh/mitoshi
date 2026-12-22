@@ -174,6 +174,7 @@ func TestTheFiguresAboutRepositoriesAreLeftOut(t *testing.T) {
 		`mitoshi_audit_stream_failing{stream="acme-siem"} 1`,
 		`mitoshi_ci_runs_total{org="acme",repo="shop",workflow="ci",conclusion="success"} 9`,
 		`mitoshi_ci_rate_limit_remaining{identity="acme-app (7) @acme"} 4000`,
+		`mitoshi_requests_refused_total{reason="caller_at_once"} 6`,
 		`mitoshi_sse_clients 2`,
 		`go_info{version="acme"} 1`,
 		`mitoshi_odd{kind="acme/shop"} 1`,
@@ -182,9 +183,10 @@ func TestTheFiguresAboutRepositoriesAreLeftOut(t *testing.T) {
 mitoshi_audit_stream_behind_rows{stream="1"} 3
 mitoshi_audit_stream_failing{stream="1"} 1
 mitoshi_ci_rate_limit_remaining{identity="2"} 4000
+mitoshi_requests_refused_total{reason="caller_at_once"} 6
 mitoshi_sse_clients 2
 `
-	if text != want || kept != 5 || gone != 2 {
+	if text != want || kept != 6 || gone != 2 {
 		t.Fatalf("%d kept, %d left out:\n%s", kept, gone, text)
 	}
 }

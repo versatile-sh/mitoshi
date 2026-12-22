@@ -94,7 +94,7 @@ func TestTheAuditLogLeavesAndSaysHowFarBehindItIs(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	go runAuditStreams(ctx, nil, streams)
-	eventually(t, func() bool { return state().State != auditstream.StateWaiting })
+	untilItHappens(t, func() bool { return state().State != auditstream.StateWaiting })
 	if rec := get("/api/runs?repo=o/web", tess); rec.Code != http.StatusOK {
 		t.Fatalf("runs = %d %s", rec.Code, rec.Body)
 	}
@@ -108,7 +108,7 @@ func TestTheAuditLogLeavesAndSaysHowFarBehindItIs(t *testing.T) {
 	}
 	down.Store(true)
 	get("/api/runs?repo=o/other", tess)
-	eventually(t, func() bool {
+	untilItHappens(t, func() bool {
 		st := state()
 		return st.State == auditstream.StateFailing && st.Rows > 0 && st.Error == "the other side answered HTTP 403"
 	})
@@ -120,7 +120,7 @@ func TestTheAuditLogLeavesAndSaysHowFarBehindItIs(t *testing.T) {
 	}
 }
 
-func eventually(t *testing.T, ok func() bool) {
+func untilItHappens(t *testing.T, ok func() bool) {
 	t.Helper()
 	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		if ok() {

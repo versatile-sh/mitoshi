@@ -49,7 +49,6 @@ func newOpenFixture(t *testing.T, bindings ...rbac.Binding) *openFixture {
 	return f
 }
 
-// GetJSON answers as GitHub answers the App: the case of a name does not matter.
 func (f *openFixture) GetJSON(ctx context.Context, path string, v any) error {
 	path = strings.ToLower(path)
 	if err := (ghClient{f: f.ssoFixture, token: "tok-app"}).GetJSON(ctx, path, v); err != nil {

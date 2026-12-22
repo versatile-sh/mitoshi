@@ -1,7 +1,5 @@
 // Package auditstream sends the audit log to other systems as it is written: at least once, and in the order of each chain.
-//
-// The audit log itself is the buffer. A stream keeps one mark per tenant chain, the last row that the other side took,
-// so nothing is held in memory while that side is down, and what is late is bounded by the retention of the audit log.
+// The audit log is the buffer: a stream keeps only a mark for each chain, so nothing waits in memory while the other side is down.
 package auditstream
 
 import (

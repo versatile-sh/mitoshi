@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"sync"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
@@ -33,6 +34,8 @@ type Config struct {
 	AuthLimit      *httpx.Limiter
 	LogoutLimit    *httpx.Limiter
 	DenyLimit      *httpx.Limiter
+	Limits         Limits
+	Now            func() time.Time
 	Log            *slog.Logger
 }
 

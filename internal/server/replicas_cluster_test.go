@@ -136,10 +136,12 @@ func (g *replicaGitHub) handler(replica string) http.Handler {
 		}
 		answer(w, http.StatusOK, map[string]any{"full_name": replicaRepo, "private": true, "visibility": "private", "topics": []string{}, "default_branch": "main"})
 	})
-	mux.HandleFunc(repo+"/actions/runs", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc(repo+"/actions/runs", func(w http.ResponseWriter, r *http.Request) {
 		g.mu.Lock()
 		defer g.mu.Unlock()
-		g.lists[replica]++
+		if poll := r.URL.Query().Get("created") == ""; poll {
+			g.lists[replica]++
+		}
 		answer(w, http.StatusOK, map[string]any{"total_count": len(g.runs), "workflow_runs": g.runs})
 	})
 	one := func(w http.ResponseWriter, r *http.Request) {

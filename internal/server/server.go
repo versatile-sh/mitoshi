@@ -103,6 +103,7 @@ type Options struct {
 	SecureCookies   bool
 	PingEvery       time.Duration
 	MaxStreams      int
+	Limits          guard.Limits
 	LocalRuns       bool
 	Actions         *config.Config
 	Retention       *retention.Sweeper
@@ -147,6 +148,7 @@ type Server struct {
 	integrationsH *integrations.Handlers
 	ghActionsH    *ghactions.Handlers
 	draining      atomic.Bool
+	readiness     readiness
 	streamH       *stream.Handlers
 	mcpLimiter    *httpx.Limiter
 	mcpStore      state.MCPSessions
@@ -180,6 +182,9 @@ func New(deps Deps, opt Options) *Server {
 	if opt.MaxStreams <= 0 {
 		opt.MaxStreams = 512
 	}
+	if opt.Limits == (guard.Limits{}) {
+		opt.Limits = guard.DefaultLimits
+	}
 	s := &Server{
 		deps:    deps,
 		opt:     opt,
@@ -201,7 +206,7 @@ func New(deps Deps, opt Options) *Server {
 	if s.tokenSvc = s.newTokens(); s.tokenSvc != nil {
 		tokenAuthority = s.tokenSvc
 	}
-	s.guard = guard.New(guard.Config{Tokens: tokenAuthority, Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: limiter, AuthLimit: authLimit, LogoutLimit: logoutLimit, DenyLimit: denyLimiter, Log: s.log})
+	s.guard = guard.New(guard.Config{Tokens: tokenAuthority, Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: limiter, AuthLimit: authLimit, LogoutLimit: logoutLimit, DenyLimit: denyLimiter, Limits: opt.Limits, Now: deps.Now, Log: s.log})
 	if s.tokenSvc != nil && opt.Auth != nil {
 		s.tokenH = tokenapi.New(tokenapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Tokens: s.tokenSvc, Log: s.log, Now: s.now})
 		opt.Auth.OnLoginEnded = s.revokeTokensOf
@@ -356,6 +361,7 @@ func (s *Server) Handler() http.Handler {
 	h = s.guard.TokenAuth(h)
 	h = s.guard.CSRFGuard(h)
 	h = s.guard.LimitAuth(h)
+	h = s.guard.LimitRequests(h)
 	h = s.instrument(h)
 	h = s.guard.BindReach(h)
 	h = httpx.WithCookieSlot(h)

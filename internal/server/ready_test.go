@@ -5,7 +5,10 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -46,5 +49,33 @@ func TestHandleReadyAnswers503WhileDraining(t *testing.T) {
 	s.handleReady(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503", rec.Code)
+	}
+}
+
+type countingStore struct {
+	model.Store
+	asked atomic.Int32
+}
+
+func (p *countingStore) Ping(context.Context) error { p.asked.Add(1); return nil }
+
+func TestAFloodOfProbesAsksTheStoreOnce(t *testing.T) {
+	t.Parallel()
+	st := &countingStore{}
+	s := &Server{deps: Deps{Store: st}}
+	start := time.Now()
+	var wg sync.WaitGroup
+	for range 200 {
+		wg.Go(func() {
+			rec := httptest.NewRecorder()
+			s.handleReady(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+			if rec.Code != http.StatusOK {
+				t.Errorf("status = %d", rec.Code)
+			}
+		})
+	}
+	wg.Wait()
+	if most := 1 + int32(time.Since(start)/readyFor); st.asked.Load() > most {
+		t.Fatalf("the store was asked %d times, at most %d expected", st.asked.Load(), most)
 	}
 }

@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -31,6 +33,7 @@ type Metrics struct {
 	mu           sync.Mutex
 	reqs         map[reqKey]uint64
 	hooks        map[string]uint64
+	refused      map[string]uint64
 	Streams      atomic.Int64
 	Samples      atomic.Uint64
 	AuditDropped atomic.Uint64
@@ -40,7 +43,7 @@ type Metrics struct {
 
 // NewMetrics returns a Metrics with no samples recorded.
 func NewMetrics() *Metrics {
-	return &Metrics{reqs: map[reqKey]uint64{}, hooks: map[string]uint64{}}
+	return &Metrics{reqs: map[reqKey]uint64{}, hooks: map[string]uint64{}, refused: map[string]uint64{}}
 }
 
 // Request counts one HTTP request by route and status code.
@@ -54,6 +57,13 @@ func (m *Metrics) Request(route string, code int) {
 func (m *Metrics) Webhook(result string) {
 	m.mu.Lock()
 	m.hooks[result]++
+	m.mu.Unlock()
+}
+
+// Refused counts one request that the limits of the server refused, by reason.
+func (m *Metrics) Refused(reason string) {
+	m.mu.Lock()
+	m.refused[reason]++
 	m.mu.Unlock()
 }
 
@@ -86,6 +96,11 @@ func (m *Metrics) Write(w io.Writer, rate int) {
 	fmt.Fprintln(bw, "# TYPE mitoshi_webhook_deliveries_total counter")
 	for _, k := range results {
 		fmt.Fprintf(bw, "mitoshi_webhook_deliveries_total{result=%q} %d\n", k, m.hooks[k])
+	}
+	fmt.Fprintln(bw, "# HELP mitoshi_requests_refused_total Requests refused by the limits of the server, by reason.")
+	fmt.Fprintln(bw, "# TYPE mitoshi_requests_refused_total counter")
+	for _, k := range slices.Sorted(maps.Keys(m.refused)) {
+		fmt.Fprintf(bw, "mitoshi_requests_refused_total{reason=%q} %d\n", k, m.refused[k])
 	}
 	m.mu.Unlock()
 	fmt.Fprintln(bw, "# HELP mitoshi_sse_clients Open SSE streams.")

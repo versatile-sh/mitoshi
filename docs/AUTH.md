@@ -203,7 +203,7 @@ The logout token is verified as strictly as an ID token: signature, issuer, audi
 - A store failure while loading a session or a tombstone fails closed (`401`/`503`); only webhook de-duplication fails open, because GitHub redelivers.
 - The MCP session cap (256) is enforced in SQL under an advisory lock; device-flow polling is gated by one atomic update, so replicas never poll GitHub twice inside the interval. A janitor on every replica sweeps expired rows each minute.
 
-Every unsafe request that carries the session cookie must come from the server's own origin; a request without a matching `Origin` header is refused with `403` and audited as `csrf.denied`. Sign-in endpoints are limited to 2 requests per second per client address (burst 60).
+Every unsafe request that carries the session cookie must come from the server's own origin; a request without a matching `Origin` header is refused with `403` and audited as `csrf.denied`. Sign-in endpoints are limited to 2 requests per second per client address (burst 60); every other route has the [limits of a request](SECURITY-MODEL.md#limits-of-a-request).
 
 ### Keys that rotate
 

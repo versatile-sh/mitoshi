@@ -141,7 +141,7 @@ Every error is an RFC 9457 `application/problem+json` body and every response, s
 {"type":"https://mitoshi.versatile.sh/problems/<code>","title":"Not Found","status":404,"detail":"not found","code":"not_found","instance":"/api/run","request_id":"...","retry_after_s":30}
 ```
 
-`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `internal`. `retry_after_s` appears only with `rate_limited` and mirrors `Retry-After`. A GitHub rate limit reached while serving a request is `429 rate_limited`; any other upstream failure is `502 upstream_unavailable`. Go: `model.Problem`, `model.NewProblem`.
+`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `internal`. `retry_after_s` appears only with `rate_limited` and mirrors `Retry-After`. A GitHub rate limit reached while serving a request is `429 rate_limited`, and so is a request over the [limits of a team server](SECURITY-MODEL.md#limits-of-a-request); any other upstream failure is `502 upstream_unavailable`. Go: `model.Problem`, `model.NewProblem`.
 
 | Method and path | Returns |
 | --- | --- |
