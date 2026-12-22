@@ -269,13 +269,15 @@ networkPolicy:
   # -- Extra egress rules appended as written (OIDC issuer, AI providers, IPv6 ranges).
   extraEgress: []
 
-# -- Pod resources.
+# -- Pod resources. Change goMemLimit together with limits.memory.
 resources:
   requests:
     cpu: 100m
     memory: 128Mi
   limits:
     memory: 512Mi
+# -- Memory the Go runtime aims to stay under (GOMEMLIMIT, in MiB or GiB): three quarters of resources.limits.memory. Empty leaves it unset.
+goMemLimit: 384MiB
 
 # -- Pod annotations.
 podAnnotations: {}

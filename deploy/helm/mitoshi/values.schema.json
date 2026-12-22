@@ -525,6 +525,10 @@
     "resources": {
       "type": "object"
     },
+    "goMemLimit": {
+      "type": "string",
+      "pattern": "^([1-9][0-9]*(KiB|MiB|GiB))?$"
+    },
     "podAnnotations": {
       "type": "object"
     },
