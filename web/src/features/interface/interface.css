@@ -68,11 +68,10 @@
 }
 @container page (max-width: 36rem) {
   .e2e-name .ui-address {
-    display: contents;
-    white-space: normal;
+    flex-wrap: wrap;
   }
   .e2e-name .ui-address > span {
-    overflow: visible;
+    max-inline-size: 100%;
   }
 }
 
