@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { layoutChecks, type LayoutResult } from './layoutChecks'
+import { open, seed, settle, themes, type Theme } from './open'
 import { bottomGapWaivers, pages, states } from './pages'
-
-const themes = ['light', 'dark'] as const
-type Theme = (typeof themes)[number]
 
 const WIDE = 1280
 const MID = 768
@@ -26,44 +24,6 @@ const track = (page: Page): string[] => {
     if (r.status() >= 400) errors.push(`http ${r.status()}: ${r.url()}`)
   })
   return errors
-}
-
-const AVATAR =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="gray"/></svg>'
-
-/** The demo asks GitHub for avatars; answering here keeps the network of the machine out of the results. */
-const answerAvatars = (page: Page) =>
-  page.route(
-    (url) => url.hostname === 'github.com' || url.hostname === 'avatars.githubusercontent.com',
-    (route) => route.fulfill({ contentType: 'image/svg+xml', body: AVATAR }),
-  )
-
-const seed = async (page: Page, theme: Theme, extra: Record<string, string> = {}) => {
-  await answerAvatars(page)
-  await page.addInitScript(
-    ({ t, kv }) => {
-      localStorage.setItem('mitoshi-theme', t)
-      for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v)
-    },
-    { t: theme, kv: extra },
-  )
-}
-
-const settle = async (page: Page) => {
-  await page.locator('#content, .lg-page').first().waitFor({ state: 'attached' })
-  await page.waitForLoadState('networkidle')
-  await expect(page.locator('[aria-busy="true"]'))
-    .toHaveCount(0, { timeout: 5_000 })
-    .catch(() => undefined)
-  await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  await page.evaluate(
-    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
-  )
-}
-
-const open = async (page: Page, hash: string, query?: string) => {
-  await page.goto(`/?demo${query ? `&${query}` : ''}${hash}`)
-  await settle(page)
 }
 
 const audit = async (page: Page, id: string, theme: Theme, errors: string[]) => {

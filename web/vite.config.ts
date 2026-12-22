@@ -62,7 +62,7 @@ export default defineConfig({
       'node_modules/**',
       'e2e/**',
       'scripts/**',
-      'playwright.config.ts',
+      'playwright.*.ts',
       'layout-report/**',
     ],
     plugins: ['react', 'typescript', 'unicorn', 'oxc'],

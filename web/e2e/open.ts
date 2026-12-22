@@ -1,0 +1,45 @@
+import { expect, type Page } from '@playwright/test'
+
+export const themes = ['light', 'dark'] as const
+export type Theme = (typeof themes)[number]
+
+const AVATAR =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="gray"/></svg>'
+
+/** The demo asks GitHub for avatars; answering here keeps the network of the machine out of the results. */
+const answerAvatars = (page: Page) =>
+  page.route(
+    (url) => url.hostname === 'github.com' || url.hostname === 'avatars.githubusercontent.com',
+    (route) => route.fulfill({ contentType: 'image/svg+xml', body: AVATAR }),
+  )
+
+/** Sets the theme and whatever else the browser remembers, before the first page. */
+export const seed = async (page: Page, theme: Theme, extra: Record<string, string> = {}) => {
+  await answerAvatars(page)
+  await page.addInitScript(
+    ({ t, kv }) => {
+      localStorage.setItem('mitoshi-theme', t)
+      for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v)
+    },
+    { t: theme, kv: extra },
+  )
+}
+
+/** Waits until nothing on the screen is going to change by itself. */
+export const settle = async (page: Page) => {
+  await page.locator('#content, .lg-page').first().waitFor({ state: 'attached' })
+  await page.waitForLoadState('networkidle')
+  await expect(page.locator('[aria-busy="true"]'))
+    .toHaveCount(0, { timeout: 5_000 })
+    .catch(() => undefined)
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  )
+}
+
+/** Opens an address of the demo and waits for it to settle. */
+export const open = async (page: Page, hash: string, query?: string) => {
+  await page.goto(`/?demo${query ? `&${query}` : ''}${hash}`)
+  await settle(page)
+}

@@ -11,6 +11,7 @@
     "check:layout": "node scripts/check-layout.ts",
     "fmt": "vp fmt",
     "test": "vp test run",
+    "captures": "playwright test --config playwright.captures.ts",
     "typecheck": "tsc --noEmit",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
   },

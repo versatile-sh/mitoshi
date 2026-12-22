@@ -6,6 +6,7 @@ export type ShotId =
   | 'pipeline'
   | 'insights'
   | 'failures'
+  | 'tests'
   | 'pr'
   | 'files'
   | 'workflows'
@@ -23,22 +24,23 @@ export type ShotFile = { source: string; width: number; height: number; crop?: C
 
 const screen = { width: 1440, height: 900 } as const;
 
-/** The portal captures behind every product image: the source name in the capture folder and the crop that frames it. */
+/** The portal captures behind every product image: the page of `web/e2e/pages.ts` it shows and the crop that frames it. */
 export const shotFiles: Record<ShotId, ShotFile> = {
-  fleet: { source: 'home', ...screen },
+  fleet: { source: 'fleet-home', ...screen },
   overview: { source: 'repo-overview', ...screen },
-  pipeline: { source: 'run-pipeline', ...screen },
+  pipeline: { source: 'run-graph', ...screen },
   insights: { source: 'run-insights', ...screen },
   failures: { source: 'failures', ...screen },
+  tests: { source: 'run-test-failed', ...screen },
   trends: { source: 'repo-trends', ...screen },
-  cost: { source: 'cost', ...screen },
-  queue: { source: 'queue', ...screen },
+  cost: { source: 'fleet-cost', ...screen },
+  queue: { source: 'fleet-queue', ...screen },
   logs: { source: 'logs', ...screen },
   alerting: { source: 'alerting-rules', ...screen },
-  pr: { source: 'pr-overview', ...screen },
-  files: { source: 'pr-files', ...screen },
+  pr: { source: 'pr-709', ...screen },
+  files: { source: 'pr-709-files', ...screen },
   workflows: { source: 'repo-workflows', ...screen },
-  flaky: { source: 'flaky', ...screen },
+  flaky: { source: 'repo-flaky', ...screen },
   access: { source: 'access', ...screen },
 };
 
