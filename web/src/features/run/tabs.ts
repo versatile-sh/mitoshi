@@ -78,6 +78,12 @@ export const withPipelineJob = (r: RunRoute, job: number | undefined, step?: num
   ...groupsOf(r),
 })
 
+/** Opens one finding beside the list of the Insights tab, or closes it with no id; the selected job stays for the other tabs. */
+export const withFinding = (r: RunRoute, id?: string): RunRoute => ({
+  ...build(r, { tab: 'insights', job: r.job }),
+  ...(id === undefined ? {} : { open: [id] }),
+})
+
 /** Flips the Steps, Logs or Tests pane of the selected job; the job becomes explicit in the URL. */
 export const withPane = (r: RunRoute, job: number, pane: JobPane): RunRoute =>
   build(r, { tab: 'jobs', job, pane })

@@ -232,13 +232,19 @@ export type JobDetailProps = {
   view: RunView
   job: JobView
   drift: number
+  step?: number | undefined
   onClose: () => void
 }
 
-/** The side panel of one job: its times, CPU and memory, then its steps, findings or tests; a step opens its log in the same place. */
-export const JobDetail = ({ view, job, drift, onClose }: JobDetailProps) => {
+/** The side panel of one job: its times, CPU and memory, then its steps, findings or tests; a step opens its log in the same place, at once when the address names one. */
+export const JobDetail = ({ view, job, drift, step: asked, onClose }: JobDetailProps) => {
   const [tab, setTab] = useState<DetailTab>('steps')
-  const [open, setOpen] = useState<number | null>(null)
+  const [open, setOpen] = useState<number | null>(asked ?? null)
+  const [seen, setSeen] = useState(asked)
+  if (seen !== asked) {
+    setSeen(asked)
+    setOpen(asked ?? null)
+  }
   const left = useRef<{ step: number; top: number } | null>(null)
   const panel = useRef<HTMLElement>(null)
   const step = (job.step_views ?? []).find((s) => s.number === open)
