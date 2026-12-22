@@ -210,12 +210,16 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
         text: 'Wall time, queue, runner time and billed minutes; with the sampler, CPU, memory and disk; the jobs; the top insights.',
       },
       {
-        name: 'Jobs, List',
-        text: 'Steps with duration, share of the job, trend against history and, with the sampler, the footprint of each step.',
+        name: 'Pipeline, Canvas',
+        text: 'Every job as a box, with lines to the jobs it waits for. The strip in a box is its steps, each as wide as the time it took. A matrix is one box. Drag to move, zoom with Ctrl and the wheel, and click a step to open its log.',
       },
       {
-        name: 'Jobs, Timeline',
-        text: 'The jobs on one time axis, with the critical path marked, queue time optional and a detail panel for the job you pick.',
+        name: 'Pipeline, Timeline',
+        text: 'The jobs on one time axis, with the longest path marked and the time each one waited for a runner. Zoom in down to single seconds; open a matrix to see its jobs and a job to see its steps.',
+      },
+      {
+        name: 'Jobs, List',
+        text: 'Steps with duration, share of the job, trend against history and, with the sampler, the footprint of each step.',
       },
       { name: 'Jobs, Shards', text: 'Only for matrix groups: the slowest shard against an even split.' },
       {

@@ -1,0 +1,59 @@
+import { tickLabel } from '../../../lib/chart/tickLabel'
+import { boxPath, INKS, type InkTone, type Word } from './ink'
+
+const SVG = 'http://www.w3.org/2000/svg'
+
+const LABEL_ROOM = 52
+
+/** The elements of a timeline that are written outside React, so that a zoom draws them again and nothing else. */
+export type TimeInk = {
+  paths: (paths: ReadonlyMap<InkTone, string>) => void
+  words: (words: readonly Word[]) => void
+  ticks: (ticks: readonly number[], at: (second: number) => number, end: number) => void
+}
+
+const pool = <E extends Element>(parent: Element | null, make: () => E): ((count: number) => E[]) => {
+  const made: E[] = []
+  return (count) => {
+    while (made.length < count) {
+      const el = make()
+      parent?.append(el)
+      made.push(el)
+    }
+    made.forEach((el, i) => el.toggleAttribute('hidden', i >= count))
+    return made.slice(0, count)
+  }
+}
+
+/** Finds the paths, the names of the steps and the ruler of one timeline. */
+export const createTimeInk = (host: HTMLElement): TimeInk => {
+  const inks = new Map(INKS.map((tone) => [tone, host.querySelector<SVGPathElement>(`[data-ink="${tone}"]`)]))
+  const notches = host.querySelector<SVGPathElement>('[data-notches]')
+  const spans = pool(host.querySelector('[data-words]'), () => document.createElement('span'))
+  const labels = pool(host.querySelector('[data-ticks]'), () => document.createElementNS(SVG, 'text'))
+  return {
+    paths: (paths) => {
+      for (const [tone, el] of inks) if (tone !== 'rule') el?.setAttribute('d', paths.get(tone) ?? '')
+    },
+    words: (words) => {
+      spans(words.length).forEach((el, i) => {
+        const word = words[i]
+        if (!word) return
+        if (el.textContent !== word.text) el.textContent = word.text
+        el.className = `tl-word is-${word.tone}`
+        el.style.inlineSize = `${word.width}px`
+        el.style.transform = `translate(${word.x}px, ${word.y}px) translateY(-50%)`
+      })
+    },
+    ticks: (ticks, at, end) => {
+      notches?.setAttribute('d', ticks.map((t) => boxPath(at(t), 0, 1, 10)).join(''))
+      const named = ticks.filter((t) => t === 0 || end - at(t) >= LABEL_ROOM)
+      labels(named.length).forEach((el, i) => {
+        const tick = named[i] ?? 0
+        const text = tickLabel(tick)
+        if (el.textContent !== text) el.textContent = text
+        el.setAttribute('x', String(at(tick) + 6))
+      })
+    },
+  }
+}

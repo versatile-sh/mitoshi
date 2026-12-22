@@ -1,0 +1,456 @@
+import { createExternalStore, type ExternalStore } from '../../../lib/externalStore'
+import { MOTION, prefersReducedMotion } from '../../../lib/motion'
+import { clamp } from '../../../lib/stats'
+import { isModalOpen } from '../../../ui'
+import { endOfGroup, rowAt, rowOf, stretchOfJob, topsOf, usualRow, type Entry } from '../timeline'
+import { listenHands, listenZoomKeys, type Spot } from './gestures'
+import { boxPath, hitIn, inkOf, type Hit, type Plot, type Scene } from './ink'
+import {
+  fitSight,
+  heldSight,
+  nextZoom,
+  pivotOf,
+  pointAt,
+  pxOf,
+  rowPxOf,
+  sightAt,
+  sightOf,
+  sightOfRow,
+  slideSight,
+  spotOf,
+  startSight,
+  ticksIn,
+  viewOf,
+  wordsAt,
+  type Point,
+  type Reach,
+  type Sight,
+  type Stretch,
+} from './sight'
+import { timedPieces, type Piece } from './strip'
+import { createTimeInk, type TimeInk } from './timeInk'
+
+type Box = { left: number; right: number; top: number; bottom: number }
+
+/** What the pointer is on: a row, whether it is too low to say what it is, and the piece in it; `box` is where that is on the screen. */
+export type Under = { entry: Entry; low: boolean; hit: Hit | null; box: Box }
+
+/** The surface of a timeline: it owns what is in sight, in time and in the rows, and draws it outside React. */
+export type TimeStage = {
+  percent: ExternalStore<number>
+  attach: (host: HTMLElement | null) => (() => void) | undefined
+  draw: (scene: Scene) => void
+  zoom: (direction: 1 | -1) => void
+  fit: () => void
+  bring: (at: Stretch) => void
+  under: (at: { clientX: number; clientY: number }) => Under | null
+}
+
+type Parts = {
+  host: HTMLElement
+  ruler: HTMLElement
+  plot: HTMLElement
+  names: HTMLElement
+  thumb: HTMLElement | null
+  rules: SVGPathElement | null
+  now: SVGPathElement | null
+  ink: TimeInk
+  scroller: Element
+}
+
+const NAME_ROOM = 26
+
+const BLOCK_NAME = 12
+
+const SAME_SPOT = 2
+
+const LEAST_ROOM = 160
+
+type PiecesAt = (job: number, px: number) => readonly Piece[]
+
+const noPieces: PiecesAt = () => []
+
+const scrollerOf = (host: HTMLElement): Element => {
+  for (let el: HTMLElement | null = host; el; el = el.parentElement)
+    if (/auto|scroll/.test(getComputedStyle(el).overflowY)) return el
+  return document.scrollingElement ?? document.documentElement
+}
+
+const partsOf = (host: HTMLElement): Parts | null => {
+  const ruler = host.querySelector<HTMLElement>('[data-ruler]')
+  const plot = host.querySelector<HTMLElement>('[data-plot]')
+  const names = host.querySelector<HTMLElement>('[data-names]')
+  if (!ruler || !plot || !names) return null
+  return {
+    host,
+    ruler,
+    plot,
+    names,
+    thumb: host.querySelector<HTMLElement>('[data-sight]'),
+    rules: host.querySelector<SVGPathElement>('[data-ink="rule"]'),
+    now: host.querySelector<SVGPathElement>('[data-ink="now"]'),
+    ink: createTimeInk(host),
+    scroller: scrollerOf(host),
+  }
+}
+
+const barsOver = (host: HTMLElement): number => {
+  const bars = host.closest('.page')?.querySelectorAll<HTMLElement>('.page-bars, .page-bars > .section-tabs')
+  return [...(bars ?? [])].find((el) => el.offsetHeight > 0)?.offsetHeight ?? 0
+}
+
+const settle = (t: number): number => 1 - (1 - t) ** 3
+
+const piecesFrom = (scene: Scene): PiecesAt => {
+  let at = 0
+  let known = new Map<number, readonly Piece[]>()
+  return (job, px) => {
+    if (px !== at) {
+      at = px
+      known = new Map()
+    }
+    const strip = scene.strips.get(job)
+    const made = known.get(job) ?? (strip ? timedPieces(strip, px) : [])
+    known.set(job, made)
+    return made
+  }
+}
+
+export const createTimeStage = (): TimeStage => {
+  const percent = createExternalStore(100)
+  let parts: Parts | null = null
+  let scene: Scene | null = null
+  let piecesAt = noPieces
+  let reach: Reach = { span: 0, width: 0, rows: 0, row: 40, height: 0, first: 0 }
+  let sight: Sight = { zoom: 1, from: 0, top: 0 }
+  let mode: 'start' | 'fit' | 'free' = 'start'
+  let tops: readonly number[] = [0]
+  let said: string[] = []
+  let least = 30
+  let stacked = false
+  let kept: { point: Point; spot: Spot; sight: Sight } | null = null
+  let goal: Sight | null = null
+  let waiting = 0
+  let gliding = 0
+  let drawn = { top: 0, bottom: 0 }
+  let known = 0
+  let stuck = 0
+
+  const ready = (): boolean => scene !== null && reach.span > 0 && reach.width > 0 && reach.height > 0
+
+  const edge = ({ ruler, scroller }: Parts): number =>
+    Math.max(0, scroller.getBoundingClientRect().top) + stuck + ruler.offsetHeight
+  const topNow = (at: Parts): number =>
+    at.scroller === at.host ? at.host.scrollTop : edge(at) - at.names.getBoundingClientRect().top
+  const measure = (at: Parts): void => {
+    const { host, ruler, plot, names, scroller } = at
+    const pane = scroller === host
+    const foot = pane ? 0 : (host.parentElement?.querySelector<HTMLElement>('[data-foot]')?.offsetHeight ?? 0)
+    stuck = pane ? 0 : barsOver(host)
+    least = Number.parseFloat(getComputedStyle(names).gridAutoRows) || least
+    stacked = plot.offsetLeft === names.offsetLeft
+    known = topNow(at)
+    const first = pane ? 0 : Math.min(0, known - scroller.scrollTop)
+    const room = scroller.clientHeight - stuck - ruler.offsetHeight - foot + first
+    reach = { ...reach, width: plot.clientWidth, height: Math.max(LEAST_ROOM, room), first }
+  }
+
+  const plotNow = (): Plot => {
+    const row = rowPxOf(sight, reach)
+    return {
+      px: pxOf(sight, reach),
+      from: sight.from,
+      width: reach.width,
+      row,
+      above: stacked && wordsAt(row, true) === 'all' ? NAME_ROOM : 0,
+      dot: 1 / (devicePixelRatio || 1),
+    }
+  }
+  const settled = (): void => {
+    mode = sight.zoom <= fitSight(reach).zoom * 1.001 ? 'fit' : sight.zoom === 1 ? 'start' : 'free'
+  }
+  const say = (row: number): void => {
+    if (!parts || !scene) return
+    const { entries } = scene
+    const plain = wordsAt(row, stacked)
+    const rows = parts.names.children
+    entries.forEach((e, i) => {
+      const high = ((tops[i + 1] ?? 0) - (tops[i] ?? 0)) * row
+      const block = (): boolean =>
+        e.type === 'group' &&
+        e.open &&
+        ((tops[endOfGroup(entries, i)] ?? 0) - (tops[i] ?? 0)) * row >= BLOCK_NAME
+      const own = e.type === 'group' && !e.open ? wordsAt(high, stacked) : plain
+      const words = own === 'mark' && !stacked && block() ? 'block' : own
+      if (said[i] === words) return
+      said[i] = words
+      if (rows[i]?.getAttribute('data-say') !== words) rows[i]?.setAttribute('data-say', words)
+    })
+  }
+  const ticks = (plot: Plot): void => {
+    if (!parts || !scene) return
+    const at = (second: number): number => Math.round((second - plot.from) * plot.px)
+    const seen = ticksIn(plot.from, Math.min(scene.span, plot.from + plot.width / plot.px), plot.px)
+    const height = Math.max(reach.rows * plot.row, viewOf(reach))
+    const from = Math.max(0, drawn.top)
+    const tall = Math.max(0, Math.min(height, drawn.bottom) - from)
+    parts.ink.ticks(seen, at, at(scene.span))
+    parts.rules?.setAttribute('d', seen.map((t) => boxPath(at(t), from, 1, tall)).join(''))
+    parts.now?.setAttribute('d', scene.now === null ? '' : `M${at(scene.now) + 0.5} ${from}v${tall}`)
+  }
+  const paint = (): void => {
+    if (!parts || !scene) return
+    const plot = plotNow()
+    const view = viewOf(reach)
+    drawn = { top: sight.top - view, bottom: sight.top + view * 2 }
+    const rows = {
+      first: rowAt(tops, drawn.top / plot.row),
+      last: rowAt(tops, drawn.bottom / plot.row) + 1,
+    }
+    const { paths, words } = inkOf(scene, tops, rows, plot, (job) => piecesAt(job, plot.px))
+    parts.ink.paths(paths)
+    parts.ink.words(words)
+    ticks(plot)
+  }
+  const scroll = (at: Parts): void => {
+    if (Math.abs(sight.top - known) < 0.5) return
+    at.scroller.scrollTop += sight.top - topNow(at)
+    known = topNow(at)
+    if (known === sight.top) return
+    const next = { ...sight, top: known }
+    if (kept?.sight === sight) kept.sight = next
+    sight = next
+  }
+  const show = (): void => {
+    cancelAnimationFrame(waiting)
+    waiting = 0
+    if (!parts || !ready()) return
+    const { host, names, thumb } = parts
+    const row = rowPxOf(sight, reach)
+    names.style.blockSize = `${reach.rows * row}px`
+    say(row)
+    scroll(parts)
+    paint()
+    const px = pxOf(sight, reach)
+    const start = clamp(sight.from / reach.span, 0, 1)
+    const share = clamp((sight.from + reach.width / px) / reach.span, 0, 1) - start
+    thumb?.style.setProperty('transform', `translateX(${start * 100}%) scaleX(${share})`)
+    host.toggleAttribute('data-zoomed', sight.zoom > 1.001)
+    percent.set(Math.round(sight.zoom * 100))
+  }
+  const soon = (): void => {
+    waiting ||= requestAnimationFrame(show)
+  }
+  const stop = (): void => {
+    cancelAnimationFrame(gliding)
+    gliding = 0
+    goal = null
+  }
+  const glide = (to: Sight): void => {
+    stop()
+    if (prefersReducedMotion() || !ready()) {
+      sight = to
+      settled()
+      show()
+      return
+    }
+    const middle = { x: reach.width / 2, y: viewOf(reach) / 2 }
+    const point = pointAt(sight, middle, reach)
+    const last = spotOf(to, point, reach)
+    const { zoom } = sight
+    const begin = performance.now()
+    goal = to
+    const step = (now: number): void => {
+      const e = settle(clamp((now - begin) / MOTION.morph, 0, 1))
+      const spot = { x: middle.x + (last.x - middle.x) * e, y: middle.y + (last.y - middle.y) * e }
+      sight = e === 1 ? to : sightAt(point, spot, zoom * (to.zoom / zoom) ** e, reach)
+      gliding = e === 1 ? 0 : requestAnimationFrame(step)
+      if (e === 1) goal = null
+      if (e === 1) settled()
+      show()
+    }
+    gliding = requestAnimationFrame(step)
+  }
+
+  const place = (again = true): void => {
+    stop()
+    if (!ready()) return
+    if (mode === 'start') sight = heldSight({ ...startSight(reach), top: known }, reach)
+    else sight = mode === 'fit' && again ? fitSight(reach) : heldSight(sight, reach)
+    show()
+  }
+  const worth = (): void => {
+    if (!scene || !parts) return
+    const row = usualRow(reach.height, scene.atFirst, least)
+    tops = topsOf(scene.entries, row)
+    reach = { ...reach, row, rows: tops.at(-1) ?? 0, span: scene.span }
+    parts.names.style.gridTemplateRows = scene.entries
+      .map((_, i) => `minmax(0,${((tops[i + 1] ?? 0) - (tops[i] ?? 0)).toFixed(4)}fr)`)
+      .join(' ')
+  }
+  const measured = (): void => {
+    if (!parts) return
+    const { width, height, first } = reach
+    measure(parts)
+    parts.host.style.setProperty('--tl-stick', `${stuck}px`)
+    if (width === reach.width && height === reach.height && first === reach.first) return
+    worth()
+    place()
+  }
+  const scrolled = (): void => {
+    if (!parts || !ready() || waiting || gliding) return
+    known = topNow(parts)
+    if (Math.abs(known - sight.top) < 0.5) return
+    sight = { ...sight, top: known }
+    const view = viewOf(reach)
+    if (known < drawn.top + view / 2 || known + view * 1.5 > drawn.bottom) soon()
+  }
+
+  const turn = (zoom: number, spot: Spot): void => {
+    stop()
+    const same = kept?.sight === sight && Math.hypot(kept.spot.x - spot.x, kept.spot.y - spot.y) <= SAME_SPOT
+    const point = same && kept ? kept.point : pointAt(sight, spot, reach)
+    sight = sightAt(point, spot, zoom, reach)
+    settled()
+    kept = { point, spot, sight }
+    soon()
+  }
+  const pickedRow = (): number => {
+    const key = scene ? rowOf(scene.entries, scene.picked) : null
+    return key === null || !scene ? -1 : scene.entries.findIndex((e) => e.key === key)
+  }
+  const pickedAt = (): (Stretch & { row: number }) | null => {
+    const index = pickedRow()
+    const entry = scene?.entries[index]
+    if (!entry || entry.type === 'step') return null
+    const row = entry.type === 'job' ? entry.row : entry.rows.find((r) => r.job.id === scene?.picked)
+    const stretch = stretchOfJob(row)
+    return stretch && { ...stretch, row: ((tops[index] ?? 0) + (tops[index + 1] ?? 0)) / 2 }
+  }
+  const starts = (): Point[] =>
+    (scene?.entries ?? []).flatMap((e, i) => {
+      const row = ((tops[i] ?? 0) + (tops[i + 1] ?? 0)) / 2
+      const jobs = e.type === 'job' ? [e.row] : e.type === 'group' && !e.open ? e.rows : []
+      return jobs.flatMap((r) => r.steps.map((s) => ({ at: s.from, row })))
+    })
+  const press = (direction: 1 | -1): void => {
+    if (!ready()) return
+    const from = goal ?? sight
+    const row = rowPxOf(from, reach)
+    const seen = {
+      from: from.from,
+      to: from.from + reach.width / pxOf(from, reach),
+      top: from.top / row,
+      bottom: (from.top + viewOf(reach)) / row,
+    }
+    const same = kept?.sight === from ? kept : null
+    const point = same?.point ?? pivotOf(seen, pickedAt(), starts())
+    const spot = same?.spot ?? spotOf(from, point, reach)
+    const to = sightAt(point, spot, nextZoom(from.zoom, direction), reach)
+    kept = { point, spot, sight: to }
+    glide(to)
+    mode = 'free'
+  }
+  const fit = (): void => {
+    if (!parts || !ready()) return
+    measure(parts)
+    worth()
+    glide(fitSight(reach))
+    mode = 'fit'
+  }
+  const spotIn = (at: Spot): Spot | null => {
+    if (!parts) return null
+    const host = parts.host.getBoundingClientRect()
+    return {
+      x: clamp(at.x + host.left - parts.plot.getBoundingClientRect().left, 0, reach.width),
+      y: at.y + host.top - edge(parts),
+    }
+  }
+
+  return {
+    percent,
+    attach: (el) => {
+      if (!el) return undefined
+      parts = partsOf(el)
+      said = []
+      const observer = new ResizeObserver(measured)
+      if (parts) {
+        observer.observe(parts.scroller)
+        observer.observe(parts.plot)
+      }
+      const stopHands = listenHands(el, {
+        pan: (dx, dy) => {
+          if (!ready()) return
+          stop()
+          sight = slideSight(sight, dx, dy, reach)
+          soon()
+        },
+        zoom: (factor, at) => {
+          const spot = spotIn(at)
+          if (ready() && spot) turn(sight.zoom * factor, spot)
+        },
+        scroll: (dx, dy) => {
+          if (sight.zoom <= 1 || Math.abs(dx) <= Math.abs(dy)) return false
+          stop()
+          sight = slideSight(sight, -dx, 0, reach)
+          soon()
+          return true
+        },
+        moving: () => undefined,
+      })
+      const stopKeys = listenZoomKeys({ zoom: press, fit, blocked: isModalOpen })
+      document.addEventListener('scroll', scrolled, { capture: true, passive: true })
+      return () => {
+        stop()
+        cancelAnimationFrame(waiting)
+        waiting = 0
+        observer.disconnect()
+        stopHands()
+        stopKeys()
+        document.removeEventListener('scroll', scrolled, { capture: true })
+        parts = null
+      }
+    },
+    draw: (next) => {
+      const grew = scene !== null && scene.atFirst.join() !== next.atFirst.join()
+      const picked = next.picked !== null && next.picked !== scene?.picked
+      scene = next
+      piecesAt = piecesFrom(next)
+      said = []
+      worth()
+      if (gliding) show()
+      else place(grew)
+      const index = picked && ready() ? pickedRow() : -1
+      if (index < 0) return
+      sight = sightOfRow(sight, tops[index] ?? 0, tops[index + 1] ?? 0, reach)
+      show()
+    },
+    zoom: press,
+    fit,
+    bring: (at) => {
+      if (!ready() || sight.zoom <= 1) return
+      const to = sightOf(goal ?? sight, at, reach)
+      if (to !== (goal ?? sight)) glide(to)
+    },
+    under: ({ clientX, clientY }) => {
+      if (!parts || !scene || !ready()) return null
+      const plot = plotNow()
+      const rows = parts.names.getBoundingClientRect()
+      const { left } = parts.plot.getBoundingClientRect()
+      const y = (clientY - rows.top) / plot.row
+      const index = rowAt(tops, y)
+      const entry = scene.entries[index]
+      if (!entry || y < 0 || y > reach.rows) return null
+      const low = said[index] === 'name' || said[index] === 'mark' || said[index] === 'block'
+      const x = clientX - left
+      const hit = x < 0 ? null : hitIn(scene, entry, x, plot, (job) => piecesAt(job, plot.px))
+      const box = {
+        left: low || !hit ? clientX - 1 : left + hit.left,
+        right: low || !hit ? clientX + 1 : left + hit.right,
+        top: rows.top + (tops[index] ?? 0) * plot.row,
+        bottom: rows.top + (tops[index + 1] ?? 0) * plot.row,
+      }
+      return { entry, low, hit, box }
+    },
+  }
+}

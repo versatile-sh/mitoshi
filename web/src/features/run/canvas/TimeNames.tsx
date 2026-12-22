@@ -5,7 +5,7 @@ import { StatusIcon, statusLook } from '../../../ui'
 import { Caret } from '../Caret'
 import { readout, type JobRow } from '../chart'
 import { groupLook, jobDuration } from '../derive'
-import { foldedLines, type Entry, type GroupEntry, type JobEntry, type StepEntry } from '../timeline'
+import { isSmall, type Entry, type GroupEntry, type JobEntry, type StepEntry } from '../timeline'
 import { MissNote } from './MissNote'
 import type { CacheCount } from './strip'
 
@@ -23,48 +23,64 @@ export const timeText = ({ job, kind }: JobRow, drift: number): string => {
   }
 }
 
-const keepInSight = (row: HTMLElement | null): void => row?.scrollIntoView({ block: 'nearest' })
-
 const missedText = ({ miss }: CacheCount): string =>
   miss > 0 ? `, ${plural(miss, 'cache miss', 'cache misses')}` : ''
 
-const GroupName = ({ entry, caches, stop }: { entry: GroupEntry; caches: CacheCount; stop: boolean }) => {
-  const { lane, open, rows, slowest_s } = entry
+type GroupNameProps = { entry: GroupEntry; caches: CacheCount; picked: boolean; stop: boolean }
+
+const GroupName = ({ entry, caches, picked, stop }: GroupNameProps) => {
+  const { lane, open, rows, slowest_s, failed } = entry
   const [first] = rows
   const look = groupLook(lane.jobs)
   const ran = rows.some((r) => r.kind === 'ran')
   const time = ran || !first ? duration(slowest_s) : timeText(first, 0)
-  const text = `${plural(rows.length, 'job')}${ran ? `, the longest took ${time}` : ''}${missedText(caches)}`
+  const { label: state, tone } = statusLook(look.status, look.conclusion)
+  const text = [
+    `${state}: ${plural(rows.length, 'job')}`,
+    failed > 0 ? `, ${failed} failed` : '',
+    ran ? `, the longest took ${time}` : '',
+    missedText(caches),
+  ].join('')
   return (
     <li
-      className="tl-name is-group"
+      className={`tl-name is-group${isSmall(rows.length) || open ? '' : ' is-tall'}${picked ? ' is-picked' : ''}`}
       data-row={entry.key}
-      style={open ? undefined : { ['--tl-more' as string]: `${foldedLines(rows.length).height}px` }}
+      data-tone={tone}
     >
-      <button
-        type="button"
-        className="tl-pick"
-        data-tl-focus
-        data-tl-key={entry.key}
-        data-tl-open={open}
-        data-group={entry.key}
-        tabIndex={stop ? 0 : -1}
-        aria-expanded={open}
-        aria-label={`${lane.label}: ${statusLook(look.status, look.conclusion).label}. ${text}`}
-      >
-        <span className="tl-lead">
-          <span className="tl-fold">
-            <Caret open={open} />
+      <div className="tl-cell">
+        <button
+          type="button"
+          className="tl-pick"
+          data-tl-focus
+          data-tl-key={entry.key}
+          data-tl-open={open}
+          data-group={entry.key}
+          tabIndex={stop ? 0 : -1}
+          aria-expanded={open}
+          aria-label={`${lane.label}. ${text}`}
+        >
+          <span className="tl-lead">
+            <span className="tl-fold">
+              <Caret open={open} />
+            </span>
+            <StatusIcon status={look.status} conclusion={look.conclusion} size={14} />
           </span>
-          <StatusIcon status={look.status} conclusion={look.conclusion} size={14} />
-        </span>
-        <span className="tl-text" data-full={lane.label} data-note={text}>
-          {lane.label}
-        </span>
-        <span className="tl-count">{rows.length}</span>
-        <MissNote caches={caches} nameOf={(id) => lane.jobs.find((j) => j.id === id)?.name ?? lane.label} />
-        <em className="mono">{time}</em>
-      </button>
+          <span className="tl-what">
+            <span className="tl-text" data-full={lane.label} data-note={text}>
+              {lane.label}
+            </span>
+            <span className="tl-count">{rows.length}</span>
+            <span className="tl-notes">
+              {failed > 0 && !open ? <span className="note is-fail">{failed} failed</span> : null}
+              <MissNote
+                caches={caches}
+                nameOf={(id) => lane.jobs.find((j) => j.id === id)?.name ?? lane.label}
+              />
+            </span>
+          </span>
+          <em className="mono">{time}</em>
+        </button>
+      </div>
     </li>
   )
 }
@@ -80,46 +96,49 @@ type JobNameProps = {
 
 const JobName = ({ entry, caches, picked, drift, wall, stop }: JobNameProps) => {
   const { job, row, name, expandable, expanded } = entry
-  const text = `${readout(row, drift, wall)}${row.critical ? ' · on the longest path' : ''}${missedText(caches)}`
+  const { label: state, tone } = statusLook(job.status, job.conclusion)
+  const text = `${state}, ${readout(row, drift, wall)}${row.critical ? ' · on the longest path' : ''}${missedText(caches)}`
   return (
     <li
       className={`tl-name${entry.nested ? ' is-nested' : ''}${picked ? ' is-picked' : ''}`}
       data-row={entry.key}
-      ref={picked ? keepInSight : undefined}
+      data-tone={tone}
     >
-      {expandable ? (
+      <div className="tl-cell">
+        {expandable ? (
+          <button
+            type="button"
+            className="tl-fold"
+            data-fold={job.id}
+            tabIndex={-1}
+            aria-expanded={expanded}
+            aria-label={`Steps of ${job.name}`}
+          >
+            <Caret open={expanded} />
+          </button>
+        ) : (
+          <span className="tl-fold" aria-hidden />
+        )}
         <button
           type="button"
-          className="tl-fold"
-          data-fold={job.id}
-          tabIndex={-1}
-          aria-expanded={expanded}
-          aria-label={`Steps of ${job.name}`}
+          className="tl-pick"
+          data-tl-focus
+          data-tl-key={entry.key}
+          data-tl-open={expandable ? expanded : undefined}
+          data-pick={job.id}
+          tabIndex={stop ? 0 : -1}
+          aria-pressed={picked}
+          aria-controls={picked ? 'job-detail' : undefined}
+          aria-label={`${job.name}. ${text}`}
         >
-          <Caret open={expanded} />
+          <StatusIcon status={job.status} conclusion={job.conclusion} size={14} />
+          <span className="tl-text" data-full={job.name} data-note={text}>
+            {name}
+          </span>
+          <MissNote caches={caches} nameOf={() => job.name} />
+          <em className="mono">{timeText(row, drift)}</em>
         </button>
-      ) : (
-        <span className="tl-fold" aria-hidden />
-      )}
-      <button
-        type="button"
-        className="tl-pick"
-        data-tl-focus
-        data-tl-key={entry.key}
-        data-tl-open={expandable ? expanded : undefined}
-        data-pick={job.id}
-        tabIndex={stop ? 0 : -1}
-        aria-pressed={picked}
-        aria-controls={picked ? 'job-detail' : undefined}
-        aria-label={`${job.name}: ${statusLook(job.status, job.conclusion).label}. ${text}`}
-      >
-        <StatusIcon status={job.status} conclusion={job.conclusion} size={14} />
-        <span className="tl-text" data-full={job.name} data-note={text}>
-          {name}
-        </span>
-        <MissNote caches={caches} nameOf={() => job.name} />
-        <em className="mono">{timeText(row, drift)}</em>
-      </button>
+      </div>
     </li>
   )
 }
@@ -130,21 +149,23 @@ const StepName = ({ entry, stop }: { entry: StepEntry; stop: boolean }) => {
   const time = duration(bar.to - bar.from)
   return (
     <li className={`tl-name is-step${entry.nested ? ' is-nested' : ''}`} data-row={entry.key}>
-      <button
-        type="button"
-        className="tl-pick"
-        data-tl-focus
-        data-tl-key={entry.key}
-        data-pick={job.id}
-        data-step={bar.number}
-        tabIndex={stop ? 0 : -1}
-        aria-label={`Step ${bar.number}, ${label.full}: ${time}. Open its log`}
-      >
-        <span className="tl-text" data-full={label.full}>
-          {label.text}
-        </span>
-        <em className="mono">{time}</em>
-      </button>
+      <div className="tl-cell">
+        <button
+          type="button"
+          className="tl-pick"
+          data-tl-focus
+          data-tl-key={entry.key}
+          data-pick={job.id}
+          data-step={bar.number}
+          tabIndex={stop ? 0 : -1}
+          aria-label={`Step ${bar.number}, ${label.full}: ${time}. Open its log`}
+        >
+          <span className="tl-text" data-full={label.full} data-note={time}>
+            {label.text}
+          </span>
+          <em className="mono">{time}</em>
+        </button>
+      </div>
     </li>
   )
 }
@@ -161,7 +182,7 @@ export type TimeNameProps = {
 /** The left cell of one row of the timeline: what ran, how it ended and how long it took. */
 export const TimeName = memo(({ entry, caches, picked, drift, wall, stop }: TimeNameProps) =>
   entry.type === 'group' ? (
-    <GroupName entry={entry} caches={caches} stop={stop} />
+    <GroupName entry={entry} caches={caches} picked={picked} stop={stop} />
   ) : entry.type === 'job' ? (
     <JobName entry={entry} caches={caches} picked={picked} drift={drift} wall={wall} stop={stop} />
   ) : (

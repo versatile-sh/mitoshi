@@ -1,11 +1,6 @@
 .pane-pipeline {
   --frame-cols: minmax(18rem, 5fr) minmax(0, 11fr);
 }
-@media (max-height: 46rem) {
-  .pane-pipeline .tl-keys {
-    display: none;
-  }
-}
 .pr-commits {
   display: grid;
   justify-items: stretch;

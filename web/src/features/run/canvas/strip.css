@@ -50,6 +50,46 @@
 .piece.is-left {
   --piece: var(--line);
 }
+.job-lines {
+  position: absolute;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.job-line {
+  fill: none;
+  stroke: var(--work);
+}
+.job-line.is-idle {
+  stroke: var(--idle);
+}
+.job-line.is-hit {
+  stroke: var(--hit);
+}
+.job-line.is-part {
+  stroke: color-mix(in srgb, var(--hit) 65%, transparent);
+}
+.job-line.is-live {
+  stroke: var(--running);
+}
+.job-line.is-left {
+  stroke: var(--line);
+}
+.job-line.is-wait {
+  stroke: var(--queued);
+  stroke-width: 1px;
+}
+.job-line:is(.is-miss, .is-fail),
+.job-lines .is-picked > .job-line:not(.is-wait) {
+  stroke-width: 5px;
+}
+.job-line.is-miss {
+  stroke: var(--miss);
+}
+.job-line.is-fail {
+  stroke: var(--danger);
+}
 .note {
   display: inline-flex;
   flex: none;
@@ -61,6 +101,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35em;
+}
+.note.is-fail {
+  color: var(--danger);
 }
 .miss-note {
   box-sizing: content-box;
