@@ -9,9 +9,9 @@ const steps = released
       ['Open the dashboard', 'mitoshi serve --open'],
     ]
   : [
-      ['Get the source', 'git clone https://github.com/versatile-sh/mitoshi && cd mitoshi'],
-      ['Build the dashboard, with pnpm', '(cd web && pnpm install --frozen-lockfile && pnpm build)'],
-      ['Open it, with Go 1.27', 'go run ./cmd/mitoshi serve --open'],
+      ['Get the source', 'git clone https://github.com/versatile-sh/mitoshi'],
+      ['Build the dashboard, with pnpm', 'cd mitoshi/web && pnpm install && pnpm build'],
+      ['Open it, with Go 1.27', 'cd .. && go run ./cmd/mitoshi serve --open'],
     ];
 
 /** The commands that open the dashboard today and the two pages that go further. */

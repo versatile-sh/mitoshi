@@ -30,9 +30,10 @@ The build ends with five checks that fail it: the patches are applied, no intern
 | Path | Holds |
 | --- | --- |
 | `app/routes/` | The routes: `home`, `docs`, `not-found`, `search` |
-| `app/components/` | Site chrome, the landing sections and `screens/` (the live timeline and resource table) |
-| `app/lib/` | Copy (`copy.ts`), sample data (`sample.ts`), the button skin, the copy hook, SEO helpers |
-| `app/*.css` | Tokens and base (`app.css`), frame and controls (`frame.css`), docs (`docs.css`), landing (`landing.css`), screens (`screens.css`) |
+| `app/components/` | Site chrome, one file for each section of the landing page and the pieces they share: `run-picture` (the jobs as one SVG), `minutes` (the axis), `shot` (a picture of the panel) |
+| `app/lib/` | Copy (`copy.ts`), the findings of the recorded run (`findings.ts`), the pictures of the panel (`shot-files.ts`), the button skin, the copy hook, SEO helpers |
+| `app/*.css` | Tokens and base (`app.css`), frame and controls (`frame.css`), docs (`docs.css`), the ground of the landing page (`landing.css`), its first view (`live-run.css`) and its other sections (`story.css`) |
+| `src/run.json`, `src/readings.json` | The run the landing page draws and the CPU and memory readings under its longest job, written by `scripts/build-run.ts` |
 | `src/nav.ts` | The one source of the docs navigation: groups, entries, descriptions, the route of each source file |
 | `src/markdown.ts` | Link rewriting, MDX escaping and image handling for the generated pages |
 | `src/site.ts` | The constants of the site: URLs, the install command, the skill path, the `released` switch |
@@ -45,9 +46,15 @@ The build ends with five checks that fail it: the patches are applied, no intern
 
 The schema reference is built from `docs/config.schema.json`.
 
+## The run and the log of the landing page
+
+The page draws one recorded run of `versatile-sh/vtc`. `bun scripts/build-run.ts` reads it from the demo data in `web/public/demo` and writes `src/run.json` and `src/readings.json`; `src/run.test.ts` and `src/findings.test.ts` hold the figures the page names to those files.
+
+`public/media/log.webp` is a whole `go test -v` log, one pixel for each character. `bun scripts/build-log.ts <log file>` draws it again; the line count and the line of the cause are in `app/components/log-lines.tsx`.
+
 ## Pictures of the panel
 
-The tour of the landing page and the guides show the panel with its demo data. `app/lib/shot-files.ts` names the page behind each picture, by its id in `web/e2e/pages.ts`. After a change of the panel, from the root of the repository, with ImageMagick and `avifenc` installed:
+Two sections of the landing page and the first guide show the panel with its demo data. `app/lib/shot-files.ts` holds, for each picture, the address in the panel, the window and the part of it that is kept. After a change of the panel, from the root of the repository, with ImageMagick and `avifenc` installed:
 
 ```sh
 (cd web && pnpm build) && go build ./cmd/mitoshi
@@ -55,7 +62,7 @@ The tour of the landing page and the guides show the panel with its demo data. `
 (cd docs/site && bun scripts/build-shots.ts ../../web/captures)
 ```
 
-`pnpm captures` opens each page as the layout suite does, in both themes, at a fixed time of the demo.
+`pnpm captures` opens each address in both themes, at a fixed time of the demo. On a wide window the words of the page stand in the empty parts of these pictures: after a new capture, look at the sections `#why` and `#tests` at 1280, 1366 and 1904 pixels. Their places are in `app/story.css`.
 
 ## Install route and the release switch
 

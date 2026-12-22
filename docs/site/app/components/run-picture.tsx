@@ -19,7 +19,7 @@ const shapes = {
 const box = `0 0 ${wall} ${jobs.length}`;
 const percent = (part: number, whole: number) => `${+((part / whole) * 100).toFixed(2)}%`;
 
-/** The shape of the whole run in one tone, always on screen. */
+/** The shape of the whole run in one tone. */
 export function RunShape() {
   return (
     <svg className="run-ghost" viewBox={box} preserveAspectRatio="none" aria-hidden="true">

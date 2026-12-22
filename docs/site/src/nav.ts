@@ -153,6 +153,7 @@ export const docRoutes = {
   tui: '/docs/guides/terminal-dashboard',
   diagnosis: '/docs/guides/detectors-and-diagnosis',
   portal: '/docs/guides/portal',
+  tests: '/docs/guides/end-to-end-tests',
   config: '/docs/config/configuration',
   schema: '/docs/config/schema',
   api: '/docs/reference/api',

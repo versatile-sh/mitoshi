@@ -2,6 +2,16 @@ import { Check, Copy } from '@/components/icons';
 import { button } from '@/lib/skin';
 import { useCopy } from '@/lib/use-copy';
 
+/** A command that breaks only between its words, so that a flag keeps its dashes. */
+export function Command({ text }: { text: string }) {
+  return text.split(' ').flatMap((word, i) => [
+    i ? ' ' : '',
+    <span key={i} className="word">
+      {word}
+    </span>,
+  ]);
+}
+
 /** A command in a monospace box with one copy button that confirms in place. */
 export function CopyCommand({ command, label = 'Copy', prompt = false }: { command: string; label?: string; prompt?: boolean }) {
   const { state, copy } = useCopy(command);
@@ -14,7 +24,7 @@ export function CopyCommand({ command, label = 'Copy', prompt = false }: { comma
             ${' '}
           </span>
         ) : null}
-        {command}
+        <Command text={command} />
       </code>
       <button type="button" className={`${button({ variant: 'primary', size: 'sm' })} copy-button`} aria-label={label} onClick={copy} data-copied={copied || undefined}>
         <span className="idle">

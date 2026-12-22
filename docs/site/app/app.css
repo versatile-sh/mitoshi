@@ -78,7 +78,7 @@
   --space-6: 2rem;
   --space-7: 3rem;
   --space-8: 4.5rem;
-  --space-9: clamp(4.5rem, 3rem + 6vw, 9rem);
+  --space-9: clamp(4.5rem, 3rem + 4vw, 7rem);
 
   --frame: 76rem;
   --layout: calc(var(--frame) + 2 * var(--gutter));

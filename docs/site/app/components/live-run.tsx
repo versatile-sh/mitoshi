@@ -1,12 +1,12 @@
 import { memo, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Pause, Play, Replay } from '@/components/icons';
+import { Minutes } from '@/components/minutes';
 import { RunPicture, RunShape } from '@/components/run-picture';
 import { clock, jobs, runUrl, stepAt, tallyAt, wall, type Job } from '../../src/run';
 
 type Mode = 'playing' | 'held' | 'over';
 type Pick = { index: number; second: number };
 
-const minutes = Array.from({ length: Math.floor(wall / 300) + 1 }, (_, i) => i * 5);
 const Picture = memo(RunPicture);
 const Shape = memo(RunShape);
 
@@ -170,11 +170,7 @@ export function LiveRun({ children }: { children: React.ReactNode }) {
         <div className="run-found">{children}</div>
       </div>
       <div className="run-axis">
-        {minutes.map((minute) => (
-          <span key={minute} aria-hidden="true" style={{ left: `${+((minute * 60 * 100) / wall).toFixed(2)}%` }}>
-            {minute}m
-          </span>
-        ))}
+        <Minutes />
         <input
           ref={slider}
           type="range"

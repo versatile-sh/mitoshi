@@ -7,7 +7,6 @@
 .run {
   --lead: 300ms;
   --length: 9000ms;
-  --axis: 2.5rem;
   position: relative;
   display: grid;
   grid-template-rows: minmax(0, 1fr) var(--axis);
@@ -28,7 +27,7 @@
   touch-action: pan-y;
   cursor: ew-resize;
 }
-.run-plot svg:not(.icon) {
+:is(.run-plot, .evidence) svg:not(.icon) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -37,7 +36,7 @@
   fill: none;
   stroke-width: calc(100cqh / 28 * 0.54);
 }
-.run-plot svg path {
+:is(.run-plot, .evidence) svg path {
   vector-effect: non-scaling-stroke;
 }
 .run-ghost {
@@ -165,7 +164,12 @@
   column-gap: var(--space-3);
   padding-inline-start: var(--space-4);
 }
+.run-read,
+.run-found {
+  z-index: 1;
+}
 .run-clock {
+  background: var(--canvas);
   font: 500 clamp(1.5rem, 3vw, 3.25rem) / 1.1 var(--font-serif);
   letter-spacing: 0.015em;
 }
@@ -188,10 +192,15 @@
 }
 .run-found {
   position: absolute;
-  inset: calc(100% * 16.6 / 28) 0 auto 63.59%;
+  inset: calc(100% * 16 / 28 + 0.875rem) 0 auto 63.59%;
   padding-inline: var(--space-4);
   color: var(--muted);
   animation: run-found var(--length) linear var(--lead) both;
+}
+.run-tally,
+.run-found > * {
+  width: fit-content;
+  background: var(--canvas);
 }
 .run-found strong {
   display: block;
@@ -233,6 +242,7 @@
 
 .run-axis {
   position: relative;
+  min-height: var(--axis);
   border-top: var(--hairline) solid var(--line-strong);
   color: var(--muted);
   font: var(--text-meta) / var(--axis) var(--font-mono);
@@ -311,7 +321,8 @@
     font-size: 0;
   }
   .run-read {
-    inset: calc(100% * 3 / 28) 0 auto auto;
+    inset: calc(100% * 3 / 28) var(--gutter) auto auto;
+    column-gap: 0;
     padding: 0;
     justify-content: end;
     text-align: end;
@@ -320,11 +331,15 @@
     display: none;
   }
   .run-clock {
-    font-size: clamp(1.125rem, 6.2vw, 2rem);
+    font-size: clamp(1.125rem, 5.6vw, 2rem);
+  }
+  .run-button {
+    margin-inline-end: -0.75rem;
   }
   .run-tally,
   .run-now {
-    max-width: 10.5rem;
+    justify-self: end;
+    max-width: 7.75rem;
     text-wrap: balance;
     font-size: var(--text-label);
     line-height: 1.4;
@@ -337,5 +352,20 @@
   }
   .run-found strong {
     font-size: clamp(1.0625rem, 5.2vw, 1.5rem);
+  }
+}
+@media (max-width: 22.5rem) {
+  .run-found,
+  .run-found p {
+    font-size: var(--text-meta);
+    line-height: 1.35;
+  }
+  .run-found strong {
+    font-size: 0.9375rem;
+  }
+}
+@media (scripting: none) {
+  .run-button {
+    display: none;
   }
 }

@@ -1,4 +1,5 @@
 .landing main {
+  --axis: 2.5rem;
   position: relative;
   isolation: isolate;
 }
@@ -94,18 +95,20 @@
   }
 }
 
-.landing main > section:not(.hero) {
+:where(.landing main > section:not(.hero)) {
   padding: var(--space-9) var(--gutter);
   border-top: var(--hairline) solid var(--line);
 }
 .landing main > section > * {
   min-width: 0;
 }
-.landing main h2 {
+:where(.landing main) h2 {
   max-width: 11em;
   font: 500 var(--text-h2) / 1.02 var(--font-serif);
   letter-spacing: var(--tracking-display);
   text-wrap: balance;
+  width: fit-content;
+  background: var(--canvas);
 }
 .landing section p a {
   color: var(--fg);
@@ -116,25 +119,89 @@
   text-decoration-color: currentColor;
 }
 
+.start {
+  overflow: clip;
+}
+.start h2 {
+  max-width: none;
+  font-size: var(--text-hero);
+}
 .start ol {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
-  max-width: 44rem;
-  margin-block: var(--space-7) var(--space-6);
+  gap: var(--space-6) 0;
+  margin-block: var(--space-7);
+}
+.start li {
+  display: flex;
+  flex-direction: column;
+}
+.start .command {
+  flex: 1;
+  height: auto;
+  min-height: 3rem;
+}
+.start .command code {
+  padding-block: 0.625rem;
+  text-wrap: balance;
+  white-space: normal;
+}
+.start .command .btn {
+  height: 2.5rem;
+  align-self: center;
+}
+.start li::before {
+  content: '';
+  display: block;
+  height: 0.875rem;
+  margin-bottom: var(--space-4);
+  background: var(--path);
 }
 .start li p {
+  width: fit-content;
   margin-bottom: var(--space-2);
-  color: var(--muted);
+  background: var(--canvas);
 }
 .start > p {
   max-width: 40rem;
+  background: var(--canvas);
   color: var(--muted);
+}
+@media (min-width: 62rem) and (max-width: 79.99rem) {
+  .start .command {
+    font-size: 0.75rem;
+  }
+}
+@media (min-width: 62rem) and (max-width: 111.99rem) {
+  .start .copy-button {
+    min-width: 0;
+    width: 2.5rem;
+    padding: 0;
+  }
+  .start .copy-button span span {
+    display: none;
+  }
+}
+@media (min-width: 62rem) {
+  .start ol {
+    grid-template-columns: repeat(3, 31.8%);
+  }
+  .start li {
+    padding-inline-end: var(--space-4);
+  }
+  .start li::before {
+    margin-inline-end: calc(var(--space-4) * -1 + 2px);
+  }
+  .start li:last-child::before {
+    margin-inline-end: calc(-4.6vw - var(--gutter) - var(--space-4));
+  }
 }
 
 .faq {
   display: grid;
   gap: var(--space-7) 0;
+}
+.faq > div {
+  background: var(--canvas);
 }
 .faq details {
   border-top: var(--hairline) solid var(--line);
@@ -148,7 +215,9 @@
   justify-content: space-between;
   gap: var(--space-4);
   min-height: 3.5rem;
+  padding-block: var(--space-3);
   font-size: var(--text-lead);
+  line-height: 1.4;
   cursor: pointer;
   list-style: none;
 }

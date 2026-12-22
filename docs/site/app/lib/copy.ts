@@ -1,5 +1,5 @@
 export const faq = {
-  title: 'Before your first run',
+  title: 'Before your first run.',
   lead: 'Check what changes in your workflow and where the data goes.',
   items: [
     {
