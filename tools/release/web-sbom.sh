@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # Lists what the dashboard ships, as SPDX and CycloneDX, and stops on a licence outside the allowlist, in what ships or in the tools that build it.
-# Needs web/node_modules. Usage: web-sbom.sh X.Y.Z <out dir>
+# Reads the lockfile through an install of its own, because npm understands only a flat node_modules. Usage: web-sbom.sh X.Y.Z <out dir>
 set -euo pipefail
 v=${1:?usage: web-sbom.sh X.Y.Z <out dir>}
 out=${2:?usage: web-sbom.sh X.Y.Z <out dir>}
 mkdir -p "$out"
 prefix=$(cd "$out" && pwd)/mitoshi_${v}_web_sbom
-cd "$(dirname "$0")/../../web"
+web=$(cd "$(dirname "$0")/../../web" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cp "$web/package.json" "$web/pnpm-lock.yaml" "$work"
+cd "$work"
+pnpm install --frozen-lockfile --node-linker=hoisted --ignore-scripts --prefer-offline >install.log 2>&1 || { cat install.log >&2; exit 1; }
 
 accept() {
   jq -e --arg tool "$1" '
