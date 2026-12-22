@@ -38,7 +38,7 @@ func (s *Handlers) RunTests(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out := model.RunLiveTests{Jobs: []model.JobTests{}}
+	out := model.RunLiveTests{RunAttempt: v.Run.Attempt, Jobs: []model.JobTests{}}
 	have := map[int64]bool{}
 	if hub, ok := s.deps.Hub.(core.TestHub); ok {
 		for _, j := range hub.RunTests(v.Run.RunRef) {
