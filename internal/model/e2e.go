@@ -642,6 +642,7 @@ type E2EWindow struct {
 	Until    time.Time
 	Workflow string
 	RefClass string
+	Branch   string
 	SHA      string
 	Tests    []string
 	Runs     int
