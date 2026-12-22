@@ -31,11 +31,12 @@
 .tl-stage[data-zoomed] {
   cursor: grab;
 }
-.tl-stage[data-dragging] {
+.tl-stage[data-dragging]::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-float);
   cursor: grabbing;
-}
-.tl-stage[data-dragging] .tl-rows {
-  pointer-events: none;
 }
 .tl-axis,
 .tl-rows {
@@ -69,8 +70,8 @@
   mask-image: linear-gradient(to right, transparent, black 2.5rem calc(100% - 2.5rem), transparent);
 }
 .tl-moved {
-  position: relative;
-  block-size: 100%;
+  position: absolute;
+  inset: 0;
   transform-origin: 0 0;
 }
 .tl-stage[data-glide] .tl-moved,
@@ -151,6 +152,9 @@
   --band: var(--accent-soft);
   background: color-mix(in srgb, var(--fg) 14%, var(--control));
 }
+.tl-name.is-picked.is-group {
+  --band: transparent;
+}
 .tl-name.is-step,
 .tl-lane.is-step {
   block-size: var(--tl-step);
@@ -216,6 +220,21 @@
 .tl-count {
   color: var(--muted);
 }
+.tl-what {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1px var(--space-2);
+  min-inline-size: 0;
+}
+.tl-notes {
+  display: flex;
+  gap: var(--space-2);
+}
+.tl-name.is-tall .tl-notes {
+  grid-area: 2 / 1 / auto / -1;
+}
 .tl-pick > em {
   flex: none;
   margin-inline-start: auto;
@@ -239,11 +258,9 @@
 .tl-lane {
   position: relative;
   block-size: max(var(--tl-row), var(--tl-least), var(--tl-more, 0px) + var(--tl-top));
-  border-block-end: 1px solid transparent;
 }
-.tl-lane > i,
-.tl-leg > i {
-  inset-block: var(--tl-top) 0;
+.tl-lane > :is(i, .job-lines) {
+  inset-block: var(--tl-top) 1px;
   margin-block: auto;
 }
 .tl-lane .piece,
@@ -268,10 +285,6 @@
   min-inline-size: 5px;
   block-size: clamp(12px, 50%, 18px);
 }
-.tl-leg > .piece:is(.is-miss, .is-fail) {
-  min-inline-size: 5px;
-  block-size: 5px;
-}
 .tl-lane .piece.is-left {
   cursor: inherit;
 }
@@ -279,9 +292,6 @@
   block-size: 2px;
   border-radius: 1px;
   background: var(--queued);
-}
-.tl-leg > .tl-wait {
-  block-size: 1px;
 }
 .tl-wait::after {
   content: '';
@@ -291,20 +301,6 @@
 .tl-span {
   block-size: 1px;
   background: var(--line-strong);
-}
-.tl-legs {
-  position: absolute;
-  inset-block: var(--tl-top) 0;
-  inset-inline-start: 0;
-  display: grid;
-  align-content: center;
-  pointer-events: none;
-}
-.tl-leg {
-  position: relative;
-}
-.tl-leg > i {
-  inset-block: 0;
 }
 .tl-hit {
   cursor: pointer;
@@ -316,7 +312,7 @@
   pointer-events: none;
 }
 .tl-lane > .tl-path {
-  inset-block: auto 3px;
+  inset-block: auto 4px;
 }
 .tl-turn {
   inline-size: 1px;
@@ -324,14 +320,14 @@
   pointer-events: none;
 }
 .tl-lane > .tl-turn {
-  inset-block: 0 -1px;
+  inset-block: 0;
   margin: 0;
 }
 .tl-lane > .tl-turn.is-above {
-  inset-block-end: 3px;
+  inset-block-end: 4px;
 }
 .tl-lane > .tl-turn.is-below {
-  inset-block-start: calc(100% - 4.5px);
+  inset-block-start: calc(100% - 5.5px);
 }
 @media (pointer: coarse) {
   .tl-stage {
@@ -373,6 +369,9 @@
   .tl-pick,
   .tl-name > .tl-fold {
     block-size: 1.75rem;
+  }
+  .tl-name.is-tall .tl-notes {
+    grid-area: auto;
   }
   .tl-axis,
   .tl-rows {

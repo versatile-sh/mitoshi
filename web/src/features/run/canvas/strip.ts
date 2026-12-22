@@ -56,13 +56,19 @@ const loud: ReadonlySet<Tone> = new Set(['fail', 'miss', 'live'])
 const offset = (j: JobView, s: StepView): number =>
   j.started_at && s.started_at ? Math.max(0, (Date.parse(s.started_at) - Date.parse(j.started_at)) / 1000) : 0
 
+const factsOf = (caches: RunCaches, id: number): RunCaches => {
+  const own = caches.jobs.find((j) => j.jobId === id)
+  return { ...caches, jobs: own ? [own] : [] }
+}
+
 /** The pieces of one job; steps shorter than `least` fold into one at the end, except a failure, a cache miss and what still runs. */
 export const stripOf = (j: JobView, caches: RunCaches | undefined, drift: number, least = 1): Strip => {
   const pieces: Piece[] = []
   const short: StepView[] = []
+  const facts = caches && factsOf(caches, j.id)
   for (const s of j.step_views ?? []) {
     if (!ran(s)) continue
-    const use = caches ? cacheOfStep(caches, j.id, s.number) : null
+    const use = facts ? cacheOfStep(facts, j.id, s.number) : null
     const tone = toneOf(s, use)
     const seconds = stepDuration(s, drift)
     if (seconds < least && !loud.has(tone)) short.push(s)

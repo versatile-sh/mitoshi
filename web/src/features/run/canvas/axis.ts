@@ -82,7 +82,7 @@ export const createAxis = (): Axis => {
     if (!host) return
     delete host.dataset.glide
     laid = sight.px
-    host.style.setProperty('--px', `${laid}px`)
+    for (const el of moved) el.style.setProperty('--px', `${laid}px`)
     move()
     write()
   }
@@ -141,8 +141,14 @@ export const createAxis = (): Axis => {
     } else fit(false)
   }
   const measured = (): void => {
-    const width = plot?.clientWidth ?? 0
-    room.set(Math.max(0, (host?.clientHeight ?? 0) - (plot?.parentElement?.offsetHeight ?? 0)))
+    if (!host || !plot) return
+    const { clientWidth: width } = plot
+    const scrolls = getComputedStyle(host).overflowY !== 'visible'
+    room.set(
+      scrolls
+        ? Math.max(0, host.clientHeight - (plot.parentElement?.offsetHeight ?? 0))
+        : Number.POSITIVE_INFINITY,
+    )
     if (width !== reach.width) reached({ ...reach, width })
   }
   const slide = (dx: number): void => {

@@ -5,9 +5,10 @@ import { StatusIcon, statusLook } from '../../../ui'
 import { Caret } from '../Caret'
 import { readout, type JobRow } from '../chart'
 import { groupLook, jobDuration } from '../derive'
-import { foldedLines, type Entry, type GroupEntry, type JobEntry, type StepEntry } from '../timeline'
+import { isSmall, type Entry, type GroupEntry, type JobEntry, type StepEntry } from '../timeline'
 import { MissNote } from './MissNote'
 import type { CacheCount } from './strip'
+import { roomOf } from './TimeLane'
 
 /** How long a job ran so far, or in a word why it has no time. */
 export const timeText = ({ job, kind }: JobRow, drift: number): string => {
@@ -28,18 +29,26 @@ const keepInSight = (row: HTMLElement | null): void => row?.scrollIntoView({ blo
 const missedText = ({ miss }: CacheCount): string =>
   miss > 0 ? `, ${plural(miss, 'cache miss', 'cache misses')}` : ''
 
-const GroupName = ({ entry, caches, stop }: { entry: GroupEntry; caches: CacheCount; stop: boolean }) => {
-  const { lane, open, rows, slowest_s } = entry
+type GroupNameProps = { entry: GroupEntry; caches: CacheCount; picked: boolean; most: number; stop: boolean }
+
+const GroupName = ({ entry, caches, picked, most, stop }: GroupNameProps) => {
+  const { lane, open, rows, slowest_s, failed } = entry
   const [first] = rows
   const look = groupLook(lane.jobs)
   const ran = rows.some((r) => r.kind === 'ran')
   const time = ran || !first ? duration(slowest_s) : timeText(first, 0)
-  const text = `${plural(rows.length, 'job')}${ran ? `, the longest took ${time}` : ''}${missedText(caches)}`
+  const text = [
+    plural(rows.length, 'job'),
+    failed > 0 ? `, ${failed} failed` : '',
+    ran ? `, the longest took ${time}` : '',
+    missedText(caches),
+  ].join('')
   return (
     <li
-      className="tl-name is-group"
+      className={`tl-name is-group${isSmall(rows.length) || open ? '' : ' is-tall'}${picked ? ' is-picked' : ''}`}
       data-row={entry.key}
-      style={open ? undefined : { ['--tl-more' as string]: `${foldedLines(rows.length).height}px` }}
+      style={roomOf(entry, most)}
+      ref={picked ? keepInSight : undefined}
     >
       <button
         type="button"
@@ -58,11 +67,19 @@ const GroupName = ({ entry, caches, stop }: { entry: GroupEntry; caches: CacheCo
           </span>
           <StatusIcon status={look.status} conclusion={look.conclusion} size={14} />
         </span>
-        <span className="tl-text" data-full={lane.label} data-note={text}>
-          {lane.label}
+        <span className="tl-what">
+          <span className="tl-text" data-full={lane.label} data-note={text}>
+            {lane.label}
+          </span>
+          <span className="tl-count">{rows.length}</span>
+          <span className="tl-notes">
+            {failed > 0 && !open ? <span className="note is-fail">{failed} failed</span> : null}
+            <MissNote
+              caches={caches}
+              nameOf={(id) => lane.jobs.find((j) => j.id === id)?.name ?? lane.label}
+            />
+          </span>
         </span>
-        <span className="tl-count">{rows.length}</span>
-        <MissNote caches={caches} nameOf={(id) => lane.jobs.find((j) => j.id === id)?.name ?? lane.label} />
         <em className="mono">{time}</em>
       </button>
     </li>
@@ -155,13 +172,14 @@ export type TimeNameProps = {
   picked: boolean
   drift: number
   wall: number
+  most: number
   stop: boolean
 }
 
 /** The left cell of one row of the timeline: what ran, how it ended and how long it took. */
-export const TimeName = memo(({ entry, caches, picked, drift, wall, stop }: TimeNameProps) =>
+export const TimeName = memo(({ entry, caches, picked, drift, wall, most, stop }: TimeNameProps) =>
   entry.type === 'group' ? (
-    <GroupName entry={entry} caches={caches} stop={stop} />
+    <GroupName entry={entry} caches={caches} picked={picked} most={most} stop={stop} />
   ) : entry.type === 'job' ? (
     <JobName entry={entry} caches={caches} picked={picked} drift={drift} wall={wall} stop={stop} />
   ) : (

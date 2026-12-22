@@ -5,7 +5,8 @@ import {
   entriesOf,
   foldedLines,
   jobKey,
-  rowHeight,
+  rowOf,
+  rowSizes,
   rowTowards,
   stretchOf,
   tabStopOf,
@@ -65,7 +66,23 @@ const run = (critical: readonly number[] = []) => {
   return { chart: buildChart(v, 0, false), boxes: planOf(v.jobs ?? [], NO_GRAPH).boxes }
 }
 
-const none = { groups: { open: [], shut: [] }, selected: null, steps: new Set<number>() }
+const none = { groups: { open: [], shut: [] }, steps: new Set<number>() }
+
+const matrix = (jobs: number, failed: readonly number[]) => {
+  const v = view(
+    Array.from({ length: jobs }, (_, i) =>
+      job({
+        id: i + 1,
+        name: `test (${i + 1})`,
+        group: 'test',
+        started_at: '2026-12-18T00:00:00Z',
+        duration_s: 5,
+        conclusion: failed.includes(i + 1) ? 'failure' : 'success',
+      }),
+    ),
+  )
+  return { chart: buildChart(v, 0, false), boxes: planOf(v.jobs ?? [], NO_GRAPH).boxes }
+}
 
 const open = { ...none, groups: { open: ['race'], shut: [] } }
 
@@ -77,10 +94,32 @@ describe('entriesOf', () => {
     expect(keys(entriesOf(chart, boxes, none))).toEqual(['j:1', 'g:race', 'j:5', 'j:4'])
   })
 
-  it('shows the jobs of an open matrix and of the one that holds the selection', () => {
+  it('shows the jobs of an open matrix', () => {
     const { chart, boxes } = run()
     expect(keys(entriesOf(chart, boxes, open))).toEqual(['j:1', 'g:race', 'j:2', 'j:3', 'j:5', 'j:4'])
-    expect(keys(entriesOf(chart, boxes, { ...none, selected: 3 }))).toContain('j:3')
+  })
+
+  it('opens a small matrix with a failure by itself, until the reader shuts it', () => {
+    const { chart, boxes } = matrix(3, [2])
+    expect(keys(entriesOf(chart, boxes, none))).toEqual(['g:test', 'j:1', 'j:2', 'j:3'])
+    const shut = { ...none, groups: { open: [], shut: ['test'] } }
+    expect(keys(entriesOf(chart, boxes, shut))).toEqual(['g:test'])
+  })
+
+  it('keeps a large matrix folded, says how many failed and shows only those', () => {
+    const { chart, boxes } = matrix(256, [9, 200])
+    const entries = entriesOf(chart, boxes, none)
+    expect(keys(entries)).toEqual(['g:test', 'j:9', 'j:200'])
+    expect(entries[0]).toMatchObject({ open: false, failed: 2 })
+    expect(entriesOf(chart, boxes, { ...none, groups: { open: ['test'], shut: [] } })).toHaveLength(257)
+  })
+
+  it('shows no more than eight failures of a folded matrix', () => {
+    const all = Array.from({ length: 100 }, (_, i) => i + 1)
+    const { chart, boxes } = matrix(100, all)
+    const entries = entriesOf(chart, boxes, none)
+    expect(entries).toHaveLength(9)
+    expect(entries[0]).toMatchObject({ failed: 100 })
   })
 
   it('names a job of a matrix by what tells it from the others', () => {
@@ -104,6 +143,16 @@ describe('entriesOf', () => {
   })
 })
 
+describe('rowOf', () => {
+  it('finds a job in its own row, else in the folded matrix around it', () => {
+    const { chart, boxes } = run()
+    expect(rowOf(entriesOf(chart, boxes, open), 3)).toBe('j:3')
+    expect(rowOf(entriesOf(chart, boxes, none), 3)).toBe('g:race')
+    expect(rowOf(entriesOf(chart, boxes, none), null)).toBeNull()
+    expect(rowOf(entriesOf(chart, boxes, none), 99)).toBeNull()
+  })
+})
+
 describe('tabStopOf', () => {
   it('enters on the remembered row while it is drawn', () => {
     const { chart, boxes } = run()
@@ -114,6 +163,7 @@ describe('tabStopOf', () => {
     const { chart, boxes } = run()
     const e = entriesOf(chart, boxes, none)
     expect(tabStopOf(e, 'j:3', 4)).toBe(jobKey(4))
+    expect(tabStopOf(e, null, 3)).toBe('g:race')
     expect(tabStopOf(e, null, null)).toBe('j:1')
     expect(tabStopOf([], null, null)).toBeNull()
   })
@@ -127,29 +177,36 @@ describe('foldedLines', () => {
   })
 })
 
-describe('rowHeight', () => {
+const plain = (rows: number) => Array.from({ length: rows }, () => 0)
+
+const taken = (room: number, folded: readonly number[]) => {
+  const { row, most } = rowSizes(room, folded)
+  return folded.reduce((sum, n) => sum + Math.max(row, n > 0 ? foldedLines(n, most).height : 0), 0)
+}
+
+describe('rowSizes', () => {
   it('uses the room there is, up to a comfortable row', () => {
-    expect(rowHeight(1000, [0, 0, 0])).toBe(40)
-    expect(
-      rowHeight(
-        320,
-        Array.from({ length: 10 }, () => 0),
-      ),
-    ).toBe(32)
+    expect(rowSizes(1000, plain(3)).row).toBe(40)
+    expect(rowSizes(320, plain(10)).row).toBe(32)
+    expect(rowSizes(Number.POSITIVE_INFINITY, plain(500)).row).toBe(40)
   })
 
-  it('counts a tall row with what it needs', () => {
-    expect(rowHeight(200, [80, 0, 0, 0, 0])).toBe(30)
+  it('makes room for the lines of a folded matrix', () => {
+    expect(rowSizes(212, [16, ...plain(5)]).row).toBe(30)
+    expect(taken(212, [16, ...plain(5)])).toBeLessThanOrEqual(212)
+  })
+
+  it('moves the lines of a very large matrix closer before the rows need a scroll', () => {
+    const rows = [256, 24, ...plain(16)]
+    expect(taken(700, rows)).toBeLessThanOrEqual(700)
+    expect(rowSizes(700, rows).row).toBe(24)
+    expect(foldedLines(256, rowSizes(700, rows).most).pitch).toBeGreaterThanOrEqual(0.5)
   })
 
   it('stays readable when the rows cannot all fit', () => {
-    expect(
-      rowHeight(
-        100,
-        Array.from({ length: 50 }, () => 0),
-      ),
-    ).toBe(24)
-    expect(rowHeight(0, [0])).toBe(24)
+    expect(rowSizes(100, plain(50)).row).toBe(24)
+    expect(rowSizes(0, plain(1)).row).toBe(24)
+    expect(foldedLines(256, rowSizes(0, [256]).most).pitch).toBe(0.5)
   })
 })
 
