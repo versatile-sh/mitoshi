@@ -3,6 +3,7 @@ import type { JobTests, LiveTest } from '../livetests/types'
 import {
   foundIn,
   momentOf,
+  sameFile,
   senderOf,
   specsOfJob,
   specsOfReport,
@@ -10,7 +11,7 @@ import {
   type LiveSpec,
   type SuiteJob,
 } from './liveResults'
-import type { MachineReport } from './machines'
+import type { MachineReport, Unsent, UnsentSpec } from './machines'
 import type { E2EReport, Totals } from './types'
 
 /** After this long without a word from its sampler a machine counts as silent: a check run speaks every 30 seconds and is read some time later. */
@@ -95,8 +96,26 @@ const addAll = (all: readonly Counts[]): Counts => each((k) => sum(all.map((c) =
 
 const countsOf = (t: Totals): Counts => each((k) => t[k] ?? 0)
 
-/** The part of a job that reports tell: `covers` when they have everything its sampler sent, `flaky` when they can tell a flaky test. */
-type Cover = { covers: boolean; reported: boolean; flaky: boolean; counts: Counts }
+/** The specs of a report that no job sent live, by what became of them. */
+type Late = { failed: number; not_run: number; passed: number; counts: Counts; list: UnsentSpec[] }
+
+const lateOf = (all: readonly Unsent[]): Late => {
+  const listed = all.flatMap((u) => u.list)
+  const failed = listed.filter((s) => s.outcome === 'failed').length
+  const not_run = listed.filter((s) => s.outcome === 'not_run').length
+  return {
+    failed,
+    not_run,
+    passed: Math.max(0, sum(all.map((u) => u.specs)) - failed - not_run),
+    counts: addAll(all.map((u) => countsOf(u.totals))),
+    list: listed,
+  }
+}
+
+/** The part of a job that reports tell: `covers` when they have everything its sampler sent, `flaky` when they can tell a flaky test, and `late` is what its sampler never sent. */
+type Cover = { covers: boolean; reported: boolean; flaky: boolean; counts: Counts; late: Late }
+
+const isOnlyJob = (m: MachineReport, job: number): boolean => m.jobs.length === 1 && m.jobs[0]?.job_id === job
 
 const coverOf = ({ job_id, suite }: SuiteJob, reports: readonly MachineReport[]): Cover => {
   const parts = reports.flatMap((m) => m.jobs.filter((j) => j.job_id === job_id))
@@ -110,13 +129,14 @@ const coverOf = ({ job_id, suite }: SuiteJob, reports: readonly MachineReport[])
     reported: covers || (parts.length > 0 && specs >= ended - suite.carried),
     flaky: parts.some((p) => p.totals.flaky !== null),
     counts: addAll(parts.map((p) => countsOf(p.totals))),
+    late: lateOf(reports.flatMap((m) => (m.unsent && isOnlyJob(m, job_id) ? [m.unsent] : []))),
   }
 }
 
 const wholeIn = (specs: readonly LiveSpec[]): number => specs.filter((s) => s.whole).length
 
 /** The tests of a job, each result once: what reports tell of it, and what its sampler sent beyond them. A JUnit file counts a flaky test as passed, so there the live count tells them apart. */
-const testsOf = ({ suite }: SuiteJob, cover: Cover, specs: readonly LiveSpec[]): Counts => {
+const sentOf = ({ suite }: SuiteJob, cover: Cover, specs: readonly LiveSpec[]): Counts => {
   const live = countsOf(suite.tests)
   const told = cover.flaky
     ? cover.counts
@@ -128,6 +148,9 @@ const testsOf = ({ suite }: SuiteJob, cover: Cover, specs: readonly LiveSpec[]):
     failed: Math.max(told.failed, live.failed + whole) - wholeIn(specs),
   }
 }
+
+const testsOf = (job: SuiteJob, cover: Cover, specs: readonly LiveSpec[]): Counts =>
+  addAll([sentOf(job, cover, specs), cover.late.counts])
 
 const isTwice = (names: readonly string[], name: string): boolean =>
   names.filter((n) => n === name).length > 1
@@ -166,8 +189,11 @@ const machineOf = (
   over: boolean,
 ): LiveMachine => {
   const { suite } = job
+  const { late } = cover
   const done = over || info?.status === 'completed'
-  const running = done ? 0 : job.running.length + job.running_more
+  const still = job.running.filter((r) => !late.list.some((s) => sameFile(s.spec, r.name)))
+  const running = done ? 0 : still.length + job.running_more
+  const ended = job.done + late.passed + late.failed + late.not_run
   return {
     key: String(job.job_id),
     name,
@@ -179,30 +205,40 @@ const machineOf = (
     over: done,
     over_at: momentOf(info?.completed_at),
     reported: cover.reported,
-    planned: job.total || null,
+    planned: job.total ? Math.max(job.total, ended) : null,
     specs: {
-      passed: Math.max(0, job.done - job.failed - suite.not_run),
-      failed: job.failed,
-      not_run: suite.not_run,
+      passed: Math.max(0, job.done - job.failed - suite.not_run) + late.passed,
+      failed: job.failed + late.failed,
+      not_run: suite.not_run + late.not_run,
       running,
-      left: Math.max(0, job.total - job.done - running),
+      left: Math.max(0, job.total - ended - running),
     },
     carried: suite.carried,
-    running: done ? [] : job.running,
+    running: done ? [] : still,
     failed: tests.failed + wholeIn(specs),
     flaky: tests.flaky,
   }
 }
 
-type Alone = { machine: LiveMachine; report: MachineReport; specs: LiveSpec[] }
+type Alone = { machine: LiveMachine; part: Omit<Unsent, 'list'>; specs: LiveSpec[] }
+
+const isUnsent = (m: MachineReport, spec: string): boolean =>
+  m.unsent?.list.some((s) => s.spec === spec) ?? false
+
+/** Whether a report needs a row of its own: no job sent any of it live, or several did and none can be told to miss the rest. */
+const isAlone = (m: MachineReport): boolean =>
+  m.jobs.length === 0 || (m.jobs.length > 1 && m.unsent !== null)
 
 const aloneOf = (m: MachineReport, report: Pick<E2EReport, 'runs'>, nth: number): Alone => {
   const key = `${m.framework}|${m.shard}|${m.machine}|${nth}`
   const name = m.machine || (m.shard > 0 ? `Shard ${m.shard}` : 'Uploaded report')
-  const specs = specsOfReport(foundIn(m, report), name, key)
-  const failed = Math.min(m.specs, specs.filter((s) => s.outcome === 'failed').length)
+  const part = m.unsent ?? { specs: m.specs, totals: m.totals, list: [] }
+  const found = foundIn(m, report).filter((f) => m.jobs.length === 0 || isUnsent(m, f.test.spec))
+  const specs = specsOfReport(found, name, key, part.list)
+  const failed = Math.min(part.specs, specs.filter((s) => s.outcome === 'failed').length)
+  const not_run = specs.filter((s) => s.outcome === 'not_run').length
   return {
-    report: m,
+    part,
     specs,
     machine: {
       ...quiet,
@@ -211,10 +247,10 @@ const aloneOf = (m: MachineReport, report: Pick<E2EReport, 'runs'>, nth: number)
       shard: m.shard,
       shards: 0,
       reported: true,
-      planned: m.specs,
-      specs: { ...quiet.specs, passed: m.specs - failed, failed },
-      failed: m.totals.failed,
-      flaky: m.totals.flaky,
+      planned: part.specs,
+      specs: { ...quiet.specs, passed: Math.max(0, part.specs - failed - not_run), failed, not_run },
+      failed: part.totals.failed,
+      flaky: part.totals.flaky,
     },
   }
 }
@@ -257,12 +293,14 @@ const partsOf = (
   const found = new Map<number | undefined, Found[]>(suites.map((s) => [s.job_id, []]))
   for (const m of reports)
     if (m.jobs.length > 0)
-      for (const f of foundIn(m, report)) found.get(senderOf(m, f.test.spec, suites))?.push(f)
+      for (const f of foundIn(m, report))
+        if (m.jobs.length === 1 || !isUnsent(m, f.test.spec))
+          found.get(senderOf(m, f.test.spec, suites))?.push(f)
   return suites.map((job, i) => {
     const cover = coverOf(job, reports)
     const name = names[i] ?? ''
     const tells = cover.covers ? (['failed', ...(cover.flaky ? ['flaky' as const] : [])] as const) : []
-    const specs = specsOfJob(job, name, found.get(job.job_id) ?? [], tells)
+    const specs = specsOfJob(job, name, found.get(job.job_id) ?? [], tells, cover.late.list)
     return { job, name, cover, specs, tests: testsOf(job, cover, specs) }
   })
 }
@@ -284,7 +322,7 @@ export const liveView = ({
   const reports = report?.machines ?? []
   const runs = { runs: report?.runs ?? [] }
   const parts = partsOf(suites, jobs, runs, reports)
-  const alone = reports.filter((m) => m.jobs.length === 0).map((m, i) => aloneOf(m, runs, i))
+  const alone = reports.filter(isAlone).map((m, i) => aloneOf(m, runs, i))
   const live = parts.map((p) =>
     machineOf(
       p,
@@ -293,10 +331,12 @@ export const liveView = ({
     ),
   )
   const specs = [...parts, ...alone].flatMap((p) => p.specs).toSorted(newestFirst)
-  const counts = addAll([...parts.map((p) => p.tests), ...alone.map((a) => countsOf(a.report.totals))])
+  const counts = addAll([...parts.map((p) => p.tests), ...alone.map((a) => countsOf(a.part.totals))])
   const ended = sum([
-    ...parts.map(({ job }) => job.suite.specs + job.suite.specs_only),
-    ...alone.map((a) => a.report.specs),
+    ...parts.map(({ job, cover }) =>
+      sum([job.suite.specs, job.suite.specs_only, cover.late.passed, cover.late.failed]),
+    ),
+    ...alone.map((a) => a.part.specs - a.machine.specs.not_run),
   ])
   return {
     machines: [
@@ -312,7 +352,7 @@ export const liveView = ({
       flaky: counts.flaky,
       whole: wholeIn(specs),
       blind: sum(parts.map((p) => (p.cover.covers ? 0 : p.job.suite.specs_only))),
-      unsure: alone.filter((a) => a.report.totals.flaky === null).length,
+      unsure: alone.filter((a) => a.part.totals.flaky === null).length,
     },
     hidden: {
       specs: Math.max(0, ended - specs.filter((s) => s.outcome !== 'not_run').length),

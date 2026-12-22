@@ -1,5 +1,5 @@
-import { list, num, str, texts } from '../../model/read'
-import type { Framework, Totals } from './types'
+import { asRecord, list, num, numOrNull, str, texts } from '../../model/read'
+import { outcomes, type Framework, type Outcome, type Totals } from './types'
 
 /** The part of a machine's report that one job also sent live. */
 export type MachineJob = { job_id: number; specs: number; totals: Totals }
@@ -7,7 +7,13 @@ export type MachineJob = { job_id: number; specs: number; totals: Totals }
 /** When a test of a report ended; null when the report has no times. */
 export type Moment = { test: string; at: string | null }
 
-/** One machine whose report arrived while its run still goes, with the jobs that sent the same results live and its newest failed and flaky tests. */
+/** A spec file only a report tells of; its times are null when the report has none. */
+export type UnsentSpec = { spec: string; outcome: Outcome; duration_ms: number | null; at: string | null }
+
+/** The part of a report that no job sent live: `specs` and `totals` count all of it, `list` has its newest specs. */
+export type Unsent = { specs: number; totals: Totals; list: UnsentSpec[] }
+
+/** One machine whose report arrived while its run still goes, with the jobs that sent the same results live, what no job sent, and its newest failed and flaky tests. */
 export type MachineReport = {
   framework: Framework
   machine: string
@@ -16,7 +22,23 @@ export type MachineReport = {
   specs: number
   totals: Totals
   jobs: MachineJob[]
+  unsent: Unsent | null
   trouble: Moment[]
+}
+
+const unsentOf = (v: unknown, totals: (v: unknown) => Totals): Unsent | null => {
+  const u = asRecord(v)
+  if (num(u['specs']) <= 0) return null
+  return {
+    specs: num(u['specs']),
+    totals: totals(u['totals']),
+    list: list(u['list']).map((s) => ({
+      spec: str(s['spec']),
+      outcome: outcomes.find((o) => o === s['outcome']) ?? 'not_run',
+      duration_ms: numOrNull(s['duration_ms']),
+      at: str(s['at']) || null,
+    })),
+  }
 }
 
 /** Reads the machines of a run that goes; undefined once the run ended, when its report has the last word. */
@@ -34,6 +56,7 @@ export const readMachines = (v: unknown, totals: (v: unknown) => Totals): Machin
       specs: num(j['specs']),
       totals: totals(j['totals']),
     })),
+    unsent: unsentOf(m['unsent'], totals),
     trouble: list(m['trouble']).map((t) => ({ test: str(t['test']), at: str(t['at']) || null })),
   }))
 }

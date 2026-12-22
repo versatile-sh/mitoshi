@@ -1,6 +1,6 @@
 import type { Suite, SuiteTest } from '../livetests/suite'
 import type { JobTests, TestResult } from '../livetests/types'
-import type { MachineReport } from './machines'
+import type { MachineReport, UnsentSpec } from './machines'
 import type { E2EReport, E2ETest, Outcome } from './types'
 
 /** The live tests of a job that runs a browser suite. */
@@ -41,7 +41,8 @@ export const momentOf = (iso: string | null | undefined): number | null => {
   return at > 0 ? at : null
 }
 
-const sameFile = (a: string, b: string): boolean => a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`)
+/** Whether two names mean one file, also when one of them starts from another folder. */
+export const sameFile = (a: string, b: string): boolean => a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`)
 
 const outcomeOf: Record<TestResult['outcome'], Outcome> = { pass: 'passed', fail: 'failed', skip: 'not_run' }
 
@@ -126,16 +127,32 @@ const under = (specs: Map<string, LiveSpec>, spec: string, make: () => LiveSpec)
   return fresh
 }
 
-/** The specs a job sent live. A test that the report has as well becomes the one of the report, and a test with a result that the report `tells` in full but does not have is left out: the report names it in another way. */
+const addUnsent = (
+  specs: Map<string, LiveSpec>,
+  unsent: readonly UnsentSpec[],
+  machine: string,
+  key: string | number,
+): void => {
+  for (const u of unsent)
+    under(specs, u.spec, () => ({
+      ...blank(u.spec, machine, key, momentOf(u.at)),
+      outcome: u.outcome,
+      duration_ms: u.duration_ms,
+    }))
+}
+
+/** The specs a job sent live, with those `unsent` that only its report has. A test that the report has as well becomes the one of the report, and a test with a result that the report `tells` in full but does not have is left out: the report names it in another way. */
 export const specsOfJob = (
   job: SuiteJob,
   machine: string,
   reported: readonly Found[],
   tells: readonly LiveTrouble['outcome'][],
+  unsent: readonly UnsentSpec[],
 ): LiveSpec[] => {
   const specs = endedSpecs(job, machine)
   const found = [...reported]
   const key = job.job_id
+  addUnsent(specs, unsent, machine, key)
   for (const t of job.suite.trouble) {
     const hit = take(found, t)
     if (!hit && tells.includes(t.outcome) && t.title.length > 0) continue
@@ -149,9 +166,15 @@ export const specsOfJob = (
   return [...specs.values()].map(judged)
 }
 
-/** The specs with a failed or flaky test on a machine that only left a report. */
-export const specsOfReport = (found: readonly Found[], machine: string, key: string): LiveSpec[] => {
+/** The specs of a report that no job sent live. */
+export const specsOfReport = (
+  found: readonly Found[],
+  machine: string,
+  key: string,
+  unsent: readonly UnsentSpec[],
+): LiveSpec[] => {
   const specs = new Map<string, LiveSpec>()
+  addUnsent(specs, unsent, machine, key)
   for (const { test, at } of found)
     under(specs, test.spec, () => blank(test.spec, machine, key, at)).tests.push(reportedTest(test))
   return [...specs.values()].map(judged)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { readRunTests } from '../livetests/types'
 import { GRACE_MS, isDue, liveView, SILENT_MS, stateOf, suitesOf, type LiveMachine } from './liveView'
-import type { MachineReport } from './machines'
+import type { MachineReport, UnsentSpec } from './machines'
 import { e2eRun, e2eTest, totals } from './testData'
 import type { E2ETest } from './types'
 
@@ -58,7 +58,16 @@ const machine = (over: Partial<MachineReport> = {}): MachineReport => ({
   specs: 2,
   totals: totals({ tests: 6, passed: 5, failed: 1 }),
   jobs: [{ job_id: 1, specs: 2, totals: totals({ tests: 6, passed: 5, failed: 1 }) }],
+  unsent: null,
   trouble: [{ test: 'pay', at: at(2) }],
+  ...over,
+})
+
+const unsent = (name: string, over: Partial<UnsentSpec> = {}): UnsentSpec => ({
+  spec: name,
+  outcome: 'passed',
+  duration_ms: 4000,
+  at: at(4),
   ...over,
 })
 
@@ -170,6 +179,82 @@ describe('liveView', () => {
       expect(specs.map((s) => [s.key, s.at])).toEqual(before.map((s) => [s.key, s.at]))
       expect(specs[0]?.tests).toMatchObject([
         { test: 'pay', title_path: ['Pay', 'by card'], project: 'chromium' },
+      ])
+    })
+  })
+
+  describe('when a report has more than its job sent', () => {
+    const more = {
+      specs: 2,
+      totals: totals({ tests: 5, passed: 4, failed: 1 }),
+      list: [unsent('tests/search.spec.ts'), unsent('tests/tax.spec.ts', { outcome: 'failed', at: at(3) })],
+    }
+    const tax = e2eTest({ id: 'tax', spec: 'tests/tax.spec.ts', title_path: ['Tax'], outcome: 'failed' })
+    const whole = machine({
+      specs: 4,
+      totals: totals({ tests: 11, passed: 9, failed: 2 }),
+      unsent: more,
+      trouble: [
+        { test: 'tax', at: at(3) },
+        { test: 'pay', at: at(2) },
+      ],
+    })
+    const { machines, specs, totals: sums, hidden } = view([job(1)], [whole], [pay(), tax])
+
+    it('counts and lists what never came, each result once', () => {
+      expect(sums).toMatchObject({ tests: 11, passed: 9, failed: 2 })
+      expect(specs.map((s) => [s.spec, s.outcome, s.tests.map((t) => t.test)])).toEqual([
+        ['tests/search.spec.ts', 'passed', []],
+        ['tests/tax.spec.ts', 'failed', ['tax']],
+        ['tests/pay.spec.ts', 'failed', ['pay']],
+        ['tests/cart.spec.ts', 'passed', []],
+      ])
+      expect(specs[0]).toMatchObject({ machine: 'e2e (1)', duration_ms: 4000, at: Date.parse(at(4)) })
+      expect(hidden).toEqual({ specs: 0, tests: 0 })
+    })
+
+    it('knows that the spec its job was last heard running has ended', () => {
+      expect(machines[0]).toMatchObject({
+        reported: true,
+        planned: 4,
+        specs: { passed: 2, failed: 2, not_run: 0, running: 0, left: 0 },
+        running: [],
+        failed: 2,
+      })
+      expect(machines.map((m) => stateOf(m, NOW + SILENT_MS * 9))).toEqual(['reported', 'unheard'])
+    })
+
+    it('still shows the spec of a suite that the report is not about', () => {
+      const next = job(1, { running: [{ name: 'api/health.spec.ts', elapsed_s: 5 }] })
+      const [first] = view([next], [whole], [pay(), tax]).machines
+      expect(first).toMatchObject({ specs: { running: 1 }, running: [{ name: 'api/health.spec.ts' }] })
+      expect(first && stateOf(first, NOW)).toBe('running')
+    })
+
+    it('counts those its list leaves out', () => {
+      const many = machine({ ...whole, unsent: { ...more, specs: 9 } })
+      const seen = view([job(1, { total: 30 })], [many], [pay(), tax])
+      expect(seen.machines[0]).toMatchObject({ planned: 30, specs: { passed: 9, failed: 2, left: 19 } })
+      expect(seen.hidden.specs).toBe(7)
+    })
+
+    it('gives them a row of their own when several jobs share the report', () => {
+      const shared = machine({
+        ...whole,
+        machine: 'all-shards',
+        jobs: [1, 2].map((job_id) => ({ job_id, specs: 1, totals: totals({ tests: 3, passed: 2 }) })),
+      })
+      const second = job(2, { suite: suite({ shard: 2 }), finished: [], running: [] })
+      const seen = view([job(1), second], [shared], [pay(), tax])
+      expect(seen.machines.at(-1)).toMatchObject({
+        name: 'all-shards',
+        planned: 2,
+        specs: { passed: 1, failed: 1 },
+        failed: 1,
+      })
+      expect(seen.specs.filter((s) => s.machine === 'all-shards').map((s) => s.spec)).toEqual([
+        'tests/search.spec.ts',
+        'tests/tax.spec.ts',
       ])
     })
   })
@@ -390,11 +475,13 @@ describe('liveView', () => {
   })
 
   it('gives a machine without a sampler a row from its report', () => {
+    const told = totals({ tests: 3, passed: 2, failed: 1, flaky: null })
     const alone = machine({
       machine: 'blob-2',
       shard: 2,
       jobs: [],
-      totals: totals({ tests: 3, passed: 2, failed: 1, flaky: null }),
+      totals: told,
+      unsent: { specs: 2, totals: told, list: [unsent('tests/menu.spec.ts')] },
     })
     const { machines, specs, totals: sums } = view([job(1)], [alone])
     expect(machines).toMatchObject([
@@ -402,7 +489,10 @@ describe('liveView', () => {
       { name: 'blob-2', reported: true, heard_at: null, specs: { passed: 1, failed: 1 }, flaky: null },
     ])
     expect(sums).toMatchObject({ tests: 9, failed: 2, unsure: 1 })
-    expect(specs.filter((s) => s.machine === 'blob-2').map((s) => s.tests[0]?.test)).toEqual(['pay'])
+    expect(specs.filter((s) => s.machine === 'blob-2').map((s) => [s.spec, s.tests[0]?.test])).toEqual([
+      ['tests/menu.spec.ts', undefined],
+      ['tests/pay.spec.ts', 'pay'],
+    ])
   })
 
   describe('with shards that nobody heard from', () => {
