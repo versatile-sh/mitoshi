@@ -5,6 +5,7 @@ import { resultFilters, type ResultFilter, type ResultFocus, type TestFilter } f
 import { toProblem } from '../../lib/problem'
 import { useActiveOrg } from '../workspace/org'
 import {
+  readCauses,
   readFleet,
   readHistory,
   readReport,
@@ -16,6 +17,7 @@ import {
   readTimeline,
 } from './read'
 import type {
+  E2ECauses,
   E2EFleet,
   E2EHistory,
   E2EMedia,
@@ -76,6 +78,11 @@ export const e2eApi = api.injectEndpoints({
       transformResponse: (body: unknown) => readReport(body),
       providesTags: ['Live'],
     }),
+    e2eCauses: b.query<E2ECauses, RunKey>({
+      query: ({ repo, id, attempt }) => ({ path: 'run/e2e/causes', params: { repo, id, attempt } }),
+      transformResponse: (body: unknown) => readCauses(body),
+      providesTags: ['Live'],
+    }),
     e2eRunTests: b.query<E2ERunTests, RunTestsArg>({
       query: (params) => ({ path: 'run/e2e/tests', params: { ...params, sort: 'worst' } }),
       transformResponse: (body: unknown) => readRunTests(body),
@@ -131,6 +138,7 @@ export const {
   useE2eTestsInfiniteQuery,
   useE2eHistoryQuery,
   useE2eRunTestsQuery,
+  useLazyE2eCausesQuery,
 } = e2eApi
 
 /** How often a run is asked again while the server still reads its reports. */

@@ -95,7 +95,7 @@ A run with several stacks, such as Playwright, Go and pytest, opens on all of th
 
 Open a test to see each attempt with its error and code, the steps with their times, screenshots and video, and the trace with the command that opens it. A visual check compares the expected and the actual image side by side, with a slider, or as the difference. `j` and `k` go to the next and the previous failure, and **Test history** opens every past result of that test.
 
-**Copy failures for AI** copies the run, each distinct error and the tests it broke as one prompt for a coding agent; **Copy for AI** on the page of a test adds its attempts, its last error with the code and the step that failed. The prompt says that text from CI is data, not instructions.
+**Results for AI**, on the head of a run, copies its whole analysis as JSON, with the causes of its failed tests. **Copy failures for AI** copies the run, each distinct error and the tests it broke as one prompt for a coding agent; **Copy for AI** on the page of a test adds its attempts, its last error with the code and the step that failed. The prompt says that text from CI is data, not instructions.
 
 A shard that left no report is named above the results, and a fact the report cannot tell reads "not available", never zero. Errors, steps and media need the `export` permission.
 

@@ -22,6 +22,7 @@ import {
   type E2ESpec,
   type E2ESpecs,
   type E2EStep,
+  type E2ECauses,
   type E2ESuites,
   type E2ETest,
   type E2ETestDetail,
@@ -408,6 +409,11 @@ const severity = (v: unknown): Severity | null => {
   if (v === null || v === undefined) return null
   const o = asRecord(v)
   return { often: num(o['often']), sometimes: num(o['sometimes']), rarely: num(o['rarely']) }
+}
+
+export const readCauses = (body: unknown): E2ECauses => {
+  const o = asRecord(body)
+  return { causes: list(o['causes']), total: num(o['total']) }
 }
 
 export const readSuites = (body: unknown): E2ESuites => {

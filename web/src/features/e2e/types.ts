@@ -328,6 +328,9 @@ export type TestStat = Stat & {
 /** How many flaky tests each band has, before a filter by band. */
 export type Severity = Record<FlakyBand, number>
 
+/** Why the tests of a run failed, over every tool, as the server gives it to an assistant; `total` counts the causes that are not listed too. */
+export type E2ECauses = { causes: unknown[]; total: number }
+
 export type E2ESuites = { suites: SuiteStat[]; total: number; coverage: Coverage; next: string }
 export type E2ESpecs = { specs: SpecStat[]; total: number; coverage: Coverage; next: string }
 export type E2ETests = {
