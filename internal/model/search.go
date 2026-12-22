@@ -91,9 +91,8 @@ const (
 	TrendNew     = "new"
 )
 
-// FindingGroup is one detector at one location, aggregated over runs; Title is the worst occurrence and untrusted.
-// Confidence is the lowest of its occurrences and Occurrence is the full worst one. PerWeek* extrapolate the
-// savings seen over BasisDays to a week and stay nil when fewer than a day was observed.
+// FindingGroup is one detector at one location, aggregated over runs; Title is the worst occurrence and untrusted, Confidence the lowest of them and Occurrence the full worst one.
+// PerWeek* extrapolate the savings seen over BasisDays to a week (nil under a day); New was seen in the last seven days and in no analysed run of the seven days before.
 type FindingGroup struct {
 	Detector   string     `json:"detector"`
 	Target     string     `json:"target"`
@@ -112,6 +111,7 @@ type FindingGroup struct {
 	FirstSeen  time.Time  `json:"first_seen"`
 	LastSeen   time.Time  `json:"last_seen"`
 	Trend      string     `json:"trend"`
+	New        bool       `json:"new,omitempty"`
 	Worst      FindingRun `json:"worst"`
 	Occurrence Finding    `json:"occurrence"`
 }
@@ -125,15 +125,18 @@ type FindingsTotals struct {
 }
 
 // RepoCoverage counts the finished runs of one repository in a findings report: analysed, still loading, failed to load, and Unread, which nobody analysed.
+// Compared are the analysed runs of the week before last week, which say what is new.
 type RepoCoverage struct {
 	Repo     string `json:"repo"`
 	Analysed int    `json:"analysed"`
 	Unread   int    `json:"unread,omitempty"`
 	Failed   int    `json:"failed,omitempty"`
 	Pending  int    `json:"pending,omitempty"`
+	Compared int    `json:"compared,omitempty"`
 }
 
 // FindingsCoverage says how many runs fed a findings report, whether the scan was cut, how many runs are still loading (Pending) and how many nobody analysed (RunsUnread).
+// Compared and Comparing count the runs of the week before last week that say what is new, and the ones of them still being opened.
 type FindingsCoverage struct {
 	RunsConsidered int            `json:"runs_considered"`
 	RunsAnalysed   int            `json:"runs_analysed"`
@@ -141,6 +144,8 @@ type FindingsCoverage struct {
 	RunsUnread     int            `json:"runs_unread"`
 	Truncated      bool           `json:"truncated"`
 	Pending        int            `json:"pending,omitempty"`
+	Compared       int            `json:"compared,omitempty"`
+	Comparing      int            `json:"comparing,omitempty"`
 	Repos          []RepoCoverage `json:"repos"`
 }
 

@@ -193,12 +193,16 @@ func roundTo(v float64, places int) float64 {
 	return math.Round(v*p) / p
 }
 
+func windowEnd(until, now time.Time) time.Time {
+	if until.IsZero() || until.After(now) {
+		return now
+	}
+	return until
+}
+
 // RateGroups fills the occurrence rate of each group over its observation window.
 func RateGroups(groups []model.FindingGroup, starts map[string]time.Time, until, now time.Time) {
-	end := until
-	if end.IsZero() || end.After(now) {
-		end = now
-	}
+	end := windowEnd(until, now)
 	for i := range groups {
 		g := &groups[i]
 		start := starts[g.Repo]
@@ -239,7 +243,12 @@ func (s *Handlers) Findings(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	views, coverage, starts := s.analysedRuns(actx, repos, since, until)
 	groups := AggregateFindings(views)
-	RateGroups(groups, starts, until, s.now())
+	now := s.now()
+	RateGroups(groups, starts, until, now)
+	end := windowEnd(until, now)
+	before := s.weekBefore(actx, repos, end)
+	before.mark(groups, end)
+	before.cover(&coverage, repos)
 	rep := model.FindingsReport{Groups: groups, Coverage: coverage}
 	rep.Totals.Groups = len(groups)
 	for _, g := range groups {
