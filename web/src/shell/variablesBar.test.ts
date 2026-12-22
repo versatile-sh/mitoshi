@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { repoTabs } from '../app/route'
-import { readsVariables, repoVariableKeys, variablesFor } from './VariablesBar'
+import { foldVariables, readsVariables, repoVariableKeys, variablesFor } from './VariablesBar'
 
 describe('variablesFor', () => {
   it('offers the repository chip on the repositories page', () => {
@@ -18,8 +18,28 @@ describe('variablesFor', () => {
     ])
   })
 
+  it('offers what the rows of a fleet page carry', () => {
+    expect(variablesFor({ name: 'pick', tab: 'insights' })).toEqual(['repo', 'workflow'])
+    expect(variablesFor({ name: 'pick', tab: 'logs' })).toEqual(['repo', 'workflow'])
+    expect(variablesFor({ name: 'failures' })).toEqual(['repo', 'workflow'])
+  })
+
   it('leaves the open repository to its own header', () => {
     for (const tab of repoTabs) expect(variablesFor({ name: 'repo', repo: 'a/b', tab })).toEqual([])
+  })
+})
+
+describe('foldVariables', () => {
+  it('keeps one filter in reach on a phone and folds the rest', () => {
+    expect(foldVariables(['repo', 'workflow', 'branch'], true)).toEqual({
+      shown: ['repo'],
+      folded: ['workflow', 'branch'],
+    })
+  })
+
+  it('folds nothing when there is a single filter or there is room', () => {
+    expect(foldVariables(['repo'], true).folded).toEqual([])
+    expect(foldVariables(['repo', 'workflow'], false)).toEqual({ shown: ['repo', 'workflow'], folded: [] })
   })
 })
 

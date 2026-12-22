@@ -35,18 +35,16 @@ const card = (over: Partial<RepoCardData> = {}): RepoCardData => ({
   ...over,
 })
 
-const render = (c: RepoCardData, layout: 'row' | 'compact'): string =>
+const row = (c: RepoCardData): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
       <table>
         <tbody>
-          <RepoSummary card={c} layout={layout} />
+          <RepoSummary card={c} layout="compact" />
         </tbody>
       </table>
     </Provider>,
   )
-
-const row = (c: RepoCardData): string => render(c, 'compact')
 
 describe('RepoSummary compact', () => {
   it('is one table row with a cell for each figure', () => {
@@ -84,39 +82,15 @@ describe('RepoSummary compact', () => {
   })
 })
 
-describe('RepoSummary row', () => {
-  it('names the repository in a clipped link and never in a native title', () => {
-    const html = render(card(), 'row')
-    expect(html).toContain('class="route-link clip rp-repo row-link"')
-    expect(html).not.toContain('title="acme/pipelines"')
-  })
-
-  it('carries the health twice, as a dot and as a label, for the container to choose between', () => {
-    const html = render(card({ health: 'warn' }), 'row')
-    expect(html).toContain('class="rp-health-dot"')
-    expect(html).toContain('aria-label="Health: Needs attention"')
-    expect(html).toContain('class="rp-health-badge"')
-    expect(html).toContain('>Needs attention</span>')
-  })
-
-  it('says that a repository without runs never had one', () => {
-    expect(render(blank, 'row')).toContain('No runs yet')
-  })
-})
-
 describe('RepoSummary of a repository Mitoshi has not read', () => {
-  it('says so in place of its runs, in every layout', () => {
-    for (const layout of ['row', 'compact'] as const) {
-      expect(render({ ...blank, unread: 'pending' }, layout)).toContain('Reading')
-      expect(render({ ...blank, unread: 'refused' }, layout)).toContain('Not read')
-    }
+  it('says so in place of its runs', () => {
+    expect(row({ ...blank, unread: 'pending' })).toContain('Reading')
+    expect(row({ ...blank, unread: 'refused' })).toContain('Not read')
   })
 
   it('shows no zero that nobody counted', () => {
-    for (const layout of ['row', 'compact'] as const) {
-      const html = render({ ...blank, runs: 0, unread: 'refused' }, layout)
-      expect(html).not.toMatch(/>0</)
-      expect(html).not.toContain('No runs yet')
-    }
+    const html = row({ ...blank, runs: 0, unread: 'refused' })
+    expect(html).not.toMatch(/>0</)
+    expect(html).not.toContain('No runs yet')
   })
 })

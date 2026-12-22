@@ -1,0 +1,17 @@
+{
+ "available": true,
+ "review_decision": "APPROVED",
+ "mergeable": "MERGEABLE",
+ "merge_state": "CLEAN",
+ "closing": [],
+ "reviews": [
+  {"author":"ines","state":"APPROVED"}
+ ],
+ "body": "## Why\n\nDarker border in the dark theme.\n\n## How it was checked\n\n- [x] Tests of the changed files\n- [ ] Read by a second person",
+ "labels": [],
+ "commits": 1,
+ "additions": 10,
+ "deletions": 3,
+ "changed_files": 4,
+ "created_at": "2026-12-17T11:39:40Z"
+}

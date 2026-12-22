@@ -224,6 +224,16 @@ func (f *Fleet) RunJobs(ctx context.Context, repo string, id int64, attempt int)
 	return model.Run{}, errors.ErrUnsupported
 }
 
+// Held forwards the already built view of one finished run from the poller that follows repo; it never reads GitHub.
+func (f *Fleet) Held(repo string, id int64, attempt int) (model.RunView, bool) {
+	if h, ok := f.hubFor(repo).(interface {
+		Held(repo string, id int64, attempt int) (model.RunView, bool)
+	}); ok {
+		return h.Held(repo, id, attempt)
+	}
+	return model.RunView{}, false
+}
+
 func (f *Fleet) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
 	return f.hubFor(repo).Subscribe(repo, id)
 }

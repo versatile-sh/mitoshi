@@ -1,45 +1,5 @@
-.rp-table {
-  --dt-cols: minmax(10rem, 2.5fr) minmax(7rem, 1.5fr) minmax(6rem, 0.7fr) minmax(8rem, 1.15fr)
-    minmax(5rem, 0.6fr) minmax(7rem, 2fr);
-}
-.dt.rp-table.is-stack td.col-figure {
-  flex-wrap: nowrap;
-  white-space: nowrap;
-}
 .rp-name {
   gap: var(--space-2);
-}
-.rp-name > :is(.badge, .rp-health-dot, .rp-health-badge) {
-  flex: none;
-}
-.rp-health-dot {
-  display: none;
-}
-.rp-health-badge {
-  display: flex;
-}
-.rp-pin {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  inline-size: var(--control-height);
-  block-size: var(--control-height);
-  margin-inline: 0 calc(var(--space-2) * -1);
-  border: 0;
-  border-radius: var(--radius-key);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-.rp-pin:hover {
-  background: var(--sunken);
-  color: var(--fg);
-}
-.rp-pin.is-pinned {
-  color: var(--warn);
-}
-.rp-pin.is-pinned .icon {
-  fill: currentColor;
 }
 .rp-repo {
   min-inline-size: 0;
@@ -53,24 +13,6 @@
 tr:hover > td > .rp-name > .rp-repo {
   color: var(--accent);
 }
-.rp-runs {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-inline-size: 0;
-}
-.rp-active {
-  min-inline-size: 0;
-  overflow: hidden;
-  font-size: var(--text-meta);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rp-spark {
-  display: block;
-  inline-size: 5rem;
-  flex: none;
-}
 .rp-table .is-ok {
   color: var(--ok);
 }
@@ -80,31 +22,6 @@ tr:hover > td > .rp-name > .rp-repo {
 .rp-table .is-warn {
   color: var(--warn);
 }
-@container dt (max-width: 68rem) {
-  .rp-spark {
-    display: none;
-  }
-}
-@container dt (max-width: 66rem) {
-  .rp-health-dot {
-    display: flex;
-  }
-  .rp-health-badge {
-    display: none;
-  }
-}
-@container dt (max-width: 52rem) {
-  .rp-table .col-last {
-    grid-column: 1 / -1;
-  }
-  .rp-health-dot {
-    display: none;
-  }
-  .rp-health-badge {
-    display: flex;
-  }
-}
-
 .rp-table.rp-picker {
   --dt-cols: minmax(12rem, 2fr) minmax(8rem, 1.15fr) minmax(8rem, 1fr) minmax(6rem, 0.75fr)
     minmax(6rem, 0.8fr);

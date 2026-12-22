@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import { approx, plural } from '../../lib/format'
 import { useScopeRepo } from '../../app/route'
-import { Badge, Cell, CopyButton, Meter } from '../../ui'
+import { Badge, Button, capped, Cell, CopyButton, Meter } from '../../ui'
 import { insightsMarkdown, pageBase } from './copy'
 import { InsightItem } from './InsightItem'
 import type { FindingsCoverage, Insight } from './types'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
+
+const SHOWN = 8
 
 const rows = (list: Insight[]): unknown[] =>
   list.map((i) => ({
@@ -28,11 +31,14 @@ const rows = (list: Insight[]): unknown[] =>
 export function InsightsList({ list, coverage }: { list: Insight[]; coverage: FindingsCoverage }) {
   const top = list.find((i) => i.impactS > 0)
   const repo = useScopeRepo() ?? ''
+  const [all, setAll] = useState(false)
+  const { rows: shown, hidden } = capped(list, all ? list.length : SHOWN)
   return (
     <Cell
       id="insights-findings"
       body="list"
-      scroll
+      size="flow"
+      reason="A ranked list read from the top, with the tests of the repository below it"
       title="Insights by impact"
       info="Findings of the analysed runs in the selected range. The same finding in several workflows is one insight. They are ranked by the time they cost per week, or by the time seen in the range when less than a day was observed. Savings of different insights can overlap, so they are not added up."
       meta={plural(list.length, 'insight', 'insights')}
@@ -90,10 +96,15 @@ export function InsightsList({ list, coverage }: { list: Insight[]; coverage: Fi
               : ''}
           </p>
           <ol className="ins-list">
-            {list.map((i, n) => (
-              <InsightItem key={i.key} i={i} defaultOpen={n === 0} />
+            {shown.map((i) => (
+              <InsightItem key={i.key} i={i} />
             ))}
           </ol>
+          {hidden > 0 ? (
+            <p className="ins-more">
+              <Button onClick={() => setAll(true)}>Show {hidden} more</Button>
+            </p>
+          ) : null}
         </>
       )}
     </Cell>

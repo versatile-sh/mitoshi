@@ -178,6 +178,7 @@
   overflow-y: auto;
   scrollbar-gutter: stable;
   grid-template-columns: minmax(0, 1fr);
+  isolation: isolate;
 }
 .sidebar[data-nav='rail'] .side-scroll {
   padding-inline-end: var(--space-2);
@@ -272,8 +273,16 @@
   color: var(--brand);
 }
 .nav-item.is-active {
-  background: var(--accent-soft);
+  background: transparent;
   color: var(--accent);
+}
+.nav-item.is-active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--accent-soft);
 }
 .nav-item > .icon {
   flex: none;
@@ -601,6 +610,8 @@ a.crumb:hover {
   min-inline-size: var(--control-height);
 }
 .topbar-btn-text {
+  min-inline-size: 3.5ch;
+  text-align: start;
   font-family: var(--font-mono);
   font-size: var(--text-meta);
 }
@@ -688,6 +699,37 @@ a.crumb:hover {
   margin: 0;
   min-block-size: auto;
   padding: 0;
+}
+.page-tools:has(> .vars.is-folded) {
+  flex: 1 1 auto;
+}
+.vars.is-folded {
+  display: block;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.vars-row {
+  display: flex;
+  gap: var(--space-2);
+}
+.vars-row > :first-child {
+  flex: 0 1 auto;
+}
+.vars-row > :last-child {
+  flex: none;
+}
+.vars-row > :first-child,
+.vars-row > :first-child > .btn {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.vars-rest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-block-start: var(--space-2);
+  inline-size: 0;
+  min-inline-size: 100%;
 }
 
 .shortcut-list {

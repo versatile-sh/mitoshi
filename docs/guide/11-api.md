@@ -19,6 +19,9 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/config` | Mode, followed repositories, signed-in user, features, dashboard panels, sinks, exports |
 | `GET /api/setup` | Where the GitHub token came from, its scopes and rate limit (never the token) |
 | `POST /api/refresh` | Local server: sync the named repositories from GitHub once (`?repo=o/a,o/b`), deduplicated and rate-limited to one sync per repository every 5 seconds |
+| `POST /api/runs/read` | Local server: read a few finished runs of a window that nobody opened yet, at most 10 at a time, newest first; `failed=true` keeps to the failed ones. Answers how many it started and how many are left |
+| `GET /api/findings` | Findings grouped by detector, repository, workflow and target, with savings per week, trend and `new`; `coverage` says how many runs were analysed |
+| `GET /api/failures` | Why the runs of a window failed: the causes, grouped across repositories, and which runs, jobs and steps each hit; never calls GitHub, and `coverage` says how many failed runs were read |
 | `GET /api/sync` | How fresh the stored runs of each repository are (`synced_at`, `syncing`, `stored`) and why the last reading of one failed (`problem`); never calls GitHub |
 | `GET /api/runs` | Run summaries of a repository, newest first; `ref=default\|pr\|other` keeps one class of ref |
 | `GET /api/cost` | Billable minutes and cost of the recent runs of a window, per repository, workflow and runner class, with a daily trend, the top cost drivers and `format=csv` |
@@ -37,7 +40,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/run/diagnosis` | Failures, annotations and delivery issues |
 | `GET /api/run/graph` | Jobs and `needs:` edges of a run |
 | `GET /api/trends` | Duration points per run, oldest first |
-| `GET /api/overview` | Repository cards and a summary; `org=` keeps one organization |
+| `GET /api/overview` | Repository cards and a summary; each card says its health with the rule behind it and what its runs did slot by slot; `org=` keeps one organization |
 | `GET /api/me/preferences`, `PUT /api/me/preferences` | The signed-in person's workspace: organization and favourites |
 | `GET /api/prs`, `GET /api/pr` | Pull requests with check rollups |
 | `GET /api/pr/runs` | The workflow runs of the branch of a pull request, commit by commit |

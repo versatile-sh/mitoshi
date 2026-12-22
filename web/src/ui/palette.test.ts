@@ -128,6 +128,51 @@ describe.each(['light', 'dark'] as const)('step colours, %s theme', (theme) => {
   })
 })
 
+describe.each(['light', 'dark'] as const)('runs stacked by result, %s theme', (theme) => {
+  const block = blockOf(theme)
+  const hexOfAlias = (name: string): string => {
+    const alias = new RegExp(`${name}: var\\((--[a-z0-9-]+)\\);`).exec(block)?.[1]
+    return hexOf(block, alias ?? name)
+  }
+  const mixed = (name: string): Vec => {
+    const found = new RegExp(
+      `${name}: color-mix\\(in srgb, var\\((--[a-z-]+)\\) (\\d+)%, var\\((--[a-z-]+)\\)\\);`,
+    ).exec(block)
+    if (!found?.[1] || !found[2] || !found[3]) throw new Error(`${name} is not a mix`)
+    const [over, under, part] = [hexOfAlias(found[1]), hexOfAlias(found[3]), Number(found[2]) / 100]
+    const byte = (at: number): string =>
+      Math.round(
+        Number.parseInt(over.slice(at, at + 2), 16) * part +
+          Number.parseInt(under.slice(at, at + 2), 16) * (1 - part),
+      )
+        .toString(16)
+        .padStart(2, '0')
+    return linear(`#${byte(1)}${byte(3)}${byte(5)}`)
+  }
+  const stack = [
+    { name: 'failed', color: linear(hexOfAlias('--failure')) },
+    { name: 'cancelled', color: linear(hexOfAlias('--muted')) },
+    { name: 'passed', color: mixed('--chart-passed') },
+    { name: 'running', color: linear(hexOfAlias('--running')) },
+  ]
+
+  it('keeps the parts that touch easy to tell apart', () => {
+    stack.forEach((a, i) => {
+      const b = stack[i + 1]
+      if (!b) return
+      const name = `${a.name} and ${b.name}`
+      expect(distance(a.color, b.color), `${name} in normal vision`).toBeGreaterThanOrEqual(15)
+      expect(seen(a.color, b.color), `${name} with colour blindness`).toBeGreaterThanOrEqual(6)
+    })
+  })
+
+  it('keeps the failures the strongest part beside the passed runs', () => {
+    const surface = linear(hexOfAlias('--raised'))
+    const [failed, , passed] = stack
+    expect(contrast(failed!.color, surface)).toBeGreaterThan(contrast(passed!.color, surface))
+  })
+})
+
 describe.each(['light', 'dark'] as const)('interface contrast, %s theme', (theme) => {
   const block = blockOf(theme)
   const color = (name: string): Vec => {

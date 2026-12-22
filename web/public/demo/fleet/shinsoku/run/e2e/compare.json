@@ -1,0 +1,12 @@
+{
+ "repo": "versatile-sh/shinsoku",
+ "run_id": 50318086345,
+ "run_attempt": 1,
+ "run_number": 505,
+ "workflow": "ci",
+ "running": false,
+ "base_branch": "",
+ "runs": [],
+ "coverage": [],
+ "can_read_detail": true
+}

@@ -1,0 +1,9 @@
+{
+ "started_at": null,
+ "duration_ms": 0,
+ "unit": "test",
+ "unavailable": true,
+ "lanes": [],
+ "missing_shards": [],
+ "machines": []
+}

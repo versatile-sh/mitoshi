@@ -1,0 +1,11 @@
+{
+ "pr": {"repo":"versatile-sh/shinsoku","number":218,"title":"Start two workers before the plan ends","author":"kim","branch":"perf/early-workers","base":"main","state":"open","draft":false,"url":"https://github.com/versatile-sh/shinsoku/pull/218","updated_at":"2026-12-17T16:51:40Z","head_sha":"a984fc7f087f8847df0eda83ead269a501b6ae9d","checks":{"total":3,"success":3,"failure":0,"running":0,"queued":0,"skipped":0,"cancelled":0,"state":"success","required_failing":[]}},
+ "runs": [
+  {"provider":"github","repo":"versatile-sh/shinsoku","id":50321193129,"attempt":1,"number":511,"workflow":"ci","branch":"perf/early-workers","sha":"a984fc7f087f8847df0eda83ead269a501b6ae9d","event":"pull_request","ref_class":"pr","title":"Start two workers before the plan ends","actor":"kim","url":"https://github.com/versatile-sh/shinsoku/actions/runs/50321193129","status":"completed","conclusion":"success","created_at":"2026-12-17T16:51:40Z","duration_s":448,"queue_s":6,"jobs_done":3,"jobs_total":3,"findings":4,"top_severity":"low","trend":{"n":1,"p50_s":545,"p90_s":545,"delta_s":-97,"delta_pct":-17.79816513761468,"verdict":"unknown"},"cost_usd":0.018}
+ ],
+ "checks": [
+  {"id":5032119312900,"name":"check","app":"GitHub Actions","status":"completed","conclusion":"success","started_at":"2026-12-17T16:51:48Z","completed_at":"2026-12-17T16:52:33Z","duration_s":45,"url":"https://github.com/versatile-sh/shinsoku/actions/runs/50321193129/job/5032119312900","run_id":50321193129,"job_id":5032119312900,"required":true,"annotations_count":0},
+  {"id":5032119312901,"name":"test","app":"GitHub Actions","status":"completed","conclusion":"success","started_at":"2026-12-17T16:51:46Z","completed_at":"2026-12-17T16:53:32Z","duration_s":106,"url":"https://github.com/versatile-sh/shinsoku/actions/runs/50321193129/job/5032119312901","run_id":50321193129,"job_id":5032119312901,"required":true,"annotations_count":0},
+  {"id":5032119312902,"name":"bench","app":"GitHub Actions","status":"completed","conclusion":"success","started_at":"2026-12-17T16:55:09Z","completed_at":"2026-12-17T16:59:08Z","duration_s":239,"url":"https://github.com/versatile-sh/shinsoku/actions/runs/50321193129/job/5032119312902","run_id":50321193129,"job_id":5032119312902,"required":true,"annotations_count":0}
+ ]
+}

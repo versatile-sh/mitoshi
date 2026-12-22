@@ -1,0 +1,7 @@
+{
+ "head_sha": "5c2d9e8a7b1f30462d5e8c91a7f3b0d46e2c8a19",
+ "files": [
+  {"filename":"internal/store/store.go","status":"modified","additions":3,"deletions":0,"changes":3,"patch":"@@ -88,6 +88,9 @@ func (s *Store) Close() error {\n \ts.mu.Lock()\n \tdefer s.mu.Unlock()\n+\tif s.closed {\n+\t\treturn nil\n+\t}\n \ts.closed = true\n \treturn s.db.Close()"}
+ ],
+ "truncated": false
+}

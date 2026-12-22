@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import { layoutShares, shareText, summaryOf, type ShareDatum } from './donutMath'
+import { useShares } from './useShares'
 
 export type ShareStackProps = {
   data: readonly ShareDatum[]
@@ -13,9 +15,11 @@ const plainCount = (v: number): string => String(Math.round(v))
 export const ShareStack = ({ data, label, format = plainCount, legend = true }: ShareStackProps) => {
   const layout = layoutShares(data)
   const summary = summaryOf(label, layout, format)
+  const bar = useRef<HTMLSpanElement>(null)
+  useShares(bar, layout.slices)
   return (
     <div className="sharestack">
-      <span className="sharestack-bar" role="img" aria-label={summary} title={summary}>
+      <span className="sharestack-bar" role="img" aria-label={summary} title={summary} ref={bar}>
         {layout.slices.map((s) => (
           <span key={s.key} className={`sharestack-seg seg-${s.color}`} style={{ flexGrow: s.value }} />
         ))}

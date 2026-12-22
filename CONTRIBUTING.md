@@ -48,6 +48,20 @@ Docker and Chromium must be installed.
 Both Lighthouse jobs measure the machine with one trial run and set the CPU multiplier of the phone from its
 `benchmarkIndex` (4 at 3260), so a slow runner and a fast one test the same phone (`.github/actions/lhci`).
 
+## The sample data
+
+`/?demo` reads static files from `web/public/demo/`. Those of the repositories, runs, pull requests, findings, costs,
+queues and logs are written by a program, which simulates nine repositories over the two weeks before a fixed moment,
+reads them with the real engine and stores what the real API answers, so every total agrees with every other:
+
+```sh
+go run ./tools/demo
+```
+
+Run it again after a change of an answer it stores, and commit the files with the change. The repositories, their
+workflows and what went wrong in them are in `tools/demo/fleet.go`. It never touches the browser tests, the test
+profile, the settings or `run.json`, which are written by hand; two runs write the same bytes.
+
 ## Layout
 
 [docs/CONTRACT.md](docs/CONTRACT.md) is binding: it lists every package, the signatures they share, the commands, the

@@ -1,0 +1,31 @@
+2026-12-18T10:48:03.3333333Z Current runner version: '2.335.1'
+2026-12-18T10:48:03.6666666Z Runner Image Provisioner
+2026-12-18T10:48:04.0000000Z Prepare all required actions
+2026-12-18T10:48:04.3333333Z Getting action download info
+2026-12-18T10:48:04.6666666Z Complete job name: ci
+2026-12-18T10:48:05.0000000Z ##[group]Run actions/checkout@v5
+2026-12-18T10:48:05.0000000Z ##[endgroup]
+2026-12-18T10:48:05.7500000Z Syncing repository: versatile-sh/design-kit
+2026-12-18T10:48:06.5000000Z Fetching the repository
+2026-12-18T10:48:07.2500000Z HEAD is now at 50b497d A date field that reads the keyboard
+2026-12-18T10:48:08.0000000Z ##[group]Run actions/setup-node@v6
+2026-12-18T10:48:08.0000000Z ##[endgroup]
+2026-12-18T10:48:10.2500000Z Attempting to resolve LTS alias from manifest...
+2026-12-18T10:48:12.5000000Z Found in cache @ /opt/hostedtoolcache/node/24.12.0/x64
+2026-12-18T10:48:14.7500000Z node: v24.12.0
+2026-12-18T10:48:17.0000000Z ##[group]Run npm ci
+2026-12-18T10:48:17.0000000Z ##[endgroup]
+2026-12-18T10:48:27.2500000Z npm warn deprecated glob@8.1.0: Glob versions prior to v9 are no longer supported
+2026-12-18T10:48:37.5000000Z added 1069 packages, and audited 1070 packages in 41s
+2026-12-18T10:48:47.7500000Z found 0 vulnerabilities
+2026-12-18T10:48:58.0000000Z ##[group]Run npx playwright install --with-deps
+2026-12-18T10:48:58.0000000Z ##[endgroup]
+2026-12-18T10:49:13.0000000Z Downloading Chromium 147.0.7709.4
+2026-12-18T10:49:28.0000000Z Chromium 147.0.7709.4 downloaded to /home/runner/.cache/ms-playwright/chromium-1217
+2026-12-18T10:49:43.0000000Z ##[group]Run npm run test:visual
+2026-12-18T10:49:43.0000000Z ##[endgroup]
+2026-12-18T10:50:17.6000000Z PASS src/lib/format.test.ts
+2026-12-18T10:50:52.2000000Z PASS src/list/List.test.tsx
+2026-12-18T10:51:26.8000000Z PASS src/form/Form.test.tsx
+2026-12-18T10:52:01.4000000Z Time:        173.0 s
+2026-12-18T10:52:36.0000000Z Post job cleanup.

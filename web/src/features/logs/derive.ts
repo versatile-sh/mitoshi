@@ -140,6 +140,9 @@ export const extent = (lines: LogLine[]): { from: number; to: number } => {
 
 export const lineKey = (l: LogLine): string => `${l.t}|${l.run_id}|${l.job}|${l.step}|${l.text}`
 
+/** A line as people read it: without the marker GitHub puts before an error, a warning or a group. */
+export const readable = (text: string): string => text.replace(/^##\[[a-z]{1,20}\]/, '')
+
 export const firstLine = (text: string): { head: string; more: number } => {
   const rows = text.split('\n')
   return { head: rows[0] ?? '', more: rows.length - 1 }

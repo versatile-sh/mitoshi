@@ -39,7 +39,7 @@ export const navGroups: NavGroup[] = [
       {
         id: 'repos',
         label: 'Repositories',
-        description: 'Followed repositories with health, success rate and median duration.',
+        description: 'The state of every followed repository: what is broken and why, and what gets slower.',
         icon: 'repo',
       },
       {
@@ -78,13 +78,13 @@ export const navGroups: NavGroup[] = [
       {
         id: 'failures',
         label: 'Failures',
-        description: 'Failed runs and what went wrong, ready to diagnose.',
+        description: 'Why runs fail across every followed repository, and what is red now.',
         icon: 'x-circle',
       },
       {
         id: 'insights',
         label: 'Insights',
-        description: 'Findings of every detector, grouped, with the time they could save.',
+        description: 'What to fix first across every followed repository, ranked by the time it costs.',
         icon: 'spark',
       },
       {
@@ -153,7 +153,7 @@ export const navGroups: NavGroup[] = [
       {
         id: 'logs',
         label: 'Logs',
-        description: 'Search log lines across runs with filters, facets and a histogram.',
+        description: 'Search the job logs of every followed repository; it opens with the newest errors.',
         icon: 'logs',
       },
     ],

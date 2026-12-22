@@ -6,7 +6,7 @@ Every page follows the repositories, time range and variables chosen in the top 
 
 ## Filters, saved views and comparison
 
-The filters sit in the header row of the page, above the content, which scrolls on its own while the sidebar and top bar stay put. A repository page shows them in its header; fleet pages show them under the top bar.
+The filters sit in the header row of the page, above the content, which scrolls on its own while the sidebar and top bar stay put. A repository page shows them in its header; fleet pages show them under the top bar. A phone keeps the first filter in sight and a **Filters** button with the number of the others that are on; the button opens the rest, the saved views and **Clear variables**.
 
 | Variable | Values | Address |
 |---|---|---|
@@ -14,11 +14,25 @@ The filters sit in the header row of the page, above the content, which scrolls 
 | **Workflow**, **Branch**, **Event**, **Actor** | The values found in the runs shown | `var-workflow`, `var-branch`, `var-event`, `var-actor` |
 | **Branch type** | **Default branch** (the default branch of the repository, and scheduled runs), **Pull request** (pull request and merge queue events) or **Other** | `var-ref` with `default`, `pr` or `other` |
 
-Branch type follows the `ref_class` the server puts on each run. A run cached before the server knew it is classified in the browser by the same rule, and where the default branch is not known, `main`, `master` and `trunk` count as the default branch. Home, Runs, Failures and Trends follow it; pages whose rows carry no branch or event (Insights, Logs) leave it out. The time range and every variable live in the address, so a copied link reopens the same view.
+Branch type follows the `ref_class` the server puts on each run. A run cached before the server knew it is classified in the browser by the same rule, and where the default branch is not known, `main`, `master` and `trunk` count as the default branch. Home, Runs, Failures and Trends follow it; pages whose rows carry no branch or event (Insights, Logs) leave it out. The time range (the last hour, 6 or 24 hours, 7, 14 or 30 days, or two moments of your own) and every variable live in the address, so a copied link reopens the same view.
+
+**Without a server of your own**, add `?demo` to the address of any Mitoshi: it opens a sample organization of nine repositories with two weeks of runs, pull requests, failures and costs. Nothing in it asks GitHub.
 
 **Saved views** keep a set of filters and a time range under a name. The **Views** button next to the filters lists them: pick one to apply it, copy its link, delete it, or save what is set now. A view holds the filters of the page it was saved on (the repository only on fleet pages) and its time range. A name is 1 to 40 characters and unique, and a browser keeps at most 20 views. Views are stored in this browser only; to share one, copy its link.
 
 **Compare to previous period** is a switch in the header of a repository's Trends page (address `compare=prev`). It sets the selected range against the range of the same length that ends where it starts. See [Trends](#trends).
+
+## Charts and panels
+
+Point at a chart to read it, or focus it and use the arrow keys; `Esc` leaves. The charts of a page that cover the same time show the same moment together. In a chart with a legend, press an entry to take it out of the plot and again to bring it back.
+
+The menu at the right of a panel head opens the panel large, copies its data for an AI assistant or copies a link to it. A panel with a chart also has:
+
+| Entry | What you get |
+|---|---|
+| **Show as table** | Every value of the chart, one row per interval, group or name |
+| **Download picture** | The chart as it stands, with its title and legend, as PNG or SVG in the colours of your theme. Your browser draws it; nothing is sent anywhere |
+| **Download CSV** | Every value as a plain number with its unit in the header, and times in UTC |
 
 ## Help and setup
 
@@ -38,19 +52,19 @@ Ten entries, in three groups. Pages that answer the same question share one entr
 | Entry | What it shows |
 |---|---|
 | **Home** | Tiles for runs, failure rate, median duration, queue time and cost in the time range, and for the default branch (success rate and green or red now), time to green and runs in flight; a note on how far Grafana and OTLP export reaches when exports are on; an attention list; panels you configure under `dashboard.panels` ([config](08-configuration.md#dashboard-and-features)) |
-| **Repositories** | Followed repositories, worst health first: success rate over 7 days, median duration and how it moved against the week before |
+| **Repositories** | The state of every followed repository, worst first, with the reason in words: which workflow broke the default branch and since when, or how many runs failed lately. Each row draws its runs over the time range with the failed ones in red, the success rate over 7 days, how long its main workflow takes and whether it got slower, and the last run. The tiles count what is failing, needs attention or gets slower, and narrow the list; a chart sets every repository by duration and failed runs, so the slow and fragile ones stand at the top right. **CSV** saves the list as it is filtered |
 | **Pull requests** | Pull requests with the state of their checks, wall time and resources. A pull request page lists its workflows, what the change did to the [browser tests](27-end-to-end-tests.md#what-a-change-did), top findings and failing checks. When nothing ran on the latest commit, it says why and opens the last run. Its **Pipeline** tab has the runs of the branch, commit by commit, beside the jobs of the selected run on a time axis. Its **Files changed** tab shows the diff; above 1,000 lines only the rows near the screen are in the page, so the find of your browser sees only those, and **Filter files** still covers every file name. Disabled by `features.prs: false` |
 | **Runs**, CI | Workflow runs of every followed repository, or of one repository from its Runs tab, live, newest first, with duration and a trend against earlier runs, jobs done and findings |
 | **Runs**, Local | Commands recorded with [`mitoshi run`](05-local-runs.md) |
-| **Failures** | Failed runs and what went wrong, ready to diagnose |
-| **Insights** | Findings of every detector across runs, grouped, with the time they could save; below them a Tests section ranks the slowest, most failing and flakiest tests from test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON). See [Test ranking](14-concepts.md#test-ranking-from-junit-reports) |
+| **Failures** | Why runs fail across every followed repository: the workflows that are red now, the time to green, the causes cut out of the logs with the runs, branches and pull requests each hits, failures by day and kind or by weekday and hour, and the jobs, steps and tests that fail most. A tile, a bar or an hour narrows the page to its runs; **Runs** lists them; **CSV** saves what is shown |
+| **Insights** | What to fix first across every followed repository: the time and the money to win back per week, the savings by detector and by repository, and every insight ranked by the time it costs, with what is new since last week. **CSV** and **Copy all for AI** take the list as it is filtered. The Insights tab of a repository has the same list for it alone; below that list a Tests section ranks the slowest, most failing and flakiest tests from test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON). See [Test ranking](14-concepts.md#test-ranking-from-junit-reports) |
 | **Tests**, Browser | Browser tests over the time range, for every followed repository or the one you pick: the runs, the spec files, the tests that fail most, the flaky ones and the slowest. A test opens its history: every past result, the commit where the present failures began and the same test under each browser project |
 | **Tests**, Flaky | The tests that failed and passed on the same commit across the organization, or for one repository: flip rate, last seen, the history of each test and, for an admin, quarantine. See [Flaky tests](14-concepts.md#flaky-tests-and-quarantine) |
 | **Tests**, Profile | From the per-test results the sampler stored ([per-test data](04-sampler-action.md#per-test-data)): the slowest tests (p50 and p95 over the latest 10, 30 or 100 runs), the most variable (coefficient of variation), regressions (latest run against the median of the earlier ones, from +50% and 50 ms), the most failing and the share of test time per package; open a row for its duration over the runs. For the organization or one repository |
 | **Performance**, Trends | One repository over the time range: charts of runs, duration, failure rate, queue time and cost; the slowest workflows; default-branch health, flaky runs and waste; the slowest jobs and the runners behind them. See [Trends](#trends) |
 | **Performance**, Queue | How long jobs wait for a runner and how full each runner pool is, across every repository. See [Queue time](#queue-time) |
 | **Performance**, Cost | Billable minutes and money per repository, workflow and runner class. See [CI cost](25-ci-cost.md) |
-| **Logs** | Search log lines by text and by `repo`, `workflow`, `job`, `step`, `level`, `run`; a histogram over time with the error share, and facets of the most frequent values. Example query: `job:build -level:info step:"Run tests" timeout`. Click a facet value to add or remove it. Disabled by `features.logs: false` |
+| **Logs** | Search the job logs of every followed repository by text and by `repo`, `workflow`, `job`, `step`, `level`, `run`. It opens with the newest error lines; clear the query for every line. A histogram over time with the error share, and the most frequent values of each field: click one to add or remove it. **Repeated** joins the loaded lines that say the same thing, whatever their numbers, times and ids. Example query: `job:build -level:info step:"Run tests" timeout`. The search never downloads a log: it says how many jobs it covers, and **Read** fetches the next ten failed runs. Disabled by `features.logs: false` |
 | **Alerting** | The detector rules, the notification sinks and the thresholds. See [Alerting and Settings](#alerting-and-settings) |
 
 **Runs** and **Failures** carry a count: the runs in progress and the failures of the last 24 hours. Nothing else in the menu does.

@@ -96,6 +96,11 @@ export const plainTitle = (f: Finding): string => {
     const os = OS_NAMES.find(([re]) => re.test(f.target))?.[1]
     return `${os ?? f.target} shards are unbalanced`
   }
+  const job = f.detector === 'REG001' ? f.untrusted?.['job'] : undefined
+  if (job) {
+    const step = f.untrusted?.['step']
+    return `${f.title}: ${job}${step ? `, step ${step}` : ''}`
+  }
   return f.title
 }
 

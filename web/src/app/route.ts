@@ -115,7 +115,7 @@ export type E2ETab = (typeof e2eTabs)[number]
 
 export type Route =
   | { name: 'overview' }
-  | { name: 'repos' }
+  | { name: 'repos'; query?: string }
   | ({ name: 'repo'; repo: string; tab: RepoTab; state?: PrFilter } & WorkflowPick & RunsView)
   | ({ name: 'run'; repo: string; id: number; attempt: number } & RunFocus)
   | { name: 'pr'; repo: string; number: number; tab?: PrTab; run?: number }
@@ -127,13 +127,13 @@ export type Route =
   | { name: 'setup'; token?: string; error?: string }
   | { name: 'notfound'; path: string }
   | ({ name: 'runs'; repo?: string } & RunsView)
-  | { name: 'prs'; repo?: string }
+  | { name: 'prs'; repo?: string; query?: string }
   | { name: 'flaky'; repo?: string }
   | { name: 'profile'; repo?: string }
   | { name: 'e2e'; repo?: string; tab?: E2ETab; spec?: string; error?: string; test?: string }
   | { name: 'queue'; only?: string }
-  | { name: 'failures' }
-  | { name: 'pick'; tab: PickTab }
+  | { name: 'failures'; query?: string }
+  | { name: 'pick'; tab: PickTab; query?: string }
   | { name: 'rules' }
   | { name: 'sinks' }
 
@@ -162,8 +162,6 @@ const positive = (v: string | null): number | null => {
 }
 
 const pages: Record<string, Route> = {
-  repos: { name: 'repos' },
-  failures: { name: 'failures' },
   local: { name: 'local' },
   cost: { name: 'cost' },
 }
@@ -177,6 +175,11 @@ const isSettingsTab = (v: string | undefined): v is SettingsTab => settingsTabs.
 /** True for a Settings tab that is a whole page of its own. */
 export const isSettingsSection = (v: string | undefined): v is SettingsSection =>
   settingsSections.some((t) => t === v)
+
+const filtersOf = (query: URLSearchParams): { query?: string } => {
+  const rest = query.toString()
+  return rest ? { query: rest } : {}
+}
 
 const settingsRoute = (tab: SettingsTab | undefined, query: URLSearchParams): Route => {
   const rest = query.toString()
@@ -341,7 +344,9 @@ const parseHash = (hash: string): Route => {
     )
   }
   const alias = Object.hasOwn(tabAliases, head) ? tabAliases[head] : undefined
-  if ((head === 'prs' || head === 'pulls') && parts.length < 3) return { name: 'prs' }
+  if ((head === 'prs' || head === 'pulls') && parts.length < 3) return { name: 'prs', ...filtersOf(query) }
+  if (head === 'failures' && parts.length < 3) return { name: 'failures', ...filtersOf(query) }
+  if (head === 'repos') return { name: 'repos', ...filtersOf(query) }
   if (head === 'flaky')
     return parts.length >= 3 ? { name: 'flaky', repo: `${parts[1]}/${parts[2]}` } : { name: 'flaky' }
   if (head === 'e2e') return e2eRoute(parts, query)
@@ -350,7 +355,7 @@ const parseHash = (hash: string): Route => {
   if ((head === 'pipelines' || head === 'runs') && parts.length < 3)
     return { name: 'runs', ...runsView(query) }
   if (alias && parts.length >= 3) return scoped(`${parts[1]}/${parts[2]}`, alias)
-  if (isPickTab(head)) return { name: 'pick', tab: head }
+  if (isPickTab(head)) return { name: 'pick', tab: head, ...filtersOf(query) }
   if (head === 'pr' && parts.length >= 4) {
     const number = positive(parts[3] ?? null)
     const tab = oneOf(prTabs, query.get('tab'))
@@ -456,18 +461,20 @@ const repoHref = (
       ? `#/r/${repo}`
       : `#/r/${repo}/${tab}${repoQuery(tab, state, pick, view)}`
 
+const withFilters = (query: string | undefined): string => (query ? `?${query}` : '')
+
 export const href = (r: Route): string => {
   switch (r.name) {
     case 'overview':
       return '#/'
     case 'repos':
-      return '#/repos'
+      return `#/repos${withFilters(r.query)}`
     case 'repo':
       return repoHref(r.repo, r.tab, r.state, r, r)
     case 'runs':
       return r.repo ? repoHref(r.repo, 'runs', undefined, {}, r) : `#/runs${runsQuery(r)}`
     case 'prs':
-      return r.repo ? repoHref(r.repo, 'prs') : '#/prs'
+      return r.repo ? repoHref(r.repo, 'prs') : `#/prs${withFilters(r.query)}`
     case 'flaky':
       return r.repo ? `#/flaky/${r.repo}` : '#/flaky'
     case 'profile':
@@ -477,9 +484,9 @@ export const href = (r: Route): string => {
     case 'queue':
       return r.only ? `#/queue?repo=${encodeURIComponent(r.only)}` : '#/queue'
     case 'failures':
-      return '#/failures'
+      return `#/failures${withFilters(r.query)}`
     case 'pick':
-      return `#/${r.tab}`
+      return `#/${r.tab}${withFilters(r.query)}`
     case 'run':
       return `#/run/${r.repo}/${r.id}/${r.attempt}${focusQuery(r)}`
     case 'pr':

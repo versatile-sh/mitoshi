@@ -1,0 +1,20 @@
+2026-12-18T10:21:48.3333333Z Current runner version: '2.335.1'
+2026-12-18T10:21:48.6666666Z Runner Image Provisioner
+2026-12-18T10:21:49.0000000Z Prepare all required actions
+2026-12-18T10:21:49.3333333Z Getting action download info
+2026-12-18T10:21:49.6666666Z Complete job name: ci
+2026-12-18T10:21:50.0000000Z ##[group]Run actions/checkout@v5
+2026-12-18T10:21:50.0000000Z ##[endgroup]
+2026-12-18T10:21:50.7500000Z Syncing repository: versatile-sh/vxc
+2026-12-18T10:21:51.5000000Z Fetching the repository
+2026-12-18T10:21:52.2500000Z HEAD is now at 44ced6a New rule for unused parameters
+2026-12-18T10:21:53.0000000Z ##[group]Run actions/setup-go@v6
+2026-12-18T10:21:53.0000000Z ##[endgroup]
+2026-12-18T10:21:56.5000000Z Setup go version spec 1.27.5
+2026-12-18T10:22:00.0000000Z Found in cache @ /opt/hostedtoolcache/go/1.27.5/x64
+2026-12-18T10:22:03.5000000Z Cache restored successfully
+2026-12-18T10:22:07.0000000Z ##[group]Run go build ./cmd/vxc
+2026-12-18T10:22:07.0000000Z ##[endgroup]
+2026-12-18T10:22:32.3333333Z go: downloading golang.org/x/sync v0.20.0
+2026-12-18T10:22:57.6666666Z built in 76.0s
+2026-12-18T10:23:23.0000000Z Post job cleanup.

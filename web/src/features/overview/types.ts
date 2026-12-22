@@ -1,4 +1,5 @@
 import type { RunSummary } from '../../model/types'
+import type { HealthReason, HistoryWindow, RepoHistory } from '../repos/history'
 
 export type Health = 'ok' | 'warn' | 'failing' | 'unknown'
 
@@ -21,11 +22,19 @@ export type RepoCardData = {
   last_run?: RunSummary
   sparkline: SparkRun[]
   unread?: 'pending' | 'paused' | 'refused'
+  reason?: HealthReason
+  history?: RepoHistory
 }
 
 export type OverviewSummary = { queue_p50_s: number | null; cost_usd: number | null; runs?: number }
 
-export type Overview = { repos: RepoCardData[]; at: string; summary?: OverviewSummary; pending?: number }
+export type Overview = {
+  repos: RepoCardData[]
+  at: string
+  summary?: OverviewSummary
+  pending?: number
+  window?: HistoryWindow
+}
 
 export const panelTypes = ['stat', 'runs', 'trend', 'repos', 'prs', 'findings'] as const
 export type PanelType = (typeof panelTypes)[number]

@@ -24,6 +24,22 @@ describe('the demo transport', () => {
     expect(t.url({ path: 'repo/workflows', params: { repo: 'o/r' } })).toBe('demo/repo/workflows.json')
   })
 
+  it('serves the files of a repository of the sample, and those of the first one for any other', () => {
+    stubLocation('?demo&run=live')
+    const t = createTransport('demo')
+    const shop = { repo: 'versatile-sh/web-shop' }
+    expect(t.url({ path: 'runs', params: shop })).toBe('demo/fleet/web-shop/runs.json')
+    expect(t.url({ path: 'prs/page', params: { ...shop, state: 'open' } })).toBe(
+      'demo/fleet/web-shop/prs/page.json',
+    )
+    expect(t.url({ path: 'run/graph', params: { ...shop, id: 1 } })).toBe(
+      'demo/fleet/web-shop/run/graph.json',
+    )
+    expect(t.url({ path: 'overview', params: shop })).toBe('demo/overview.json')
+    expect(t.url({ path: 'runs', params: { repo: 'versatile-sh/vtc' } })).toBe('demo/runs.json')
+    expect(t.url({ path: 'runs', params: { repo: 'versatile-sh/../x' } })).toBe('demo/runs.json')
+  })
+
   it('serves the browser tests of the demo run, and those of another run when the address asks', () => {
     const t = createTransport('demo')
     const run = { repo: 'o/r', id: 1, attempt: 1 }

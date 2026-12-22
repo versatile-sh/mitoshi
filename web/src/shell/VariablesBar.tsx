@@ -1,3 +1,4 @@
+import { useId, useState, type ReactNode } from 'react'
 import { useRunsQuery } from '../api/api'
 import type { RepoTab, Route } from '../app/route'
 import {
@@ -12,8 +13,9 @@ import {
 import { useFleetRuns } from '../features/fleet/api'
 import { facets } from '../features/fleet/derive'
 import type { Facets } from '../features/fleet/types'
+import { useMedia } from '../lib/media'
 import { refClasses, refLabel } from '../lib/refClass'
-import { Button, MultiSelect } from '../ui'
+import { Button, Collapse, MultiSelect } from '../ui'
 import { SavedViews } from './SavedViews'
 
 /** The variable keys of one open repository: every key but the repository itself. */
@@ -28,34 +30,88 @@ export const readsVariables = (tab: RepoTab): boolean => filtered.has(tab)
 export const variablesFor = (route: Route): VarKey[] => {
   if (route.name === 'repos') return ['repo']
   if (route.name === 'failures') return ['repo', 'workflow']
+  if (route.name === 'pick' && route.tab !== 'trends') return ['repo', 'workflow']
   if (route.name === 'overview') return [...variableKeys]
   return []
 }
+
+const PHONE = '(max-width: 40rem)'
+
+/** The filters that stay in reach and those behind one control: a phone has room for a single row of them. */
+export const foldVariables = (keys: VarKey[], phone: boolean): { shown: VarKey[]; folded: VarKey[] } =>
+  phone && keys.length > 1 ? { shown: keys.slice(0, 1), folded: keys.slice(1) } : { shown: keys, folded: [] }
 
 type Options = Record<VarKey, string[]>
 
 type BarProps = { keys: VarKey[]; disabled?: boolean }
 
+type FoldProps = { on: number; first: ReactNode; children: ReactNode }
+
+const Fold = ({ on, first, children }: FoldProps) => {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  return (
+    <>
+      <div className="vars-row">
+        {first}
+        <Button
+          icon="filter"
+          className={on > 0 ? 'chip-btn is-set' : 'chip-btn'}
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen(!open)}
+        >
+          {on > 0 ? `Filters ${on}` : 'Filters'}
+        </Button>
+      </div>
+      <Collapse open={open} id={id}>
+        <div className="vars-rest">{children}</div>
+      </Collapse>
+    </>
+  )
+}
+
 const Chips = ({ keys, options, disabled }: BarProps & { options: Options }) => {
   const vars = useUrlVariables()
-  return (
-    <div className="vars" role="group" aria-label="Dashboard variables" inert={disabled === true}>
-      {keys.map((k) => (
-        <MultiSelect
-          key={k}
-          label={variableLabel[k]}
-          options={options[k]}
-          value={vars[k]}
-          onChange={(v) => setVariable(k, v)}
-          {...(k === 'ref' ? { labels: refLabel } : {})}
-        />
-      ))}
+  const { shown, folded } = foldVariables(keys, useMedia(PHONE))
+  const chip = (k: VarKey) => (
+    <MultiSelect
+      key={k}
+      label={variableLabel[k]}
+      options={options[k]}
+      value={vars[k]}
+      onChange={(v) => setVariable(k, v)}
+      {...(k === 'ref' ? { labels: refLabel } : {})}
+    />
+  )
+  const rest = (
+    <>
+      {folded.map(chip)}
       <SavedViews keys={keys} />
       {activeCount(vars) > 0 ? (
         <Button variant="ghost" icon="x" onClick={clearVariables}>
           Clear variables
         </Button>
       ) : null}
+    </>
+  )
+  return (
+    <div
+      className={folded.length > 0 ? 'vars is-folded' : 'vars'}
+      role="group"
+      aria-label="Dashboard variables"
+      inert={disabled === true}
+    >
+      {folded.length > 0 ? (
+        <Fold on={folded.filter((k) => vars[k].length > 0).length} first={shown.map(chip)}>
+          {rest}
+        </Fold>
+      ) : (
+        <>
+          {shown.map(chip)}
+          {rest}
+        </>
+      )}
     </div>
   )
 }

@@ -1,0 +1,9 @@
+{
+ "failures": [
+  {"id":"f:34f4600fbe13","job_id":5032245996904,"step_number":5,"kind":"test","tool":"jest","title":"Checkout › applies the discount before the tax failed","test":"Checkout › applies the discount before the tax","file":"src/checkout/total.test.ts","line":48,"message":"expect(received).toBe(expected) // Object.is equality","excerpt":["● Checkout › applies the discount before the tax","","expect(received).toBe(expected) // Object.is equality","","Expected: 8400","Received: 9000","","at Object.\u003canonymous\u003e (src/checkout/total.test.ts:48:26)"],"log_line":24,"hint":"Run the failing test file alone with `npx jest src/checkout/total.test.ts`; if it passes alone, look for shared mutable state, fake timers or test order."}
+ ],
+ "annotations": [
+  {"job_id":5032245996904,"level":"failure","path":".github","start_line":12,"end_line":12,"message":"Process completed with exit code 1."}
+ ],
+ "delivery": []
+}

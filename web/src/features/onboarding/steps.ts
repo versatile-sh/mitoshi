@@ -62,7 +62,7 @@ const followStep = (f: SetupFacts): Step => ({
   done: f.mode !== 'demo' && f.followed.length > 0,
   detail:
     f.mode === 'demo'
-      ? 'Demo data: one sample repository'
+      ? `Demo data: ${plural(f.followed.length, 'sample repository', 'sample repositories')}`
       : f.followed.length > 0
         ? `${plural(f.followed.length, 'repository', 'repositories')} followed`
         : 'None followed yet',

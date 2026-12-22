@@ -2,13 +2,11 @@ import { Tip } from '../../ui'
 import type { Health, RepoCardData } from '../overview/types'
 
 export const healthText: Record<Health, { label: string; tip: string }> = {
-  ok: { label: 'Healthy', tip: 'Recent runs are passing.' },
-  warn: { label: 'Needs attention', tip: 'Recent runs show failures or slowdowns.' },
-  failing: { label: 'Failing', tip: 'Recent runs are failing.' },
+  ok: { label: 'Healthy', tip: 'The runs of the default branch are passing.' },
+  warn: { label: 'Needs attention', tip: 'Green now, but the default branch failed lately.' },
+  failing: { label: 'Failing', tip: 'The newest run of a workflow on the default branch failed.' },
   unknown: { label: 'Not enough data', tip: 'Not enough runs yet to judge.' },
 }
-
-export const healthTone = { ok: 'ok', warn: 'warn', failing: 'danger', unknown: 'neutral' } as const
 
 const noRunsText = { pending: 'Reading', paused: 'Not read yet', refused: 'Not read' } as const
 

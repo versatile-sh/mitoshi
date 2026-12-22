@@ -1,0 +1,8 @@
+{
+ "head_sha": "7dc0f1ca3045c079ed8af18b2c20bd4ad6eac518",
+ "files": [
+  {"filename":"package.json","status":"modified","additions":1,"deletions":1,"changes":2,"patch":"@@ -18,5 +18,5 @@\n   \"scripts\": {\n     \"build\": \"vite build\",\n-    \"test\": \"vitest\"\n+    \"test\": \"vitest run\"\n   },"},
+  {"filename":"src/list/List.tsx","status":"modified","additions":2,"deletions":1,"changes":3,"patch":"@@ -12,7 +12,9 @@ export const List = ({ rows }: Props) =\u003e {\n-  const shown = rows.slice(0, 20)\n+  const [open, setOpen] = useState(false)\n+  const shown = open ? rows : rows.slice(0, 20)\n   return (\n     \u003cul\u003e\n       {shown.map((r) =\u003e (\n         \u003cRow key={r.id} row={r} /\u003e\n       ))}"}
+ ],
+ "truncated": false
+}

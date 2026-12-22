@@ -1,0 +1,9 @@
+{
+ "failures": [
+  {"id":"f:428944e548a3","job_id":5032244160902,"step_number":5,"kind":"test","tool":"go test","title":"TestRefundClosesTheOrder failed in github.com/versatile-sh/orders-api/internal/refund","test":"TestRefundClosesTheOrder","file":"refund_test.go","line":131,"message":"the order is still open after 5s","excerpt":["refund_test.go:131: the order is still open after 5s"],"log_line":24,"hint":"Run the test alone with `go test -run '^TestRefundClosesTheOrder$' -count=1 -race github.com/versatile-sh/orders-api/internal/refund`; if it passes alone, suspect shared state, ordering or timing."}
+ ],
+ "annotations": [
+  {"job_id":5032244160902,"level":"failure","path":".github","start_line":12,"end_line":12,"message":"Process completed with exit code 1."}
+ ],
+ "delivery": []
+}

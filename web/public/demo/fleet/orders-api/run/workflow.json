@@ -1,0 +1,7 @@
+{
+ "path": ".github/workflows/ci.yml",
+ "sha": "2ed3c5796bd8d6ba815f512c42719a7dc2b1b92f",
+ "text": "name: ci\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-go@v6\n      - run: go build ./...\n  unit:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-go@v6\n      - run: go test ./...\n  integration:\n    runs-on: ubuntu-latest\n    needs: [build]\n    timeout-minutes: 12\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-go@v6\n      - run: docker compose up --wait\n      - run: go test -tags integration ./...\n  contract:\n    runs-on: ubuntu-latest\n    needs: [build]\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-go@v6\n      - run: go test ./contract\n  image:\n    runs-on: ubuntu-latest\n    needs: [build]\n    steps:\n      - uses: actions/checkout@v5\n      - run: docker build .\n",
+ "truncated": false,
+ "url": "https://github.com/versatile-sh/orders-api/blob/2ed3c5796bd8d6ba815f512c42719a7dc2b1b92f/.github/workflows/ci.yml"
+}

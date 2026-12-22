@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { nameOf } from '../../lib/repo'
 import { Badge, Tooltip } from '../../ui'
 import { facetFields, formatCount, splitFacet } from './derive'
 import { hasTerm, type Field } from './query'
@@ -37,7 +38,7 @@ const FacetGroup = ({
                     aria-pressed={on}
                     onClick={() => onToggle(field, v.value)}
                   >
-                    <span className="logs-facet-value">{v.value}</span>
+                    <span className="logs-facet-value">{field === 'repo' ? nameOf(v.value) : v.value}</span>
                     <Badge tone={on ? 'accent' : 'neutral'}>{formatCount(v.count)}</Badge>
                   </button>
                 )}

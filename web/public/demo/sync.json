@@ -1,8 +1,11 @@
 [
-  {
-    "repo": "versatile-sh/vtc",
-    "synced_at": "2026-12-18T15:12:36Z",
-    "syncing": false,
-    "stored": 20
-  }
+ {"repo":"versatile-sh/vtc","synced_at":"2026-12-18T15:56:32Z","syncing":false,"stored":50},
+ {"repo":"versatile-sh/vxc","synced_at":"2026-12-18T15:56:32Z","syncing":false,"stored":39},
+ {"repo":"versatile-sh/mitoshi","synced_at":"2026-12-18T15:56:20Z","syncing":false,"stored":50},
+ {"repo":"versatile-sh/shinsoku","synced_at":"2026-12-18T15:56:17Z","syncing":false,"stored":25},
+ {"repo":"versatile-sh/web-shop","synced_at":"2026-12-18T15:56:17Z","syncing":false,"stored":50},
+ {"repo":"versatile-sh/orders-api","synced_at":"2026-12-18T15:56:11Z","syncing":false,"stored":50},
+ {"repo":"versatile-sh/design-kit","synced_at":"2026-12-18T15:56:11Z","syncing":false,"stored":20},
+ {"repo":"versatile-sh/mobile-app","synced_at":"2026-12-18T15:56:11Z","syncing":false,"stored":17},
+ {"repo":"versatile-sh/docs-site","synced_at":"2026-12-18T15:56:14Z","syncing":false,"stored":7}
 ]

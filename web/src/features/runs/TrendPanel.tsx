@@ -1,6 +1,7 @@
 import { useTrendsQuery } from '../../api/api'
 import { useConfig } from '../../app/config'
 import { inTimeRange, timeQuery, useTimeRange } from '../../app/range'
+import { useChartSource } from '../../lib/chart/source'
 import { duration } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { runIdLabel } from '../../lib/runName'
@@ -41,6 +42,16 @@ export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] })
   const failed = done.filter(hasFailedConclusion).length
   const findings = runs.reduce((n, r) => n + r.findings, 0)
   const w = Math.max(1, points.length)
+  const figure = useChartSource(() => ({
+    label: 'Run durations',
+    columns: [
+      { label: 'Run', kind: 'text' },
+      { label: 'Started', kind: 'time' },
+      { label: 'Duration', kind: 'seconds' },
+      { label: 'Result', kind: 'text' },
+    ],
+    rows: points.map((p) => [runIdLabel(p.run_id), Date.parse(p.created_at), p.duration_s, p.conclusion]),
+  }))
 
   return (
     <Cell
@@ -64,7 +75,7 @@ export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] })
         />
       ) : (
         <div className="trend">
-          <figure className="trend-chart">
+          <figure ref={figure} className="trend-chart">
             <svg
               viewBox={`0 0 ${w * 10} ${H}`}
               preserveAspectRatio="none"

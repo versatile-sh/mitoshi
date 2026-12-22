@@ -1,0 +1,7 @@
+{
+ "path": ".github/workflows/ci.yml",
+ "sha": "44ced6a5fed9b065cb98311e5e427c659a52afb3",
+ "text": "name: ci\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-go@v6\n      - run: vxlint ./...\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-go@v6\n      - run: go build ./cmd/vxc\n  test:\n    runs-on: ubuntu-latest\n    needs: [build (ubuntu-latest)]\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-go@v6\n      - run: go test ./...\n  golden:\n    runs-on: ubuntu-latest\n    needs: [build (ubuntu-latest)]\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-go@v6\n      - run: go test ./internal/golden\n",
+ "truncated": false,
+ "url": "https://github.com/versatile-sh/vxc/blob/44ced6a5fed9b065cb98311e5e427c659a52afb3/.github/workflows/ci.yml"
+}

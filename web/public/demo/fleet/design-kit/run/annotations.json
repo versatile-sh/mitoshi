@@ -1,0 +1,6 @@
+{
+ "jobs": [
+  {"job_id":5032228860900,"count":1,"annotations":[{"job_id":5032228860900,"level":"failure","path":".github","start_line":12,"end_line":12,"message":"Process completed with exit code 1.","url":"https://github.com/versatile-sh/design-kit/blob/50b497d4e5f5cc3464717878199d00c17c2cd9fc/.github#L12"}]}
+ ],
+ "truncated": false
+}

@@ -1,0 +1,27 @@
+2026-12-18T13:17:20.3333333Z Current runner version: '2.335.1'
+2026-12-18T13:17:20.6666666Z Runner Image Provisioner
+2026-12-18T13:17:21.0000000Z Prepare all required actions
+2026-12-18T13:17:21.3333333Z Getting action download info
+2026-12-18T13:17:21.6666666Z Complete job name: ci
+2026-12-18T13:17:22.0000000Z ##[group]Run actions/checkout@v5
+2026-12-18T13:17:22.0000000Z ##[endgroup]
+2026-12-18T13:17:23.0000000Z Syncing repository: versatile-sh/orders-api
+2026-12-18T13:17:24.0000000Z Fetching the repository
+2026-12-18T13:17:25.0000000Z HEAD is now at 2ed3c57 Refund a part of an order
+2026-12-18T13:17:26.0000000Z ##[group]Run actions/setup-go@v6
+2026-12-18T13:17:26.0000000Z ##[endgroup]
+2026-12-18T13:17:31.2500000Z Setup go version spec 1.27.5
+2026-12-18T13:17:36.5000000Z Found in cache @ /opt/hostedtoolcache/go/1.27.5/x64
+2026-12-18T13:17:41.7500000Z Cache restored successfully
+2026-12-18T13:17:47.0000000Z ##[group]Run docker compose up --wait
+2026-12-18T13:17:47.0000000Z ##[endgroup]
+2026-12-18T13:17:57.5000000Z #1 [internal] load build definition from Dockerfile
+2026-12-18T13:18:08.0000000Z #5 [build 2/6] COPY go.mod go.sum ./
+2026-12-18T13:18:18.5000000Z #11 exporting layers done
+2026-12-18T13:18:29.0000000Z ##[group]Run go test -tags integration ./...
+2026-12-18T13:18:29.0000000Z ##[endgroup]
+2026-12-18T13:19:56.6000000Z ok  	github.com/versatile-sh/orders-api/internal/config	0.538s
+2026-12-18T13:21:24.2000000Z ok  	github.com/versatile-sh/orders-api/internal/store	6.067s
+2026-12-18T13:22:51.8000000Z ok  	github.com/versatile-sh/orders-api/internal/server	14.350s
+2026-12-18T13:24:19.4000000Z ok  	github.com/versatile-sh/orders-api/cmd/orders-api	0.412s
+2026-12-18T13:25:47.0000000Z Post job cleanup.

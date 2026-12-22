@@ -1,0 +1,15 @@
+{
+ "available": true,
+ "review_decision": "APPROVED",
+ "mergeable": "MERGEABLE",
+ "merge_state": "UNKNOWN",
+ "closing": [],
+ "reviews": [],
+ "body": "## Why\n\nWhole names on a phone.\n\n## How it was checked\n\n- [x] Tests of the changed files\n- [ ] Read by a second person",
+ "labels": [],
+ "commits": 2,
+ "additions": 16,
+ "deletions": 2,
+ "changed_files": 4,
+ "created_at": "2026-12-14T17:27:40Z"
+}

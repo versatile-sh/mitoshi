@@ -22,8 +22,49 @@ const e2eVariant = (): string => {
   return ['cypress', 'junit', 'names', 'machines', 'rerun'].includes(sample) ? `-${sample}` : ''
 }
 
+const demoFolders = [
+  'vxc',
+  'mitoshi',
+  'shinsoku',
+  'web-shop',
+  'orders-api',
+  'design-kit',
+  'mobile-app',
+  'docs-site',
+]
+
+/** The repositories of the sample data; the first is the one the files at the root of `demo/` describe. */
+export const demoRepos = ['vtc', ...demoFolders].map((name) => `versatile-sh/${name}`)
+
+const ofRepository = new Set([
+  'runs',
+  'trends',
+  'prs',
+  'prs/page',
+  'prs/counts',
+  'repo/workflows',
+  'run',
+  'run/graph',
+  'run/diagnosis',
+  'run/attempts',
+  'run/annotations',
+  'run/artifacts',
+  'run/workflow',
+  'run/tests',
+  'run/e2e',
+  'run/e2e/compare',
+  'run/e2e/timeline',
+])
+
+const demoFolder = (path: string, params: Route['params']): string | undefined => {
+  if (!ofRepository.has(path)) return undefined
+  return demoFolders.find((name) => params?.repo === `versatile-sh/${name}`)
+}
+
 const demoPath = ({ path, params }: Route): string => {
   if (params?.format === 'csv') return `demo/${path}.csv`
+  const folder = demoFolder(path, params)
+  if (folder) return `demo/fleet/${folder}/${path}.json`
   switch (path) {
     case 'runs':
       return 'demo/runs.json'
@@ -88,7 +129,7 @@ const CONFIG_TIMEOUT_MS = 5000
 
 const demoConfig = (asked: URLSearchParams): AppConfig => ({
   mode: 'demo',
-  repos: ['versatile-sh/vtc'],
+  repos: demoRepos,
   ...(asked.get('sync') === 'on-demand' ? { sync: 'on-demand' } : {}),
 })
 

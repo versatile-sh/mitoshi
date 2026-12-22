@@ -4,6 +4,7 @@ import { useInsights } from './api'
 import { groupByDetector, rankInsights } from './derive'
 import { InsightsList } from './InsightsList'
 import { SavingsPanel } from './SavingsPanel'
+import { noCoverage } from './types'
 import { useScopeRepo } from '../../app/route'
 import { FlakySection } from '../flaky/FlakySection'
 import { TestsSection } from './tests/TestsSection'
@@ -33,12 +34,7 @@ export const InsightsTab = () => {
   return (
     <>
       <div className={saves ? 'insights-body has-savings' : 'insights-body'}>
-        <InsightsList
-          list={insights}
-          coverage={
-            data?.coverage ?? { runs_considered: 0, runs_analysed: 0, runs_failed: 0, truncated: false, pending: 0 }
-          }
-        />
+        <InsightsList list={insights} coverage={data?.coverage ?? noCoverage} />
         {saves ? <SavingsPanel groups={detectors} /> : null}
       </div>
       <TestsSection />

@@ -1,0 +1,17 @@
+{
+ "available": true,
+ "review_decision": "REVIEW_REQUIRED",
+ "mergeable": "MERGEABLE",
+ "merge_state": "BEHIND",
+ "closing": [],
+ "reviews": [],
+ "body": "Bump golang.org/x/tools from 0.41.0 to 0.42.0.\n\nThe release notes list bug fixes and no breaking change.",
+ "labels": [
+  {"name":"dependencies","color":"0366d6"}
+ ],
+ "commits": 1,
+ "additions": 6,
+ "deletions": 2,
+ "changed_files": 2,
+ "created_at": "2026-12-12T13:57:40Z"
+}

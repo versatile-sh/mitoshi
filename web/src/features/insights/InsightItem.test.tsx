@@ -22,6 +22,7 @@ const insight: Insight = {
   firstSeen: '2026-12-17T10:00:00Z',
   lastSeen: '2026-12-18T10:00:00Z',
   trend: 'steady',
+  isNew: false,
   worst: { repo: 'o/a', run_id: 1, attempt: 1, saving_s: 60 },
   occurrence: null,
   impactS: 600,
@@ -51,5 +52,18 @@ describe('InsightItem', () => {
     const html = renderToStaticMarkup(<InsightItem i={insight} />)
     expect(html).toContain('Worst run id 1')
     expect(html).not.toContain('title="')
+  })
+
+  it('names the repository in a list of several, and says when the finding is new', () => {
+    const html = renderToStaticMarkup(<InsightItem i={{ ...insight, isNew: true }} fleet />)
+    expect(html).toContain('ins-repo')
+    expect(html).toContain('>new<')
+    expect(renderToStaticMarkup(<InsightItem i={{ ...insight, isNew: true }} />)).not.toContain('>new<')
+  })
+
+  it('mounts the details of a fleet row only once it is opened', () => {
+    expect(renderToStaticMarkup(<InsightItem i={insight} fleet />)).not.toContain('Worst run')
+    const open = renderToStaticMarkup(<InsightItem i={insight} fleet defaultOpen />)
+    expect(open).toContain('href="#/r/o/a/insights"')
   })
 })

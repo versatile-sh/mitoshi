@@ -2,12 +2,15 @@ import { useMemo } from 'react'
 import { getPrefs } from '../lib/prefs'
 import { replaceSearch, useSearch } from './urlState'
 
-export const ranges = ['1h', '6h', '24h', '7d', '30d'] as const
+export const ranges = ['1h', '6h', '24h', '7d', '14d', '30d'] as const
 export type Range = (typeof ranges)[number]
 
 export type TimeRange = { kind: 'preset'; preset: Range } | { kind: 'custom'; from: string; to: string }
 
 export const DEFAULT_RANGE: Range = '24h'
+
+/** What the sample data covers, whatever range is asked for. */
+export const SAMPLE_RANGE: Range = '14d'
 
 export const defaultRange = (): Range => {
   const stored = getPrefs().range
@@ -21,6 +24,7 @@ export const rangeLabel: Record<Range, string> = {
   '6h': 'Last 6 hours',
   '24h': 'Last 24 hours',
   '7d': 'Last 7 days',
+  '14d': 'Last 14 days',
   '30d': 'Last 30 days',
 }
 
@@ -29,6 +33,7 @@ export const rangeSeconds: Record<Range, number> = {
   '6h': 21_600,
   '24h': 86_400,
   '7d': 604_800,
+  '14d': 1_209_600,
   '30d': 2_592_000,
 }
 
@@ -45,7 +50,8 @@ export const readTimeRange = (search: string): TimeRange => {
     if (validIso(from) && validIso(to) && Date.parse(from) < Date.parse(to))
       return { kind: 'custom', from, to }
   }
-  return { kind: 'preset', preset: isRange(v) ? v : defaultRange() }
+  if (isRange(v)) return { kind: 'preset', preset: v }
+  return { kind: 'preset', preset: q.has('demo') ? SAMPLE_RANGE : defaultRange() }
 }
 
 export const writeTimeRange = (q: URLSearchParams, t: TimeRange): void => {

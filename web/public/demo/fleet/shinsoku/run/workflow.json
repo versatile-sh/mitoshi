@@ -1,0 +1,7 @@
+{
+ "path": ".github/workflows/ci.yml",
+ "sha": "9b70283b5510bd614c05da6e114e1eded88013d0",
+ "text": "name: ci\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-go@v6\n      - run: go vet ./...\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-go@v6\n      - run: go test ./...\n  bench:\n    runs-on: self-hosted, linux, bench-01\n    needs: [test]\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-go@v6\n      - run: go test -bench . ./bench\n",
+ "truncated": false,
+ "url": "https://github.com/versatile-sh/shinsoku/blob/9b70283b5510bd614c05da6e114e1eded88013d0/.github/workflows/ci.yml"
+}

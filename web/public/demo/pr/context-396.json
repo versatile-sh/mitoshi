@@ -1,0 +1,15 @@
+{
+ "available": true,
+ "review_decision": "REVIEW_REQUIRED",
+ "mergeable": "MERGEABLE",
+ "merge_state": "BLOCKED",
+ "closing": [],
+ "reviews": [],
+ "body": "## Why\n\nCharts that move with the data.\n\n## How it was checked\n\n- [x] Tests of the changed files\n- [ ] Read by a second person",
+ "labels": [],
+ "commits": 3,
+ "additions": 9,
+ "deletions": 1,
+ "changed_files": 2,
+ "created_at": "2026-12-18T10:09:40Z"
+}

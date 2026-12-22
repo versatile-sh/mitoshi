@@ -25,16 +25,44 @@ export type FindingGroup = {
   first_seen: string
   last_seen: string
   trend: Trend
+  new?: boolean
   worst: WorstRun
   occurrence: Finding | null
+}
+
+/** The runs of one repository behind the findings: `unread` nobody analysed, `compared` belong to the week before last week. */
+export type RepoCoverage = {
+  repo: string
+  analysed: number
+  unread: number
+  failed: number
+  pending: number
+  compared: number
 }
 
 export type FindingsCoverage = {
   runs_considered: number
   runs_analysed: number
   runs_failed: number
+  runs_unread: number
   truncated: boolean
   pending: number
+  compared: number
+  comparing: number
+  repos: RepoCoverage[]
+}
+
+/** The coverage of an answer that is not there yet. */
+export const noCoverage: FindingsCoverage = {
+  runs_considered: 0,
+  runs_analysed: 0,
+  runs_failed: 0,
+  runs_unread: 0,
+  truncated: false,
+  pending: 0,
+  compared: 0,
+  comparing: 0,
+  repos: [],
 }
 
 export type FindingsReport = {
@@ -62,6 +90,7 @@ export type Insight = {
   firstSeen: string
   lastSeen: string
   trend: Trend
+  isNew: boolean
   worst: WorstRun
   occurrence: Finding | null
   impactS: number
@@ -156,18 +185,38 @@ const readGroup = (g: FindingGroup): FindingGroup => ({
   per_week_s: numOrNull(g.per_week_s),
   per_week_usd: numOrNull(g.per_week_usd),
   basis_days: numOrNull(g.basis_days) ?? 0,
+  new: g.new === true,
   occurrence: readOccurrence(g.occurrence),
 })
 
+const readRepoCoverage = (v: unknown): RepoCoverage[] => {
+  if (!isRecord(v) || typeof v['repo'] !== 'string') return []
+  const n = (k: string): number => numOrNull(v[k]) ?? 0
+  return [
+    {
+      repo: v['repo'],
+      analysed: n('analysed'),
+      unread: n('unread'),
+      failed: n('failed'),
+      pending: n('pending'),
+      compared: n('compared'),
+    },
+  ]
+}
+
 const readCoverage = (v: unknown): FindingsCoverage => {
   const c = isRecord(v) ? v : {}
-  const n = (k: string): number => (typeof c[k] === 'number' ? c[k] : 0)
+  const n = (k: string): number => numOrNull(c[k]) ?? 0
   return {
     runs_considered: n('runs_considered'),
     runs_analysed: n('runs_analysed'),
     runs_failed: n('runs_failed'),
+    runs_unread: n('runs_unread'),
     truncated: c['truncated'] === true,
     pending: n('pending'),
+    compared: n('compared'),
+    comparing: n('comparing'),
+    repos: Array.isArray(c['repos']) ? c['repos'].flatMap(readRepoCoverage) : [],
   }
 }
 
@@ -203,4 +252,14 @@ export const detectorNames: Record<string, string> = {
   REL003: 'Timeout proximity',
   REG001: 'Regression against history',
   CST001: 'Cost',
+  FAIL001: 'Failing tests',
+  FAIL002: 'Lint failures',
+  FAIL003: 'Build failures',
+  FAIL004: 'Infrastructure failures',
+  FAIL005: 'Dependency failures',
+  FAIL006: 'Permission failures',
+  FAIL007: 'Flaky failures',
+  OPS001: 'Webhook delivery',
+  OPS002: 'Queued or offline runners',
+  VTC001: 'Hints of vtc',
 }

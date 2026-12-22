@@ -77,9 +77,8 @@ func (s *Handlers) scanRequest(w http.ResponseWriter, r *http.Request) (testScan
 		return testScan{}, false
 	}
 	refs, truncated := s.statsTargets(repos, since, until, ref, workflow, false)
-	if len(refs) > testsRunsTotal {
-		refs, truncated = refs[:testsRunsTotal], true
-	}
+	refs, cut := shareRefs(refs, testsRunsTotal)
+	truncated = truncated || len(cut) > 0
 	globs := s.opt.Actions.TestArtifactGlobs()
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()

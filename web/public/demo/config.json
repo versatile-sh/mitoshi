@@ -1,7 +1,15 @@
 {
   "mode": "demo",
   "repos": [
-    "versatile-sh/vtc"
+    "versatile-sh/vtc",
+    "versatile-sh/vxc",
+    "versatile-sh/mitoshi",
+    "versatile-sh/shinsoku",
+    "versatile-sh/web-shop",
+    "versatile-sh/orders-api",
+    "versatile-sh/design-kit",
+    "versatile-sh/mobile-app",
+    "versatile-sh/docs-site"
   ],
   "user": null,
   "sampler": true,

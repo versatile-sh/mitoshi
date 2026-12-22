@@ -1,0 +1,9 @@
+{
+ "failures": [
+  {"id":"f:97708b76d181","job_id":5031808634502,"step_number":4,"kind":"test","tool":"go test","title":"TestBudget/cold_build failed in github.com/versatile-sh/shinsoku/bench","test":"TestBudget/cold_build","file":"budget_test.go","line":39,"message":"the cold build took 1.42s, the budget is 1.30s","excerpt":["budget_test.go:39: the cold build took 1.42s, the budget is 1.30s"],"log_line":19,"hint":"Run the test alone with `go test -run '^TestBudget$/^cold_build$' -count=1 -race github.com/versatile-sh/shinsoku/bench`; if it passes alone, suspect shared state, ordering or timing."}
+ ],
+ "annotations": [
+  {"job_id":5031808634502,"level":"failure","path":".github","start_line":12,"end_line":12,"message":"Process completed with exit code 1."}
+ ],
+ "delivery": []
+}

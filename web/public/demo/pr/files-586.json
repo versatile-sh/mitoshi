@@ -1,0 +1,8 @@
+{
+ "head_sha": "2ecd899e5cfaaab4d4f10780bc199e9ef800083f",
+ "files": [
+  {"filename":"src/form/validate.ts","status":"modified","additions":2,"deletions":1,"changes":3,"patch":"@@ -5,6 +5,8 @@ export const validate = (v: Values) =\u003e {\n   const errors: Errors = {}\n-  if (!v.name) errors.name = 'required'\n+  if (!v.name.trim()) errors.name = 'required'\n+  if (v.name.length \u003e 80) errors.name = 'too long'\n   return errors\n }"},
+  {"filename":"src/list/List.tsx","status":"modified","additions":2,"deletions":1,"changes":3,"patch":"@@ -12,7 +12,9 @@ export const List = ({ rows }: Props) =\u003e {\n-  const shown = rows.slice(0, 20)\n+  const [open, setOpen] = useState(false)\n+  const shown = open ? rows : rows.slice(0, 20)\n   return (\n     \u003cul\u003e\n       {shown.map((r) =\u003e (\n         \u003cRow key={r.id} row={r} /\u003e\n       ))}"}
+ ],
+ "truncated": false
+}

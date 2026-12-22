@@ -1,0 +1,15 @@
+{
+ "available": true,
+ "review_decision": "REVIEW_REQUIRED",
+ "mergeable": "MERGEABLE",
+ "merge_state": "BLOCKED",
+ "closing": [],
+ "reviews": [],
+ "body": "## Why\n\nRead the cache before the first package.\n\n## How it was checked\n\n- [x] Tests of the changed files\n- [ ] Read by a second person",
+ "labels": [],
+ "commits": 3,
+ "additions": 9,
+ "deletions": 2,
+ "changed_files": 3,
+ "created_at": "2026-12-16T16:27:40Z"
+}

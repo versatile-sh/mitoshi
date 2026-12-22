@@ -184,10 +184,12 @@ func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 		cards = []model.RepoCard{}
 	}
 	sum := summarize(runsOf)
-	for _, c := range cards {
-		sum.Runs += c.Runs
+	window := historyWindow(runsOf, since, until, now)
+	for i := range cards {
+		sum.Runs += cards[i].Runs
+		cards[i].History = historyOf(runsOf[i], cards[i].Runs, window)
 	}
-	httpx.WriteJSON(w, http.StatusOK, model.Overview{Repos: cards, Summary: sum, At: now.UTC(), Pending: pending})
+	httpx.WriteJSON(w, http.StatusOK, model.Overview{Repos: cards, Summary: sum, At: now.UTC(), Pending: pending, Window: window})
 }
 
 func (s *Handlers) runCounter() model.RunCounter {
@@ -256,16 +258,16 @@ func BuildCard(repo, provider string, meta memo.RepoMeta, runs []model.RunSummar
 		last := runs[0]
 		card.LastRun = &last
 	}
-	scoped := runs
+	scoped, branch := runs, ""
 	if meta.DefaultBranch != "" {
 		var onDefault []model.RunSummary
 		for _, rs := range runs {
-			if rs.Branch == meta.DefaultBranch {
+			if model.RefClass(rs.Event, rs.Branch, meta.DefaultBranch) == model.RefDefault {
 				onDefault = append(onDefault, rs)
 			}
 		}
 		if len(onDefault) > 0 {
-			scoped = onDefault
+			scoped, branch = onDefault, meta.DefaultBranch
 		}
 	}
 	var completed []model.RunSummary
@@ -314,21 +316,8 @@ func BuildCard(repo, provider string, meta memo.RepoMeta, runs []model.RunSummar
 		rs := completed[i]
 		card.Sparkline = append(card.Sparkline, model.SparkPoint{RunID: rs.ID, DurationS: rs.DurationS, Conclusion: rs.Conclusion})
 	}
-	card.Health = healthOf(completed, card)
+	card.Health, card.Reason = healthOf(completed, card, branch, now)
 	return card
-}
-
-func healthOf(completed []model.RunSummary, card model.RepoCard) string {
-	if len(completed) == 0 {
-		return model.HealthUnknown
-	}
-	switch {
-	case isFailure(completed[0].Conclusion):
-		return model.HealthFailing
-	case card.Failed24h > 0, card.SuccessRate7d != nil && *card.SuccessRate7d < warnSuccessRate:
-		return model.HealthWarn
-	}
-	return model.HealthOK
 }
 
 // timeRange parses the since and until query values, writing a problem and returning false when they are invalid.

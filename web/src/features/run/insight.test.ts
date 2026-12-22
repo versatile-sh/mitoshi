@@ -10,6 +10,16 @@ describe('plainTitle', () => {
     )
     expect(plainTitle(finding({ target: 'race' }))).toBe('race shards are unbalanced')
   })
+  it('names the job and the step that got slower', () => {
+    const slow = finding({ detector: 'REG001', title: '22% slower than the history median' })
+    expect(plainTitle({ ...slow, untrusted: { job: 'browser (3/4)' } })).toBe(
+      '22% slower than the history median: browser (3/4)',
+    )
+    expect(plainTitle({ ...slow, untrusted: { job: 'check', step: 'go vet' } })).toBe(
+      '22% slower than the history median: check, step go vet',
+    )
+    expect(plainTitle(slow)).toBe('22% slower than the history median')
+  })
   it('keeps the title of other detectors', () => {
     expect(plainTitle(finding({ detector: 'PAR006', title: 'Jobs waited 57.5 min in queue' }))).toBe(
       'Jobs waited 57.5 min in queue',

@@ -232,6 +232,7 @@ func (s *Handlers) logTargets(r *http.Request, terms []LogTerm, since, until tim
 	repoTerms := positiveValues(terms, logFacetRepo)
 	wfTerms := positiveValues(terms, logFacetWorkflow)
 	runTerms := positiveValues(terms, logFieldRun)
+	scan := s.scan.or(Scan{PerRepo: logRunsPerRepo, Total: logRunsTotal})
 	var refs []scanRef
 	truncated := false
 	for _, repo := range s.ConfigReposIn(org) {
@@ -253,17 +254,15 @@ func (s *Handlers) logTargets(r *http.Request, terms []LogTerm, since, until tim
 			}
 		}
 		picked := append(failed, other...)
-		if len(picked) > logRunsPerRepo {
-			picked, truncated = picked[:logRunsPerRepo], true
+		if len(picked) > scan.PerRepo {
+			picked, truncated = picked[:scan.PerRepo], true
 		}
 		for _, rs := range picked {
 			refs = append(refs, scanRef{repo: repo, rs: rs})
 		}
 	}
-	if len(refs) > logRunsTotal {
-		refs, truncated = refs[:logRunsTotal], true
-	}
-	return refs, truncated
+	refs, cut := shareRefs(refs, scan.Total)
+	return refs, truncated || len(cut) > 0
 }
 
 func (s *Handlers) loadRuns(ctx context.Context, refs []scanRef) []model.Run {

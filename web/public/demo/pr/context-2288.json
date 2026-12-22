@@ -1,0 +1,17 @@
+{
+ "available": true,
+ "review_decision": "APPROVED",
+ "mergeable": "MERGEABLE",
+ "merge_state": "BEHIND",
+ "closing": [],
+ "reviews": [
+  {"author":"omar","state":"APPROVED"}
+ ],
+ "body": "## Why\n\nShow the delivery day before the payment.\n\n## How it was checked\n\n- [x] Tests of the changed files\n- [ ] Read by a second person",
+ "labels": [],
+ "commits": 3,
+ "additions": 2,
+ "deletions": 1,
+ "changed_files": 1,
+ "created_at": "2026-12-16T10:45:40Z"
+}

@@ -80,6 +80,7 @@ const merge = (acc: Insight, g: FindingGroup): Insight => {
     firstSeen: g.first_seen < acc.firstSeen ? g.first_seen : acc.firstSeen,
     lastSeen: g.last_seen > acc.lastSeen ? g.last_seen : acc.lastSeen,
     trend: worseTrend(acc.trend, g.trend),
+    isNew: acc.isNew && g.new === true,
     worst: bigger ? g.worst : acc.worst,
     occurrence: bigger ? g.occurrence : acc.occurrence,
   }
@@ -104,6 +105,7 @@ const start = (g: FindingGroup): Insight => ({
   firstSeen: g.first_seen,
   lastSeen: g.last_seen,
   trend: g.trend,
+  isNew: g.new === true,
   worst: g.worst,
   occurrence: g.occurrence,
   impactS: 0,

@@ -1,0 +1,9 @@
+{
+ "failures": [
+  {"id":"f:cb52f0125adf","job_id":5032226412908,"step_number":4,"kind":"test","tool":"go test","title":"TestGolden/unused_params failed in github.com/versatile-sh/vxc/internal/golden","test":"TestGolden/unused_params","file":"golden_test.go","line":58,"message":"report differs from testdata/unused_params.golden at line 14","excerpt":["golden_test.go:58: report differs from testdata/unused_params.golden at line 14"],"log_line":19,"hint":"Run the test alone with `go test -run '^TestGolden$/^unused_params$' -count=1 -race github.com/versatile-sh/vxc/internal/golden`; if it passes alone, suspect shared state, ordering or timing."}
+ ],
+ "annotations": [
+  {"job_id":5032226412908,"level":"failure","path":".github","start_line":12,"end_line":12,"message":"Process completed with exit code 1."}
+ ],
+ "delivery": []
+}

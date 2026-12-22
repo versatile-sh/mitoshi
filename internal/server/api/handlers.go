@@ -118,6 +118,7 @@ type Config struct {
 	Org           string
 	GitHubActions bool
 	GitHubReason  string
+	Scan          Scan
 }
 
 // Handlers are the dashboard endpoints: reads, and the audited quarantine of flaky tests.
@@ -141,9 +142,11 @@ type Handlers struct {
 	loader      *loader[model.RunView]
 	viewLoader  *loader[model.RunView]
 	testLoader  *loader[runTests]
+	facts       *loader[runFacts]
 	runnerCache *memo.Cache[runnerList]
 	testCache   *memo.Cache[model.RunTests]
 	lightWait   time.Duration
+	scan        Scan
 	cardMu      sync.Mutex
 	cardJobs    map[string]*overviewJob
 	cardSem     chan struct{}
@@ -175,6 +178,7 @@ func New(cfg Config) *Handlers {
 		media:     httpx.NewLimiter(e2eMediaRate, e2eMediaBurst, cfg.Now),
 		e2e:       cfg.E2E,
 		lightWait: lightWait,
+		scan:      cfg.Scan,
 		cardJobs:  map[string]*overviewJob{},
 		cardSem:   make(chan struct{}, overviewWorkers),
 	}
@@ -190,6 +194,7 @@ func New(cfg Config) *Handlers {
 		return cfg.Hub.View(ctx, ref.repo, ref.rs.ID, ref.rs.Attempt)
 	}, runViewTTL)
 	h.testLoader = newLoader(cfg.Now, h.scanOne, func(runTests) time.Duration { return testsTTL })
+	h.facts = newLoader(cfg.Now, h.readFacts, factsTTL)
 	return h
 }
 
@@ -219,6 +224,8 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/setup", s.Setup)
 	mux.HandleFunc("GET /api/logs", s.LogSearch)
 	mux.HandleFunc("GET /api/findings", s.Findings)
+	mux.HandleFunc("GET /api/failures", s.Failures)
+	mux.HandleFunc("POST /api/runs/read", s.ReadRuns)
 	mux.HandleFunc("GET /api/stats", s.Stats)
 	mux.HandleFunc("GET /api/queue", s.Queue)
 	mux.HandleFunc("GET /api/cost", s.Cost)

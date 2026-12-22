@@ -1,4 +1,4 @@
-import { api } from '../../api/api'
+import { api, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange } from '../../app/range'
 import { useActiveOrg } from '../workspace/org'
 import { readLogSearch, type LogSearch } from './types'
@@ -22,8 +22,9 @@ const logsApi = api.injectEndpoints({
 
 export const { useLogSearchQuery } = logsApi
 
-export const useLogs = (query: string) => {
+/** The lines that match a query in the time range; while `reading` runs are on their way it asks again. */
+export const useLogs = (query: string, reading = 0) => {
   const time = useTimeRange()
   const org = useActiveOrg()
-  return useLogSearchQuery({ query, ...timeQuery(time), limit: LOG_LIMIT, org })
+  return useLogSearchQuery({ query, ...timeQuery(time), limit: LOG_LIMIT, org }, pendingPoll(reading))
 }

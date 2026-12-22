@@ -14,6 +14,8 @@ export type HelpKey =
   | Exclude<Route['name'], 'repo' | 'runs' | 'pick' | 'rules' | 'sinks' | 'notfound'>
   | SettingsSection
   | `repo-${RepoTab}`
+  | 'insights'
+  | 'logs'
 
 /** The help entry that explains a route; each repository tab has its own. */
 export const helpKeyOf = (route: Route): HelpKey => {
@@ -23,7 +25,7 @@ export const helpKeyOf = (route: Route): HelpKey => {
     case 'runs':
       return 'repo-runs'
     case 'pick':
-      return `repo-${route.tab}`
+      return route.tab === 'trends' ? 'repo-trends' : route.tab
     case 'prs':
       return route.repo ? 'repo-prs' : 'prs'
     case 'rules':
@@ -62,30 +64,98 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   },
   repos: {
     title: 'Repositories',
-    summary: 'The followed repositories, worst health first.',
+    summary: 'What is broken, why, and how every followed repository is doing.',
     panels: [
       {
-        name: 'Health',
-        text: 'Failing, attention or healthy, worked out from the recent runs of each repository.',
+        name: 'Tiles',
+        text: 'Repositories that are failing, that need attention and that get slower, and the share of finished runs that failed. Choose a tile to list its repositories.',
       },
       {
-        name: 'Success rate and duration',
-        text: 'Success rate over 7 days and the median duration, with how it moved against the week before.',
+        name: 'Health',
+        text: 'Failing: the newest finished run of a workflow on the default branch failed. Needs attention: a run failed in the last 24 hours, or fewer than 80% passed in 7 days. The line under it says which.',
       },
-      { name: 'Last run', text: 'The newest run of each repository. Click it to open the run.' },
+      {
+        name: 'Runs, duration and trend',
+        text: 'The finished runs over the time range, the failed ones in red. Duration is the median of the workflow that takes most of the run time, and how its newer runs compare with the older ones.',
+      },
+      {
+        name: 'Slow and fragile',
+        text: 'Every repository by how long it takes and how often it fails. Start with the ones at the top right.',
+      },
     ],
   },
   failures: {
     title: 'Failures',
-    summary: 'The failed and timed-out runs of every followed repository, newest first.',
+    summary: 'Why runs fail across the followed repositories, and what is red now.',
     panels: [
       {
-        name: 'Failed runs',
-        text: 'Run, repository, branch, actor and when it failed. Click a run to open its diagnosed failures.',
+        name: 'Tiles',
+        text: 'Failed runs, the workflows whose default branch is red now, how long a red default branch takes to turn green, and the failed runs that only a flaky cause broke. Choose a tile to see its runs.',
       },
       {
-        name: 'Filters',
-        text: 'The Repository and Workflow chips narrow the list and are kept in the address.',
+        name: 'Causes',
+        text: 'Each cause cut out of the logs, once, with the runs, branches and pull requests it hits. Open one for the message, how to reproduce it and its newest runs. Switch to Runs for the list of failed runs.',
+      },
+      {
+        name: 'Over time',
+        text: 'Failed runs by day and kind, or by the weekday and the hour they happen at. Choose an hour to see its runs.',
+      },
+      {
+        name: 'What fails most',
+        text: 'The jobs, the steps and the tests behind most failed runs. Choose a bar to narrow the page to it, choose it again to undo.',
+      },
+      {
+        name: 'Runs read',
+        text: 'Reading the logs of a failed run costs a few GitHub requests, so runs nobody opened are read only when you ask, ten at a time.',
+      },
+    ],
+    reading:
+      'A run counts once, under its main cause. It counts as flaky when each of its causes also passed on the same commit.',
+  },
+  insights: {
+    title: 'Insights',
+    summary: 'What to fix first across the followed repositories, ranked by the time it costs.',
+    panels: [
+      {
+        name: 'Tiles',
+        text: 'The time and the money that fixing the largest finding of each workflow would win back per week, how many insights there are with the ones new since last week, and how many repositories have one.',
+      },
+      {
+        name: 'By impact',
+        text: 'Every insight with its repository. Open one for what happened, the evidence, why it matters and a fix to copy. Narrow the list by severity, detector or what is new; CSV and Copy all for AI take what is shown.',
+      },
+      {
+        name: 'Savings by detector and by repository',
+        text: 'Where the time is. Choose a bar to narrow the page to it, choose it again to undo.',
+      },
+      {
+        name: 'Runs analysed',
+        text: 'Reading a run costs a few GitHub requests, so runs nobody opened are read only when you ask, ten at a time.',
+      },
+    ],
+    reading:
+      'A saving is an estimate of what you would recover, not a measurement. Findings of one workflow can cover the same minutes, so only its largest one counts in the tiles.',
+  },
+  logs: {
+    title: 'Logs',
+    summary: 'Search the job logs of every followed repository. It opens with the newest errors.',
+    panels: [
+      {
+        name: 'Query bar',
+        text: 'Free text plus fields such as repo, workflow, job, step, level and run. Prefix a field with minus to exclude it. Clear the query to see every line.',
+      },
+      {
+        name: 'What it covers',
+        text: 'The search reads the logs Mitoshi already has and never downloads one. The log of a failed job is here once somebody opened its run or asked to read it, ten runs at a time; a team server can store every log.',
+      },
+      { name: 'Histogram', text: 'Matching lines over time, with the share that are errors.' },
+      {
+        name: 'Fields',
+        text: 'The most frequent values of each field, the repository among them. Click one to add or remove it from the query.',
+      },
+      {
+        name: 'Lines',
+        text: 'The newest lines, or Repeated: the loaded lines that say the same thing as one row, whatever their numbers, times and ids.',
       },
     ],
   },
@@ -290,8 +360,12 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       { name: 'Histogram', text: 'Matching lines over time, with the share that are errors.' },
       {
-        name: 'Facets',
+        name: 'Fields',
         text: 'The most frequent values of each field. Click one to add or remove it from the query.',
+      },
+      {
+        name: 'Lines',
+        text: 'The newest lines, or Repeated: the loaded lines that say the same thing as one row, whatever their numbers, times and ids.',
       },
     ],
   },

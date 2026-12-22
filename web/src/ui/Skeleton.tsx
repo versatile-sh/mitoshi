@@ -1,12 +1,24 @@
 import type { ReactNode } from 'react'
+import { placeholder } from './crossfade'
 
+/** The place of content that still loads; the content fades in over it when it arrives. */
 export const Skeleton = ({ lines = 3 }: { lines?: number }) => (
-  <span className="skeleton" role="status" aria-busy="true">
+  <span className="skeleton" role="status" aria-busy="true" ref={placeholder}>
     <span className="visually-hidden">Loading</span>
     {Array.from({ length: lines }, (_, i) => (
       <span key={i} className="skeleton-line" />
     ))}
   </span>
+)
+
+/** The place of a panel of a page that still loads: its frame and its lines, without a name. */
+export const PanelSkeleton = () => (
+  <section className="cell" data-panel-size="fill">
+    <div className="cell-head" />
+    <div className="cell-body">
+      <Skeleton lines={5} />
+    </div>
+  </section>
 )
 
 export type EmptyProps = { title: string; size?: 'block' | 'inline'; children?: ReactNode }

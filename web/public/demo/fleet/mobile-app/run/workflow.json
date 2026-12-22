@@ -1,0 +1,7 @@
+{
+ "path": ".github/workflows/ci.yml",
+ "sha": "e7d747273efa399e952f58d0cd73d9ad3ccd7ec2",
+ "text": "name: ci\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v6\n      - run: npm ci\n      - run: npm run lint\n  unit:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v6\n      - run: npm ci\n      - run: npm test\n  build-android:\n    runs-on: ubuntu-latest\n    needs: [unit]\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v6\n      - run: npm ci\n      - run: ./gradlew assembleRelease\n  build-ios:\n    runs-on: macos-latest\n    needs: [unit]\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v6\n      - run: npm ci\n      - run: xcodebuild build\n  screens:\n    runs-on: macos-latest\n    needs: [unit]\n    timeout-minutes: 30\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v6\n      - run: npm ci\n      - run: xcodebuild test\n",
+ "truncated": false,
+ "url": "https://github.com/versatile-sh/mobile-app/blob/e7d747273efa399e952f58d0cd73d9ad3ccd7ec2/.github/workflows/ci.yml"
+}

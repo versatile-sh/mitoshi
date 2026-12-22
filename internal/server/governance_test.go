@@ -226,7 +226,7 @@ func TestEveryReadRouteRejectsAnonymousCallersInTeamMode(t *testing.T) {
 	for _, target := range []string{
 		"/api/runs?repo=o/web", "/api/run?repo=o/web&id=1", "/api/run/samples?repo=o/web&id=1&job=1",
 		"/api/run/analysis?repo=o/web&id=1", "/api/run/logs?repo=o/web&id=1&job=1", "/api/run/diagnosis?repo=o/web&id=1",
-		"/api/run/graph?repo=o/web&id=1", "/api/trends?repo=o/web", "/api/overview", "/api/logs?query=x", "/api/findings", "/api/stats", "/api/queue", "/api/tests", "/api/tests/timings?repo=o/web",
+		"/api/run/graph?repo=o/web&id=1", "/api/trends?repo=o/web", "/api/overview", "/api/logs?query=x", "/api/findings", "/api/failures", "/api/stats", "/api/queue", "/api/tests", "/api/tests/timings?repo=o/web",
 		"/api/prs?repo=o/web", "/api/pr?repo=o/web&number=1", "/api/stream?repo=o/web", "/api/settings", "/api/integrations",
 		"/api/setup", "/api/retention", "/api/alerting", "/api/admin/audit", "/api/admin/audit/verify", "/api/admin/audit/export",
 		"/api/admin/policy/rules", "/api/admin/compliance", "/api/admin/access", "/api/admin/access/resolve?provider=github", "/metrics",

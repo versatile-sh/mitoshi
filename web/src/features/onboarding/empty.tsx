@@ -89,13 +89,21 @@ export const GuidedEmpty = (props: GuidedEmptyProps) => {
   )
 }
 
-const WIDER: Record<Range, Range | null> = { '1h': '24h', '6h': '24h', '24h': '7d', '7d': '30d', '30d': null }
+const WIDER: Record<Range, Range | null> = {
+  '1h': '24h',
+  '6h': '24h',
+  '24h': '7d',
+  '7d': '30d',
+  '14d': '30d',
+  '30d': null,
+}
 
 const widerLabel: Record<Range, string> = {
   '1h': 'Show the last 24 hours',
   '6h': 'Show the last 24 hours',
   '24h': 'Show the last 7 days',
   '7d': 'Show the last 30 days',
+  '14d': 'Show the last 30 days',
   '30d': '',
 }
 

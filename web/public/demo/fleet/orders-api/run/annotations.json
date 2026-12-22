@@ -1,0 +1,6 @@
+{
+ "jobs": [
+  {"job_id":5032244160902,"count":1,"annotations":[{"job_id":5032244160902,"level":"failure","path":".github","start_line":12,"end_line":12,"message":"Process completed with exit code 1.","url":"https://github.com/versatile-sh/orders-api/blob/2ed3c5796bd8d6ba815f512c42719a7dc2b1b92f/.github#L12"}]}
+ ],
+ "truncated": false
+}

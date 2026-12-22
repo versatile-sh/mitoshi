@@ -1,0 +1,111 @@
+.fail-frame {
+  --frame-cols: minmax(0, 3fr) minmax(20rem, 2fr);
+  --chart-plot: 7rem;
+}
+.fail-frame.is-whole {
+  --chart-plot: 11rem;
+}
+.fail-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  min-inline-size: 0;
+}
+.cause .ins-title {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.cause .ins-toggle {
+  grid-template-columns: auto 7.5rem minmax(0, 7rem) minmax(0, 1fr);
+}
+.cause-reach {
+  display: grid;
+  align-content: center;
+  justify-items: end;
+  min-inline-size: 5rem;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-tight);
+  text-align: end;
+  cursor: pointer;
+}
+.cause-reach > * {
+  max-inline-size: 100%;
+}
+.cause-reach b {
+  color: var(--fg);
+}
+.cause-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cause-message {
+  display: block;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.cause-runs {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  list-style: none;
+}
+.fail-run {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 7rem) minmax(0, 1fr) minmax(0, 7rem);
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  font-size: var(--text-label);
+}
+.fail-run > .badge {
+  justify-self: start;
+}
+.fail-run .cause-reach {
+  cursor: inherit;
+}
+.fail-run-text {
+  display: grid;
+  min-inline-size: 0;
+}
+.fail-run-title {
+  color: var(--fg);
+  text-decoration: none;
+}
+.fail-run-why {
+  font-size: var(--text-meta);
+}
+@container fleet-insights (max-width: 44rem) {
+  .cause-reach {
+    align-content: start;
+    padding-block-start: var(--space-2);
+  }
+  .fail-run {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .fail-run-text {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .cause .ins-toggle {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+}
+@container fleet-insights (max-width: 30rem) {
+  .cause .ins-title {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cause-reach {
+    display: flex;
+    grid-column: 1 / -1;
+    padding-block-start: 0;
+    gap: var(--space-2);
+    margin-block: 0 var(--space-2);
+    padding-inline-start: calc(var(--icon-status) + var(--space-2));
+    text-align: start;
+  }
+}

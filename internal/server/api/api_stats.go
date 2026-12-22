@@ -30,6 +30,7 @@ func (s *Handlers) RefOf(repo string, rs model.RunSummary) string {
 }
 
 func (s *Handlers) statsTargets(repos []string, since, until time.Time, ref, workflow string, openToo bool) (refs []scanRef, truncated bool) {
+	scan := s.scan.or(Scan{PerRepo: statsRunsPerRepo, Total: statsRunsTotal})
 	for _, repo := range repos {
 		var picked []model.RunSummary
 		for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
@@ -41,17 +42,15 @@ func (s *Handlers) statsTargets(repos []string, since, until time.Time, ref, wor
 			}
 			picked = append(picked, rs)
 		}
-		if len(picked) > statsRunsPerRepo {
-			picked, truncated = picked[:statsRunsPerRepo], true
+		if len(picked) > scan.PerRepo {
+			picked, truncated = picked[:scan.PerRepo], true
 		}
 		for _, rs := range picked {
 			refs = append(refs, scanRef{repo: repo, rs: rs})
 		}
 	}
-	if len(refs) > statsRunsTotal {
-		refs, truncated = refs[:statsRunsTotal], true
-	}
-	return refs, truncated
+	refs, cut := shareRefs(refs, scan.Total)
+	return refs, truncated || len(cut) > 0
 }
 
 // Stats serves the statistics of recent runs.

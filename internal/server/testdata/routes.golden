@@ -21,6 +21,8 @@ GET /api/overview
 GET /api/setup
 GET /api/logs
 GET /api/findings
+GET /api/failures
+POST /api/runs/read
 GET /api/stats
 GET /api/queue
 GET /api/cost
@@ -116,6 +118,8 @@ GET /api/overview
 GET /api/setup
 GET /api/logs
 GET /api/findings
+GET /api/failures
+POST /api/runs/read
 GET /api/stats
 GET /api/queue
 GET /api/cost
@@ -232,6 +236,8 @@ GET /api/overview
 GET /api/setup
 GET /api/logs
 GET /api/findings
+GET /api/failures
+POST /api/runs/read
 GET /api/stats
 GET /api/queue
 GET /api/cost
@@ -365,6 +371,8 @@ GET /api/overview
 GET /api/setup
 GET /api/logs
 GET /api/findings
+GET /api/failures
+POST /api/runs/read
 GET /api/stats
 GET /api/queue
 GET /api/cost
@@ -483,6 +491,8 @@ GET /api/overview
 GET /api/setup
 GET /api/logs
 GET /api/findings
+GET /api/failures
+POST /api/runs/read
 GET /api/stats
 GET /api/queue
 GET /api/cost

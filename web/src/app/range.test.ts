@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
   DEFAULT_RANGE,
+  SAMPLE_RANGE,
   inTimeRange,
   isRange,
   readTimeRange,
@@ -17,6 +18,10 @@ describe('readTimeRange', () => {
   it('falls back to the default for a missing or unknown preset', () => {
     expect(readTimeRange('')).toEqual({ kind: 'preset', preset: DEFAULT_RANGE })
     expect(readTimeRange('?range=2y')).toEqual({ kind: 'preset', preset: DEFAULT_RANGE })
+  })
+  it('names the two weeks of the sample until another range is picked', () => {
+    expect(readTimeRange('?demo')).toEqual({ kind: 'preset', preset: SAMPLE_RANGE })
+    expect(readTimeRange('?demo&range=24h')).toEqual({ kind: 'preset', preset: '24h' })
   })
   it('reads a custom window and rejects a broken one', () => {
     const from = '2026-12-18T08:00:00.000Z'
@@ -63,8 +68,8 @@ describe('timeLabel and isRange', () => {
   it('names a preset', () => {
     expect(timeLabel({ kind: 'preset', preset: '24h' })).toBe('Last 24 hours')
   })
-  it('accepts the five presets only', () => {
-    expect(['1h', '6h', '24h', '7d', '30d'].every(isRange)).toBe(true)
+  it('accepts the six presets only', () => {
+    expect(['1h', '6h', '24h', '7d', '14d', '30d'].every(isRange)).toBe(true)
     expect(isRange('1y')).toBe(false)
   })
 })

@@ -1,0 +1,24 @@
+2026-12-16T13:05:27.1666666Z Current runner version: '2.335.1'
+2026-12-16T13:05:27.3333333Z Runner Image Provisioner
+2026-12-16T13:05:27.5000000Z Prepare all required actions
+2026-12-16T13:05:27.6666666Z Getting action download info
+2026-12-16T13:05:27.8333333Z Complete job name: pages
+2026-12-16T13:05:28.0000000Z ##[group]Run actions/checkout@v5
+2026-12-16T13:05:28.0000000Z ##[endgroup]
+2026-12-16T13:05:28.7500000Z Syncing repository: versatile-sh/docs-site
+2026-12-16T13:05:29.5000000Z Fetching the repository
+2026-12-16T13:05:30.2500000Z HEAD is now at f6b4f7e How to read a queue chart (#164)
+2026-12-16T13:05:31.0000000Z ##[group]Run actions/setup-node@v6
+2026-12-16T13:05:31.0000000Z ##[endgroup]
+2026-12-16T13:05:33.2500000Z Attempting to resolve LTS alias from manifest...
+2026-12-16T13:05:35.5000000Z Found in cache @ /opt/hostedtoolcache/node/24.12.0/x64
+2026-12-16T13:05:37.7500000Z node: v24.12.0
+2026-12-16T13:05:40.0000000Z ##[group]Run npm ci
+2026-12-16T13:05:40.0000000Z ##[endgroup]
+2026-12-16T13:05:46.2500000Z npm warn deprecated glob@8.1.0: Glob versions prior to v9 are no longer supported
+2026-12-16T13:05:52.5000000Z added 925 packages, and audited 926 packages in 25s
+2026-12-16T13:05:58.7500000Z found 0 vulnerabilities
+2026-12-16T13:06:05.0000000Z ##[group]Run npm run check:links
+2026-12-16T13:06:05.0000000Z ##[endgroup]
+2026-12-16T13:06:19.0000000Z done in 28.0s
+2026-12-16T13:06:33.0000000Z Post job cleanup.

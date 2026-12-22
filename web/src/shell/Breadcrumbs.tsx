@@ -1,9 +1,9 @@
-import { Fragment } from 'react'
+import { Fragment, useRef } from 'react'
 import { useRunQuery } from '../api/api'
 import { useConfig } from '../app/config'
 import { useCurrentRoute } from '../app/hooks'
 import { runName } from '../lib/runName'
-import { Icon, RouteLink } from '../ui'
+import { Icon, RouteLink, useFlip } from '../ui'
 import { crumbsOf, pageName, type Crumb } from './crumbs'
 import { sessionOf, workspaceName } from './session'
 
@@ -41,12 +41,17 @@ export const Breadcrumbs = () => {
     jobName,
     runName: currentData ? runName(currentData.run) : undefined,
   })
+  const list = useRef<HTMLOListElement>(null)
+  useFlip(
+    list,
+    crumbs.map((c) => c.key),
+  )
   return (
     <nav className="crumbs" aria-label="Breadcrumb">
       <span className="visually-hidden" role="status" aria-live="polite">
         {pageName(crumbs)}
       </span>
-      <ol className="crumb-list">
+      <ol className="crumb-list" ref={list}>
         {crumbs.map((c, i) => (
           <Fragment key={c.key}>
             {i > 0 ? (

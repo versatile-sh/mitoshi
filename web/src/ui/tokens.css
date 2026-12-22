@@ -116,6 +116,7 @@
   --radius-bar: 2px;
   --radius-round: 9999px;
 
+  --duration-leave: 110ms;
   --duration-out: 150ms;
   --duration-in: 160ms;
   --duration-fast: var(--duration-in);
@@ -126,6 +127,7 @@
   --duration-stagger: 15ms;
   --duration-settle: 220ms;
   --duration-page: 260ms;
+  --duration-morph: 300ms;
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-glide: cubic-bezier(0.45, 0, 0.15, 1);
 
@@ -219,6 +221,7 @@
   --chart-mem: #008f89;
   --chart-io: #a15c07;
   --chart-queue: var(--queued);
+  --chart-passed: color-mix(in srgb, var(--success) 55%, var(--raised));
   --chart-grid: var(--line);
   --selection: color-mix(in srgb, var(--accent) 26%, transparent);
   --syn-keyword: var(--brand);
@@ -295,6 +298,7 @@
   --chart-mem: var(--viz-4);
   --chart-io: #f0b44c;
   --chart-queue: var(--queued);
+  --chart-passed: color-mix(in srgb, var(--success) 55%, var(--raised));
   --chart-grid: var(--line);
   --selection: color-mix(in srgb, var(--accent) 26%, transparent);
   --syn-keyword: var(--brand);
