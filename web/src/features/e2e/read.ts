@@ -210,6 +210,7 @@ export const readTimeline = (body: unknown): E2ETimeline => {
       parallel: numOrNull(l['parallel']),
       job_id: num(l['job_id']),
       busy_ms: num(l['busy_ms']),
+      from_attempt: num(l['from_attempt']),
       spans: list(l['spans']).map((s) => ({
         test: str(s['test']),
         spec: str(s['spec']),

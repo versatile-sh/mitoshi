@@ -468,6 +468,7 @@ const lane = (busy_ms: number, spans: Span[]): Lane => ({
   parallel: 0,
   job_id: 0,
   busy_ms,
+  from_attempt: 0,
   spans,
 })
 const names = (lanes: Lane[]) => machinesOf(lanes).flatMap((m) => m.lanes.map((l) => laneName(m, l)))
@@ -526,6 +527,26 @@ describe('the timeline of a run', () => {
     ])
   })
 
+  it('tells the machines of an earlier attempt of the run from those of this one', () => {
+    expect(
+      names([
+        onMachine({ shard: 1, machine: 'cypress-1' }, 0, 1),
+        onMachine({ shard: 1, machine: 'cypress-1', from_attempt: 1 }, 0, 1),
+        onMachine({ shard: 2, machine: 'chrome-2', parallel: 0 }, 0, 1),
+        onMachine({ shard: 2, machine: 'firefox-2', parallel: 0, from_attempt: 2 }, 0, 1),
+        onMachine({ shard: 2, machine: 'firefox-2', parallel: 1, from_attempt: 2 }, 0, 1),
+        onMachine({ label: 'Worker slot 0', from_attempt: 1 }, 0, 1),
+      ]),
+    ).toEqual([
+      'Shard 1',
+      'Shard 1, from attempt 1',
+      'Shard 2, chrome-2',
+      'Shard 2, firefox-2, worker slot 0, from attempt 2',
+      'Shard 2, firefox-2, worker slot 1, from attempt 2',
+      'Worker slot 0, from attempt 1',
+    ])
+  })
+
   it('compares the longest machine with an even split, only when every machine reported', () => {
     const machines = machinesOf([
       onMachine({ shard: 1, machine: 'a-1' }, 0, 8000),
@@ -536,6 +557,16 @@ describe('the timeline of a run', () => {
     )
     expect(balanceText(machines, { total: 3, reported: [1, 2], missing: [3] })).toBeNull()
     expect(balanceText(machines.slice(0, 1), null)).toBeNull()
+  })
+
+  it('leaves the work of an earlier attempt of the run out of that comparison', () => {
+    const machines = machinesOf([
+      onMachine({ shard: 1, machine: 'a-1' }, 0, 8000),
+      onMachine({ shard: 2, machine: 'a-2' }, 0, 4000),
+      onMachine({ shard: 3, machine: 'a-3', from_attempt: 1 }, 0, 90_000),
+    ])
+    expect(balanceText(machines, null)).toBe('Longest machine 8.0s, even split 6.0s')
+    expect(balanceText(machines.slice(1), null)).toBeNull()
   })
 
   it('ranks the slowest bars over all lanes and tells the attempts of one test apart', () => {
@@ -553,10 +584,32 @@ describe('the timeline of a run', () => {
       framework: 'cypress',
     }
     const both = { lanes: [lane(10, [span({})]), cypress], duration_ms: 1000 }
-    expect(lanesOf(both, 'cypress')).toEqual({ lanes: [cypress], axis: { from: 700, total: 230 } })
+    expect(lanesOf(both, 'cypress')).toEqual({ lanes: [cypress], axis: { from: 700, total: 230 }, took: 230 })
     const alone = { lanes: [cypress], duration_ms: 1000 }
     expect(lanesOf(alone, 'cypress').axis).toEqual({ from: 0, total: 1000 })
-    expect(lanesOf(alone, 'playwright')).toEqual({ lanes: [], axis: { from: 0, total: 0 } })
+    expect(lanesOf(alone, 'playwright')).toEqual({ lanes: [], axis: { from: 0, total: 0 }, took: null })
+  })
+
+  it('draws the work of each attempt of the run from its own start, and counts only the time of this one', () => {
+    const cypress: Lane = { ...lane(10, [span({})]), framework: 'cypress' }
+    const again = onMachine({ shard: 2 }, 300, 1000)
+    const kept = [
+      onMachine({ shard: 1, from_attempt: 1 }, 7000, 2000),
+      onMachine({ shard: 3, from_attempt: 1 }, 5000, 6000),
+      onMachine({ shard: 4, from_attempt: 2 }, 900, 100),
+    ]
+    const { lanes, axis, took } = lanesOf(
+      { lanes: [cypress, again, ...kept], duration_ms: 1300 },
+      'playwright',
+    )
+    expect(lanes.map((l) => l.spans[0]?.offset_ms)).toEqual([0, 2000, 0, 0])
+    expect(axis).toEqual({ from: 0, total: 6000 })
+    expect(took).toBe(1000)
+    expect(lanesOf({ lanes: [again, ...kept.slice(2)], duration_ms: 1300 }, 'playwright')).toMatchObject({
+      axis: { from: 0, total: 1300 },
+      took: 1300,
+    })
+    expect(lanesOf({ lanes: kept, duration_ms: 0 }, 'playwright').took).toBeNull()
   })
 })
 

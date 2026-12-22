@@ -377,57 +377,68 @@ const extent = (lanes: readonly Lane[]): Axis => {
   return { from, total: to - from }
 }
 
-/** The lanes of one tool, on an axis from its first bar to its last when the run has another tool beside it. */
+/** The lanes of one tool and the time it took, on an axis from its first bar to its last when the run has another tool beside it. What an earlier attempt of the run did is drawn from the first bar of that attempt, and is not in the time. */
 export const lanesOf = (
   timeline: Pick<E2ETimeline, 'lanes' | 'duration_ms'>,
   framework: Framework,
-): { lanes: Lane[]; axis: Axis } => {
+): { lanes: Lane[]; axis: Axis; took: number | null } => {
   const lanes = timeline.lanes.filter((l) => l.framework === framework)
-  if (lanes.length === timeline.lanes.length) return { lanes, axis: { from: 0, total: timeline.duration_ms } }
-  return { lanes, axis: extent(lanes) }
+  const from = (attempt: number): Lane[] => lanes.filter((l) => l.from_attempt === attempt)
+  const ran = from(0)
+  const alone = lanes.length === timeline.lanes.length
+  const axis = alone ? { from: 0, total: timeline.duration_ms } : extent(ran)
+  const took = ran.length > 0 ? axis.total : null
+  if (ran.length === lanes.length) return { lanes, axis, took }
+  const starts = new Map([...new Set(lanes.map((l) => l.from_attempt))].map((n) => [n, extent(from(n)).from]))
+  const drawn = lanes.map((l) => {
+    const start = starts.get(l.from_attempt) ?? 0
+    const spans = l.spans.map((s) => Object.assign({}, s, { offset_ms: s.offset_ms - start }))
+    return Object.assign({}, l, { spans })
+  })
+  return { lanes: drawn, axis: { from: 0, total: Math.max(axis.total, extent(drawn).total) }, took }
 }
 
-/** One machine of a run: the lanes of its workers, drawn from its first start to its last end. */
-export type Machine = { id: string; name: string; lanes: Lane[]; up: Axis }
+/** One machine of an attempt of the run: the lanes of its workers, drawn from its first start to its last end. */
+export type Machine = { id: string; name: string; from_attempt: number; lanes: Lane[]; up: Axis }
 
 /** The machines of one tool in the order of their lanes; one without a shard number, or that shares it with another browser, is told by its report. */
 export const machinesOf = (lanes: readonly Lane[]): Machine[] => {
   const groups = new Map<string, [Lane, ...Lane[]]>()
   for (const l of lanes) {
-    const id = `${l.shard}|${l.machine}`
+    const id = `${l.shard}|${l.machine}|${l.from_attempt}`
     const group = groups.get(id)
     if (group) group.push(l)
     else groups.set(id, [l])
   }
   const heads = [...groups.values()].map(([head]) => head)
   return [...groups].map(([id, group]) => {
-    const [{ shard, machine, label }] = group
-    const shared = heads.filter((h) => h.shard === shard).length > 1
+    const [{ shard, machine, label, from_attempt }] = group
+    const shared = heads.some((h) => h.shard === shard && h.machine !== machine)
     const name = shard === 0 ? machine || label : shared ? `Shard ${shard}, ${machine}` : `Shard ${shard}`
-    return { id, name, lanes: group, up: extent(group) }
+    return { id, name, from_attempt, lanes: group, up: extent(group) }
   })
 }
 
-/** The name of one lane: its machine, with the worker slot when the machine ran several at once. */
+/** The name of one lane: its machine, with the worker slot when the machine ran several at once, and the earlier attempt of the run that did its work. */
 export const laneName = (m: Machine, lane: Lane): string => {
-  if (m.lanes.length < 2) return m.name
-  return lane.parallel === null
-    ? `${m.name}, lane ${m.lanes.indexOf(lane) + 1}`
-    : `${m.name}, worker slot ${lane.parallel}`
+  const slot =
+    lane.parallel === null ? `, lane ${m.lanes.indexOf(lane) + 1}` : `, worker slot ${lane.parallel}`
+  return `${m.name}${m.lanes.length < 2 ? '' : slot}${m.from_attempt ? `, from attempt ${m.from_attempt}` : ''}`
 }
 
 /** The time a lane had nothing to run while its machine was up; the wait before the machine starts is not idle time. */
 export const idleMs = (lane: Lane, up: Axis): number => Math.max(0, up.total - lane.busy_ms)
 
-/** The longest machine beside an even split of the same work, or null when there is one machine or a report is missing. */
+/** The longest machine of this attempt of the run beside an even split of the same work, or null when it had one machine or a report is missing. */
 export const balanceText = (machines: readonly Machine[], shards: Shards | null): string | null => {
-  if (machines.length < 2 || shards?.missing.length) return null
-  const times = machines.map((m) => m.up.total)
+  const times = machines.filter((m) => m.from_attempt === 0).map((m) => m.up.total)
+  if (times.length < 2 || shards?.missing.length) return null
   const even = times.reduce((sum, t) => sum + t, 0) / times.length
   return `Longest machine ${ms(Math.max(...times))}, even split ${ms(even)}`
 }
 
-export const spanKey = (s: Span): string => `${s.test}|${s.spec}|${s.project}|${s.retry}|${s.offset_ms}`
+export const spanKey = (s: Span): string =>
+  `${s.test}|${s.spec}|${s.project}|${s.retry}|${s.offset_ms}|${s.duration_ms}`
 
 /** The rank of the slowest spans of a run, from 1, by span key. */
 export const slowest = (lanes: readonly Lane[], top = 3): Map<string, number> =>

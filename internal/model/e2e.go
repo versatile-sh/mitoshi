@@ -372,6 +372,7 @@ type E2ESpan struct {
 }
 
 // E2ELane is one worker of one machine, which is named as in E2EAttempt; JobID is set only when the artifact itself names the job.
+// FromAttempt is the earlier attempt of the run that did the work, zero for this one; its spans count from the start of that attempt.
 type E2ELane struct {
 	ID        string    `json:"id"`
 	Framework string    `json:"framework"`
@@ -382,9 +383,19 @@ type E2ELane struct {
 	JobID     int64     `json:"job_id,omitempty"`
 	BusyMS    int64     `json:"busy_ms"`
 	Spans     []E2ESpan `json:"spans"`
+
+	FromAttempt int `json:"from_attempt,omitempty"`
+}
+
+// E2EEarlierAttempt is when the lanes kept from one earlier attempt of the run started, and how long they took.
+type E2EEarlierAttempt struct {
+	FromAttempt int       `json:"from_attempt"`
+	StartedAt   time.Time `json:"started_at"`
+	DurationMS  int64     `json:"duration_ms"`
 }
 
 // E2ETimeline is the answer of GET /api/run/e2e/timeline; Unit is test or spec, and Unavailable is true when no report carries start times.
+// StartedAt and DurationMS are of what this attempt of the run ran, and Earlier has those of each attempt it kept results of.
 type E2ETimeline struct {
 	StartedAt     *time.Time `json:"started_at"`
 	DurationMS    int64      `json:"duration_ms"`
@@ -393,6 +404,8 @@ type E2ETimeline struct {
 	Lanes         []E2ELane  `json:"lanes"`
 	MissingShards []int      `json:"missing_shards"`
 	Truncated     int        `json:"truncated,omitempty"`
+
+	Earlier []E2EEarlierAttempt `json:"earlier,omitempty"`
 }
 
 // MaxListedProjects is how many project names a list page shows for one run.

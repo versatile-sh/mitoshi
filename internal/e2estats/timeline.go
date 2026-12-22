@@ -3,6 +3,7 @@ package e2estats
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -24,9 +25,26 @@ func (p placed) end() time.Time {
 	return p.start.Add(time.Duration(p.span.DurationMS) * time.Millisecond)
 }
 
+type extent struct{ from, to time.Time }
+
+func (e extent) with(list []placed) extent {
+	for _, p := range list {
+		if e.from.IsZero() || p.start.Before(e.from) {
+			e.from = p.start
+		}
+		if end := p.end(); end.After(e.to) {
+			e.to = end
+		}
+	}
+	return e
+}
+
+func (e extent) ms() int64 { return e.to.Sub(e.from).Milliseconds() }
+
 type laneKey struct {
 	framework string
 	shard     int
+	attempt   int
 	machine   string
 	slot      int
 	specs     bool
@@ -34,8 +52,8 @@ type laneKey struct {
 
 func (a laneKey) compare(b laneKey) int {
 	return cmp.Or(
-		cmp.Compare(a.framework, b.framework), cmp.Compare(a.shard, b.shard), natural(a.machine, b.machine),
-		cmp.Compare(a.machine, b.machine), cmp.Compare(a.slot, b.slot),
+		cmp.Compare(a.framework, b.framework), cmp.Compare(a.shard, b.shard), cmp.Compare(a.attempt, b.attempt),
+		natural(a.machine, b.machine), cmp.Compare(a.machine, b.machine), cmp.Compare(a.slot, b.slot),
 	)
 }
 
@@ -60,7 +78,7 @@ func natural(a, b string) int {
 }
 
 // Timeline places every attempt on the worker slot of the machine that ran it. A tool that times whole specs gets, for each machine,
-// the fewest lanes on which its specs do not overlap.
+// the fewest lanes on which its specs do not overlap. What an earlier attempt of the run did is on lanes of its own, from the start of that attempt.
 func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2ETimeline {
 	out := model.E2ETimeline{Unit: "test", Lanes: []model.E2ELane{}, MissingShards: []int{}}
 	lanes, timed := map[laneKey][]placed{}, map[string]bool{}
@@ -69,7 +87,7 @@ func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2
 			if a.StartedAt == nil || a.DurationMS == nil || a.Parallel == nil {
 				continue
 			}
-			k := laneKey{framework: d.Framework, shard: a.Shard, machine: a.Machine, slot: *a.Parallel}
+			k := laneKey{framework: d.Framework, shard: a.Shard, attempt: a.FromAttempt, machine: a.Machine, slot: *a.Parallel}
 			timed[d.Framework] = true
 			lanes[k] = append(lanes[k], placed{start: *a.StartedAt, span: model.E2ESpan{
 				Test: d.Test.ID, Spec: d.Test.Spec, Project: d.Test.Project, Title: strings.Join(d.Test.TitlePath, " › "),
@@ -101,27 +119,25 @@ func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2
 		return out
 	}
 	keys := make([]laneKey, 0, len(lanes))
-	from, to := time.Time{}, time.Time{}
-	specs := true
+	byAttempt, specs := map[int]extent{}, true
 	for k, list := range lanes {
 		keys, specs = append(keys, k), specs && k.specs
-		for _, p := range list {
-			if from.IsZero() || p.start.Before(from) {
-				from = p.start
-			}
-			if end := p.end(); end.After(to) {
-				to = end
-			}
-		}
+		byAttempt[k.attempt] = byAttempt[k.attempt].with(list)
 	}
 	if specs {
 		out.Unit = "spec"
 	}
-	out.StartedAt, out.DurationMS = &from, to.Sub(from).Milliseconds()
+	for _, n := range slices.Sorted(maps.Keys(byAttempt)) {
+		if e := byAttempt[n]; n > 0 {
+			out.Earlier = append(out.Earlier, model.E2EEarlierAttempt{FromAttempt: n, StartedAt: e.from, DurationMS: e.ms()})
+		} else {
+			out.StartedAt, out.DurationMS = &e.from, e.ms()
+		}
+	}
 	slices.SortFunc(keys, laneKey.compare)
 	spans, nth := 0, 0
 	for i, k := range keys {
-		if nth++; i == 0 || k.framework != keys[i-1].framework || k.shard != keys[i-1].shard {
+		if nth++; i == 0 || k.framework != keys[i-1].framework || k.shard != keys[i-1].shard || k.attempt != keys[i-1].attempt {
 			nth = 1
 		}
 		list := lanes[k]
@@ -131,7 +147,10 @@ func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2
 		}
 		lane := model.E2ELane{
 			ID: fmt.Sprintf("%s-%d-%s-%d", k.framework, k.shard, k.machine, k.slot), Framework: k.framework, Label: k.label(nth),
-			Shard: k.shard, Machine: k.machine, Spans: []model.E2ESpan{},
+			Shard: k.shard, Machine: k.machine, Spans: []model.E2ESpan{}, FromAttempt: k.attempt,
+		}
+		if k.attempt > 0 {
+			lane.ID = fmt.Sprintf("%s-from-%d", lane.ID, k.attempt)
 		}
 		if !k.specs {
 			lane.Parallel = ptr(k.slot)
@@ -144,7 +163,7 @@ func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2
 				continue
 			}
 			spans++
-			p.span.OffsetMS = p.start.Sub(from).Milliseconds()
+			p.span.OffsetMS = p.start.Sub(byAttempt[k.attempt].from).Milliseconds()
 			lane.Spans = append(lane.Spans, p.span)
 		}
 		out.Lanes = append(out.Lanes, lane)
@@ -171,7 +190,7 @@ func specsByMachine(r model.E2ERun) map[laneKey][]placed {
 	for _, s := range r.Specs {
 		runs := s.Runs
 		if len(runs) == 0 && s.StartedAt != nil {
-			runs = []model.E2ESpecRun{{StartedAt: *s.StartedAt, DurationMS: s.DurationMS, Failed: s.Totals.Failed > 0}}
+			runs = []model.E2ESpecRun{{StartedAt: *s.StartedAt, DurationMS: s.DurationMS, Failed: s.Totals.Failed > 0, FromAttempt: s.FromAttempt}}
 			if len(s.Shards) == 1 {
 				runs[0].Shard = s.Shards[0]
 			}
@@ -181,7 +200,7 @@ func specsByMachine(r model.E2ERun) map[laneKey][]placed {
 			if run.Failed {
 				status = model.E2EAttemptFailed
 			}
-			k := laneKey{framework: r.Framework, shard: run.Shard, machine: run.Machine, specs: true}
+			k := laneKey{framework: r.Framework, shard: run.Shard, attempt: run.FromAttempt, machine: run.Machine, specs: true}
 			out[k] = append(out[k], placed{start: run.StartedAt, span: model.E2ESpan{Spec: s.Path, Project: s.Project, Title: s.Path, Status: status, DurationMS: run.DurationMS}})
 		}
 	}

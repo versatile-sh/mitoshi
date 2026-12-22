@@ -80,7 +80,7 @@ const viewInfo: Record<TestView, string> = {
     'Each spec file with the results of its tests over every project, worst first. Open one to see its tests.',
   tests: 'Every test of this run, worst result first and then the slowest.',
   timeline:
-    'One lane per worker of each machine. A bar is one attempt, or one spec file when the report times specs only. The hatched part is time the worker had nothing to run; outside of it the machine had not started or was done. An even split is what each machine would take if all had the same work.',
+    'One lane per worker of each machine. A bar is one attempt, or one spec file when the report times specs only. The hatched part is time the worker had nothing to run; outside of it the machine had not started or was done. An even split is what each machine would take if all had the same work. Work that names an earlier attempt of the run was not done again; it is drawn from the start of that attempt.',
 }
 
 const share = (n: number, of: number): number => (of > 0 ? (100 * n) / of : 0)
@@ -313,7 +313,7 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
     causes: plural(causes.length, 'cause'),
     specs: plural(specs.length, 'spec'),
     tests: isFiltered(focus) ? `${tests.length} of ${tool.tests.length}` : plural(tests.length, 'test'),
-    timeline: drawn?.lanes.length ? `${ms(drawn.axis.total)} in all` : '',
+    timeline: drawn && drawn.took !== null ? `${ms(drawn.took)} in all` : '',
   }
   return (
     <>

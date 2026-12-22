@@ -162,6 +162,7 @@ export type Span = {
   duration_ms: number
 }
 
+/** One worker of one machine; `from_attempt` is the earlier attempt of the run that did its work, 0 for the one on screen. */
 export type Lane = {
   id: string
   framework: Framework
@@ -171,6 +172,7 @@ export type Lane = {
   parallel: number | null
   job_id: number
   busy_ms: number
+  from_attempt: number
   spans: Span[]
 }
 
