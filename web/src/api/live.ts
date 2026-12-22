@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useAppDispatch } from '../app/hooks'
 import { setLive } from '../app/uiSlice'
+import { lookForVersion } from '../app/version'
 import { isRunSummaries, isRunView } from '../model/guards'
 import { applyEvent } from '../features/livetests/derive'
 import { readBatch, type TestBatch } from '../features/livetests/types'
@@ -25,7 +26,10 @@ const useStream = (url: string | null, accept: (e: LiveEvent) => void): LiveStat
           setState(s)
           dispatch(setLive({ state: s, at: Date.now() }))
         },
-        onReconnect: () => dispatch(readAgain()),
+        onReconnect: () => {
+          dispatch(readAgain())
+          void lookForVersion()
+        },
       })
       return () => {
         stop()

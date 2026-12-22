@@ -11,7 +11,17 @@ import { useFirstRead } from '../features/fleet/useFirstRead'
 import { FollowLayer } from '../features/follow/FollowLayer'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
-import { Drawer, OrgScope, PageHold, PageTools, PageTop, PageViews, Segmented, useFold } from '../ui'
+import {
+  Drawer,
+  OrgScope,
+  PageHold,
+  PageTools,
+  PageTop,
+  PageViews,
+  Segmented,
+  ToastCorner,
+  useFold,
+} from '../ui'
 import { AssistantLayer } from '../features/assistant/AssistantLayer'
 import { openAssistant } from '../features/assistant/panel'
 import { ContextLayer } from '../features/context/ContextLayer'
@@ -35,6 +45,7 @@ import { useScrollbarSize } from './useScrollbarSize'
 import { TopBar } from './TopBar'
 import { useViewport } from './useViewport'
 import { VariablesBar, variablesFor } from './VariablesBar'
+import { VersionNotice } from './VersionNotice'
 import './shell.css'
 import './workspace.css'
 
@@ -154,7 +165,10 @@ export const Shell = ({ children }: { children: ReactNode }) => {
         <ShortcutsSheet open={help} onClose={() => dispatch(setHelp(false))} />
         <HelpLayer />
         <SetupLayer />
-        <FollowLayer />
+        <ToastCorner>
+          <VersionNotice />
+          <FollowLayer />
+        </ToastCorner>
         {ai ? <AssistantLayer /> : null}
       </div>
     </OrgScope.Provider>

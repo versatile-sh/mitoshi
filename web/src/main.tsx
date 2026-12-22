@@ -10,6 +10,7 @@ import { createStore } from './app/store'
 import { syncRouteToStore } from './app/routeSync'
 import { restoreScroll } from './app/scroll'
 import { setRepo } from './app/uiSlice'
+import { returnToPlaces, watchVersion } from './app/version'
 import { Boundary } from './ui/Boundary'
 import { CrashState } from './ui/CrashState'
 import './ui/styles.css'
@@ -51,6 +52,8 @@ const boot = async (root: Root) => {
   store.dispatch(setRepo(firstRepoOf(config.repos, org) || (config.repos[0] ?? '')))
   store.dispatch(setRemote(config.preferences === true))
   restoreScroll()
+  returnToPlaces()
+  watchVersion()
   syncRouteToStore(store)
   root.render(
     <StrictMode>

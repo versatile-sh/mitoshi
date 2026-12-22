@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
 import type { AppDispatch, RootState } from '../app/store'
+import { lookForVersion } from '../app/version'
 import { gather } from '../lib/gather'
 import { askersOf, readAs, type ReadMode } from '../lib/reads'
 import { isRecord } from '../lib/record'
@@ -158,7 +159,10 @@ export const useAnswers = (): void => {
       const timer = setTimeout(() => {
         close = openStream(url, {
           onEvent: (e) => void news.take(e),
-          onReconnect: () => dispatch(readAgain()),
+          onReconnect: () => {
+            dispatch(readAgain())
+            void lookForVersion()
+          },
         })
       }, OPEN_AFTER_MS)
       return () => {
