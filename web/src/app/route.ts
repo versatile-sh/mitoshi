@@ -9,6 +9,7 @@ export type LogFocus = { job?: number; step?: number; line?: number }
 
 export const runTabs = [
   'summary',
+  'canvas',
   'graph',
   'jobs',
   'insights',
@@ -352,7 +353,7 @@ const tabAliases: Record<string, RepoTab> = {
   trends: 'trends',
 }
 
-const runTabParam = (v: string | null): string | null => (v === 'pipeline' ? 'graph' : v)
+const runTabParam = (v: string | null): string | null => (v === 'pipeline' ? 'canvas' : v)
 
 const isPickTab = (v: string): v is PickTab => pickTabs.some((t) => t === v)
 
