@@ -1183,7 +1183,8 @@ func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (
 // Subscribe streams events for repo, or for one run when id is not zero; call the func to stop.
 func (p *Poller) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
 	r := p.repo(repo)
-	s := newSub(repo, id)
+	s := quietSub(repo, id)
+	defer func() { go s.pump() }()
 	if r == nil {
 		s.close()
 		return s.out, func() {}
@@ -1204,7 +1205,9 @@ func (p *Poller) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
 		r.mu.Lock()
 		if w.has {
 			ref := w.view.Run.RunRef
-			s.push(p.event(model.EventRunView, w.rev, &ref, w.view))
+			if e := p.event(model.EventRunView, w.rev, &ref, w.view); !s.waits(e) {
+				s.push(e)
+			}
 		}
 		r.mu.Unlock()
 		p.signal(r)

@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -843,4 +844,52 @@ func TestAPollerWithATimerDoesNotLookAtItsList(t *testing.T) {
 	if asked := src.take(); len(asked) != 0 {
 		t.Fatalf("asked %v, want nothing beside the timer", asked)
 	}
+}
+
+type slowViews struct {
+	memCache
+	asked, answer chan struct{}
+}
+
+func (c *slowViews) GetCache(ctx context.Context, kind, key string) (model.CacheEntry, bool, error) {
+	if kind == kindView {
+		close(c.asked)
+		<-c.answer
+	}
+	return c.memCache.GetCache(ctx, kind, key)
+}
+
+func TestAReaderHearsOfTheRunBeforeItHearsOfItsEnd(t *testing.T) {
+	t.Parallel()
+	done := mkRun(5, model.StatusCompleted, 1)
+	cache := &slowViews{asked: make(chan struct{}), answer: make(chan struct{})}
+	raw, err := json.Marshal([]model.RunSummary{fakeViewer{}.Summary(done)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = cache.PutCache(t.Context(), kindRuns, repo, model.CacheEntry{Body: raw})
+	src := newFakeSource()
+	src.setRun(done)
+	p := New(Options{Repos: []string{repo}, Source: src, Cache: cache})
+	p.v = fakeViewer{}
+	subscribed := make(chan (<-chan model.Event))
+	go func() {
+		ch, cancel := p.Subscribe(repo, 5)
+		t.Cleanup(cancel)
+		subscribed <- ch
+	}()
+	<-cache.asked
+	r := p.repo(repo)
+	r.mu.Lock()
+	w := r.watches[watchKey{id: 5}]
+	r.mu.Unlock()
+	if err := p.refreshWatch(t.Context(), r, w, modeFull); err != nil {
+		t.Fatal(err)
+	}
+	close(cache.answer)
+	ch := <-subscribed
+	if first, then := next(t, ch).Type, next(t, ch).Type; first != model.EventRunView || then != model.EventRunCompleted {
+		t.Errorf("events = %s, %s", first, then)
+	}
+	quiet(t, ch, 20*time.Millisecond)
 }
