@@ -13,7 +13,24 @@ type PanelProps = Pick<MultiSelectProps, 'label' | 'options' | 'value' | 'onChan
 const strings = (next: unknown): string[] =>
   Array.isArray(next) ? next.filter((v): v is string => typeof v === 'string') : []
 
-const Panel = ({ label, options, value, onChange, labels }: PanelProps) => {
+/** The options of one filter with a check on the ones that are on. */
+export const OptionList = ({ label, options, value, onChange, labels }: PanelProps) => (
+  <Listbox multiple aria-label={label} value={value} onValueChange={(next) => onChange(strings(next))}>
+    {options.map((o) => (
+      <ListboxItem key={o} value={o} label={optionText(o, labels)}>
+        <span data-slot="pick-text" title={optionText(o, labels)}>
+          {optionText(o, labels)}
+        </span>
+        <ListboxItemIndicator>
+          <Icon name="check" size={14} />
+        </ListboxItemIndicator>
+      </ListboxItem>
+    ))}
+  </Listbox>
+)
+
+/** What a filter chip opens: a box to search its options, two shortcuts and the options. */
+export const PickPanel = ({ label, options, value, onChange, labels }: PanelProps) => {
   const [query, setQuery] = useState('')
   const host = useRef<HTMLDivElement>(null)
   const q = query.trim().toLowerCase()
@@ -57,18 +74,13 @@ const Panel = ({ label, options, value, onChange, labels }: PanelProps) => {
       {shown.length === 0 ? (
         <p data-slot="pick-empty">Nothing matches</p>
       ) : (
-        <Listbox multiple aria-label={label} value={value} onValueChange={(next) => onChange(strings(next))}>
-          {shown.map((o) => (
-            <ListboxItem key={o} value={o} label={optionText(o, labels)}>
-              <span data-slot="pick-text" title={optionText(o, labels)}>
-                {optionText(o, labels)}
-              </span>
-              <ListboxItemIndicator>
-                <Icon name="check" size={14} />
-              </ListboxItemIndicator>
-            </ListboxItem>
-          ))}
-        </Listbox>
+        <OptionList
+          label={label}
+          options={shown}
+          value={value}
+          onChange={onChange}
+          {...(labels ? { labels } : {})}
+        />
       )}
     </div>
   )
@@ -77,7 +89,7 @@ const Panel = ({ label, options, value, onChange, labels }: PanelProps) => {
 export const MultiSelect = ({ openOnMount, ...props }: MultiSelectProps & OpenOnMount) => (
   <Popover label={props.label} {...multiSelectTrigger(props)} {...(openOnMount ? { openOnMount } : {})}>
     {() => (
-      <Panel
+      <PickPanel
         label={props.label}
         options={props.options}
         value={props.value}

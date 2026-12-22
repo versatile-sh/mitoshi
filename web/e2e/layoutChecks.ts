@@ -12,6 +12,7 @@ export type LayoutCheck =
   | 'unbounded-panel'
   | 'bottom-gap'
   | 'double-scroll'
+  | 'phantom-scrollbar'
   | 'prose-hscroll'
   | 'row-overlap'
   | 'empty-band'
@@ -528,10 +529,19 @@ export const layoutChecks = (): LayoutResult => {
       )
     content.scrollTop = previous
     const wide = 60 * parseFloat(getComputedStyle(document.documentElement).fontSize)
-    if (overflowing && content.clientWidth >= wide) {
+    const rail = document.querySelector('.page-rail')
+    if (rail && !overflowing && getComputedStyle(rail).visibility !== 'hidden')
+      add(
+        'phantom-scrollbar',
+        rail,
+        rail.getBoundingClientRect().height,
+        'the scrollbar of the page shows although the page has nothing to scroll',
+      )
+    if (overflowing) {
+      const roomy = content.clientWidth >= wide
       const inner = all.filter(
         (el) =>
-          el.closest('.cell') !== null &&
+          (roomy ? el.closest('.cell') !== null : el.matches('.cell-body')) &&
           content.contains(el) &&
           el.clientHeight > 0 &&
           el.scrollHeight > el.clientHeight + TOL &&
@@ -542,7 +552,7 @@ export const layoutChecks = (): LayoutResult => {
           'double-scroll',
           el,
           el.scrollHeight - el.clientHeight,
-          `scrolls inside its panel while the page scrolls ${Math.round(content.scrollHeight - content.clientHeight)}px; share the screen in a .panel-frame, or show the whole list`,
+          `scrolls inside its panel while the page scrolls ${Math.round(content.scrollHeight - content.clientHeight)}px; share the screen in a .panel-frame, or show the whole list; under 52rem of page every panel shows all it has`,
         )
     }
     if (!overflowing) {

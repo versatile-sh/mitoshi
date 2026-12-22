@@ -4,7 +4,7 @@ import { runLink } from '../../app/runLink'
 import { dateTime, relativeShort } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { shortRepo } from '../../lib/repo'
-import { runName } from '../../lib/runName'
+import { runName, runWorkflowLine } from '../../lib/runName'
 import type { RunSummary } from '../../model/types'
 import { capped, Cell, ClipLink, OrgScope, RouteLink, StatusIcon } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
@@ -16,8 +16,9 @@ import type { FleetView } from './useFleetView'
 
 const LIMIT = 25
 
-const placeOf = (run: RunSummary, repo = run.repo): string =>
-  [repo, run.workflow, run.branch].filter(Boolean).join(' · ')
+/** Where a run ran, without what its name already says. */
+export const placeOf = (run: RunSummary, repo = ''): string =>
+  [repo, runWorkflowLine(run) === null ? '' : run.workflow, run.branch].filter(Boolean).join(' · ')
 
 const State = ({ trouble: { open, streak, since, run } }: { trouble: Trouble }) => {
   const now = useNow(RELATIVE_TICK_MS)
@@ -38,6 +39,25 @@ const State = ({ trouble: { open, streak, since, run } }: { trouble: Trouble }) 
         <span className="visually-hidden">since {dateTime(Date.parse(since))}</span>
       </time>
     </span>
+  )
+}
+
+/** One workflow and branch with a failed run: the run, where it ran and for how long it fails. */
+export const TroubleRow = ({ trouble, place }: { trouble: Trouble; place: string }) => {
+  const { run, open } = trouble
+  return (
+    <li className={open ? undefined : 'is-past'}>
+      <StatusIcon status={run.status} conclusion={run.conclusion} />
+      <span className="hm-what">
+        <ClipLink className="hm-name row-link" tip={runName(run)} to={runLink(run)}>
+          {runName(run)}
+        </ClipLink>
+        <ClipText className="hm-where" tip={placeOf(run, run.repo)} tabbable={false}>
+          {place}
+        </ClipText>
+      </span>
+      <State trouble={trouble} />
+    </li>
   )
 }
 
@@ -78,18 +98,7 @@ export const NeedsAttention = ({ fleet }: { fleet: FleetView }) => {
         ) : (
           <ul className="hm-list" aria-label="Runs that need attention">
             {rows.map((t) => (
-              <li key={t.key} className={t.open ? undefined : 'is-past'}>
-                <StatusIcon status={t.run.status} conclusion={t.run.conclusion} />
-                <span className="hm-what">
-                  <ClipLink className="hm-name row-link" tip={runName(t.run)} to={runLink(t.run)}>
-                    {runName(t.run)}
-                  </ClipLink>
-                  <ClipText className="hm-where" tip={placeOf(t.run)} tabbable={false}>
-                    {placeOf(t.run, shortRepo(t.run.repo, org))}
-                  </ClipText>
-                </span>
-                <State trouble={t} />
-              </li>
+              <TroubleRow key={t.key} trouble={t} place={placeOf(t.run, shortRepo(t.run.repo, org))} />
             ))}
           </ul>
         )}

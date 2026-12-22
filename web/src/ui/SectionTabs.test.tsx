@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
 import { AtTabsEnd, SectionTabs, sectionOf, type TabSection } from './SectionTabs'
@@ -18,9 +19,16 @@ const sections: TabSection<View>[] = [
   },
 ]
 
-const strip = (value: View, all = sections): string =>
+const strip = (value: View, all = sections, tools?: ReactNode): string =>
   renderToStaticMarkup(
-    <SectionTabs label="Run sections" base="run" value={value} sections={all} onChange={() => {}} />,
+    <SectionTabs
+      label="Run sections"
+      base="run"
+      value={value}
+      sections={all}
+      onChange={() => {}}
+      tools={tools}
+    />,
   )
 
 describe('SectionTabs', () => {
@@ -38,6 +46,14 @@ describe('SectionTabs', () => {
     expect(
       strip('jobs', [{ value: 'jobs', label: 'Jobs', views: [{ value: 'jobs', label: 'List' }] }]),
     ).not.toContain('radiogroup')
+  })
+
+  it('holds the filters of the open tab at the end of the strip, before the switch of its views', () => {
+    const html = strip('jobs', sections, <button type="button">Branch</button>)
+    expect(html).toMatch(/section-tools.*Branch.*radiogroup/)
+    expect(strip('summary')).toContain(
+      '<div class="section-tools"><span class="section-tabs-end"></span></div>',
+    )
   })
 })
 

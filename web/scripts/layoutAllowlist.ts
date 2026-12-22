@@ -287,6 +287,12 @@ export const allowlist: Allow[] = [
     reason: 'The scroll fade overlays the last rows of the scroller by design and takes no pointer events.',
   },
   {
+    file: 'src/ui/parts.css',
+    rule: 'clip-fixed-size',
+    selector: '.head-name',
+    reason: 'The heading of a page is for a screen reader while its path line shows the same name.',
+  },
+  {
     file: 'src/ui/base.css',
     rule: 'clip-fixed-size',
     selector: '.visually-hidden',

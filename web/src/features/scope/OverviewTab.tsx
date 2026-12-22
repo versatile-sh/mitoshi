@@ -1,126 +1,71 @@
 import { useMemo } from 'react'
 import { useConfig } from '../../app/config'
-import { useNow } from '../../lib/now'
 import { useTimeRange } from '../../app/range'
 import { href } from '../../app/route'
-import { runLink } from '../../app/runLink'
-import { duration } from '../../lib/format'
-import { runName } from '../../lib/runName'
+import { duration, signedPct } from '../../lib/format'
+import { useMedia } from '../../lib/media'
+import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
-import {
-  Cell,
-  ClipLink,
-  Delta,
-  ErrorState,
-  Icon,
-  RouteLink,
-  Skeleton,
-  StatusIcon,
-  Table,
-  capped,
-  useFirstLoad,
-} from '../../ui'
-import { isFailed, newestFirst } from '../fleet/derive'
+import { capped, Cell, ClipLink, ErrorState, Icon, Skeleton, useFirstLoad } from '../../ui'
+import { newestFirst } from '../fleet/derive'
 import { useJobsPending } from '../fleet/useJobsPending'
-import { ExtensionPanels } from '../extensions/ExtensionPanels'
-import { DurationDistribution } from '../overview/DurationDistribution'
-import { Age } from '../overview/Age'
+import { NothingInRange } from '../onboarding/empty'
+import { placeOf, TroubleRow } from '../overview/NeedsAttention'
 import { RunLines } from '../runs/RunLines'
 import { RUN_LIMIT, useRepoRuns } from '../trends/api'
+import { bucketsFor, summarize } from '../trends/derive'
 import { TrendTiles } from '../trends/TrendTiles'
 import { useComparison } from '../trends/useComparison'
-import { bucketsFor, summarize, TREND_MIN_PCT, workflowStats } from '../trends/derive'
-import { NothingInRange } from '../onboarding/empty'
-import { OutcomesPanel } from '../shares/OutcomesPanel'
+import { concernsOf, type Slower } from './attention'
 import '../bounded.css'
+import '../overview/overview.css'
 
-const RECENT = 7
-const ATTENTION = 3
+const ROOM = { recent: 20, concerns: 12 }
+const NARROW = { recent: 8, concerns: 5 }
 
-const Attention = ({ runs, repo }: { runs: RunSummary[]; repo: string }) => {
-  const failures = useMemo(() => newestFirst(runs.filter(isFailed)).slice(0, ATTENTION), [runs])
-  const slow = useMemo(() => workflowStats(runs).slice(0, ATTENTION), [runs])
+const SlowerRow = ({ repo, slower }: { repo: string; slower: Slower }) => (
+  <li>
+    <Icon name="clock" size={16} className="scope-slower" />
+    <span className="hm-what">
+      <ClipLink
+        className="hm-name row-link"
+        tip={`Open the runs of ${slower.workflow}`}
+        to={href({ name: 'repo', repo, tab: 'workflows', workflow: slower.workflow })}
+      >
+        {slower.workflow}
+      </ClipLink>
+      <span className="hm-where">Median {duration(slower.medianS)}</span>
+    </span>
+    <span className="hm-state">
+      <span className="scope-slower">{signedPct(slower.pct)} slower</span>
+      <span>than before</span>
+    </span>
+  </li>
+)
+
+const Attention = ({ runs, repo, most }: { runs: RunSummary[]; repo: string; most: number }) => {
+  const { rows } = useMemo(() => capped(concernsOf(runs), most), [runs, most])
+  if (rows.length === 0)
+    return (
+      <NothingInRange
+        title="Nothing needs attention"
+        why="No run failed and no workflow got slower in this time range."
+      />
+    )
   return (
-    <Table className="ln-table" label="Needs attention">
-      <colgroup>
-        <col />
-        <col className="ln-col-time" />
-        <col className="ln-col-move" />
-      </colgroup>
-      <tbody>
-        <tr className="dt-group">
-          <td colSpan={3}>
-            <span className="ln-group">
-              Failures
-              <RouteLink to={href({ name: 'repo', repo, tab: 'failures' })}>Diagnose</RouteLink>
-            </span>
-          </td>
-        </tr>
-        {failures.length === 0 ? (
-          <tr>
-            <td colSpan={3} className="muted">
-              No failed run in this range
-            </td>
-          </tr>
+    <ul className="hm-list" aria-label="What needs attention">
+      {rows.map((c) =>
+        c.kind === 'slower' ? (
+          <SlowerRow key={c.key} repo={repo} slower={c.slower} />
         ) : (
-          failures.map((r) => (
-            <tr key={`${r.id}/${r.attempt}`}>
-              <td colSpan={2}>
-                <span className="dt-cell">
-                  <StatusIcon status={r.status} conclusion={r.conclusion} />
-                  <ClipLink className="ln-name row-link" tip={runName(r)} to={runLink(r)}>
-                    {runName(r)}
-                  </ClipLink>
-                </span>
-              </td>
-              <td className="col-num mono">
-                <Age at={r.created_at} />
-              </td>
-            </tr>
-          ))
-        )}
-        <tr className="dt-group">
-          <td colSpan={3}>
-            <span className="ln-group">
-              Slowest workflows
-              <RouteLink to={href({ name: 'repo', repo, tab: 'trends' })}>Trends</RouteLink>
-            </span>
-          </td>
-        </tr>
-        {slow.length === 0 ? (
-          <tr>
-            <td colSpan={3} className="muted">
-              No finished run to rank yet
-            </td>
-          </tr>
-        ) : (
-          slow.map((w) => (
-            <tr key={w.workflow}>
-              <td>
-                <span className="dt-cell">
-                  <Icon name="workflow" size={14} />
-                  <ClipLink
-                    className="ln-name row-link"
-                    tip={w.workflow}
-                    to={href({ name: 'repo', repo, tab: 'trends' })}
-                  >
-                    {w.workflow}
-                  </ClipLink>
-                </span>
-              </td>
-              <td className="col-num mono">{duration(w.p50)}</td>
-              <td className="col-num">
-                <Delta pct={w.trendPct} floor={TREND_MIN_PCT} steady />
-              </td>
-            </tr>
-          ))
-        )}
-      </tbody>
-    </Table>
+          <TroubleRow key={c.key} trouble={c.trouble} place={placeOf(c.trouble.run)} />
+        ),
+      )}
+    </ul>
   )
 }
 
-/** The repository at a glance: headline numbers of the range, the latest runs and what needs attention. */
+/** The repository at a glance: its figures over the range, its latest runs and what needs a look; the lists scroll in their panels. */
 export const OverviewTab = ({ repo }: { repo: string }) => {
   const time = useTimeRange()
   const { data, runs, isLoading, isError, error, refetch } = useRepoRuns(repo, false)
@@ -128,22 +73,24 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
   const jobsPending = useJobsPending(repo)
   const { mode } = useConfig()
   const now = useNow(60_000)
+  const most = useMedia('(min-width: 64rem)') ? ROOM : NARROW
   const frame = useMemo(
     () => bucketsFor(runs, time, mode !== 'demo', now, runs.length >= RUN_LIMIT),
     [runs, time, mode, now],
   )
   const comparison = useComparison(repo, runs, frame.sizeMs, true)
   const s = useMemo(() => summarize(runs), [runs])
-  const { rows: recent, hidden } = useMemo(() => capped(newestFirst(runs), RECENT), [runs])
+  const { rows: recent, hidden } = useMemo(() => capped(newestFirst(runs), most.recent), [runs, most])
+  const stale = isError && data !== undefined
 
   if (isError && data === undefined)
     return (
-      <Cell id="repo-overview-error" title="Overview" body="list">
+      <Cell id="repo-overview-error" title="Overview" size="fill">
         <ErrorState error={error} onRetry={() => void refetch()} />
       </Cell>
     )
   return (
-    <div className="scope-overview">
+    <div className="fill-host">
       <TrendTiles
         scope="repo"
         runs={runs}
@@ -154,54 +101,42 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
         stale={isError}
         previous={comparison.state === 'ready' ? comparison.summary : null}
       />
-      <div className="scope-panels">
+      <div className="panel-frame scope-frame">
         <Cell
           id="repo-recent"
           body="list"
-          stale={isError && data !== undefined}
+          size="fill"
+          stale={stale}
           title="Recent runs"
           info="The newest runs of this repository in the selected range."
-          size="m"
-          meta={first ? undefined : `${recent.length} of ${runs.length}`}
-          {...(hidden > 0
-            ? { seeAll: { to: href({ name: 'repo', repo, tab: 'runs' }), label: 'All runs' } }
-            : {})}
+          meta={first ? undefined : hidden > 0 ? `${recent.length} of ${runs.length}` : `${runs.length}`}
+          seeAll={{ to: href({ name: 'repo', repo, tab: 'runs' }), label: 'All runs' }}
           data={recent}
         >
           {first ? (
-            <Skeleton lines={6} />
+            <Skeleton lines={8} />
           ) : recent.length === 0 ? (
             <NothingInRange
               title="No runs in this range"
               why="Runs appear here as soon as a workflow starts inside the selected time range."
             />
           ) : (
-            <RunLines runs={recent} label="Recent runs" />
+            <RunLines runs={recent} label="Recent runs" branch />
           )}
         </Cell>
         <Cell
           id="repo-attention"
           body="list"
-          stale={isError && data !== undefined}
+          size="fill"
+          stale={stale}
           title="Needs attention"
-          info="The newest failures and the slowest workflows of the range."
-          size="m"
-          data={{ failures: runs.filter(isFailed).length, slowest: workflowStats(runs).slice(0, 3) }}
+          info="One row for each workflow and branch that still fails, then the workflows whose newer runs take longer than the older ones, then what failed and has passed since."
+          seeAll={{ to: href({ name: 'repo', repo, tab: 'failures' }), label: 'All failures' }}
+          data={concernsOf(runs)}
         >
-          {first ? <Skeleton lines={6} /> : <Attention runs={runs} repo={repo} />}
+          {first ? <Skeleton lines={6} /> : <Attention runs={runs} repo={repo} most={most.concerns} />}
         </Cell>
       </div>
-      <div className="scope-panels scope-charts">
-        <DurationDistribution id="repo-duration-bands" runs={runs} loading={first} stale={isError} />
-        <OutcomesPanel
-          id="repo-outcomes"
-          runs={runs}
-          loading={first}
-          stale={isError && data !== undefined}
-          repo={repo}
-        />
-      </div>
-      <ExtensionPanels on="repository" repo={repo} />
     </div>
   )
 }
