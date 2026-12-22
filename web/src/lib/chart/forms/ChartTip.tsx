@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { Plot } from '../chartKit'
 
-export type Swatch = 'line' | 'bar' | 'band' | 'dot'
+export type Swatch = 'line' | 'bar' | 'band' | 'dot' | 'before'
 
 export type TipRow = { key: string; label: string; value: string; color?: string; swatch?: Swatch }
 
@@ -17,10 +17,17 @@ export type ChartTipProps = {
 const GAP = 12
 const MAX = 272
 
-/** The mark of a series beside its name: a stroke for a line, a block for a bar, a wash for a band, a disc for a point. */
-export const Swatch = ({ color, as = 'line' }: { color: string; as?: Swatch }) => (
-  <i className={`ch-swatch is-${as}`} style={{ ['--c' as string]: color }} aria-hidden />
-)
+/** The mark of a series beside its name: a stroke for a line, a block for a bar, a wash for a band, a disc for a point, dots for an earlier period. */
+export const Swatch = ({ color, as = 'line' }: { color: string; as?: Swatch }) => {
+  const style = { ['--c' as string]: color }
+  return as === 'before' ? (
+    <svg className="ch-swatch is-before" viewBox="0 0 14 2" style={style} aria-hidden>
+      <path className="ch-before" d="M1,1H14" />
+    </svg>
+  ) : (
+    <i className={`ch-swatch is-${as}`} style={style} aria-hidden />
+  )
+}
 
 /** The one tooltip of every chart: the value first, its series after it, beside the mark and never outside the plot. */
 export const ChartTip = ({ x, y, plot, title, rows, note }: ChartTipProps) => {

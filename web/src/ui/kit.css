@@ -328,6 +328,7 @@ button.segmented-item {
   background: var(--raised);
 }
 .cell-head {
+  position: relative;
   display: flex;
   flex: none;
   flex-wrap: wrap;
@@ -549,26 +550,25 @@ button.segmented-item {
   max-block-size: none;
   overflow: auto;
 }
+.cell-head {
+  --menu-edge: max(0px, calc(var(--pad-card) - (var(--control-height) - 1rem) / 2));
+}
+.stat-head {
+  --menu-edge: calc(var(--space-2) - (var(--control-height) - 1rem) / 2);
+}
+:is(.cell-head, .stat-head):has(> .panel-menu) {
+  padding-inline-end: calc(var(--menu-edge) + var(--control-height) + var(--space-1));
+}
 .panel-menu {
-  position: relative;
-  display: inline-flex;
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--menu-edge);
 }
-.panel-menu-btn {
-  opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-settle);
+.stat-head > .panel-menu {
+  inset-block-start: 0;
 }
-.cell:hover .panel-menu-btn,
-.stat:hover .panel-menu-btn,
-.panel-menu-btn:focus-visible,
-.panel-menu-btn[aria-expanded='true'],
-.cell-head:focus-within .panel-menu-btn,
-.stat-head:focus-within .panel-menu-btn {
-  opacity: 1;
-}
-@media (hover: none) {
-  .panel-menu-btn {
-    opacity: 1;
-  }
+.panel-menu > .btn:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--fg);
 }
 .row-count {
   padding-inline: var(--space-2);
@@ -774,7 +774,8 @@ button.segmented-item {
   block-size: 100%;
   border-radius: var(--radius-bar);
   background: var(--accent);
-  transform: translateX(calc((var(--fill, 1) - 1) * 100%));
+  transform: scaleX(var(--fill, 1));
+  transform-origin: left center;
   transition: transform var(--duration-morph) var(--ease-settle);
 }
 .share-fill.tone-danger {
@@ -866,6 +867,7 @@ button.segmented-item {
   background: transparent;
 }
 .stat-head {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-1);

@@ -10,9 +10,8 @@ import { OutcomesPanel } from '../shares/OutcomesPanel'
 import { useFleetRuns } from '../fleet/api'
 import { FailureSourcesPanel } from '../shares/FailureSourcesPanel'
 import { bucketsFor, summarize } from '../trends/derive'
-import { Chart, ChartKey } from '../trends/charts'
 import { DurationDistribution } from './DurationDistribution'
-import { FailureRateChart } from '../trends/parts'
+import { DurationChart, FailureRateChart } from '../trends/parts'
 import { useOverview } from './api'
 import { RepoSummary } from '../repos/RepoSummary'
 import type { RepoCardData } from './types'
@@ -118,11 +117,6 @@ const FleetHistory = ({ timing }: { timing: boolean }) => {
   const first = useFirstLoad(isLoading, data !== undefined)
   const summary = useMemo(() => summarize(runs), [runs])
   const frame = useMemo(() => bucketsFor(runs, time, mode !== 'demo', now), [runs, time, mode, now])
-  const { buckets } = frame
-  const series = [
-    { tone: 'p95', label: 'p95', value: duration(summary.p95), kind: 'bar' },
-    { tone: 'p50', label: 'Median', value: duration(summary.p50), kind: 'bar' },
-  ] as const
   return (
     <Cell
       id={timing ? 'home-duration' : 'home-failure-rate'}
@@ -130,18 +124,18 @@ const FleetHistory = ({ timing }: { timing: boolean }) => {
       stale={isError && data !== undefined}
       title={timing ? 'Run duration' : 'Failure rate'}
       meta={
-        first || !summary.finished ? undefined : timing ? (
-          <ChartKey items={[...series]} />
-        ) : (
-          `${summary.failed} of ${summary.finished} finished runs failed`
-        )
+        first || !summary.finished
+          ? undefined
+          : timing
+            ? `p50 ${duration(summary.p50)} · p95 ${duration(summary.p95)}`
+            : `${summary.failed} of ${summary.finished} finished runs failed`
       }
       info={
         timing
-          ? 'Elapsed time by start interval: the solid column is the median, the lighter column above it the 95th percentile. With fewer than 20 finished runs the 95th percentile is the slowest run.'
+          ? 'Elapsed time by start interval: the line is the median and the band reaches up to the 95th percentile. With fewer than 20 finished runs the 95th percentile is the slowest run.'
           : 'Failed and timed-out runs as a share of finished runs per interval. Cancelled and skipped runs are excluded.'
       }
-      data={buckets}
+      data={frame.buckets}
     >
       {first ? (
         <Skeleton lines={5} />
@@ -155,23 +149,9 @@ const FleetHistory = ({ timing }: { timing: boolean }) => {
       ) : (
         <div className="hm-chart">
           {timing ? (
-            <Chart
-              frame={frame}
-              label="Median and p95 run duration over time"
-              axis="seconds"
-              series={series.map(({ tone, label }) => ({
-                id: tone,
-                kind: 'bar',
-                tone,
-                label,
-                values: buckets.map((b) => b[tone]),
-                format: duration,
-              }))}
-              detail={(b) => plural(b.finished, 'finished run')}
-              vacant={() => 'No finished runs in this interval'}
-            />
+            <DurationChart frame={frame} summary={summary} />
           ) : (
-            <FailureRateChart frame={frame} />
+            <FailureRateChart frame={frame} summary={summary} />
           )}
         </div>
       )}

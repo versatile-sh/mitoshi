@@ -22,6 +22,18 @@ Branch type follows the `ref_class` the server puts on each run. A run cached be
 
 **Compare to previous period** is a switch in the header of a repository's Trends page (address `compare=prev`). It sets the selected range against the range of the same length that ends where it starts. See [Trends](#trends).
 
+## Charts and panels
+
+Point at a chart to read it, or focus it and use the arrow keys; `Esc` leaves. The charts of a page that cover the same time show the same moment together. In a chart with a legend, press an entry to take it out of the plot and again to bring it back.
+
+The menu at the right of a panel head opens the panel large, copies its data for an AI assistant or copies a link to it. A panel with a chart also has:
+
+| Entry | What you get |
+|---|---|
+| **Show as table** | Every value of the chart, one row per interval, group or name |
+| **Download picture** | The chart as it stands, with its title and legend, as PNG or SVG in the colours of your theme. Your browser draws it; nothing is sent anywhere |
+| **Download CSV** | Every value as a plain number with its unit in the header, and times in UTC |
+
 ## Help and setup
 
 The **?** button in the top bar opens Help on the right. It explains the page you are on and how to read it, defines the terms (shard imbalance, critical path, saturation, queue time, gate failure, flaky) and shows these guides, which are bundled into the binary and work offline. A picker in the drawer switches between every guide page.

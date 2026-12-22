@@ -57,6 +57,20 @@ describe('TimeSeries', () => {
     expect(out).toContain('&lt;b&gt;95th&lt;/b&gt;')
   })
 
+  it('says the figure of a series over the whole range beside its name', () => {
+    const out = html(
+      <TimeSeries
+        label="A"
+        axis={axis}
+        size={HOUR}
+        series={[{ ...one, total: '32m' }, two]}
+        form="line"
+        kind="seconds"
+      />,
+    )
+    expect(out).toContain('>32m</span>')
+  })
+
   it('says that a bucket can be picked', () => {
     expect(
       html(
@@ -116,6 +130,20 @@ describe('RankBars', () => {
     expect(out).toContain('has-picks')
     expect(out).toMatch(/<button type="button"[^>]*aria-pressed="true"[^>]*>lint<\/button>/)
     expect(out.match(/<button/g)).toHaveLength(1)
+  })
+
+  it('keeps a bar for the smallest value and none for zero', () => {
+    const uneven = [
+      { id: 'a', label: 'e2e', value: 90_000 },
+      { id: 'b', label: 'lint', value: 1 },
+      { id: 'c', label: 'skip', value: 0 },
+    ]
+    const out = html(<RankBars label="Slowest jobs" rows={uneven} kind="seconds" />)
+    expect(out.match(/--v:[\d.]+/g)).toEqual(['--v:1', '--v:0.01', '--v:0'])
+  })
+
+  it('says so when there is nothing to rank', () => {
+    expect(html(<RankBars label="Slowest jobs" rows={[]} kind="seconds" />)).toContain('Nothing to rank')
   })
 
   it('stops at its limit and says how many are left', () => {

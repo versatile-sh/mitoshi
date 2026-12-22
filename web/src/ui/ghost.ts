@@ -54,7 +54,7 @@ export type From = { x: number; y: number; opacity: number }
 
 const HERE: From = { x: 0, y: 0, opacity: 1 }
 
-/** Fades a ghost out from where it stands, moving it by `x` pixels, and removes it; the result removes it at once. */
+/** Fades a ghost out from where it stands, moving it by `x` pixels, in half the time the new content takes to come, and removes it; the result removes it at once. */
 export const vanish = (el: HTMLElement, from: From = HERE, x = 0): (() => void) => {
   const at = (dx: number): string => `translate(${from.x + dx}px, ${from.y}px)`
   const gone = el.animate(
@@ -62,7 +62,7 @@ export const vanish = (el: HTMLElement, from: From = HERE, x = 0): (() => void) 
       { opacity: from.opacity, transform: at(0) },
       { opacity: 0, transform: at(x) },
     ],
-    { duration: MOTION.out, easing: EASE.settle, fill: 'forwards' },
+    { duration: MOTION.leave, easing: EASE.settle, fill: 'forwards' },
   )
   const drop = (): void => {
     leaving.delete(drop)

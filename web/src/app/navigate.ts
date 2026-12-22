@@ -1,7 +1,8 @@
+import { useDeferredValue } from 'react'
 import { flushSync } from 'react-dom'
 import { prefersReducedMotion } from '../lib/motion'
 import { preload } from './pages'
-import { parseRoute, type Route } from './route'
+import { parseRoute, useHash, type Route } from './route'
 
 type Transition = { finished: Promise<unknown> }
 type TransitionDocument = Document & {
@@ -12,6 +13,7 @@ const MARK = 'data-vt'
 
 let latest = 0
 let crossfading = 0
+let swapped = ''
 
 const pageOf = (r: Route): string => {
   switch (r.name) {
@@ -50,12 +52,28 @@ export const wayTo = (from: Route, to: Route): 'in' | 'out' | 'over' => {
   return by > 0 ? 'in' : by < 0 ? 'out' : 'over'
 }
 
+/** The address the page tree draws. It follows the live one in the background, so the menu answers a click at once, and takes it without delay where `go` swaps two pages inside a transition. */
+export const usePageAddress = (): string => {
+  const live = useHash()
+  const behind = useDeferredValue(live)
+  return live === swapped ? live : behind
+}
+
+const landed = (): void => {
+  for (const a of document.getElementById('content')?.getAnimations({ subtree: true }) ?? []) {
+    const end = a.effect?.getComputedTiming().endTime
+    if (a instanceof CSSAnimation && typeof end === 'number' && Number.isFinite(end)) a.finish()
+  }
+}
+
 const commit = (to: string): void => {
   const oldURL = location.href
+  history.pushState(null, '', to)
+  swapped = location.hash
   flushSync(() => {
-    history.pushState(null, '', to)
     dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: location.href }))
   })
+  landed()
 }
 
 const markCrossfade = (way: string): void => {
@@ -69,7 +87,7 @@ const releaseCrossfade = (): void => {
 }
 
 /** Goes to a hash route, cross-fading the content region toward where the reader goes when the page changes.
- * The page code loads first, with the page on screen still in use, so the swap mounts the page and never a placeholder. */
+ * The page code loads first, with the page on screen still in use, so the swap mounts the page and never a placeholder; the new page is whole in its first frame, because only the page as a whole moves. */
 export const go = (to: string): void => {
   if (to === location.hash) return
   latest += 1

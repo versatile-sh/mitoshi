@@ -542,7 +542,7 @@ h1.page-title {
   }
   .cell-head
     .cell-actions:has(
-      > :not(.btn, a, .switch, .cell-menu, .panel-menu, .visually-hidden),
+      > :not(.btn, a, .switch, .visually-hidden),
       > :is(.btn, a):not(.btn-icon) ~ :is(.btn, a):not(.btn-icon)
     ) {
     order: 2;
@@ -550,7 +550,7 @@ h1.page-title {
     margin-inline-start: 0;
   }
   .cell-head:has(
-      > .cell-actions > :not(.btn, a, .switch, .cell-menu, .panel-menu, .visually-hidden),
+      > .cell-actions > :not(.btn, a, .switch, .visually-hidden),
       > .cell-actions > :is(.btn, a):not(.btn-icon) ~ :is(.btn, a):not(.btn-icon)
     )
     .cell-meta {
@@ -569,27 +569,6 @@ h1.page-title {
 }
 .cell-head .tip-anchor {
   color: var(--muted);
-}
-.cell-menu {
-  position: relative;
-  margin-inline-start: auto;
-}
-.cell-actions + .cell-menu {
-  margin-inline-start: 0;
-}
-.cell-menu > .btn {
-  opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-settle);
-}
-.cell:hover .cell-menu > .btn,
-.cell:focus-within .cell-menu > .btn,
-.cell-menu > .btn[aria-expanded='true'] {
-  opacity: 1;
-}
-@media (hover: none) {
-  .cell-menu > .btn {
-    opacity: 1;
-  }
 }
 .inspect-bar {
   margin-block-end: var(--space-3);
@@ -1304,7 +1283,7 @@ h1.page-title {
   }
 }
 .seg-ok {
-  --seg: var(--success);
+  --seg: var(--chart-passed);
 }
 .seg-danger {
   --seg: var(--failure);

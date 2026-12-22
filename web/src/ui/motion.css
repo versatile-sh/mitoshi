@@ -96,7 +96,7 @@ html[data-vt] [role='tabpanel'] {
   pointer-events: none;
 }
 ::view-transition-old(content) {
-  animation: view-out var(--duration-out) var(--ease-settle) both;
+  animation: view-out var(--duration-leave) var(--ease-settle) both;
 }
 ::view-transition-new(content) {
   animation: view-in var(--duration-settle) var(--ease-settle) both;

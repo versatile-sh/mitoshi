@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { rolls, weigh } from './roll'
+import { canRoll, rolls, weigh } from './roll'
 
 describe('weigh', () => {
   it('reads a duration by its units', () => {
@@ -26,5 +26,25 @@ describe('rolls', () => {
   it('has nothing to roll for the same figure or for words', () => {
     expect(rolls('14', '14')).toEqual([null, null])
     expect(rolls('14', '–')).toEqual([null])
+  })
+})
+
+const can = (before: string, next: string): boolean => canRoll(rolls(before, next))
+
+describe('canRoll', () => {
+  it('rolls a figure of the same shape, also one that gains a digit', () => {
+    expect(can('$1.78', '$2.04')).toBe(true)
+    expect(can('9', '14')).toBe(true)
+    expect(can('58s', '1m 02s')).toBe(true)
+  })
+
+  it('leaves a figure alone when its digits would have to come up from nothing', () => {
+    expect(can('–', '14')).toBe(false)
+    expect(can('0s', '1h 02m')).toBe(false)
+    expect(can('0', '128')).toBe(false)
+  })
+
+  it('has nothing to do when no digit changes', () => {
+    expect(can('14', '14')).toBe(false)
   })
 })
