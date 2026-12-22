@@ -226,6 +226,21 @@ npx pa11y-ci --json > mitoshi-interface/pa11y.json || true
 
 Other tools and wrappers work too when they save what `axe.run()` returns, a list of such results, or `{ "url": "…", "violations": […] }`, in a file with the ending `.json`.
 
+## In a run
+
+The Tests tab of a run has two more views beside those of your test tools.
+
+**Interface** lists the views that the tests opened, the one that needs a test most first: the controls in use, the new ones and the accessibility problems. The views that no test opened, though a link leads there, stand below. The list **Controls** has one row for each control, with filters for its state, kind and place.
+
+A view opens on its map, where each control stands in its place and is as large as the browser drew it. A filled box was used by a test, a dashed one was not, and a triangle marks an accessibility problem. The list beside the map has the same controls. Choose a box or a row to see which tests used the control. When none did, it names the tests that open the view and could use it.
+
+- The map shows the page at the moment when a test had the most controls in front of it. What stood there at other times is the layer **Other states of the page**; each dialog, menu or popover is a layer of its own.
+- Tests that run at several window sizes give a map for each size.
+- With the keyboard the map is one stop. The arrow keys go from box to box, and Enter opens the control.
+
+**Accessibility** lists the problems, the new ones first and then the worst. Each opens on what the tool said, the success criteria, and the views that have the element. **Rules** counts them by rule, **Fixed** has the problems of the base that are gone, and **To review** has what the tool leaves for a person to judge.
+
+**Copy controls for AI** copies the controls without a test, and **Copy problems for AI** the problems with their rule and place, as a task for an agent. **CSV** saves the whole list.
 
 ## What a change did
 

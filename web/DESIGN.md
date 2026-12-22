@@ -285,6 +285,24 @@ The Tests tab of a run, the page `#/e2e` and the history of one test. The first 
 - **Empty states.** A longer time range is offered first, then the setup guide. A server without a store gets the command that adds one.
 - **Results of the assistant** reuse the rows of these pages. They sit in a `page` container of their own (`.genui-e2e`), so a narrow chat gets the phone layout of the rows, not a squeezed table.
 
+## Interface and accessibility
+
+Two views of the Tests tab, the map of one view of the application, the page `#/interface` and a part of the pull request (`src/features/interface`). They answer two questions: which control needs a test, and which accessibility problem is new.
+
+| Panel | Size | What holds the height |
+| --- | --- | --- |
+| Run, Tests tab, Interface: Views, Controls | `fill`; `grow` on a window under 64rem by 48rem | the kit body scrolls; the figures, the note and the filters stay above it. Without room the page scrolls and the list is whole |
+| Run, Tests tab, Accessibility: Problems, Rules, Fixed, To review | as Interface | a problem opens under its row, so the list keeps its place |
+| One view: Map, Controls | two `fill` panels in a frame, 4 to 3 with at least 25.5rem for the list, which its four filters need; `grow` in a frame that `is-whole` on a window under 64rem by 44rem | each panel scrolls by itself, and both stand there while the answer is on its way. Without room the page scrolls, and the map and the list are whole |
+
+- **An address keeps its end.** A view that is too long for its row loses the middle of its address (`ViewName`), because the query or the last step tells it from its neighbours; the tooltip has all of it, and on a phone it takes two lines.
+- **The map reads without colour.** A used control is a filled box with a solid line, an unused one is empty with a dashed line, and a problem is a triangle in the corner. The same small box marks a control in every list, so one key explains both. A box has its name when there is room for it; its tooltip and its accessible name say what the control is and what is known about it.
+- **The boxes of a map fit together.** It draws the page as the one test with the most controls in front of it had it. What stood there at other times is a layer (`Other states of the page`), and so is each dialog, menu or popover; under such a layer the page stays as faint outlines. A control that is chosen in the list opens its own layer and window size.
+- **The map is one stop for the keyboard.** It is a `listbox`: left and right follow the reading order and reach every box, up and down go to the nearest one, Home and End to the ends, and Enter opens the control. The list scrolls to what the map chose and the map to what the list chose; the panel in use stays still.
+- **A small box lies over a large one**, so what is inside can be pointed at. The map draws at most 1000 boxes and says so; the list has every control.
+- **A control opens on its tests**: those that used it or, when none did, those that open the view and could use it. A test that the run lists is a link, and Back returns to the open control.
+- **No score.** The figures are counts and one share, and each says of what. Only what the base can tell is called new; without a base the figures read `Not available` with the reason. What the tool leaves for a person to judge is in no figure and has its own list.
+
 ## Flaky, queue, cost and webhook panels
 
 - Flaky tests is `flow` with a reason (the ranking is the page) over Quarantined, which is `grow`; the Queue panels are `m` and the last one is `grow`; the cost tables are whole (`flow`, and `grow` for the last two); the Price table form is `flow` with a reason; the loading, error and defaults cards are `s`. Rows are one line: `ClipText` or `ClipLink` with the extra facts (suite, file, reason, repository) in the kit tooltip.

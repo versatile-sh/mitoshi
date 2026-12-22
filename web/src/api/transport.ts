@@ -22,8 +22,10 @@ const e2eVariant = (): string => {
   return ['cypress', 'junit', 'names', 'machines', 'rerun'].includes(sample) ? `-${sample}` : ''
 }
 
+const fileName = (text: string): string => text.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
 const demoPath = ({ path, params }: Route): string => {
-  if (params?.format === 'csv') return `demo/${path}.csv`
+  if (params?.format === 'csv') return `demo/${path}${params.list ? `/${params.list}` : ''}.csv`
   switch (path) {
     case 'runs':
       return 'demo/runs.json'
@@ -42,6 +44,7 @@ const demoPath = ({ path, params }: Route): string => {
     case 'pr/files':
     case 'pr/context':
     case 'pr/e2e':
+    case 'pr/interface':
       return `demo/${path}-${params?.number ?? 0}.json`
     case 'run/tests':
       return `demo/run/tests${demoVariant('live')}.json`
@@ -51,6 +54,8 @@ const demoPath = ({ path, params }: Route): string => {
       return `demo/${path}${demoVariant('live') || e2eVariant()}.json`
     case 'run/e2e/test':
       return `demo/run/e2e/test/${encodeURIComponent(params?.test ?? '')}.json`
+    case 'run/interface/view':
+      return `demo/${path}/${fileName(String(params?.view ?? '')) || 'home'}.json`
     case 'e2e/tests':
       return `demo/e2e/tests-${params?.sort ?? 'failing'}.json`
     case 'e2e/errors/tests':

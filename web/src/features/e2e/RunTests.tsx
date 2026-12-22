@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, lazy, Suspense, useMemo, useState } from 'react'
 import { useRunQuery, useRunTestsQuery, type RunKey } from '../../api/api'
 import { go } from '../../app/navigate'
 import { useLivePollMs } from '../../app/refresh'
@@ -29,6 +29,7 @@ import {
   Tip,
 } from '../../ui'
 import '../bounded.css'
+import { isSurface, useSurfaces } from '../interface/sources'
 import type { RunRoute } from '../run/tabs'
 import { useE2EComparison } from './compareApi'
 import { comparedWith } from './compareDerive'
@@ -64,6 +65,8 @@ import { CauseRows, SpecRows, TestRows } from './TestRows'
 import { Timeline } from './Timeline'
 import { outcomes, type E2EReport, type E2ERun, type E2ETest } from './types'
 import { UnitTests } from './UnitTests'
+
+const RunSurface = lazy(() => import('../interface/RunSurface').then((m) => ({ default: m.RunSurface })))
 
 const DUE_POLL_MS = 30_000
 const NO_FOCUS: TestsFocus = {}
@@ -446,11 +449,12 @@ export const RunTests = ({ run, state, route, jobs }: RunTestsProps) => {
   const runs = data?.runs ?? []
   const onFocus = (next: TestsFocus) => replaceHash(runHref(route, { tab: 'tests', tests: next }))
   const unread = !data && (report.reading || !report.isError)
+  const more = useSurfaces(run, unread ? null : runs.length > 0)
   const {
     sources,
     source,
     live: showsLive,
-  } = sourcesOf({ report: data, unread, over, watched, hasLive, hasUnit: unit.length > 0, focus })
+  } = sourcesOf({ report: data, unread, over, watched, hasLive, hasUnit: unit.length > 0, more, focus })
   const wantsUnit = focus.tool === UNIT && unit.length > 0
   if (asking || (unread && !wantsUnit && !showsLive))
     return (
@@ -498,7 +502,7 @@ export const RunTests = ({ run, state, route, jobs }: RunTestsProps) => {
   }
   return (
     <div className="pane pane-tests fill-host">
-      {sources.length > 1 && source ? (
+      {sources.length > 1 && source && !focus.page ? (
         <Segmented
           label="Source of the tests"
           value={source}
@@ -522,7 +526,17 @@ export const RunTests = ({ run, state, route, jobs }: RunTestsProps) => {
       {focus.test && tool ? (
         <Note icon="info">The linked test is not in this run. It may have been renamed or left out.</Note>
       ) : null}
-      {source === LIVE ? (
+      {source && isSurface(source) ? (
+        <Suspense
+          fallback={
+            <Cell title="Tests" size="fill" body="list">
+              <Waiting reading={false} lines={8} />
+            </Cell>
+          }
+        >
+          <RunSurface source={source} run={run} route={route} report={data} focus={focus} onFocus={onFocus} />
+        </Suspense>
+      ) : source === LIVE ? (
         <LiveSuite view={live} over={over} route={route} focus={focus} onFocus={onFocus} />
       ) : data && tool ? (
         <Browser run={run} route={route} report={data} tool={tool} focus={focus} onFocus={onFocus} />

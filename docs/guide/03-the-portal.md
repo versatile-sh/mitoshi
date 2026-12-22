@@ -68,7 +68,7 @@ Open a run from Runs. The header shows title, workflow, branch, elapsed time and
 | **Jobs**, Workflow file | The YAML of the workflow at the commit the run used |
 | **Failures** | Failures cut out of the job logs with a hint each, delivery problems, and the raw log of the failed job; selecting a failure jumps to its log line |
 | **Insights** | Findings grouped as Fix first (critical, high), Worth a look (medium) and Good to know (low, info) |
-| **Tests** | The browser tests of the run, from its Playwright or Cypress report, and the unit tests its jobs reported. See [Tests of a run](#tests-of-a-run) |
+| **Tests** | The browser tests of the run, from its Playwright or Cypress report, the unit tests its jobs reported, and what the browser tests used of the [interface and its accessibility](28-interface-and-accessibility.md#in-a-run). See [Tests of a run](#tests-of-a-run) |
 | **Artifacts** | The artifacts the run uploaded, with their size and when they expire |
 
 ### Insights: now versus ideal
