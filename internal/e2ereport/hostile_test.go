@@ -123,13 +123,16 @@ func hostileReports() map[string]hostile {
 
 		"go output":   inGo(`{"Action":"run","Package":"a","Test":"T"}`+"\n", `{"Action":"output","Package":"a","Test":"T","Output":"text\n"}`),
 		"go failures": inGo(``, `{"Action":"fail","Package":"a","Test":"T"}`),
+		"go said":     inGo(``, `{"Action":"output","Package":"a","Test":"T","Output":"    cart_test.go:3: text\n"}`+"\n"+`{"Action":"fail","Package":"a","Test":"T"}`),
 		"go packages": inGo(``, `{"Action":"fail","Package":"a"}`),
 		"go builds":   inGo(``, `{"Action":"build-output","ImportPath":"a","Output":"text\n"}`),
 		"go subtests": inGo(``, `{"Action":"run","Package":"a","Test":"T/`+strings.Repeat("s/", 200)+`"}`),
 		"go long":     {"a.jsonl", `{"Action":"output","Package":"a","Test":"T","Output":"`, `text`, `"}` + "\n"},
 
 		"tap points":     inTAP(``, "ok 1 - a\n"),
+		"tap timed":      inTAP(``, "ok 1 - adds to the cart # time=12ms\n"),
 		"tap failures":   inTAP(``, "not ok 1 - a\n"),
+		"tap placed":     inTAP(``, "not ok 1 - adds to the cart\n  ---\n  location: 'cart.test.js:3:1'\n  ...\n"),
 		"tap yaml":       inTAP("not ok 1 - a\n  ---\n", "  a: b\n"),
 		"tap comments":   inTAP("not ok 1 - a\n", "# text\n"),
 		"tap groups":     inTAP(``, "ok 1 - a {\n"),

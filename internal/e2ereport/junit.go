@@ -15,7 +15,6 @@ import (
 )
 
 var (
-	scriptFile    = regexp.MustCompile(`\.[cm]?[jt]sx?$`)
 	cypressFile   = regexp.MustCompile(`\.cy\.[cm]?[jt]sx?$`)
 	cypressFolder = regexp.MustCompile(`(^|/)cypress/(e2e|integration|component)/.+\.[cm]?[jt]sx?$`)
 	attachment    = regexp.MustCompile(`\[\[ATTACHMENT\|([^\]\r\n]{1,1000})\]\]`)
@@ -224,7 +223,7 @@ func (d *junitDecoder) problem(t xml.StartElement) rawError {
 }
 
 func (d *junitDecoder) browser(c junitCase) bool {
-	return d.file != "" || d.playwright && len(d.suites) == 1 && c.class == d.suites[0].name && scriptFile.MatchString(c.class)
+	return d.file != "" || d.playwright && len(d.suites) == 1 && c.class == d.suites[0].name && isScript(c.class)
 }
 
 func (d *junitDecoder) add(c junitCase) {

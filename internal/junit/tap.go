@@ -1,20 +1,11 @@
 package junit
 
 import (
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
-)
-
-var (
-	tapSubtest   = regexp.MustCompile(`^(\s*)# Subtest:\s*(.*)$`)
-	tapPlan      = regexp.MustCompile(`^1\.\.(\d+)`)
-	tapDirective = regexp.MustCompile(`(?i)\s+#\s*(skip\w*|todo)\b.*$`)
-	tapDuration  = regexp.MustCompile(`^duration_ms:\s*([0-9.eE+-]+)`)
-	tapTime      = regexp.MustCompile(`\s+#\s*time=([0-9.]+)(ms|s)?$`)
 )
 
 const maxTAPLine = 8 << 10
@@ -99,7 +90,8 @@ func (t *tap) Feed(line []byte) []Event {
 		t.yaml, t.text = t.yaml[:0], t.text[:0]
 		return nil
 	}
-	if note, ok := strings.CutPrefix(trimmed, "#"); ok && t.pending != nil && t.pending.res.Case.Failing() && !tapSubtest.MatchString(s) {
+	indent, name, subtest := tapSubtest(s)
+	if note, ok := strings.CutPrefix(trimmed, "#"); ok && t.pending != nil && t.pending.res.Case.Failing() && !subtest {
 		t.note(strings.TrimPrefix(note, " "))
 		return nil
 	}
@@ -111,15 +103,12 @@ func (t *tap) Feed(line []byte) []Event {
 	if trimmed == "}" && t.grouped {
 		return append(slices.Clone(evs), t.closeGroups(strings.Index(s, "}"))...)
 	}
-	if m := tapSubtest.FindStringSubmatch(s); m != nil {
-		t.openScope(len(m[1]), strings.TrimSpace(m[2]))
+	if subtest {
+		t.openScope(indent, strings.TrimSpace(name))
 		return evs
 	}
-	if m := tapPlan.FindStringSubmatch(s); m != nil {
-		if n, err := strconv.Atoi(m[1]); err == nil && n > 0 {
-			evs = append(evs, Event{Planned: n})
-		}
-		return evs
+	if n := tapPlan(s); n > 0 {
+		evs = append(evs, Event{Planned: n})
 	}
 	return evs
 }
@@ -161,19 +150,15 @@ func (t *tap) point(indent int, ok bool, number, desc string) {
 	desc, group := strings.CutSuffix(desc, " {")
 	t.grouped = t.grouped || group
 	took := 0.0
-	if m := tapTime.FindStringSubmatch(desc); m != nil {
-		desc = desc[:len(desc)-len(m[0])]
-		if took, _ = strconv.ParseFloat(m[1], 64); m[2] == "ms" {
+	if before, n, unit, timed := tapTime(desc); timed {
+		desc = before
+		if took, _ = strconv.ParseFloat(n, 64); unit == "ms" {
 			took /= 1000
 		}
 	}
-	if m := tapDirective.FindStringSubmatch(desc); m != nil {
-		desc = desc[:len(desc)-len(m[0])]
-		if strings.EqualFold(m[1], "todo") {
-			if !ok || t.grouped {
-				status = model.TestSkipped
-			}
-		} else {
+	if before, todo, directed := tapDirective(desc); directed {
+		desc = before
+		if !todo || !ok || t.grouped {
 			status = model.TestSkipped
 		}
 	}
@@ -214,8 +199,8 @@ func (t *tap) yamlLine(line string) {
 	if t.pending == nil {
 		return
 	}
-	if m := tapDuration.FindStringSubmatch(line); m != nil {
-		if ms, err := strconv.ParseFloat(m[1], 64); err == nil {
+	if n := tapDuration(line); n != "" {
+		if ms, err := strconv.ParseFloat(n, 64); err == nil {
 			t.pending.res.Case.DurationS = nonNegative(ms / 1000)
 		}
 		return

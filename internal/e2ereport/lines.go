@@ -14,14 +14,12 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-const maxReportLine = 1 << 20
-
-var (
-	tapKey    = regexp.MustCompile(`^(\w+):\s*(.*)$`)
-	tapInner  = regexp.MustCompile(`^\s+(\w+):\s*(.*)$`)
-	tapInFile = regexp.MustCompile(`\(in (?:test )?file (.+?), line (\d+)`)
-	filePlace = regexp.MustCompile(`^(.+?):(\d+)(?::\d+)?$`)
+const (
+	maxReportLine = 1 << 20
+	inFile        = "(in "
 )
+
+var tapInFile = regexp.MustCompile(`\(in (?:test )?file (.+?), line (\d+)`)
 
 func eachLine(r io.Reader, visit func(line []byte)) error {
 	br, long := bufio.NewReaderSize(r, 64<<10), []byte(nil)
@@ -118,7 +116,7 @@ func (r *Report) lineCase(e junit.Event) unitCase {
 	if len(e.Above) > 0 && (r.Framework == model.StackTAP || looksLikeFile(e.Above[0])) {
 		c.spec, e.Above = e.Above[0], e.Above[1:]
 	}
-	if c.titles = append(append([]string{}, e.Above...), e.Case.Name); len(c.titles) == 1 && c.spec == "" && scriptFile.MatchString(e.Case.Name) {
+	if c.titles = append(append([]string{}, e.Above...), e.Case.Name); len(c.titles) == 1 && c.spec == "" && isScript(e.Case.Name) {
 		c.spec = e.Case.Name
 		if c.status == model.E2EAttemptFailed {
 			c.titles = []string{noSuiteRan}
@@ -136,13 +134,15 @@ func tapFault(text string) rawError {
 	if e.stack != "" {
 		e.stack = "    at " + strings.Join(strings.Split(strings.TrimSpace(e.stack), "\n"), "\n    at ")
 	}
-	if m := filePlace.FindStringSubmatch(cmp.Or(fields["location"], fields["at"])); m != nil && !strings.Contains(m[1], "node_modules/") {
-		e.file, e.line = m[1], leading(m[2])
+	if file, at, ok := placeIn(cmp.Or(fields["location"], fields["at"])); ok && !strings.Contains(file, "node_modules/") {
+		e.file, e.line = file, leading(at)
 	}
-	if m := tapInFile.FindStringSubmatch(text); m != nil && e.message == "" {
-		e.file, e.line = m[1], leading(m[2])
-		_, rest, _ := strings.Cut(text, "\n")
-		e.message = strings.TrimSpace(rest)
+	if e.message == "" && strings.Contains(text, inFile) {
+		if m := tapInFile.FindStringSubmatch(text); m != nil {
+			e.file, e.line = m[1], leading(m[2])
+			_, rest, _ := strings.Cut(text, "\n")
+			e.message = strings.TrimSpace(rest)
+		}
 	}
 	if e.message == "" {
 		e.message, e.stack = firstLine(text), text
@@ -161,24 +161,24 @@ func yamlFields(text string) map[string]string {
 	}
 	for l := range strings.Lines(text) {
 		l = strings.TrimRight(l, "\n")
-		m := tapKey.FindStringSubmatch(l)
-		if m == nil {
+		name, value, ok := yamlField(l)
+		if !ok {
 			if block != nil {
 				block = append(block, strings.TrimPrefix(l, "  "))
-			} else if m = tapInner.FindStringSubmatch(l); m != nil && above != "" {
-				out[above+"."+m[1]] = unquote(m[2])
+			} else if name, value, ok = innerField(l); ok && above != "" {
+				out[above+"."+name] = unquote(value)
 			}
 			continue
 		}
 		end()
-		if above = ""; m[2] == "" {
-			above = m[1]
+		if above = ""; value == "" {
+			above = name
 		}
-		switch m[2] {
+		switch value {
 		case "|", "|-", "|+", ">", ">-":
-			key, block = m[1], []string{}
+			key, block = name, []string{}
 		default:
-			out[m[1]] = unquote(m[2])
+			out[name] = unquote(value)
 		}
 	}
 	end()

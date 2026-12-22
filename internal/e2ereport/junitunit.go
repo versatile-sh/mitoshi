@@ -17,7 +17,6 @@ var (
 	jvmClass     = regexp.MustCompile(`^(?:[a-z_][a-z0-9_]*\.)+[A-Z]\w*(?:[$.]\w+)*$`)
 	dotnetClass  = regexp.MustCompile(`^[A-Z]\w*(?:[.+][A-Z]\w*)+$`)
 	capabilities = regexp.MustCompile(`^([a-zA-Z]+)\.([0-9][0-9_]*)\.([a-zA-Z0-9_]+)\.`)
-	filePath     = regexp.MustCompile(`(?i)\.(py|rb|[cm]?[jt]sx?|php|exs?|bats|rs|go|feature|swift|dart|lua|sh|cs|java|kt)$`)
 	byExtension  = map[string]string{
 		".py": model.StackPytest, ".rb": model.StackRSpec, ".php": model.StackPHPUnit, ".exs": model.StackElixir, ".bats": model.StackBats,
 		".rs": model.StackRust, ".swift": model.StackSwift, ".java": model.StackJava, ".kt": model.StackJava, ".cs": model.StackDotnet,
@@ -27,8 +26,6 @@ var (
 		"vitest tests": model.StackVitest, "mocha tests": model.StackMocha, "alltests": model.StackGoogleTest, "testresults": model.StackSwift,
 	}
 )
-
-func looksLikeFile(p string) bool { return filePath.MatchString(p) }
 
 type junitMarks struct {
 	root   string
@@ -94,7 +91,7 @@ func (d *junitDecoder) stackOf(c junitCase) string {
 		return model.StackJava
 	case strings.HasSuffix(suite.name, ".dll"), strings.HasSuffix(suite.pack, ".dll"):
 		return model.StackDotnet
-	case m.bare && c.file != "" && scriptFile.MatchString(c.file) && (c.class == "test" || c.class == strings.Join(names, ".")):
+	case m.bare && c.file != "" && isScript(c.file) && (c.class == "test" || c.class == strings.Join(names, ".")):
 		return model.StackNode
 	}
 	for _, p := range []string{c.file, suite.file, c.class, suite.name} {

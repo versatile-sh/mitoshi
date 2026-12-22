@@ -21,12 +21,11 @@ const (
 	goBuild      = "(build failed)"
 	goMain       = "TestMain"
 	goStopped    = "The package stopped while this test ran."
+	saidError    = "Error:"
 )
 
 var (
 	goHead  = regexp.MustCompile(`^\s*\{[^\n]*"Action"\s*:\s*"[a-z-]+"`)
-	goPlace = regexp.MustCompile(`^\s*([^\s:]+\.go):(\d+)(?::\d+)?: ?`)
-	goFrame = regexp.MustCompile(`^(?:===|---|\s+---) |^(?:PASS|FAIL|ok|exit status)\b`)
 	goTrace = regexp.MustCompile(`(?m)^\s*Error Trace:\s+(?:.*/)?([^\s/:]+\.go):(\d+)`)
 	goSaid  = regexp.MustCompile(`(?ms)^\s*Error:\s+(.*?)(?:^\s*(?:Test|Messages):|\z)`)
 )
@@ -145,7 +144,7 @@ func (d *goDecoder) event(e goEvent) {
 }
 
 func (d *goDecoder) print(t *goTest, e goEvent) {
-	if e.OutputType == "frame" || d.pending > maxGoPending || goFrame.MatchString(e.Output) {
+	if e.OutputType == "frame" || d.pending > maxGoPending || isGoFrame(e.Output) {
 		return
 	}
 	before := len(t.output) + len(t.errors)
@@ -263,7 +262,7 @@ func (r *Report) explainGo(e rawError) rawError {
 	}
 	var said []byte
 	for l := range strings.Lines(e.stack) {
-		if !goFrame.MatchString(l) || strings.Contains(l, "[build failed]") {
+		if !isGoFrame(l) || strings.Contains(l, "[build failed]") {
 			said = append(said, l...)
 		}
 	}
@@ -315,12 +314,14 @@ func goFault(errs, output []byte) rawError {
 		first = strings.TrimSuffix(strings.TrimSuffix(first, " [recovered, repanicked]"), " [recovered]")
 		return rawError{message: first, stack: text}
 	}
-	if m := goSaid.FindStringSubmatch(text); m != nil {
-		e := rawError{message: unindent(m[1]), stack: text}
-		if at := goTrace.FindStringSubmatch(text); at != nil {
-			e.file, e.line = at[1], leading(at[2])
+	if strings.Contains(text, saidError) {
+		if m := goSaid.FindStringSubmatch(text); m != nil {
+			e := rawError{message: unindent(m[1]), stack: text}
+			if at := goTrace.FindStringSubmatch(text); at != nil {
+				e.file, e.line = at[1], leading(at[2])
+			}
+			return e
 		}
-		return e
 	}
 	said := string(errs)
 	if said == "" {
@@ -344,7 +345,7 @@ func panicAt(text string) int {
 func lastSaid(text string) string {
 	from, at := 0, 0
 	for l := range strings.Lines(text) {
-		if goPlace.MatchString(l) {
+		if _, _, _, ok := goPlace(l); ok {
 			from = at
 		}
 		at += len(l)
@@ -354,11 +355,11 @@ func lastSaid(text string) string {
 
 func goPlaced(text string) rawError {
 	text = strings.TrimRight(text, " \n\t")
-	m := goPlace.FindStringSubmatch(text)
-	if m == nil {
+	file, line, rest, ok := goPlace(text)
+	if !ok {
 		return rawError{message: textx.Clip(strings.TrimSpace(text), maxMessage), stack: text}
 	}
-	return rawError{message: textx.Clip(unindent(text[len(m[0]):]), maxMessage), file: m[1], line: leading(m[2])}
+	return rawError{message: textx.Clip(unindent(rest), maxMessage), file: file, line: leading(line)}
 }
 
 func unindent(text string) string {
