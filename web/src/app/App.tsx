@@ -1,7 +1,6 @@
-import { Suspense, useLayoutEffect, useMemo, type ReactNode } from 'react'
+import { memo, Suspense, useLayoutEffect, useMemo, type ReactNode } from 'react'
 import { Boundary } from '../ui/Boundary'
 import { CrashState } from '../ui/CrashState'
-import { PageMotion } from '../ui/PageMotion'
 import type { AppConfig } from '../model/types'
 import { loginRequired } from '../features/login/read'
 import { OverviewPage } from '../features/overview/OverviewPage'
@@ -41,7 +40,7 @@ import { RouteFallback } from './RouteFallback'
 import { pageShown } from './scroll'
 
 /** The page a route opens; only an entity page carries a key, so a switch of repository keeps the scope mounted. */
-export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
+export const RoutePage = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
   switch (route.name) {
     case 'overview':
       return <OverviewPage tab={route.tab ?? 'overview'} />
@@ -96,6 +95,9 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
   }
 }
 
+/** The same page, not drawn again while the next one is on its way. */
+const Page = memo(RoutePage)
+
 const crash = ({ error, reset }: { error: unknown; reset: () => void }) => (
   <CrashState error={error} onRetry={reset} />
 )
@@ -149,7 +151,6 @@ export const App = ({ config }: { config: AppConfig }) => {
                 <Page route={route} mode={config.mode} />
               </Suspense>
             </Boundary>
-            <PageMotion address={hash} />
           </ShownHashProvider>
         </Shell>
       </ExtensionPartsProvider>

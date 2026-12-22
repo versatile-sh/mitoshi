@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vite-plus/test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { lazyOverlay } from './lazy'
 
-const Overlay = lazyOverlay<{ open: boolean }>(() => Promise.resolve(({ open }) => <b>{open ? 'open' : 'closed'}</b>))
+const Overlay = lazyOverlay<{ open: boolean }>(() =>
+  Promise.resolve(({ open }) => <b>{open ? 'open' : 'closed'}</b>),
+)
 
 describe('lazyOverlay', () => {
   describe('when closed and not warm', () => {

@@ -126,7 +126,6 @@
   --duration-fetch: 1.2s;
   --duration-stagger: 15ms;
   --duration-settle: 220ms;
-  --duration-page: 260ms;
   --duration-morph: 300ms;
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-glide: cubic-bezier(0.45, 0, 0.15, 1);
