@@ -85,6 +85,8 @@ const (
 	SkipDuplicateTest    = "duplicate_test"
 	SkipJUnitOnly        = "junit_only"
 	SkipOtherAttempt     = "other_attempt"
+	SkipRanAgain         = "ran_again"
+	SkipMaybeRanAgain    = "maybe_ran_again"
 	SkipUnknownVersion   = "unknown_version"
 	SkipOnlyFailures     = "only_failures"
 	SkipOtherNames       = "other_names"

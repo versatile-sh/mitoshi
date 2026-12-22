@@ -32,7 +32,6 @@ import type { RunRoute } from '../run/tabs'
 import {
   causesForAI,
   causesOf,
-  coverageText,
   facet,
   frameworkLabel,
   isFiltered,
@@ -41,6 +40,7 @@ import {
   missingText,
   ms,
   notesFor,
+  notesText,
   outcomeLabel,
   specRows,
   toolOf,
@@ -154,7 +154,7 @@ const Notes = ({ run, report }: { run: E2ERun; report: E2EReport }) => {
     run.global_errors > 0
       ? `${plural(run.global_errors, 'error')} happened outside of any test, such as in a setup file: read the job log.`
       : null,
-    ...notesFor(report.coverage, run.framework).map(coverageText),
+    ...notesText(notesFor(report.coverage, run.framework)),
   ].filter((t) => t !== null)
   const rest = said.slice(NOTED)
   if (said.length === 0) return null

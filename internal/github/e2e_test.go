@@ -97,12 +97,8 @@ func TestE2EReportMergesShardsOfOneAttempt(t *testing.T) {
 		if len(got.Runs) != 1 || got.Runs[0].Run.Totals.Tests != 2 || *got.Runs[0].Run.Totals.Flaky != 2 || len(got.Runs[0].Run.Shards.Missing) != 0 {
 			t.Fatalf("pass %d: runs = %+v", pass, got.Runs)
 		}
-		reasons := map[string]int{}
-		for _, n := range got.Coverage {
-			reasons[n.Reason]++
-		}
-		if reasons[model.SkipOtherAttempt] != 1 || reasons[model.SkipTooLarge] != 1 {
-			t.Errorf("coverage = %+v", got.Coverage)
+		if want := []model.CoverageNote{{Reason: model.SkipTooLarge, Artifact: "playwright-huge", Count: 1}}; !reflect.DeepEqual(got.Coverage, want) {
+			t.Errorf("coverage = %+v, want %+v", got.Coverage, want)
 		}
 		if m := got.Runs[0].Tests[0].Attempts[0].Media[0]; !m.Available || m.Loc.ArtifactID != 1 || m.Loc.Entry != "test-results/a/test-failed-1.png" {
 			t.Errorf("media = %+v", m)
@@ -140,10 +136,9 @@ func TestE2EReportNamesTheArtifactsOfARunThatHasNoneItReads(t *testing.T) {
 		globs []string
 		want  []model.CoverageNote
 	}{
-		"no name is read":   {done, globs, []model.CoverageNote{{Reason: model.SkipOtherNames, Count: 3, Names: []string{"e2e-results-1", "dist", "plan"}, Patterns: globs}}},
-		"the run goes on":   {live, globs, []model.CoverageNote{}},
-		"one name is read":  {done, []string{"dist"}, []model.CoverageNote{{Reason: model.SkipExpired, Artifact: "dist", Count: 1}}},
-		"an earlier upload": {done, []string{"first-*"}, []model.CoverageNote{{Reason: model.SkipOtherAttempt, Artifact: "first-attempt", Count: 1}}},
+		"no name is read":  {done, globs, []model.CoverageNote{{Reason: model.SkipOtherNames, Count: 4, Names: []string{"e2e-results-1", "dist", "first-attempt", "plan"}, Patterns: globs}}},
+		"the run goes on":  {live, globs, []model.CoverageNote{}},
+		"one name is read": {done, []string{"dist"}, []model.CoverageNote{{Reason: model.SkipExpired, Artifact: "dist", Count: 1}}},
 	} {
 		got, err := d.E2EReport(context.Background(), tc.run, tc.globs)
 		if err != nil || !reflect.DeepEqual(got.Coverage, tc.want) {

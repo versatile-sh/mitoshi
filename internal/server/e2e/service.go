@@ -101,7 +101,9 @@ func startOf(run model.Run) time.Time {
 }
 
 func unread(notes []model.CoverageNote) bool {
-	return slices.ContainsFunc(notes, func(n model.CoverageNote) bool { return n.Reason == model.SkipFailed })
+	return slices.ContainsFunc(notes, func(n model.CoverageNote) bool {
+		return n.Reason == model.SkipFailed || (n.Reason == model.SkipOtherAttempt && n.Artifact != "")
+	})
 }
 
 func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, error) {

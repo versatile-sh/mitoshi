@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/e2ereport"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -17,7 +16,6 @@ const (
 	maxE2EReads   = 64
 	maxOtherNames = 20
 	e2eReaders    = 4
-	uploadGrace   = time.Minute
 )
 
 var (
@@ -31,18 +29,8 @@ var (
 
 var _ model.E2ESource = (*DiagSource)(nil)
 
-func inAttempt(run model.Run, at *time.Time) bool {
-	if at == nil {
-		return true
-	}
-	if run.Attempt > 1 && run.StartedAt != nil && at.Before(*run.StartedAt) {
-		return false
-	}
-	return run.CompletedAt == nil || !at.After(run.CompletedAt.Add(uploadGrace))
-}
-
-// E2EReport reads the browser test reports of one run attempt from the artifacts whose names match globs and merges them.
-// What an artifact held is cached by its id, and everything left out is a coverage note. The whole server reads a few artifacts and one large run at a time.
+// E2EReport reads the browser test reports of one run attempt from the artifacts whose names match globs and merges them, with those of earlier attempts
+// whose jobs did not run again. What an artifact held is cached by its id, what is left out is a coverage note, and the server reads one large run at a time.
 func (d *DiagSource) E2EReport(ctx context.Context, run model.Run, globs []string) (model.E2ERecord, error) {
 	rec := model.E2ERecord{
 		Ref: run.RunRef, RunNumber: run.Number, Workflow: run.Workflow, Branch: run.Branch, SHA: run.SHA, At: run.CreatedAt,
@@ -65,15 +53,18 @@ func (d *DiagSource) E2EReport(ctx context.Context, run model.Run, globs []strin
 	if left > 0 {
 		skip(model.SkipTooManyArtifacts, "", left)
 	}
-	var wanted []wireRunArtifact
 	if left == 0 && run.Status == model.StatusCompleted {
 		rec.Coverage = append(rec.Coverage, otherNames(run, list, globs)...)
 	}
-	for _, a := range list {
+	matching := slices.DeleteFunc(list, func(a wireRunArtifact) bool { return !MatchArtifact(globs, a.Name) })
+	uploads, notes, err := d.uploadsOf(ctx, run, matching)
+	if err != nil {
+		return model.E2ERecord{}, err
+	}
+	rec.Coverage = append(rec.Coverage, notes...)
+	var wanted []upload
+	for _, a := range uploads {
 		switch {
-		case !MatchArtifact(globs, a.Name):
-		case !inAttempt(run, a.CreatedAt):
-			skip(model.SkipOtherAttempt, a.Name, 1)
 		case a.Expired:
 			skip(model.SkipExpired, a.Name, 1)
 		case a.Size > MaxE2EArtifact:
@@ -96,16 +87,19 @@ func (d *DiagSource) E2EReport(ctx context.Context, run model.Run, globs []strin
 
 func otherNames(run model.Run, list []wireRunArtifact, globs []string) []model.CoverageNote {
 	var likely, others []string
+	seen := map[string]bool{}
 	for _, a := range list {
 		switch {
 		case MatchArtifact(globs, a.Name):
 			return nil
-		case !inAttempt(run, a.CreatedAt), strings.HasPrefix(strings.ToLower(a.Name), samplesArtifact):
+		case seen[a.Name], afterEnd(run, a.CreatedAt), strings.HasPrefix(strings.ToLower(a.Name), samplesArtifact):
+			continue
 		case likeReport.MatchString(a.Name):
 			likely = append(likely, a.Name)
 		default:
 			others = append(others, a.Name)
 		}
+		seen[a.Name] = true
 	}
 	slices.Sort(likely)
 	slices.Sort(others)
@@ -117,14 +111,14 @@ func otherNames(run model.Run, list []wireRunArtifact, globs []string) []model.C
 }
 
 type e2eRead struct {
-	a    wireRunArtifact
+	a    upload
 	got  artifactRead
 	err  error
 	turn turn
 	done chan struct{}
 }
 
-func (d *DiagSource) readInOrder(ctx context.Context, repo, base string, wanted []wireRunArtifact) <-chan *e2eRead {
+func (d *DiagSource) readInOrder(ctx context.Context, repo, base string, wanted []upload) <-chan *e2eRead {
 	out := make(chan *e2eRead, e2eReaders)
 	go func() {
 		defer close(out)
@@ -148,7 +142,7 @@ func (d *DiagSource) readInOrder(ctx context.Context, repo, base string, wanted 
 			default:
 				go func() {
 					defer close(j.done)
-					j.got, j.err = d.artifactTests(ctx, repo, base, a, &j.turn)
+					j.got, j.err = d.artifactTests(ctx, repo, base, a.wireRunArtifact, &j.turn)
 				}()
 			}
 		}

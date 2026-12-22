@@ -306,7 +306,11 @@ const noteText: Record<string, (c: CoverageNote) => string> = {
     `${c.count ? plural(c.count, 'test') : 'Some tests'} ran on more than one machine; the worst result counts.`,
   never_started: (c) =>
     `${c.shard ? `Shard ${c.shard}` : 'A machine'} never started ${c.count ? plural(c.count, 'spec file') : 'some spec files'}, so their tests are not in the totals.`,
-  other_attempt: () => 'Reports from another attempt of this run were left out.',
+  other_attempt: () => 'Uploads of other attempts of this run are not counted here.',
+  ran_again: (c) =>
+    `The job behind ${c.artifact || 'an artifact'} had to run again in this attempt and has left no new report, so the old one is not counted.`,
+  maybe_ran_again: (c) =>
+    `${c.artifact || 'An artifact'} is from an earlier attempt of this run. It is not known whether its job ran again.`,
   only_failures: () => 'The report lists failures only, so passed tests are not counted.',
   junit_only: (c) =>
     `${c.count ? plural(c.count, 'test') : 'Some tests'} came from a JUnit file only, which does not tell whether a retry was needed.`,
@@ -316,9 +320,18 @@ const noteText: Record<string, (c: CoverageNote) => string> = {
 export const coverageText = (c: CoverageNote): string | null =>
   c.reason === 'missing_shard' ? null : (own(noteText, c.reason)?.(c) ?? null)
 
-/** The notes to show beside one tool: its own and those of the whole run. */
+const asides = new Set(['other_attempt', 'duplicate_test', 'junit_only'])
+
+/** The notes to show beside one tool, its own and those of the whole run; what the totals lack comes first. */
 export const notesFor = (notes: readonly CoverageNote[], framework: Framework): CoverageNote[] =>
-  notes.filter((c) => c.framework === null || c.framework === framework)
+  notes
+    .filter((c) => c.framework === null || c.framework === framework)
+    .toSorted((a, b) => Number(asides.has(a.reason)) - Number(asides.has(b.reason)))
+
+/** What was left out, in words and each thing once. */
+export const notesText = (notes: readonly CoverageNote[]): string[] => [
+  ...new Set(notes.map(coverageText).filter((t) => t !== null)),
+]
 
 /** The pattern that reads an artifact and the ones beside it: each number in its name becomes a star. */
 export const globOf = (name: string): string => {

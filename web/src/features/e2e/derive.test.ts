@@ -19,6 +19,7 @@ import {
   ms,
   notableText,
   notesFor,
+  notesText,
   placeOf,
   share,
   slowest,
@@ -384,10 +385,37 @@ describe('what was left out of a report', () => {
   })
 
   it('is told beside the tool it concerns, or beside each one when it concerns the run', () => {
-    const own = note('duplicate_test', { framework: 'cypress' })
+    const own = note('truncated', { framework: 'cypress' })
     const all = note('expired')
     expect(notesFor([own, all], 'cypress')).toEqual([own, all])
     expect(notesFor([own, all], 'playwright')).toEqual([all])
+  })
+
+  it('starts with what the totals lack', () => {
+    const notes = ['other_attempt', 'ran_again', 'duplicate_test', 'never_started'].map((r) => note(r))
+    expect(notesFor(notes, 'cypress').map((c) => c.reason)).toEqual([
+      'ran_again',
+      'never_started',
+      'other_attempt',
+      'duplicate_test',
+    ])
+  })
+
+  it('says the same thing once', () => {
+    const left = ['shard-1', 'shard-2'].map((artifact) => note('other_attempt', { artifact }))
+    expect(notesText([...left, note('missing_shard'), note('failed', { artifact: 'shard-3' })])).toEqual([
+      'Uploads of other attempts of this run are not counted here.',
+      'shard-3 could not be read.',
+    ])
+  })
+
+  it('tells an old report that a new one should have replaced from one that may be out of date', () => {
+    expect(coverageText(note('ran_again', { artifact: 'shard-1' }))).toBe(
+      'The job behind shard-1 had to run again in this attempt and has left no new report, so the old one is not counted.',
+    )
+    expect(coverageText(note('maybe_ran_again', { artifact: 'shard-1' }))).toBe(
+      'shard-1 is from an earlier attempt of this run. It is not known whether its job ran again.',
+    )
   })
 
   it('passes over a missing shard, which has a note of its own, and a reason it does not know', () => {
