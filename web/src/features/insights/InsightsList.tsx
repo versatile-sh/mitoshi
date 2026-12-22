@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { approx, plural } from '../../lib/format'
+import { duration, plural } from '../../lib/format'
 import { useScopeRepo } from '../../app/route'
 import { Badge, Button, capped, Cell, CopyButton, Meter } from '../../ui'
 import { insightsMarkdown, pageBase } from './copy'
 import { InsightItem } from './InsightItem'
-import type { FindingsCoverage, Insight } from './types'
+import { detectorNames, type FindingsCoverage, type Insight } from './types'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const SHOWN = 8
@@ -79,8 +79,8 @@ export function InsightsList({ list, coverage }: { list: Insight[]; coverage: Fi
             From {plural(coverage.runs_analysed, 'analysed run', 'analysed runs')}
             {top ? (
               <>
-                . The biggest is <b>{top.detector}</b>, about <b>{approx(top.impactS)}</b>{' '}
-                {top.perWeekS === null ? 'in the range' : 'per week'}.
+                . The biggest is <b>{(detectorNames[top.detector] ?? top.detector).toLowerCase()}</b>, about{' '}
+                <b>{duration(top.impactS)}</b> {top.perWeekS === null ? 'in the range' : 'a week'}.
               </>
             ) : (
               '.'
