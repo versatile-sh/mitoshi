@@ -56,7 +56,7 @@ const Attempts = ({ view, attempts, baseline, onCompare, onAttempt }: RunHeadPro
 /** What a run is and what can be done with it: beside its name in the top bar when the window is wide, in a row of its own under it otherwise. */
 export const RunHead = (props: RunHeadProps) => {
   const { run, analysis } = props.view
-  const wide = useMedia('(min-width: 100rem)')
+  const wide = useMedia('(min-width: 112rem)')
   const running = run.status !== 'completed'
   const look = statusLook(run.status, run.conclusion)
   const pct = Math.round(overallPct(props.view))
@@ -68,10 +68,22 @@ export const RunHead = (props: RunHeadProps) => {
           {look.label}
           {run.status === 'in_progress' ? <span className="mono"> {pct}%</span> : null}
         </span>
-        {line ? <span className="run-fact">{line}</span> : null}
-        {run.branch ? <Chip icon="branch">{run.branch}</Chip> : null}
+        {line ? (
+          <span className="run-fact" title={line}>
+            {line}
+          </span>
+        ) : null}
+        {run.branch ? (
+          <span className="run-branch">
+            <Chip icon="branch">{run.branch}</Chip>
+          </span>
+        ) : null}
         {run.sha ? <Chip icon="commit">{shortSha(run.sha)}</Chip> : null}
-        {run.actor ? <span className="run-fact">{run.actor}</span> : null}
+        {run.actor ? (
+          <span className="run-fact" title={run.actor}>
+            {run.actor}
+          </span>
+        ) : null}
         <Attempts {...props} />
       </div>
       <div className="run-actions">
