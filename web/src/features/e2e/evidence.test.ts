@@ -63,6 +63,11 @@ describe('absentText', () => {
   })
 })
 
+const picture = (list: E2EMedia[], specMedia: E2EMedia[] = []): number => {
+  const a = attempt({ steps: [e2eStep('Open')], media: list })
+  return missedText({ run: e2eRun(), test: e2eTest(), attempts: [a], specMedia }, a).length
+}
+
 describe('missedText', () => {
   it('points at the attempt that has the error', () => {
     const told = cypress()
@@ -108,10 +113,6 @@ describe('missedText', () => {
   })
 
   it('is silent about pictures when there is one, a video of the spec counts, and a trace does not', () => {
-    const picture = (list: E2EMedia[], specMedia: E2EMedia[] = []) => {
-      const a = attempt({ steps: [e2eStep('Open')], media: list })
-      return missedText({ run: e2eRun(), test: e2eTest(), attempts: [a], specMedia }, a).length
-    }
     expect(picture([media()])).toBe(0)
     expect(picture([], [media({ kind: 'video' })])).toBe(0)
     expect(picture([media({ kind: 'trace' })])).toBe(1)
