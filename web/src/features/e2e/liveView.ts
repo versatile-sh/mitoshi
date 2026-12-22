@@ -226,8 +226,7 @@ const isUnsent = (m: MachineReport, spec: string): boolean =>
   m.unsent?.list.some((s) => s.spec === spec) ?? false
 
 /** Whether a report needs a row of its own: no job sent any of it live, or several did and none can be told to miss the rest. */
-const isAlone = (m: MachineReport): boolean =>
-  m.jobs.length === 0 || (m.jobs.length > 1 && m.unsent !== null)
+const isAlone = (m: MachineReport): boolean => m.jobs.length === 0 || (m.jobs.length > 1 && m.unsent !== null)
 
 const aloneOf = (m: MachineReport, report: Pick<E2EReport, 'runs'>, nth: number): Alone => {
   const key = `${m.framework}|${m.shard}|${m.machine}|${nth}`
@@ -377,6 +376,11 @@ export const stateOf = (m: LiveMachine, now: number): MachineState => {
   if (busy) return 'running'
   return m.together ? 'together' : 'between'
 }
+
+const working: readonly MachineState[] = ['running', 'between', 'together']
+
+/** Whether a machine still works on its suite, as far as anyone heard. */
+export const isAtWork = (m: LiveMachine, now: number): boolean => working.includes(stateOf(m, now))
 
 /** Whether the report of a job that sent its suite live may still arrive: the suite or the job ended, and it is not here yet. */
 export const isDue = (

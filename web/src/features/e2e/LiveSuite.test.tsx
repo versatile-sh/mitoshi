@@ -101,11 +101,11 @@ const totals = (over: Partial<LiveTotals> = {}): LiveTotals => ({
   ...over,
 })
 
-type Drawn = Partial<LiveView> & { over?: boolean; focus?: TestsFocus }
+type Drawn = Partial<LiveView> & { over?: boolean; focus?: TestsFocus; sync?: 'on-demand' }
 
-const draw = ({ over = false, focus = {}, ...view }: Drawn = {}): string =>
+const draw = ({ over = false, focus = {}, sync, ...view }: Drawn = {}): string =>
   renderToStaticMarkup(
-    <ConfigProvider value={{ mode: 'server', repos: ['o/r'] }}>
+    <ConfigProvider value={{ mode: 'server', repos: ['o/r'], ...(sync ? { sync } : {}) }}>
       <LiveSuite
         view={{
           machines: [machine()],
@@ -151,7 +151,7 @@ describe('LiveSuite', () => {
       expect(panel('live-failed', some)).toMatch(/Failed so far.* 2 of 10 tests/)
       expect(panel('live-flaky', some)).toMatch(/Flaky so far.* 1 passed on a retry/)
       expect(panel('live-passed', some)).toMatch(/Passed so far.* 7 of 10 tests, 70%/)
-      expect(panel('live-done', some)).toMatch(/Specs ended so far.* 2 of 4 1 running now/)
+      expect(panel('live-done', some)).toMatch(/Specs ended so far.* 2 of 4 1 running /)
     })
 
     it('says that they came while it ran once the run is over', () => {
@@ -162,8 +162,8 @@ describe('LiveSuite', () => {
 
     it('counts a spec file that failed as a whole beside the tests', () => {
       const whole = { totals: totals({ tests: 5, passed: 3, failed: 2, whole: 1 }) }
-      expect(panel('live-failed', whole)).toMatch(/ 3 2 tests and 1 whole spec file/)
-      expect(panel('live-failed', { totals: totals({ whole: 2 }) })).toMatch(/ 2 2 whole spec files/)
+      expect(panel('live-failed', whole)).toMatch(/ 3 2 tests, 1 whole file /)
+      expect(panel('live-failed', { totals: totals({ whole: 2 }) })).toMatch(/ 2 2 whole files /)
     })
 
     it('says that a machine nobody heard from can add more specs', () => {
@@ -175,8 +175,24 @@ describe('LiveSuite', () => {
     it('says how many specs of a run that stopped did not end', () => {
       const stopped = machine({ planned: 6, over: true, specs: counts({ passed: 2, not_run: 1, left: 3 }) })
       expect(panel('live-done', { machines: [stopped], over: true })).toMatch(
-        / 2 of 6 1 not run, 3 did not end/,
+        / 2 of 6 1 not run, 3 not ended/,
       )
+    })
+
+    it('counts no spec of a machine that went quiet as one that runs', () => {
+      const busy = { planned: 4, specs: counts({ passed: 1, running: 1, left: 2 }) }
+      const quiet = machine({ ...busy, key: 'quiet', heard_at: NOW - 240_000 })
+      const machines = [machine(busy), quiet]
+      expect(panel('live-done', { machines })).toMatch(/ 2 of 8 1 running /)
+      expect(panel('live-machines', { machines })).toContain('1 of 2 at work')
+      expect(panel('live-done', { machines: [quiet] })).toMatch(/ 1 of 4 no spec runs now/)
+    })
+
+    it('counts no machine whose report is here as one at work', () => {
+      const done = machine({ key: 'done', planned: 4, reported: true, specs: counts({ passed: 4 }) })
+      const waits = machine({ planned: 4, together: true, specs: counts({ left: 4 }) })
+      expect(panel('live-machines', { machines: [done, waits] })).toContain('1 of 2 at work')
+      expect(panel('live-machines', { machines: [done] })).toContain('1 machine')
     })
 
     it('has no total of the specs when a machine does not know its own', () => {
@@ -197,6 +213,13 @@ describe('LiveSuite', () => {
       const blind = { totals: totals({ blind: 3 }) }
       expect(panel('live-passed', blind)).toContain('Not available')
       expect(panel('live-flaky', blind)).toContain('Not available')
+    })
+
+    it('says how many reports cannot tell a flaky test beside those that can', () => {
+      const some = totals({ tests: 9, passed: 9 })
+      expect(panel('live-flaky', { totals: { ...some, unsure: 1 } })).toMatch(/ 0 1 report does not tell/)
+      expect(panel('live-flaky', { totals: { ...some, unsure: 2 } })).toMatch(/ 0 2 reports do not tell/)
+      expect(panel('live-flaky', { totals: some })).toMatch(/ 0 none needed a retry/)
     })
 
     it('has no flaky tests when every report is a JUnit file', () => {
@@ -307,6 +330,13 @@ describe('LiveSuite', () => {
       expect(doing({ ...ended, reported: true })).toContain('Its report is here')
       expect(doing({ ...ended, over: true, heard_at: NOW - 600_000 }, true)).toContain(
         'Suite ended and left no report',
+      )
+    })
+
+    it('asks for a refresh when nothing else reads the report of a suite that ended', () => {
+      const machines = [machine({ ended: true, specs: counts({ passed: 4 }) })]
+      expect(panel('live-machines', { machines, sync: 'on-demand' })).toContain(
+        'Suite ended, refresh to read its report',
       )
     })
 

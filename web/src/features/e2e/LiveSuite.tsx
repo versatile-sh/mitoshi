@@ -4,31 +4,36 @@ import { plural } from '../../lib/format'
 import { useMedia, useRoomForLists } from '../../lib/media'
 import { Cell, Empty, Segmented, Stat, StatGrid } from '../../ui'
 import { withPane, type RunRoute } from '../run/tabs'
+import { useLiveClock } from './liveClock'
 import { LiveMachines } from './LiveMachines'
 import { LiveSpecs, NotListed } from './LiveSpecs'
-import type { LiveMachine, LiveTotals, LiveView } from './liveView'
+import { isAtWork, type LiveMachine, type LiveTotals, type LiveView } from './liveView'
 import './liveSuite.css'
 
 type Kept = 'specs' | 'causes'
 
 const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0)
 
-const specsText = (machines: readonly LiveMachine[], over: boolean): { value: string; sub: string } => {
+const specsText = (
+  machines: readonly LiveMachine[],
+  over: boolean,
+  now: number,
+): { value: string; sub: string } => {
   const of = (pick: (m: LiveMachine) => number): number => sum(machines.map(pick))
   const ended = of((m) => m.specs.passed + m.specs.failed)
   const heard = machines.filter((m) => m.heard_at !== null || m.reported)
   const known = heard.length > 0 && heard.every((m) => m.planned !== null)
   const more = heard.length < machines.length ? '+' : ''
   const facts: [number, string][] = [
-    [of((m) => m.specs.running), 'running now'],
+    [of((m) => (isAtWork(m, now) ? m.specs.running : 0)), 'running'],
     [of((m) => m.specs.not_run), 'not run'],
-    [over ? of((m) => m.specs.left) : 0, 'did not end'],
-    [of((m) => m.carried), 'by an earlier attempt'],
+    [over ? of((m) => m.specs.left) : 0, 'not ended'],
+    [of((m) => m.carried), 'earlier'],
   ]
   const said = facts.filter(([n]) => n > 0).map(([n, what]) => `${n} ${what}`)
   return {
     value: known ? `${ended} of ${of((m) => m.planned ?? 0)}${more}` : String(ended),
-    sub: said.slice(0, 2).join(', ') || (over ? 'every one it was given' : 'no spec runs now'),
+    sub: said.slice(0, 2).join(', ') || (over ? 'all it was given' : 'no spec runs now'),
   }
 }
 
@@ -36,28 +41,40 @@ const NONE_YET = 'no test has ended yet'
 
 const failedText = (t: LiveTotals): string => {
   if (t.whole === 0) return t.tests > 0 ? `of ${plural(t.tests, 'test')}` : NONE_YET
-  const files = plural(t.whole, 'whole spec file')
-  return t.failed === 0 ? files : `${plural(t.failed, 'test')} and ${files}`
+  const files = plural(t.whole, 'whole file')
+  return t.failed === 0 ? files : `${plural(t.failed, 'test')}, ${files}`
 }
 
 const passedText = (t: LiveTotals): string => {
-  if (t.blind > 0) return `${plural(t.blind, 'spec')} came without ${t.blind === 1 ? 'its' : 'their'} tests`
+  if (t.blind > 0) return `${plural(t.blind, 'spec')} without tests`
   return t.tests > 0 ? `of ${plural(t.tests, 'test')}, ${Math.round((100 * t.passed) / t.tests)}%` : NONE_YET
 }
 
 const flakyText = (t: LiveTotals): string => {
-  if (t.unsure > 0) return `${plural(t.unsure, 'machine')} cannot tell`
+  if (t.unsure > 0) return `${plural(t.unsure, 'report does', 'reports do')} not tell`
   if (t.tests === 0) return NONE_YET
-  return t.flaky > 0 ? 'passed on a retry' : 'no test needed a retry to pass'
+  return t.flaky > 0 ? 'passed on a retry' : 'none needed a retry'
 }
 
 const NO_TESTS = 'Not available: its specs came without a list of their tests.'
+
+const Ended = ({ machines, over, when }: { machines: LiveMachine[]; over: boolean; when: string }) => {
+  const { value, sub } = specsText(machines, over, useLiveClock(over))
+  return (
+    <Stat
+      id="live-done"
+      title={`Specs ended ${when}`}
+      info="Spec files that ended, of those the machines were given. A plus sign means that a machine nobody heard from yet can add more. A spec that was not run does not count as ended. Earlier means that an attempt before this one ran it."
+      value={value}
+      sub={sub}
+    />
+  )
+}
 
 const Totals = ({ view, over, when }: { view: LiveView; over: boolean; when: string }) => {
   const t = view.totals
   const untold = t.tests === 0 && t.blind > 0
   const deaf = view.machines.length > 0 && view.machines.every((m) => m.flaky === null)
-  const specs = specsText(view.machines, over)
   return (
     <div className="e2e-tiles">
       <StatGrid compact>
@@ -84,25 +101,18 @@ const Totals = ({ view, over, when }: { view: LiveView; over: boolean; when: str
         <Stat
           id="live-passed"
           title={`Passed ${when}`}
-          info="Tests that passed on their first attempt, of every test that a spec which ended told."
+          info="Tests that passed on their first attempt, of every test that a spec which ended told. A spec without tests ended, but its runner did not list them."
           {...(untold ? { off: NO_TESTS } : { value: String(t.passed), sub: passedText(t) })}
         />
-        <Stat
-          id="live-done"
-          title={`Specs ended ${when}`}
-          info="Spec files that ended, of those the machines were given. A plus sign means that a machine nobody heard from yet can add more. A spec that was not run does not count as ended."
-          value={specs.value}
-          sub={specs.sub}
-        />
+        <Ended machines={view.machines} over={over} when={when} />
       </StatGrid>
     </div>
   )
 }
 
-const atWork = (m: LiveMachine): boolean => m.heard_at !== null && !m.ended && !m.over
-
-const machinesText = (machines: readonly LiveMachine[]): string => {
-  const busy = machines.filter(atWork).length
+const AtWork = ({ machines, over }: { machines: readonly LiveMachine[]; over: boolean }) => {
+  const now = useLiveClock(over)
+  const busy = machines.filter((m) => isAtWork(m, now)).length
   return busy > 0 ? `${busy} of ${machines.length} at work` : plural(machines.length, 'machine')
 }
 
@@ -203,7 +213,7 @@ export const LiveSuite = ({
           body="list"
           scroll
           title="Machines"
-          meta={machinesText(view.machines)}
+          meta={<AtWork machines={view.machines} over={over} />}
           info="One row for each job that runs a part of the suite. Its bar has the spec files that failed, passed, were not run, run now and are left. When the report of a machine arrives it takes the place of what came live."
         >
           <LiveMachines machines={view.machines} over={over} />

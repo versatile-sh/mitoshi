@@ -1,10 +1,10 @@
-import { useConfig } from '../../app/config'
+import { useNeedsRefresh } from '../../app/refresh'
 import { duration, plural, relative } from '../../lib/format'
-import { useNow } from '../../lib/now'
 import { Icon, StatusIcon, Tooltip, type IconName, type Tone } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { liveElapsed } from '../livetests/derive'
 import type { LiveTest } from '../livetests/types'
+import { useLiveClock } from './liveClock'
 import { stateOf, type LiveMachine, type MachineState, type SpecCounts } from './liveView'
 
 const LISTED = 12
@@ -90,13 +90,17 @@ const said: Record<
   unheard: { icon: 'clock', tone: 'neutral', text: 'Not heard from yet' },
 }
 
-const wordsOf = (m: LiveMachine, state: keyof typeof said, over: boolean): string => {
+type Clock = { now: number; over: boolean; asks: boolean }
+
+const wordsOf = (m: LiveMachine, state: keyof typeof said, { over, asks }: Clock): string => {
   if (state === 'unheard' && over) return 'Never heard from'
+  if (state === 'ended' && asks) return 'Suite ended, refresh to read its report'
   if (state === 'between' && m.planned !== null && m.specs.left === 0) return 'Every spec of it ended'
   return said[state].text
 }
 
-const Doing = ({ machine: m, now, over }: { machine: LiveMachine; now: number; over: boolean }) => {
+const Doing = ({ machine: m, clock }: { machine: LiveMachine; clock: Clock }) => {
+  const { now } = clock
   const state = stateOf(m, now)
   const heard = m.heard_at ?? now
   if (state === 'running')
@@ -114,7 +118,7 @@ const Doing = ({ machine: m, now, over }: { machine: LiveMachine; now: number; o
   const text =
     state === 'silent'
       ? `Last heard ${relative(new Date(heard).toISOString(), now)}`
-      : wordsOf(m, state, over)
+      : wordsOf(m, state, clock)
   return (
     <span className="live-doing">
       <span className={`status-icon tone-${tone}`} aria-hidden>
@@ -134,7 +138,7 @@ const placeOf = (m: LiveMachine): string =>
     .filter(Boolean)
     .join(', ')
 
-const Row = ({ machine: m, now, over }: { machine: LiveMachine; now: number; over: boolean }) => {
+const Row = ({ machine: m, clock }: { machine: LiveMachine; clock: Clock }) => {
   const ended = m.specs.passed + m.specs.failed
   const unheard = m.heard_at === null && !m.reported
   const shard = `${m.name} of ${m.shards}`
@@ -154,7 +158,7 @@ const Row = ({ machine: m, now, over }: { machine: LiveMachine; now: number; ove
       </span>
       <SpecBar counts={m.specs} />
       <span className="live-line">
-        <Doing machine={m} now={now} over={over} />
+        <Doing machine={m} clock={clock} />
         <span className="live-bad">
           {m.failed > 0 ? <span className="is-danger">{m.failed} failed</span> : null}
           {m.flaky ? <span className="is-warn">{m.flaky} flaky</span> : null}
@@ -167,14 +171,13 @@ const Row = ({ machine: m, now, over }: { machine: LiveMachine; now: number; ove
 
 /** The machines of a browser suite, one row of a constant height each and at most `MAX_MACHINES` of them: its specs done of those it was given, the spec that runs and since when, or why none does. */
 export const LiveMachines = ({ machines, over }: { machines: readonly LiveMachine[]; over: boolean }) => {
-  const still = useConfig().mode === 'demo' || over
-  const now = useNow(still ? null : 1000)
+  const clock = { now: useLiveClock(over), over, asks: useNeedsRefresh() }
   const more = machines.length - MAX_MACHINES
   return (
     <>
       <ul className="live-machines">
         {machines.slice(0, MAX_MACHINES).map((m) => (
-          <Row key={m.key} machine={m} now={now} over={over} />
+          <Row key={m.key} machine={m} clock={clock} />
         ))}
       </ul>
       {more > 0 ? (
