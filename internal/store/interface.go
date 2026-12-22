@@ -78,7 +78,9 @@ func readUISummary(raw []byte) (out model.UIRunSummary, err error) {
 }
 
 func inUIWindow(s model.UIRunSummary, w model.E2EWindow) bool {
-	return inE2EWindow(model.E2ERecord{At: s.At, Workflow: s.Workflow, RefClass: s.RefClass, Branch: s.Branch, SHA: s.SHA}, w)
+	return (w.Since.IsZero() || !s.At.Before(w.Since)) && (w.Until.IsZero() || s.At.Before(w.Until)) &&
+		(w.Workflow == "" || strings.EqualFold(w.Workflow, s.Workflow)) && (w.RefClass == "" || w.RefClass == s.RefClass) &&
+		(w.Branch == "" || w.Branch == s.Branch) && (w.SHA == "" || w.SHA == s.SHA)
 }
 
 func newestUI(list []model.UIRunSummary, w model.E2EWindow) ([]model.UIRunSummary, bool) {
@@ -341,6 +343,20 @@ func (p *postgres) UIRun(ctx context.Context, ref model.RunRef) (model.UIReport,
 	return out, err == nil, err
 }
 
+const uiWindowWhere = ` WHERE lower(repo) = lower($1) AND ($2::timestamptz IS NULL OR at >= $2) AND ($3::timestamptz IS NULL OR at < $3)
+	AND ($4 = '' OR lower(workflow) = lower($4)) AND ($5 = '' OR ref_class = $5) AND ($6 = '' OR sha = $6)
+	AND ($7 = '' OR branch = $7)`
+
+func uiWindowArgs(repo string, w model.E2EWindow) []any {
+	at := func(t time.Time) any {
+		if t.IsZero() {
+			return nil
+		}
+		return t
+	}
+	return []any{repo, at(w.Since), at(w.Until), w.Workflow, w.RefClass, w.SHA, w.Branch}
+}
+
 func (p *postgres) UIRuns(ctx context.Context, repo string, w model.E2EWindow) ([]model.UIRunSummary, bool, error) {
 	tenant, err := tenantForRepo(ctx, repo)
 	if err != nil {
@@ -349,8 +365,8 @@ func (p *postgres) UIRuns(ctx context.Context, repo string, w model.E2EWindow) (
 	limit := e2eLimit(w, maxUIRuns)
 	list := []model.UIRunSummary{}
 	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, "SELECT summary FROM interface_runs"+e2eWindowWhere+" ORDER BY at DESC, run_id DESC, attempt DESC LIMIT $8",
-			append(e2eWindowArgs(repo, w), limit+1)...)
+		rows, err := tx.Query(ctx, "SELECT summary FROM interface_runs"+uiWindowWhere+" ORDER BY at DESC, run_id DESC, attempt DESC LIMIT $8",
+			append(uiWindowArgs(repo, w), limit+1)...)
 		if err != nil {
 			return err
 		}
