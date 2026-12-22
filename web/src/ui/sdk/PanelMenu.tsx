@@ -102,7 +102,7 @@ export const PanelMenu = ({
   }
 
   return (
-    <div className="cell-menu">
+    <div className="panel-menu">
       <Menu onAction={act} defaultOpen={openOnMount}>
         <MenuTrigger className="btn btn-ghost btn-icon" aria-label={`Menu of ${title}`}>
           <Icon name={note ? 'check' : 'more'} />

@@ -14,6 +14,8 @@ import {
   isModalOpen,
   LinkButton,
   Note,
+  Page,
+  PanelSkeleton,
   RouteLink,
   Skeleton,
   SectionTabs,
@@ -63,23 +65,10 @@ const BrowserFailures = lazy(() =>
 
 const BASE = 'run'
 
-const loadingContext: Record<RunTab, string> = {
-  summary: 'Fetching run timing, job outcomes and analysis.',
-  graph: 'Fetching jobs and steps for the elapsed-time graph.',
-  jobs: 'Fetching the job list, step timings and log selection.',
-  insights: 'Fetching analysis results and finding severity.',
-  failures: 'Checking failed jobs and delivery problems.',
-  tests: 'Reading the test reports of this run.',
-  shards: 'Fetching shard timings and balance analysis.',
-  compare: 'Fetching both attempts to compare.',
-  workflow: 'Fetching the workflow file at the run commit.',
-  artifacts: 'Fetching the artifacts this run uploaded.',
-}
-
 /** Run details with attempt-specific jobs, analysis and diagnostics. */
 export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const key = { repo: route.repo, id: route.id, attempt: route.attempt }
-  const { currentData: view, isLoading, isError } = useRunQuery(key, { refetchOnMountOrArgChange: true })
+  const { currentData: view, isError } = useRunQuery(key, { refetchOnMountOrArgChange: true })
   const history = useRunAttemptsQuery({ repo: route.repo, id: route.id })
   const attempts = history.currentData?.attempts ?? []
   const baseline =
@@ -92,33 +81,24 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     ...poll(!view || view.run.status === 'completed' || mode === 'demo' ? 0 : diagnosisMs),
   })
 
-  if (isLoading || !view)
-    return (
-      <>
-        <main className="page">
-          {isError ? (
-            <Cell title="Run">
-              <GuidedEmpty
-                title="This run could not be loaded"
-                why="It may be private to you, deleted, or the link is wrong."
-                action={routeAction(
-                  { name: 'repo', repo: route.repo, tab: 'runs' },
-                  'Open the repository runs',
-                )}
-              />
-            </Cell>
-          ) : (
-            <Cell
-              size="fill"
-              title={`Loading ${runTabLabel[resolveTab(route, true)].toLowerCase()}`}
-              meta={`${route.repo} · run id ${route.id} · ${route.attempt > 0 ? `attempt ${route.attempt}` : 'latest attempt'}`}
-            >
-              <p className="run-loading-context">{loadingContext[resolveTab(route, true)]}</p>
-              <Skeleton lines={route.tab === 'graph' || route.tab === 'jobs' ? 5 : 3} />
-            </Cell>
-          )}
-        </main>
-      </>
+  if (!view)
+    return isError ? (
+      <main className="page">
+        <Cell title="Run">
+          <GuidedEmpty
+            title="This run could not be loaded"
+            why="It may be private to you, deleted, or the link is wrong."
+            action={routeAction({ name: 'repo', repo: route.repo, tab: 'runs' }, 'Open the repository runs')}
+          />
+        </Cell>
+      </main>
+    ) : (
+      <Page
+        title="Run"
+        subtitle={`${route.repo} · run id ${route.id} · ${route.attempt > 0 ? `attempt ${route.attempt}` : 'latest attempt'}`}
+      >
+        <PanelSkeleton />
+      </Page>
     )
 
   const d = drift(view, now)

@@ -202,6 +202,13 @@
   padding: var(--space-6) var(--gutter-page) var(--space-6);
   grid-template-columns: minmax(0, 1fr);
 }
+@media (min-height: 34rem) {
+  @container main (min-width: 59rem) {
+    .page {
+      padding-block-start: var(--space-4);
+    }
+  }
+}
 .page-body {
   display: grid;
   gap: var(--gutter-card);
@@ -532,7 +539,7 @@
   }
   .cell-head
     .cell-actions:has(
-      > :not(.btn, a, .switch, .cell-menu, .panel-menu, .visually-hidden),
+      > :not(.btn, a, .switch, .visually-hidden),
       > :is(.btn, a):not(.btn-icon) ~ :is(.btn, a):not(.btn-icon)
     ) {
     order: 2;
@@ -548,27 +555,6 @@
 }
 .cell-head .tip-anchor {
   color: var(--muted);
-}
-.cell-menu {
-  position: relative;
-  margin-inline-start: auto;
-}
-.cell-actions + .cell-menu {
-  margin-inline-start: 0;
-}
-.cell-menu > .btn {
-  opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-settle);
-}
-.cell:hover .cell-menu > .btn,
-.cell:focus-within .cell-menu > .btn,
-.cell-menu > .btn[aria-expanded='true'] {
-  opacity: 1;
-}
-@media (hover: none) {
-  .cell-menu > .btn {
-    opacity: 1;
-  }
 }
 .inspect-bar {
   margin-block-end: var(--space-3);
@@ -1338,14 +1324,6 @@
   display: block;
   inline-size: 100%;
   block-size: 100%;
-  transform-origin: center;
-  animation: donut-in var(--duration-page) var(--ease-settle) both;
-}
-@keyframes donut-in {
-  from {
-    opacity: 0;
-    transform: scale(0.94);
-  }
 }
 .donut-track {
   fill: none;

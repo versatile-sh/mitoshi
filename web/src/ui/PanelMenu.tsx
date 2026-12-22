@@ -9,7 +9,7 @@ const useViewing = ({ id }: PanelMenuProps): boolean =>
   new URLSearchParams(useSearch()).get('viewPanel') === id
 
 const PanelMenuStatic = ({ title, gate }: PanelMenuProps & { gate: Gate }) => (
-  <div className="cell-menu" {...gate.root}>
+  <div className="panel-menu" {...gate.root}>
     <Button
       variant="ghost"
       icon="more"

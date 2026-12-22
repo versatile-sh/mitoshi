@@ -299,7 +299,6 @@ export const strokeOf = (points: (Point | null)[]): Stroke => {
 
 export const BAR_RADIUS = 4
 
-
 /** A column from the baseline `base` up to `y`, square at the baseline and rounded at its data end. */
 export const barPath = (x: number, y: number, w: number, base: number): string => {
   const r = Math.max(0, Math.min(BAR_RADIUS, w / 2, base - y))

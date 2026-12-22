@@ -15,6 +15,7 @@ import { Kbd } from '../Kbd'
 import type { PaletteItem, PalettePlacement, PaletteProps } from '../Palette'
 import { paletteSectionKey, paletteSections } from '../paletteSections'
 import { SearchFrame } from '../SearchField'
+import { useKept } from '../useKept'
 import './sdk.css'
 
 export type { PaletteItem, PalettePlacement, PaletteProps }
@@ -130,8 +131,9 @@ const Floating = ({ open, placement, ...body }: PaletteProps & { placement: Pale
   )
 }
 
-export const Palette = ({ open, placement, ...body }: PaletteProps) =>
-  placement ? (
+export const Palette = ({ open, placement, ...rest }: PaletteProps) => {
+  const body = useKept(open, rest)
+  return placement ? (
     <Floating open={open} placement={placement} {...body} />
   ) : (
     <Root
@@ -147,3 +149,4 @@ export const Palette = ({ open, placement, ...body }: PaletteProps) =>
       </DialogContent>
     </Root>
   )
+}
