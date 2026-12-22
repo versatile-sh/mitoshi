@@ -29,7 +29,9 @@ export const ErrorState = ({ error, onRetry }: ErrorStateProps) => {
         <Icon name="alert" size={20} />
       </span>
       <p className="error-title">{p.title}</p>
-      {p.detail ? <p className="error-detail">{p.detail}</p> : null}
+      {p.detail && p.detail.toLowerCase() !== p.title.toLowerCase() ? (
+        <p className="error-detail">{p.detail}</p>
+      ) : null}
       <p className="error-hint">
         {recoveryHint(p.code)}
         {p.retryAfterS ? ` Retry in ${p.retryAfterS}s.` : ''}
