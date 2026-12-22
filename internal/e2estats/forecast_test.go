@@ -58,7 +58,7 @@ func (r *rig) on(machine string, shard, slot int, project, file, test string, fr
 }
 
 func (r *rig) machines() model.E2EMachines {
-	return Machines(model.E2ERunReport{Runs: []model.E2ERun{r.run}}, r.details, r.jobs)[0]
+	return Forecasts(model.E2ERunReport{Runs: []model.E2ERun{r.run}}, r.details, r.jobs)[0]
 }
 
 func (r *rig) forecast(t *testing.T) *model.E2EMachineForecast {
@@ -187,7 +187,7 @@ func TestSpecsWithOnlyTheirOwnTimesArePackedToo(t *testing.T) {
 	}
 	run := model.E2ERun{Framework: "cypress", Specs: []model.E2ESpec{spec("a", "out-1", 20, 40), spec("b", "out-1", 60, 40), spec("c", "out-2", 20, 30)}}
 	jobs := newRig(0).job("cypress (1)", 0, 110).job("cypress (2)", 0, 60).jobs
-	got := Machines(model.E2ERunReport{Runs: []model.E2ERun{run}}, nil, jobs)[0]
+	got := Forecasts(model.E2ERunReport{Runs: []model.E2ERun{run}}, nil, jobs)[0]
 	if want := "1: 140s of 140s, 2: 100s of 170s, 3: 70s of 200s, 4: 70s of 230s"; got.Forecast == nil || curve(got.Forecast) != want {
 		t.Fatalf("got %+v, want %s", got, want)
 	}
@@ -240,7 +240,7 @@ func TestEachMachineFindsItsJob(t *testing.T) {
 		"the name of the tool":     {0, "out", "playwright", "deploy|lint"},
 		"the only one left":        {0, "out", "north", ""},
 	} {
-		m := &machine{shard: c.shard, name: c.machine, first: seconds(10), last: seconds(20)}
+		m := &host{shard: c.shard, name: c.machine, first: seconds(10), last: seconds(20)}
 		r := newRig(0)
 		for _, other := range strings.Split(c.others, "|") {
 			if other != "" {
@@ -248,7 +248,7 @@ func TestEachMachineFindsItsJob(t *testing.T) {
 			}
 		}
 		r.job(c.right, 0, 60).job("before "+c.right, 0, 15)
-		if !findJobs([]*machine{m}, r.jobs, "playwright", 8) || m.job.Name != c.right {
+		if !findJobs([]*host{m}, r.jobs, "playwright", 8) || m.job.Name != c.right {
 			t.Errorf("%s: %+v", name, m.job)
 		}
 	}
@@ -318,9 +318,9 @@ func TestAHugeRunIsWeighedInBoundedSteps(t *testing.T) {
 	if got := r.machines(); got.Reason != model.E2EMachinesNoTimes {
 		t.Fatalf("reason = %s", got.Reason)
 	}
-	fleet, pieces := make([]*machine, 1000), 20
+	fleet, pieces := make([]*host, 1000), 20
 	for i := range fleet {
-		m := &machine{shard: i + 1, slots: maxWorkers, from: seconds(20), to: seconds(80), job: &r.jobs[i]}
+		m := &host{shard: i + 1, slots: maxWorkers, from: seconds(20), to: seconds(80), job: &r.jobs[i]}
 		for j := range pieces {
 			m.pieces = append(m.pieces, piece{unit: unit{spec: strconv.Itoa(i*pieces + j)}, cost: time.Minute, busy: time.Minute})
 		}

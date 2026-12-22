@@ -303,7 +303,7 @@ func (s *Service) Timeline(ctx context.Context, run model.Run) (model.E2ETimelin
 func timeline(run model.Run, rep model.E2ERunReport, details []model.E2ETestDetail) model.E2ETimeline {
 	t := e2estats.Timeline(rep, details)
 	if t.Machines = []model.E2EMachines{}; run.Status == model.StatusCompleted {
-		t.Machines = e2estats.Machines(rep, details, run.Jobs)
+		t.Machines = e2estats.Forecasts(rep, details, run.Jobs)
 	}
 	return t
 }

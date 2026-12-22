@@ -42,7 +42,7 @@ type piece struct {
 	busy, cost, offset time.Duration
 }
 
-type machine struct {
+type host struct {
 	shard       int
 	name        string
 	slots       int
@@ -53,7 +53,7 @@ type machine struct {
 	pieces      []piece
 }
 
-func (m *machine) window() (from, to time.Time) {
+func (m *host) window() (from, to time.Time) {
 	if len(m.work) > 0 {
 		from = m.work[0].start
 	}
@@ -63,7 +63,7 @@ func (m *machine) window() (from, to time.Time) {
 	return from, to
 }
 
-func (m *machine) alive() time.Duration { return m.job.CompletedAt.Sub(*m.job.StartedAt) }
+func (m *host) alive() time.Duration { return m.job.CompletedAt.Sub(*m.job.StartedAt) }
 
 func later(a, b time.Time) time.Time {
 	if a.After(b) {
@@ -72,9 +72,9 @@ func later(a, b time.Time) time.Time {
 	return b
 }
 
-// Machines says for each tool of a run how long it would take on 1 to twice its number of machines. The files are packed by their measured
+// Forecasts says for each tool of a run how long it would take on 1 to twice its number of machines. The files are packed by their measured
 // times, longest first, and each machine costs the time that the jobs of this run spent outside their tests.
-func Machines(report model.E2ERunReport, details []model.E2ETestDetail, jobs []model.Job) []model.E2EMachines {
+func Forecasts(report model.E2ERunReport, details []model.E2ETestDetail, jobs []model.Job) []model.E2EMachines {
 	out := make([]model.E2EMachines, 0, len(report.Runs))
 	lanes := lanesOf(report, details)
 	for _, r := range report.Runs {
@@ -90,16 +90,16 @@ func forecast(r model.E2ERun, lanes map[laneKey][]placed, jobs []model.Job) (*mo
 	if len(all) == 0 {
 		return nil, model.E2EMachinesNoTimes
 	}
-	fleet, others, shards := all, []*machine(nil), 0
+	fleet, others, shards := all, []*host(nil), 0
 	if r.Shards != nil {
-		if i := slices.IndexFunc(all, func(m *machine) bool { return m.shard == 0 }); i >= 0 {
+		if i := slices.IndexFunc(all, func(m *host) bool { return m.shard == 0 }); i >= 0 {
 			fleet, others = all[:i], all[i:]
 		}
 		if shards = r.Shards.Total; len(r.Shards.Missing) > 0 || len(fleet) < max(1, shards) {
 			return nil, model.E2EMachinesPartial
 		}
 	}
-	if slices.ContainsFunc(fleet, (*machine).mixed) || !oneList(fleet) || !dropRepeated(fleet) {
+	if slices.ContainsFunc(fleet, (*host).mixed) || !oneList(fleet) || !dropRepeated(fleet) {
 		return nil, model.E2EMachinesUnclear
 	}
 	if !findJobs(all, jobs, r.Framework, shards) {
@@ -109,7 +109,7 @@ func forecast(r model.E2ERun, lanes map[laneKey][]placed, jobs []model.Job) (*mo
 	return weigh(fleet, others)
 }
 
-func machinesOf(framework string, lanes map[laneKey][]placed) []*machine {
+func machinesOf(framework string, lanes map[laneKey][]placed) []*host {
 	keys := make([]laneKey, 0, len(lanes))
 	for k := range lanes {
 		if k.framework == framework {
@@ -122,10 +122,10 @@ func machinesOf(framework string, lanes map[laneKey][]placed) []*machine {
 		}
 		return a.compare(b)
 	})
-	var out []*machine
+	var out []*host
 	for i, k := range keys {
 		if i == 0 || k.shard != keys[i-1].shard || k.machine != keys[i-1].machine {
-			out = append(out, &machine{shard: k.shard, name: k.machine})
+			out = append(out, &host{shard: k.shard, name: k.machine})
 		}
 		m := out[len(out)-1]
 		for _, p := range lanes[k] {
@@ -141,7 +141,7 @@ func machinesOf(framework string, lanes map[laneKey][]placed) []*machine {
 	return out
 }
 
-func (m *machine) mixed() bool {
+func (m *host) mixed() bool {
 	if m.slots > maxWorkers {
 		return true
 	}
@@ -155,7 +155,7 @@ func (m *machine) mixed() bool {
 	return false
 }
 
-func oneList(fleet []*machine) bool {
+func oneList(fleet []*host) bool {
 	projects := map[string]int{}
 	for i, m := range fleet {
 		if m.shard > 0 && i > 0 && m.shard == fleet[i-1].shard {
@@ -180,8 +180,8 @@ func oneList(fleet []*machine) bool {
 	return false
 }
 
-func dropRepeated(fleet []*machine) bool {
-	ran, repeated := map[unit]*machine{}, map[unit]bool{}
+func dropRepeated(fleet []*host) bool {
+	ran, repeated := map[unit]*host{}, map[unit]bool{}
 	for _, m := range fleet {
 		for _, p := range m.work {
 			u := p.unit()
@@ -201,7 +201,7 @@ func dropRepeated(fleet []*machine) bool {
 	return true
 }
 
-func cut(fleet []*machine) {
+func cut(fleet []*host) {
 	open := openFiles(fleet)
 	for _, m := range fleet {
 		head, at, counted := m.chains(), map[unit]int{}, map[unit]bool{}
@@ -235,8 +235,8 @@ func cut(fleet []*machine) {
 	}
 }
 
-func openFiles(fleet []*machine) map[unit]bool {
-	open, on := map[unit]bool{}, map[unit]*machine{}
+func openFiles(fleet []*host) map[unit]bool {
+	open, on := map[unit]bool{}, map[unit]*host{}
 	for _, m := range fleet {
 		ends := map[unit]time.Time{}
 		for _, p := range m.work {
@@ -250,7 +250,7 @@ func openFiles(fleet []*machine) map[unit]bool {
 	return open
 }
 
-func (m *machine) chains() map[unit]unit {
+func (m *host) chains() map[unit]unit {
 	head, before, furthest := map[unit]unit{}, make([]placed, m.slots), map[string][]placed{}
 	for _, p := range m.work {
 		u, prev := p.unit(), before[p.lane]
@@ -272,9 +272,9 @@ func (m *machine) chains() map[unit]unit {
 	return head
 }
 
-func findJobs(machines []*machine, jobs []model.Job, framework string, shards int) bool {
+func findJobs(machines []*host, jobs []model.Job, framework string, shards int) bool {
 	type pair struct {
-		machine       *machine
+		machine       *host
 		job           int
 		number, words int
 		slack         time.Duration
@@ -301,7 +301,7 @@ func findJobs(machines []*machine, jobs []model.Job, framework string, shards in
 			p.machine.job, taken[p.job] = &jobs[p.job], true
 		}
 	}
-	left := map[*machine][]int{}
+	left := map[*host][]int{}
 	for _, p := range pairs {
 		if p.machine.job == nil && !taken[p.job] {
 			left[p.machine] = append(left[p.machine], p.job)
@@ -319,7 +319,7 @@ func findJobs(machines []*machine, jobs []model.Job, framework string, shards in
 	return true
 }
 
-func (m *machine) likeness(job, framework string, shards int) (number, words int) {
+func (m *host) likeness(job, framework string, shards int) (number, words int) {
 	name, own, nth := tokens(job), append(tokens(m.name), framework), m.shard
 	for i, t := range own {
 		if v, err := strconv.Atoi(t); err == nil {
@@ -355,7 +355,7 @@ type facts struct {
 	lastJob            string
 }
 
-func measure(fleet, others []*machine) facts {
+func measure(fleet, others []*host) facts {
 	start, f := *fleet[0].job.StartedAt, facts{}
 	for _, m := range slices.Concat(fleet, others) {
 		if m.job.StartedAt.Before(start) {
@@ -382,7 +382,7 @@ func measure(fleet, others []*machine) facts {
 	return f
 }
 
-func weigh(fleet, others []*machine) (*model.E2EMachineForecast, string) {
+func weigh(fleet, others []*host) (*model.E2EMachineForecast, string) {
 	f, n, pieces := measure(fleet, others), len(fleet), []piece(nil)
 	if math.Abs(float64(f.modelled-f.took)) > aboutSame*float64(f.took) {
 		return nil, model.E2EMachinesOffTruth
