@@ -201,7 +201,7 @@ export const navGroups: NavGroup[] = [
       {
         id: 'alerting',
         label: 'Alerting',
-        description: 'Detector rules, notification sinks and the thresholds that raise findings.',
+        description: 'Rules and detectors, notification sinks, and what both did lately.',
         icon: 'bell',
       },
     ],

@@ -3,6 +3,7 @@ import { useConfig } from '../../app/config'
 import { timeLabel, useTimeRange } from '../../app/range'
 import { Cell, Page, Segmented, Skeleton } from '../../ui'
 import { ExportsBanner } from '../exports/ExportsBanner'
+import { ExtensionPanels } from '../extensions/ExtensionPanels'
 import { useFleetRuns } from '../fleet/api'
 import { OrgScopePrompt } from './OrgScopePrompt'
 import { SetupGuide } from '../onboarding/SetupGuide'
@@ -82,6 +83,7 @@ export const OverviewPage = () => {
             <Dashboard panels={panels ?? defaultPanels} />
           </Suspense>
         )}
+        <ExtensionPanels on="home" />
       </div>
     </Page>
   )

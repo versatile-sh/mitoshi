@@ -1,0 +1,21 @@
+schema: mitoshi.extension/1
+name: robot-framework
+version: 1.0.0
+description: Reads the output.xml of Robot Framework from an artifact whose name starts with robot.
+readers:
+  - id: output
+    files: ["output.xml", "*-output.xml"]
+    artifacts: ["robot*"]
+    format: xml
+    tests: "**.test"
+    fields:
+      name: "@name"
+      suite: ^.@name
+      file: ^.@source
+      duration_s: status.@elapsed
+      message: status
+    status:
+      from: status.@status
+      passed: PASS
+      failed: FAIL
+      skipped: [SKIP, NOT RUN]

@@ -51,7 +51,7 @@ func (s *Handlers) failedTargets(repos []string, since, until time.Time) ([]scan
 func (s *Handlers) failuresOf(ctx context.Context, refs []scanRef) model.FailuresReport {
 	rep := model.FailuresReport{Causes: []model.FailureCause{}, Runs: make([]model.FailedRun, 0, len(refs))}
 	rep.Coverage.Failed = len(refs)
-	at := map[string]int{}
+	at, reading := map[string]int{}, s.viewLoader.reading()
 	for i, o := range s.heldFacts(ctx, refs) {
 		run := model.FailedRun{RunRef: refs[i].rs.RunRef, Read: o.val.analysed, Jobs: o.val.jobs, Hits: []model.CauseHit{}}
 		if run.Jobs == nil {
@@ -60,7 +60,7 @@ func (s *Handlers) failuresOf(ctx context.Context, refs []scanRef) model.Failure
 		switch {
 		case run.Read:
 			rep.Coverage.Read++
-		case s.viewLoader.busy(refKey(refs[i])):
+		case reading[refKey(refs[i])]:
 			rep.Coverage.Reading++
 		case o.pending:
 			rep.Coverage.Pending++
@@ -118,24 +118,26 @@ func (s *Handlers) Failures(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
 
-// ReadRuns starts to read the newest finished runs of the window that nobody analysed yet, a few at a time and the failed ones alone with failed=true.
+// ReadRuns starts to read the newest finished runs of the window that nobody analysed with the configuration of now, a few at a time.
+// With failed=true it reads the failed ones alone, and one that was read before is not read again: a cause does not depend on the configuration.
 func (s *Handlers) ReadRuns(w http.ResponseWriter, r *http.Request) {
 	repos, since, until, ok := s.fleetWindow(w, r)
 	if !ok {
 		return
 	}
 	var refs []scanRef
-	if r.URL.Query().Get("failed") == "true" {
+	failed := r.URL.Query().Get("failed") == "true"
+	if failed {
 		refs, _ = s.failedTargets(repos, since, until)
 	} else {
 		refs, _ = s.finishedRuns(repos, since, until, Scan{PerRepo: failedRunsPerRepo, Total: readableRunsTotal}, func(scanRef) bool { return true })
 	}
 	unread := make([]scanRef, 0, len(refs))
-	busy := 0
+	busy, reading := 0, s.viewLoader.reading()
 	for i, o := range s.heldFacts(r.Context(), refs) {
 		switch {
-		case o.val.analysed || o.pending:
-		case s.viewLoader.busy(refKey(refs[i])):
+		case o.pending, o.val.current(), failed && o.val.analysed:
+		case reading[refKey(refs[i])]:
 			busy++
 		default:
 			unread = append(unread, refs[i])

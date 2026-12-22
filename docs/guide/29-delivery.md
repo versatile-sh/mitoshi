@@ -23,7 +23,7 @@ A deploy is one of three things:
 
 A repository with GitHub deployments needs nothing from you: the page takes the environment used most, one that looks like production before the others. A repository without them has no figures until somebody says what a deploy is there. Choose the repository, then choose from the list: workflows with a name such as "deploy", "release" or "publish" come first.
 
-Your choice is kept in your browser and is part of the address, so a copied link shows the same figures to somebody else. To make it the definition of everybody, copy the YAML of the page into the [configuration](../CONFIG.md#delivery) and restart the server:
+Your choice is kept in your browser and is part of the address, so a copied link shows the same figures to somebody else. To make it the definition of everybody, copy the YAML of the page into the [configuration](../CONFIG.md#delivery), which the server follows without a restart:
 
 ```yaml
 delivery:

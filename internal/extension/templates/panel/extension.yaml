@@ -1,0 +1,15 @@
+schema: mitoshi.extension/1
+name: my-extension
+version: 0.1.0
+description: Shows the slowest workflows of two weeks.
+panels:
+  - id: slowest
+    title: Slowest workflows
+    on: [home, repository]
+    query:
+      from: runs
+      measure: duration_p95
+      by: workflow
+      since: 14d
+      limit: 8
+    chart: rank

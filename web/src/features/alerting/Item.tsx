@@ -9,11 +9,12 @@ export type ItemProps = {
   summary: ReactNode
   state: ReactNode
   facts?: ReactNode
-  yaml: string
+  actions?: ReactNode
+  yaml?: string | undefined
 }
 
-/** One alerting item as a row of id, text and actions: its title and current state, a short explanation, and a copyable YAML snippet behind the toggle in the actions column. */
-export const Item = ({ id, title, summary, state, facts, yaml }: ItemProps) => (
+/** One alerting item as a row of id, text and actions: its title and current state, a short explanation, what can be done with it, and a copyable YAML snippet behind the toggle in the actions column. */
+export const Item = ({ id, title, summary, state, facts, actions, yaml }: ItemProps) => (
   <li className="al-item">
     <span className="mono al-id">{id}</span>
     <div className="al-text">
@@ -24,9 +25,10 @@ export const Item = ({ id, title, summary, state, facts, yaml }: ItemProps) => (
         <span className="al-state">{state}</span>
       </div>
       <p className="al-summary">{summary}</p>
-      {facts ? <p className="al-facts">{facts}</p> : null}
+      {facts ? <div className="al-facts">{facts}</div> : null}
+      {actions ? <div className="al-actions">{actions}</div> : null}
     </div>
-    <YamlSnippet code={yaml} label={`${id} YAML`} />
+    {yaml ? <YamlSnippet code={yaml} label={`${id} YAML`} /> : null}
   </li>
 )
 
@@ -36,30 +38,31 @@ export const Section = ({
   title,
   count,
   blurb,
+  actions,
   children,
 }: {
   id?: string
   title: string
   count: number
   blurb?: string
+  actions?: ReactNode
   children: ReactNode
 }) => (
   <section id={id} className={id ? 'al-section section-anchor' : 'al-section'}>
     <h3 className="al-h">
       {title} <span className="muted mono">{count}</span>
+      {actions ? <span className="al-h-actions">{actions}</span> : null}
     </h3>
     {blurb ? <p className="al-blurb muted">{blurb}</p> : null}
     <ul className="al-list">{children}</ul>
   </section>
 )
 
-/** Configuration file and restart guidance for read-only alert rules. */
-export const ConfigHint = ({ file }: { file: string }) => (
-  <p className="al-note">
-    <Icon name="info" size={14} />
-    <span>
-      Edit <code>{file || 'mitoshi.yaml'}</code> and restart <code>mitoshi serve</code> to apply changes.
-      {file ? '' : ' Built-in defaults are in use.'}
-    </span>
-  </p>
-)
+/** Why a part of this page cannot be changed here. */
+export const ReadOnly = ({ reason }: { reason: string | undefined }) =>
+  reason ? (
+    <p className="al-note">
+      <Icon name="info" size={14} />
+      <span>{reason}</span>
+    </p>
+  ) : null

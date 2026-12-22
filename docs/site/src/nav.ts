@@ -34,7 +34,7 @@ export const groups: Group[] = [
     entries: [
       { slug: 'portal', icon: 'AppWindow', source: 'docs/guide/03-the-portal.md', description: 'A tour of the portal pages: pipelines, pull requests, a run, insights, failures, logs explorer and trends.' },
       { slug: 'detectors-and-diagnosis', icon: 'Stethoscope', source: 'docs/guide/09-detectors-and-diagnosis.md', description: 'The detector catalog, how findings are compared with an ideal, and how failed jobs become diagnoses.' },
-      { slug: 'alerting', icon: 'BellRinging', source: 'docs/guide/21-alerting.md', description: 'The Alerting page: detector rules, notification sinks and thresholds, and the mitoshi.yaml keys behind each.' },
+      { slug: 'alerting', icon: 'BellRinging', source: 'docs/guide/21-alerting.md', description: 'The Alerting page: rules, notification sinks and what both did lately, and the mitoshi.yaml keys behind each.' },
       { slug: 'data-sources', icon: 'Database', source: 'docs/guide/22-data-sources.md', title: 'Data sources and integrations', description: 'Webhook, active, idle and no-Actions states per repository, what each costs the GitHub quota, and the Integrations page.' },
       { slug: 'settings', icon: 'GearSix', source: 'docs/guide/23-settings.md', description: 'The Settings tabs, what each one changes and where the change is written.' },
       { slug: 'ci-cost', icon: 'CurrencyDollar', source: 'docs/guide/25-ci-cost.md', title: 'CI cost', description: 'Billable minutes and cost per repository, workflow and runner class, the editable price table and its CSV export.' },
@@ -43,6 +43,7 @@ export const groups: Group[] = [
       { slug: 'tuning', icon: 'Gauge', source: 'docs/guide/28-tuning.md', title: 'Tuning', description: 'Where the time of a pipeline goes, a model that answers what a change would do, runner sizes, caches, waste, and the YAML of each suggestion.' },
       { slug: 'delivery', icon: 'Rocket', source: 'docs/guide/29-delivery.md', title: 'Delivery', description: 'Deployment frequency, lead time for changes, change failure rate and time to restore, with the list each figure was counted from.' },
       { slug: 'interface-and-accessibility', icon: 'AppWindow', source: 'docs/guide/30-interface-and-accessibility.md', title: 'Interface and accessibility', description: 'Which controls of your interface the browser tests use, and which accessibility problems the tested pages have, from files the tests leave as artifacts.' },
+      { slug: 'extensions', icon: 'PlugsConnected', source: 'docs/guide/31-extensions.md', description: 'A folder that adds detectors, test readers, sinks, panels, runner prices or links to Mitoshi while it runs: how to write, check and install one.' },
       { slug: 'export', icon: 'ChartLine', source: 'docs/EXPORT.md', title: 'Export to Grafana and OTLP', description: 'Prometheus metrics, OTLP traces, incident sinks and the Grafana dashboard and alert rules.' },
       { slug: 'cli-tui-mcp', icon: 'TerminalWindow', source: 'docs/guide/10-cli-tui-mcp.md', description: 'Every mitoshi command and flag, the terminal dashboard keys and the tools of the read-only MCP server.' },
       { slug: 'terminal-dashboard', icon: 'Monitor', source: 'docs/TUI.md', description: 'The screens and keys of mitoshi tui, the live terminal view of runs and findings.' },
@@ -74,6 +75,7 @@ export const groups: Group[] = [
       { slug: 'configuration', icon: 'Gear', source: 'docs/guide/08-configuration.md', description: 'Tune thresholds, rules, external detectors, sinks and the dashboard with mitoshi.yaml.' },
       { slug: 'config-reference', icon: 'ListDashes', source: 'docs/CONFIG.md', title: 'Configuration reference', description: 'Every section of mitoshi.yaml with its keys, defaults and an example.' },
       { slug: 'schema', icon: 'BracketsCurly', source: 'docs/config.schema.json', title: 'Configuration schema', kind: 'schema', description: 'Every key of mitoshi.yaml with its type, default, allowed values and meaning, generated from the JSON Schema.' },
+      { slug: 'extension-schema', icon: 'BracketsCurly', source: 'docs/extension.schema.json', title: 'Extension schema', kind: 'schema', description: 'Every key of extension.yaml, the file that makes a folder an extension, with its type, limits and meaning.' },
     ],
   },
   {

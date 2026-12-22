@@ -28,6 +28,28 @@ func TestGovernorPausesBackgroundOnlyWhenItsOwnShareIsSpent(t *testing.T) {
 	}
 }
 
+func TestGovernorSetPercentKeepsWhatWasSpent(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1_700_000_000, 0)
+	g := NewGovernor(10, func() time.Time { return now })
+	reset := now.Add(30 * time.Minute)
+	spend(g, 500, 5000, 4000, reset)
+	if p := g.Pace(); !p.Paused {
+		t.Fatalf("ten percent spent = %+v, want paused", p)
+	}
+	g.SetPercent(50)
+	if p := g.Pace(); p.Paused || g.Percent() != 50 {
+		t.Fatalf("half of the limit = %+v, want it to go on", p)
+	}
+	g.SetPercent(5)
+	if p := g.Pace(); !p.Paused {
+		t.Fatalf("five percent = %+v, what was spent is forgotten", p)
+	}
+	if g.SetPercent(0); g.Percent() != DefaultBudgetPercent {
+		t.Fatalf("percent = %d, want the default", g.Percent())
+	}
+}
+
 func TestGovernorIgnoresWhatOtherToolsSpentOfTheToken(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_700_000_000, 0)

@@ -76,7 +76,7 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 	} else if s.opt.LocalUser != "" {
 		user = s.opt.LocalUser
 	}
-	ac := s.opt.Actions
+	ac := s.actions()
 	if ac == nil {
 		ac = config.Default()
 	}
@@ -115,10 +115,13 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 	if signedIn {
 		doc["features"] = dto.FeaturesView{Features: ac.Features, AI: s.opt.AI.Assistant()}
 		doc["dashboard"] = ac.Dashboard
+		if x := s.extensionsView(); x != nil {
+			doc["extensions"] = x
+		}
 		if live, ok := s.settings.LiveDashboard(); ok {
 			doc["dashboard"] = live
 		}
-		doc["sinks"] = dto.MaskSinks(ac.Sinks, s.sinkReader(repos))
+		doc["sinks"] = dto.MaskSinks(ac.SinkSpecs(), s.sinkReader(repos))
 		if open := s.badgeViews(ac, s.sinkReader(repos)); len(open) > 0 {
 			doc["badges"] = open
 		}

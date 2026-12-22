@@ -103,6 +103,22 @@ The files about [the interface and its accessibility](guide/30-interface-and-acc
 - **Retention.** Embedding rows whose line was removed by log retention are deleted by the next embedding job of the tenant; the start-up fan-out lists tenants from `job_logs` and `chunk_embeddings`, so a tenant whose lines all expired is still cleaned.
 - **Prompt injection.** Lines returned by the tool are untrusted CI output and stay under the `untrusted` key of the tool result like every other log text.
 
+## Extensions
+
+An [extension](guide/31-extensions.md) is a folder on the disk of the server that adds detectors, test readers, sinks, panels, prices or links. Whoever can write in that directory decides what Mitoshi does with the runs, so it has the trust of the configuration file.
+
+| An extension can | An extension cannot |
+| --- | --- |
+| Raise findings, always under its own name, and add test results to runs | Change or hide what another extension or a built-in detector says |
+| Send what its template says of a run to an address that the operator put in a variable `MITOSHI_EXT_*` or in the directory of secrets | As data, read any other variable or a file outside its folder and that directory, or follow a redirect with a secret |
+| Add a chart over data the reader of the page may already see, and a link whose values are escaped | Run a script in the page, or show a person a repository they may not read |
+| Run a program of its own, when the operator allows programs: no shell, an empty environment, limits on time, output and how many run at once | Be installed, or allowed to run a program, through the page or the API |
+
+- A program is not in a sandbox: it has the rights of the user that runs the server. Programs are off on a team server until `extensions.programs: true`; `pins` and `pinned_only` accept only content that was reviewed.
+- The directory is never one of a repository, and a configuration that was found by its name in a working directory may not name one.
+- Every load, change, removal, refusal, switch and reading by hand is an audit entry with the digest of the folder.
+- Reports and texts that came from a run are data: a mapping has limits on size, depth and results, and a template escapes each value for the place it stands in.
+
 ## Retention
 
 | Data | Default | Setting |

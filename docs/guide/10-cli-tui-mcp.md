@@ -15,6 +15,7 @@ On this machine:
   analyze         one run as data, a report or a prompt
   mcp             the same answers for an AI agent
   run             run commands or a workflow job here, recorded
+  extension       write, check and list extensions
   token           the token to send data to a server
   app             a GitHub App for serve, instead of your token
 
@@ -203,6 +204,32 @@ On a local server use `mitoshi token` (no `--server`) for the bearer. The endpoi
 | `--server` | `http://127.0.0.1:7788` | The local server that shows the run live |
 | `--ingest-token` | | Ingest token of that server; without it, the one it left in its token file |
 | `--store` | `file:$XDG_STATE_HOME/mitoshi` | Where the run is kept |
+
+## extension
+
+An [extension](../CONFIG.md#extensions) is a folder that adds detectors, test readers, sinks, panels, runner prices or links to `serve` or to a team server.
+
+| Command | What it does |
+|---|---|
+| `mitoshi extension new <kind> <name>` | Writes a folder to start from. The kinds are `detector`, `test-reader`, `sink`, `panel`, `prices` and `link` |
+| `mitoshi extension check <folder>` | Reads it as a server does and says what is wrong, with the file and the line, or what it would do: the findings in a run that is made up, the results in its sample reports, the message for each event, and where its links lead. It sends nothing, and it runs the programs of the extension on this machine |
+| `mitoshi extension list` | Shows each extension of the folder that `serve` loads: name, version, what it adds, its digest and what is wrong. The digest is the value for [`extensions.pins`](../CONFIG.md#extensions) |
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--program` | `false` | With `new`: write a program instead of data, for a `detector` or a `test-reader` |
+| `--dir` | | With `new`: the folder to write it in, else the one you are in. With `list`: the folder to read, else the one of `serve` |
+| `--sample` | | With `check`: a report for its test readers, else the files in its folder `samples` |
+| `--config` | | With `list`: the configuration that says where the extensions are |
+| `--format` | `text` | With `check` and `list`: `text` or `json` |
+
+```sh
+mitoshi extension new sink our-chat
+mitoshi extension check our-chat
+mv our-chat ~/.config/mitoshi/extensions/
+```
+
+Exit status: `0` when nothing is wrong, `1` when `check` found something or the command could not do its work, `2` for a usage error. `check` in the workflow of the repository that holds your extensions keeps a broken one from reaching the server.
 
 ## token
 

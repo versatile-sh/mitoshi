@@ -42,6 +42,7 @@ func groups() []group {
 			{"analyze", "one run as data, a report or a prompt", report.Main},
 			{"mcp", "the same answers for an AI agent", mcp.Main},
 			{"run", "run commands or a workflow job here, recorded", local.Main},
+			{"extension", "write, check and list extensions", server.MainExtension},
 			{"token", "the token to send data to a server", server.MainToken},
 			{"app", "a GitHub App for serve, instead of your token", server.MainApp},
 		}},

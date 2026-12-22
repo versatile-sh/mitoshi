@@ -204,7 +204,7 @@ func (s *Handlers) budgetOf(p cost.Prices, repo string) int64 {
 	if p.Budget != nil {
 		return p.Budget.Of(repo)
 	}
-	return s.opt.Actions.Budget(repo)
+	return s.actions().Budget(repo)
 }
 
 func csvMicros(v *int64) string {

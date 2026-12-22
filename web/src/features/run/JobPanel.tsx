@@ -17,6 +17,8 @@ import {
   Tip,
   Tooltip,
 } from '../../ui'
+import { ExtensionLinks } from '../extensions/ExtensionLinks'
+import { runValues } from '../extensions/read'
 import { stepDuration } from './derive'
 import { Footprint } from './Footprint'
 import { JobNotes } from './JobNotes'
@@ -114,6 +116,10 @@ export const JobPanel = ({
       actions={
         <>
           {toggle}
+          <ExtensionLinks
+            on="job"
+            values={{ ...runValues(view.run), job_id: job.id, job: job.name, runner: job.runner_name }}
+          />
           {job.url ? <LinkButton href={job.url} icon="external" external label="Open job on GitHub" /> : null}
         </>
       }

@@ -107,6 +107,7 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 	}
 	reads, every := 0, model.EveryJobTests(ctx)
 	var browser []model.TestCase
+	more := d.readerPass(repo, base, runID)
 	t := turn{slots: testSlots}
 	defer t.free()
 	for _, a := range list {
@@ -139,6 +140,9 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 		var err error
 		if !cached {
 			got, err = d.artifactTests(ctx, repo, base, a, &t)
+		}
+		if report {
+			err = more.add(ctx, a, &got, err, &t)
 		}
 		if err != nil {
 			if ctx.Err() != nil {

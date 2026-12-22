@@ -8,6 +8,7 @@ import { OverviewPage } from '../features/overview/OverviewPage'
 import { NotFoundPage } from '../features/onboarding/NotFoundPage'
 import { Shell } from '../shell/Shell'
 import { ConfigProvider } from './config'
+import { ExtensionPartsProvider } from '../features/extensions/parts'
 import { usePageAddress } from './navigate'
 import {
   AlertingPage,
@@ -136,17 +137,19 @@ export const App = ({ config }: { config: AppConfig }) => {
     )
   return (
     <ConfigProvider value={config}>
-      <Shell>
-        <ShownHashProvider value={hash}>
-          <ShownSignal />
-          <Boundary fallback={crash} resetKey={hash}>
-            <Suspense fallback={<RouteFallback route={route} />}>
-              <Page route={route} mode={config.mode} />
-            </Suspense>
-          </Boundary>
-          <PageMotion address={hash} />
-        </ShownHashProvider>
-      </Shell>
+      <ExtensionPartsProvider>
+        <Shell>
+          <ShownHashProvider value={hash}>
+            <ShownSignal />
+            <Boundary fallback={crash} resetKey={hash}>
+              <Suspense fallback={<RouteFallback route={route} />}>
+                <Page route={route} mode={config.mode} />
+              </Suspense>
+            </Boundary>
+            <PageMotion address={hash} />
+          </ShownHashProvider>
+        </Shell>
+      </ExtensionPartsProvider>
     </ConfigProvider>
   )
 }

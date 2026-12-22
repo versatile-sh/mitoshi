@@ -568,11 +568,21 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   },
   alerting: {
     title: 'Alerting',
-    summary: 'The detector rules, where findings are sent and the limits that raise them.',
+    summary:
+      'What raises a finding, where it is sent, and what both did lately. A change is in force at once.',
     panels: [
-      { name: 'Rules', text: 'Each rule with its severity and the limit that raises it.' },
-      { name: 'Sinks', text: 'Each sink with the host of its URL only; secrets are never shown.' },
-      { name: 'Thresholds', text: 'The limits a run is compared against before a finding is raised.' },
+      {
+        name: 'Rules',
+        text: 'Your rules, the ones of extensions and the built-in detectors, each with a switch and how many of the last runs it flags.',
+      },
+      {
+        name: 'Sinks',
+        text: 'Each sink with the host of its address only, what it sent last, and a test message. Secrets are never shown.',
+      },
+      {
+        name: 'Lately',
+        text: 'The rules that fired in the last runs, and the messages that were sent or failed.',
+      },
     ],
   },
   access: {

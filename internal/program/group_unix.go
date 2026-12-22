@@ -1,6 +1,6 @@
 //go:build unix
 
-package detect
+package program
 
 import (
 	"os/exec"
@@ -13,7 +13,9 @@ func setProcessGroup(cmd *exec.Cmd) {
 
 func killProcess(cmd *exec.Cmd) {
 	if p := cmd.Process; p != nil {
-		_ = syscall.Kill(-p.Pid, syscall.SIGKILL)
+		killChildren(cmd)
 		_ = p.Kill()
 	}
 }
+
+func killChildren(cmd *exec.Cmd) { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }

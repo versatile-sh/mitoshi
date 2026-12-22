@@ -1,0 +1,12 @@
+schema: mitoshi.extension/1
+name: my-extension
+version: 0.1.0
+description: Says which steps install packages for too long.
+rules:
+  - id: INSTALL001
+    title: Installing the packages takes too long
+    severity: medium
+    when:
+      step_name: "(?i)install"
+      duration_s: ">120"
+    action: Keep the packages in a cache between the runs.

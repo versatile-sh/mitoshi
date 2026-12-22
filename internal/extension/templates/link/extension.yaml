@@ -1,0 +1,9 @@
+schema: mitoshi.extension/1
+name: my-extension
+version: 0.1.0
+description: Opens the logs of a run or a job in our log system.
+links:
+  - id: logs
+    title: Logs
+    on: [run, job]
+    url: https://logs.example.com/search?q={repo}%20{run_id}&from={started_at}&to={completed_at}

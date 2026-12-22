@@ -9,6 +9,8 @@ import { Badge, Icon, LinkButton, RouteLink, StatusIcon, Switch, RelativeTime } 
 import { useOverviewData } from '../overview/api'
 import { HealthDot, healthText } from '../repos/RepoHealth'
 import { isLocalRepo } from '../fleet/derive'
+import { ExtensionLinks } from '../extensions/ExtensionLinks'
+import { repoValues } from '../extensions/read'
 import { repoTabLabel } from './tabs'
 
 const readers = repoTabs.filter(readsVariables).map((t) => repoTabLabel[t])
@@ -37,6 +39,7 @@ export const RepoHeader = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
         {tab === 'trends' && config.mode !== 'demo' ? (
           <Switch label="Compare to previous period" checked={compare} onChange={setCompare} />
         ) : null}
+        <ExtensionLinks on="repository" values={repoValues(repo)} />
         {isLocalRepo(repo) ? null : (
           <LinkButton href={`https://github.com/${repo}`} icon="external" external>
             Open on GitHub

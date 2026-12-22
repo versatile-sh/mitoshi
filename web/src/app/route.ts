@@ -77,6 +77,7 @@ export const settingsTabs = [
   'tokens',
   'cost',
   'orgs',
+  'extensions',
   'ai',
   ...settingsSections,
 ] as const
@@ -105,7 +106,7 @@ export type WorkflowView = (typeof workflowViews)[number]
 /** The workflow selected in the Workflows tab, by its file path, and what is shown for it. */
 export type WorkflowPick = { workflow?: string; view?: WorkflowView }
 
-export const alertingTabs = ['rules', 'sinks', 'thresholds'] as const
+export const alertingTabs = ['rules', 'sinks', 'lately'] as const
 export type AlertingTab = (typeof alertingTabs)[number]
 
 export const pickTabs = ['insights', 'logs'] as const
@@ -397,6 +398,7 @@ const parseHash = (hash: string): Route => {
   }
   if (head === 'integrations') return settingsRoute('integrations', query)
   if (head === 'audit') return settingsRoute('audit', query)
+  if (head === 'alerting' && parts[1] === 'thresholds') return settingsRoute('detectors', query)
   if (head === 'alerting') return { name: 'alerting', tab: isAlertingTab(parts[1]) ? parts[1] : 'rules' }
   if (head === 'settings') return settingsRoute(isSettingsTab(parts[1]) ? parts[1] : undefined, query)
   const page = own(pages, head)

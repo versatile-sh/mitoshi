@@ -14,8 +14,10 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/export"
+	"github.com/versatile-sh/mitoshi/internal/extension"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/notify"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/accessapi"
 	"github.com/versatile-sh/mitoshi/internal/server/aiapi"
@@ -48,6 +50,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/stream"
 	"github.com/versatile-sh/mitoshi/internal/server/tokenapi"
 	"github.com/versatile-sh/mitoshi/internal/server/tokens"
+	"github.com/versatile-sh/mitoshi/internal/settings"
 	"github.com/versatile-sh/mitoshi/web"
 )
 
@@ -83,7 +86,7 @@ type Deps struct {
 	AuditStreams    *auditstream.Streamer
 }
 
-// Options select the mode and the security posture of a Server.
+// Options select the mode and the security posture of a Server. Current returns the configuration in force and Extensions what the extensions add to it; Actions is one that never changes, for a caller without Current.
 type Options struct {
 	Mode            string
 	Repos           []string
@@ -106,6 +109,8 @@ type Options struct {
 	Limits          guard.Limits
 	LocalRuns       bool
 	Actions         *config.Config
+	Current         func() *config.Config
+	Extensions      func() *extension.Set
 	Retention       *retention.Sweeper
 	LocalUser       string
 	AI              core.AIOptions
@@ -230,7 +235,7 @@ func New(deps Deps, opt Options) *Server {
 	s.mcpLimiter, s.mcpStore = limiter, mcpStore
 	s.mcpH = s.newMCP()
 	s.aiH = s.newAI()
-	s.integrationsH = integrations.New(integrations.Config{G: s.guard, MCP: s.mcpH, Hub: deps.Hub, Identity: deps.Identity, Actions: opt.Actions, Auth: opt.Auth, WebhookSecret: opt.WebhookSecret, Mode: opt.Mode, App: s.settings.App, Metrics: s.metrics, Health: s.health, HookClient: deps.HookClient, PublicURL: opt.PublicURL, Repos: s.repos})
+	s.integrationsH = integrations.New(integrations.Config{G: s.guard, MCP: s.mcpH, Hub: deps.Hub, Identity: deps.Identity, Actions: s.configNow, Auth: opt.Auth, WebhookSecret: opt.WebhookSecret, Mode: opt.Mode, App: s.settings.App, Metrics: s.metrics, Health: s.health, HookClient: deps.HookClient, PublicURL: opt.PublicURL, Repos: s.repos})
 	s.streamH = s.newStream()
 	if deps.Export != nil {
 		deps.Export.SetRates(func() map[string]int { return s.api.CiRates(context.Background()) })
@@ -423,6 +428,17 @@ func (a apiSettings) LiveDashboard() (config.Dashboard, bool) { return a.s.setti
 
 func (a apiSettings) PreferencesAvailable() bool { return a.s.settingsH.PreferencesAvailable() }
 
+func (a apiSettings) Alerting() settings.Alerting { return a.s.settings.Alerting() }
+
+func (a apiSettings) Deliveries() []notify.Delivery { return a.s.settings.Deliveries() }
+
+func (s *Server) configNow() *config.Config {
+	if s.opt.Current != nil {
+		return s.opt.Current()
+	}
+	return s.opt.Actions
+}
+
 func (s *Server) newAPI() *api.Handlers {
 	cfg := api.Config{
 		G:             s.guard,
@@ -448,7 +464,7 @@ func (s *Server) newAPI() *api.Handlers {
 		StoreLater:    s.deps.Platform.StoreLater,
 		Mode:          s.opt.Mode,
 		OptRepos:      s.opt.Repos,
-		Actions:       s.opt.Actions,
+		Actions:       s.configNow,
 		Auth:          s.opt.Auth,
 		Retention:     s.opt.Retention,
 		LocalUser:     s.opt.LocalUser,
@@ -465,6 +481,7 @@ func (s *Server) newAPI() *api.Handlers {
 		Rediscover:    s.deps.Rediscover,
 		Listing:       s.deps.Listing,
 		E2E:           s.deps.E2E,
+		Extensions:    s.opt.Extensions,
 	}
 	if id := s.deps.Identity; id != nil {
 		cfg.Identity = func(ctx context.Context, repo string) (string, *int) {

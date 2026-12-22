@@ -135,6 +135,9 @@ func (t tunable) check(v float64) error {
 }
 
 func knownID(id string) bool {
+	if OfExtension(id) {
+		return true
+	}
 	for _, d := range Catalog() {
 		if d.ID() == id {
 			return true
@@ -227,7 +230,7 @@ type BuildSpec struct {
 }
 
 // Build returns the catalog plus spec.Extra without the disabled IDs, each wrapped by its MinSavingKey floor when set.
-// It fails on an unknown disabled ID or an Extra detector whose ID is already taken.
+// It fails on an Extra detector whose ID is already taken and on an unknown disabled ID, unless it is one of an extension, which may not be installed now.
 func Build(spec BuildSpec) ([]model.Detector, error) {
 	all := Catalog()
 	taken := map[string]bool{}
@@ -243,7 +246,7 @@ func Build(spec BuildSpec) ([]model.Detector, error) {
 	}
 	off := map[string]bool{}
 	for _, id := range spec.Disable {
-		if !taken[id] {
+		if !taken[id] && !OfExtension(id) {
 			return nil, fmt.Errorf("cannot disable unknown detector %q", id)
 		}
 		off[id] = true

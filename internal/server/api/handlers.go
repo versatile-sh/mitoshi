@@ -11,8 +11,10 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/export"
+	"github.com/versatile-sh/mitoshi/internal/extension"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/notify"
 	"github.com/versatile-sh/mitoshi/internal/platform/logs"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
@@ -23,6 +25,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/server/uireport"
+	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
 // Discovery reports how repositories are discovered for a session and adds the discovered ones to a repository list.
@@ -37,6 +40,8 @@ type Settings interface {
 	Followed() []string
 	LiveDashboard() (config.Dashboard, bool)
 	PreferencesAvailable() bool
+	Alerting() settings.Alerting
+	Deliveries() []notify.Delivery
 }
 
 type deps struct {
@@ -63,7 +68,7 @@ type deps struct {
 type opt struct {
 	Mode         string
 	Repos        []string
-	Actions      *config.Config
+	Actions      func() *config.Config
 	Auth         *auth.Auth
 	Retention    *retention.Sweeper
 	LocalUser    string
@@ -74,6 +79,7 @@ type opt struct {
 	Org          string
 	GitHubWrite  bool
 	GitHubReason string
+	Extensions   func() *extension.Set
 }
 
 // Config carries the collaborators of Handlers; Hub is required.
@@ -107,7 +113,7 @@ type Config struct {
 	E2E           *e2e.Service
 	Mode          string
 	OptRepos      []string
-	Actions       *config.Config
+	Actions       func() *config.Config
 	Auth          *auth.Auth
 	Retention     *retention.Sweeper
 	LocalUser     string
@@ -120,6 +126,7 @@ type Config struct {
 	GitHubActions bool
 	GitHubReason  string
 	Scan          Scan
+	Extensions    func() *extension.Set
 }
 
 // Handlers are the dashboard endpoints: reads, and the audited quarantine of flaky tests.
@@ -134,9 +141,12 @@ type Handlers struct {
 	live        func(r *http.Request) (*auth.Session, bool)
 	discovery   Discovery
 	settings    Settings
+	started     time.Time
 	oidc        RunVerifier
 	timings     *httpx.Limiter
 	media       *httpx.Limiter
+	tries       *httpx.Limiter
+	effects     chan struct{}
 	e2e         *e2e.Service
 	e2eCache    *memo.Cache[e2eOfRepo]
 	ui          *uireport.Service
@@ -156,6 +166,13 @@ type Handlers struct {
 	cardSem     chan struct{}
 }
 
+func (s *Handlers) actions() *config.Config {
+	if s.opt.Actions == nil {
+		return nil
+	}
+	return s.opt.Actions()
+}
+
 // New builds Handlers from cfg.
 func New(cfg Config) *Handlers {
 	h := &Handlers{
@@ -169,6 +186,7 @@ func New(cfg Config) *Handlers {
 		opt: opt{
 			Mode: cfg.Mode, Repos: cfg.OptRepos, Actions: cfg.Actions, Auth: cfg.Auth, Retention: cfg.Retention,
 			LocalUser: cfg.LocalUser, LocalRuns: cfg.LocalRuns, OIDCEnabled: cfg.OIDCEnabled, IngestToken: cfg.IngestToken, AI: cfg.AI, Org: cfg.Org, GitHubWrite: cfg.GitHubActions, GitHubReason: cfg.GitHubReason,
+			Extensions: cfg.Extensions,
 		},
 		repos:     cfg.Repos,
 		cache:     cfg.Cache,
@@ -177,9 +195,12 @@ func New(cfg Config) *Handlers {
 		live:      cfg.Live,
 		discovery: cfg.Discovery,
 		settings:  cfg.Settings,
+		started:   cfg.Now().UTC(),
 		oidc:      cfg.OIDC,
 		timings:   httpx.NewLimiter(1, 10, cfg.Now),
 		media:     httpx.NewLimiter(e2eMediaRate, e2eMediaBurst, cfg.Now),
+		tries:     httpx.NewLimiter(5, 20, cfg.Now),
+		effects:   make(chan struct{}, effectAtOnce),
 		e2e:       cfg.E2E,
 		lightWait: lightWait,
 		scan:      cfg.Scan,
@@ -187,7 +208,7 @@ func New(cfg Config) *Handlers {
 		cardSem:   make(chan struct{}, overviewWorkers),
 	}
 	if h.e2e == nil {
-		h.e2e = e2e.New(e2e.Config{Source: cfg.Source, Store: cfg.Store, Branches: cfg.Branches, Globs: cfg.Actions.TestArtifactGlobs, Media: cfg.Actions.TestMedia, Log: cfg.Log, Now: cfg.Now})
+		h.e2e = e2e.New(e2e.Config{Source: cfg.Source, Store: cfg.Store, Branches: cfg.Branches, Globs: func() []string { return h.actions().TestArtifactGlobs() }, Media: func() bool { return h.actions().TestMedia() }, Log: cfg.Log, Now: cfg.Now})
 	}
 	h.e2eCache = memo.NewCache[e2eOfRepo](memo.APICacheTTL, cfg.Now)
 	h.ui, h.uiCache = newUI(cfg, h.e2e), memo.NewCache[model.UIFleet](memo.APICacheTTL, cfg.Now)
@@ -212,6 +233,10 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	}
 	mux.HandleFunc("GET /api/config", s.Config)
 	mux.HandleFunc("GET /api/alerting", s.Alerting)
+	mux.HandleFunc("GET /api/alerting/recent", s.RecentAlerts)
+	mux.HandleFunc("GET /api/alerting/effect", s.AlertEffect)
+	mux.HandleFunc("POST /api/alerting/effect", s.TryAlert)
+	mux.HandleFunc("GET /api/panel", s.Panel)
 	mux.HandleFunc("GET /api/runs", s.Runs)
 	mux.HandleFunc("GET /api/sync", s.Sync)
 	mux.HandleFunc("GET /api/run", s.Run)

@@ -172,7 +172,7 @@ func (s *Handlers) askedPrices(w http.ResponseWriter, r *http.Request) (cost.Pri
 }
 
 func (s *Handlers) modelConfig() model.Config {
-	return configOf(s.opt.Actions)
+	return configOf(s.actions())
 }
 
 func configOf(c *config.Config) model.Config {

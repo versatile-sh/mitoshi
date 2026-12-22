@@ -1,0 +1,9 @@
+schema: mitoshi.extension/1
+name: google-chat
+version: 1.0.0
+description: Tells a space of Google Chat about failed runs and high findings.
+sinks:
+  - id: space
+    url_env: MITOSHI_EXT_GOOGLE_CHAT_URL
+    on: [failure, "finding:high"]
+    body_file: message.json

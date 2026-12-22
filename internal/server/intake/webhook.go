@@ -36,18 +36,22 @@ func LocalWebhookSecret(getenv func(string) string) []byte {
 	return nil
 }
 
-// WithTuning applies the polling reconcile and idle settings on top of the default live options.
-func WithTuning(o live.Options, p config.Polling) live.Options {
-	o.Reconcile, o.IdleMax = defaultReconcile, defaultIdleMax
+// Tuning is the polling section as a poller takes it, with the defaults of a server where the section says nothing.
+func Tuning(p config.Polling) live.Tuning {
+	t := live.Tuning{Reconcile: defaultReconcile, IdleMax: defaultIdleMax, HookTTL: time.Duration(p.HookWindowS) * time.Second}
 	if p.ReconcileS > 0 {
-		o.Reconcile = time.Duration(p.ReconcileS) * time.Second
-	}
-	if p.HookWindowS > 0 {
-		o.HookTTL = time.Duration(p.HookWindowS) * time.Second
+		t.Reconcile = time.Duration(p.ReconcileS) * time.Second
 	}
 	if p.IdleMaxS > 0 {
-		o.IdleMax = time.Duration(p.IdleMaxS) * time.Second
+		t.IdleMax = time.Duration(p.IdleMaxS) * time.Second
 	}
+	return t
+}
+
+// WithTuning applies the polling reconcile and idle settings on top of the default live options.
+func WithTuning(o live.Options, p config.Polling) live.Options {
+	t := Tuning(p)
+	o.Reconcile, o.HookTTL, o.IdleMax = t.Reconcile, t.HookTTL, t.IdleMax
 	return o
 }
 

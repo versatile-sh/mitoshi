@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://versatile.sh/schemas/mitoshi-extension.json",
+  "title": "mitoshi extension",
+  "description": "extension.yaml, the file that makes a folder an extension.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "name", "version", "description"],
+  "properties": {
+    "schema": { "const": "mitoshi.extension/1" },
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$", "description": "The name of the folder." },
+    "version": { "type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$" },
+    "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "rules": {
+      "description": "Detectors as data, with the keys that a rule of the configuration has.",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "when", "severity"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9_-]{1,31}$" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+          "action": { "type": "string", "maxLength": 300 },
+          "when": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "step_name": { "type": "string", "maxLength": 256, "description": "Regular expression (RE2) matched anywhere in the step name." },
+              "job_name": { "type": "string", "maxLength": 256, "description": "Regular expression (RE2) matched anywhere in the job name." },
+              "conclusion": { "$ref": "#/$defs/words" },
+              "duration_s": { "$ref": "#/$defs/comparison" },
+              "pct_of_job": { "$ref": "#/$defs/comparison" },
+              "cpu_p95": { "$ref": "#/$defs/comparison" },
+              "mem_peak_pct": { "$ref": "#/$defs/comparison" },
+              "queue_s": { "$ref": "#/$defs/comparison" }
+            }
+          }
+        }
+      }
+    },
+    "detectors": {
+      "description": "Detector programs: the run as one line of JSON (mitoshi/external/1) on stdin, one finding on each line of stdout, 5 s.",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "exec"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "exec": { "$ref": "#/$defs/program" },
+          "args": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "readers": {
+      "description": "Test readers: a mapping from a JSON, NDJSON or XML report to test results, or a program that reads the report on stdin and writes one result on each line, 10 s.",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "files"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "files": { "$ref": "#/$defs/words", "description": "Patterns for the names of the reports, such as *-results.json." },
+          "artifacts": { "$ref": "#/$defs/words", "description": "Patterns for the artifacts to look in, next to the ones that Mitoshi reads already." },
+          "format": { "enum": ["json", "ndjson", "xml"] },
+          "tests": { "$ref": "#/$defs/path", "description": "Where the tests are; without it the document itself is the list." },
+          "where": { "type": "object", "description": "Paths and the words that they must hold for an entry to count as a test.", "additionalProperties": { "$ref": "#/$defs/words" } },
+          "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": { "$ref": "#/$defs/path" },
+              "suite": { "$ref": "#/$defs/path" },
+              "file": { "$ref": "#/$defs/path" },
+              "project": { "$ref": "#/$defs/path" },
+              "duration_s": { "$ref": "#/$defs/path" },
+              "duration_ms": { "$ref": "#/$defs/path" },
+              "duration_ns": { "$ref": "#/$defs/path" },
+              "message": { "$ref": "#/$defs/path" }
+            }
+          },
+          "status": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["passed", "failed"],
+            "properties": {
+              "from": { "$ref": "#/$defs/path" },
+              "passed": { "$ref": "#/$defs/words" },
+              "failed": { "$ref": "#/$defs/words" },
+              "error": { "$ref": "#/$defs/words" },
+              "skipped": { "$ref": "#/$defs/words" },
+              "flaky": { "$ref": "#/$defs/words" }
+            }
+          },
+          "exec": { "$ref": "#/$defs/program" },
+          "args": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "sinks": {
+      "description": "HTTP requests that are sent for an event.",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "url_env": { "$ref": "#/$defs/env" },
+          "url_file": { "$ref": "#/$defs/secretFile" },
+          "method": { "enum": ["POST", "PUT", "PATCH"], "default": "POST" },
+          "headers": {
+            "type": "object",
+            "maxProperties": 20,
+            "additionalProperties": {
+              "oneOf": [
+                { "type": "string" },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "prefix": { "type": "string", "description": "Text before the value, such as \"Bearer \"." },
+                    "value": { "type": "string" },
+                    "env": { "$ref": "#/$defs/env" },
+                    "file": { "$ref": "#/$defs/secretFile" }
+                  }
+                }
+              ]
+            }
+          },
+          "body": { "type": "string", "description": "The template of the message, on one line." },
+          "body_file": { "type": "string", "description": "The file of the extension that holds the template of the message." },
+          "on": { "$ref": "#/$defs/words", "description": "failure, regression, finding:<severity>, broken_test or flaky_rate:<0-99>. Default: failure." },
+          "repos": { "$ref": "#/$defs/words", "description": "owner/name or owner/*. Default: every repository." }
+        }
+      }
+    },
+    "panels": {
+      "description": "Panels over the runs, jobs, findings and tests that Mitoshi has.",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "query", "chart"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "on": { "$ref": "#/$defs/words", "description": "home, repository or run. Default: home." },
+          "chart": { "enum": ["line", "area", "bars", "stack", "rank", "table", "heat", "histogram", "stat"] },
+          "query": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "measure"],
+            "properties": {
+              "from": { "enum": ["runs", "jobs", "findings", "tests"] },
+              "measure": { "type": "string", "description": "count, failures, failure_rate or flaky; duration, queue or cost with _avg, _p50, _p95, _sum or _max; the bare name for a histogram." },
+              "by": { "$ref": "#/$defs/words", "description": "One or two names: hour, day or week for a chart over time, and then repo, workflow, branch and the other names of what is counted." },
+              "where": { "type": "object", "additionalProperties": { "$ref": "#/$defs/words" }, "description": "Names and the words they must have; a * at the end stands for any ending." },
+              "since": { "type": "string", "pattern": "^[1-9][0-9]{0,3}[hd]$", "default": "7d" },
+              "limit": { "type": "integer", "minimum": 1, "maximum": 20, "default": 8 }
+            }
+          }
+        }
+      }
+    },
+    "links": {
+      "description": "Links that pages show, with places in braces such as {run_id}.",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "on", "url"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "on": { "$ref": "#/$defs/words", "description": "repository, run, job, test or pull_request." },
+          "url": { "type": "string", "pattern": "^https?://[^{}/]+", "maxLength": 1000 }
+        }
+      }
+    },
+    "prices": {
+      "description": "Price per runner-minute by runner label. A price of the configuration wins over one of an extension.",
+      "type": "object",
+      "additionalProperties": { "type": "number", "minimum": 0 }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+    "program": { "type": "string", "minLength": 1, "description": "A program in the folder of the extension, such as ./check.py." },
+    "path": { "type": "string", "maxLength": 200, "description": "Names with dots between them. * is every entry, ** any depth, ^ the object around, ^^ every object around, #key the own name, @name an attribute." },
+    "env": { "type": "string", "pattern": "^MITOSHI_EXT_[A-Z0-9_]+$", "description": "An environment variable of the server." },
+    "secretFile": { "type": "string", "minLength": 1, "description": "The name of a file in the secrets folder, without a path." },
+    "words": { "oneOf": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }, { "type": "array", "items": { "type": ["string", "number", "boolean"] } }] },
+    "comparison": { "type": "string", "pattern": "^\\s*(>=|<=|==|!=|>|<)\\s*-?[0-9]+(\\.[0-9]+)?\\s*$", "description": "An operator and a number, quoted: \">120\"." }
+  }
+}

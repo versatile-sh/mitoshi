@@ -320,7 +320,8 @@ describe('alerting', () => {
     expect(parseRoute('#/alerting')).toEqual({ name: 'alerting', tab: 'rules' })
     expect(parseRoute('#/alerting/rules')).toEqual({ name: 'alerting', tab: 'rules' })
     expect(parseRoute('#/alerting/sinks')).toEqual({ name: 'alerting', tab: 'sinks' })
-    expect(parseRoute('#/alerting/thresholds')).toEqual({ name: 'alerting', tab: 'thresholds' })
+    expect(parseRoute('#/alerting/lately')).toEqual({ name: 'alerting', tab: 'lately' })
+    expect(parseRoute('#/alerting/thresholds')).toEqual({ name: 'settings', tab: 'detectors' })
     expect(parseRoute('#/alerting/nowhere')).toEqual({ name: 'alerting', tab: 'rules' })
   })
 })
@@ -468,7 +469,7 @@ describe('href', () => {
       { name: 'setup', token: 'a1b2-c3', error: 'github_refused' },
       { name: 'alerting', tab: 'rules' },
       { name: 'alerting', tab: 'sinks' },
-      { name: 'alerting', tab: 'thresholds' },
+      { name: 'alerting', tab: 'lately' },
       ...repoTabs.map((tab): Route => ({ name: 'repo', repo: 'o/r', tab })),
     ]
     for (const route of routes) expect(parseRoute(href(route))).toEqual(route)

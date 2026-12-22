@@ -56,6 +56,7 @@ type server struct {
 	dsn   string
 	inbox *inbox
 	on    []string
+	clock sync.Mutex
 	now   time.Time
 
 	st   model.Store
@@ -80,7 +81,11 @@ func (sv *server) start() {
 	if sv.st, err = store.Open(sv.dsn); err != nil {
 		sv.t.Fatal(err)
 	}
-	clock := func() time.Time { return sv.now }
+	clock := func() time.Time {
+		sv.clock.Lock()
+		defer sv.clock.Unlock()
+		return sv.now
+	}
 	specs := []notify.Spec{{Type: notify.TypeGeneric, URLEnv: "U", On: sv.on}}
 	if sv.n, err = notify.New(context.Background(), specs, notify.Options{Now: clock, Getenv: func(string) string { return sv.inbox.URL }}); err != nil {
 		sv.t.Fatal(err)
@@ -93,6 +98,12 @@ func (sv *server) start() {
 		cfg.AlertsSince = sv.now
 	}
 	sv.s = New(cfg)
+}
+
+func (sv *server) setNow(now time.Time) {
+	sv.clock.Lock()
+	defer sv.clock.Unlock()
+	sv.now = now
 }
 
 func (sv *server) stop() {
@@ -137,7 +148,7 @@ func resultsOf(run model.Run, outcomes map[string]model.E2EOutcome) model.E2ERec
 
 func (sv *server) finish(run model.Run, outcomes map[string]model.E2EOutcome) {
 	sv.t.Helper()
-	sv.now = later(sv.now, endOf(run).Add(time.Minute))
+	sv.setNow(later(sv.now, endOf(run).Add(time.Minute)))
 	sv.rec = func(run model.Run) model.E2ERecord { return resultsOf(run, outcomes) }
 	if _, err := sv.s.load(context.Background(), run); err != nil {
 		sv.t.Fatal(err)
@@ -188,7 +199,7 @@ func TestAStoreThatForgetsNeverRepeatsAnAlert(t *testing.T) {
 			for id := int64(1); id <= 4; id++ {
 				sv.finish(runOf(id), map[string]model.E2EOutcome{"pay": sequence[id-1]})
 			}
-			sv.now = sv.now.Add(time.Minute)
+			sv.setNow(sv.now.Add(time.Minute))
 			sv.restart()
 			for _, id := range reread {
 				sv.finish(runOf(id), map[string]model.E2EOutcome{"pay": sequence[id-1]})
@@ -246,7 +257,7 @@ func TestARunThatIsReadLateRaisesNothing(t *testing.T) {
 	t.Parallel()
 	for late, want := range map[time.Duration]int{6 * time.Hour: 1, 6*time.Hour + time.Second: 0} {
 		sv := newServer(t, "file:"+t.TempDir(), notify.EventBrokenTest)
-		sv.now = endOf(runOf(3)).Add(late)
+		sv.setNow(endOf(runOf(3)).Add(late))
 		for id := int64(1); id <= 3; id++ {
 			sv.finish(runOf(id), map[string]model.E2EOutcome{"pay": sequence[id-1]})
 		}

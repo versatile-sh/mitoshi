@@ -170,11 +170,14 @@ func (l *loader[V]) gather(ctx context.Context, refs []scanRef, wait time.Durati
 	return vals, failed, pending
 }
 
-func (l *loader[V]) busy(key string) bool {
+func (l *loader[V]) reading() map[string]bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	_, ok := l.inflight[key]
-	return ok
+	keys := make(map[string]bool, len(l.inflight))
+	for key := range l.inflight {
+		keys[key] = true
+	}
+	return keys
 }
 
 func (l *loader[V]) keep(key string, val V) {

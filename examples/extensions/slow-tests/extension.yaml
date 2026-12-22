@@ -1,0 +1,12 @@
+schema: mitoshi.extension/1
+name: slow-tests
+version: 1.0.0
+description: Says when a job with tests takes longer than ten minutes.
+rules:
+  - id: TESTS001
+    title: The tests of this job take longer than ten minutes
+    severity: medium
+    when:
+      job_name: "(?i)test"
+      duration_s: ">600"
+    action: Split the tests over several jobs, or run only the ones that a change can break.

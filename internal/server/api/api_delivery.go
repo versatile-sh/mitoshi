@@ -69,7 +69,7 @@ func (s *Handlers) Delivery(w http.ResponseWriter, r *http.Request) {
 		}
 		def, given := named[repo]
 		if !given {
-			def, _ = s.opt.Actions.DeliveryFor(repo)
+			def, _ = s.actions().DeliveryFor(repo)
 		}
 		reports = append(reports, delivery.Build(delivery.Input{Repo: repo, Facts: f.val, Runs: p.of[repo].RunHistory, Definition: def, Since: ask.since, Until: ask.until}))
 	}

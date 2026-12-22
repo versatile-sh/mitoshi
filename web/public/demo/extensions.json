@@ -1,0 +1,370 @@
+{
+  "enabled": true,
+  "dir": "~/.config/mitoshi/extensions",
+  "exists": true,
+  "secrets": "~/.config/mitoshi/extension-secrets",
+  "programs": true,
+  "pinned_only": false,
+  "kept": true,
+  "looked_at": "2026-12-18T15:06:04Z",
+  "extensions": [
+    {
+      "name": "broken-link",
+      "version": "0.1.0",
+      "description": "A link with a mistake.",
+      "state": "broken",
+      "digest": "sha256:57d205b7335a0baebf40ba1ba2dd73820bbea104f1c6c825cbe8ee2de362f6c7",
+      "adds": [
+        {
+          "kind": "link",
+          "id": "a",
+          "title": "A"
+        }
+      ],
+      "programs": false,
+      "problems": [
+        {
+          "file": "extension.yaml",
+          "line": 6,
+          "message": "link a: on: \"runs\" must be one of job, pull_request, repository, run, test"
+        }
+      ],
+      "did": {
+        "runs": 0,
+        "findings": 0,
+        "messages": 0,
+        "reports": 0,
+        "results": 0,
+        "errors": 0,
+        "ms": 0,
+        "recent": []
+      },
+      "pinned": false,
+      "running": {
+        "version": "0.0.9",
+        "digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+      }
+    },
+    {
+      "name": "google-chat",
+      "version": "1.0.0",
+      "description": "Tells a space of Google Chat about failed runs and high findings.",
+      "state": "ok",
+      "digest": "sha256:30ebc7bfd752ad0ba4c7b87396188278156e6a3c5be1191be28a5a5aac7502b7",
+      "loaded_at": "2026-12-18T14:41:00Z",
+      "adds": [
+        {
+          "kind": "sink",
+          "id": "space",
+          "title": "failure, finding:high"
+        }
+      ],
+      "programs": false,
+      "problems": [],
+      "did": {
+        "runs": 0,
+        "findings": 0,
+        "messages": 5,
+        "reports": 0,
+        "results": 0,
+        "errors": 0,
+        "ms": 611,
+        "recent": [
+          {
+            "at": "2026-12-18T14:52:00Z",
+            "kind": "sink",
+            "part": "space",
+            "repo": "versatile-sh/vtc",
+            "run_id": 50322550471,
+            "what": "failure",
+            "count": 1,
+            "ms": 96
+          }
+        ]
+      },
+      "pinned": false
+    },
+    {
+      "name": "log-search",
+      "version": "1.0.0",
+      "description": "Opens the log system at the time of a run or a job.",
+      "state": "ok",
+      "digest": "sha256:544c30288ff201f16f0f05e7ffc3dc69b321033e229d9ff4c67a122e1e1a1c2c",
+      "loaded_at": "2026-12-18T14:41:00Z",
+      "adds": [
+        {
+          "kind": "link",
+          "id": "run",
+          "title": "Service logs"
+        },
+        {
+          "kind": "link",
+          "id": "job",
+          "title": "Runner logs"
+        }
+      ],
+      "programs": false,
+      "problems": [],
+      "did": {
+        "runs": 0,
+        "findings": 0,
+        "messages": 0,
+        "reports": 0,
+        "results": 0,
+        "errors": 0,
+        "ms": 0,
+        "recent": []
+      },
+      "pinned": false
+    },
+    {
+      "name": "one-long-step",
+      "version": "1.0.0",
+      "description": "Says when a job is nearly all one step, so that only this step is worth making faster.",
+      "state": "ok",
+      "digest": "sha256:077a4dbc08092e34d1f190d3735a90d487176bc41e63a7eea2b4b3690cb2e9b4",
+      "loaded_at": "2026-12-18T14:41:00Z",
+      "adds": [
+        {
+          "kind": "detector",
+          "id": "one-long-step",
+          "program": true
+        }
+      ],
+      "programs": true,
+      "problems": [],
+      "did": {
+        "runs": 12,
+        "findings": 2,
+        "messages": 0,
+        "reports": 0,
+        "results": 0,
+        "errors": 0,
+        "ms": 640,
+        "recent": [
+          {
+            "at": "2026-12-18T14:52:00Z",
+            "kind": "detector",
+            "part": "one-long-step",
+            "repo": "versatile-sh/vtc",
+            "run_id": 50322550471,
+            "what": "finding",
+            "count": 1,
+            "ms": 54
+          }
+        ]
+      },
+      "pinned": false
+    },
+    {
+      "name": "pull-request-time",
+      "version": "0.1.0",
+      "description": "Shows the slowest workflows of two weeks.",
+      "state": "ok",
+      "digest": "sha256:911aed505a017e4ad433e10a7883bcca36181dc331ac8da96dd13920b9ff9a14",
+      "loaded_at": "2026-12-18T14:41:00Z",
+      "adds": [
+        {
+          "kind": "panel",
+          "id": "slowest",
+          "title": "Slowest workflows"
+        }
+      ],
+      "programs": false,
+      "problems": [],
+      "did": {
+        "runs": 0,
+        "findings": 0,
+        "messages": 0,
+        "reports": 0,
+        "results": 0,
+        "errors": 0,
+        "ms": 0,
+        "recent": []
+      },
+      "pinned": false
+    },
+    {
+      "name": "robot-framework",
+      "version": "1.0.0",
+      "description": "Reads the output.xml of Robot Framework from an artifact whose name starts with robot.",
+      "state": "ok",
+      "digest": "sha256:ae5bcee4258e3e85d1fed83e7adbeedfe5c764c569904ed9cc40a3b12ca20b36",
+      "loaded_at": "2026-12-18T14:41:00Z",
+      "adds": [
+        {
+          "kind": "test-reader",
+          "id": "output",
+          "title": "output.xml, *-output.xml"
+        }
+      ],
+      "programs": false,
+      "problems": [],
+      "did": {
+        "runs": 0,
+        "findings": 0,
+        "messages": 0,
+        "reports": 6,
+        "results": 412,
+        "errors": 0,
+        "ms": 38,
+        "recent": [
+          {
+            "at": "2026-12-18T14:52:00Z",
+            "kind": "test-reader",
+            "part": "output",
+            "repo": "versatile-sh/vtc",
+            "run_id": 50322550471,
+            "what": "output.xml",
+            "count": 69,
+            "ms": 6
+          }
+        ]
+      },
+      "pinned": false
+    },
+    {
+      "name": "slow-tests",
+      "version": "1.0.0",
+      "description": "Says when a job with tests takes longer than ten minutes.",
+      "state": "ok",
+      "digest": "sha256:bffbcbe132ea4a91ba0590ddb6544135eac655ea3837bce5ec0368b351a8188a",
+      "loaded_at": "2026-12-18T14:41:00Z",
+      "adds": [
+        {
+          "kind": "detector",
+          "id": "TESTS001",
+          "title": "The tests of this job take longer than ten minutes"
+        }
+      ],
+      "programs": false,
+      "problems": [],
+      "did": {
+        "runs": 12,
+        "findings": 4,
+        "messages": 0,
+        "reports": 0,
+        "results": 0,
+        "errors": 0,
+        "ms": 1,
+        "recent": [
+          {
+            "at": "2026-12-18T14:52:00Z",
+            "kind": "detector",
+            "part": "TESTS001",
+            "repo": "versatile-sh/vtc",
+            "run_id": 50322550471,
+            "what": "finding",
+            "count": 1,
+            "ms": 0
+          }
+        ]
+      },
+      "pinned": false
+    }
+  ],
+  "templates": [
+    {
+      "kind": "detector",
+      "program": false,
+      "files": [
+        {
+          "name": "extension.yaml",
+          "text": "schema: mitoshi.extension/1\nname: my-extension\nversion: 0.1.0\ndescription: Says which steps install packages for too long.\nrules:\n  - id: INSTALL001\n    title: Installing the packages takes too long\n    severity: medium\n    when:\n      step_name: \"(?i)install\"\n      duration_s: \">120\"\n    action: Keep the packages in a cache between the runs.\n"
+        }
+      ]
+    },
+    {
+      "kind": "detector",
+      "program": true,
+      "files": [
+        {
+          "name": "extension.yaml",
+          "text": "schema: mitoshi.extension/1\nname: my-extension\nversion: 0.1.0\ndescription: Says which jobs do nothing but one long step.\ndetectors:\n  - id: one-step\n    exec: ./check.py\n"
+        },
+        {
+          "name": "check.py",
+          "text": "#!/usr/bin/env python3\nimport json\nimport sys\nfrom datetime import datetime\n\n\ndef seconds(thing):\n    if not thing.get(\"started_at\") or not thing.get(\"completed_at\"):\n        return 0\n    start, end = (datetime.fromisoformat(thing[k].replace(\"Z\", \"+00:00\")) for k in (\"started_at\", \"completed_at\"))\n    return (end - start).total_seconds()\n\n\nrun = json.loads(sys.stdin.readline())[\"run\"]\nfor job in run.get(\"jobs\") or []:\n    whole = seconds(job)\n    for step in job.get(\"steps\") or []:\n        took = seconds(step)\n        if whole > 300 and took > 0.9 * whole:\n            print(json.dumps({\n                \"title\": f\"{step['name']} is {100 * took / whole:.0f}% of the job {job['name']}\",\n                \"target\": f\"{job['name']} / {step['name']}\",\n                \"job_id\": job[\"id\"],\n                \"step\": step[\"number\"],\n                \"severity\": \"low\",\n                \"evidence\": {\"step\": {\"v\": took, \"u\": \"s\"}, \"job\": {\"v\": whole, \"u\": \"s\"}},\n                \"action\": {\"kind\": \"split_step\", \"text\": \"Split this step over several jobs.\"},\n            }))\n",
+          "exec": true
+        }
+      ]
+    },
+    {
+      "kind": "test-reader",
+      "program": false,
+      "files": [
+        {
+          "name": "extension.yaml",
+          "text": "schema: mitoshi.extension/1\nname: my-extension\nversion: 0.1.0\ndescription: Reads the reports of our own test tool.\nreaders:\n  - id: results\n    files: [\"*.results.json\"]\n    artifacts: [\"my-results-*\"]\n    format: json\n    tests: suites.tests\n    fields:\n      name: title\n      suite: ^.name\n      file: ^.file\n      duration_ms: took\n      message: error.text\n    status:\n      from: outcome\n      passed: [ok, passed]\n      failed: [failed, broken]\n      skipped: [skipped]\n"
+        },
+        {
+          "name": "samples/example.results.json",
+          "text": "{\n  \"suites\": [\n    {\n      \"name\": \"cart\",\n      \"file\": \"tests/cart.test\",\n      \"tests\": [\n        {\"title\": \"adds a product\", \"outcome\": \"ok\", \"took\": 120},\n        {\"title\": \"adds up the total\", \"outcome\": \"broken\", \"took\": 340, \"error\": {\"text\": \"expected 12, got 11\"}},\n        {\"title\": \"keeps the cart of a guest\", \"outcome\": \"skipped\", \"took\": 0}\n      ]\n    }\n  ]\n}\n"
+        }
+      ]
+    },
+    {
+      "kind": "test-reader",
+      "program": true,
+      "files": [
+        {
+          "name": "extension.yaml",
+          "text": "schema: mitoshi.extension/1\nname: my-extension\nversion: 0.1.0\ndescription: Reads the text reports of our own test tool.\nreaders:\n  - id: results\n    files: [\"*.results.txt\"]\n    artifacts: [\"my-results-*\"]\n    exec: ./read.py\n"
+        },
+        {
+          "name": "read.py",
+          "text": "#!/usr/bin/env python3\nimport json\nimport re\nimport sys\n\nLINE = re.compile(r\"^(PASS|FAIL|SKIP)\\s+(\\S+)\\s+(.+?)\\s+\\((\\d+)ms\\)$\")\nWORDS = {\"PASS\": \"passed\", \"FAIL\": \"failed\", \"SKIP\": \"skipped\"}\n\nfor text in sys.stdin:\n    found = LINE.match(text.strip())\n    if found:\n        word, suite, name, took = found.groups()\n        print(json.dumps({\"name\": name, \"suite\": suite, \"status\": WORDS[word], \"duration_s\": int(took) / 1000}))\n",
+          "exec": true
+        },
+        {
+          "name": "samples/example.results.txt",
+          "text": "Test run of 2026-01-15\nPASS cart adds a product (120ms)\nFAIL cart adds up the total (340ms)\nSKIP login keeps the cart of a guest (0ms)\n"
+        }
+      ]
+    },
+    {
+      "kind": "sink",
+      "program": false,
+      "files": [
+        {
+          "name": "extension.yaml",
+          "text": "schema: mitoshi.extension/1\nname: my-extension\nversion: 0.1.0\ndescription: Tells our chat about failed runs and high findings.\nsinks:\n  - id: chat\n    url_env: MITOSHI_EXT_MY_EXTENSION_URL\n    on: [failure, \"finding:high\"]\n    body_file: message.json\n"
+        },
+        {
+          "name": "message.json",
+          "text": "{\n  \"text\": \"{{plain .run.workflow}} of {{.run.repo}}: {{.run.conclusion}} on {{plain (default \"no branch\" .run.branch)}}\\n{{range first 5 .findings}}- {{plain .title}}\\n{{end}}{{.run.url}}\"\n}\n"
+        }
+      ]
+    },
+    {
+      "kind": "panel",
+      "program": false,
+      "files": [
+        {
+          "name": "extension.yaml",
+          "text": "schema: mitoshi.extension/1\nname: my-extension\nversion: 0.1.0\ndescription: Shows the slowest workflows of two weeks.\npanels:\n  - id: slowest\n    title: Slowest workflows\n    on: [home, repository]\n    query:\n      from: runs\n      measure: duration_p95\n      by: workflow\n      since: 14d\n      limit: 8\n    chart: rank\n"
+        }
+      ]
+    },
+    {
+      "kind": "prices",
+      "program": false,
+      "files": [
+        {
+          "name": "extension.yaml",
+          "text": "schema: mitoshi.extension/1\nname: my-extension\nversion: 0.1.0\ndescription: What a minute of our own runners costs, in dollars.\nprices:\n  build-8-cores: 0.012\n  build-16-cores: 0.024\n"
+        }
+      ]
+    },
+    {
+      "kind": "link",
+      "program": false,
+      "files": [
+        {
+          "name": "extension.yaml",
+          "text": "schema: mitoshi.extension/1\nname: my-extension\nversion: 0.1.0\ndescription: Opens the logs of a run or a job in our log system.\nlinks:\n  - id: logs\n    title: Logs\n    on: [run, job]\n    url: https://logs.example.com/search?q={repo}%20{run_id}&from={started_at}&to={completed_at}\n"
+        }
+      ]
+    }
+  ]
+}

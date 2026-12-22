@@ -1,3 +1,5 @@
+import { ExtensionLinks } from '../extensions/ExtensionLinks'
+import { runValues } from '../extensions/read'
 import { baselineOf, type Attempt } from './attempts'
 import { shortSha } from '../../lib/format'
 import { runName, runWorkflowLine } from '../../lib/runName'
@@ -96,6 +98,7 @@ export const RunHead = ({ view, attempts, baseline, onCompare, onAttempt }: RunH
         </div>
         <div className="run-actions">
           <RunActions run={run} />
+          <ExtensionLinks on="run" values={runValues(run)} />
           {run.url ? (
             <LinkButton href={run.url} icon="external" external>
               Open on GitHub
