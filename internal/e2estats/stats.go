@@ -3,6 +3,7 @@ package e2estats
 
 import (
 	"cmp"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -307,10 +308,10 @@ type specRun struct {
 func Specs(repo string, facts []model.E2ETestFact) []model.E2ESpecStat {
 	type key struct{ framework, path string }
 	type acc struct {
-		stat  model.E2ESpecStat
-		tests map[string]bool
-		order []runKey
-		runs  map[runKey]*specRun
+		stat            model.E2ESpecStat
+		tests, projects map[string]bool
+		order           []runKey
+		runs            map[runKey]*specRun
 	}
 	index := map[key]*acc{}
 	var order []key
@@ -318,14 +319,11 @@ func Specs(repo string, facts []model.E2ETestFact) []model.E2ESpecStat {
 		k := key{f.Framework, f.Test.Spec}
 		a := index[k]
 		if a == nil {
-			a = &acc{stat: model.E2ESpecStat{Repo: repo, Framework: k.framework, Path: k.path, Projects: []string{}}, tests: map[string]bool{}, runs: map[runKey]*specRun{}}
+			a = &acc{stat: model.E2ESpecStat{Repo: repo, Framework: k.framework, Path: k.path}, tests: map[string]bool{}, projects: map[string]bool{}, runs: map[runKey]*specRun{}}
 			index[k] = a
 			order = append(order, k)
 		}
-		if !slices.Contains(a.stat.Projects, f.Test.Project) {
-			a.stat.Projects = append(a.stat.Projects, f.Test.Project)
-		}
-		a.tests[f.Test.ID] = true
+		a.tests[f.Test.ID], a.projects[f.Test.Project] = true, true
 		r := a.runs[keyOf(f)]
 		if r == nil {
 			r = &specRun{}
@@ -346,7 +344,7 @@ func Specs(repo string, facts []model.E2ETestFact) []model.E2ESpecStat {
 	for _, k := range order {
 		a := index[k]
 		s := a.stat
-		slices.Sort(s.Projects)
+		s.Projects = slices.Sorted(maps.Keys(a.projects))
 		s.Tests, s.Runs = len(a.tests), len(a.order)
 		telling, flakyRuns, counted := 0, 0, 0
 		var durations []int64

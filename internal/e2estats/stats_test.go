@@ -2,6 +2,8 @@ package e2estats
 
 import (
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -206,5 +208,24 @@ func TestTimelineCutsLanesAndSaysSo(t *testing.T) {
 	}
 	if got := Timeline(model.E2ERunReport{}, []model.E2ETestDetail{d}); len(got.Lanes) != maxLanes || got.Truncated != 3 {
 		t.Errorf("%d lanes, %d cut", len(got.Lanes), got.Truncated)
+	}
+}
+
+func TestASpecWithVeryManyProjectsIsRankedAtOnce(t *testing.T) {
+	const projects, runs = 5000, 10
+	var facts []model.E2ETestFact
+	for run := range int64(runs) {
+		for p := range projects {
+			name := strings.Repeat("p", 500) + strconv.Itoa(p)
+			facts = append(facts, fact(runs-run, "a", "default", name, name, model.E2EPassed, nil))
+		}
+	}
+	start := time.Now()
+	got := Specs("o/r", facts)
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("%d projects took %v", projects, took)
+	}
+	if len(got) != 1 || len(got[0].Projects) != projects || !slices.IsSorted(got[0].Projects) || got[0].Tests != projects || got[0].Runs != runs {
+		t.Errorf("%d specs", len(got))
 	}
 }
