@@ -36,6 +36,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 	"github.com/versatile-sh/mitoshi/internal/store"
+	"github.com/versatile-sh/mitoshi/web"
 )
 
 type stringList []string
@@ -398,7 +399,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		go d.Run(ctx)
 	}
 	base := "http://" + localHost(ln.Addr().String())
-	hello := greeting{base: base, fragment: fragment, access: opt.AccessToken, repos: f.repos, account: localLogin}
+	hello := greeting{base: base, fragment: fragment, access: opt.AccessToken, repos: f.repos, account: localLogin, bare: !web.HasDashboard()}
 	if discovering {
 		hello.most, hello.owners = maxRepos, f.orgs
 	}

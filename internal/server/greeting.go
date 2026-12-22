@@ -25,6 +25,7 @@ type greeting struct {
 	most                   int
 	account, source, app   string
 	ingest                 string
+	bare                   bool
 }
 
 func (g greeting) write(w io.Writer) {
@@ -40,6 +41,9 @@ func (g greeting) write(w io.Writer) {
 	line("github", g.identity())
 	if g.ingest != "" {
 		line("ingest token", g.ingest+" as MITOSHI_INGEST_TOKEN on a runner; its file could not be written")
+	}
+	if g.bare {
+		line("dashboard", "none in this build; the page says how to get it")
 	}
 	line("to stop", "Ctrl+C")
 }

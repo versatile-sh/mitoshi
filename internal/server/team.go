@@ -43,6 +43,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/srvconfig"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 	"github.com/versatile-sh/mitoshi/internal/store"
+	"github.com/versatile-sh/mitoshi/web"
 )
 
 const expandEvery = 15 * time.Second
@@ -686,6 +687,9 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 1
 	}
 	say(stdout, "mitoshi server listening on", ln.Addr().String())
+	if !web.HasDashboard() {
+		log.Warn("this binary was built without the dashboard", "see", cfg.PublicURL)
+	}
 	go ps.stores.Run(ctx, time.Now, func(err error) { log.Warn("state sweep failed", "err", err.Error()) })
 	if orgScope != nil && ps.settings != nil {
 		go orgScope.Run(ctx, orgScopeRefresh, func(err error) { log.Warn("organization scope reload failed", "err", err.Error()) })

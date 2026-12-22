@@ -54,6 +54,15 @@ func TestServeSaysWhereItIsAndWhatItFollows(t *testing.T) {
   to stop       Ctrl+C
 `,
 		},
+		"a build without its pages": {
+			greeting{base: base, repos: []string{"a/a"}, app: "acme-ci", bare: true},
+			`mitoshi listening on http://127.0.0.1:7788
+  repositories  a/a
+  github        the app acme-ci
+  dashboard     none in this build; the page says how to get it
+  to stop       Ctrl+C
+`,
+		},
 		"no token": {
 			greeting{base: base},
 			`mitoshi listening on http://127.0.0.1:7788

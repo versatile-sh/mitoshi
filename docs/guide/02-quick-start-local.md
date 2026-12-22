@@ -15,7 +15,7 @@ cd mitoshi
 go build ./cmd/mitoshi
 ```
 
-The `pnpm build` step generates the dashboard that `mitoshi serve` embeds. Without it the binary still runs `analyze`, `run`, `tui` and `mcp`, but serves no web UI.
+The `pnpm build` step generates the dashboard that `mitoshi serve` embeds. Without it the binary still runs `analyze`, `run`, `tui` and `mcp`, and `serve` answers its API, with one page that repeats these steps in place of the dashboard.
 
 ## 2. Give it a token
 
