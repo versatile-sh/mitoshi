@@ -1,15 +1,12 @@
-import { Fragment, useEffect } from 'react'
 import { useRunQuery, type RunKey } from '../../api/api'
 import { runHref, type TestsFocus, type TestView } from '../../app/route'
-import { useClipboard } from '../../lib/clipboard'
 import { plural } from '../../lib/format'
-import { useMedia } from '../../lib/media'
-import { Button, Drawer, Empty, ErrorState, MenuItem, Skeleton } from '../../ui'
+import { Button, Empty, ErrorState, Skeleton } from '../../ui'
 import type { RunRoute } from '../run/tabs'
+import { Beside, useBeside } from './Beside'
 import { useE2EComparison } from './compareApi'
 import { comparisonForAI } from './compareForAI'
 import { comparedOrder, CompareView } from './CompareView'
-import { saveCsv } from './csv'
 import {
   causesForAI,
   causesOf,
@@ -23,7 +20,7 @@ import {
   type SpecRow,
 } from './derive'
 import { useE2eRunTestsQuery } from './e2eApi'
-import './opened.css'
+import { CopyItem, SaveItem } from './ListBar'
 import { MOST_ROWS } from './parts'
 import { Notes, Totals } from './RunTotals'
 import { ALL_TOOLS, fullReportFor, unitOf } from './stacks'
@@ -35,7 +32,6 @@ import type { E2EReport, E2ERun, E2ETest } from './types'
 import { useSettled } from './useSettled'
 
 const LIST = 'e2e-view'
-const BESIDE = '(min-width: 72rem)'
 
 export type BrowserProps = {
   run: RunKey
@@ -67,15 +63,6 @@ const usePicked = (run: RunKey, tool: E2ERun, focus: TestsFocus, skip: boolean) 
     { skip },
   )
   return { ...answer, query }
-}
-
-const CopyFailures = ({ text, disabled }: { text: () => string; disabled: boolean }) => {
-  const [copied, copy] = useClipboard()
-  return (
-    <MenuItem icon={copied ? 'check' : 'copy'} disabled={disabled} onSelect={() => void copy(text())}>
-      {copied ? 'Copied' : 'Copy failures for AI'}
-    </MenuItem>
-  )
 }
 
 type Drawn = {
@@ -110,19 +97,9 @@ const inOrder: Record<TestView, (drawn: Drawn) => readonly E2ETest[]> = {
   timeline: ({ listed }) => listed,
 }
 
-const useOpenInSight = (id: string | undefined): void => {
-  useEffect(
-    function keepOpenTestInSight() {
-      if (id === undefined) return
-      document.querySelector(`#${LIST} tr.is-open`)?.scrollIntoView({ block: 'nearest' })
-    },
-    [id],
-  )
-}
-
 /** The tests of a run as a list with the test that is open beside it, or over it where the window is narrow: the first failure is open from the start, so its error and its picture need no click. */
 export const Browser = ({ run, route, report, tool, tools, focus, onFocus }: BrowserProps) => {
-  const wide = useMedia(BESIDE)
+  const wide = useBeside()
   const view = viewOf(tool, focus.view)
   const ids = tools.map((r) => r.framework)
   const words: Words = { ...unitOf(ids), tools: ids }
@@ -161,7 +138,6 @@ export const Browser = ({ run, route, report, tool, tools, focus, onFocus }: Bro
   const id = focus.test ?? (beside ? order[0]?.id : undefined)
   const test = id === undefined ? undefined : tool.tests.find((t) => t.id === id)
   const from = test && tools.find((r) => r.framework === test.framework)
-  useOpenInSight(beside ? test?.id : undefined)
   const none = (
     <Empty title="No test matches these filters">
       <Button variant="secondary" onClick={() => onFocus(unfiltered(focus))}>
@@ -269,7 +245,7 @@ export const Browser = ({ run, route, report, tool, tools, focus, onFocus }: Bro
         count={count}
         menu={(shut) => (
           <>
-            <CopyFailures
+            <CopyItem
               disabled={causes.length === 0}
               text={() =>
                 [
@@ -279,42 +255,33 @@ export const Browser = ({ run, route, report, tool, tools, focus, onFocus }: Bro
                   .filter(Boolean)
                   .join('\n\n---\n\n')
               }
-            />
-            <MenuItem
-              icon="download"
-              onSelect={() => {
-                shut()
-                saveCsv({ path: 'run/e2e', params: { repo: run.repo, id: run.id, attempt: run.attempt } })
-              }}
+            >
+              Copy failures for AI
+            </CopyItem>
+            <SaveItem
+              path="run/e2e"
+              params={{ repo: run.repo, id: run.id, attempt: run.attempt }}
+              onDone={shut}
             >
               Save the tests as CSV
-            </MenuItem>
+            </SaveItem>
           </>
         )}
       />
-      <div className={beside && opened ? 'panel-frame e2e-split has-test' : 'panel-frame e2e-split'}>
-        <section id={LIST} className="cell" data-panel-size="fill" aria-label={viewTitle(view, words)}>
-          <div className={view === 'timeline' ? 'cell-body' : 'cell-body e2e-list'}>
-            <Fragment key={view}>{body}</Fragment>
-          </div>
-        </section>
-        {beside && opened ? (
-          <section className="cell" data-panel-size="fill" aria-label="The open test">
-            {opened}
-          </section>
-        ) : null}
-      </div>
-      {beside ? null : (
-        <Drawer
-          open={opened !== null && focus.test !== undefined}
-          onClose={close}
-          label={test ? `Test ${titleOf(test)}` : 'Test'}
-          side="end"
-          className="e2e-drawer"
-        >
-          <div className="drawer-frame">{opened}</div>
-        </Drawer>
-      )}
+      <Beside
+        id={LIST}
+        label={viewTitle(view, words)}
+        view={view}
+        flat={view === 'timeline'}
+        beside={beside}
+        list={body}
+        opened={opened}
+        openId={test?.id}
+        openLabel="The open test"
+        name={test ? `Test ${titleOf(test)}` : 'Test'}
+        asked={focus.test !== undefined}
+        onClose={close}
+      />
     </>
   )
 }

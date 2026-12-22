@@ -28,6 +28,15 @@ export const filterSummary = ({ value, labels }: FilterField): string => {
   return value.length === 1 ? optionText(first, labels) : `${optionText(first, labels)} +${value.length - 1}`
 }
 
+/** What the box over the filters can find, in the words of their first labels. */
+export const filterHint = (fields: readonly FilterField[]): string => {
+  const said = fields
+    .slice(0, 3)
+    .map((f) => f.label.toLowerCase())
+    .join(', ')
+  return `${said.charAt(0).toUpperCase()}${said.slice(1)}${fields.length > 3 ? '…' : ''}`
+}
+
 /** The options of every field that match what was typed, a few per field, so one box finds a branch as well as an event. */
 export const filterHits = (fields: readonly FilterField[], query: string): FilterField[] => {
   const q = query.trim().toLowerCase()

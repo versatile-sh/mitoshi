@@ -2,7 +2,7 @@ import { own } from '../../lib/own'
 import { pct, plural } from '../../lib/format'
 import { fixed } from '../../lib/prefs'
 import type { Tone } from '../../ui'
-import { notesText, UNKNOWN } from '../e2e/derive'
+import { isAsideNote, notesText, UNKNOWN } from '../e2e/derive'
 import type { Shards } from '../e2e/types'
 import {
   severities,
@@ -170,6 +170,36 @@ export const controlFacets = (controls: readonly ControlRow[]) => ({
   place: placeFilters.filter((p) => controls.some((c) => placeOf(c) === p)),
 })
 
+/** Problems of one rule, with the severity and the state that all of them have, or null when they differ. */
+export type RuleGroup<T extends AccessProblem = AccessProblem> = {
+  key: string
+  problems: T[]
+  severity: Severity | null
+  state: ChangeState | null
+}
+
+const sameOf = <T, V>(list: readonly T[], of: (item: T) => V): V | null => {
+  const [first] = list
+  return first !== undefined && list.every((x) => of(x) === of(first)) ? of(first) : null
+}
+
+/** Problems by their rule, in the order in which each rule comes first: a list with the new and the worst on top keeps them there. */
+export const byRule = (problems: readonly AccessProblem[]): RuleGroup[] => {
+  const groups = new Map<string, AccessProblem[]>()
+  for (const p of problems) {
+    const key = `${p.tool} ${p.rule}`
+    const same = groups.get(key)
+    if (same) same.push(p)
+    else groups.set(key, [p])
+  }
+  return [...groups].map(([key, found]) => ({
+    key,
+    problems: found,
+    severity: sameOf(found, (p) => p.severity),
+    state: sameOf(found, (p) => p.state),
+  }))
+}
+
 const has = (want: readonly string[] | undefined, value: string): boolean =>
   !want?.length || want.includes(value)
 
@@ -206,10 +236,6 @@ export const matchesProblem = (p: AccessProblem, title: string, f: ProblemQuery)
   has(f.state, p.state ?? '') &&
   finds(f.q, [title, p.rule, p.name, p.role, p.selector, ...p.places.map((x) => x.view)])
 
-export const matchesRule = (r: AccessRule, f: Pick<ProblemQuery, 'severity' | 'q'>): boolean =>
-  has(f.severity, r.severity ?? '') &&
-  finds(f.q, [r.title, r.id, ...r.wcag.map((w) => `${w.number} ${w.name}`)])
-
 /** Views from the one that needs a test most: new controls without a test first, then the smallest share, then the most controls. */
 export const worstViews = (views: readonly ViewRow[]): ViewRow[] =>
   views.toSorted(
@@ -224,8 +250,7 @@ export const matchesView = (view: string, q: string | undefined): boolean => fin
 
 /** An address in two parts, of which the second tells it from its neighbours: its query, or without one its last step. */
 export const splitView = (view: string): [string, string] => {
-  const query = view.indexOf('?')
-  const at = query > 0 ? query : Math.max(0, view.lastIndexOf('/'))
+  const at = Math.max(0, view.lastIndexOf('/'), view.lastIndexOf('?'), view.lastIndexOf('&'))
   return [view.slice(0, at), view.slice(at)]
 }
 
@@ -307,18 +332,23 @@ const missingShards = (shards: Shards | null): string => {
   return `${missing.length === 1 ? 'Shard' : 'Shards'} ${missing.join(', ')} of ${total} left no file about the interface.`
 }
 
-/** What may hide something from an answer about a run, one sentence each. */
-export const doubtsOf = ({ gaps, notes }: SurfaceFacts, shards: Shards | null = null): string[] =>
-  [
-    gaps.includes('still_running')
-      ? 'This run is still going: the tests may use more controls and find more problems.'
-      : '',
-    missingShards(shards),
+/** Whether the run still goes, so that every number can grow. */
+export const isGoing = ({ gaps }: Pick<SurfaceFacts, 'gaps'>): boolean => gaps.includes('still_running')
+
+/** What may hide something from an answer about a run, one sentence each; `lacking` says that a part of it is missing. */
+export type Doubts = { lacking: boolean; said: string[] }
+
+/** What a reader has to know of the numbers of a run, what is missing first. */
+export const doubtsOf = ({ gaps, notes }: SurfaceFacts, shards: Shards | null = null): Doubts => {
+  const lacks = [missingShards(shards), ...notesText(notes.filter((n) => !isAsideNote(n.reason)))]
+  const asides = [
     gaps.includes('failed_tests')
       ? 'Some tests failed. A test that fails may stop before it used or checked everything.'
       : '',
-    ...notesText(notes),
-  ].filter(Boolean)
+    ...notesText(notes.filter((n) => isAsideNote(n.reason))),
+  ]
+  return { lacking: lacks.some(Boolean), said: [...lacks, ...asides].filter(Boolean) }
+}
 
 /** Why there is nothing to compare a run with. */
 export const noBaseText = (why: string): string => {

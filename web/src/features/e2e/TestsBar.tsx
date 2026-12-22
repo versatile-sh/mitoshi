@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react'
-import { useAddressShown, type TestsFocus, type TestView } from '../../app/route'
-import { Button, Icon, Menu, MenuItem, MultiSelect, Popover, SearchField, Segmented, Tip } from '../../ui'
+import type { ReactNode } from 'react'
+import type { TestsFocus, TestView } from '../../app/route'
+import { MenuItem, type FilterField } from '../../ui'
 import { facet, isFiltered, outcomeLabel } from './derive'
+import { filterOf, ListBar, type FilterChoice } from './ListBar'
 import { capital, unitsText } from './stacks'
 import { outcomes, type E2ERun, type Framework } from './types'
 
@@ -39,6 +40,7 @@ const about = (view: TestView, { unit, units, tools }: Words): string =>
   })[view]
 
 const MAIN: readonly TestView[] = ['causes', 'compare', 'specs', 'tests']
+const MORE = 'More about the tests of this run'
 
 /** The focus without its filters: the tool and the view stay. */
 export const unfiltered = (f: TestsFocus): TestsFocus => ({
@@ -53,52 +55,22 @@ type FilterProps = {
   onChange: (next: TestsFocus) => void
 }
 
-const Chips = ({ run, words, focus, onChange }: FilterProps) => {
+type FilterKey = 'outcome' | 'project' | 'spec' | 'tag'
+
+const filtersOf = ({ run, words, focus }: Omit<FilterProps, 'onChange'>): FilterField[] => {
   const have = outcomes.filter((o) => (run.totals[o] ?? 0) > 0)
   const projects = facet(run.tests.map((t) => t.project))
   const specs = facet(run.tests_cut > 0 ? run.specs.map((s) => s.path) : run.tests.map((t) => t.spec))
   const tags = facet(run.tests.flatMap((t) => t.tags))
-  const set = (key: 'outcome' | 'project' | 'spec' | 'tag') => (value: string[]) =>
-    onChange({ ...focus, [key]: value })
-  const every = [
-    { key: 'outcome', name: 'Result', options: have, shown: have.length > 1 },
-    { key: 'project', name: 'Project', options: projects, shown: projects.length > 1 },
-    { key: 'spec', name: capital(words.unit), options: specs, shown: specs.length > 1 },
-    { key: 'tag', name: 'Tag', options: tags, shown: tags.length > 0 },
-  ] as const
-  const chips = every.filter((c) => c.shown)
-  if (chips.length === 0) return null
-  return (
-    <span className="e2e-chips">
-      {chips.map((c) => (
-        <MultiSelect
-          key={c.key}
-          label={c.name}
-          options={[...c.options]}
-          {...(c.key === 'outcome' ? { labels: outcomeLabel } : {})}
-          value={focus[c.key] ?? []}
-          onChange={set(c.key)}
-        />
-      ))}
-    </span>
-  )
-}
-
-const Search = ({ focus, onChange }: Pick<FilterProps, 'focus' | 'onChange'>) => {
-  const shown = useAddressShown()
-  const [text, setText] = useState(focus.q ?? '')
-  if (shown && (focus.q ?? '') !== text) setText(focus.q ?? '')
-  return (
-    <SearchField
-      label="Search tests"
-      placeholder="Search"
-      value={text}
-      onChange={(q) => {
-        setText(q)
-        onChange({ ...focus, q })
-      }}
-    />
-  )
+  const every: [least: number, field: FilterChoice & { key: FilterKey }][] = [
+    [2, { key: 'outcome', label: 'Result', options: have, labels: outcomeLabel }],
+    [2, { key: 'project', label: 'Project', options: projects }],
+    [2, { key: 'spec', label: capital(words.unit), options: specs }],
+    [1, { key: 'tag', label: 'Tag', options: tags }],
+  ]
+  return every
+    .filter(([least, { options }]) => options.length >= least)
+    .map(([, choice]) => filterOf(choice, focus[choice.key]))
 }
 
 export type TestsBarProps = FilterProps & {
@@ -109,72 +81,41 @@ export type TestsBarProps = FilterProps & {
 }
 
 /** The one row over the tests of a run: the views people read, the search and the filters with what they leave, and a menu with the rest. */
-export const TestsBar = ({ run, words, focus, onChange, view, onView, count, menu }: TestsBarProps) => {
-  const [unfolded, setUnfolded] = useState(false)
+export const TestsBar = ({ view, onView, count, menu, ...filter }: TestsBarProps) => {
+  const { words, focus, onChange } = filter
   const views = MAIN.includes(view) ? MAIN : [...MAIN, view]
-  const chosen = [focus.outcome, focus.project, focus.spec, focus.tag].filter((v) => v?.length).length
   return (
-    <div
-      className={unfolded ? 'e2e-filters e2e-bar is-open' : 'e2e-filters e2e-bar'}
-      role="group"
-      aria-label="Filters"
-    >
-      <span className="e2e-views">
-        <Segmented<TestView>
-          label="View of the tests"
-          value={view}
-          options={views.map((v) => ({ value: v, label: label(v, words) }))}
-          onChange={onView}
-        />
-        <Tip tip={about(view, words)} placement="below" align="start">
-          <Icon name="info" size={14} label={`About ${viewTitle(view, words)}`} />
-        </Tip>
-      </span>
-      <Search focus={focus} onChange={onChange} />
-      <span className="e2e-fold">
-        <Button
-          variant="secondary"
-          icon="filter"
-          aria-expanded={unfolded}
-          onClick={() => setUnfolded(!unfolded)}
-        >
-          Filters{chosen > 0 ? <span className="mono muted"> {chosen}</span> : null}
-        </Button>
-      </span>
-      {view === 'timeline' ? null : <Chips run={run} words={words} focus={focus} onChange={onChange} />}
-      {isFiltered(focus) ? (
-        <span className="e2e-left">
-          {count ? <span className="muted">{count}</span> : null}
-          <Button variant="ghost" icon="x" onClick={() => onChange(unfiltered(focus))}>
-            Clear
-          </Button>
-        </span>
-      ) : null}
-      <span className="e2e-bar-end">
-        <Popover
-          label="More about the tests of this run"
-          placement="end"
-          caret={false}
-          triggerClassName="is-quiet"
-          trigger={<Icon name="more" size={16} />}
-        >
-          {(close) => (
-            <Menu label="More about the tests of this run">
-              <MenuItem
-                icon="clock"
-                active={view === 'timeline'}
-                onSelect={() => {
-                  close()
-                  onView('timeline')
-                }}
-              >
-                Work by machine
-              </MenuItem>
-              {menu(close)}
-            </Menu>
-          )}
-        </Popover>
-      </span>
-    </div>
+    <ListBar<TestView>
+      switcher={{
+        label: 'View of the tests',
+        value: view,
+        options: views.map((v) => ({ value: v, label: label(v, words) })),
+        onChange: onView,
+        title: viewTitle(view, words),
+        about: about(view, words),
+      }}
+      search={{ label: 'Search tests', q: focus.q, onSearch: (q) => onChange({ ...focus, q }) }}
+      filters={view === 'timeline' ? [] : filtersOf(filter)}
+      onFilter={(key, value) => onChange({ ...focus, [key]: value })}
+      left={count}
+      narrowed={isFiltered(focus)}
+      onClear={() => onChange(unfiltered(focus))}
+      more={MORE}
+      menu={(close) => (
+        <>
+          <MenuItem
+            icon="clock"
+            active={view === 'timeline'}
+            onSelect={() => {
+              close()
+              onView('timeline')
+            }}
+          >
+            Work by machine
+          </MenuItem>
+          {menu(close)}
+        </>
+      )}
+    />
   )
 }
