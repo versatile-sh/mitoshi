@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"reflect"
 )
 
 type recorder struct {
@@ -98,6 +99,48 @@ func TestSourceGetRunExplicitAttemptAndJobPages(t *testing.T) {
 	}
 	if len(run.Jobs) != 2 || run.Jobs[1].ID != 2 || run.Status != model.StatusInProgress || run.CompletedAt != nil {
 		t.Fatalf("run = %+v", run)
+	}
+}
+
+func TestSourceGetRunAsksOnlyForTheJobsOfAListedRun(t *testing.T) {
+	t.Parallel()
+	rec := &recorder{}
+	answer := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec.add(r.URL.Path)
+		switch r.URL.Path {
+		case "/repos/o/r/actions/runs":
+			_, _ = fmt.Fprint(w, `{"workflow_runs":[{"id":9,"run_attempt":2,"name":"ci","status":"completed","conclusion":"success","head_branch":"main"}]}`)
+		case "/repos/o/r/actions/runs/9/attempts/2":
+			_, _ = fmt.Fprint(w, `{"id":9,"run_attempt":2,"name":"ci","status":"completed","conclusion":"success","head_branch":"main"}`)
+		case "/repos/o/r/actions/runs/9/attempts/2/jobs":
+			_, _ = fmt.Fprint(w, `{"jobs":[{"id":1,"name":"a","status":"completed","conclusion":"success"}]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	s, _ := newSource(t, answer)
+	runs, err := s.ListRuns(context.Background(), "o/r", model.ListOptions{})
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("runs = %+v err = %v", runs, err)
+	}
+	got, err := s.GetRun(WithListed(context.Background(), runs[0]), "o/r", 9, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rec.has("/attempts/2/jobs") || len(rec.urls) != 2 {
+		t.Fatalf("asked for %v, want the list and the jobs", rec.urls)
+	}
+	other, _ := newSource(t, answer)
+	whole, err := other.GetRun(context.Background(), "o/r", 9, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got.ObservedAt, whole.ObservedAt = time.Time{}, time.Time{}
+	if !reflect.DeepEqual(got, whole) {
+		t.Fatalf("a listed run with its jobs is\n%+v\nwant what GitHub answers for the run\n%+v", got, whole)
+	}
+	if _, err := s.GetRun(WithListed(context.Background(), runs[0]), "o/r", 9, 1); err == nil {
+		t.Fatal("another attempt was answered from the listed one")
 	}
 }
 

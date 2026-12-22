@@ -29,7 +29,7 @@ const (
 	cacheLimit     = 512
 	maxBody        = 64 << 20
 	secondaryDelay = time.Minute
-	maxInFlight    = 4
+	maxInFlight    = 10
 	jitterFraction = 10
 	maxPause       = time.Hour
 	maxBlocked     = 64

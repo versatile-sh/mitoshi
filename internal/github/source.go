@@ -180,7 +180,23 @@ func aborts(ctx context.Context, err error) bool {
 	return errors.As(err, &rl) || ctx.Err() != nil
 }
 
+func (s *source) withJobs(ctx context.Context, run model.Run) (model.Run, error) {
+	raw, err := s.jobs(ctx, run.Repo, run.ID, run.Attempt)
+	if err != nil {
+		return model.Run{}, err
+	}
+	run.Jobs, run.ObservedAt = nil, s.now()
+	if err := attachJobs(&run, raw); err != nil {
+		return model.Run{}, err
+	}
+	s.applyTimeouts(ctx, &run)
+	return run, nil
+}
+
 func (s *source) GetRun(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
+	if run, ok := listedRun(ctx, repo, id, attempt); ok {
+		return s.withJobs(ctx, run)
+	}
 	base, err := repoPath(repo)
 	if err != nil {
 		return model.Run{}, err
