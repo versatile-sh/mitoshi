@@ -56,6 +56,9 @@ import { GuidedEmpty, routeAction } from '../onboarding/empty'
 const go = (next: RunRoute): void => navigate(href(next))
 
 const RunTests = lazy(() => import('../e2e/RunTests').then((m) => ({ default: m.RunTests })))
+const BrowserFailures = lazy(() =>
+  import('../e2e/BrowserFailures').then((m) => ({ default: m.BrowserFailures })),
+)
 
 const BASE = 'run'
 
@@ -228,12 +231,12 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
         return (
           <div className="panel-frame pane-failures">
             {clean ? (
-              <Cell id="run-healthy" title="No failures detected" size="fill">
+              <Cell id="run-healthy" title="No failed jobs" size="fill">
                 <div className="run-healthy">
                   {view.run.status !== 'completed' || !all.length ? (
                     <Badge tone="neutral">{all.length ? 'In progress' : 'No jobs reported'}</Badge>
                   ) : (
-                    <Badge tone="ok">Checks clear</Badge>
+                    <Badge tone="ok">Jobs passed</Badge>
                   )}
                   <p>{plural(all.length, 'job')} reported. No delivery problems detected.</p>
                   {view.run.status !== 'completed' ? (
@@ -243,6 +246,9 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                     <RouteLink to={href(withTab(route, 'jobs'))}>Inspect jobs</RouteLink>
                     <RouteLink to={href(withTab(route, 'insights'))}>Review insights</RouteLink>
                   </div>
+                  <Suspense>
+                    <BrowserFailures run={key} />
+                  </Suspense>
                 </div>
               </Cell>
             ) : (

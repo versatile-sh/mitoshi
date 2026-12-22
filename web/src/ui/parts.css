@@ -290,9 +290,9 @@
 .panel-frame .cell[data-panel-size='fill'] > .cell-body {
   flex: 0 1 auto;
 }
-.panel-frame > :last-child,
-.panel-frame > :last-child > .cell,
-.panel-frame > :last-child .cell-body {
+.page .panel-frame > :last-child,
+.page .panel-frame > :last-child > .cell,
+.page .panel-frame > :last-child .cell-body {
   flex-grow: 1;
 }
 @container page (min-width: 52rem) {

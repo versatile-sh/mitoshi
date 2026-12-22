@@ -144,6 +144,8 @@ A test has pictures only when the test tool saved them, and the lists mark each 
 | New, known, unknown | The newest earlier result of this test on the default branch passed, failed, or does not exist |
 | Broken | At least the last two runs on the default branch failed after one that passed |
 
+A browser test can fail while its job passes, for example with `continue-on-error`. The Failures tab of such a run says that no job failed and lists the browser tests that did, with a link to their causes.
+
 Failures with the same cause are grouped: the first error is compared without its numbers, times, addresses and generated ids.
 
 A ranking of tests or spec files reads the newest 200 runs of each repository in the time range. It stops earlier after 200000 results, which a suite of 2000 tests has in 100 runs, or after 8 MB of different test names; those of a normal suite take less than 1 MB. The page then says that older runs were left out and counts only the runs it read. New, known and unknown compare with the newest 50 runs of the default branch.

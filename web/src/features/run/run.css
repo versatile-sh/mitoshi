@@ -897,6 +897,30 @@
 .run-healthy p {
   margin: 0;
 }
+.run-browser {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}
+.run-browser h3 {
+  color: var(--danger);
+  font-size: var(--text-body);
+}
+.run-browser ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.run-browser li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+.run-browser li > span {
+  color: var(--muted);
+}
 .run-healthy-actions,
 .run-job-context,
 .run-graph-context {

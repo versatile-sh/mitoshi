@@ -227,6 +227,7 @@ export const pages: PageCase[] = [
   ...runTests,
   ...e2ePages,
   { id: 'run-small', hash: `#/run/${RUN}`, query: 'run=small' },
+  { id: 'run-small-failures', hash: `#/run/${RUN}?tab=failures`, query: 'run=small' },
   ...['704', '709', '712'].map((n) => ({ id: `pr-${n}`, hash: `#/pr/${REPO}/${n}` })),
   { id: 'pr-709-files', hash: `#/pr/${REPO}/709?tab=files` },
   { id: 'pr-709-no-samples', hash: `#/pr/${REPO}/709`, prepare: withoutSamples },
