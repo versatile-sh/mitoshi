@@ -49,6 +49,7 @@ type memory struct {
 	analyses   map[model.RunRef][]memAnalysis
 	audit      []memAudit
 	heads      map[string]auditHead
+	marks      markBook
 	cache      map[string]model.CacheEntry
 	prefs      map[string][]byte
 	quarantine map[string][]model.QuarantineEntry

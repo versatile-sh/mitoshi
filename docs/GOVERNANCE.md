@@ -51,6 +51,62 @@ What it does not prove: a writer that can rewrite the whole store can recompute 
 
 Postgres rows are append-only by trigger, and the application role holds no `DELETE` on `audit`. Retention runs through the `audit_prune(cutoff)` function, which executes as the migration role, refuses a cutoff newer than one day and records the highest pruned sequence per tenant. A trigger keeps `audit_head` (newest sequence and hash per tenant) outside the application role's reach (`SELECT` only); `GET /api/admin/audit/verify` compares the walked chain with it, so a truncated tail or a wiped chain is reported, and only rows removed by `audit_prune` are accepted as gone. The memory and file stores have no such anchor. Row-level security still isolates tenants.
 
+### Audit stream
+
+`audit.streams` in the server file sends the audit log to other systems as it is written, up to five of them:
+
+```yaml
+audit:
+  streams:
+    - id: siem
+      kind: syslog
+      address: siem.example.org:6514
+      ca_file: /etc/mitoshi/siem-ca.pem
+      cert_file: /etc/mitoshi/siem-client.pem
+      key_file: /etc/mitoshi/siem-client.key
+    - id: collector
+      kind: https
+      address: https://collector.example.org/services/collector/event
+      token_file: /etc/mitoshi/collector-token
+      scheme: Splunk
+    - id: otel
+      kind: otlp
+      address: https://otel.example.org
+      token_env: MITOSHI_OTEL_TOKEN
+```
+
+| Kind | What it sends |
+| --- | --- |
+| `syslog` | RFC 5424 messages over TLS with the framing of RFC 5425. Facility 13 (log audit), severity 6, or 4 for a refusal. The message is the JSON record. `cert_file` and `key_file` give mutual TLS |
+| `https` | JSON lines, one event on each: `{"time","host","source":"mitoshi","sourcetype":"mitoshi:audit","event":{…}}`, the shape of the HTTP Event Collector of Splunk, with `Authorization: <scheme> <token>` (`Bearer` unless `scheme` says another word) |
+| `otlp` | OpenTelemetry logs as JSON to `<address>/v1/logs`, with the record as the body and its fields as `mitoshi.audit.*` attributes |
+
+Each record holds what a row of the export holds: `server`, `tenant`, `seq`, `t`, `actor`, `action`, `target`, `detail`, `decision`, `prev`, `hash`, and `actor_ref`. A field longer than 8 KiB is cut and the record says `clipped`.
+
+What it promises:
+
+- **Nothing is lost while the other side is down.** The audit log is the buffer. A stream keeps one mark per tenant chain, the last row that the other side took (table `audit_marks`, or `audit-marks.json` of the file store), and goes on from there after a refusal, a restart or a change of leader. Waits between attempts grow from one second to one minute. The memory store forgets the marks with the audit log.
+- **At least once.** A row can arrive twice, for example when a connection breaks before its answer. `tenant` and `seq` name a row.
+- **In the order of each chain.** There is no order between two tenants.
+- **A gap shows.** `prev` is the `hash` of the row before it in the same tenant, so a reader checks that each record follows the last one, and can compute `hash` again as [above](#tamper-evidence) (over `ref:<actor_ref>` in place of the actor when `actor_ref` is there). When rows are missing, because retention removed them before they were sent or because somebody did, the stream itself adds a record with the action `audit.stream.gap` that says which.
+- **Bounded.** What waits is the audit log, which `retention.audit_days` bounds. A side that stays down longer than that loses the oldest rows, with a gap record.
+- **One sender.** With `platform.mode: ha` one replica leads the role `audit-stream`; the others take over when it is gone.
+
+Syslog has no answer that says "I have it". A batch counts once the kernel of the other side confirmed it and the connection still stands five seconds later; if the connection breaks before that, the batch goes out again. Prefer `https` or `otlp` where a loss inside the collector must show.
+
+`from: start` sends the rows that the server still has; the default is to begin with the next one. The name in `id` holds the position: another name begins a new stream. The start of a stream is itself in the audit log, as `audit.stream.added`.
+
+`GET /api/admin/audit/streams` needs `admin_audit` and answers `{"streams":[{id,kind,target,state,behind_rows,behind_seconds,last_sent,since,error}]}` with the state `on_time`, `behind` (a row waits for more than a minute), `failing` or `not_started`. Every replica answers the same. `/metrics` has:
+
+| Series | Meaning |
+| --- | --- |
+| `mitoshi_audit_stream_behind_seconds{stream}` | Age of the oldest row that was not sent. Alert above 300 |
+| `mitoshi_audit_stream_behind_rows{stream}` | Rows that were not sent, counted up to 10000 |
+| `mitoshi_audit_stream_failing{stream}` | 1 while the other side does not take records |
+| `mitoshi_audit_stream_sent_total`, `_failures_total`, `_gaps_total`, `_refused_total` | What this process sent, retried, announced as missing, and what an OTLP receiver refused for good |
+
+The records leave the server with the names of people and their addresses. Erasing somebody here does not reach a copy there. A token never goes over plain HTTP, except to this machine, and never follows a redirect.
+
 ## Versioned settings
 
 With `platform.settings: database` (implied by `platform.mode: ha`) the access bindings and the `detectors`, `polling` and `dashboard` sections are stored in Postgres (`settings_versions`, migration `0013`) instead of the files. Each key is append-only and versioned: a change inserts version `n+1` only when the editor saw version `n`, so two concurrent edits cannot both win; the loser gets `409` and reloads. Every change writes its audit entry in the same step and a failed audit abandons the change.

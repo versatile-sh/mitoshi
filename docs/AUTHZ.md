@@ -254,7 +254,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `DELETE /api/assistant/conversations/{id}` | session, linked, same-origin | `use_ai` per tenant, owner only | one conversation | yes, `ai.conversation.delete`; fails when the audit row cannot be written |
 | `GET /api/admin/audit`, `/api/admin/audit/verify` | session, linked | `admin_audit` | tenants the person may audit | decisions |
 | `GET /api/admin/audit/export` | session, linked | `admin_audit` and `export` | tenants the person may audit | yes |
-| `GET /api/admin/policy/rules`, `/api/admin/compliance` | session, linked | `admin_audit` | none | decisions |
+| `GET /api/admin/policy/rules`, `/api/admin/compliance`, `/api/admin/audit/streams` | session, linked | `admin_audit` | none | decisions |
 | `POST /api/admin/policy/check` | session, linked, same-origin | `admin_audit` | none | yes |
 | `GET /api/admin/access`, `/api/admin/access/resolve` | session | `admin_access` | none | decisions, resolve is audited |
 | `PUT /api/admin/access/bindings`, `POST /api/admin/access/revoke` | session, same-origin | `admin_access`; opening a repository without a GitHub account also needs the administrator's own GitHub read of it | none | yes, with digests; `access.bindings.refused` |

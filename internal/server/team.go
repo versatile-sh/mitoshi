@@ -670,9 +670,15 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 			return teamFind.Finder.Owners(r.Context(), "team:"+strings.ToLower(sess.Login()), fleet.ViewerList(c))
 		}
 	}
+	streams, err := auditStreams(cfg, secrets, st, log)
+	if err != nil {
+		say(stderr, "mitoshi:", err)
+		return 2
+	}
 	srv := New(Deps{
-		Hub: hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos, E2E: browser,
-		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: rt.WriteMetrics, Discover: teamFind, HookClient: src.apiClient,
+		AuditStreams: streams,
+		Hub:          hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos, E2E: browser,
+		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: func(w io.Writer) { rt.WriteMetrics(w); streams.WriteMetrics(w) }, Discover: teamFind, HookClient: src.apiClient,
 		UserClient: func(token string) *github.Client { return github.NewClient(token, cfg.GitHub.APIURL) },
 	}, opt)
 	if retr != nil {
@@ -722,6 +728,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return expandRepos(ctx, c, cfg.Repos)
 	}, hub.Add, log)
 	go sweeper.Run(ctx)
+	go runAuditStreams(ctx, rt, streams)
 	go platform.Run(ctx)
 	srv.StartAssistantSweeper(ctx)
 	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey, srv.Drain); err != nil {

@@ -54,6 +54,7 @@ type Config struct {
 	ActionsConfig  string              `json:"actions_config"`
 	Platform       PlatformConfig      `json:"platform"`
 	AI             policy.Operator     `json:"ai"`
+	Audit          AuditConfig         `json:"audit"`
 }
 
 // DiscoverConfig lets each signed-in person see every allowed repository their own GitHub token can read; it is on unless enabled is false.
@@ -249,6 +250,7 @@ type Secrets struct {
 	IDPSecret    *secrets.Value
 	SCIMToken    *secrets.Value
 	Providers    map[string]*secrets.Value
+	AuditStreams map[string]*secrets.Value
 }
 
 // OnError sets who hears that a changed secret file could not be used; the last good value stays in use.
@@ -258,6 +260,9 @@ func (s Secrets) OnError(fn func(error)) {
 		v.OnError(fn)
 	}
 	for _, v := range s.Providers {
+		v.OnError(fn)
+	}
+	for _, v := range s.AuditStreams {
 		v.OnError(fn)
 	}
 }
@@ -467,6 +472,9 @@ func (c Config) validate() error {
 	if err := c.Discover.validate(); err != nil {
 		return err
 	}
+	if err := c.Audit.validate(); err != nil {
+		return err
+	}
 	if err := c.Platform.validate(c.Store); err != nil {
 		return err
 	}
@@ -565,6 +573,9 @@ func (c Config) Resolve(getenv func(string) string) (Secrets, error) {
 			out.Providers = map[string]*secrets.Value{}
 		}
 		out.Providers[p.ID] = v
+	}
+	if out.AuditStreams, err = c.Audit.tokens(getenv); err != nil {
+		return Secrets{}, err
 	}
 	return out, nil
 }

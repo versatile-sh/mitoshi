@@ -17,6 +17,11 @@ if have helm; then
   fi
   helm template check deploy/helm/mitoshi --set metrics.serviceMonitor.enabled=true | grep -q 'kind: ServiceMonitor'
   helm template check deploy/helm/mitoshi | grep -A1 'name: GOMEMLIMIT' | grep -q 'value: "[1-9]'
+  if helm template check deploy/helm/mitoshi --set networkPolicy.audit.enabled=true >/dev/null 2>&1; then
+    echo 'deploy gate: an egress rule without peers must fail' >&2
+    exit 1
+  fi
+  helm template check deploy/helm/mitoshi --set networkPolicy.audit.enabled=true --set 'networkPolicy.audit.peers[0].ipBlock.cidr=10.9.0.0/24' | grep -q 'port: 6514'
   helm template check deploy/helm/mitoshi --set networkPolicy.postgres.podSelector=null --set 'networkPolicy.postgres.cidrs={10.0.0.0/24}' --set replicaCount=2 --set ha.enabled=true --set ha.leaderElection=true --set podDisruptionBudget.enabled=true >/dev/null
 else
   skipped+=(helm)

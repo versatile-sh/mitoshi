@@ -64,7 +64,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- fail "terminationGracePeriodSeconds must be at least preStop.sleepSeconds plus 10 (5 seconds of server drain and margin)" -}}
 {{- end -}}
 {{- if .Values.networkPolicy.enabled -}}
-{{- range $k := list "s3" "ai" -}}
+{{- range $k := list "s3" "ai" "audit" -}}
 {{- $r := index $.Values.networkPolicy $k -}}
 {{- if and $r.enabled (not $r.peers) -}}
 {{- fail (printf "networkPolicy.%s.enabled needs at least one entry in networkPolicy.%s.peers" $k $k) -}}

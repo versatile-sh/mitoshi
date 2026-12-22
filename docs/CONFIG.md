@@ -528,6 +528,7 @@ tokens:
 | `auth.bindings`, `auth.bindings_file` | Who gets which role. See [AUTH.md](AUTH.md#bindings) |
 | `auth.scim` | `provider`, `token_env` or `token_file` (at least 32 bytes, one token on each line) and `group_roles`: opens `/scim/v2` for the people of one provider. See [AUTHZ.md](AUTHZ.md#scim-provisioning-optional) |
 | `identity.*` | The short form for one provider: the same fields, with `scim_token_env`, `scim_token_file` and `scim_group_roles` for the provisioning. It cannot be combined with `auth.providers` |
+| `audit.streams` | Sends the audit log to other systems as it is written: `id`, `kind` (`syslog`, `https` or `otlp`), `address`, `token_env` or `token_file`, `scheme`, `ca_file`, `cert_file` and `key_file`, `from`. See [GOVERNANCE.md](GOVERNANCE.md#audit-stream) |
 | `session_key_env` or `session_key_file` | The key that signs sessions, 32 bytes at least. The file holds one key on each line, the first signs, and it is read again when it changes. See [AUTH.md](AUTH.md#keys-that-rotate) |
 
 ## Extending in Go

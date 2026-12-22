@@ -194,6 +194,7 @@ POST /auth/logout
 GET /api/admin/audit
 GET /api/admin/audit/verify
 GET /api/admin/audit/export
+GET /api/admin/audit/streams
 GET /api/admin/policy/rules
 POST /api/admin/policy/check
 GET /api/admin/compliance
@@ -309,6 +310,7 @@ POST /auth/logout
 GET /api/admin/audit
 GET /api/admin/audit/verify
 GET /api/admin/audit/export
+GET /api/admin/audit/streams
 GET /api/admin/policy/rules
 POST /api/admin/policy/check
 GET /api/admin/compliance
@@ -441,6 +443,7 @@ POST /auth/logout
 GET /api/admin/audit
 GET /api/admin/audit/verify
 GET /api/admin/audit/export
+GET /api/admin/audit/streams
 GET /api/admin/policy/rules
 POST /api/admin/policy/check
 GET /api/admin/compliance
@@ -558,6 +561,7 @@ POST /auth/logout
 GET /api/admin/audit
 GET /api/admin/audit/verify
 GET /api/admin/audit/export
+GET /api/admin/audit/streams
 GET /api/admin/policy/rules
 POST /api/admin/policy/check
 GET /api/admin/compliance

@@ -16,7 +16,7 @@ This applies to `mitoshi server`. In local mode (`serve`, `watch`, `tui`) there 
 | Roles and rules from a policy file | `policy_file`; an allow and deny engine on top of the roles |
 | Access page | **Settings, Access** lists providers, bindings and signed-in people, edits bindings (with `auth.bindings_file` they survive a restart) and runs a dry run for any identity |
 | Terminal sign-in | `mitoshi login --server <url>` runs the GitHub device flow through the team server |
-| Audit log | Sign-ins, denials, reads and administrative actions; see [audit and governance](../GOVERNANCE.md) |
+| Audit log | Sign-ins, denials, reads and administrative actions; see [audit and governance](../GOVERNANCE.md). It can also [go to your SIEM](../GOVERNANCE.md#audit-stream) as it is written |
 | SCIM 2.0 provisioning | `scim_token_env`; Okta and Entra ID create, update, deactivate and delete users and groups; deactivation ends the sessions of the person; `scim_group_roles` maps a group to a role |
 | Shared sessions | `platform.mode: ha` keeps sessions in Postgres so a restart signs nobody out |
 

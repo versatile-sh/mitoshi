@@ -370,6 +370,34 @@
       }
     },
     "actions_config": { "type": "string" },
+    "audit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "streams": {
+          "type": "array",
+          "maxItems": 5,
+          "description": "Sends the audit log to other systems as it is written: at least once, and in the order of each chain. See docs/GOVERNANCE.md#audit-stream.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "kind", "address"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$", "description": "The name of the stream. A new name begins a new stream." },
+              "kind": { "enum": ["syslog", "https", "otlp"] },
+              "address": { "type": "string", "maxLength": 512, "description": "host:port for syslog, which always runs over TLS; an https URL for the other kinds." },
+              "token_env": { "type": "string", "description": "Name of the variable that holds the token of https or otlp." },
+              "token_file": { "type": "string", "description": "File that holds the token; it is read again when it changes." },
+              "scheme": { "type": "string", "default": "Bearer", "description": "The word before the token in the Authorization header." },
+              "ca_file": { "type": "string", "description": "PEM file of the authority that signed the certificate of the other side; empty uses the list of the system." },
+              "cert_file": { "type": "string", "description": "PEM client certificate, for mutual TLS." },
+              "key_file": { "type": "string" },
+              "from": { "enum": ["now", "start"], "default": "now", "description": "Where a new stream begins: at the newest row, or at the oldest that the server still has." }
+            }
+          }
+        }
+      }
+    },
     "platform": {
       "type": "object",
       "additionalProperties": false,

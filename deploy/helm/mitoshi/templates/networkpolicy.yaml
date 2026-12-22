@@ -57,7 +57,7 @@ spec:
         {{- end }}
       ports:
         - port: {{ .Values.networkPolicy.githubPort }}
-    {{- range $k := list "s3" "ai" }}
+    {{- range $k := list "s3" "ai" "audit" }}
     {{- $r := index $.Values.networkPolicy $k }}
     {{- if $r.enabled }}
     - to:

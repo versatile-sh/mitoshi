@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/server/auditstream"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -295,6 +296,25 @@ func (s *Handlers) handleAdminAuditVerify(w http.ResponseWriter, r *http.Request
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	httpx.WriteJSON(w, http.StatusOK, report)
+}
+
+// StreamsView is the answer of GET /api/admin/audit/streams: how far behind each stream of the audit log is.
+type StreamsView struct {
+	Streams []auditstream.Status `json:"streams"`
+}
+
+func (s *Handlers) handleAdminAuditStreams(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.adminGate(w, r, rbac.ActionAdminAudit); !ok {
+		return
+	}
+	list, err := s.streams.Look(r.Context())
+	if err != nil {
+		httpx.WriteProblem(w, r, http.StatusBadGateway, "audit unavailable")
+		return
+	}
+	view := StreamsView{Streams: append([]auditstream.Status{}, list...)}
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.WriteJSON(w, http.StatusOK, view)
 }
 
 var exportColumns = []string{"tenant", "seq", "t", "actor", "action", "target", "detail", "decision", "prev", "hash"}

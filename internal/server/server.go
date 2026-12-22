@@ -21,6 +21,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/aiapi"
 	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
+	"github.com/versatile-sh/mitoshi/internal/server/auditstream"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/e2e"
@@ -79,6 +80,7 @@ type Deps struct {
 	UserClient    func(token string) *github.Client
 
 	PlatformMetrics func(w io.Writer)
+	AuditStreams    *auditstream.Streamer
 }
 
 // Options select the mode and the security posture of a Server.
@@ -206,7 +208,7 @@ func New(deps Deps, opt Options) *Server {
 	}
 	s.accessH = accessapi.New(accessapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Policy: opt.Policy, Repos: s.repos, Metrics: s.metrics, Log: s.log})
 	s.erasureH = s.newErasure()
-	s.govH = governance.New(governance.Config{Guard: s.guard, Sessions: s.authH, Policy: opt.Policy, Store: deps.Store})
+	s.govH = governance.New(governance.Config{Guard: s.guard, Sessions: s.authH, Policy: opt.Policy, Store: deps.Store, Streams: deps.AuditStreams})
 	s.scimH = s.newSCIM()
 	s.discoverScope = httpx.NewAllowlist(opt.Repos)
 	deliveries, mcpStore := s.stateStores()
