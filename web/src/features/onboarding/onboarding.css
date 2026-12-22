@@ -2,6 +2,9 @@
   display: grid;
   gap: var(--space-4);
 }
+.drawer.setup-drawer {
+  inline-size: min(44rem, calc(100dvw - var(--space-10)));
+}
 .su-steps {
   display: grid;
   margin: 0;

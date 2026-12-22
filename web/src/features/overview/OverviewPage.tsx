@@ -8,7 +8,7 @@ import { ExportsBanner } from '../exports/ExportsBanner'
 import { ExtensionPanels } from '../extensions/ExtensionPanels'
 import { useFleetRuns } from '../fleet/api'
 import { OrgScopePrompt } from './OrgScopePrompt'
-import { SetupGuide } from '../onboarding/SetupGuide'
+import { FirstSetup, SetupGuide, useFirstStart } from '../onboarding/SetupGuide'
 import { usePanelsQuery } from './api'
 import { FleetPanels } from './FleetPanels'
 import '../repos/fleetRepos.css'
@@ -51,6 +51,7 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
   const panels = usePanels()
   const time = useTimeRange()
   const custom = panels !== defaultPanels
+  const first = useFirstStart()
   const shown = tab === 'dashboard' && !custom ? 'overview' : tab
   const ids = tabIds(BASE, shown)
   return (
@@ -75,7 +76,7 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
         id={ids.panel}
         aria-labelledby={ids.tab}
       >
-        {shown === 'overview' ? (
+        {shown === 'overview' && !first ? (
           <div className="home-top">
             <SetupGuide />
             <OrgScopePrompt />
@@ -83,7 +84,9 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
             <Tiles />
           </div>
         ) : null}
-        {shown === 'dashboard' ? (
+        {shown === 'overview' && first ? (
+          <FirstSetup />
+        ) : shown === 'dashboard' ? (
           <Suspense
             fallback={
               <Cell title="Dashboard" body="list">
