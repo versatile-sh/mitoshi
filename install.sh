@@ -100,7 +100,7 @@ finish() {
       esac
       ;;
   esac
-  printf '%snext:%s mitoshi serve --repo owner/name\n' "$dim" "$reset"
+  printf '%snext:%s mitoshi serve --open\n' "$dim" "$reset"
 }
 
 os=$(printf '%s' "${MITOSHI_INSTALL_UNAME_S:-$(uname -s)}" | tr '[:upper:]' '[:lower:]')

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, CodeBlock, Field, Input, Skeleton } from '../../ui'
-import { SERVE_COMMAND } from '../onboarding/snippets'
+import { FOLLOW_COMMAND } from '../onboarding/snippets'
 import { useSettingsQuery } from './api'
 import { Feedback } from './Feedback'
 import { useSave, type Saver } from './useSave'
@@ -54,7 +54,7 @@ export const FollowHere = () => {
   const saver = useSave()
   if (isLoading) return <Skeleton lines={2} />
   if (!data?.writable || !data.general.canFollow)
-    return <CodeBlock code={SERVE_COMMAND} label="serve command" />
+    return <CodeBlock code={FOLLOW_COMMAND} label="serve command" />
   return (
     <div className="follow-here">
       <FollowForm saver={saver} editable />

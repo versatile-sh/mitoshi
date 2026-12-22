@@ -2,9 +2,11 @@
 
 Goal: see your repository's runs on `127.0.0.1:7788` in a few minutes.
 
+Three steps: build it, sign in to GitHub, start it.
+
 ## 1. Build
 
-There is no published release yet. Build from source with Go 1.27:
+There is no published release yet, and only a release holds the dashboard ready to use. Build from source with Go 1.27 and pnpm:
 
 ```sh
 git clone https://github.com/versatile-sh/mitoshi
@@ -31,10 +33,19 @@ To stop sharing the quota of your personal token, run `mitoshi app create` once:
 ## 3. Serve
 
 ```sh
-./mitoshi serve --repo owner/name --open
+./mitoshi serve --open
 ```
 
-`--repo` repeats and follows several repositories. `--open` opens the browser. The server listens on `127.0.0.1:7788` only.
+It opens the browser and says what it does:
+
+```text
+mitoshi listening on http://127.0.0.1:7788
+  repositories  all that octocat can see, at most 100
+  github        octocat, with the token of the gh CLI
+  to stop       Ctrl+C
+```
+
+The server listens on this machine only. For a few repositories, name them: `./mitoshi serve --open --discover=false --repo owner/name --repo owner/other`.
 
 ### Which repositories show up
 
@@ -76,8 +87,8 @@ Open `http://127.0.0.1:7788`. Home lists the followed repositories; open **Runs*
 History is kept by default in the file store `file:$XDG_STATE_HOME/mitoshi/store` (`~/.local/state/mitoshi/store` when `XDG_STATE_HOME` is unset). To use another place, or to keep nothing, pass `--store`:
 
 ```sh
-./mitoshi serve --repo owner/name --store file:$HOME/.local/share/mitoshi
-./mitoshi serve --repo owner/name --store memory
+./mitoshi serve --store file:$HOME/.local/share/mitoshi
+./mitoshi serve --store memory
 ```
 
 `memory` is gone on exit. One process at a time may use a store directory.
@@ -85,7 +96,7 @@ History is kept by default in the file store `file:$XDG_STATE_HOME/mitoshi/store
 ## GitHub Enterprise Server
 
 ```sh
-./mitoshi serve --repo owner/name --api-url https://ghes.example.org/api/v3
+./mitoshi serve --api-url https://ghes.example.org/api/v3
 ```
 
 ## Other ways to look

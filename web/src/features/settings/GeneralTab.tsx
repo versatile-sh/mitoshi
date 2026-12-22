@@ -9,7 +9,7 @@ import { FollowForm } from './FollowForm'
 import { parseNumber, type SettingsDoc, type SettingsPatch } from './model'
 import { useSave } from './useSave'
 import { GuidedEmpty } from '../onboarding/empty'
-import { SERVE_COMMAND } from '../onboarding/snippets'
+import { FOLLOW_COMMAND } from '../onboarding/snippets'
 
 const Repos = ({ doc }: { doc: SettingsDoc }) => {
   const saver = useSave()
@@ -32,7 +32,7 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
           <GuidedEmpty
             title="No followed repositories"
             why="Add one with the form above, or start the server with a repository."
-            action={{ kind: 'command', code: SERVE_COMMAND, label: 'serve command' }}
+            action={{ kind: 'command', code: FOLLOW_COMMAND, label: 'serve command' }}
           />
         ) : (
           <ul className="st-repos">

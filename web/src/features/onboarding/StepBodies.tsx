@@ -119,8 +119,8 @@ const GithubBody = ({ facts, recheck }: BodyProps) => {
     return (
       <>
         <p className="su-text">
-          You are looking at demo data, so no GitHub token is in use. Start mitoshi against your own
-          repository to connect:
+          You are looking at demo data, so no GitHub token is in use. Start mitoshi on your machine to see
+          your own repositories:
         </p>
         <CodeBlock code={SERVE_COMMAND} label="serve command" />
       </>
@@ -159,7 +159,7 @@ const FollowBody = ({ facts }: BodyProps) => (
       <>
         <p className="su-text">
           {facts.mode === 'demo'
-            ? 'Start mitoshi against your own repository:'
+            ? 'Start mitoshi on your machine. It follows every repository your token can read:'
             : 'Mitoshi follows every repository your token can read. Add one that is missing here, with no restart:'}
         </p>
         {facts.mode === 'demo' ? <CodeBlock code={SERVE_COMMAND} label="serve command" /> : <FollowHere />}

@@ -4,7 +4,7 @@ Three ways to run it, from one person to a team. Every example uses placeholder 
 
 | Mode | Command | Storage | Auth |
 | --- | --- | --- | --- |
-| Local | `mitoshi serve --repo owner/name` or `watch <run-url>` | memory, or `file:<dir>` for history | your own token, kept inside the binary, never sent to the browser |
+| Local | `mitoshi serve --open` or `watch <run-url>` | memory, or `file:<dir>` for history | your own token, kept inside the binary, never sent to the browser |
 | Single host | `mitoshi server --config config.json` | Postgres | GitHub App, sessions, OIDC for samples |
 | Kubernetes | Helm chart `deploy/helm/mitoshi` | Postgres | same |
 
