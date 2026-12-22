@@ -1,0 +1,81 @@
+{
+ "started_at": "2026-12-22T02:13:23.037Z",
+ "duration_ms": 121,
+ "unit": "spec",
+ "unavailable": false,
+ "lanes": [
+  {
+   "id": "cypress-1-rerun-shard-0-0-from-1",
+   "framework": "cypress",
+   "label": "Shard 1",
+   "shard": 1,
+   "machine": "rerun-shard-0",
+   "parallel": null,
+   "busy_ms": 64,
+   "spans": [
+    {
+     "spec": "once/other.cy.js",
+     "project": "electron",
+     "title": "once/other.cy.js",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 0,
+     "duration_ms": 64
+    }
+   ],
+   "from_attempt": 1
+  },
+  {
+   "id": "cypress-2-rerun-shard-1-0",
+   "framework": "cypress",
+   "label": "Shard 2",
+   "shard": 2,
+   "machine": "rerun-shard-1",
+   "parallel": null,
+   "busy_ms": 121,
+   "spans": [
+    {
+     "spec": "once/once.cy.js",
+     "project": "electron",
+     "title": "once/once.cy.js",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 0,
+     "duration_ms": 121
+    }
+   ]
+  },
+  {
+   "id": "cypress-2-rerun-shard-1-0-from-1",
+   "framework": "cypress",
+   "label": "Shard 2",
+   "shard": 2,
+   "machine": "rerun-shard-1",
+   "parallel": null,
+   "busy_ms": 348,
+   "spans": [
+    {
+     "spec": "once/steady.cy.js",
+     "project": "electron",
+     "title": "once/steady.cy.js",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 2886,
+     "duration_ms": 348
+    }
+   ],
+   "from_attempt": 1
+  }
+ ],
+ "missing_shards": [],
+ "earlier": [
+  {
+   "from_attempt": 1,
+   "started_at": "2026-12-22T02:10:07.475Z",
+   "duration_ms": 3234
+  }
+ ]
+}

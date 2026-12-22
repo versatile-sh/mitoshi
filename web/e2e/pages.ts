@@ -59,6 +59,8 @@ const cypressIds = {
   '-skipped': 'cbbbe0f6535fa3de385c21f797b28181',
 }
 
+const keptId = 'e9e5c26451137dfa9d75c7ccc70bef26'
+
 const VISUAL_TEST = `${RUN_TESTS}&test=${testIds.visual}&retry=1`
 
 const unitTests = [
@@ -175,6 +177,12 @@ const runTests: PageCase[] = [
     query: 'e2e=cypress',
   })),
   { id: 'run-test-junit', hash: `${RUN_TESTS}&test=${testIds.failed}`, query: 'e2e=junit' },
+  ...['specs', 'tests', 'timeline'].map((view) => ({
+    id: `run-tests-rerun-${view}`,
+    hash: `${RUN_TESTS}&view=${view}`,
+    query: 'e2e=rerun',
+  })),
+  { id: 'run-test-rerun', hash: `${RUN_TESTS}&test=${keptId}`, query: 'e2e=rerun' },
   {
     id: 'run-test-closed',
     hash: `${RUN_TESTS}&test=${testIds.failed}`,
