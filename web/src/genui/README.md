@@ -38,6 +38,8 @@ A registry that turns the typed result of a tool (a tool of the MCP registry) in
 | `e2e_history`    | `{ repo; test; results; first_failing; projects }`                             | the first failing commit, the past results and the projects                        | MCP `get_e2e_history`    |
 | `e2e_comparison` | `{ repo; runs: [{ tools: [{ base; gaps; failed; flaky; tests; matched }] }] }` | the base with its totals, what may be missing and the tests of each list, per tool | MCP `get_e2e_comparison` |
 
+`e2e_comparison` has a chunk of its own, `comparisonView.tsx`: it is drawn with the comparison of the Tests tab of a run.
+
 Payload types are our model types (`model/types`, `features/*/types`). Guards in `guards.ts` check the fields the views read, with no schema library: a payload that fails its guard becomes the fallback, never a half-rendered card.
 
 ## Tool payloads and `normalizeResult`
@@ -47,7 +49,7 @@ MCP tool payloads put text that comes from CI under an `untrusted` key, next to 
 ## Add a kind
 
 1. Write the guard and the payload type in `guards.ts`.
-2. Write the view in `views.tsx`, from existing components. The views of the browser test tools live in `e2eViews.tsx` and `comparisonView.tsx`, chunks of their own, because they bring the components and the styles of that page.
+2. Write the view in `views.tsx`, from existing components. The views of the browser test tools live in `e2eViews.tsx`, a chunk of its own, because they bring the components and the styles of that page.
 3. Register it in `registry.ts` with `kind(guard, View)`. Add its tool name to `toolKinds` if a tool returns it.
 4. Add guard and `resolveResult` cases to `registry.test.ts`.
 

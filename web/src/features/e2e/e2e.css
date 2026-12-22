@@ -142,17 +142,6 @@
     display: flex;
   }
 }
-@container page (min-width: 36rem) {
-  .e2e-name > .ln-name {
-    display: flex;
-    gap: var(--space-1);
-  }
-  .e2e-name > .ln-name > span {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
 @container page (min-width: 48rem) {
   .e2e-name-rest {
     display: none;
@@ -166,6 +155,17 @@
   }
   .e2e-name-trail {
     flex: 1 1 0;
+  }
+}
+@container page (min-width: 36rem) {
+  .e2e-name > .ln-name {
+    display: flex;
+    gap: var(--space-1);
+  }
+  .e2e-name > .ln-name > span {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 @container page (max-width: 58rem) {

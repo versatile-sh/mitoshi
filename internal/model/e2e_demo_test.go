@@ -15,6 +15,8 @@ func TestE2EDemoFilesFollowTheContract(t *testing.T) {
 	cases := map[string]func() any{
 		"run/e2e.json":           func() any { return new(E2ERunReport) },
 		"run/e2e-*.json":         func() any { return new(E2ERunReport) },
+		"run/e2e/compare*.json":  func() any { return new(E2EComparison) },
+		"pr/e2e-*.json":          func() any { return new(E2EPullReport) },
 		"run/e2e/test.json":      func() any { return new(E2ETestDetail) },
 		"run/e2e/test/*.json":    func() any { return new(E2ETestDetail) },
 		"run/e2e/timeline*.json": func() any { return new(E2ETimeline) },
@@ -23,8 +25,6 @@ func TestE2EDemoFilesFollowTheContract(t *testing.T) {
 		"e2e/tests*.json":        func() any { return new(E2ETests) },
 		"e2e/history.json":       func() any { return new(E2EHistory) },
 		"e2e/history/*.json":     func() any { return new(E2EHistory) },
-		"run/e2e/compare*.json":  func() any { return new(E2EComparison) },
-		"pr/e2e-*.json":          func() any { return new(E2EPullReport) },
 	}
 	for glob, value := range cases {
 		files, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(glob)))
