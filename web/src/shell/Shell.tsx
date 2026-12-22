@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, type ReactNode } from 'react'
 import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector, useCurrentRoute } from '../app/hooks'
 import { go } from '../app/navigate'
@@ -9,7 +9,7 @@ import { FirstReadScope } from '../features/fleet/firstRead'
 import { useFirstRead } from '../features/fleet/useFirstRead'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
-import { Drawer, OrgScope, PageHold, PageTools, PageViews, Segmented } from '../ui'
+import { Drawer, OrgScope, PageHold, PageTools, PageViews, Segmented, useFold } from '../ui'
 import { AssistantLayer } from '../features/assistant/AssistantLayer'
 import { openAssistant } from '../features/assistant/panel'
 import { HelpLayer } from '../features/help/HelpLayer'
@@ -64,6 +64,8 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const scopedRepo = scopeRepoOf(route) ?? ''
   const variables = variablesFor(route)
   const nav = navModeOf(viewport, collapsed)
+  const box = useRef<HTMLDivElement>(null)
+  useFold(box, nav)
   const views = useMemo(() => switchBeside(route), [route])
   const org = useActiveOrg()
   const { pages, refusals } = useFirstRead(repoOf(route))
@@ -93,7 +95,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
 
   return (
     <OrgScope.Provider value={org}>
-      <div className="shell" data-nav={nav} data-frame={frameOf(route)}>
+      <div ref={box} className="shell" data-nav={nav} data-frame={frameOf(route)}>
         <button
           type="button"
           className="skip-link"

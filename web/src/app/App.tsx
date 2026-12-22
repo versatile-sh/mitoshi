@@ -1,12 +1,14 @@
-import { Suspense, useDeferredValue, useLayoutEffect, useMemo, type ReactNode } from 'react'
+import { Suspense, useLayoutEffect, useMemo, type ReactNode } from 'react'
 import { Boundary } from '../ui/Boundary'
 import { CrashState } from '../ui/CrashState'
+import { PageMotion } from '../ui/PageMotion'
 import type { AppConfig } from '../model/types'
 import { loginRequired } from '../features/login/read'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { NotFoundPage } from '../features/onboarding/NotFoundPage'
 import { Shell } from '../shell/Shell'
 import { ConfigProvider } from './config'
+import { usePageAddress } from './navigate'
 import {
   AlertingPage,
   CostPage,
@@ -94,13 +96,13 @@ const ShownSignal = () => {
 const Standalone = ({ config, hash, children }: { config: AppConfig; hash: string; children: ReactNode }) => (
   <ConfigProvider value={config}>
     <Boundary fallback={crash} resetKey={hash}>
-      <Suspense fallback={<RouteFallback />}>{children}</Suspense>
+      <Suspense fallback={null}>{children}</Suspense>
     </Boundary>
   </ConfigProvider>
 )
 
 export const App = ({ config }: { config: AppConfig }) => {
-  const hash = useDeferredValue(useHash())
+  const hash = usePageAddress()
   const route = useMemo(() => parseRoute(hash), [hash])
   if (route.name === 'setup')
     return (
@@ -123,10 +125,11 @@ export const App = ({ config }: { config: AppConfig }) => {
         <ShownHashProvider value={hash}>
           <ShownSignal />
           <Boundary fallback={crash} resetKey={hash}>
-            <Suspense fallback={<RouteFallback />}>
+            <Suspense fallback={<RouteFallback route={route} />}>
               <Page route={route} mode={config.mode} />
             </Suspense>
           </Boundary>
+          <PageMotion address={hash} />
         </ShownHashProvider>
       </Shell>
     </ConfigProvider>

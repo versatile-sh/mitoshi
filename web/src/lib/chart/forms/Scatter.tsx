@@ -12,10 +12,13 @@ import {
   type Plot,
 } from '../chartKit'
 import { crisp } from '../keys'
+import { useChartSource } from '../source'
 import { useElementSize } from '../useElementSize'
 import { ChartTip } from './ChartTip'
 import { exact, measured } from './exact'
+import { scatterSource } from './sources'
 import type { ScatterPoint, ScatterProps } from './types'
+import { Vacant } from './Vacant'
 import './forms.css'
 
 /** The most points drawn; past it the largest stay and the rest is counted beside the chart. */
@@ -50,7 +53,9 @@ const numberTicks = (kind: AxisKind, ticks: readonly number[]) =>
   ticks.map((t) => ({ t, label: axisLabel(kind, t), major: false }))
 
 /** One mark per thing by two of its numbers, to find the ones that are both slow and fragile; the nearest mark answers the pointer and the arrow keys walk from left to right. */
-export const Scatter = ({ label, x, y, points }: ScatterProps) => {
+export const Scatter = (props: ScatterProps) => {
+  const { label, x, y, points } = props
+  const figure = useChartSource(() => scatterSource(props))
   const [plot, plotRef] = useElementSize()
   const [at, setAt] = useState<string | null>(null)
   const drawn = useMemo(() => {
@@ -125,7 +130,7 @@ export const Scatter = ({ label, x, y, points }: ScatterProps) => {
     onBlur: () => setAt(null),
   }
   return (
-    <figure className="ch ch-scatter">
+    <figure className="ch ch-scatter" ref={figure}>
       <p className="ch-axis-name">{y.label}</p>
       <ChartFrame
         size={plot}
@@ -149,7 +154,9 @@ export const Scatter = ({ label, x, y, points }: ScatterProps) => {
                 { key: 'x', label: x.label, value: exact(x.kind, hit.point.x) },
               ]}
             />
-          ) : null
+          ) : (
+            <Vacant when={placed.length === 0}>No data in this range</Vacant>
+          )
         }
       >
         {hit ? (

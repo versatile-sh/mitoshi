@@ -33,6 +33,12 @@ export const rolls = (before: string, next: string): (string | null)[] => {
   })
 }
 
+/** Whether a change is worth rolling: a digit moves, and most of the ones that do take the place of another, so the figure never thins out to its units. */
+export const canRoll = (plan: readonly (string | null)[]): boolean => {
+  const moving = plan.filter((p) => p !== null)
+  return moving.length > 0 && moving.filter((p) => p === ' ').length * 2 <= moving.length
+}
+
 type Column = { cell: HTMLElement; now: HTMLElement; was: HTMLElement }
 
 const column = (c: string, old: string): Column => {
@@ -69,7 +75,7 @@ const wrap = (copy: HTMLElement, plan: (string | null)[]): Column[] => {
 
 const running = new WeakMap<HTMLElement, () => void>()
 
-/** Rolls the digits of a figure that changed from their old value, up for more and down for less.
+/** Rolls the digits of a figure that changed from their old value, up for more and down for less; a first value and one of another shape just stand there.
  * A copy laid over the figure does the moving, so the text itself is right, selectable and readable from the first frame. */
 export const roll = (figure: HTMLElement, before: string): void => {
   running.get(figure)?.()
@@ -77,7 +83,7 @@ export const roll = (figure: HTMLElement, before: string): void => {
   const host = figure.parentElement
   if (!host || before === next || prefersReducedMotion() || typeof figure.animate !== 'function') return
   const plan = rolls(before, next)
-  if (plan.every((p) => p === null)) return
+  if (!canRoll(plan)) return
   const copy = figure.cloneNode(true)
   if (!(copy instanceof HTMLElement)) return
   const columns = wrap(copy, plan)

@@ -1,4 +1,5 @@
-import { useId, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
+import { useChartSource } from '../../lib/chart/source'
 import { useElementSize } from '../../lib/chart/useElementSize'
 import { bytes, clock, pct } from '../../lib/format'
 import type { Sample, StepView } from '../../model/types'
@@ -24,7 +25,33 @@ export const Footprint = ({
 }) => {
   const id = useId()
   const [hover, setHover] = useState<number | null>(null)
-  const [box, figureRef] = useElementSize()
+  const [box, measure] = useElementSize()
+  const describe = useChartSource(() => ({
+    label: 'CPU, memory and I/O wait',
+    columns: [
+      { label: 'Time', kind: 'time' },
+      { label: 'CPU', kind: 'percent' },
+      { label: 'Memory', kind: 'percent' },
+      { label: 'I/O wait', kind: 'percent' },
+    ],
+    rows: samples.map((s) => [
+      Date.parse(s.t),
+      s.cpu_pct,
+      s.mem_total > 0 ? (100 * s.mem_used) / s.mem_total : 0,
+      s.cpu_iowait,
+    ]),
+  }))
+  const figure = useCallback(
+    (el: HTMLElement | null) => {
+      const undo = describe(el)
+      measure(el)
+      return () => {
+        measure(null)
+        undo?.()
+      }
+    },
+    [describe, measure],
+  )
   const W = box.w > 0 ? Math.max(MIN_W, box.w) : FALLBACK_W
   if (!hasSampler) return <NoSamples />
   if (samples.length < 2)
@@ -72,7 +99,7 @@ export const Footprint = ({
   }
   const hoverStep = h ? bands.find((b) => h.x >= b.a && h.x <= b.b)?.s : undefined
   return (
-    <figure ref={figureRef} className="fp-chart">
+    <figure ref={figure} className="fp-chart">
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"

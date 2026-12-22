@@ -29,6 +29,7 @@ export type SceneInput = {
   kind: AxisKind
   band?: SeriesBand | undefined
   limit?: SeriesLimit | undefined
+  floor?: number | undefined
   off: ReadonlySet<string>
 }
 
@@ -54,12 +55,14 @@ const totals = (series: readonly Series[]): number[] => {
   )
 }
 
-/** The value axis of what is switched on, tall enough for the band and for the limit. */
-export const scaleOf = ({ series, form, kind, band, limit, off }: SceneInput): Scale => {
+/** The value axis of what is switched on, tall enough for the band, for an earlier period and for the limit. */
+export const scaleOf = ({ series, form, kind, band, limit, floor, off }: SceneInput): Scale => {
   const on = series.filter((s) => !off.has(s.key))
-  const own = form === 'stack' ? most(totals(on)) : Math.max(0, ...on.map((s) => most(s.values)))
+  const alone = form === 'stack' ? on.filter((s) => s.before) : on
+  const stacked = form === 'stack' ? most(totals(on.filter((s) => !s.before))) : 0
+  const own = Math.max(stacked, ...alone.map((s) => most(s.values)))
   const wide = band && !off.has(BAND) ? most(band.high) : 0
-  return niceScale(Math.max(own, wide, limit?.value ?? 0), kind)
+  return niceScale(Math.max(own, wide, limit?.value ?? 0), kind, floor)
 }
 
 /** The pixels one bucket takes on the plot. */
@@ -94,14 +97,14 @@ export const sceneOf = (
   const y = yScale(scale.top, plot)
   const base = y(0)
   const slot = slotOf(axis, size, plot)
-  const on = series.filter((s) => !off.has(s.key))
+  const on = series.filter((s) => !off.has(s.key) && !s.before)
   const w = columnWidth(form, slot, on.length)
   const below = buckets.map(() => ({ value: 0, edge: base }))
   const layers = series.map((s): Layer => {
     const hidden = off.has(s.key)
-    const as = form === 'line' || form === 'area' ? 'edge' : 'bar'
+    const as = s.before || form === 'line' || form === 'area' ? 'edge' : 'bar'
     const layer = layerOf(s.key, as)
-    const place = form === 'bars' && on.length > 1 ? on.indexOf(s) - (on.length - 1) / 2 : 0
+    const place = as === 'bar' && form === 'bars' && on.length > 1 ? on.indexOf(s) - (on.length - 1) / 2 : 0
     const last = on.findLastIndex((o) => o === s)
     buckets.forEach((b, i) => {
       const v = s.values[i]
@@ -110,13 +113,13 @@ export const sceneOf = (
       layer.x.push(x(b.start + size / 2) + (hidden ? 0 : place * (w + BAR_GAP)))
       const under = below[i]!
       if (hidden || (as === 'bar' && v <= 0)) {
-        const edge = form === 'stack' && !hidden ? under.edge : base
+        const edge = as === 'bar' && form === 'stack' && !hidden ? under.edge : base
         layer.lo.push(edge)
         layer.hi.push(edge)
         layer.cap.push(false)
         return
       }
-      if (form !== 'stack') {
+      if (as === 'edge' || form !== 'stack') {
         layer.lo.push(base)
         layer.hi.push(as === 'bar' ? Math.min(y(v), base - LEAST) : y(v))
         layer.cap.push(true)
@@ -159,7 +162,7 @@ const bandLayer = (
 
 /** The buckets where a bar chart measured nothing but zero, drawn as a stub so they differ from a gap. */
 export const zeroBuckets = (series: readonly Series[], off: ReadonlySet<string>, count: number): number[] => {
-  const on = series.filter((s) => !off.has(s.key))
+  const on = series.filter((s) => !off.has(s.key) && !s.before)
   return Array.from({ length: count }, (_, i) => i).filter((i) => {
     const values = on.map((s) => s.values[i]).filter(measured)
     return values.length > 0 && values.every((v) => v <= 0)

@@ -85,7 +85,11 @@ export const Stat = ({
             ) : null}
           </p>
           {sub ? (
-            <p className="stat-sub" {...(typeof sub === 'string' ? { title: sub } : {})}>
+            <p
+              key={/\d/.test(value ?? '') ? 'figure' : 'none'}
+              className="stat-sub"
+              {...(typeof sub === 'string' ? { title: sub } : {})}
+            >
               {sub}
             </p>
           ) : null}

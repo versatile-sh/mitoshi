@@ -19,13 +19,12 @@ const RunPanelMenuStatic = ({ title, gate }: RunPanelMenuProps & { gate: Gate })
       aria-label={`Panel menu: ${title}`}
       aria-haspopup="menu"
       aria-expanded={false}
-      className="panel-menu-btn"
       onClick={gate.open}
     />
   </span>
 )
 
-/** The menu of a run panel (fullscreen, inspect, copy for AI, share link); its chunk loads on first intent. */
+/** The menu of a run panel (fullscreen, inspect, copy for AI, share link, and the table and the files of its charts); its chunk loads on first intent. */
 export const RunPanelMenu = lazyTrigger<RunPanelMenuProps>(
   () => import('./sdk/RunPanelMenu').then((m) => m.RunPanelMenu),
   RunPanelMenuStatic,

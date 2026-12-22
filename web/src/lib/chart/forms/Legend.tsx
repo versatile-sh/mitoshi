@@ -1,7 +1,13 @@
 import { useCallback, useState } from 'react'
 import { Swatch } from './ChartTip'
 
-export type LegendEntry = { key: string; label: string; color: string; as: Swatch }
+export type LegendEntry = {
+  key: string
+  label: string
+  color: string
+  as: Swatch
+  total?: string | undefined
+}
 
 export type Switched = { off: ReadonlySet<string>; toggle: (key: string) => void }
 
@@ -36,6 +42,7 @@ export const Legend = ({
         <button type="button" className="ch-key" aria-pressed={!off.has(e.key)} onClick={() => toggle(e.key)}>
           <Swatch color={e.color} as={e.as} />
           {e.label}
+          {e.total ? <span className="ch-key-total mono">{e.total}</span> : null}
         </button>
       </li>
     ))}

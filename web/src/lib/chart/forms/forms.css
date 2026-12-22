@@ -17,6 +17,25 @@
   cursor: pointer;
 }
 
+.ch-none {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: var(--text-label);
+  text-align: center;
+  pointer-events: none;
+}
+.ch-none > span {
+  padding-inline: var(--space-2);
+  background: var(--raised);
+}
+.ch-rank .ch-none {
+  position: static;
+  padding-block: var(--space-6);
+}
+
 .ch-legend {
   display: flex;
   flex-wrap: wrap;
@@ -71,6 +90,12 @@
   inline-size: 0.5rem;
   block-size: 0.5rem;
 }
+.ch-swatch.is-before {
+  background: none;
+}
+.ch-key-total {
+  color: var(--fg);
+}
 .ch-swatch.is-band {
   block-size: 0.625rem;
   border-radius: var(--radius-bar);
@@ -92,6 +117,13 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.ch-before {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+  stroke-dasharray: 0 4;
+  stroke-linecap: round;
 }
 .ch-wash {
   fill: var(--c);
@@ -374,6 +406,7 @@
   font-size: var(--text-micro);
 }
 .ch-rank-track {
+  position: relative;
   grid-column: 1 / -1;
   grid-row: 2;
   align-self: center;
@@ -385,18 +418,12 @@
   background: var(--line);
 }
 .ch-rank-bar {
-  display: block;
-  block-size: 100%;
+  position: absolute;
+  inset: 0;
   border-radius: 0 3px 3px 0;
   background: var(--c);
   transform: translateX(calc((var(--v) - 1) * 100%));
   transition: transform var(--duration-morph) var(--ease-settle);
-  animation: ch-grow var(--duration-morph) var(--ease-settle);
-}
-@keyframes ch-grow {
-  from {
-    transform: translateX(-100%);
-  }
 }
 @container rank (min-width: 34rem) {
   .ch-rank ol {
@@ -432,8 +459,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ch-tip,
-  .ch-rank-bar {
+  .ch-tip {
     animation: none;
   }
 }

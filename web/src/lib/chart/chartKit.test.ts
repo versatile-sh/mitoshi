@@ -54,6 +54,9 @@ describe('axisLabel', () => {
     expect(axisLabel('usd', 0)).toBe('$0')
     expect(axisLabel('usd', 0.15)).toBe('$0.15')
     expect(axisLabel('count', 4)).toBe('4')
+    expect(axisLabel('count', 2500)).toBe('2,500')
+    expect(axisLabel('count', 12_500)).toBe('12.5K')
+    expect(axisLabel('count', 2_000_000)).toBe('2M')
   })
 })
 

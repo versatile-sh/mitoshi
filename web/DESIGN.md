@@ -2,7 +2,7 @@
 
 The app shares the landing page’s paper and ink surfaces, violet actions and focus rings. `src/ui/tokens.css` defines both themes. Space Grotesk sets titles and figures, Noto Sans sets interface text and JetBrains Mono sets badges, logs and measurements. The compact type scale and density settings keep the existing panel geometry.
 
-Success uses green, failure red, running blue, queued amber and skipped muted ink. Labels, icons and patterns identify states alongside color. The live pill uses a lime dot and a pulsing halo. Motion uses transform and opacity and respects reduced motion.
+Success uses green, failure red, running blue, queued amber and skipped muted ink. Labels, icons and patterns identify states alongside color. The live pill uses a lime dot and a pulsing halo. What moves, for how long and with which part of the kit is in [Movement](#movement).
 
 ## Chart palette
 
@@ -48,6 +48,85 @@ Color says what a step was. The state of the job is said by shape, never by colo
 
 The queue series of a trend (`--chart-queue`) uses the same amber as the lead segment. The failure ring keeps its own red to stay distinguishable from the step colors under simulated color blindness. A step kind is never a flat grey: `other` is a hatch.
 
+## Chart forms
+
+A page never draws a chart of its own. It picks the form that answers the question of the reader from `src/lib/chart`, and gives it data and a color. The forms share one frame, axis, tooltip, legend and keyboard, so a chart learned on one page is read on every other.
+
+| The question | Form | Not for |
+| --- | --- | --- |
+| How did a measure go, and how far does it spread? | `TimeSeries form="line"`, with a `band` from the median up to p95 | two measures of different units: those are two charts |
+| How much was it all together, over time? | `TimeSeries form="area"` | more than one series: areas hide each other |
+| How many, or what share, in each interval? | `TimeSeries form="bars"` | more than three series side by side |
+| What was a total made of, over time? | `TimeSeries form="stack"`, the part that needs attention on the baseline, where heights compare | more than five parts |
+| When does it happen? | `HeatGrid`: weekday by hour, job by day | reading an exact value: the readout and the table say it |
+| How is one measure spread? | `Histogram` | fewer than about 20 values: a table says more |
+| Which ones stand out in two measures at once? | `Scatter` | a ranking |
+| Where does it all go, over many parts in two levels? | `Treemap`, for values that are sizes: money, minutes, bytes | rates and medians, which do not add up |
+| Which are the worst? | `RankBars`: whole names, one bar each | an order that has no meaning |
+| What share of one whole? | `Donut` for up to five parts, `ShareStack` and `Meter` in a row or a card | change over time |
+| Which way does a figure go? | `Trendline` or `Sparkline` beside the figure, without an axis | a value that must be read |
+
+**A measure has one color on every page**, so a reader knows the chart before the title.
+
+| Measure | Color |
+| --- | --- |
+| Duration | `--viz-1`, its band the same color at a low strength |
+| Failures and the failure rate | `--failure` |
+| Waiting for a runner | `--chart-queue` |
+| Cost | `--chart-mem` |
+| Runs by how they ended (`resultSeries`) | from the baseline up `--failure`, `--muted` for cancelled or skipped, `--chart-passed`, `--running` |
+
+Passed runs are most of every stack, so their green is a soft one (`--chart-passed`, the success green at 55% on the panel) and the failures stand out. The order is not free: it keeps neighbours at least 15 apart in OKLab (x100) in normal vision and 6 under protanopia and deuteranopia, which failed beside passed is not. `src/ui/palette.test.ts` holds it. The 2 px gap, the legend and the readout carry what color cannot.
+
+What every form does, so a page does not have to:
+
+- **One axis, from zero.** Never a second scale. `floor` keeps a tiny rate from filling the plot. A `limit` is a dashed line with its name and its number, and `marks` name what happened at a moment.
+- **Nothing measured is not zero.** A bar leaves its place empty, a line runs on to the next measured value and has a dot on each one while they are few, and a measured zero is a 2 px mark on the baseline. The tooltip says which one it is (`note`).
+- **The legend is a row of switches** from two series up. An entry that is off gives its room to the others, and the last one off brings all of them back. `total` is the figure of a series over the whole range, so the panel head does not repeat it.
+- **One tooltip**, value and name per series, only on the chart the reader points at. The other charts of the page with the same axis show the same moment with their crosshair.
+- **The keyboard reads it.** The plot takes the focus once: arrows, Home and End go through it, Esc leaves, Enter picks where picking does something. A live region says what the tooltip shows.
+- **The period before** is a thin dotted line in the color of its series (`before`), never a second set of bars.
+- **Marks move from the old value to the new one** (see [Movement](#movement)), and the previous chart stays while new data is on the way.
+- **A range with nothing in it** says so inside the plot. A panel whose chart could not have data at all shows an empty state in place of the chart.
+
+### The menu of a panel with a chart
+
+The menu offers **Show as table**, **Download picture** (PNG and SVG) and **Download CSV** for whatever chart stands in the panel. A chart says what it draws with `useChartSource`, which every form does and a chart that a feature draws itself has to do (the footprint of a job, the histogram of the logs). Without that call a panel has no such entries.
+
+- The table and the CSV hold every value the chart has, also of a series that is switched off. A table writes a value as the tooltip does. A CSV has plain numbers with their unit in the header, times in UTC, an empty cell where nothing was measured and an apostrophe before a text that a spreadsheet would run as a formula.
+- The picture is the chart as it stands, with its title and its legend, in the colors of the theme. It is drawn from the marks on the page: nothing is asked from the server or from anywhere else, and the SVG needs no style sheet and no font file. Series that are off, the crosshair and the tooltip are not in it.
+
+## Movement
+
+Nothing on a page is swapped without a movement, and no movement is something to look at. It says what a change did: this came, this left, this is the same row in another place. The kit does it, so a page moves because it is built from the parts of the kit, and never with an animation of its own.
+
+| What changes | What moves | Part of the kit |
+| --- | --- | --- |
+| The page | The content fades over: 10 px sideways into a thing or back out of it, 8 px up between pages of one level. The new page is whole in its first frame, because it moves as one piece and nothing in it moves by itself | `go` (`src/app/navigate.ts`) |
+| The code of a page that is still on the way | The title the page will have, over the place of its first panel; the title stays when the page comes | `RouteFallback` |
+| A tab, a view, an attempt, a filter | What was swapped fades over, old and new at once, 10 px toward the side the reader went to; the mark of the strip slides to the new choice | `Tabs`, `Segmented`, `AttemptStrip` |
+| The item of the menu | The active mark slides to it | `useSlide` |
+| Something that opens, closes or grows | Its content fades, and the blocks under it glide to their new place | `Collapse`, `PageMotion` (mounted once, in `App`) |
+| The order or the rows of a list | A row that stays glides, a new one fades in, one that left fades out | `Table`, and `useFlip` for any other list |
+| A figure | Its digits roll, up for more and down for less, when it changes on a page that stands. On a page that opens, and for a first value, it is just there | `Stat` |
+| The data of a chart | The marks grow in once, then go from the old value to the new one | the chart forms, `Donut`, `Trendline`, `ShareStack`, `Meter` |
+| A placeholder that becomes content | The placeholder fades out over it | `Skeleton` |
+| Any other content with a name of its own | The old content fades out over the new one, and the height is kept | `Swap` |
+| A dialog, a drawer, a menu, a hint | It fades in and out where it was called, and keeps its content until it is gone | the overlays |
+
+- **Time.** `--duration-leave` (110 ms) for what makes room for something else, half of the time of what comes, so two texts are never readable one over the other and the place is never empty; `--duration-out` (150 ms) for what closes, `--duration-in` (160 ms) for what answers the pointer, `--duration-settle` (220 ms) for what comes or glides, `--duration-morph` (300 ms) for the marks of a chart. Nothing takes more than 320 ms. `MOTION` and `EASE` of `src/lib/motion.ts` are the same values for a movement that code starts. Only a mark that means "this is under way" runs longer, in a loop, and it goes when the thing ends: a spinner, the dot and the bar of a live run, the line of a fetch.
+- **Only `transform` and `opacity`** move, and colors change in place. The layout takes its final size at once and the movement starts from where things stood. So the new content can be read and clicked from the first frame, nothing waits for a movement, and a click in the middle of one starts the next from what is on screen.
+- **No layout shift.** `e2e/motion.e2e.ts` changes a tab, a view, a filter, a range, a search and more, records every `layout-shift` the browser reports, also the ones right after a click that it would forgive, and expects none. It also holds the longest movement, the properties that move, that nothing still moves at rest, and that a table of 300 rows moves only the rows on screen.
+- **Nothing moves for a reader who asked for less** (`prefers-reduced-motion`). The rule in `base.css` stops every movement of a stylesheet, and code asks `prefersReducedMotion()` first.
+- **When not.** A clock that ticks, a log that grows and text that is typed change in place. A page that opens fades in once and its blocks take their place while it fills. A list that loses more than 12 rows at once is another list: only the new one fades in. Content of more than 1,500 elements goes at once, because a copy of it costs more than the fade is worth.
+
+Four things the browser does, and why the kit is built as it is:
+
+- React moves the node of a row when a list is sorted, and a node that moves starts its CSS animations again. An entrance never sits on something inside a row.
+- A glide starts in the same task as the change that caused it, from a layout effect or a mutation observer. From an animation frame or a resize observer the browser counts the move as a layout shift, although nobody sees one.
+- A box that scrolls or clips counts as shifted even when a transform holds it in place, so the movement goes on a plain box around it.
+- An entrance fills `backwards`, never `both`: `both` keeps the effect and its layer after the end.
+
 ## Lists of failures
 
 A list of failures is a bounded panel of one-line rows (`RunLines`, `src/features/runs/RunLines.tsx`), not a grid of cards. The Failures tab shows the newest 20 in a panel of the default size (`l`) with a sticky head, beside the 22rem Diagnosis column; the two panels of the row share one height. A diagnosis cause is three lines (kind, title and run count; hint; run links), each clipped to one line, and the causes scroll inside their panel. The sidebar stays one column and goes under the list when the page stacks. On a run, failures of one job form a fill grid with a 26rem minimum, so a lone failure takes the full width.
@@ -81,6 +160,7 @@ Bounded is not light: every row a panel scrolls past is still in the page. The d
 - The body scrolls with `overflow-y: auto` and no reserved gutter: a panel that fits looks as before. `scroll` keeps the old `scrollbar-gutter: stable both-edges` with the head padded by `--scrollbar`, for a panel whose content flips between short and long. Sticky table headers stick to the body scroller of a panel, and to the page in a `flow` panel. The thumb of a panel body is always painted (`base.css`), so a list that is cut reads as cut.
 - A panel in fullscreen has no cap. A feature may cap a panel more tightly with its own `max-block-size` on `.cell`; a cap on the section is read by the guard like the body cap.
 - A list shows `LIST_ROWS` (6) rows by default: `capped(items, limit)` returns `{ rows, hidden }`. The way to the rest is the one `seeAll={{ to, label }}` link in the head actions, after `actions` and before the menu, outside the scroller. It is set only when `hidden > 0`. There is no footer link.
+- The menu of a panel stands at the right padding of its head, on the line of the title. It is always there: in the muted ink at rest and in the full one under the pointer, with the focus and while it is open, so a touch screen and a keyboard get the same button as a mouse. The head keeps its width free (`.cell-head:has(> .panel-menu)`), so it never takes a line of its own: the title gives way first.
 - A chart keeps its height from `--chart-plot` (11rem by default, set on `:root`), never from the panel. A feature that needs another plot height sets `--chart-plot` on its own element, which wins over the root value. The plot rows are fixed, so a stretched panel leaves room under the chart instead of stretching it.
 
 ### One scroll on a screen
