@@ -141,7 +141,7 @@ const FailingCheck = ({ check, detail }: { check: Check; detail: PrDetail }) => 
   )
 }
 
-/** The merge box of a pull request: the verdict, its three conditions and, when checks fail, each failing check with the excerpt of its diagnosis. */
+/** The merge box of a pull request: the verdict, its conditions and, when checks fail, each failing check with the excerpt of its diagnosis. */
 export const PrVerdict = ({ verdict, detail }: { verdict: Verdict; detail: PrDetail }) => {
   const failing = verdict.kind === 'merged' || verdict.kind === 'closed' ? [] : failingChecks(detail)
   const shown = failing.slice(0, SHOWN)
@@ -172,8 +172,8 @@ export const PrVerdict = ({ verdict, detail }: { verdict: Verdict; detail: PrDet
           </ul>
           {failing.length > shown.length ? (
             <p className="pr-fails-more muted">
-              {failing.length - shown.length} more failing {failing.length - shown.length === 1 ? 'check' : 'checks'}{' '}
-              in the workflows below.
+              {failing.length - shown.length} more failing{' '}
+              {failing.length - shown.length === 1 ? 'check' : 'checks'} in the workflows below.
             </p>
           ) : null}
         </section>

@@ -16,7 +16,13 @@ export type Condition = {
 
 export type VerdictKind = 'ready' | 'blocked' | 'waiting' | 'attention' | 'draft' | 'merged' | 'closed'
 
-export type Verdict = { kind: VerdictKind; tone: Tone; title: string; summary: string; conditions: Condition[] }
+export type Verdict = {
+  kind: VerdictKind
+  tone: Tone
+  title: string
+  summary: string
+  conditions: Condition[]
+}
 
 const n = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`
 
@@ -43,7 +49,11 @@ export const checksCondition = (r: CheckRollup): Condition => {
     return {
       ...base,
       state: 'warn',
-      text: [`${n(r.failure, 'check')} failing, none required`, pending > 0 ? `${pending} pending` : null, passed]
+      text: [
+        `${n(r.failure, 'check')} failing, none required`,
+        pending > 0 ? `${pending} pending` : null,
+        passed,
+      ]
         .filter(Boolean)
         .join(' · '),
       blocking: false,
@@ -98,7 +108,8 @@ export const reviewCondition = (c: PrContext | undefined): Condition => {
       return {
         ...base,
         state: 'none',
-        text: approved.length > 0 ? `No review required · approved by ${people(approved)}` : 'No review required',
+        text:
+          approved.length > 0 ? `No review required · approved by ${people(approved)}` : 'No review required',
         blocking: false,
       }
   }
@@ -107,7 +118,8 @@ export const reviewCondition = (c: PrContext | undefined): Condition => {
 /** The branch condition: draft, conflicts, behind the base, a rule that blocks, or clean. */
 export const branchCondition = (pr: PrSummary, c: PrContext | undefined, explained: boolean): Condition => {
   const base = { key: 'branch' as const, label: 'Branch' }
-  if (pr.draft) return { ...base, state: 'warn', text: 'Draft: mark it ready for review to merge', blocking: true }
+  if (pr.draft)
+    return { ...base, state: 'warn', text: 'Draft: mark it ready for review to merge', blocking: true }
   if (c === undefined) return { ...base, state: 'wait', text: 'Reading the merge state', blocking: false }
   if (!c.available) return { ...base, state: 'none', text: 'Merge state unavailable', blocking: false }
   if (c.mergeable === 'CONFLICTING' || c.merge_state === 'DIRTY')
@@ -116,7 +128,10 @@ export const branchCondition = (pr: PrSummary, c: PrContext | undefined, explain
     return { ...base, state: 'warn', text: `Behind ${pr.base}: update the branch`, blocking: true }
   if (c.merge_state === 'BLOCKED' && !explained)
     return { ...base, state: 'fail', text: 'A branch rule blocks the merge', blocking: true }
-  if (c.mergeable === 'MERGEABLE' || ['CLEAN', 'HAS_HOOKS', 'UNSTABLE', 'BLOCKED'].includes(c.merge_state ?? ''))
+  if (
+    c.mergeable === 'MERGEABLE' ||
+    ['CLEAN', 'HAS_HOOKS', 'UNSTABLE', 'BLOCKED'].includes(c.merge_state ?? '')
+  )
     return { ...base, state: 'ok', text: `No conflicts with ${pr.base}`, blocking: false }
   return { ...base, state: 'wait', text: 'GitHub is still checking for conflicts', blocking: false }
 }
@@ -127,16 +142,29 @@ const sentence = (parts: string[]): string => {
   return `${lower.slice(0, -1).join(', ')} and ${lower.at(-1) ?? ''}.`
 }
 
-/** Whether the pull request can merge now, and the conditions that say why; `context` is undefined while it loads. */
+/** Whether the pull request can merge now, and the conditions that say why; `context` is undefined while it loads. One that is over has no branch condition, because GitHub stops looking for conflicts. */
 export const verdictOf = (pr: PrSummary, context: PrContext | undefined): Verdict => {
   const checks = checksCondition(pr.checks)
   const review = reviewCondition(context)
+  const over = [checks, review]
+  if (pr.state === 'merged')
+    return {
+      kind: 'merged',
+      tone: 'info',
+      title: 'Merged',
+      summary: `Merged into ${pr.base}.`,
+      conditions: over,
+    }
+  if (pr.state === 'closed')
+    return {
+      kind: 'closed',
+      tone: 'neutral',
+      title: 'Closed',
+      summary: 'Closed without merging.',
+      conditions: over,
+    }
   const branch = branchCondition(pr, context, checks.blocking || review.blocking)
   const conditions = [checks, review, branch]
-  if (pr.state === 'merged')
-    return { kind: 'merged', tone: 'info', title: 'Merged', summary: `Merged into ${pr.base}.`, conditions }
-  if (pr.state === 'closed')
-    return { kind: 'closed', tone: 'neutral', title: 'Closed', summary: 'Closed without merging.', conditions }
   if (pr.draft)
     return {
       kind: 'draft',
@@ -159,7 +187,9 @@ export const verdictOf = (pr: PrSummary, context: PrContext | undefined): Verdic
       kind: 'waiting',
       tone: 'info',
       title: 'Waiting',
-      summary: sentence(conditions.filter((c) => c.state === 'wait').map((c) => c.text.split(' · ')[0] ?? c.text)),
+      summary: sentence(
+        conditions.filter((c) => c.state === 'wait').map((c) => c.text.split(' · ')[0] ?? c.text),
+      ),
       conditions,
     }
   if (conditions.some((c) => c.state === 'warn'))
@@ -167,7 +197,9 @@ export const verdictOf = (pr: PrSummary, context: PrContext | undefined): Verdic
       kind: 'attention',
       tone: 'warn',
       title: 'Mergeable, with warnings',
-      summary: sentence(conditions.filter((c) => c.state === 'warn').map((c) => c.text.split(' · ')[0] ?? c.text)),
+      summary: sentence(
+        conditions.filter((c) => c.state === 'warn').map((c) => c.text.split(' · ')[0] ?? c.text),
+      ),
       conditions,
     }
   return {
