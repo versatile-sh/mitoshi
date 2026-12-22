@@ -189,17 +189,7 @@ func (s *Service) Report(ctx context.Context, run model.Run) (model.E2ERunReport
 	if err != nil {
 		return model.E2ERunReport{}, err
 	}
-	return rep, s.annotate(ctx, run, nil, testsOf(rep))
-}
-
-func testsOf(rep model.E2ERunReport) []*model.E2ETest {
-	var tests []*model.E2ETest
-	for i := range rep.Runs {
-		for j := range rep.Runs[i].Tests {
-			tests = append(tests, &rep.Runs[i].Tests[j])
-		}
-	}
-	return tests
+	return rep, s.annotate(ctx, run, nil, e2ebase.TestsOf(rep))
 }
 
 func (s *Service) raw(ctx context.Context, run model.Run) (model.E2ERunReport, error) {

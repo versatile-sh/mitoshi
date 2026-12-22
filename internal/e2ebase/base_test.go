@@ -239,9 +239,29 @@ func TestCompareNamesTheBaseAndThePullRequest(t *testing.T) {
 	if got.Runs[1].Base != nil || got.Runs[1].Failed.Fixed != nil {
 		t.Errorf("a tool without a base = %+v", got.Runs[1])
 	}
-	facts := bases[model.E2EPlaywright].Facts(model.RefDefault)
-	if len(facts) != 1 || facts[0].Result.RunID != 9 || facts[0].Result.Workflow != "e2e" || facts[0].Test.ID != "a" || facts[0].RefClass != model.RefDefault || (Base{Why: "no_run"}).Facts("") != nil {
+	facts := bases[model.E2EPlaywright].facts(model.RefDefault)
+	if len(facts) != 1 || facts[0].Result.RunID != 9 || facts[0].Result.Workflow != "e2e" || facts[0].Test.ID != "a" || facts[0].RefClass != model.RefDefault || (Base{Why: "no_run"}).facts("") != nil {
 		t.Errorf("facts = %+v", facts)
+	}
+}
+
+func TestAnnotateJudgesFromTheBasesAlone(t *testing.T) {
+	t.Parallel()
+	test := func(id string, o model.E2EOutcome) model.E2ETest { return model.E2ETest{ID: id, Outcome: o} }
+	here := report(
+		tool(model.E2EPlaywright, "", test("broke", model.E2EFailed), test("was broken", model.E2EFailed), test("fine", model.E2EPassed)),
+		tool(model.E2ECypress, "", test("has no past", model.E2EFailed)),
+	)
+	Annotate(done(10, 0, "failure"), here, Target{Branch: "release", Class: model.RefOther}, map[string]Base{
+		model.E2EPlaywright: {Run: done(9, 1, "success"), Tool: tool(model.E2EPlaywright, "", test("broke", model.E2EPassed), test("was broken", model.E2EFailed))},
+		model.E2ECypress:    {Why: model.E2ENoBaseRun},
+	})
+	var got []string
+	for _, one := range TestsOf(here) {
+		got = append(got, one.Failure)
+	}
+	if !slices.Equal(got, []string{model.E2EFailureNew, model.E2EFailureKnown, "", model.E2EFailureUnknown}) {
+		t.Errorf("states = %q", got)
 	}
 }
 

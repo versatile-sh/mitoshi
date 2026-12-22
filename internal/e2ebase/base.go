@@ -75,8 +75,27 @@ type Base struct {
 	Looked int
 }
 
-// Facts returns the tests of the base as earlier results on a branch of the given class.
-func (b Base) Facts(class string) []model.E2ETestFact {
+// TestsOf returns every test of a report, to be marked in place.
+func TestsOf(rep model.E2ERunReport) []*model.E2ETest {
+	var tests []*model.E2ETest
+	for i := range rep.Runs {
+		for j := range rep.Runs[i].Tests {
+			tests = append(tests, &rep.Runs[i].Tests[j])
+		}
+	}
+	return tests
+}
+
+// Annotate gives the failed tests of rep their states from the bases alone, for a caller that keeps no history.
+func Annotate(run model.Run, rep model.E2ERunReport, to Target, bases map[string]Base) {
+	var facts []model.E2ETestFact
+	for _, b := range bases {
+		facts = append(facts, b.facts(to.Class)...)
+	}
+	e2estats.Annotate(run.RunRef, TestsOf(rep), facts, nil)
+}
+
+func (b Base) facts(class string) []model.E2ETestFact {
 	if b.Why != "" {
 		return nil
 	}

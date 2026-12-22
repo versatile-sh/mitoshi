@@ -164,7 +164,7 @@ func (s *Service) Compare(ctx context.Context, run model.Run) (model.E2EComparis
 		return model.E2EComparison{}, late(ctx, err)
 	}
 	run, rep = f.Inspect(ctx, run, rep, rep.Runs...)
-	if err := s.annotate(ctx, run, &to, testsOf(rep)); err != nil {
+	if err := s.annotate(ctx, run, &to, e2ebase.TestsOf(rep)); err != nil {
 		return model.E2EComparison{}, late(ctx, err)
 	}
 	out := e2ebase.Compare(run, rep, to, bases, s.changes(ctx, run.Repo, to.Pull))
