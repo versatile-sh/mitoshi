@@ -122,8 +122,7 @@ func ParseHeaders(raw string) (http.Header, error) {
 }
 
 // Options tune an Exporter; the zero value is production behaviour apart from Now, which is required.
-// DefaultBranch names the default branch of a repository for the ref class and must never block; Prices prices the runner series.
-// Live keeps an exporter that exports nothing, for a server where Reconfigure may turn an export on.
+// DefaultBranch must never block, Prices prices the runner series, and Live keeps an exporter that exports nothing, for a server that may turn one on.
 type Options struct {
 	Getenv        func(string) string
 	Client        *http.Client

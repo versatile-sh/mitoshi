@@ -569,7 +569,7 @@ func (n *Notifier) send(ctx context.Context, s *sink, j job) error {
 }
 
 func (n *Notifier) try(ctx context.Context, s *sink, j job, attempts int) (Delivery, error) {
-	began := time.Now()
+	began := n.opt.Now()
 	var a answer
 	tries := 0
 	c, err := s.spec.credentials(n.opt.Getenv)
@@ -583,7 +583,7 @@ func (n *Notifier) try(ctx context.Context, s *sink, j job, attempts int) (Deliv
 			a, tries, err = n.attempts(ctx, s, c, j, body, attempts)
 		}
 	}
-	return n.record(s, j, a.status, tries, time.Since(began), err), err
+	return n.record(s, j, a.status, tries, n.opt.Now().Sub(began), err), err
 }
 
 type answer struct {

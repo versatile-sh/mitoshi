@@ -48,7 +48,7 @@
           "min_saving_s": { "$ref": "#/$defs/minSaving" } } }
       },
       "patternProperties": {
-        "^(PAR002|PAR005|RES00[234]|FAIL00[1-7]|OPS00[12])$": {
+        "^(PAR002|PAR005|RES00[234]|FAIL00[1-7]|OPS00[12]|[a-z][a-z0-9-]{0,31}:[A-Za-z][A-Za-z0-9_-]{0,31})$": {
           "type": "object", "additionalProperties": false,
           "properties": { "min_saving_s": { "$ref": "#/$defs/minSaving" } }
         }
@@ -150,6 +150,24 @@
           "exec": { "type": "string", "minLength": 1 },
           "args": { "type": "array", "items": { "type": "string" } },
           "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,39}$" }
+        }
+      }
+    },
+    "extensions": {
+      "description": "Extensions: folders with an extension.yaml that add detectors, test readers, sinks, panels, prices and links while the server runs. A file that was found in a repository may not have this section.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true, "description": "Set false to read no extension." },
+        "dir": { "type": "string", "minLength": 1, "description": "The folder with one folder for each extension, relative to this file. Default: extensions beside the configuration of the user, or beside this file on a team server." },
+        "secrets": { "type": "string", "minLength": 1, "description": "The folder with the files that extensions may name for an address or a token, relative to this file. Default: extension-secrets beside the folder of the extensions." },
+        "programs": { "type": "boolean", "description": "Whether extensions may bring programs. Default: true on a local dashboard, false on a team server." },
+        "pinned_only": { "type": "boolean", "default": false, "description": "Run only the extensions whose digest is in pins." },
+        "pins": {
+          "description": "The digest that the extension of a name must have, as mitoshi extension list prints it.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+          "additionalProperties": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
         }
       }
     },

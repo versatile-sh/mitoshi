@@ -37,9 +37,20 @@ func (n schemaNode) walk(defs map[string]schemaNode, wrap func(string) string, v
 	}
 }
 
-func TestTheSchemaHasTheKeysThatTheFileHas(t *testing.T) {
+func TestTheSchemasHaveTheKeysThatTheFilesHave(t *testing.T) {
 	t.Parallel()
-	raw, err := os.ReadFile("../../docs/config.schema.json")
+	compareKeys(t, "config.schema.json", 16, func(doc []byte) error {
+		_, err := Parse("mitoshi.json", doc, nil)
+		return err
+	})
+	compareKeys(t, "extension.schema.json", 10, func(doc []byte) error {
+		_, err := ParseManifest("extension.json", doc)
+		return err
+	})
+}
+
+func compareKeys(t *testing.T, file string, least int, parse func(doc []byte) error) {
+	raw, err := os.ReadFile("../../docs/" + file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +62,7 @@ func TestTheSchemaHasTheKeysThatTheFileHas(t *testing.T) {
 	allowed := regexp.MustCompile(`unknown key "no_such_key" .*\(allowed: ([^)]*)\)`)
 	seen := 0
 	root.walk(root.Defs, func(in string) string { return in }, func(doc string, keys []string) {
-		_, err := Parse("mitoshi.json", []byte(doc), nil)
+		err := parse([]byte(doc))
 		if err == nil {
 			t.Errorf("%s is accepted", doc)
 			return
@@ -68,7 +79,7 @@ func TestTheSchemaHasTheKeysThatTheFileHas(t *testing.T) {
 		}
 		seen++
 	})
-	if seen < 15 {
-		t.Errorf("only %d objects were compared", seen)
+	if seen < least {
+		t.Errorf("%s: only %d objects were compared", file, seen)
 	}
 }

@@ -6,7 +6,7 @@ import (
 )
 
 var topKeys = []string{
-	"thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling", "tests", "github", "issues", "badges",
+	"thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling", "tests", "github", "issues", "badges", "extensions",
 }
 
 func (c *Config) section(key string) []any {
@@ -39,8 +39,10 @@ func (c *Config) section(key string) []any {
 		return []any{c.GitHub}
 	case "issues":
 		return []any{c.Jira}
+	case "badges":
+		return []any{c.Badges}
 	}
-	return []any{c.Badges}
+	return []any{c.Extensions}
 }
 
 func empty(v any) bool {

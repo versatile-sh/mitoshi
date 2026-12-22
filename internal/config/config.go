@@ -13,6 +13,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -152,12 +153,16 @@ type Tests struct {
 // TestMedia reports whether the media of browser tests may be opened; it is on unless the file turns it off.
 func (c *Config) TestMedia() bool { return c == nil || c.Tests.Media != MediaOff }
 
-// TestArtifactGlobs returns the artifact name patterns to read as test reports; a nil receiver gives the defaults.
+// TestArtifactGlobs returns the artifact name patterns to read as test reports, with the ones With added; a nil receiver gives the defaults.
 func (c *Config) TestArtifactGlobs() []string {
-	if c == nil || len(c.Tests.ArtifactGlobs) == 0 {
+	if c == nil {
 		return DefaultArtifactGlobs
 	}
-	return c.Tests.ArtifactGlobs
+	globs := c.Tests.ArtifactGlobs
+	if len(globs) == 0 {
+		globs = DefaultArtifactGlobs
+	}
+	return append(slices.Clip(globs), c.added.Artifacts...)
 }
 
 // External declares one external detector program.
@@ -186,22 +191,50 @@ type Config struct {
 	Tests      Tests
 	Jira       []Jira
 	Badges     []Badge
+	Extensions Extensions
 
 	extra []model.Detector
+	added Extra
 	lines map[string]int
 }
 
-// SinkSpecs lists the sinks of the file, with every file they name resolved beside the configuration.
+// Extra is what the extensions add to a configuration.
+type Extra struct {
+	Detectors []model.Detector
+	Sinks     []notify.Spec
+	Prices    map[string]float64
+	Artifacts []string
+}
+
+// With returns a copy of c that also has what x adds, in place of what an earlier With added; a price of the file wins over one of x.
+func (c *Config) With(x Extra) *Config {
+	out := *c
+	out.added = x
+	return &out
+}
+
+// SinkSpecs lists the sinks of the file, with every file they name resolved beside the configuration, and then the ones With added.
 func (c *Config) SinkSpecs() []notify.Spec {
-	out := make([]notify.Spec, 0, len(c.Sinks))
+	out := make([]notify.Spec, 0, len(c.Sinks)+len(c.added.Sinks))
 	for _, s := range c.Sinks {
 		out = append(out, s.In(c.Dir()))
 	}
-	return out
+	return append(out, c.added.Sinks...)
 }
 
-// Prices returns the runner prices of the file.
-func (c *Config) Prices() map[string]float64 { return c.CostPrices }
+// Prices returns the runner prices of the file over the ones With added.
+func (c *Config) Prices() map[string]float64 {
+	if len(c.added.Prices) == 0 {
+		return c.CostPrices
+	}
+	out := make(map[string]float64, len(c.added.Prices)+len(c.CostPrices))
+	for _, prices := range []map[string]float64{c.added.Prices, c.CostPrices} {
+		for label, price := range prices {
+			out[strings.ToLower(label)] = price
+		}
+	}
+	return out
+}
 
 // Dir is the folder that the relative paths of the file start from; it is empty when no file was read.
 func (c *Config) Dir() string {
@@ -285,6 +318,9 @@ func Open(path, dir string, env Env) (*Config, error) {
 	}
 	if len(c.Detectors) > 0 {
 		return nil, fmt.Errorf("config: %s declares external detectors; pass it with --config to allow running programs from it", p)
+	}
+	if fromRepo && !c.Extensions.zero() {
+		return nil, fmt.Errorf("config: %s has an extensions section; pass it with --config to let it say which extensions run", p)
 	}
 	if fromRepo && c.letsDataOut() {
 		return nil, fmt.Errorf("config: %s declares badges, exports, incident sinks or issue trackers; pass it with --config to let data out because of it", p)
@@ -451,6 +487,9 @@ func (d *decoder) top(root *node, c *Config) {
 	c.lines = map[string]int{}
 	for key, p := range f {
 		c.lines[key] = p.line
+	}
+	if p, ok := f["extensions"]; ok {
+		d.extensions(p, c)
 	}
 	if p, ok := f["cost"]; ok {
 		d.cost(p, c)
@@ -677,7 +716,7 @@ func (d *decoder) disable(p pair, c *Config) {
 			d.fail(it.line, "disable must hold detector ids")
 			continue
 		}
-		if !known[it.str] {
+		if !known[it.str] && !detect.OfExtension(it.str) {
 			d.fail(it.line, "cannot disable unknown detector %q", it.str)
 			continue
 		}
@@ -1030,12 +1069,12 @@ func (c *Config) Apply(base model.Config) model.Config {
 	return out
 }
 
-// DetectorSet returns the built-in and registered detectors, plus the file's rules and external detectors, minus the disabled ones.
+// DetectorSet returns the built-in and registered detectors, plus the file's rules and external detectors and the ones With added, minus the disabled ones.
 func (c *Config) DetectorSet() ([]model.Detector, error) {
-	return detect.Build(detect.BuildSpec{Disable: c.Disable, Extra: c.extra, Thresholds: c.Thresholds})
+	return detect.Build(detect.BuildSpec{Disable: c.Disable, Extra: append(slices.Clone(c.extra), c.added.Detectors...), Thresholds: c.Thresholds})
 }
 
-// Notifier starts the sinks of the file.
+// Notifier starts the sinks of the file and the ones With added.
 func (c *Config) Notifier(ctx context.Context, o notify.Options) (*notify.Notifier, error) {
 	return notify.New(ctx, c.SinkSpecs(), o)
 }

@@ -96,15 +96,19 @@ func TestSIGHUPReadsAFileThatLooksTheSame(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := r.loaded()["digest"]
-	if err := os.WriteFile(r.file, []byte("disable: [PAR004]\n"), 0o600); err != nil {
+	next := r.file + ".next"
+	if err := os.WriteFile(next, []byte("disable: [PAR004]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chtimes(r.file, st.ModTime(), st.ModTime()); err != nil {
+	if err := os.Chtimes(next, st.ModTime(), st.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(next, r.file); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(200 * time.Millisecond)
 	if r.loaded()["digest"] != before {
-		t.Skip("the timer saw the file between the write and the time")
+		t.Fatal("the timer read a file whose size and time are the same")
 	}
 	if err := syscall.Kill(os.Getpid(), syscall.SIGHUP); err != nil {
 		t.Fatal(err)

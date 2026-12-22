@@ -113,7 +113,8 @@ func (e *External) ID() string { return e.id }
 // Needs returns the inputs the program needs: only the jobs.
 func (e *External) Needs() []string { return []string{"jobs"} }
 
-func (e *External) failure(in model.Input, why string) []model.Finding {
+// Failed returns the one info finding that says the program did not answer, and why.
+func (e *External) Failed(in model.Input, why string) []model.Finding {
 	f := newFinding(in, e.id, "detector", "External detector "+e.id+" failed: "+why, model.SeverityInfo, "high")
 	f.Source = "external"
 	f.Vs = "external detector"
@@ -155,7 +156,7 @@ func (e *External) recall(k string) (externalAnswer, bool) {
 func (e *External) Detect(in model.Input) []model.Finding {
 	fs, err := e.Try(context.Background(), in)
 	if err != nil {
-		return e.failure(in, err.Error())
+		return e.Failed(in, err.Error())
 	}
 	return fs
 }

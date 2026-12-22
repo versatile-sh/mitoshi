@@ -34,9 +34,8 @@ const (
 	historyKey       = "history_runs"
 )
 
-// Hooks connects the settings API to the running process; a nil hook disables the matching change. Open reads the configuration as the start did, File is what
-// it said when that differs from Config, Pinned lists the repositories a flag follows, Applied puts the polling and the GitHub budget of a new one to work,
-// and StartOnly lists what changed since the start and is read only then.
+// Hooks connects the settings API to the running process; a nil hook disables the matching change. File is what the file said when that differs from Config,
+// Pinned lists the repositories that a flag follows, Applied puts polling and the GitHub budget to work, and StartOnly lists what waits for a start.
 type Hooks struct {
 	Path            string
 	ManagedReason   string

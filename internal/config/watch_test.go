@@ -80,7 +80,7 @@ func TestChangedNamesTheKeysThatMeanSomethingElse(t *testing.T) {
 	for name, tc := range map[string]struct{ next, want string }{
 		"only the text":  {"# a comment\nsinks: [{url_env: A, type: slack}]\nthresholds:\n  PAR001:\n    ratio: 3.0\ndisable: []\n", ""},
 		"a threshold":    {strings.Replace(base, "3", "4", 1), "thresholds"},
-		"several keys":   {base + "features: {logs: false}\nrepos: [o/r]\n", "features,repos"},
+		"several keys":   {base + "features: {logs: false}\nrepos: [o/r]\nextensions: {programs: false}\n", "features,repos,extensions"},
 		"a removed sink": {"thresholds: {PAR001: {ratio: 3}}\n", "sinks"},
 	} {
 		if got := strings.Join(parse(base).Changed(parse(tc.next)), ","); got != tc.want {
@@ -90,6 +90,47 @@ func TestChangedNamesTheKeysThatMeanSomethingElse(t *testing.T) {
 	restart := parse(base).NeedsRestart(parse(base + "github: {actions: {write: true}}\npolling: {sync: background, fast_s: 5}\n"))
 	if len(restart) != 2 || restart[0].Key != "github.actions.write" || restart[1].Key != "polling.sync" {
 		t.Errorf("restart = %+v", restart)
+	}
+}
+
+func TestExtensionsSection(t *testing.T) {
+	t.Parallel()
+	digest := "sha256:" + strings.Repeat("ab", 32)
+	c, err := Parse("/etc/mitoshi/mitoshi.yaml", []byte("extensions:\n  dir: ext\n  secrets: /run/secrets\n  programs: true\n  pinned_only: true\n  pins:\n    slow-pull: "+digest+"\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := c.Extensions; e.Programs == nil || !*e.Programs || !e.PinnedOnly || e.Pins["slow-pull"] != digest || c.ExtensionSecrets("/x") != "/run/secrets" || c.ExtensionDir(nil, true) != "/etc/mitoshi/ext" {
+		t.Errorf("extensions = %+v", e)
+	}
+	env := func(k string) string { return map[string]string{"XDG_CONFIG_HOME": "/home/ana/.config"}[k] }
+	plain, err := Parse("/work/clone/mitoshi.yaml", nil, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := plain.ExtensionDir(env, false); got != "/home/ana/.config/mitoshi/extensions" {
+		t.Errorf("a dashboard on a machine looks in %q, want the folder of the user and never the one of a clone", got)
+	}
+	if got := plain.ExtensionDir(env, true); got != "/work/clone/extensions" || plain.ExtensionSecrets(got) != "/work/clone/extension-secrets" {
+		t.Errorf("a team server looks in %q and %q", got, plain.ExtensionSecrets(got))
+	}
+	for src, want := range map[string]string{
+		"extensions: {pins: {Slow: sha256:x}}":      "cannot be the name",
+		"extensions: {pins: {slow: sha256:abc}}":    "64 hex digits",
+		"extensions: {programs: yes}":               "true or false",
+		"extensions: {allow: true}":                 "unknown key",
+		"extensions: {enabled: false, dir: [a, b]}": "must be text",
+	} {
+		if _, err := Parse("mitoshi.yaml", []byte(src), nil); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", src, err, want)
+		}
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "mitoshi.yaml"), []byte("extensions: {dir: ./here}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open("", dir, env); err == nil || !strings.Contains(err.Error(), "--config") {
+		t.Errorf("a file found in a repository said which extensions run: %v", err)
 	}
 }
 
