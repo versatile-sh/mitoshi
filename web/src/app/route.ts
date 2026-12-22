@@ -21,7 +21,7 @@ export type RunTab = (typeof runTabs)[number]
 export const jobPanes = ['steps', 'logs', 'tests'] as const
 export type JobPane = (typeof jobPanes)[number]
 
-export const testViews = ['causes', 'specs', 'tests', 'timeline'] as const
+export const testViews = ['causes', 'compare', 'specs', 'tests', 'timeline'] as const
 /** What the Tests tab of a run shows; without one it opens on the failure causes when something failed, else on the specs. */
 export type TestView = (typeof testViews)[number]
 
@@ -344,7 +344,8 @@ const parseHash = (hash: string): Route => {
   if (head === 'e2e') return e2eRoute(parts, query)
   if (head === 'profile')
     return parts.length >= 3 ? { name: 'profile', repo: `${parts[1]}/${parts[2]}` } : { name: 'profile' }
-  if ((head === 'pipelines' || head === 'runs') && parts.length < 3) return { name: 'runs', ...runsView(query) }
+  if ((head === 'pipelines' || head === 'runs') && parts.length < 3)
+    return { name: 'runs', ...runsView(query) }
   if (alias && parts.length >= 3) return scoped(`${parts[1]}/${parts[2]}`, alias)
   if (isPickTab(head)) return { name: 'pick', tab: head }
   if (head === 'pr' && parts.length >= 4) {

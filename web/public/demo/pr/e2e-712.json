@@ -1,0 +1,323 @@
+{
+ "repo": "versatile-sh/vtc",
+ "number": 712,
+ "sha": "9f3c2ab41d7e0c5b8a61f4d92e7b30c1a5d8e6f2",
+ "runs": [
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322554217,
+   "run_attempt": 1,
+   "run_number": 1117,
+   "workflow": "ci",
+   "running": true,
+   "base_branch": "main",
+   "pull_request": 712,
+   "runs": [
+    {
+     "framework": "playwright",
+     "base": {
+      "run_id": 50322552217,
+      "run_attempt": 1,
+      "run_number": 1116,
+      "sha": "5d41402abc4b2a76b9719d911017c592ae1f3c08",
+      "at": "2026-12-18T09:40:12Z",
+      "duration_ms": 31240,
+      "totals": {
+       "tests": 24,
+       "passed": 20,
+       "failed": 2,
+       "flaky": 1,
+       "skipped": 1,
+       "not_run": 0
+      },
+      "gaps": []
+     },
+     "gaps": [
+      "still_running",
+      "missing_shard",
+      "too_large"
+     ],
+     "duration_ms": 33870,
+     "totals": {
+      "tests": 26,
+      "passed": 21,
+      "failed": 2,
+      "flaky": 1,
+      "skipped": 1,
+      "not_run": 1
+     },
+     "failed": {
+      "new": {
+       "count": 1,
+       "partial": true,
+       "tests": [
+        {
+         "id": "3894cdafc802da9e7090e580471f10a5",
+         "spec": "tests/home.visual.spec.ts",
+         "project": "chromium",
+         "title_path": [
+          "Home page",
+          "matches the reference image"
+         ],
+         "outcome": "failed",
+         "base_outcome": "passed",
+         "duration_ms": 7020,
+         "base_duration_ms": 2380,
+         "failure": "new",
+         "error": "Error: expect(page).toHaveScreenshot(expected) failed"
+        }
+       ]
+      },
+      "known": {
+       "count": 1,
+       "partial": true,
+       "tests": [
+        {
+         "id": "ea9c3f6d3e0c34f917334f1b7ab7a895",
+         "spec": "tests/checkout.spec.ts",
+         "project": "chromium",
+         "title_path": [
+          "Checkout",
+          "pays with a saved card"
+         ],
+         "outcome": "failed",
+         "base_outcome": "failed",
+         "duration_ms": 22350,
+         "base_duration_ms": 22104,
+         "failure": "known",
+         "broken": true,
+         "error": "Error: expect(locator).toHaveText(expected) failed"
+        }
+       ]
+      },
+      "unknown": {
+       "count": 0,
+       "partial": true,
+       "tests": []
+      },
+      "fixed": {
+       "count": 1,
+       "partial": true,
+       "tests": [
+        {
+         "id": "a06231e0d8a356e5c9caa66dbc5ed1b1",
+         "spec": "tests/checkout.spec.ts",
+         "project": "chromium",
+         "title_path": [
+          "Checkout",
+          "shows an error when the card is declined"
+         ],
+         "outcome": "passed",
+         "base_outcome": "failed",
+         "duration_ms": 3010,
+         "base_duration_ms": 9120
+        }
+       ]
+      }
+     },
+     "flaky": {
+      "new": {
+       "count": 1,
+       "partial": true,
+       "tests": [
+        {
+         "id": "9dfa2ec86c9f9c35a6307b106fa2df0d",
+         "spec": "tests/cart.spec.ts",
+         "project": "firefox",
+         "title_path": [
+          "Cart",
+          "applies a discount code"
+         ],
+         "outcome": "flaky",
+         "base_outcome": "passed",
+         "duration_ms": 8438,
+         "base_duration_ms": 8587,
+         "flaky_reasons": [
+          "retry_in_run",
+          "mixed_on_commit"
+         ],
+         "spec_changed": true,
+         "error": "TimeoutError: locator.click: Timeout 5000ms exceeded."
+        }
+       ]
+      },
+      "known": {
+       "count": 0,
+       "partial": true,
+       "tests": []
+      },
+      "unknown": {
+       "count": 0,
+       "partial": true,
+       "tests": []
+      },
+      "gone": {
+       "count": 1,
+       "partial": true,
+       "tests": [
+        {
+         "id": "2d543a551e691b0f9c10bf9ad89cd84d",
+         "spec": "tests/checkout.spec.ts",
+         "project": "firefox",
+         "title_path": [
+          "Checkout",
+          "guest",
+          "creates an account at the end"
+         ],
+         "outcome": "passed",
+         "base_outcome": "flaky",
+         "duration_ms": 6065,
+         "base_duration_ms": 12310
+        }
+       ]
+      }
+     },
+     "added": {
+      "count": 2,
+      "partial": true,
+      "tests": [
+       {
+        "id": "1eb3d73c46c5b1f576e64cb86920c25e",
+        "spec": "tests/orders.spec.ts",
+        "project": "chromium",
+        "title_path": [
+         "Orders",
+         "cancels an order"
+        ],
+        "outcome": "passed",
+        "duration_ms": 2100,
+        "base_duration_ms": null,
+        "added": true
+       },
+       {
+        "id": "daa4399cd09e37560d3756dd4ce9cd8d",
+        "spec": "tests/orders.spec.ts",
+        "project": "firefox",
+        "title_path": [
+         "Orders",
+         "cancels an order"
+        ],
+        "outcome": "not_run",
+        "duration_ms": 0,
+        "base_duration_ms": null,
+        "added": true
+       }
+      ]
+     },
+     "removed": null,
+     "changed": {
+      "count": 6,
+      "partial": true,
+      "tests": [
+       {
+        "id": "549b81da1be92e4b9e627e9313e46970",
+        "spec": "tests/cart.spec.ts",
+        "project": "chromium",
+        "title_path": [
+         "Cart",
+         "adds a product"
+        ],
+        "outcome": "passed",
+        "base_outcome": "passed",
+        "duration_ms": 1650,
+        "base_duration_ms": 1481,
+        "spec_changed": true
+       },
+       {
+        "id": "b0e0e015639b9209a06e57e807589c76",
+        "spec": "tests/cart.spec.ts",
+        "project": "chromium",
+        "title_path": [
+         "Cart",
+         "applies a discount code"
+        ],
+        "outcome": "passed",
+        "base_outcome": "passed",
+        "duration_ms": 2380,
+        "base_duration_ms": 2348,
+        "spec_changed": true
+       },
+       {
+        "id": "aaa1924d6627fa866625c774842c18fa",
+        "spec": "tests/cart.spec.ts",
+        "project": "chromium",
+        "title_path": [
+         "Cart",
+         "keeps the items after sign in"
+        ],
+        "outcome": "passed",
+        "base_outcome": "passed",
+        "duration_ms": 3120,
+        "base_duration_ms": 3225,
+        "spec_changed": true
+       },
+       {
+        "id": "b0137c3a8c4627fd1d7f952432270555",
+        "spec": "tests/cart.spec.ts",
+        "project": "firefox",
+        "title_path": [
+         "Cart",
+         "adds a product"
+        ],
+        "outcome": "passed",
+        "base_outcome": "passed",
+        "duration_ms": 1947,
+        "base_duration_ms": 1959,
+        "spec_changed": true
+       },
+       {
+        "id": "9dfa2ec86c9f9c35a6307b106fa2df0d",
+        "spec": "tests/cart.spec.ts",
+        "project": "firefox",
+        "title_path": [
+         "Cart",
+         "applies a discount code"
+        ],
+        "outcome": "flaky",
+        "base_outcome": "passed",
+        "duration_ms": 8438,
+        "base_duration_ms": 8587,
+        "flaky_reasons": [
+         "retry_in_run",
+         "mixed_on_commit"
+        ],
+        "spec_changed": true,
+        "error": "TimeoutError: locator.click: Timeout 5000ms exceeded."
+       },
+       {
+        "id": "d56c49664bc60037daaf78046333d44d",
+        "spec": "tests/cart.spec.ts",
+        "project": "firefox",
+        "title_path": [
+         "Cart",
+         "keeps the items after sign in"
+        ],
+        "outcome": "passed",
+        "base_outcome": "passed",
+        "duration_ms": 3681,
+        "base_duration_ms": 3567,
+        "spec_changed": true
+       }
+      ]
+     }
+    }
+   ],
+   "coverage": [
+    {
+     "reason": "missing_shard",
+     "shard": 3,
+     "count": 1
+    },
+    {
+     "reason": "too_large",
+     "artifact": "playwright-videos-all",
+     "count": 1
+    }
+   ],
+   "can_read_detail": true
+  }
+ ],
+ "reading": 0,
+ "looking": 0,
+ "not_read": 0
+}
