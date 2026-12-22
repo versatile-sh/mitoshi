@@ -1,4 +1,4 @@
-import { useLayoutEffect, type ReactNode } from 'react'
+import { useLayoutEffect } from 'react'
 import { useRunQuery, type RunKey } from '../../api/api'
 import { go } from '../../app/navigate'
 import { href } from '../../app/route'
@@ -18,6 +18,7 @@ import { isGone, useE2ETest, useE2eHistoryQuery } from './e2eApi'
 import { recordingOf, replayHref } from '../replay/entry'
 import { Evidence } from './Evidence'
 import './opened.css'
+import { OpenHead } from './OpenHead'
 import { OutcomeIcon, TestMarks, Waiting } from './parts'
 import { TestMenu } from './TestMenu'
 import { TestPast } from './TestPast'
@@ -122,27 +123,6 @@ const FailureSteps = ({ among, id, link }: StepProps) => {
   )
 }
 
-type HeadProps = Pick<Shown, 'run' | 'test'> & { tools: ReactNode }
-
-const Head = ({ run, test: t, tools }: HeadProps) => (
-  <header className="e2e-one-head">
-    <div className="e2e-one-top">
-      <span className="e2e-one-icon">
-        <OutcomeIcon outcome={t.outcome} />
-      </span>
-      <div className="e2e-one-name">
-        <h2 className="e2e-title">{titleOf(t)}</h2>
-        <span className="e2e-signs is-wrapping">
-          <TestMarks test={t} />
-        </span>
-      </div>
-      <div className="e2e-one-tools">{tools}</div>
-    </div>
-    <p className="e2e-sub muted">{placeOf(t).join(' · ')}</p>
-    <TestPast run={run} test={t} />
-  </header>
-)
-
 /** `report` is the tool of the test, `among` has the tests of the list in its order, whose failures the keys step through, and `onClose` is there where the test covers the list. */
 export type TestDetailProps = Shown &
   Among & {
@@ -177,9 +157,11 @@ export const TestDetail = ({
       <span className="visually-hidden" role="status">
         {stackName(report.framework)} test {titleOf(test)}, {outcomeLabel[test.outcome].toLowerCase()}
       </span>
-      <Head
-        run={run}
-        test={test}
+      <OpenHead
+        icon={<OutcomeIcon outcome={test.outcome} />}
+        name={<h2 className="e2e-title">{titleOf(test)}</h2>}
+        marks={<TestMarks test={test} />}
+        place={placeOf(test).join(' · ')}
         tools={
           <>
             <FailureSteps among={among} id={test.id} link={link} />
@@ -198,12 +180,13 @@ export const TestDetail = ({
               jira={jira}
               evidence={!canRead ? 'closed' : currentData ? 'read' : unread ? 'unread' : 'waiting'}
             />
-            {onClose ? (
-              <Button variant="ghost" icon="x" aria-label="Close the test" onClick={onClose} />
-            ) : null}
           </>
         }
-      />
+        closeLabel="Close the test"
+        onClose={onClose}
+      >
+        <TestPast run={run} test={test} />
+      </OpenHead>
       <div className="e2e-one-body">
         {!canRead ? (
           <Cell id="e2e-facts" title="Details are not open to you" size="grow">

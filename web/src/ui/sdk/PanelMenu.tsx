@@ -6,7 +6,7 @@ import { isRecord } from '../../lib/record'
 import { Icon, type IconName } from '../Icon'
 import { Table } from '../Table'
 import type { OpenOnMount } from '../lazy'
-import type { PanelMenuProps } from '../PanelMenu'
+import type { PanelAction, PanelMenuProps } from '../PanelMenu'
 import { Segmented } from '../Segmented'
 import { SaveItems, TableItem, useChartTools, useNote } from './chartTools'
 import { Dialog } from './Dialog'
@@ -66,18 +66,23 @@ const shareUrl = (id: string): string => {
 
 const closeView = (): void => replaceSearch((q) => q.delete('viewPanel'))
 
-const Item = ({ value, icon, children }: { value: string; icon: IconName; children: ReactNode }) => (
-  <MenuItem value={value}>
+type ItemProps = { value: string; icon: IconName; disabled?: boolean; children: ReactNode }
+
+const Item = ({ value, icon, disabled = false, children }: ItemProps) => (
+  <MenuItem value={value} disabled={disabled}>
     <Icon name={icon} />
     <span>{children}</span>
   </MenuItem>
 )
+
+const NO_ACTIONS: readonly PanelAction[] = []
 
 export const PanelMenu = ({
   id,
   title,
   target,
   data,
+  more = NO_ACTIONS,
   openOnMount = false,
   children,
 }: PanelMenuProps & OpenOnMount) => {
@@ -98,7 +103,12 @@ export const PanelMenu = ({
     else if (value === 'ai')
       copy(JSON.stringify({ panel: title, id, at: new Date().toISOString(), data }, null, 2), 'Copied for AI')
     else if (value === 'link') copy(shareUrl(id), 'Link copied')
-    else charts.act(value)
+    else {
+      const own = more.find((a) => a.label === value)
+      if (own?.copy) copy(own.copy(), 'Copied')
+      else if (own) own.run?.()
+      else charts.act(value)
+    }
   }
 
   return (
@@ -108,6 +118,11 @@ export const PanelMenu = ({
           <Icon name={note ? 'check' : 'more'} />
         </MenuTrigger>
         <MenuContent aria-label={`Actions of ${title}`} align="end">
+          {more.map((a) => (
+            <Item key={a.label} value={a.label} icon={a.icon} disabled={a.disabled ?? false}>
+              {a.label}
+            </Item>
+          ))}
           <Item value="view" icon="expand">
             View
           </Item>

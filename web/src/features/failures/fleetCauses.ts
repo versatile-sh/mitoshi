@@ -118,6 +118,9 @@ const kindOf = (read: boolean, hits: readonly RowHit[]): FailKind => {
 
 const keyOf = (r: { repo: string; id: number; attempt: number }): string => `${r.repo}/${r.id}/${r.attempt}`
 
+/** What tells one failed run from another. */
+export const runKey = ({ run }: Pick<FailedRow, 'run'>): string => keyOf(run)
+
 /** The failed runs of the list, newest first, joined with what the server knows about each. */
 export const rowsOf = (runs: RunSummary[], report: FailuresReport | undefined): FailedRow[] => {
   const known = new Map((report?.runs ?? []).map((r) => [keyOf(r), r]))
@@ -151,6 +154,12 @@ export const rowsOf = (runs: RunSummary[], report: FailuresReport | undefined): 
 
 /** A cause in its shortest true words: the test when one failed, else what the logs say. */
 export const causeName = (c: Cause): string => c.test || c.title
+
+const WORKSPACE =
+  /^(?:\/home\/runner\/work|\/Users\/runner\/work|\/__w|[A-Z]:\\a)[\\/][^\\/]+[\\/][^\\/]+[\\/]/
+
+/** A file as its repository names it, without the folder a runner checks the code out to. */
+export const fileInRepo = (file: string): string => file.replace(WORKSPACE, '')
 
 /** The first thing to say about why a run failed: its main cause. */
 export const reasonOf = (row: FailedRow): Cause | null => mainHit(row.hits)?.cause ?? null

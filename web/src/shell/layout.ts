@@ -25,8 +25,3 @@ const UNTIMED: ReadonlySet<Route['name']> = new Set([
 /** Whether what a route shows depends on the time range, so that the top bar offers it. */
 export const readsTimeRange = (route: Route): boolean =>
   !UNTIMED.has(route.name) && !(route.name === 'repo' && route.tab === 'prs')
-
-export type Frame = 'fit' | 'flow'
-
-/** The one rule for which route is pinned to the viewport: the fleet home. Every other page says with its own panels what fills the screen. */
-export const frameOf = (route: Route): Frame => (route.name === 'overview' ? 'fit' : 'flow')

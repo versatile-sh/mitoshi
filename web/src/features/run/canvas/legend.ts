@@ -1,6 +1,6 @@
 import type { Piece, Tone } from './strip'
 
-export type LegendKey = Tone | 'wait' | 'crit'
+export type LegendKey = Tone | 'left' | 'wait' | 'crit' | 'now'
 
 /** Every mark of the canvas and of the timeline in words, in the order a legend lists them. */
 export const legendText: readonly (readonly [LegendKey, string])[] = [
@@ -11,8 +11,10 @@ export const legendText: readonly (readonly [LegendKey, string])[] = [
   ['miss', 'Cache miss'],
   ['fail', 'Failed'],
   ['live', 'Running'],
+  ['left', 'Still expected'],
   ['wait', 'Waiting'],
   ['crit', 'Longest path'],
+  ['now', 'Now'],
 ]
 
 /** The marks that are on screen, so that a legend never explains what nobody sees. */

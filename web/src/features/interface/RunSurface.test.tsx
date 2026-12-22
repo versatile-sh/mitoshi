@@ -26,16 +26,25 @@ type Answers = {
   map: ViewMap | undefined
   reading: boolean
   error: unknown
+  mapError: unknown
 }
 
-const answers = vi.hoisted((): { now: Answers } => ({
-  now: { controls: undefined, problems: undefined, map: undefined, reading: false, error: undefined },
+const answers = vi.hoisted((): { now: Answers; wide: boolean } => ({
+  now: {
+    controls: undefined,
+    problems: undefined,
+    map: undefined,
+    reading: false,
+    error: undefined,
+    mapError: undefined,
+  },
+  wide: true,
 }))
 
-const asked = (currentData: unknown) => ({
+const asked = (currentData: unknown, error: unknown = answers.now.error) => ({
   currentData,
-  isError: answers.now.error !== undefined,
-  error: answers.now.error,
+  isError: error !== undefined,
+  error,
   reading: answers.now.reading,
   refetch: () => undefined,
 })
@@ -44,7 +53,12 @@ vi.mock('./interfaceApi', async (original) => ({
   ...(await original<typeof import('./interfaceApi')>()),
   useRunInterface: () => asked(answers.now.controls),
   useRunAccess: () => asked(answers.now.problems),
-  useViewMap: () => asked(answers.now.map),
+  useViewMap: () => asked(answers.now.map, answers.now.mapError),
+}))
+
+vi.mock('../../lib/media', async (original) => ({
+  ...(await original<typeof import('../../lib/media')>()),
+  useMedia: () => answers.wide,
 }))
 
 vi.mock('../../app/route', async (original) => ({
@@ -83,8 +97,18 @@ const words = (html: string): string => html.replaceAll(/<[^>]*>/g, ' ').replace
 const links = (html: string): string[] =>
   [...html.matchAll(/href="([^"]*)"/g)].map(([, at = '']) => decodeURIComponent(at))
 
+const opened = (html: string): string => words(html.split('class="e2e-one"')[1] ?? '')
+
 beforeEach(() => {
-  answers.now = { controls: undefined, problems: undefined, map: undefined, reading: false, error: undefined }
+  answers.now = {
+    controls: undefined,
+    problems: undefined,
+    map: undefined,
+    reading: false,
+    error: undefined,
+    mapError: undefined,
+  }
+  answers.wide = true
 })
 
 const Offered = ({ tools }: { tools: readonly string[] | null }) => (
@@ -129,7 +153,7 @@ describe('the view Interface of a run', () => {
     expect(said).toContain('3 of 4 controls')
     expect(said).toContain('of 3 new controls against run #7')
     expect(said).toContain('1 more linked, never opened')
-    expect(said).toContain('2 without a test')
+    expect(said).toContain('2 new without a test · 1 of 4 used')
     expect(said).toContain('linked from /cart')
     expect(said).toContain('Header, navigation, tabs and other shared parts')
     expect(links(out)).toEqual(
@@ -159,7 +183,7 @@ describe('the view Interface of a run', () => {
     answers.now.controls = { ...data, gaps: ['still_running'] }
     const said = words(draw(INTERFACE))
     expect(said).not.toContain('75 points')
-    expect(said).toContain('This run is still going')
+    expect(said).toContain('1 of 4 controls so far')
   })
 
   it('lists the controls with their role, their signs and a link to their view', () => {
@@ -174,7 +198,7 @@ describe('the view Interface of a run', () => {
     })
     const out = draw(INTERFACE, { list: 'controls' })
     expect(out).toContain('&lt;b&gt;Apply&lt;/b&gt;')
-    expect(words(out)).toContain('New · button · /cart')
+    expect(words(out)).toContain('New button · /cart')
     expect(words(out)).toContain('button · 3 views')
     expect(links(out)).toEqual(
       expect.arrayContaining([
@@ -182,6 +206,26 @@ describe('the view Interface of a run', () => {
         expect.stringContaining('page=/&control=b'),
       ]),
     )
+  })
+
+  it('has the view that needs a test most open beside the list, and in a narrow window only the list', () => {
+    answers.now.controls = runInterface({
+      views: [viewRow({ view: '/done', used: 4 }), viewRow({ view: '/idle', used: 0 })],
+    })
+    answers.now.map = viewMap({ view: '/idle' })
+    const out = draw(INTERFACE)
+    expect(opened(out)).toContain('/idle')
+    expect([...out.matchAll(/e2e-row-test is-open/g)]).toHaveLength(1)
+    answers.wide = false
+    expect(draw(INTERFACE)).not.toContain('e2e-one')
+  })
+
+  it('has the first control picked out on the map of its view', () => {
+    answers.now.controls = runInterface({ controls: [control({ id: 'pay', on: '/cart' })] })
+    answers.now.map = viewMap({ controls: [mapControl({ id: 'pay' }), mapControl({ id: 'help' })] })
+    const out = draw(INTERFACE, { list: 'controls' })
+    expect(out).toMatch(/aria-selected="true"[^>]*data-control="pay"/)
+    expect(out).toMatch(/id="control-pay"[^>]*>\s*<button[^>]*aria-expanded="true"/)
   })
 
   it('says that a filter leaves nothing, and what to do without files', () => {
@@ -215,6 +259,10 @@ describe('a view on its map', () => {
     can_read_detail: true,
     jira: null,
   }
+
+  beforeEach(() => {
+    answers.now.controls = runInterface()
+  })
 
   it('has every control as a box and as a row, and the open one with its tests', () => {
     answers.now.map = viewMap({
@@ -261,7 +309,7 @@ describe('a view on its map', () => {
     const out = draw(INTERFACE, { page: '/cart', control: 'c1' })
     expect(words(out)).toContain('For a person to judge')
     expect(words(out)).not.toContain('1 accessibility problem')
-    expect(words(out)).not.toContain('Used by a test Not used by a test Accessibility problem')
+    expect(words(out)).not.toContain('Used Not used Problem')
     expect(links(out)).toEqual(
       expect.arrayContaining([expect.stringContaining('tool=accessibility&problem=p2')]),
     )
@@ -278,8 +326,10 @@ describe('a view on its map', () => {
   })
 
   it('says that nobody opened a view that is not there', () => {
-    answers.now.error = { status: 404, data: { error: { code: 'not_found', message: 'no such view' } } }
-    expect(words(draw(INTERFACE, { page: '/nowhere' }))).toContain('No test of this run opened this view')
+    answers.now.mapError = { status: 404, data: { error: { code: 'not_found', message: 'no such view' } } }
+    const out = draw(INTERFACE, { page: '/nowhere' })
+    expect(opened(out)).toContain('No test of this run opened this view')
+    expect(words(out)).toContain('/cart')
   })
 })
 
@@ -300,7 +350,7 @@ describe('the view Accessibility of a run', () => {
     })
     const out = draw(ACCESSIBILITY)
     const said = words(out)
-    expect(said).toContain('against run #7; 1 could not be compared')
+    expect(said).toContain('against run #7, 1 not compared')
     expect(said).toContain('2 serious, 1 minor')
     expect(said).toContain('2 known problems left')
     expect(said).toContain('by axe-core 4.10.0, 2 checks failed')
@@ -339,14 +389,36 @@ describe('the view Accessibility of a run', () => {
     expect(words(draw(ACCESSIBILITY, { problem: 'p2' }))).toContain('Unsure')
   })
 
-  it('lists the rules with their criteria', () => {
+  it('puts the problems under their rule and opens the first of them', () => {
     answers.now.problems = runAccess({
-      rules: [rule(), rule({ id: 'only-review', title: 'Never sure', problems: 0 })],
+      rules: [rule(), rule({ id: 'label', title: 'Fields must have a label' })],
+      problems: [
+        problem({ id: 'a', name: 'Pay' }),
+        problem({ id: 'b', name: 'Coupon', rule: 'label' }),
+        problem({ id: 'c', name: 'Help' }),
+      ],
     })
-    const out = draw(ACCESSIBILITY, { list: 'rules' })
-    expect(words(out)).toContain('1.4.3 AA')
-    expect(words(out)).not.toContain('Never sure')
-    expect(links(out)).toEqual(expect.arrayContaining([expect.stringContaining('rule=color-contrast')]))
+    const out = draw(ACCESSIBILITY)
+    const [first = '', second = ''] = out
+      .split('<tbody')
+      .slice(1)
+      .map((part) => words(`<${part}`))
+    expect(first).toMatch(/Text must have enough contrast.*color-contrast, axe, 1\.4\.3 AA.*Pay.*Help/)
+    expect(second).toMatch(/Fields must have a label.*Coupon/)
+    expect(opened(out)).toContain('button “Pay”')
+    expect(links(out)).toEqual(expect.arrayContaining([expect.stringContaining('problem=c')]))
+  })
+
+  it('shows the first problems of a rule that has many, and always the open one', () => {
+    const many = Array.from({ length: 12 }, (_, i) => problem({ id: `p${i}`, name: `Field ${i}` }))
+    answers.now.problems = runAccess({
+      problems: [...many, problem({ id: 'z', name: 'Coupon', rule: 'label' })],
+      total: [{ severity: 'serious', count: 13 }],
+    })
+    const rows = (focus: TestsFocus) => links(draw(ACCESSIBILITY, focus)).filter((l) => /problem=p/.test(l))
+    expect(rows({})).toHaveLength(8)
+    expect(rows({ problem: 'p11' })).toHaveLength(9)
+    expect(words(draw(ACCESSIBILITY))).toContain('Show 4 more of this rule')
   })
 
   it('does not call a run without results clean', () => {

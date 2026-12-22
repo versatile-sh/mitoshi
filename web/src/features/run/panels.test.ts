@@ -6,6 +6,7 @@ import run from './run.css?raw'
 import timeline from './timeline.css?raw'
 import shell from '../../shell/shell.css?raw'
 import kit from '../../ui/kit.css?raw'
+import parts from '../../ui/parts.css?raw'
 import workflow from './workflow.css?raw'
 
 describe('run panel css', () => {
@@ -22,10 +23,9 @@ describe('run panel css', () => {
   })
 
   it('lets the title of a run give way first, then its branch, and never the commit', () => {
-    expect(shell).toMatch(/\.crumbs \{\s*flex: 0 1 auto;/)
-    expect(shell).toMatch(/\.topbar-page \{\s*display: flex;\s*flex: 1 0 auto;/)
-    expect(run).toMatch(/\.run-facts > \* \{\s*flex: none;/)
-    expect(run).toMatch(/\.run-facts > :is\(\.run-fact, \.run-branch\) \{\s*flex: 0 1 auto;/)
+    expect(shell).toMatch(/> \.head-bar\) > \.crumbs \{\s*flex: 99 0 12rem;/)
+    expect(parts).toMatch(/\.head-facts > \* \{\s*flex: none;/)
+    expect(run).toMatch(/\.head-facts > :is\(\.run-fact, \.run-branch\) \{\s*flex: 0 1 auto;/)
   })
 
   it('keeps the view switch of a tab off the edge of the window', () => {

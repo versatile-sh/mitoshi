@@ -1,0 +1,67 @@
+import type { ReactNode } from 'react'
+import { RouteLink, Td } from '../../ui'
+import { RowGo, RowTip } from './parts'
+
+export type ListRowProps = {
+  label: string
+  icon?: ReactNode
+  name: ReactNode
+  to: string | null
+  tip: ReactNode
+  current?: boolean
+  marks?: ReactNode
+  place?: ReactNode
+  end?: ReactNode
+  endLabel?: string
+}
+
+/** One row of a list whose rows open beside it: its name with its marks, on a second line what belongs to it, and one figure at the end. */
+export const ListRow = ({
+  label,
+  icon,
+  name,
+  to,
+  tip,
+  current = false,
+  marks,
+  place,
+  end,
+  endLabel,
+}: ListRowProps) => (
+  <tr className={current ? 'e2e-row-test is-open' : 'e2e-row-test'}>
+    <Td label={label}>
+      <span className="e2e-row-name">
+        {icon}
+        <span className="e2e-line">
+          <span className="e2e-line-top">
+            <RowTip tip={tip}>
+              {(bind) =>
+                to === null ? (
+                  <span className="clip ln-name" tabIndex={0} {...bind}>
+                    {name}
+                  </span>
+                ) : (
+                  <RouteLink className="clip ln-name row-link" to={to} current={current} {...bind}>
+                    {name}
+                  </RouteLink>
+                )
+              }
+            </RowTip>
+            {marks ? <span className="e2e-signs">{marks}</span> : null}
+          </span>
+          {place ? (
+            <span className="e2e-line-place">
+              <span className="clip">{place}</span>
+            </span>
+          ) : null}
+        </span>
+        {to === null ? null : <RowGo />}
+      </span>
+    </Td>
+    {end === undefined ? null : (
+      <Td label={endLabel ?? ''} className="col-num mono">
+        {end}
+      </Td>
+    )}
+  </tr>
+)

@@ -113,16 +113,46 @@ const readThreshold = (t: Json): Threshold => ({
 const units: Record<string, string> = {
   s: 'seconds',
   x: 'times',
-  share: 'share from 0 to 1',
-  '%': '%',
+  share: '%',
   usd: 'USD',
+}
+
+const PERCENT = 100
+const DECIMALS = 6
+const NO_LIMIT = 1_000_000
+
+const scaleOf = (t: Pick<Threshold, 'unit'>): number => (t.unit === 'share' ? PERCENT : 1)
+
+/** A value of a threshold as its box shows it: a share reads as a percentage. */
+export const shownValue = (t: Pick<Threshold, 'unit'>, value: number): string =>
+  String(Number((value * scaleOf(t)).toFixed(DECIMALS)))
+
+/** The value that the text of a box stands for, or null when it is not a number. */
+export const typedValue = (t: Pick<Threshold, 'unit'>, text: string): number | null => {
+  const v = parseNumber(text)
+  return v === null ? null : v / scaleOf(t)
 }
 
 /** The unit of a threshold in words and the range that makes sense for it. */
 export const thresholdText = (t: Threshold): { unit: string; range: string } => ({
-  unit: units[t.unit] ?? '',
-  range: `${t.low} to ${t.high}`,
+  unit: units[t.unit] ?? t.unit,
+  range: `${shownValue(t, t.low)} to ${shownValue(t, t.high)}`,
 })
+
+/** What is wrong with the text typed for a threshold; empty when the server takes it, and an empty box is the default. */
+export const thresholdError = (t: Threshold, text: string): string => {
+  if (text.trim() === '') return ''
+  const v = typedValue(t, text)
+  if (v === null) return 'Type a number.'
+  if (t.integer && !Number.isInteger(v)) return 'Only whole numbers.'
+  if (t.max <= t.min) return ''
+  const low = shownValue(t, t.min)
+  if (t.minOpen ? v > t.min && v <= t.max : v >= t.min && v <= t.max) return ''
+  if (t.max >= NO_LIMIT) return t.minOpen ? `More than ${low}.` : `${low} or more.`
+  return t.minOpen
+    ? `More than ${low}, at most ${shownValue(t, t.max)}.`
+    : `From ${low} to ${shownValue(t, t.max)}.`
+}
 
 /** The thresholds that do something for this detector, or that somebody set. */
 export const shownThresholds = (d: DetectorRow): Threshold[] =>
@@ -256,7 +286,7 @@ export const detectorPatch = (
     for (const t of d.thresholds) {
       const text = draft.thresholds[t.key]
       if (text === undefined) continue
-      const v = parseNumber(text)
+      const v = typedValue(t, text)
       if (v === null) {
         if (t.custom) th[t.key] = null
       } else if (v !== t.value) th[t.key] = v

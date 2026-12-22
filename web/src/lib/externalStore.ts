@@ -30,4 +30,4 @@ export const createExternalStore = <T>(initial: T): ExternalStore<T> => {
 }
 
 export const useExternalStore = <T>(store: ExternalStore<T>): T =>
-  useSyncExternalStore(store.subscribe, store.get)
+  useSyncExternalStore(store.subscribe, store.get, store.get)

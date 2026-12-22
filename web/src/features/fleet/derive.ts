@@ -3,7 +3,7 @@ import { matchesRun, type Variables } from '../../app/variables'
 import { median } from '../../lib/stats'
 import { isFailedItem } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
-import type { Facets, WorkflowStat } from './types'
+import type { Facets, FleetData, WorkflowStat } from './types'
 
 export const isLocalRepo = (repo: string): boolean => repo.startsWith('local/')
 
@@ -16,6 +16,22 @@ const stamp = (iso: string): number => {
 
 export const newestFirst = (runs: RunSummary[]): RunSummary[] =>
   runs.toSorted((a, b) => stamp(b.created_at) - stamp(a.created_at))
+
+/** What the server answered for one repository: its runs, or null and what went wrong. */
+export type RunList = { repo: string; runs: RunSummary[] | null; error?: unknown }
+
+/** The answers of the repositories as one: their runs and the repositories without an answer, or what went wrong when none of them could be read. */
+export const joinLists = (lists: readonly RunList[]): { data: FleetData } | { error: unknown } => {
+  const missing = lists.filter((l) => l.runs === null)
+  const error = missing.length === lists.length ? missing[0]?.error : undefined
+  if (error) return { error }
+  return {
+    data: {
+      runs: newestFirst(lists.flatMap((l) => l.runs ?? [])),
+      unreachable: missing.map((l) => l.repo),
+    },
+  }
+}
 
 export const scopeRuns = (
   runs: RunSummary[],

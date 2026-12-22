@@ -1,37 +1,19 @@
 import type { ReactNode } from 'react'
 import { href } from '../../app/route'
-import { runLink } from '../../app/runLink'
 import { duration, pct } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { runName } from '../../lib/runName'
 import { isFailedConclusion } from '../../model/conclusion'
-import type { RunSummary } from '../../model/types'
-import {
-  Badge,
-  ClipLink,
-  Delta,
-  RepoName,
-  RouteLink,
-  Sparkline,
-  StatusIcon,
-  Td,
-  Tip,
-  Tooltip,
-  RelativeTime,
-} from '../../ui'
+import { Badge, ClipLink, Delta, RouteLink, Sparkline, StatusIcon, Tip, RelativeTime } from '../../ui'
 import { rateTone } from '../fleet/derive'
 import { RepoMark } from '../fleet/RepoMark'
-import { Age } from '../overview/Age'
 import { sparkLabel, sparkTone } from '../overview/derive'
 import type { RepoCardData } from '../overview/types'
 import { HealthDot, noRuns } from './RepoHealth'
 
-export type RepoSummaryProps = { card: RepoCardData; layout: 'card' | 'compact' }
-
 const failedOf = (card: RepoCardData): number =>
   card.sparkline.filter((p) => isFailedConclusion(p.conclusion)).length
 
-export const SparkBars = ({ card, label }: { card: RepoCardData; label: string }) => (
+const SparkBars = ({ card, label }: { card: RepoCardData; label: string }) => (
   <Sparkline
     label={label}
     points={card.sparkline.map((p) => ({
@@ -94,7 +76,8 @@ const CardStat = ({
   </div>
 )
 
-const Card = ({ card }: { card: RepoCardData }) => {
+/** One repository of the Dashboard as a card: its health, activity, success, median duration and last run. */
+export const RepoSummary = ({ card }: { card: RepoCardData }) => {
   const failed = failedOf(card)
   const passed = card.sparkline.filter((p) => p.conclusion === 'success').length
   return (
@@ -176,69 +159,3 @@ const Card = ({ card }: { card: RepoCardData }) => {
     </article>
   )
 }
-
-const LastRunAge = ({ run }: { run: RunSummary }) => (
-  <Tooltip title={runName(run)}>
-    {(bind) => (
-      <RouteLink {...bind} className="hm-age" to={runLink(run)}>
-        <Age at={run.created_at} />
-      </RouteLink>
-    )}
-  </Tooltip>
-)
-
-const CompactRow = ({ card }: { card: RepoCardData }) => {
-  const passed = card.sparkline.filter((p) => p.conclusion === 'success').length
-  return (
-    <tr>
-      <Td label="Repository">
-        <span className="dt-cell">
-          <span className="hm-mark">
-            <RepoMark repo={card.repo} size="sm" />
-          </span>
-          <HealthDot health={card.health} />
-          <ClipLink
-            className="hm-name hm-strong row-link"
-            tip={card.repo}
-            to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
-          >
-            <RepoName repo={card.repo} />
-          </ClipLink>
-        </span>
-      </Td>
-      <Td label="Runs" className="col-num mono hm-runs">
-        {card.unread ? '–' : (card.runs ?? '–')}
-      </Td>
-      <Td label="Failed 24 h" className={`col-num mono ${card.failed_24h > 0 ? 'is-bad' : 'muted'}`}>
-        {card.unread ? '–' : card.failed_24h}
-      </Td>
-      <Td label="Success 7 d" className={`col-num mono ${rateTone(card.success_rate_7d)}`}>
-        {pct(card.success_rate_7d)}
-      </Td>
-      <Td label="p50" className="col-num mono hm-opt">
-        {duration(card.p50_duration_s)}
-      </Td>
-      <Td label="Last runs" className="hm-opt">
-        {card.sparkline.length > 0 ? (
-          <SparkBars
-            card={card}
-            label={`Last ${card.sparkline.length} runs: ${passed} passed, ${failedOf(card)} failed`}
-          />
-        ) : (
-          <span className="muted">–</span>
-        )}
-      </Td>
-      <Td label="Last run" className="col-num mono">
-        {card.last_run ? (
-          <LastRunAge run={card.last_run} />
-        ) : (
-          <span className="muted">{card.unread ? noRuns(card) : '–'}</span>
-        )}
-      </Td>
-    </tr>
-  )
-}
-
-/** One repository with its health, activity, success, median duration and last run, as a card or a one-line row for the home. */
-export const RepoSummary = ({ card, layout }: RepoSummaryProps) =>
-  layout === 'card' ? <Card card={card} /> : <CompactRow card={card} />

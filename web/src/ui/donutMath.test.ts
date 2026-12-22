@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { anglesOf, arcPath, layoutShares, MAX_SEGMENTS, MIN_ANGLE, shareText, summaryOf, tenthsOf } from './donutMath'
+import {
+  anglesOf,
+  arcPath,
+  layoutShares,
+  MAX_SEGMENTS,
+  MIN_ANGLE,
+  shareText,
+  summaryOf,
+  tenthsOf,
+} from './donutMath'
 
 const d = (key: string, value: number) => ({ key, label: key, value })
 
@@ -40,6 +49,15 @@ describe('layoutShares', () => {
     const l = layoutShares([d('a', 1), d('b', 2), d('c', 4)])
     expect(l.slices.map((s) => s.key)).toEqual(['c', 'b', 'a'])
     expect(l.slices.reduce((s, x) => s + x.tenths, 0)).toBe(1000)
+  })
+
+  it('keeps the order it is given when asked to, so that several bars compare', () => {
+    const l = layoutShares(
+      [d('failed', 1), d('none', 0), d('passed', 4), d('running', 2)],
+      MAX_SEGMENTS,
+      true,
+    )
+    expect(l.slices.map((s) => s.key)).toEqual(['failed', 'passed', 'running'])
   })
 
   it('folds the tail past six segments into one Other', () => {

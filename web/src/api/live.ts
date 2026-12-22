@@ -54,7 +54,10 @@ const subscribe = (
 const useStream = (url: string | null, accept: (e: LiveEvent) => void): LiveState => {
   const dispatch = useAppDispatch()
   const [state, setState] = useState<LiveState>(url === null ? 'static' : 'connecting')
-  const onEvent = useEffectEvent(accept)
+  const onEvent = useEffectEvent((e: LiveEvent) => {
+    if (e.type === 'follows') void dispatch(api.util.invalidateTags(['Follows']))
+    else accept(e)
+  })
   const onReconnect = useEffectEvent(() => {
     void dispatch(api.util.invalidateTags(['Live']))
   })

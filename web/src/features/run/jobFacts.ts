@@ -16,15 +16,15 @@ export const hasSamples = (facts: Pick<JobFacts, 'cpu' | 'mem'>): boolean =>
   facts.cpu !== null || facts.mem !== null
 
 export const satLabel: Record<Exclude<Saturation, ''>, string> = {
-  cpu: 'cpu sat',
-  memory: 'mem sat',
-  io: 'io sat',
+  cpu: 'CPU',
+  memory: 'Memory',
+  io: 'Disk',
 }
 
 export const satHint: Record<Exclude<Saturation, ''>, string> = {
-  cpu: 'CPU saturated: the run queue was longer than the cores',
-  memory: 'Memory saturated: the runner was reclaiming or swapping',
-  io: 'I/O saturated: processes waited on the disk',
+  cpu: 'All cores were busy and work waited for them',
+  memory: 'The memory of the runner was full, so it had to swap or free some',
+  io: 'The work waited for the disk',
 }
 
 const named = (target: string, name: string): boolean => target === name || target.startsWith(`${name} ·`)

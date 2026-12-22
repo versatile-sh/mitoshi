@@ -22,7 +22,7 @@ export type SidebarProps = {
 const Brand = ({ org }: { org: string }) => (
   <>
     <span className="brand-tile">
-      <Logo size={18} />
+      <Logo size={32} />
     </span>
     <span className="brand-text">
       <Wordmark />
