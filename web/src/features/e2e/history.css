@@ -1,0 +1,133 @@
+.e2e-history {
+  --frame-cols: minmax(0, 4fr) minmax(0, 5fr);
+}
+@container page (max-width: 51.99rem) {
+  .page .e2e-history .cell[data-panel-size='fill'],
+  .e2e-history .cell-body-list {
+    min-block-size: 0;
+  }
+}
+@container page (min-width: 52rem) {
+  @media (min-height: 46rem) {
+    .page .e2e-history:not(.is-compared) {
+      display: flex;
+    }
+    .e2e-history .e2e-strip:not(.is-timeless) {
+      --plot: clamp(5rem, 100dvh - 50rem, 9rem);
+    }
+    .e2e-history.is-compared .e2e-strip:not(.is-timeless) {
+      --plot: clamp(5rem, 100dvh - 44rem, 14rem);
+    }
+  }
+  @media (max-height: 45.99rem) {
+    .e2e-history:not(.is-compared) .e2e-strip:not(.is-timeless) {
+      --plot: clamp(5rem, 100dvh - 24rem, 16rem);
+    }
+    .e2e-history:not(.is-compared) > div > .cell {
+      flex: 1;
+    }
+  }
+}
+.e2e-strip {
+  --plot: 5rem;
+  --flag: 0.875rem;
+  display: grid;
+  gap: 0 var(--space-2);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-micro);
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.e2e-strip.is-timeless {
+  --plot: 1.25rem;
+  gap: 0;
+}
+.e2e-strip-scale {
+  position: relative;
+  display: grid;
+  block-size: var(--plot);
+  margin-block-start: var(--flag);
+  justify-items: end;
+}
+.e2e-strip-scale > span {
+  grid-area: 1 / 1;
+  align-self: end;
+  position: relative;
+  line-height: 1;
+  transform: translateY(50%);
+}
+.e2e-strip-plot {
+  position: relative;
+  inline-size: min(100%, calc(var(--runs) * 5rem));
+}
+.e2e-strip-lines {
+  position: absolute;
+  inset-block-start: var(--flag);
+  inset-inline: 0;
+  block-size: var(--plot);
+}
+.e2e-strip-lines > i {
+  position: absolute;
+  inset-inline: 0;
+  block-size: 1px;
+  background: var(--line);
+}
+.e2e-strip-lines > .is-median {
+  background: var(--line-strong);
+}
+.e2e-strip-runs {
+  position: relative;
+  display: flex;
+}
+.e2e-strip-run {
+  display: grid;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  border-radius: var(--radius-bar);
+  color: var(--success);
+  text-decoration: none;
+  grid-template-rows: var(--flag) var(--plot) 1rem;
+  justify-items: center;
+}
+.e2e-strip-run:hover {
+  background: var(--wash);
+}
+.e2e-strip-run.is-failed {
+  color: var(--failure);
+}
+.e2e-strip-run.is-flaky {
+  color: var(--queued);
+}
+.e2e-strip-run:is(.is-skipped, .is-not_run) {
+  color: var(--skipped);
+}
+.e2e-strip-flag {
+  color: var(--failure);
+}
+.e2e-strip-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  inline-size: 72%;
+}
+.e2e-strip-bar > span {
+  inline-size: 100%;
+  max-inline-size: 2rem;
+  border-radius: var(--radius-bar) var(--radius-bar) 0 0;
+  background: currentColor;
+}
+.e2e-strip-sign {
+  align-self: end;
+  line-height: 0;
+}
+.e2e-strip-sign > svg {
+  max-inline-size: 100%;
+}
+.e2e-strip-ends {
+  display: flex;
+  justify-content: space-between;
+  padding-block-start: var(--space-1);
+}
+.e2e-past-list .ln-name {
+  align-items: baseline;
+}

@@ -154,7 +154,7 @@ describe('the view Interface of a run', () => {
     expect(said).toContain('of 3 new controls against run #7')
     expect(said).toContain('1 more linked, never opened')
     expect(said).toContain('2 new without a test · 1 of 4 used')
-    expect(said).toContain('linked from /cart')
+    expect(said).toContain('/help · linked from Cart')
     expect(said).toContain('Header, navigation, tabs and other shared parts')
     expect(links(out)).toEqual(
       expect.arrayContaining([
@@ -198,7 +198,7 @@ describe('the view Interface of a run', () => {
     })
     const out = draw(INTERFACE, { list: 'controls' })
     expect(out).toContain('&lt;b&gt;Apply&lt;/b&gt;')
-    expect(words(out)).toContain('New button · /cart')
+    expect(words(out)).toContain('New button · Cart')
     expect(words(out)).toContain('button · 3 views')
     expect(links(out)).toEqual(
       expect.arrayContaining([
