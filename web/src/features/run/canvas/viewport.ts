@@ -11,7 +11,10 @@ export type Limits = { least: number; most: number }
 
 export const STEP = 1.25
 
-const PAD = { x: 28, y: 24 }
+const padOf = (stage: Area): { x: number; y: number } => ({
+  x: Math.min(28, stage.width * 0.04),
+  y: Math.min(24, stage.height * 0.05),
+})
 
 const LARGEST_FIT = 1.1
 
@@ -19,10 +22,11 @@ const KEEP = 96
 
 /** The start: everything in sight and in the middle, never blown up. */
 export const fitView = (content: Area, stage: Area): View => {
+  const pad = padOf(stage)
   const z = Math.min(
     LARGEST_FIT,
-    Math.max(1, stage.width - PAD.x * 2) / Math.max(1, content.width),
-    Math.max(1, stage.height - PAD.y * 2) / Math.max(1, content.height),
+    Math.max(1, stage.width - pad.x * 2) / Math.max(1, content.width),
+    Math.max(1, stage.height - pad.y * 2) / Math.max(1, content.height),
   )
   return { x: (stage.width - content.width * z) / 2, y: (stage.height - content.height * z) / 2, z }
 }
@@ -64,6 +68,23 @@ export const revealView = (v: View, part: Rect, stage: Area, pad = 24): View => 
   const dy = shift(v.y + part.y * v.z, part.height * v.z, stage.height, pad)
   return dx === 0 && dy === 0 ? v : { x: v.x + dx, y: v.y + dy, z: v.z }
 }
+
+/** How much of a node can still be read at a scale: all of it, not the times of a matrix, or names and strips only. */
+export type Detail = 'all' | 'most' | 'names'
+
+export const detailAt = (z: number): Detail => (z >= 0.68 ? 'all' : z >= 0.46 ? 'most' : 'names')
+
+const READABLE = 0.82
+
+const LARGEST_TEXT = 2.2
+
+const NOTCHES = 1.1
+
+/** How much larger than the picture its text is drawn, so that it stays readable far out; it moves in small steps, so a zoom does not write every node again. */
+export const textScale = (z: number): number =>
+  z >= READABLE
+    ? 1
+    : Math.min(LARGEST_TEXT, NOTCHES ** Math.round(Math.log(READABLE / z) / Math.log(NOTCHES)))
 
 const DOT_GAP = 24
 
