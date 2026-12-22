@@ -619,6 +619,18 @@ describe('stateOf', () => {
     ['a report without a sampler', { heard_at: null, reported: true }, NOW, 'reported'],
     ['a shard nobody heard from', { heard_at: null }, NOW, 'unheard'],
     ['a job that is over before its suite', { over: true, over_at: NOW }, late, 'lost'],
+    [
+      'a suite that did every spec and whose last word was lost',
+      { over: true, over_at: NOW, specs: { ...base.specs, passed: 4, left: 0 } },
+      NOW,
+      'ended',
+    ],
+    [
+      'a job that is over and never said how many specs it had',
+      { over: true, over_at: NOW, planned: null, specs: { ...base.specs, left: 0 } },
+      NOW,
+      'lost',
+    ],
     ['a sampler that went quiet long before its job ended', { over: true, over_at: late }, late, 'silent'],
     [
       'a suite that ended and left no report',

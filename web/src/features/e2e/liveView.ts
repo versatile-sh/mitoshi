@@ -385,6 +385,9 @@ export const liveView = ({
   }
 }
 
+/** Whether the suite of a machine is done: it said so, or its job is over and every spec file it was given ended. */
+const isDone = (m: LiveMachine): boolean => m.ended || (m.over && m.planned !== null && m.specs.left === 0)
+
 const isLate = (m: LiveMachine, now: number): boolean => m.over && now - (m.over_at ?? 0) > GRACE_MS
 
 const wasSilent = (m: LiveMachine, now: number): boolean =>
@@ -395,7 +398,7 @@ export const stateOf = (m: LiveMachine, now: number): MachineState => {
   const busy = m.specs.running > 0 && !m.ended
   if (m.reported && !busy) return 'reported'
   if (m.heard_at === null) return 'unheard'
-  if (m.ended) return isLate(m, now) ? 'unreported' : 'ended'
+  if (isDone(m)) return isLate(m, now) ? 'unreported' : 'ended'
   if (wasSilent(m, now)) return 'silent'
   if (m.over) return 'lost'
   if (busy) return 'running'
