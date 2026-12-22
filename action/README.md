@@ -42,7 +42,7 @@ With `version` set the action downloads `mitoshi_<version>_<os>_<arch>` from the
 | `summary` | `true` | append the footprint table to the job summary on `stop` |
 | `artifact-suffix` | `<job>-<attempt>-<runner name>` | unique suffix of the artifact name; matrix jobs must set it from their matrix values |
 | `vtc-records` | `true` | on `stop`, add the vtc run records written during the job (`.vtc/runs/*/run.json`, at most 16 and 32 MiB) to the artifact under `vtc/`; `false` turns it off |
-| `setup-go` | `false` | install Go first, only when `version` is empty |
+| `setup-go` | `false` | install Go first, only when `version` is empty; a Go your job sets up later still follows its own `go.mod` |
 | `version` | | release (`X.Y.Z`) whose prebuilt sampler is downloaded; empty builds from source |
 
 `stop` also uploads the samples as the artifact `mitoshi-samples-<suffix>` (7 days), which the dashboard reads when no live relay ran. When the job ran [vtc](../docs/guide/26-vtc.md), the artifact also holds its run records under `vtc/<run id>/run.json`: only the fields of the record (outcomes, times, CPU, memory, cache, flaky labels, hints), never a command or an environment value.

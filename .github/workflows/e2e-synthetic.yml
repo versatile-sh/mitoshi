@@ -88,6 +88,8 @@ jobs:
           command: start
           relay: ${{ inputs.relay }}
           setup-go: "true"
+      - name: The job keeps its own Go settings
+        run: test "${GOTOOLCHAIN:-}" != local
       - name: CPU burn
         run: timeout 25 sh -c 'for i in $(seq $(nproc)); do yes > /dev/null & done; wait' || true
       - name: Memory alloc

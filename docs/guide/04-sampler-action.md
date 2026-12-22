@@ -44,7 +44,7 @@ Counters read from `/proc` (or the platform equivalent on macOS and Windows) per
 | `vtc-records` | `true` | on `stop`, add the [vtc](26-vtc.md) run records written during the job to the artifact under `vtc/`; `false` turns it off |
 | `artifact-suffix` | `<job>-<attempt>-<runner name>` | unique artifact suffix; matrix jobs must set it from their matrix values |
 | `audience` | `mitoshi` | OIDC audience for `otlp`; equal to `oidc.audience` of the server |
-| `setup-go` | `false` | install Go first, only when `version` is empty |
+| `setup-go` | `false` | install Go first, only when `version` is empty; a Go your job sets up later still follows its own `go.mod` |
 | `version` | | release (`X.Y.Z`) whose prebuilt sampler is downloaded; empty builds from source |
 
 With `version` set, the action downloads the release binary, checks its SHA-256 against `checksums.txt`, runs `gh attestation verify` when `gh` is installed, and caches it. It builds from source only when that fails. There is no published release yet, so leave `version` empty for now.

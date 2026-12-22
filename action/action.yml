@@ -53,10 +53,19 @@ runs:
         path: ${{ runner.tool_cache }}/mitoshi
         key: mitoshi-sampler-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
     - if: inputs.command == 'start' && inputs.setup-go == 'true' && inputs.version == ''
+      id: before
+      shell: bash
+      run: echo "toolchain=${GOTOOLCHAIN:-}" >> "$GITHUB_OUTPUT"
+    - if: inputs.command == 'start' && inputs.setup-go == 'true' && inputs.version == ''
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: ${{ github.action_path }}/../go.mod
         cache: false
+    - if: inputs.command == 'start' && inputs.setup-go == 'true' && inputs.version == ''
+      shell: bash
+      env:
+        TOOLCHAIN: ${{ steps.before.outputs.toolchain }}
+      run: echo "GOTOOLCHAIN=$TOOLCHAIN" >> "$GITHUB_ENV"
     - if: inputs.command == 'start'
       shell: bash
       env:
