@@ -21,7 +21,7 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: versatile-sh/mitoshi/action@e8136046c3ef62236de1595d06c4c3f3cf40c0d8
+      - uses: versatile-sh/mitoshi/action@51d6868e2aea2652b7dc8abbbb2c481305f3df03
         with:
           setup-go: "true"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,6 +30,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - name: The Go of the module
+        run: test "$(go env GOVERSION)" = "$(sed -n 's/^toolchain //p' go.mod)" || { go version; grep '^toolchain' go.mod; exit 1; }
       - name: Format
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - name: Action pins
@@ -49,7 +51,7 @@ jobs:
           name: go-test-log
           path: go-test.log
           if-no-files-found: ignore
-      - uses: versatile-sh/mitoshi/action@e8136046c3ef62236de1595d06c4c3f3cf40c0d8
+      - uses: versatile-sh/mitoshi/action@51d6868e2aea2652b7dc8abbbb2c481305f3df03
         if: always()
         with:
           command: stop
