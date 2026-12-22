@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { placeholder } from './crossfade'
+import { placeholder } from './fade'
 
 /** The place of content that still loads; the content fades in over it when it arrives. */
 export const Skeleton = ({ lines = 3 }: { lines?: number }) => (

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { memo, useDeferredValue, useMemo, type ReactNode } from 'react'
 import { shortSha } from '../../lib/format'
 import { useHighlighter, type Highlighter } from '../../lib/highlight'
 import { isNotFound } from '../../lib/problem'
@@ -15,25 +15,67 @@ export type WorkflowTextProps = {
   notes?: ReadonlyMap<number, ReactNode>
 }
 
-/** The workflow file with line numbers; the language comes from its path. A note is shown under the 1-based line it is keyed by. */
-export const WorkflowText = ({ file, highlighter, notes }: WorkflowTextProps) => {
-  const lang = highlighter?.languageOf(file.path) ?? null
-  const lines = file.text.replace(/\n$/, '').split('\n')
+/** Lines of one block; the browser skips the blocks that are off screen. */
+const BLOCK = 60
+
+type BlockProps = Pick<WorkflowTextProps, 'highlighter' | 'notes'> & {
+  from: number
+  text: string
+  lang: ReturnType<Highlighter['languageOf']>
+}
+
+const Block = memo(({ from, text, lang, highlighter, notes }: BlockProps) => {
+  const lines = text.split('\n')
   return (
-    <div className="wf-scroll" tabIndex={0} role="region" aria-label={`Contents of ${file.path}`}>
-      <ol className="wf-lines">
-        {lines.map((line, i) => (
-          <li key={i} className={notes?.has(i + 1) ? 'wf-line has-note' : 'wf-line'}>
+    <ol className="wf-lines" start={from + 1} style={{ ['--wf-count' as string]: lines.length }}>
+      {lines.map((line, i) => {
+        const no = from + i + 1
+        const note = notes?.get(no)
+        return (
+          <li key={no} className={note ? 'wf-line has-note' : 'wf-line'}>
             <span className="wf-no" aria-hidden="true">
-              {i + 1}
+              {no}
             </span>
             <code className="wf-code">
               {line === '' ? ' ' : <SyntaxText text={line} lang={lang} highlighter={highlighter} />}
             </code>
-            {notes?.has(i + 1) ? <div className="wf-note">{notes.get(i + 1)}</div> : null}
+            {note ? <div className="wf-note">{note}</div> : null}
           </li>
+        )
+      })}
+    </ol>
+  )
+})
+Block.displayName = 'Block'
+
+/** The workflow file with line numbers; the language comes from its path. A note is shown under the 1-based line it is keyed by.
+ * The first lines are there at once and the rest follows while they can already be read. */
+export const WorkflowText = ({ file, highlighter, notes }: WorkflowTextProps) => {
+  const lang = highlighter?.languageOf(file.path) ?? null
+  const { blocks, widest } = useMemo(() => {
+    const lines = file.text.replace(/\n$/, '').split('\n')
+    return {
+      blocks: Array.from({ length: Math.ceil(lines.length / BLOCK) }, (_, i) =>
+        lines.slice(i * BLOCK, (i + 1) * BLOCK).join('\n'),
+      ),
+      widest: lines.reduce((most, l) => Math.max(most, l.length), 0),
+    }
+  }, [file.text])
+  const shown = useDeferredValue(blocks.length, 1)
+  return (
+    <div className="wf-scroll" tabIndex={0} role="region" aria-label={`Contents of ${file.path}`}>
+      <div className="wf-text" style={{ ['--wf-widest' as string]: widest }}>
+        {blocks.slice(0, shown).map((text, i) => (
+          <Block
+            key={i}
+            from={i * BLOCK}
+            text={text}
+            lang={lang}
+            highlighter={highlighter}
+            {...(notes ? { notes } : {})}
+          />
         ))}
-      </ol>
+      </div>
     </div>
   )
 }

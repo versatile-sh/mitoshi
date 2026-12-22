@@ -57,7 +57,7 @@ var permRules = []rule{
 		"Check out with a token (actions/checkout token input) or configure a credential helper before this git call."},
 }
 
-var timeoutRule = rule{regexp.MustCompile(`(?i)exceeded the maximum execution time of (\d+) minutes`), model.FailTimeout, "runner", "Job exceeded its time limit",
+var timeoutRule = rule{regexp.MustCompile(`(?i)exceeded the maximum execution time of \d`), model.FailTimeout, "runner", "Job exceeded its time limit",
 	"Find the slowest step in the step view and fix it; raise timeout-minutes only if the work is legitimately long."}
 
 func applyRules(seg Segment, rs []rule) []model.Failure {
@@ -81,6 +81,15 @@ func parseInfra(seg Segment) []model.Failure { return applyRules(seg, infraRules
 
 func parsePermission(seg Segment) []model.Failure { return applyRules(seg, permRules) }
 
+func cutStep(j model.Job) int {
+	for _, s := range j.Steps {
+		if s.Conclusion == model.ConclusionCancelled && s.StartedAt != nil {
+			return s.Number
+		}
+	}
+	return 0
+}
+
 func fromAnnotations(in Input) []model.Failure {
 	var out []model.Failure
 	all := append(append(append([]rule(nil), infraRules...), permRules...), timeoutRule)
@@ -95,9 +104,11 @@ func fromAnnotations(in Input) []model.Failure {
 			if !r.re.MatchString(msg) && !r.re.MatchString(a.Title) {
 				continue
 			}
-			out = append(out, model.Failure{
-				Kind: r.kind, Tool: r.tool, Title: r.title, Message: msg, Excerpt: strings.Split(msg, "\n"), Hint: r.hint,
-			})
+			f := model.Failure{Kind: r.kind, Tool: r.tool, Title: r.title, Message: msg, Excerpt: strings.Split(msg, "\n"), Hint: r.hint}
+			if r.kind == model.FailTimeout {
+				f.StepNumber = cutStep(in.Job)
+			}
+			out = append(out, f)
 			break
 		}
 	}

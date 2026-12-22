@@ -2,7 +2,7 @@ import { useCurrentRoute } from '../app/hooks'
 import { useOverview } from '../features/overview/api'
 import { useActiveOrg, useOrgs } from '../features/workspace/org'
 import { orgLabel } from '../lib/workspace'
-import { Button, Kbd, RouteLink, Tooltip } from '../ui'
+import { Button, Icon, Kbd, RouteLink, Tooltip } from '../ui'
 import { Logo, Wordmark } from './Logo'
 import { OrgSwitcher } from './OrgSwitcher'
 import { PaletteRow } from './PaletteTrigger'
@@ -26,7 +26,12 @@ const Brand = ({ org }: { org: string }) => (
     </span>
     <span className="brand-text">
       <Wordmark />
-      {org === '' ? null : <span className="brand-org">{org}</span>}
+      {org === '' ? null : (
+        <span className="brand-org" title={`Organization of these repositories: ${org}`}>
+          <Icon name="org" size={12} />
+          <span className="brand-org-name">{org}</span>
+        </span>
+      )}
     </span>
   </>
 )

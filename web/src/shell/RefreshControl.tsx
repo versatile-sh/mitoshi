@@ -60,14 +60,20 @@ export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
       </Tooltip>
       <Picker
         label="Refresh interval"
-        tip={interval === 'off' ? 'Auto refresh is off' : `Refreshes every ${refreshLabel[interval]}`}
+        tip={
+          interval !== 'off'
+            ? `Refreshes every ${refreshLabel[interval]}`
+            : age
+              ? 'Only an open run updates by itself'
+              : 'Auto refresh is off'
+        }
         tipPlacement="below"
         triggerClassName={interval === 'off' ? 'topbar-btn is-bare' : 'topbar-btn'}
         placement="end"
         value={interval}
         options={refreshIntervals.map((r) => ({
           value: r,
-          text: r === 'off' ? 'Off' : `Every ${refreshLabel[r]}`,
+          text: r !== 'off' ? `Every ${refreshLabel[r]}` : age ? 'Open run only' : 'Off',
         }))}
         onSelect={(v) => {
           if (isRefresh(v)) setRefresh(v)

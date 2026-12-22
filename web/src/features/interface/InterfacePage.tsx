@@ -30,6 +30,7 @@ import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, NoFollowedRepos, useWidenAction } from '../onboarding/empty'
 import { KEEP_HISTORY_COMMAND } from '../onboarding/snippets'
 import { useOverview } from '../overview/api'
+import { viewTitle } from './derive'
 import {
   keyOf,
   linesOf,
@@ -42,7 +43,7 @@ import {
 } from './fleet'
 import './interface.css'
 import { paths, useFleetInterfaceQuery } from './interfaceApi'
-import { setUpInterface, SeverityMark, tipOf, Usage, ViewName } from './parts'
+import { setUpInterface, SeverityMark, tipOf, Usage } from './parts'
 import { ACCESSIBILITY, INTERFACE } from './sources'
 import type { FleetInterface, FleetRule, FleetView } from './types'
 
@@ -234,7 +235,7 @@ const ViewList = ({ views, fleet }: { views: readonly FleetView[]; fleet: boolea
                   )}
                   sub={`${v.used} of ${plural(v.controls, 'control')}`}
                 >
-                  <ViewName view={v.view} />
+                  {viewTitle(v.view)}
                 </RowName>
               </Td>
               {fleet ? <RepoTd repo={v.repo} /> : null}

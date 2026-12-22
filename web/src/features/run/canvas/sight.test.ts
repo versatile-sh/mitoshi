@@ -1,102 +1,182 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { fitSight, heldSight, pivotOf, sightOf, slideSight, ticksIn, zoomOfSight, zoomSight } from './sight'
+import {
+  fitSight,
+  heldSight,
+  nextZoom,
+  pivotOf,
+  pointAt,
+  pxOf,
+  rowPxOf,
+  sightAt,
+  sightOf,
+  sightOfRow,
+  slideSight,
+  spotOf,
+  startSight,
+  ticksIn,
+  wordsAt,
+  type Reach,
+} from './sight'
 
-const reach = { span: 600, width: 1016 }
+const reach: Reach = { span: 100, width: 1016, rows: 60, row: 40, height: 600, first: 0 }
 
-const xOf = (s: { from: number; px: number }, t: number): number => (t - s.from) * s.px
+const tall = (r: Reach, zoom: number): number => r.rows * rowPxOf({ zoom, from: 0, top: 0 }, r)
 
-describe('fitSight', () => {
-  it('shows the whole run between two margins of 8 px', () => {
-    const s = fitSight(reach)
-    expect(xOf(s, 0)).toBeCloseTo(8)
-    expect(xOf(s, 600)).toBeCloseTo(1008)
-    expect(zoomOfSight(s, reach)).toBe(1)
+describe('the start of a timeline', () => {
+  it('has the whole time on the width and rows of their usual height', () => {
+    const s = startSight(reach)
+    expect(s).toEqual({ zoom: 1, from: -0.8, top: 0 })
+    expect(pxOf(s, reach)).toBe(10)
+    expect(rowPxOf(s, reach)).toBe(40)
   })
 
-  it('shows a run of a moment as well as one of a day', () => {
-    for (const span of [0, 1, 86_400]) {
-      const s = fitSight({ span, width: 400 })
-      expect(xOf(s, span)).toBeLessThanOrEqual(400)
-      expect(Number.isFinite(s.px)).toBe(true)
+  it('lives through a panel without a size', () => {
+    const s = startSight({ span: 0, width: 0, rows: 0, row: 40, height: 0, first: 0 })
+    expect(Object.values(s).every(Number.isFinite)).toBe(true)
+  })
+})
+
+describe('everything on one screen', () => {
+  it('is the whole time and every row, with nothing left to scroll', () => {
+    const s = fitSight(reach)
+    expect(pxOf(s, reach)).toBe(10)
+    expect(rowPxOf(s, reach)).toBe(10)
+    expect(tall(reach, s.zoom)).toBeLessThanOrEqual(reach.height)
+  })
+
+  it('keeps three pixels for a row of a very large run', () => {
+    const many = { ...reach, rows: 1000 }
+    expect(rowPxOf(fitSight(many), many)).toBe(3)
+  })
+
+  it('is the start when the rows already fit', () => {
+    const few = { ...reach, rows: 5 }
+    expect(fitSight(few)).toEqual(startSight(few))
+  })
+})
+
+describe('one zoom for both axes', () => {
+  it('makes rows lower on the way out and never the time narrower than the panel', () => {
+    const [half, start] = [0.5, 1].map((zoom) => heldSight({ zoom, from: 0, top: 0 }, reach))
+    expect(half && [pxOf(half, reach), rowPxOf(half, reach)]).toEqual([10, 20])
+    expect(start && [pxOf(start, reach), rowPxOf(start, reach)]).toEqual([10, 40])
+  })
+
+  it('makes both larger on the way in, then only the time once a row has room for names', () => {
+    const at = (zoom: number) => heldSight({ zoom, from: 0, top: 0 }, reach)
+    expect([pxOf(at(1.5), reach), rowPxOf(at(1.5), reach)]).toEqual([15, 60])
+    expect([pxOf(at(4), reach), rowPxOf(at(4), reach)]).toEqual([40, 72])
+    expect(pxOf(at(1000), reach)).toBeCloseTo(96)
+  })
+
+  it('leaves the point under the pointer where it is, in time and in the rows', () => {
+    const s = { zoom: 2, from: 30, top: 900 }
+    const spot = { x: 420, y: 250 }
+    for (const zoom of [1.4, 2.6, 5]) {
+      const next = sightAt(pointAt(s, spot, reach), spot, zoom, reach)
+      const now = pointAt(next, spot, reach)
+      expect(now.at).toBeCloseTo(pointAt(s, spot, reach).at)
+      expect(now.row).toBeCloseTo(pointAt(s, spot, reach).row)
     }
   })
-})
 
-describe('zoomSight', () => {
-  it('leaves the moment under the pointer where it is', () => {
-    const s = zoomSight(fitSight(reach), 500, 3, reach)
-    const t = fitSight(reach).from + 500 / fitSight(reach).px
-    expect(xOf(s, t)).toBeCloseTo(500)
-    expect(zoomOfSight(s, reach)).toBeCloseTo(3)
+  it('comes back to where it was when the same point is held', () => {
+    const s = { zoom: 1.5, from: 20, top: 700 }
+    const spot = { x: 300, y: 200 }
+    const point = pointAt(s, spot, reach)
+    const back = sightAt(point, spot, 1.5, reach)
+    expect(back.from).toBeCloseTo(20)
+    expect(back.top).toBeCloseTo(700)
+    expect(spotOf(back, point, reach).x).toBeCloseTo(300)
   })
 
-  it('goes down to single seconds and never further out than the whole run', () => {
-    const far = zoomSight(fitSight(reach), 500, 1e6, reach)
-    expect(far.px).toBe(96)
-    expect(zoomSight(far, 500, 1e-6, reach)).toEqual(fitSight(reach))
-  })
-})
-
-describe('slideSight', () => {
-  it('follows the hand and stops at both ends of the run', () => {
-    const s = zoomSight(fitSight(reach), 500, 4, reach)
-    expect(xOf(slideSight(s, 30, reach), s.from)).toBeCloseTo(30)
-    expect(xOf(slideSight(s, 1e6, reach), 0)).toBeCloseTo(8)
-    expect(xOf(slideSight(s, -1e6, reach), 600)).toBeCloseTo(1008)
-  })
-
-  it('does not move when everything is in sight', () => {
-    expect(slideSight(fitSight(reach), 200, reach)).toEqual(fitSight(reach))
+  it('stops at the start on its way in and out', () => {
+    expect(nextZoom(1, 1)).toBeCloseTo(1.6)
+    expect(nextZoom(1, -1)).toBeCloseTo(0.625)
+    expect(nextZoom(0.8, 1)).toBe(1)
+    expect(nextZoom(1.3, -1)).toBe(1)
+    expect(nextZoom(1.001, -1)).toBeCloseTo(0.625)
   })
 })
 
-describe('heldSight', () => {
-  it('shows the whole run again when the panel became wider than the sight', () => {
-    const s = zoomSight(fitSight(reach), 0, 1.2, reach)
-    const wide = { span: 600, width: 4000 }
-    expect(heldSight(s, wide)).toEqual(fitSight(wide))
+describe('a sight on a timeline', () => {
+  it('never shows an empty panel beyond the run', () => {
+    expect(slideSight({ zoom: 2, from: 40, top: 100 }, 5000, 5000, reach)).toMatchObject({
+      from: -0.4,
+      top: 0,
+    })
+    const end = slideSight({ zoom: 2, from: 40, top: 100 }, -5000, -9000, reach)
+    expect(end.from + reach.width / pxOf(end, reach)).toBeCloseTo(100.4)
+    expect(end.top + reach.height).toBeCloseTo(tall(reach, 2))
+  })
+
+  it('shows what a page has above the rows at the start and when everything fits', () => {
+    const page = { ...reach, first: -200 }
+    expect([startSight(page).top, fitSight(page).top]).toEqual([-200, -200])
+    expect(slideSight(startSight(page), 0, -9000, page).top).toBe(2400 - 800)
+  })
+
+  it('moves only when the time to show is out of it', () => {
+    const s = { zoom: 4, from: 40, top: 0 }
+    expect(sightOf(s, { from: 45, to: 50 }, reach)).toBe(s)
+    const moved = sightOf(s, { from: 90, to: 92 }, reach)
+    expect(moved.from).toBeLessThan(90)
+    expect(moved.from + reach.width / pxOf(moved, reach)).toBeGreaterThan(92)
+  })
+
+  it('brings a row in with the least move, from both sides', () => {
+    const s = { zoom: 1, from: -0.8, top: 400 }
+    expect(sightOfRow(s, 12, 13, reach)).toBe(s)
+    expect(sightOfRow(s, 5, 6, reach).top).toBe(200)
+    expect(sightOfRow(s, 30, 31, reach).top).toBe(640)
   })
 })
 
-describe('sightOf', () => {
-  const close = zoomSight(fitSight(reach), 8, 10, reach)
+describe('the point the zoom tools hold', () => {
+  const seen = { from: 0, to: 100, top: 10, bottom: 20 }
 
-  it('stays when the stretch is in sight, also when it is wider than the screen', () => {
-    expect(sightOf(close, 10, 20, reach)).toBe(close)
-    expect(sightOf(close, 0, 600, reach)).toBe(close)
+  it('is the picked job as far as it is in sight', () => {
+    expect(pivotOf(seen, { from: 80, to: 200, row: 12 }, [])).toEqual({ at: 90, row: 12 })
   })
 
-  it('moves to a stretch that is out of sight, a little after the left edge', () => {
-    const s = sightOf(close, 300, 310, reach)
-    expect(xOf(s, 300)).toBeCloseTo(reach.width * 0.15)
-    expect(s.px).toBe(close.px)
-  })
-})
-
-describe('pivotOf', () => {
-  it('is the middle of the picked job as far as it is in sight', () => {
-    expect(pivotOf({ from: 0, to: 100 }, { from: 40, to: 60 }, [])).toBe(50)
-    expect(pivotOf({ from: 50, to: 100 }, { from: 0, to: 70 }, [])).toBe(60)
-  })
-
-  it('is where half of the steps in sight have started when nothing is picked there', () => {
-    expect(pivotOf({ from: 0, to: 100 }, null, [5, 90, 8, 7, 300])).toBe(8)
-    expect(pivotOf({ from: 0, to: 100 }, { from: 200, to: 300 }, [5])).toBe(5)
-  })
-
-  it('is the middle of the sight when nothing starts in it', () => {
-    expect(pivotOf({ from: 20, to: 40 }, null, [5, 90])).toBe(30)
+  it('is the step in the middle of those in sight when no job is', () => {
+    const starts = [
+      { at: 5, row: 11 },
+      { at: 30, row: 14 },
+      { at: 60, row: 15 },
+      { at: 31, row: 40 },
+    ]
+    expect(pivotOf(seen, { from: 80, to: 200, row: 40 }, starts)).toEqual({ at: 30, row: 14 })
+    expect(pivotOf(seen, null, [])).toEqual({ at: 50, row: 15 })
   })
 })
 
-describe('ticksIn', () => {
-  it('writes round moments with room for their names', () => {
-    expect(ticksIn(0, 600, 1)).toEqual([0, 120, 240, 360, 480, 600])
-    expect(ticksIn(60, 70, 96)).toEqual([60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70])
+describe('what a row says', () => {
+  it('follows its height', () => {
+    expect([40, 30, 29, 16, 15, 10, 9, 3].map((h) => wordsAt(h, false))).toEqual([
+      'all',
+      'all',
+      'line',
+      'line',
+      'name',
+      'name',
+      'mark',
+      'mark',
+    ])
   })
 
-  it('never starts before the run and stays sparse for a run of days', () => {
-    expect(ticksIn(-5, 1, 96)).toEqual([0, 1])
-    expect(ticksIn(0, 600_000, 0.001).length).toBeLessThan(12)
+  it('is all or a mark where the name stands above the bars', () => {
+    expect([44, 40, 39, 12].map((h) => wordsAt(h, true))).toEqual(['all', 'all', 'mark', 'mark'])
+  })
+})
+
+describe('the moments on the axis', () => {
+  it('are round and have room for their names', () => {
+    expect(ticksIn(0, 100, 10)).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100])
+    expect(ticksIn(12.2, 14, 96)).toEqual([13, 14])
+  })
+
+  it('go on for a run of many days', () => {
+    expect(ticksIn(0, 5_000_000, 0.0002).length).toBeLessThan(20)
   })
 })
