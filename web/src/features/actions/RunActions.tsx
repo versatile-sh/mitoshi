@@ -4,10 +4,11 @@ import type { Run } from '../../model/types'
 import { Button, Field, Icon, Menu, MenuItem, Picker, Popover, Textarea, TextField, Tip } from '../../ui'
 import { ActionDialog, ActionNote } from './ActionDialog'
 import { parseInputs, validRef, workflowFile, type Gate } from './derive'
+import { RunConfirm, type RunAsk } from './RunConfirm'
 import { useGitHubActions } from './useGitHubActions'
 import './actions.css'
 
-export type RunDialog = 'rerun' | 'rerun-failed' | 'cancel' | 'dispatch'
+export type RunDialog = RunAsk | 'dispatch'
 
 export type RunButtonsProps = { run: Run; gate: Gate; onOpen: (d: RunDialog) => void }
 
@@ -108,8 +109,6 @@ export const RunButtons = ({ run, gate, onOpen }: RunButtonsProps) => (
   </span>
 )
 
-const when = (run: Run): string => `run #${run.id} of ${run.workflow}`
-
 /** Rerun, cancel and dispatch for the run page, each behind a confirmation; the server audits and enforces them. */
 export const RunActions = ({ run }: { run: Run }) => {
   const gh = useGitHubActions(run.repo)
@@ -123,71 +122,17 @@ export const RunActions = ({ run }: { run: Run }) => {
     gh.clear()
     setOpen(d)
   }
-  const send = async (
-    path: Parameters<typeof gh.run>[0],
-    body: Record<string, unknown>,
-    done: string,
-  ): Promise<void> => {
-    if (await gh.run(path, body, done)) close()
+  const dispatch = async (): Promise<void> => {
+    const body = { repo: run.repo, workflow: file, ref: ref.trim(), inputs: parsed.inputs }
+    const done = 'Workflow dispatched. Its run will appear shortly.'
+    if (await gh.run('github/workflows/dispatch', body, done)) close()
   }
-  const base = { repo: run.repo, run_id: run.id }
   const error = gh.status?.kind === 'error' ? gh.status.message : null
   return (
     <>
       <RunButtons run={run} gate={gh.runGate} onOpen={ask} />
       <ActionNote status={open ? null : gh.status} onDismiss={gh.clear} />
-      <ActionDialog
-        open={open === 'rerun'}
-        title="Run all jobs again?"
-        confirm="Run again"
-        busy={gh.busy}
-        error={error}
-        onCancel={close}
-        onConfirm={() =>
-          void send(
-            'github/runs/rerun',
-            base,
-            'Asked GitHub to run it again. The new attempt will appear here.',
-          )
-        }
-      >
-        <p>
-          Start a new attempt of every job of {when(run)}. It uses runner minutes and is recorded in the audit
-          log.
-        </p>
-      </ActionDialog>
-      <ActionDialog
-        open={open === 'rerun-failed'}
-        title="Run the failed jobs again?"
-        confirm="Run again"
-        busy={gh.busy}
-        error={error}
-        onCancel={close}
-        onConfirm={() =>
-          void send(
-            'github/runs/rerun-failed',
-            base,
-            'Asked GitHub to run the failed jobs again. The new attempt will appear here.',
-          )
-        }
-      >
-        <p>
-          Start a new attempt of the failed jobs of {when(run)} and the jobs that depend on them. It is
-          recorded in the audit log.
-        </p>
-      </ActionDialog>
-      <ActionDialog
-        open={open === 'cancel'}
-        title="Cancel this run?"
-        confirm="Cancel run"
-        keep="Keep it running"
-        busy={gh.busy}
-        error={error}
-        onCancel={close}
-        onConfirm={() => void send('github/runs/cancel', base, 'Asked GitHub to cancel the run.')}
-      >
-        <p>Stop {when(run)}. Jobs in progress are interrupted. It is recorded in the audit log.</p>
-      </ActionDialog>
+      <RunConfirm ask={open === 'dispatch' ? null : open} run={run} gh={gh} onClose={close} />
       <ActionDialog
         open={open === 'dispatch'}
         title="Run workflow"
@@ -196,13 +141,7 @@ export const RunActions = ({ run }: { run: Run }) => {
         error={error}
         disabled={!validRef(ref) || parsed.error !== null}
         onCancel={close}
-        onConfirm={() =>
-          void send(
-            'github/workflows/dispatch',
-            { repo: run.repo, workflow: file, ref: ref.trim(), inputs: parsed.inputs },
-            'Workflow dispatched. Its run will appear shortly.',
-          )
-        }
+        onConfirm={() => void dispatch()}
       >
         <p>
           Start <span className="mono">{file}</span> on a branch or tag. GitHub refuses it unless the workflow
