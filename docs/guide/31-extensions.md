@@ -14,7 +14,7 @@ Open **Settings**, Connections, **Extensions** (`#/settings/extensions`) to see 
 | `sinks` | A message to a chat, a ticket system or an endpoint of your own | A template of the body, with an address from a variable or a secret file |
 | `panels` | A chart on Home, on a repository or on a run | A title, a query and a form |
 | `prices` | What a minute of your own runners costs | Data |
-| `links` | A link from a repository, a run, a job, a test or a pull request to another tool | An address with places such as `{run_id}` |
+| `links` | A link from a repository, a run, a job, a test or a pull request to another tool | An address with places such as `{run_id}`. The link is not shown while a place has no value, such as `{completed_ms}` of a run that has not ended |
 
 Prefer data. A program is for what data cannot say, and a team server runs none until its operator allows them.
 
