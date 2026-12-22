@@ -35,6 +35,9 @@
 .live-specs td {
   border-block-end: 0;
 }
+.live-specs :is(thead, tr) {
+  overflow-anchor: none;
+}
 .live-specs tbody + tbody > tr:first-child > td {
   border-block-start: 1px solid var(--line);
 }

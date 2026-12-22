@@ -5,7 +5,7 @@ import { useMedia, useRoomForLists } from '../../lib/media'
 import { Cell, Empty, Segmented, Stat, StatGrid } from '../../ui'
 import { withPane, type RunRoute } from '../run/tabs'
 import { LiveMachines } from './LiveMachines'
-import { LiveSpecs } from './LiveSpecs'
+import { LiveSpecs, NotListed } from './LiveSpecs'
 import type { LiveMachine, LiveTotals, LiveView } from './liveView'
 import './liveSuite.css'
 
@@ -106,14 +106,6 @@ const machinesText = (machines: readonly LiveMachine[]): string => {
   return busy > 0 ? `${busy} of ${machines.length} at work` : plural(machines.length, 'machine')
 }
 
-const hiddenText = ({ specs, tests }: LiveView['hidden']): string =>
-  [
-    specs > 0 ? `${plural(specs, 'more spec')} that ended earlier` : '',
-    tests > 0 ? plural(tests, 'more failed or flaky test') : '',
-  ]
-    .filter(Boolean)
-    .join(' and ')
-
 const Nothing = ({ kept, over }: { kept: Kept; over: boolean }) => {
   if (kept === 'causes')
     return (
@@ -153,7 +145,7 @@ export const LiveSuite = ({
   const kept: Kept = focus.view === 'causes' || focus.view === 'specs' ? focus.view : first
   const shown = kept === 'causes' ? bad : view.specs
   const when = over ? 'while it ran' : 'so far'
-  const hidden = hiddenText(kept === 'causes' ? { specs: 0, tests: view.hidden.tests } : view.hidden)
+  const hidden = kept === 'causes' ? { specs: 0, tests: view.hidden.tests } : view.hidden
   return (
     <>
       <Totals view={view} over={over} when={when} />
@@ -186,7 +178,9 @@ export const LiveSuite = ({
         >
           {shown.length > 0 ? (
             <LiveSpecs
+              key={kept}
               specs={shown}
+              hidden={hidden}
               newest={view.specs[0]?.at ?? 0}
               to={{
                 test: (id) => runHref(route, { tab: 'tests', tests: { ...focus, test: id } }),
@@ -197,9 +191,11 @@ export const LiveSuite = ({
               }}
             />
           ) : (
-            <Nothing kept={kept} over={over} />
+            <>
+              <Nothing kept={kept} over={over} />
+              <NotListed {...hidden} />
+            </>
           )}
-          {hidden ? <p className="e2e-more muted">{hidden} are not listed.</p> : null}
         </Cell>
         <Cell
           id="live-machines"

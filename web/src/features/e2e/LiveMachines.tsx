@@ -8,6 +8,7 @@ import type { LiveTest } from '../livetests/types'
 import { stateOf, type LiveMachine, type MachineState, type SpecCounts } from './liveView'
 
 const LISTED = 12
+const MAX_MACHINES = 200
 
 const counted: Record<keyof SpecCounts, { tone: Tone; word: string }> = {
   failed: { tone: 'danger', word: 'failed' },
@@ -164,15 +165,23 @@ const Row = ({ machine: m, now, over }: { machine: LiveMachine; now: number; ove
   )
 }
 
-/** The machines of a browser suite, one row of a constant height each: its specs done of those it was given, the spec that runs and since when, or why none does. */
+/** The machines of a browser suite, one row of a constant height each and at most `MAX_MACHINES` of them: its specs done of those it was given, the spec that runs and since when, or why none does. */
 export const LiveMachines = ({ machines, over }: { machines: readonly LiveMachine[]; over: boolean }) => {
   const still = useConfig().mode === 'demo' || over
   const now = useNow(still ? null : 1000)
+  const more = machines.length - MAX_MACHINES
   return (
-    <ul className="live-machines">
-      {machines.map((m) => (
-        <Row key={m.key} machine={m} now={now} over={over} />
-      ))}
-    </ul>
+    <>
+      <ul className="live-machines">
+        {machines.slice(0, MAX_MACHINES).map((m) => (
+          <Row key={m.key} machine={m} now={now} over={over} />
+        ))}
+      </ul>
+      {more > 0 ? (
+        <p className="e2e-more muted">
+          {plural(more, 'more machine')} {more === 1 ? 'is' : 'are'} not listed.
+        </p>
+      ) : null}
+    </>
   )
 }

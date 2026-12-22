@@ -240,9 +240,31 @@ describe('LiveSuite', () => {
       expect(text).not.toContain('30s')
     })
 
+    it('says where each result ran: its machine for a file, its project and attempts for a test', () => {
+      const [, file, test] = draw({ specs: [spec()] })
+        .split('<tr>')
+        .slice(-3)
+      const ranOn = (row = '') => textOf(row.split('live-opt-where').at(1)?.split('</td>')[0] ?? '')
+      expect(ranOn(file)).toContain('e2e (1)')
+      expect(ranOn(test)).toContain('chromium, 3 attempts')
+      expect(ranOn(test)).not.toContain('e2e (1)')
+    })
+
+    it('never puts more rows in the page than it holds, and counts the rest', () => {
+      const many = Array.from({ length: 3000 }, (_, i) =>
+        spec({ key: `${i}`, spec: `s${i}.spec.ts`, tests: [trouble({ key: `${i}` })] }),
+      )
+      const rows = (html: string) => html.split('<tr').length - 2
+      const first = draw({ specs: many })
+      expect(rows(first)).toBe(100)
+      expect(textOf(first)).toContain('Show 100 more of 5900 rows')
+      const crowd = [spec({ tests: Array.from({ length: 900 }, (_, i) => trouble({ key: `${i}` })) })]
+      expect(rows(draw({ specs: crowd }))).toBe(100)
+    })
+
     it('says how many results the list leaves out', () => {
       const hidden = { specs: 3, tests: 1 }
-      expect(said({ specs: [spec()], hidden })).toContain('1 more failed or flaky test are not listed')
+      expect(said({ specs: [spec()], hidden })).toContain('1 more failed or flaky test is not listed')
       expect(said({ specs: [spec()], hidden, focus: { view: 'specs' } })).toContain(
         '3 more specs that ended earlier and 1 more failed or flaky test are not listed',
       )
@@ -286,6 +308,13 @@ describe('LiveSuite', () => {
       expect(doing({ ...ended, over: true, heard_at: NOW - 600_000 }, true)).toContain(
         'Suite ended and left no report',
       )
+    })
+
+    it('lists a bounded number of machines and counts the rest', () => {
+      const machines = Array.from({ length: 1000 }, (_, i) => machine({ key: `${i}`, name: `m${i}` }))
+      const html = draw({ machines })
+      expect(html.split('class="live-machine"').length - 1).toBe(200)
+      expect(textOf(html)).toContain('800 more machines are not listed')
     })
 
     it('says that a job ended before its suite', () => {

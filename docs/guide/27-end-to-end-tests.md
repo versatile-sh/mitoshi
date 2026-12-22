@@ -281,7 +281,8 @@ What the Tests tab of the run then shows:
 
 - **Each machine**: the specs that ended of those it was given, the spec it runs now and since when. A machine that stopped sending says when it was last heard, and a shard nobody heard from yet has its row too.
 - **Each spec that ended**, the newest first, with its failed and flaky tests under it. A test opens when the report of its machine is here.
-- **Totals so far.** They are never final. The report of a machine takes the place of what came live, so a test counts once, and when the run ends the tab shows the usual report. A run that ended without a report keeps what came live, and says so.
+- **Totals so far.** They are never final. The report of a machine takes the place of what came live, so a test counts once, and when the run ends the tab shows the usual report. A run that ended without a report keeps what came live, and says so. A local `mitoshi serve` reads GitHub only when you ask: live results still come by themselves there, but the reports and the end of the run wait for a refresh or for the auto-refresh interval you pick.
+- **Long suites.** The list shows the newest 100 rows, a button adds more, up to 500. The report has every result.
 - **No spec at work.** Some runners get all their specs in one process and tell the results together at the end. The machine then says how many specs it has and that they may come all at once.
 - **A rerun of failed jobs** starts its own live results, with only the machines that run again. A spec that vtc carried over from an earlier attempt counts as done, without a time.
 

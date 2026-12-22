@@ -1,11 +1,14 @@
+import { useState } from 'react'
 import { useConfig } from '../../app/config'
 import { plural } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
-import { RelativeTime, Table, Td, Th } from '../../ui'
+import { Button, RelativeTime, Table, Td, Th } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { suiteOf, titleOf } from './derive'
 import type { LiveSpec, LiveTrouble } from './liveResults'
-import { OutcomeIcon, PicturesMark, RowName, Took, usePaged } from './parts'
+import { cutRows, MAX_ROWS, rowsIn, sizeOf, STEP } from './liveRows'
+import type { LiveView } from './liveView'
+import { OutcomeIcon, PicturesMark, RowName, Took } from './parts'
 
 type Links = { test: (id: string) => string; log: (job: number) => string; pending: string }
 
@@ -100,20 +103,40 @@ const SpecGroup = ({ spec: s, now, to }: { spec: LiveSpec; now: number; to: Link
   </tbody>
 )
 
-/** The spec files that ended, newest first, each with its failed and flaky tests under it; a test opens once a report has it. The sample run is always as old as `newest`, the moment its last spec ended. */
+/** Says how many results a list leaves out, and nothing when it has them all. */
+export const NotListed = ({ specs, tests }: LiveView['hidden']) => {
+  const left = [
+    specs > 0 ? `${plural(specs, 'more spec')} that ended earlier` : '',
+    tests > 0 ? plural(tests, 'more failed or flaky test') : '',
+  ].filter(Boolean)
+  if (left.length === 0) return null
+  return (
+    <p className="e2e-more muted">
+      {left.join(' and ')} {specs + tests === 1 ? 'is' : 'are'} not listed.
+    </p>
+  )
+}
+
+/** The spec files that ended, newest first, each with its failed and flaky tests under it; a test opens once a report has it. The page holds at most `MAX_ROWS` of them, and `hidden` is what the server left out. The sample run is always as old as `newest`, the moment its last spec ended. */
 export const LiveSpecs = ({
   specs,
+  hidden,
   newest,
   to,
 }: {
   specs: readonly LiveSpec[]
+  hidden: LiveView['hidden']
   newest: number
   to: Links
 }) => {
   const demo = useConfig().mode === 'demo'
   const tick = useNow(demo ? null : RELATIVE_TICK_MS)
   const now = demo ? newest + RELATIVE_TICK_MS : tick
-  const { shown, more } = usePaged(specs)
+  const total = rowsIn(specs)
+  const [older, setOlder] = useState(Math.max(0, total - STEP))
+  const size = sizeOf(total, older)
+  const { specs: shown, left } = cutRows(specs, size)
+  const next = Math.min(STEP, MAX_ROWS - size, left.rows)
   return (
     <>
       <Table className="ln-table e2e-table live-specs" label="Spec files that ended, newest first" sticky>
@@ -133,7 +156,17 @@ export const LiveSpecs = ({
           <SpecGroup key={s.key} spec={s} now={now} to={to} />
         ))}
       </Table>
-      {more}
+      {next > 0 ? (
+        <p className="e2e-more">
+          <Button variant="ghost" onClick={() => setOlder(Math.max(0, total - size - STEP))}>
+            Show {next} more of {plural(left.rows, 'row')}
+          </Button>
+        </p>
+      ) : null}
+      <NotListed
+        specs={hidden.specs + (next > 0 ? 0 : left.specs)}
+        tests={hidden.tests + (next > 0 ? 0 : left.tests)}
+      />
     </>
   )
 }

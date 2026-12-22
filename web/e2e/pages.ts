@@ -167,6 +167,45 @@ const noSpecYet = async (page: Page) => {
   }))(page)
 }
 
+/** Fills the going run with `jobs` machines that each ended `specs` files, one in ten of them failed, and names more shards than ever start. */
+export const crowdOf = (jobs: number, specs: number, shards: number) => async (page: Page) => {
+  await noReportYet(page)
+  const first = Date.parse('2026-12-18T15:08:00Z')
+  const at = (i: number) => new Date(first + i * 200).toISOString()
+  const name = (job: number, i: number) => `tests/area-${job}/case-${i}.spec.ts`
+  const ended = (job: number) =>
+    Array.from({ length: specs }, (_, i) => ({
+      seq: i + 1,
+      pkg: name(job, i),
+      outcome: i % 10 === 0 ? 'fail' : 'pass',
+      duration_s: 3 + (i % 40),
+      at: at(i),
+    }))
+  const trouble = (job: number) =>
+    Array.from({ length: Math.min(100, Math.ceil(specs / 10)) }, (_, i) => ({
+      spec: name(job, specs - 10 - i * 10),
+      project: 'chromium',
+      title: ['A crowd', `keeps its place ${i}`],
+      outcome: 'failed',
+      retries: 2,
+      at: at(specs - 10 - i * 10),
+    }))
+  const tests = { tests: specs * 4, passed: specs * 3, failed: specs / 10, flaky: 0, skipped: 0, not_run: 0 }
+  await patched('run/tests-live', {
+    jobs: Array.from({ length: jobs }, (_, i) => ({
+      job_id: 155260000011 + i,
+      seq: specs,
+      runner: 'playwright',
+      done: specs,
+      total: specs + 40,
+      failed: specs / 10,
+      running: [{ name: `tests/area-${i}/now.spec.ts`, elapsed_s: 12 }],
+      finished: ended(i),
+      suite: { shard: i + 1, shards, specs, tests, trouble: trouble(i) },
+    })),
+  })(page)
+}
+
 const endedWithoutReport = async (page: Page) => {
   const ended = { status: 'completed', conclusion: 'failure', completed_at: '2026-12-18T15:14:00Z' }
   await patched('run/e2e-live', { runs: [], coverage: [], machines: undefined })(page)
@@ -210,6 +249,12 @@ const runTests: PageCase[] = [
   { id: 'run-tests-live-reported', hash: `${RUN_TESTS}&tool=playwright`, query: 'run=live' },
   { id: 'run-tests-live-ended', hash: RUN_TESTS, query: 'run=live', mock: endedWithoutReport },
   { id: 'run-tests-live-on-demand', hash: RUN_TESTS, query: 'run=live&sync=on-demand' },
+  {
+    id: 'run-tests-live-crowd',
+    hash: `${RUN_TESTS}&view=specs`,
+    query: 'run=live',
+    mock: crowdOf(4, 200, 12),
+  },
   {
     id: 'run-job-live-suite',
     hash: `#/run/${RUN}?tab=jobs&job=155260000011&pane=tests`,
