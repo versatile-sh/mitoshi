@@ -34,6 +34,11 @@ func TestMCPErrorsKeepTheCountsWithoutTheText(t *testing.T) {
 	if text, _ := call(alice, `{"repo":"o/web","error":"`+totalError+`"}`); !strings.Contains(text, `"tests_total":1`) || !strings.Contains(text, "e2e/pay.spec.ts") {
 		t.Errorf("the tests of one error = %s", text)
 	}
+	for ref, want := range map[string]string{model.RefDefault: `"count":2`, model.RefPR: `"errors":[]`} {
+		if text, failed := call(alice, `{"repo":"o/web","ref":"`+ref+`"}`); failed || !strings.Contains(text, want) {
+			t.Errorf("runs of %s: %s", ref, text)
+		}
+	}
 	if text, failed := call(alice, `{"repo":"o/web","since":"nope"}`); !failed || !strings.Contains(text, "since") {
 		t.Errorf("a wrong time range = %s", text)
 	}

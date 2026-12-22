@@ -16,8 +16,8 @@ const (
 
 // E2EErrorFilter picks the runs whose errors are read; Error is the id of one error and needs a repository.
 type E2EErrorFilter struct {
-	Repo, Workflow, Branch, Since, Until, Error string
-	Limit                                       int
+	Repo, Workflow, Ref, Since, Until, Error string
+	Limit                                    int
 }
 
 // E2EReportReader reads what browser tests add up to: the errors of a time range, the tests one of them hit, and what more machines would change for a run.
@@ -83,7 +83,7 @@ func listE2EErrors(ctx context.Context, b E2EReader, args json.RawMessage) (any,
 	var a struct {
 		Repo     string `json:"repo"`
 		Workflow string `json:"workflow"`
-		Branch   string `json:"branch"`
+		Ref      string `json:"ref"`
 		Since    string `json:"since"`
 		Until    string `json:"until"`
 		Error    string `json:"error"`
@@ -99,7 +99,7 @@ func listE2EErrors(ctx context.Context, b E2EReader, args json.RawMessage) (any,
 	if err != nil {
 		return nil, err
 	}
-	filter := E2EErrorFilter{Repo: a.Repo, Workflow: a.Workflow, Branch: a.Branch, Since: a.Since, Until: a.Until, Error: a.Error, Limit: limit}
+	filter := E2EErrorFilter{Repo: a.Repo, Workflow: a.Workflow, Ref: a.Ref, Since: a.Since, Until: a.Until, Error: a.Error, Limit: limit}
 	if a.Error != "" {
 		if err := checkErrorID(a.Error); err != nil {
 			return nil, err
@@ -215,7 +215,7 @@ func init() {
 		Schema: objectSchema(nil, withWindow(map[string]any{
 			"repo":     prop("string", "Repository as owner/name. Default: every repository you can read. Needed with error."),
 			"workflow": prop("string", "Only runs of this workflow."),
-			"branch":   prop("string", "Only runs of this branch."),
+			"ref":      map[string]any{"type": "string", "description": "Only runs of the default branch, of pull requests, or of other branches.", "enum": []string{model.RefDefault, model.RefPR, model.RefOther}},
 			"error":    prop("string", "Id of one error from this tool, to get its tests."),
 			"limit":    prop("integer", "Maximum rows, 1 to 50. Default 20."),
 		})),

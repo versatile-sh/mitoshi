@@ -12,7 +12,7 @@ import (
 
 func errorQuery(f mcp.E2EErrorFilter) url.Values {
 	q := url.Values{"limit": {strconv.Itoa(f.Limit)}}
-	for key, v := range map[string]string{"repo": f.Repo, "workflow": f.Workflow, "ref": f.Branch, "error": f.Error} {
+	for key, v := range map[string]string{"repo": f.Repo, "workflow": f.Workflow, "ref": f.Ref, "error": f.Error} {
 		if v != "" {
 			q.Set(key, v)
 		}
