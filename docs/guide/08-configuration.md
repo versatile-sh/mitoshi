@@ -84,6 +84,10 @@ detectors:
 
 The program receives one JSON line on stdin (`mitoshi/external/1`) and prints one finding JSON object per line. Limits: 5 s, 1 MiB of output, 500 findings, no shell, a minimal environment with no token. They run only from a file passed with `--config`, so cloning a repository never runs its programs.
 
+## Extensions
+
+A folder in the directory of [extensions](29-extensions.md) adds rules, detector programs, test readers, sinks, panels, prices or links, and is in force without a restart. The section `extensions` of the file says where that directory is and what an extension may do.
+
 ## Sinks
 
 ```yaml

@@ -34,6 +34,7 @@ type countedGitHub struct {
 	runs    []map[string]any
 	charged map[string]int
 	uploads []upload
+	jobs    []any
 }
 
 func newCountedGitHub(t *testing.T) *countedGitHub {
@@ -124,6 +125,9 @@ func (g *countedGitHub) body(kind, id string) []byte {
 			map[string]any{"id": 10, "name": "build", "status": "completed", "conclusion": "success", "started_at": r["run_started_at"], "completed_at": r["updated_at"]},
 			map[string]any{"id": 11, "name": "browser", "status": "completed", "conclusion": r["conclusion"], "started_at": r["run_started_at"], "completed_at": r["updated_at"]},
 		}}
+		if g.jobs != nil {
+			out = map[string]any{"jobs": g.jobs}
+		}
 	case "annotations":
 		out = []any{}
 	case "artifact list":

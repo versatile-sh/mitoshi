@@ -24,13 +24,14 @@ Start with the guide. Each page is short and task oriented.
 | [16 Releases](guide/16-releases.md) | Install today and what a release will carry |
 | [19 Enterprise](guide/19-enterprise.md) | Identity, audit, retention and deployment controls |
 | [20 Quick start (team)](guide/20-quick-start-team.md) | Run one shared server with Docker Compose |
-| [21 Alerting](guide/21-alerting.md) | Rules, sinks and thresholds |
+| [21 Alerting](guide/21-alerting.md) | Rules, sinks and what both did lately |
 | [22 Data sources](guide/22-data-sources.md) | Webhook, active, idle and no-Actions states |
 | [23 Settings](guide/23-settings.md) | What each Settings tab changes |
 | [24 FAQ](guide/24-faq.md) | Short answers |
 | [25 CI cost](guide/25-ci-cost.md) | Billable minutes and cost per repository, workflow and runner class, and the price table |
 | [26 vtc](guide/26-vtc.md) | Read vtc run records, show cache and flaky data, and give timings back to vtc |
 | [27 Browser tests](guide/27-end-to-end-tests.md) | Playwright and Cypress results: retries, errors, media, shards and the history of each test |
+| [29 Extensions](guide/29-extensions.md) | A folder that adds detectors, test readers, sinks, panels, prices or links while the server runs |
 
 ## Reference
 
