@@ -166,8 +166,9 @@ export const restoreScroll = (): (() => void) => {
   }
 
   const onHashChange = (): void => {
-    stop()
     const box = content()
+    if (box && !restoring) book.record(box.scrollTop)
+    stop()
     const y = book.visit(entryKey(), scrollIdentity(location.hash), box?.scrollTop ?? 0)
     if (!box) return
     restoring = true
