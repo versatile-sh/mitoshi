@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -306,6 +308,10 @@ func TestSlackTextIsEscapedAndShaped(t *testing.T) {
 func TestNewRefusesUnsafeOrMissingConfiguration(t *testing.T) {
 	t.Parallel()
 	hook := notify.Spec{Type: notify.TypeWebhook, URLEnv: "U", On: []string{"failure"}}
+	address := filepath.Join(t.TempDir(), "address")
+	if err := os.WriteFile(address, []byte("https://example.com/hook"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct {
 		name string
 		spec notify.Spec
@@ -316,6 +322,7 @@ func TestNewRefusesUnsafeOrMissingConfiguration(t *testing.T) {
 		{"plain http", hook, map[string]string{"U": "http://example.com/hook/TOKEN123", "U_SECRET": "s"}, "https"},
 		{"userinfo", hook, map[string]string{"U": "https://user:pw@example.com/x", "U_SECRET": "s"}, "usable"},
 		{"missing secret", hook, map[string]string{"U": "https://example.com/hook"}, "U_SECRET"},
+		{"an address in a file and no secret", notify.Spec{Type: notify.TypeWebhook, URLFile: address, On: []string{"failure"}}, map[string]string{"_SECRET": "s"}, "secret_file"},
 		{"bad type", notify.Spec{Type: "pager", URLEnv: "U"}, nil, "type"},
 		{"literal url", notify.Spec{Type: notify.TypeSlack, URLEnv: "https://hooks.slack.com/x", On: []string{"failure"}}, nil, "url_env"},
 		{"bad on", notify.Spec{Type: notify.TypeSlack, URLEnv: "U", On: []string{"finding:huge"}}, nil, "finding:"},

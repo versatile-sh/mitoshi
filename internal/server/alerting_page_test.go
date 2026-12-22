@@ -137,16 +137,18 @@ func TestASinkIsWrittenTestedChangedAndRemovedInThePage(t *testing.T) {
 		return `{"sinks":{"our-chat":{"type":"generic","on":["failure"]` + rest + `}}}`
 	}
 	for body, field := range map[string]string{
-		`{"sinks":{"our chat":{"type":"generic","on":["failure"],"url":{"env":"X"}}}}`:                     "sinks.our chat.name",
-		`{"sinks":{"../../x":{"type":"generic","on":["failure"],"url":{"value":"https://example.com"}}}}`:  "sinks.../../x.name",
-		`{"sinks":{"our-chat":{"type":"pigeon","on":["failure"],"url":{"env":"X"}}}}`:                      "sinks.our-chat.type",
-		`{"sinks":{"our-chat":{"type":"http","on":["failure"],"url":{"env":"X"}}}}`:                        "sinks.our-chat.type",
-		`{"sinks":{"our-chat":{"type":"generic","on":["sunrise"],"url":{"value":"https://example.com"}}}}`: "sinks.our-chat.on",
-		`{"sinks":{"our-chat":{"type":"generic","on":[],"url":{"value":"https://example.com"}}}}`:          "sinks.our-chat.on",
-		sink(`,"repos":["nope"],"url":{"value":"https://example.com"}`):                                    "sinks.our-chat.repos",
-		sink(`,"url":{"value":"http://example.com/s3cret"}`):                                               "sinks.our-chat.url",
-		sink(`,"url":{"env":"MITOSHI_TEST_NOT_SET"}`):                                                      "sinks.our-chat.url",
-		sink(`,"url":{"env":"MITOSHI_TEST_CHAT","value":"https://example.com"}`):                           "sinks.our-chat.url",
+		`{"sinks":{"our chat":{"type":"generic","on":["failure"],"url":{"env":"X"}}}}`:                            "sinks.our chat.name",
+		`{"sinks":{"../../x":{"type":"generic","on":["failure"],"url":{"value":"https://example.com"}}}}`:         "sinks.../../x.name",
+		`{"sinks":{"our-chat":{"type":"pigeon","on":["failure"],"url":{"env":"X"}}}}`:                             "sinks.our-chat.type",
+		`{"sinks":{"our-chat":{"type":"http","on":["failure"],"url":{"env":"X"}}}}`:                               "sinks.our-chat.type",
+		`{"sinks":{"our-chat":{"type":"generic","on":["sunrise"],"url":{"value":"https://example.com"}}}}`:        "sinks.our-chat.on",
+		`{"sinks":{"our-chat":{"type":"generic","on":[],"url":{"value":"https://example.com"}}}}`:                 "sinks.our-chat.on",
+		sink(`,"repos":["nope"],"url":{"value":"https://example.com"}`):                                           "sinks.our-chat.repos",
+		sink(`,"url":{"value":"http://example.com/s3cret"}`):                                                      "sinks.our-chat.url",
+		sink(`,"url":{"env":"MITOSHI_TEST_NOT_SET"}`):                                                             "sinks.our-chat.url",
+		sink(`,"url":{"env":"MITOSHI_TEST_CHAT","value":"https://example.com"}`):                                  "sinks.our-chat.url",
+		`{"sinks":{"our-chat":{"type":"webhook","on":["failure"],"url":{"value":"https://example.com/s3cret"}}}}`: "sinks.our-chat.secret",
+		`{"sinks":{"our-chat":{"type":"webhook","on":["failure"],"url":{"env":"MITOSHI_TEST_CHAT"}}}}`:            "sinks.our-chat.secret",
 		sink(``): "sinks.our-chat",
 		sink(`,"url":{"value":"https://example.com"},"token":{"value":"s3cret"}`): "sinks.our-chat",
 		`{"sinks":{"nobody":null}}`: "sinks.nobody",
@@ -215,6 +217,26 @@ func TestASinkIsWrittenTestedChangedAndRemovedInThePage(t *testing.T) {
 	}
 	if strings.Contains(r.err.String()+r.out.String(), "s3cret") {
 		t.Errorf("the log holds the secret: %s", r.err.String())
+	}
+}
+
+func TestAWebhookIsSavedWithTheSecretThatSignsIt(t *testing.T) {
+	there := newChatRoom(t)
+	t.Setenv("MITOSHI_TEST_HOOK", there.URL+"/by-name")
+	t.Setenv("MITOSHI_TEST_HOOK_SECRET", "s3cret")
+	r := startServe(t, "# mine\n")
+	for path, secrets := range map[string]string{
+		"/pasted":  `"url":{"value":"` + there.URL + `/pasted"},"secret":{"value":"s3cret"}`,
+		"/by-name": `"url":{"env":"MITOSHI_TEST_HOOK"}`,
+	} {
+		r.patch(http.StatusOK, `{"sinks":{"hook":{"type":"webhook","on":["failure"],`+secrets+`}}}`)
+		if code, sent := r.ask(http.MethodPost, "/api/settings/sinks/hook/test", "{}"); code != http.StatusOK || sent["outcome"] != "sent" || there.said(path, `"event":"test"`) != 1 {
+			t.Errorf("%s: %d %v", path, code, sent)
+		}
+		r.patch(http.StatusOK, `{"sinks":{"hook":null}}`)
+	}
+	if kept := r.kept(); len(kept) != 0 || r.text() != "# mine\n" {
+		t.Errorf("a removed webhook left %v and\n%s", kept, r.text())
 	}
 }
 
