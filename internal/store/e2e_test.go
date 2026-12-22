@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"reflect"
 	"runtime"
@@ -240,6 +241,99 @@ func TestStoringALargeRunTakesLittleMemoryAndSpace(t *testing.T) {
 			if info.Size() > 2*tests*size {
 				t.Errorf("%d MB on disk for %d MB of text", info.Size()>>20, tests*size>>20)
 			}
+		}
+	})
+}
+
+func TestAHistoryStopsAtARunBeforeItFillsTheMemory(t *testing.T) {
+	const tests, runs = 100, 4
+	title := strings.Repeat("n", 30_000)
+	eachStore(t, func(t *testing.T, st model.Store) {
+		es, owner := st.(model.E2EStore), freshOwner()
+		for id := range int64(runs) {
+			for repo, prefix := range map[string]string{"/new-names": strconv.FormatInt(id+1, 10) + "-", "/same-names": ""} {
+				rec := largeE2E(owner+repo, id+1, tests, "")
+				run := &rec.Runs[0]
+				for i := range run.Tests {
+					run.Tests[i].Test.ID, run.Tests[i].Test.TitlePath = prefix+strconv.Itoa(i), []string{title}
+					run.Run.Tests[i] = run.Tests[i].Test
+				}
+				must(t, es.PutE2E(t.Context(), rec))
+			}
+		}
+		for name, c := range map[string]struct {
+			repo  string
+			tests []string
+			perID map[int64]int
+			more  bool
+		}{
+			"new names in each run": {"/new-names", nil, map[int64]int{4: tests, 3: tests, 2: tests}, true},
+			"the same names":        {"/same-names", nil, map[int64]int{4: tests, 3: tests, 2: tests, 1: tests}, false},
+			"one test":              {"/same-names", []string{"7"}, map[int64]int{4: 1, 3: 1, 2: 1, 1: 1}, false},
+			"one old test":          {"/new-names", []string{"1-7"}, map[int64]int{1: 1}, false},
+		} {
+			facts, more, err := es.E2EFacts(t.Context(), owner+c.repo, model.E2EWindow{Tests: c.tests})
+			must(t, err)
+			perID, names := map[int64]int{}, map[string]*model.E2ETestName{}
+			for i, f := range facts {
+				perID[f.Result.RunID]++
+				if i > 0 && facts[i-1].Result.RunID < f.Result.RunID {
+					t.Errorf("%s: run %d after run %d", name, f.Result.RunID, facts[i-1].Result.RunID)
+				}
+				if seen := names[f.Test.ID]; seen != nil && seen != f.Test {
+					t.Fatalf("%s: the names of test %s are held twice", name, f.Test.ID)
+				}
+				names[f.Test.ID] = f.Test
+			}
+			if !reflect.DeepEqual(perID, c.perID) || more != c.more {
+				t.Errorf("%s: results by run = %v, more %v", name, perID, more)
+			}
+		}
+	})
+}
+
+func TestAHistoryStopsWhenItReadTheSameNamesTooOften(t *testing.T) {
+	var facts e2eFacts
+	one := model.E2ETest{ID: "a", TitlePath: []string{strings.Repeat("n", 1<<20)}}
+	for !facts.full() {
+		facts.add(model.E2ERecord{}, model.E2EPlaywright, one)
+	}
+	if n := len(facts.list); n != maxE2ERead>>20 || len(facts.tests) != 1 {
+		t.Errorf("stopped after %d MB of names", n)
+	}
+}
+
+func TestAListOfRunsHoldsNoSpecsAndFewProjects(t *testing.T) {
+	const lots, size = 1000, 2000
+	rec := e2eRecord("o/r", 1, "aaa", model.E2EPassed)
+	run := &rec.Runs[0].Run
+	run.Specs, run.Projects = nil, nil
+	for i := range lots {
+		n := strconv.Itoa(i)
+		run.Specs = append(run.Specs, model.E2ESpec{Path: strings.Repeat("s", size) + n})
+		run.Projects = append(run.Projects, model.E2EProject{Name: n})
+	}
+	raw, err := json.Marshal(run)
+	must(t, err)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	listed, err := listedE2E(raw)
+	runtime.ReadMemStats(&after)
+	must(t, err)
+	if used := after.TotalAlloc - before.TotalAlloc; used > lots*size/2 {
+		t.Errorf("%d KB allocated to list a run with %d KB of specs", used>>10, lots*size>>10)
+	}
+	if listed.Totals.Tests != 2 || listed.Framework != model.E2EPlaywright || len(listed.Projects) != lots || listed.Specs != nil || listed.Tests != nil {
+		t.Errorf("listed = %+v, %d projects", listed.Totals, len(listed.Projects))
+	}
+	eachStore(t, func(t *testing.T, st model.Store) {
+		es := st.(model.E2EStore)
+		rec.Ref.Repo = freshOwner() + "/App"
+		must(t, es.PutE2E(t.Context(), rec))
+		list, more, err := es.E2ERuns(t.Context(), rec.Ref.Repo, model.E2EWindow{})
+		must(t, err)
+		if len(list) != 1 || more || len(list[0].Projects) != model.MaxListedProjects || list[0].Totals.Tests != 2 || list[0].Framework != model.E2EPlaywright {
+			t.Errorf("runs = %+v, more %v", list, more)
 		}
 	})
 }

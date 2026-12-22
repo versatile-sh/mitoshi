@@ -344,7 +344,10 @@ type E2ETimeline struct {
 	Truncated     int        `json:"truncated,omitempty"`
 }
 
-// E2ERunSummary is one tool's result in one run attempt, as the list pages show it.
+// MaxListedProjects is how many project names a list page shows for one run.
+const MaxListedProjects = 100
+
+// E2ERunSummary is one tool's result in one run attempt, as the list pages show it; Projects has at most MaxListedProjects names.
 type E2ERunSummary struct {
 	Repo       string     `json:"repo"`
 	RunID      int64      `json:"run_id"`
@@ -365,7 +368,7 @@ type E2ERunSummary struct {
 	Totals     E2ETotals  `json:"totals"`
 }
 
-// E2ECoverage says what a list was computed over; Truncated means older runs of the window were left out.
+// E2ECoverage says what a list was computed over; Truncated means older runs of the window were left out and are not in Runs.
 type E2ECoverage struct {
 	Repos         int  `json:"repos"`
 	Runs          int  `json:"runs"`
@@ -593,7 +596,7 @@ func (r E2ERecord) Summary(run E2ERun) E2ERunSummary {
 		RefClass: r.RefClass, At: r.At, Framework: run.Framework, Version: run.Version, Source: run.Source, Limited: run.Limited,
 		DurationMS: run.DurationMS, Projects: []string{}, Shards: run.Shards, Totals: run.Totals,
 	}
-	for _, p := range run.Projects {
+	for _, p := range run.Projects[:min(len(run.Projects), MaxListedProjects)] {
 		s.Projects = append(s.Projects, p.Name)
 	}
 	return s
@@ -607,11 +610,19 @@ func (r E2ERecord) Result(t E2ETest) E2EResult {
 	}
 }
 
-// E2ETestFact is one stored test result joined with its run, the row every ranking is computed from.
+// E2ETestName is what tells one test from another; ID is computed from the rest.
+type E2ETestName struct {
+	ID        string
+	Spec      string
+	Project   string
+	TitlePath []string
+}
+
+// E2ETestFact is one stored test result joined with its run, the row every ranking is computed from; the facts of one test share Test.
 type E2ETestFact struct {
 	Framework string
 	RefClass  string
-	Test      E2ETest
+	Test      *E2ETestName
 	Result    E2EResult
 }
 

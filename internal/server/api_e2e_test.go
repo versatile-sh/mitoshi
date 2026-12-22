@@ -369,3 +369,31 @@ func TestBrowserHistoryPages(t *testing.T) {
 		}
 	}
 }
+
+func TestARankingCountsOnlyTheRunsItRead(t *testing.T) {
+	t.Parallel()
+	st, use := withMemory(t)
+	for i := range 4 {
+		run := model.Run{RunRef: model.RunRef{Provider: "github", Repo: "o/r", ID: int64(100 + i), Attempt: 1}, SHA: "abc1234", Workflow: "ci", CreatedAt: diagNow.Add(time.Duration(i-10) * time.Hour)}
+		rec := browserRecord(run, model.E2EPassed, nil)
+		tests := &rec.Runs[0].Run.Tests
+		*tests = nil
+		for j := range 100 {
+			titles := []string{strings.Repeat("n", 30_000), fmt.Sprint(i, j)}
+			*tests = append(*tests, model.E2ETest{ID: e2ereport.TestID("playwright", "", "a.spec.ts", titles), Spec: "a.spec.ts", TitlePath: titles, Outcome: model.E2EPassed})
+		}
+		if err := st.(model.E2EStore).PutE2E(context.Background(), rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := browserServer(t, newBrowserFake(t), use)
+	if all := browserJSON[model.E2EFleet](t, h, "/api/e2e"); all.Coverage.Runs != 4 || all.Coverage.Truncated {
+		t.Errorf("runs = %+v", all.Coverage)
+	}
+	if tests := browserJSON[model.E2ETests](t, h, "/api/e2e/tests?limit=1"); tests.Total != 300 || tests.Coverage.Runs != 3 || !tests.Coverage.Truncated {
+		t.Errorf("%d tests over %+v", tests.Total, tests.Coverage)
+	}
+	if specs := browserJSON[model.E2ESpecs](t, h, "/api/e2e/specs"); specs.Specs[0].Runs != 3 || specs.Coverage.Runs != 3 || !specs.Coverage.Truncated {
+		t.Errorf("specs = %+v", specs)
+	}
+}
