@@ -616,8 +616,15 @@ h1.page-title {
 .page-title-row:has(> .page-views + .page-tools) {
   flex: 1 1 auto;
 }
-.page-views + .page-tools {
-  margin-inline-start: auto;
+.page-title-row:has(> .page-views > .tabs) {
+  flex-wrap: wrap-reverse;
+  row-gap: 0;
+}
+.page-views:has(+ .page-tools) {
+  margin-inline-end: auto;
+}
+.page-views:has(> .tabs) + .page-tools {
+  padding-block: calc(var(--space-3) / 2);
 }
 .page-views > .tabs {
   margin-inline-start: calc(var(--space-3) * -1);
