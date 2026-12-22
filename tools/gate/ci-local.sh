@@ -73,6 +73,7 @@ web_build() {
 job_check() {
   test -z "$(gofmt -l .)" || { gofmt -l .; return 1; }
   go vet ./...
+  python3 tools/release/verify-actions.py --form
   go build ./...
   go test -race -count=1 ./...
 }
@@ -107,6 +108,7 @@ job_postgres() {
 
 job_web() {
   web_install
+  "$root/tools/release/web-sbom.sh" 0.0.0 "$logdir/web-sbom"
   cd "$root/web"
   pnpm typecheck
   pnpm lint

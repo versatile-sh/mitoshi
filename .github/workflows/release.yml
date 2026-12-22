@@ -34,6 +34,8 @@ jobs:
         with:
           persist-credentials: false
       - name: verify action tags and dashboard inputs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           python3 tools/release/verify-actions.py
           test -s web/package.json && test -s web/pnpm-lock.yaml || { echo "::error::Missing dashboard manifest or lockfile"; exit 1; }
@@ -53,19 +55,7 @@ jobs:
         working-directory: web
         run: |
           pnpm install --frozen-lockfile --node-linker=hoisted --ignore-scripts
-          mkdir -p "$RUNNER_TEMP/web-sbom"
-          prefix="$RUNNER_TEMP/web-sbom/mitoshi_${VERSION}_web_sbom"
-          npm sbom --sbom-format=spdx > "$prefix.spdx.json"
-          npm sbom --sbom-format=cyclonedx > "$prefix.cdx.json"
-          jq -e '.components | length > 0' "$prefix.cdx.json"
-          jq -e '
-            .documentDescribes[0] as $root |
-            [.packages[] | select(.SPDXID != $root)] as $packages |
-            ($packages | length > 0) and all($packages[];
-              .licenseDeclared as $id |
-              if (["MIT","BSD-2-Clause","BSD-3-Clause","Apache-2.0","ISC"] | index($id)) != null
-              then true else error("Rejected licence for \(.name)@\(.versionInfo): \($id)") end)
-          ' "$prefix.spdx.json"
+          ../tools/release/web-sbom.sh "$VERSION" "$RUNNER_TEMP/web-sbom"
           if [[ -d static ]]; then mv static "$RUNNER_TEMP/previous-static"; fi
           pnpm build
           test -s static/index.html

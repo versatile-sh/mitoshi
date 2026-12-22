@@ -29,6 +29,8 @@ jobs:
           go-version-file: go.mod
       - name: Format
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: Action pins
+        run: python3 tools/release/verify-actions.py --form
       - name: Vet
         run: go vet ./...
       - name: Build
@@ -113,6 +115,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/web-setup
+      - name: Licences of the dashboard
+        run: tools/release/web-sbom.sh 0.0.0 "$RUNNER_TEMP/web-sbom"
       - name: Typecheck
         working-directory: web
         run: pnpm typecheck
