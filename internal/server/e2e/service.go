@@ -183,9 +183,14 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 
 // Report returns the browser tests of a run with their failure states filled in from the history.
 func (s *Service) Report(ctx context.Context, run model.Run) (model.E2ERunReport, error) {
+	rep, _, err := s.report(ctx, run)
+	return rep, err
+}
+
+func (s *Service) report(ctx context.Context, run model.Run) (model.E2ERunReport, *model.E2ERecord, error) {
 	rec, err := s.load(ctx, run)
 	if err != nil {
-		return model.E2ERunReport{}, err
+		return model.E2ERunReport{}, nil, err
 	}
 	var rep model.E2ERunReport
 	if rec != nil {
@@ -195,7 +200,7 @@ func (s *Service) Report(ctx context.Context, run model.Run) (model.E2ERunReport
 			rep.Runs[i].FailureGroups = slices.Clone(rep.Runs[i].FailureGroups)
 		}
 	} else if rep, _, err = s.store.E2ERun(ctx, run.RunRef); err != nil {
-		return model.E2ERunReport{}, err
+		return model.E2ERunReport{}, nil, err
 	}
 	rep.Repo, rep.RunID, rep.RunAttempt = run.Repo, run.ID, run.Attempt
 	if rep.Runs == nil {
@@ -210,7 +215,7 @@ func (s *Service) Report(ctx context.Context, run model.Run) (model.E2ERunReport
 			tests = append(tests, &rep.Runs[i].Tests[j])
 		}
 	}
-	return rep, s.annotate(ctx, run, tests)
+	return rep, rec, s.annotate(ctx, run, tests)
 }
 
 func (s *Service) annotate(ctx context.Context, run model.Run, tests []*model.E2ETest) error {

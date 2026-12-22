@@ -52,7 +52,7 @@ func (s *Handlers) RunE2E(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), e2eWait)
 	defer cancel()
-	rep, err := s.e2e.Report(ctx, v.Run)
+	rep, err := s.e2e.LiveReport(ctx, v.Run, s.liveTests(v.Run.RunRef))
 	if err != nil {
 		s.e2eProblem(w, r, v.Run, err)
 		return
