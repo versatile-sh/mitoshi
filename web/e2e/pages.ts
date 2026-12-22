@@ -446,7 +446,7 @@ export const pages: PageCase[] = [
   { id: 'run-graph-job', hash: `#/run/${RUN}?tab=graph&job=155249746937` },
   { id: 'alerting-rules', hash: '#/alerting/rules' },
   { id: 'alerting-sinks', hash: '#/alerting/sinks' },
-  { id: 'alerting-thresholds', hash: '#/alerting/thresholds' },
+  { id: 'alerting-lately', hash: '#/alerting/lately' },
   { id: 'trends', hash: `#/trends/${REPO}` },
   { id: 'logs', hash: `#/logs/${REPO}` },
   { id: 'failures', hash: `#/failures/${REPO}` },

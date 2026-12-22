@@ -1,18 +1,31 @@
 # Alerting
 
-Alerting answers two questions: what turns a run into a finding, and where findings are sent. Open it from the sidebar (`#/alerting`). The page is read only; you change it in `mitoshi.yaml` or, for detector toggles and thresholds, in [Settings](23-settings.md).
+Alerting answers two questions: what turns a run into a finding, and where findings are sent. Open it from the sidebar (`#/alerting`). Rules and sinks are written, changed and removed on the page, by the people who may change the settings of the server; everybody else reads them. A change is saved in `mitoshi.yaml` (in the settings database of a team server that uses one) and is in force at once, also for the runs that are already there. You can also edit the file: it is followed while the server runs.
 
 It has three tabs.
 
 ## Rules
 
-Every detector that runs, grouped by what it looks at: Duration, Sharding, Cache, Resources, Failures and Operations. A filter switch narrows the list to one group or to **Yours**. Each row shows the detector id, what it checks, its current parameters and whether it is active, disabled or waiting for input (resource detectors need the [sampler](04-sampler-action.md)).
+Your own rules come first, with **New rule**, then the ones of [extensions](29-extensions.md) and external programs, then every built-in detector by what it looks at: Duration, Sharding, Cache, Resources, Failures and Operations. Each has a switch, and says how many of the last 30 finished runs it flags. A built-in detector that waits for data says so (resource detectors need the [sampler](04-sampler-action.md)).
 
-A row carries the YAML to tune or disable it. **Your rules** lists the rules you wrote under `rules:`, and external detectors you added under `detectors:` appear beside them. The built-in detectors are described in [detectors and diagnosis](09-detectors-and-diagnosis.md).
+A rule flags a job, or a step, by any of these together: a part of its name, how it ended, how long it took, its share of the job, how long it waited, and its CPU and memory. While you write one, the form shows which of the last runs it would flag, before you save it. The same rule in the file:
+
+```yaml
+rules:
+  - id: SLOW-LINT
+    title: "Lint step is slow"
+    when: { step_name: "lint", pct_of_job: ">40" }
+    severity: medium
+    action: "Run lint only on changed files"
+```
+
+The numbers of the built-in detectors are in [Settings](23-settings.md), Detection, with the same preview. To alert on queue wait, tune **Queue wait** there (`QUE001`): it judges, inside one run, the p95 wait of the jobs of each runner label. It looks at one run at a time, so a pool that is slow only across many small runs shows in the Queue view of Trends, not as a finding. The detectors are described in [detectors and diagnosis](09-detectors-and-diagnosis.md).
 
 ## Sinks
 
-The notification sinks of the file, grouped by kind: **Webhook** (signed JSON), **Slack**, **Microsoft Teams**, **Generic JSON** (unsigned) and the incident tools. Each shows the events it sends and the host it posts to; the full URL is never shown. A sink whose URL variable is not set says so, because nothing is delivered in that case.
+The places that hear of a run, grouped by kind: **Slack**, **Microsoft Teams**, **Webhook** (signed JSON), **Generic JSON** (unsigned), the incident tools, and the ones of extensions. Each shows the events it sends, the host it posts to and its last message; the full address is never shown. **Send a test message** sends one now and says what came back.
+
+**New sink** asks for the kind, the events and the address. On a local server you may paste the address: it is kept in a file of its own that only you can read, beside the configuration, and never written in `mitoshi.yaml`. On a team server you name a variable that starts with `MITOSHI_SINK_`, which the operator sets. In the file:
 
 ```yaml
 sinks:
@@ -39,18 +52,10 @@ sinks:
 
 A run sends one message per event, with up to ten tests and a link to each when the server has a public address. The message waits for the results of the run, and a restart does not send it again. A test in [quarantine](14-concepts.md#flaky-tests-and-quarantine) is left out. The exact rules are in [CONFIG.md](../CONFIG.md#browser-tests), and so are the steps to make a [webhook in Microsoft Teams](../CONFIG.md#microsoft-teams).
 
-## Thresholds
+## Lately
 
-For every detector with numbers, a table of each parameter with its current value, its default, a **yours** badge when you changed it and what it does.
-
-```yaml
-thresholds:
-  PAR001: { ratio: 1.5, gap_s: 45 }
-disable: [PAR004]
-```
-
-Omitted keys keep their defaults. To alert on queue wait, tune `QUE001`: it judges, inside one run, the p95 wait of the jobs of each runner label and raises a finding when it reaches `p95_s` over at least `min_jobs` started jobs. It looks at one run at a time, so a pool that is slow only across many small runs shows in the Queue view of Trends, not as a finding. The keys and defaults are listed in [configuration](08-configuration.md#thresholds).
+**What fired** lists the rules and detectors that flagged one of the last 30 finished runs, with the newest one. **What was sent** lists the last messages, with the answer of the endpoint, or why one failed or was dropped. Each process keeps its last 200 since its start.
 
 ## Where the file is read
 
-`serve` and `watch` read `mitoshi.yaml` from the working directory or from `--config`. A team server reads the file named by `actions_config`. When no file exists the tabs say so and show the YAML to add. A file with an unknown key stops start-up and lists every problem. While the server runs, a saved change of the file is in force about two seconds later; a file with a mistake changes nothing, and Settings names the line.
+`serve` and `watch` read `mitoshi.yaml` from the working directory or from `--config`. A team server reads the file named by `actions_config`. Without a file, the first save makes one. A file with an unknown key stops start-up and lists every problem. While the server runs, a saved change of the file is in force about two seconds later; a file with a mistake changes nothing, and Settings names the line.

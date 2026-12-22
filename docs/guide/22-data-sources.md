@@ -69,7 +69,7 @@ A missing or failed delivery is reported by the `OPS001` detector. Without an Ap
 | MCP server | The command to add it to a client, a snippet per client and the connected sessions with their last tool call. The tools are the read-only set in [agents and MCP](15-agents.md) |
 | GitHub | Whether an App is configured (id and installation), whether OAuth sign-in is on and whether the webhook is receiving, with a summary of recent deliveries. A local server explains that it uses your token |
 | Run sources | The states above, per repository |
-| Notification sinks | The configured sinks, by host only; edit them in the file ([alerting](21-alerting.md)) |
+| Notification sinks | The configured sinks, by host only; edit them on the page [Alerting](21-alerting.md) |
 
 Settings, **Connections**, Tokens repeats the run data source and shows where the GitHub token comes from, its rate limit and the sampler ingest token. Token values are never shown.
 

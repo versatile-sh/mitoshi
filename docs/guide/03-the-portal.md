@@ -63,7 +63,7 @@ Ten entries, in three groups. Pages that answer the same question share one entr
 | **Performance**, Queue | How long jobs wait for a runner and how full each runner pool is, across every repository. See [Queue time](#queue-time) |
 | **Performance**, Cost | Billable minutes and money per repository, workflow and runner class. See [CI cost](25-ci-cost.md) |
 | **Logs** | Search log lines by text and by `repo`, `workflow`, `job`, `step`, `level`, `run`; a histogram over time with the error share, and facets of the most frequent values. Example query: `job:build -level:info step:"Run tests" timeout`. Click a facet value to add or remove it. Disabled by `features.logs: false` |
-| **Alerting** | The detector rules, the notification sinks and the thresholds. See [Alerting and Settings](#alerting-and-settings) |
+| **Alerting** | The rules and detectors, the notification sinks, and what both did lately. See [Alerting and Settings](#alerting-and-settings) |
 
 **Runs** and **Failures** carry a count: the runs in progress and the failures of the last 24 hours. Nothing else in the menu does.
 
@@ -133,7 +133,7 @@ Every panel states how many runs it counted. The poller keeps only the newest ru
 
 | Page | What it shows |
 |---|---|
-| **Alerting** | Three read-only tabs: **Rules** (every detector by group, your own rules and external detectors, with the YAML to tune each), **Sinks** (notification sinks by kind, with the host of each URL only) and **Thresholds** (every parameter against its default). See [alerting](21-alerting.md); edit `mitoshi.yaml` to change it |
+| **Alerting** | Three tabs: **Rules** (your own rules, the ones of extensions and every detector, each with a switch and how many of the last runs it flags), **Sinks** (by kind, with the host of each address only, the last message and a test) and **Lately** (what fired and what was sent). Rules and sinks are edited in place and are in force at once. See [alerting](21-alerting.md) |
 | **Settings** | Four tabs, each with a switch between its pages: **General** (repositories, display, data), **Detection** (detectors and, for administrators, CI prices), **Connections** (tokens, integrations and, for administrators, organizations) and, for administrators, **Security** (access, policy, audit log, compliance). When the operator turned the assistant on, administrators also get **Assistant**. See [settings](23-settings.md) |
 
 Every page of Settings has its own address, such as `#/settings/integrations` and `#/settings/audit`. The old `#/integrations` and `#/admin/...` addresses still open the right page and keep their query. **Integrations** shows, per repository, whether runs arrive by webhook or by polling and what that costs ([data sources](22-data-sources.md)). Security appears only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
