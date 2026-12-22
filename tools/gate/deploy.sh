@@ -23,7 +23,10 @@ else
 fi
 
 if have docker && docker compose version >/dev/null 2>&1; then
-  MITOSHI_WEBHOOK_SECRET=x MITOSHI_CLIENT_SECRET=x MITOSHI_SESSION_KEY=x POSTGRES_PASSWORD=x docker compose -f deploy/compose/docker-compose.yml config -q
+  for file in docker-compose.yml docker-compose.ha.yml; do
+    MITOSHI_WEBHOOK_SECRET=x MITOSHI_CLIENT_SECRET=x MITOSHI_SESSION_KEY=x POSTGRES_PASSWORD=x MITOSHI_S3_ACCESS_KEY=x MITOSHI_S3_SECRET_KEY=x \
+      docker compose -f "deploy/compose/$file" config -q
+  done
 else
   skipped+=(docker-compose)
 fi
