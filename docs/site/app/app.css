@@ -13,7 +13,6 @@
   --font-sans: 'Noto Sans', 'Noto Sans Fallback', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Space Grotesk', 'Space Grotesk Fallback', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono Fallback', ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-glide: cubic-bezier(0.45, 0, 0.15, 1);
 }
 
@@ -33,7 +32,6 @@
   --control-line: #7f8089;
 
   --brand: #6234ce;
-  --brand-soft: rgb(98 52 206 / 0.09);
   --accent-fill: #7044e0;
   --accent-hover: #5f35cf;
   --accent-on-fill: #ffffff;
@@ -41,8 +39,6 @@
   --focus: #7044e0;
   --ok: #1a7642;
   --danger: #c8232f;
-  --danger-soft: rgb(200 35 47 / 0.08);
-  --running: #1f63d6;
   --queued: #855700;
   --chart-mem: #008f89;
 
@@ -55,8 +51,6 @@
 
   --radius-key: 0.375rem;
   --radius-panel: 0.5rem;
-  --radius-bar: 2px;
-  --radius-pill: 9999px;
   --hairline: 1px;
 
   --text-meta: 0.75rem;
@@ -91,14 +85,9 @@
   --icon-inline: 1.125em;
   --logo-mark: 1.25rem;
   --logo-word: 1rem;
-  --measure-m: 36rem;
-  --measure-xl: 44rem;
   --col-chips: 14rem;
   --col-copy: 5.5rem;
   --underline-offset: 0.25em;
-
-  --duration-fast: 150ms;
-  --duration-settle: 260ms;
 
   --color-fd-background: var(--canvas);
   --color-fd-foreground: var(--fg);
@@ -139,13 +128,10 @@
   --control-line: #6e6f77;
 
   --brand: #baa1ff;
-  --brand-soft: rgb(139 92 246 / 0.16);
   --path: #8b5cf6;
   --focus: #9b74ff;
   --ok: #45b36b;
   --danger: #f7616a;
-  --danger-soft: rgb(247 97 106 / 0.12);
-  --running: #4fa8ff;
   --queued: #e5ab3a;
   --chart-mem: #05b4b5;
 
