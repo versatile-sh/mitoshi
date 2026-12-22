@@ -169,8 +169,8 @@ func TestSyncNamesWhyTheLastListingFailedUntilOneWorks(t *testing.T) {
 		err  error
 		want string
 	}{
-		{"a repository GitHub does not show", &github.APIError{Status: http.StatusNotFound}, github.ProblemNotFound},
-		{"a rate limit, which the budget tells of", limitErr{reset: time.Now().Add(-time.Second)}, github.ProblemNotFound},
+		{"a repository GitHub does not show", &github.APIError{Status: http.StatusNotFound}, "http_404"},
+		{"a rate limit, which the budget tells of", limitErr{reset: time.Now().Add(-time.Second)}, "http_404"},
 		{"a listing that worked", nil, ""},
 		{"a network that does not answer", errors.New("dial tcp: no route"), "unreachable"},
 	} {

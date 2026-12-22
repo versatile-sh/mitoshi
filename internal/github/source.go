@@ -1,12 +1,14 @@
 package github
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -131,23 +133,25 @@ func (s *source) total(ctx context.Context, repo string, q url.Values) (int, err
 	return out.Total, nil
 }
 
-// CountRuns reads total_count of the runs created at or after since, plus the failed and timed-out ones, in three one-run requests that GitHub answers 304 while nothing changed.
+// CountRuns reads total_count of the runs created at or after since, plus the failed and timed-out ones, in three one-run requests sent together that GitHub answers 304 while nothing changed.
 // GitHub stops counting at 1000 runs for a created filter.
 func (s *source) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
 	created := ">=" + since.UTC().Format(time.RFC3339)
-	var c model.RunCount
-	var err error
-	if c.Total, err = s.total(ctx, repo, url.Values{"created": {created}}); err != nil {
+	asks := []url.Values{
+		{"created": {created}},
+		{"created": {created}, "status": {"failure"}},
+		{"created": {created}, "status": {"timed_out"}},
+	}
+	counts, errs := make([]int, len(asks)), make([]error, len(asks))
+	var wg sync.WaitGroup
+	for i, q := range asks {
+		wg.Go(func() { counts[i], errs[i] = s.total(ctx, repo, q) })
+	}
+	wg.Wait()
+	if err := cmp.Or(errs...); err != nil {
 		return model.RunCount{}, err
 	}
-	for _, status := range []string{"failure", "timed_out"} {
-		n, err := s.total(ctx, repo, url.Values{"created": {created}, "status": {status}})
-		if err != nil {
-			return model.RunCount{}, err
-		}
-		c.Failed += n
-	}
-	return c, nil
+	return model.RunCount{Total: counts[0], Failed: counts[1] + counts[2]}, nil
 }
 
 func (s *source) jobs(ctx context.Context, repo string, id int64, attempt int) ([]byte, error) {

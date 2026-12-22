@@ -1,8 +1,10 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -57,16 +59,17 @@ func TestOverviewSaysWhyACardHasNoRun(t *testing.T) {
 	hub := syncHub{fakeHub: newFakeHub(), state: map[string]model.RepoSync{
 		"o/busy":    {Syncing: true, SyncedAt: &at},
 		"o/idle":    {SyncedAt: &at},
+		"o/paused":  {Stale: "budget"},
 		"o/refused": {Problem: "http_403"},
 		"o/waiting": {Syncing: true},
 	}}
 	hub.runs["o/busy"] = []model.RunSummary{{RunRef: model.RunRef{Repo: "o/busy", ID: 1, Attempt: 1}, Status: model.StatusCompleted, CreatedAt: at}}
-	s := New(Deps{Hub: hub, UI: testUI, Now: func() time.Time { return at }}, Options{Repos: []string{"o/busy", "o/idle", "o/refused", "o/waiting"}})
+	s := New(Deps{Hub: hub, UI: testUI, Now: func() time.Time { return at }}, Options{Repos: []string{"o/busy", "o/idle", "o/paused", "o/refused", "o/waiting"}})
 	var got model.Overview
 	if err := json.Unmarshal(do(s.Handler(), http.MethodGet, "/api/overview", nil).Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"o/busy": "", "o/idle": "", "o/refused": model.UnreadRefused, "o/waiting": model.UnreadPending}
+	want := map[string]string{"o/busy": "", "o/idle": "", "o/paused": model.UnreadPaused, "o/refused": model.UnreadRefused, "o/waiting": model.UnreadPending}
 	if len(got.Repos) != len(want) {
 		t.Fatalf("cards = %+v", got.Repos)
 	}
@@ -77,19 +80,72 @@ func TestOverviewSaysWhyACardHasNoRun(t *testing.T) {
 	}
 }
 
-func TestOverviewAsksGitHubNothingAboutARepositoryItCannotFind(t *testing.T) {
+func TestOverviewAnswersAtOnceAboutRepositoriesNobodyHasRead(t *testing.T) {
 	t.Parallel()
-	hub := syncHub{fakeHub: newFakeHub(), state: map[string]model.RepoSync{"o/typo": {Problem: "http_404"}}}
+	hub := syncHub{fakeHub: newFakeHub(), state: map[string]model.RepoSync{"o/new": {Syncing: true}, "o/typo": {Problem: "http_404"}}}
 	prs := &fakePRs{branch: "main"}
-	s := New(Deps{Hub: hub, UI: testUI, PRs: prs}, Options{Repos: []string{"o/typo"}})
-	for range 3 {
-		if rec := do(s.Handler(), http.MethodGet, "/api/overview", nil); rec.Code != http.StatusOK {
-			t.Fatalf("status = %d", rec.Code)
-		}
+	src := &countingSource{}
+	s := New(Deps{Hub: hub, UI: testUI, PRs: prs, Source: src}, Options{Repos: []string{"o/new", "o/typo"}})
+	var got model.Overview
+	if err := json.Unmarshal(do(s.Handler(), http.MethodGet, "/api/overview?since=24h", nil).Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
 	}
+	if got.Pending != 0 || len(got.Repos) != 2 {
+		t.Fatalf("overview = %+v", got)
+	}
+	time.Sleep(20 * time.Millisecond)
 	prs.mu.Lock()
 	defer prs.mu.Unlock()
-	if prs.metaHits != 0 {
-		t.Fatalf("asked %d times for the pull requests of a repository GitHub does not show", prs.metaHits)
+	if asked := src.calls.Load(); prs.metaHits != 0 || asked != 0 {
+		t.Fatalf("asked GitHub %d times for pull requests and %d times for counts before the first listing", prs.metaHits, asked)
+	}
+}
+
+type meeting struct {
+	arrived atomic.Int32
+	all     chan struct{}
+}
+
+type meetingPRs struct {
+	model.PRSource
+	*meeting
+}
+
+type meetingCounts struct {
+	model.Source
+	*meeting
+}
+
+func (m *meeting) join(ctx context.Context) error {
+	if m.arrived.Add(1) == 3 {
+		close(m.all)
+	}
+	select {
+	case <-m.all:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (m meetingPRs) DefaultBranch(ctx context.Context, _ string) (string, error) {
+	return "main", m.join(ctx)
+}
+
+func (m meetingPRs) OpenPRCount(ctx context.Context, _ string) (int, error) {
+	return 2, m.join(ctx)
+}
+
+func (m meetingCounts) CountRuns(ctx context.Context, _ string, _ time.Time) (model.RunCount, error) {
+	return model.RunCount{Total: 9, Failed: 1}, m.join(ctx)
+}
+
+func TestOverviewAsksEverythingACardNeedsAtTheSameTime(t *testing.T) {
+	t.Parallel()
+	m := &meeting{all: make(chan struct{})}
+	s := New(Deps{Hub: newFakeHub(), UI: testUI, PRs: meetingPRs{meeting: m}, Source: meetingCounts{meeting: m}}, Options{Repos: []string{"o/r"}})
+	got := overviewOf(t, s, "?since=24h")
+	if got.Pending != 0 || got.Repos[0].DefaultBranch != "main" || got.Repos[0].OpenPRs != 2 || got.Repos[0].Runs != 9 {
+		t.Fatalf("card = %+v with %d pending, want it whole: its three questions have to be asked together", got.Repos[0], got.Pending)
 	}
 }

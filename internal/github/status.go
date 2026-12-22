@@ -88,9 +88,6 @@ func splitScopes(raw string) []string {
 	return out
 }
 
-// ProblemNotFound is what ProblemOf calls a repository GitHub does not show to the token.
-const ProblemNotFound = "http_404"
-
 // ProblemOf names a failed GitHub request: rate_limited, bad_credentials, http_<status> or unreachable.
 func ProblemOf(err error) string {
 	var rl *RateLimitError

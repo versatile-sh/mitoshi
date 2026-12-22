@@ -124,6 +124,7 @@ type RepoCard struct {
 // The values of RepoCard.Unread: why a card with no run says nothing about its repository.
 const (
 	UnreadPending = "pending"
+	UnreadPaused  = "paused"
 	UnreadRefused = "refused"
 )
 

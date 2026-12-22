@@ -10,9 +10,9 @@ export const healthText: Record<Health, { label: string; tip: string }> = {
 
 export const healthTone = { ok: 'ok', warn: 'warn', failing: 'danger', unknown: 'neutral' } as const
 
-const noRunsText = { pending: 'Reading', refused: 'Not read' } as const
+const noRunsText = { pending: 'Reading', paused: 'Not read yet', refused: 'Not read' } as const
 
-/** What stands in for the runs of a repository that has none to show: it is being read, GitHub refused it, or it never ran a workflow. */
+/** What stands in for the runs of a repository that has none to show: it is being read, will be, was refused by GitHub, or never ran a workflow. */
 export const noRuns = (card: Pick<RepoCardData, 'unread'>): string =>
   card.unread ? noRunsText[card.unread] : 'No runs yet'
 

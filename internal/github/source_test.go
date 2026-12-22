@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -243,5 +244,27 @@ func TestSourceCountRunsReadsTotalCountsWithOneRunPerRequest(t *testing.T) {
 		if !strings.Contains(q, "per_page=1") || !strings.Contains(q, "created=%3E%3D2026-12-11T12%3A00%3A00Z") {
 			t.Fatalf("query = %s", q)
 		}
+	}
+}
+
+func TestSourceCountRunsAsksItsThreeCountsTogether(t *testing.T) {
+	t.Parallel()
+	var arrived atomic.Int32
+	all := make(chan struct{})
+	s, _ := newSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if arrived.Add(1) == 3 {
+			close(all)
+		}
+		select {
+		case <-all:
+			_, _ = fmt.Fprint(w, `{"total_count":5,"workflow_runs":[]}`)
+		case <-r.Context().Done():
+		}
+	}))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	got, err := s.(model.RunCounter).CountRuns(ctx, "o/r", time.Unix(0, 0))
+	if err != nil || got.Total != 5 || got.Failed != 10 {
+		t.Fatalf("count = %+v, err = %v", got, err)
 	}
 }
