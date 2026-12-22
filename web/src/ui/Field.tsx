@@ -4,20 +4,21 @@ type ControlProps = { id?: string; 'aria-describedby'?: string; 'aria-invalid'?:
 
 export type FieldProps = {
   label: ReactNode
+  hideLabel?: boolean
   hint?: ReactNode
   error?: string | undefined
   children: ReactElement<ControlProps>
 }
 
-/** A labelled form control with an optional hint, replaced by the error when there is one; the note is linked by `aria-describedby`, never part of the name. */
-export const Field = ({ label, hint, error, children }: FieldProps) => {
+/** A labelled form control with an optional hint, replaced by the error when there is one; the note is linked by `aria-describedby`, never part of the name. `hideLabel` keeps the label for screen readers only, where a column head already says it. */
+export const Field = ({ label, hideLabel = false, hint, error, children }: FieldProps) => {
   const uid = useId()
   const controlId = children.props.id ?? `${uid}-control`
   const noteId = `${uid}-note`
   const note = error ?? hint
   return (
     <div className="field">
-      <label className="field-label" htmlFor={controlId}>
+      <label className={hideLabel ? 'visually-hidden' : 'field-label'} htmlFor={controlId}>
         {label}
       </label>
       {cloneElement(children, {
