@@ -77,7 +77,7 @@ type e2eLocal interface {
 func inE2EWindow(rec model.E2ERecord, w model.E2EWindow) bool {
 	return (w.Since.IsZero() || !rec.At.Before(w.Since)) && (w.Until.IsZero() || rec.At.Before(w.Until)) &&
 		(w.Workflow == "" || strings.EqualFold(w.Workflow, rec.Workflow)) && (w.RefClass == "" || w.RefClass == rec.RefClass) &&
-		(w.SHA == "" || w.SHA == rec.SHA)
+		(w.Branch == "" || w.Branch == rec.Branch) && (w.SHA == "" || w.SHA == rec.SHA)
 }
 
 func e2eLimit(w model.E2EWindow) int {

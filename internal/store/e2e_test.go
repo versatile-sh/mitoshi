@@ -137,6 +137,8 @@ func TestE2EStoreWindows(t *testing.T) {
 			"workflow":    {model.E2EWindow{Workflow: "e2e"}, []int64{3, 2, 1}, false},
 			"no workflow": {model.E2EWindow{Workflow: "lint"}, nil, false},
 			"ref":         {model.E2EWindow{RefClass: "pr"}, nil, false},
+			"branch":      {model.E2EWindow{Branch: "main"}, []int64{3, 2, 1}, false},
+			"no branch":   {model.E2EWindow{Branch: "release"}, nil, false},
 		} {
 			runs, more, err := es.E2ERuns(ctx, strings.ToUpper(repo[:1])+repo[1:], c.w)
 			must(t, err)
