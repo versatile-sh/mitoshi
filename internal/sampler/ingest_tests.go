@@ -66,7 +66,7 @@ func (r *ingest) flushTests(ctx context.Context, final bool) {
 	batch := s.pending
 	s.pending = nil
 	s.mu.Unlock()
-	err := r.postTests(ctx, *batch)
+	err := r.postParts(ctx, batch)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err == nil {
@@ -92,6 +92,20 @@ func (r *ingest) flushTests(ctx context.Context, final bool) {
 	if !s.failed {
 		s.failed = true
 		warnf(r.warn, "per-test push failed: %v", err)
+	}
+}
+
+func (r *ingest) postParts(ctx context.Context, b *model.TestBatch) error {
+	for {
+		part, over := *b, len(b.Finished)-model.MaxBatchResults
+		if over > 0 {
+			part.Finished = b.Finished[:model.MaxBatchResults]
+			part.Seq = max(b.Seq-int64((over+model.MaxBatchResults-1)/model.MaxBatchResults), 1)
+		}
+		if err := r.postTests(ctx, part); err != nil || over <= 0 {
+			return err
+		}
+		b.Finished = b.Finished[model.MaxBatchResults:]
 	}
 }
 

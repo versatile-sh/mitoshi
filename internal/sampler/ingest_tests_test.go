@@ -124,6 +124,59 @@ func TestFlushTestsFailureKeepsResultsAndBacksOff(t *testing.T) {
 	}
 }
 
+func TestFlushTestsSendsALongQueueInPartsTheServerTakes(t *testing.T) {
+	t.Parallel()
+	var got []model.TestBatch
+	refuse := true
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b model.TestBatch
+		if err := json.NewDecoder(r.Body).Decode(&b); err != nil || len(b.Finished) > model.MaxBatchResults {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if refuse && len(got) == 1 {
+			refuse = false
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		got = append(got, b)
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	t.Cleanup(ts.Close)
+	clk := newClock()
+	r := newIngest(ts.URL, staticToken("t"), ts.Client(), clk.now, &bytes.Buffer{})
+	n := int64(0)
+	for seq := int64(1); seq <= 3; seq++ {
+		b := model.TestBatch{JobID: 7, Seq: seq}
+		for range model.MaxBatchResults {
+			n++
+			b.Finished = append(b.Finished, res(n, "pass"))
+		}
+		r.PushTests(b)
+	}
+	r.flushTests(context.Background(), false)
+	clk.advance(time.Minute)
+	r.flushTests(context.Background(), false)
+	if len(got) != 3 || r.tests.pending != nil {
+		t.Fatalf("%d batches arrived", len(got))
+	}
+	next := int64(1)
+	for i, b := range got {
+		if b.Seq != int64(i)+1 {
+			t.Fatalf("batch %d has number %d", i, b.Seq)
+		}
+		for _, x := range b.Finished {
+			if x.Seq != next {
+				t.Fatalf("result %d, want %d", x.Seq, next)
+			}
+			next++
+		}
+	}
+	if next != n+1 {
+		t.Fatalf("%d of %d results arrived", next-1, n)
+	}
+}
+
 func TestFlushTestsStopsOnOldServerButSamplesKeepFlowing(t *testing.T) {
 	t.Parallel()
 	srv := &testsServer{status: http.StatusNotFound}
