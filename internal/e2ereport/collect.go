@@ -239,10 +239,9 @@ func (c *collector) file(r io.Reader, entry string) {
 	}
 	head = bytes.TrimPrefix(head, []byte("\xef\xbb\xbf"))
 	var got *Report
-	used, xml := c.room.kept, false
+	used := c.room.kept
 	switch {
 	case bytes.HasPrefix(bytes.TrimSpace(head), []byte("<")):
-		xml = true
 		got, err = decodeJUnit(br, c.room)
 	case ext == ".xml":
 		return
@@ -265,7 +264,7 @@ func (c *collector) file(r io.Reader, entry string) {
 	}
 	if err != nil {
 		c.room.kept = used
-		if errors.Is(err, bounded.ErrTooLarge) || (!xml && !errors.Is(err, ErrNotAReport)) {
+		if !errors.Is(err, ErrNotAReport) {
 			c.out.note(Reason(err), 1)
 		}
 		return
