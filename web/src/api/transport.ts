@@ -4,16 +4,16 @@ import { performanceFile } from './demoPerformance'
 
 export type { Mode }
 
-type Route = {
-  path: string
-  params?: Record<string, string | number | undefined>
-  many?: Record<string, readonly string[]>
-}
+/** What a request asks for by name; a list is sent as the same name once for each value. */
+export type Params = Record<string, string | number | readonly string[] | undefined>
 
-const query = (params: Route['params'], many: Route['many'] = {}): string => {
+type Route = { path: string; params?: Params }
+
+const query = (params: Route['params']): string => {
   const q = new URLSearchParams()
-  for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined && v !== '') q.set(k, String(v))
-  for (const [k, values] of Object.entries(many)) for (const v of values) q.append(k, v)
+  for (const [k, v] of Object.entries(params ?? {}))
+    for (const one of Array.isArray(v) ? v : [v])
+      if (one !== undefined && one !== '') q.append(k, String(one))
   const s = q.toString()
   return s ? `?${s}` : ''
 }
@@ -29,6 +29,7 @@ const e2eVariant = (): string => {
 }
 
 const demoPath = ({ path, params }: Route): string => {
+  const asked = (name: string, or = ''): string => String(params?.[name] ?? or)
   if (params?.format === 'csv') return `demo/${path}.csv`
   const performance = performanceFile(path, params)
   if (performance) return performance
@@ -38,19 +39,19 @@ const demoPath = ({ path, params }: Route): string => {
     case 'run':
       return `demo/run${demoVariant('small', 'live')}.json`
     case 'run/samples':
-      return `demo/samples/${params?.job ?? 0}.json`
+      return `demo/samples/${asked('job', '0')}.json`
     case 'run/graph':
       return `demo/graph${demoVariant('small', 'live')}.json`
     case 'run/diagnosis':
       return `demo/diagnosis${demoVariant('small', 'live')}.json`
     case 'run/logs':
-      return `demo/logs/${params?.job ?? 0}.txt`
+      return `demo/logs/${asked('job', '0')}.txt`
     case 'pr':
-      return `demo/pr/${params?.number ?? 0}.json`
+      return `demo/pr/${asked('number', '0')}.json`
     case 'pr/files':
     case 'pr/context':
     case 'pr/e2e':
-      return `demo/${path}-${params?.number ?? 0}.json`
+      return `demo/${path}-${asked('number', '0')}.json`
     case 'run/tests':
       return `demo/run/tests${demoVariant('live')}.json`
     case 'run/e2e':
@@ -58,13 +59,13 @@ const demoPath = ({ path, params }: Route): string => {
     case 'run/e2e/timeline':
       return `demo/${path}${demoVariant('live') || e2eVariant()}.json`
     case 'run/e2e/test':
-      return `demo/run/e2e/test/${encodeURIComponent(params?.test ?? '')}.json`
+      return `demo/run/e2e/test/${encodeURIComponent(asked('test'))}.json`
     case 'e2e/tests':
-      return `demo/e2e/tests-${params?.sort ?? 'failing'}.json`
+      return `demo/e2e/tests-${asked('sort', 'failing')}.json`
     case 'e2e/errors/tests':
-      return `demo/e2e/errors/${encodeURIComponent(params?.error ?? '')}.json`
+      return `demo/e2e/errors/${encodeURIComponent(asked('error'))}.json`
     case 'e2e/history':
-      return `demo/e2e/history/${encodeURIComponent(params?.test ?? '')}.json`
+      return `demo/e2e/history/${encodeURIComponent(asked('test'))}.json`
     case 'trends':
       return `demo/trends${demoVariant('small')}.json`
     default:
@@ -75,7 +76,7 @@ const demoPath = ({ path, params }: Route): string => {
 export const createTransport = (mode: Mode) => ({
   mode,
   url: (route: Route): string =>
-    mode === 'demo' ? demoPath(route) : `api/${route.path}${query(route.params, route.many)}`,
+    mode === 'demo' ? demoPath(route) : `api/${route.path}${query(route.params)}`,
   stream: (params: Route['params']): string | null => (mode === 'demo' ? null : `api/stream${query(params)}`),
 })
 

@@ -1,6 +1,6 @@
-type Params = Record<string, string | number | undefined>
+type Params = Readonly<Record<string, unknown>>
 
-const text = (v: Params[string]): string => (typeof v === 'string' ? v : '')
+const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 
 /** The sample file of a page of the Performance group that depends on what was asked, or null for every other path. */
 export const performanceFile = (path: string, params: Params = {}): string | null => {

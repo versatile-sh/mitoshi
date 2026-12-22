@@ -5,12 +5,12 @@ import { usePending, useWindowArg, type WindowArg } from '../performance/useWind
 import { readDelivery, type Delivery } from './delivery'
 import type { Named } from './named'
 
-export type DeliveryArg = { window: WindowArg & { deploy?: string | undefined }; deploy: string[] }
+export type DeliveryArg = WindowArg & { deploy?: string | readonly string[] | undefined }
 
 const deliveryApi = api.injectEndpoints({
   endpoints: (b) => ({
     delivery: b.query<Delivery, DeliveryArg>({
-      query: ({ window, deploy }) => ({ path: 'delivery', params: window, many: { deploy } }),
+      query: (params) => ({ path: 'delivery', params }),
       transformResponse: readDelivery,
       providesTags: ['Live'],
     }),
@@ -23,10 +23,7 @@ const { useDeliveryQuery } = deliveryApi
 export const useDelivery = (repo: string | undefined, deploy: string | undefined, named: Named) => {
   const window = useWindowArg(repo)
   const arg = useMemo<DeliveryArg>(
-    () =>
-      repo
-        ? { window: { ...window, ...(deploy ? { deploy } : {}) }, deploy: [] }
-        : { window, deploy: Object.entries(named).map(([r, d]) => `${r}=${d}`) },
+    () => ({ ...window, deploy: repo ? deploy : Object.entries(named).map(([r, d]) => `${r}=${d}`) }),
     [window, repo, deploy, named],
   )
   const { options, report } = usePending()
@@ -36,5 +33,5 @@ export const useDelivery = (repo: string | undefined, deploy: string | undefined
 }
 
 /** URL of the CSV of the figures, or of the deploys or the changes of the one repository asked for. */
-export const deliveryCsv = ({ window, deploy }: DeliveryArg, table?: 'changes'): string =>
-  currentTransport().url({ path: 'delivery', params: { ...window, table, format: 'csv' }, many: { deploy } })
+export const deliveryCsv = (asked: DeliveryArg, table?: 'changes'): string =>
+  currentTransport().url({ path: 'delivery', params: { ...asked, table, format: 'csv' } })

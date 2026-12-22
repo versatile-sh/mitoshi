@@ -14,7 +14,7 @@ const tuningApi = api.injectEndpoints({
       providesTags: ['Live'],
     }),
     whatIf: b.query<WhatIf, { window: WindowArg; edits: string[] }>({
-      query: ({ window, edits }) => ({ path: 'tuning/whatif', params: window, many: { edit: edits } }),
+      query: ({ window, edits }) => ({ path: 'tuning/whatif', params: { ...window, edit: edits } }),
       transformResponse: readWhatIf,
       providesTags: ['Live'],
     }),
