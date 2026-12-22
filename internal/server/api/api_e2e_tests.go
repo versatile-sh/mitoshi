@@ -38,7 +38,7 @@ func sizeOfRunE2E(rep model.E2ERunReport) int {
 }
 
 func (s *Handlers) wholeE2E(ctx context.Context, run model.Run) (model.E2ERunReport, error) {
-	key := e2eRunPrefix(run.Repo) + strconv.FormatInt(run.ID, 10) + "#" + strconv.Itoa(run.Attempt)
+	key := e2eRunPrefix(run.Repo) + strconv.FormatInt(run.ID, 10) + "#" + strconv.Itoa(run.Attempt) + "#" + s.extensions().Digest()
 	if rep, ok := s.e2eRuns.Get(key); ok {
 		return rep, nil
 	}

@@ -12,6 +12,7 @@ import {
 import type { RunKey } from '../../../api/api'
 import type { RunView } from '../../../model/types'
 import { useExternalStore } from '../../../lib/externalStore'
+import { focusedByKeyboard } from '../../../lib/keyboardFocus'
 import { Cell, Empty } from '../../../ui'
 import { ClipText } from '../../fleet/ClipText'
 import type { RunCaches } from '../../performance/cacheUses'
@@ -195,7 +196,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
       ?.focus({ preventScroll: true })
   }
   const land = (e: FocusEvent<HTMLElement>) => {
-    if (!e.target.matches(':focus-visible')) return
+    if (!focusedByKeyboard(e.target)) return
     const id = Number(e.target.dataset.job)
     const spot = spots.find((s) => s.job === id)
     if (!spot) return

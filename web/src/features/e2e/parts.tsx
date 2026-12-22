@@ -18,7 +18,10 @@ import {
   Tooltip,
   type IconName,
   type Tone,
+  RouteLink,
+  type TooltipBind,
 } from '../../ui'
+import { causeParts } from './causeText'
 import {
   ms,
   notableText,
@@ -159,6 +162,90 @@ export const TestName = ({ test, to, meta, signs = '', place = test.project, rep
   )
 }
 
+const isCut = (el: Element): boolean =>
+  [...(el.closest('tr') ?? el).querySelectorAll('.clip:not(.e2e-line-error)')].some(
+    (line) => line.scrollWidth > line.clientWidth,
+  )
+
+type RowTipProps = { tip: ReactNode; children: (bind: TooltipBind) => ReactNode }
+
+/** The tooltip of a row of tests, which speaks only when the row has no room for its name or its place: one that repeats the row covers its neighbours for nothing. */
+export const RowTip = ({ tip, children }: RowTipProps) => (
+  <Tooltip title={tip}>
+    {({ onPointerEnter, onFocus, ...bind }) =>
+      children({
+        ...bind,
+        onPointerEnter: (e) => {
+          if (isCut(e.currentTarget)) onPointerEnter(e)
+        },
+        onFocus: (e) => {
+          if (isCut(e.currentTarget)) onFocus(e)
+        },
+      })
+    }
+  </Tooltip>
+)
+
+type TestLineProps = {
+  test: Named
+  to: string
+  meta: string
+  place?: string
+  error?: string | null
+  repo?: string | undefined
+  current?: boolean
+  children?: ReactNode
+}
+
+/** One test in a list, read the same way everywhere: its name with its marks, which are the children, then where it belongs, then the first words of its error. */
+export const TestLine = ({
+  test,
+  to,
+  meta,
+  place = '',
+  error,
+  repo,
+  current = false,
+  children,
+}: TestLineProps) => (
+  <span className="e2e-line">
+    <span className="e2e-line-top">
+      <RowTip
+        tip={
+          <span className="ln-tip">
+            <span>{test.title_path.join(' › ')}</span>
+            <span className="ln-tip-meta">{meta}</span>
+          </span>
+        }
+      >
+        {(bind) => (
+          <RouteLink className="clip ln-name row-link" to={to} current={current} {...bind}>
+            {titleOf(test)}
+          </RouteLink>
+        )}
+      </RowTip>
+      {children}
+    </span>
+    {repo || place ? (
+      <span className="e2e-line-place">
+        {repo ? (
+          <span className="e2e-line-repo">
+            <RepoName repo={repo} />
+          </span>
+        ) : null}
+        {place ? <span className="clip">{place}</span> : null}
+      </span>
+    ) : null}
+    {error ? <ErrorLine text={error} /> : null}
+  </span>
+)
+
+/** The first words of an error on one line; the whole of it is in the test, which the row opens. */
+export const ErrorLine = ({ text }: { text: string }) => {
+  const { name, about } = causeParts(text)
+  return <span className="e2e-line-error clip mono">{[name, about].filter(Boolean).join(' · ')}</span>
+}
+
 type FlagProps = { icon: IconName; tone: 'danger' | 'warn' | 'neutral'; word?: string; children: string }
 
 /** One fact about a row as an icon, explained in a tooltip and to a screen reader; its `word` shows beside it only where the name of the row keeps its room. */
@@ -179,9 +266,12 @@ export const RowFlag = ({ icon, tone, word, children }: FlagProps) => (
   </Tooltip>
 )
 
-/** The results of many tests as one bar and the counts that matter; the tooltip has every count. */
-export const ResultBar = ({ totals, carried = 0 }: { totals: Totals; carried?: number }) => {
+type ResultBarProps = { totals: Totals; carried?: number; quiet?: boolean }
+
+/** The results of many tests as one bar and the counts that matter; the tooltip has every count, and `quiet` leaves it out inside a row that has its own. */
+export const ResultBar = ({ totals, carried = 0, quiet = false }: ResultBarProps) => {
   const every = withCarried(totalsText(totals), carried, 'an earlier attempt')
+  const text = withCarried(notableText(totals), carried)
   return (
     <span className="e2e-result">
       <RollupBar
@@ -192,9 +282,13 @@ export const ResultBar = ({ totals, carried = 0 }: { totals: Totals; carried?: n
           label: outcomeLabel[o],
         }))}
       />
-      <ClipText className="ln-quiet" tip={every}>
-        {withCarried(notableText(totals), carried)}
-      </ClipText>
+      {quiet ? (
+        <span className="ln-quiet clip">{text}</span>
+      ) : (
+        <ClipText className="ln-quiet" tip={every}>
+          {text}
+        </ClipText>
+      )}
     </span>
   )
 }

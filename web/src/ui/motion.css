@@ -52,7 +52,7 @@
   animation: page-in var(--duration-page) var(--ease-settle) backwards;
 }
 .cell-body > *,
-.section-tabs > .segmented-host,
+.section-tools > .segmented-host,
 .stat-sub,
 .stat > .spark,
 .stat-gauge {
@@ -137,7 +137,7 @@ html[data-vt] [role='tabpanel'] {
   .shell-content > .page,
   .shell-content > main,
   .cell-body > *,
-  .section-tabs > .segmented-host,
+  .section-tools > .segmented-host,
   .stat-sub,
   .stat > .spark,
   .stat-gauge {

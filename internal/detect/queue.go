@@ -45,7 +45,7 @@ func (queueP95) Detect(in model.Input) []model.Finding {
 		f.Evidence["jobs"] = metric(float64(len(w)), "count")
 		f.Evidence["p50_s"] = metric(queue.Percentile(w, 50), "s")
 		f.Evidence["p95_s"] = metric(p95, "s")
-		f.Action = model.Action{Kind: "add_runner_capacity", Text: "Add capacity for the " + label + " runners or start fewer jobs at once: " + itoa(len(w)) + " jobs waited a p95 of " + f0(p95) + " s."}
+		f.Action = model.Action{Kind: "add_runner_capacity", Text: "Add capacity for the " + label + " runners or start fewer jobs at once: " + nJobs(len(w)) + " waited a p95 of " + f0(p95) + " s."}
 		f.Untrusted = map[string]string{"label": label}
 		out = append(out, f)
 	}

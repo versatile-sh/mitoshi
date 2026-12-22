@@ -607,36 +607,67 @@ button.segmented-item {
 }
 .section-tabs {
   display: flex;
-  align-items: flex-end;
-  gap: var(--space-4);
-  min-block-size: calc(var(--control-height) + var(--space-2));
   min-inline-size: 0;
-  box-shadow: inset 0 -1px 0 var(--line);
+}
+.section-tabs.has-tools {
+  flex-wrap: wrap;
 }
 .section-tabs > .tabs {
   flex: 1 1 auto;
+  align-items: flex-end;
   min-inline-size: 0;
-  padding-inline-start: calc(var(--gutter-page) - var(--space-3));
-  box-shadow: none;
+  max-inline-size: 100%;
+  padding-inline: calc(var(--gutter-page) - var(--space-3)) var(--space-1);
 }
-.section-tabs > .segmented-host {
+.section-tools {
+  display: flex;
+  flex: 0 1000 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-4);
+  min-inline-size: min-content;
+  max-inline-size: 100%;
+  min-block-size: calc(var(--control-height) + var(--space-3));
+  padding: calc(var(--space-3) / 2) var(--gutter-page);
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+.has-tools > .section-tools {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+.section-tools:has(> .section-tabs-end:empty:only-child) {
+  display: none;
+}
+.section-tools > .segmented-host,
+.section-tabs-end {
   flex: 0 1 auto;
-  align-self: center;
-  margin-inline-end: var(--gutter-page);
+}
+.section-tools .segmented-host.is-compact {
+  min-inline-size: 8rem;
+}
+.section-tools .segmented-host.is-compact > .segmented-select {
+  justify-self: end;
+  inline-size: min(100%, 14rem);
+}
+.section-tabs-end {
+  display: flex;
+  min-inline-size: 0;
+}
+.section-tabs-end:empty {
+  display: none;
 }
 @container page (max-width: 48rem) {
   .section-tabs {
-    display: grid;
-    gap: 0;
-    min-block-size: auto;
-    grid-template-columns: minmax(0, 1fr);
+    flex-wrap: wrap;
   }
-  .section-tabs > .tabs {
-    box-shadow: inset 0 -1px 0 var(--line);
+  .section-tools {
+    flex: 1 1 100%;
+    justify-content: flex-start;
   }
-  .section-tabs > .segmented-host {
-    justify-self: start;
-    margin: var(--space-2) var(--gutter-page);
+  .section-tools .segmented-host.is-compact > .segmented-select {
+    justify-self: stretch;
+    inline-size: auto;
   }
 }
 .tab {

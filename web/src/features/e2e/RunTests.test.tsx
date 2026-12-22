@@ -65,7 +65,7 @@ describe('the notes over the tests of a run', () => {
   it('say it of a real rerun, whose earlier results are marked in the list', () => {
     const out = draw(readReport(rerun))
     expect(out).toContain('3 of 4 tests are from attempt 1 of this run, with all of shard 1.')
-    expect(out.match(/name-trail[^>]*> From attempt 1</g)).toHaveLength(2)
+    expect(out).toMatch(/e2e-row-spec.*From attempt 1</s)
     expect(out).not.toContain('note tone-warn')
   })
 

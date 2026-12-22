@@ -119,7 +119,7 @@ export const e2eTabs = ['overview', 'suites', 'runs', 'specs', 'tests', 'flaky',
 /** What the results of the test suites show; the overview is the default and is not written. */
 export type E2ETab = (typeof e2eTabs)[number]
 
-export const homeTabs = ['trends', 'health', 'breakdown', 'dashboard'] as const
+export const homeTabs = ['trends', 'health', 'breakdown', 'dashboard', 'extensions'] as const
 /** The tabs of the home after its overview, which is the default and is not written. */
 export type HomeTab = (typeof homeTabs)[number]
 

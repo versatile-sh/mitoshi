@@ -7,14 +7,14 @@ describe('scrollIdentity', () => {
     expect(scrollIdentity('#/run/o/r/1/1?tab=jobs&job=7')).toBe('run/o/r/1/1?tab=jobs')
     expect(scrollIdentity('#/run/o/r/1/1?tab=insights')).toBe('run/o/r/1/1?tab=insights')
   })
-  it('tells the list of tests from the test opened in its place, but not two attempts of that test', () => {
+  it('keeps the page of a list while a test of it opens, changes and closes', () => {
     const list = scrollIdentity('#/run/o/r/1/1?tab=tests&outcome=failed')
-    const test = scrollIdentity('#/run/o/r/1/1?tab=tests&outcome=failed&test=a')
     expect(list).toBe('run/o/r/1/1?tab=tests')
-    expect(test).not.toBe(list)
-    expect(scrollIdentity('#/run/o/r/1/1?tab=tests&test=a&retry=2')).toBe(test)
-    expect(scrollIdentity('#/run/o/r/1/1?tab=tests&test=b')).not.toBe(test)
+    expect(scrollIdentity('#/run/o/r/1/1?tab=tests&outcome=failed&test=a')).toBe(list)
+    expect(scrollIdentity('#/run/o/r/1/1?tab=tests&test=a&retry=2')).toBe(list)
+    expect(scrollIdentity('#/run/o/r/1/1?tab=tests&test=b')).toBe(list)
   })
+
   it('tells a test from its replay, but not two steps of that replay', () => {
     const replay = scrollIdentity('#/run/o/r/1/1?tab=tests&test=a&replay=1')
     expect(replay).not.toBe(scrollIdentity('#/run/o/r/1/1?tab=tests&test=a'))

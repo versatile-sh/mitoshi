@@ -1,15 +1,14 @@
 import { useMemo, type ReactNode } from 'react'
 import { href } from '../../app/route'
-import { shortSha } from '../../lib/format'
 import { useHighlighter } from '../../lib/highlight'
+import { plural } from '../../lib/format'
 import { isNotFound } from '../../lib/problem'
-import { safeHref } from '../../lib/safeHref'
-import { CopyButton, ErrorState, LinkButton, Note, RouteLink, SeverityBadge, Skeleton } from '../../ui'
 import type { RunSummary } from '../../model/types'
+import { Empty, ErrorState, Note, RouteLink, SeverityBadge, Skeleton } from '../../ui'
 import { useInsights } from '../insights/api'
 import type { FindingGroup } from '../insights/types'
-import { WorkflowText } from '../run/WorkflowFile'
 import { useRunWorkflowQuery } from '../run/workflowApi'
+import { WorkflowText } from '../run/WorkflowFile'
 import { jobSpots, targetsJob } from './triggers'
 
 type Placed = { notes: Map<number, FindingGroup[]>; loose: FindingGroup[] }
@@ -34,17 +33,22 @@ const Finding = ({ g }: { g: FindingGroup }) => (
   <div className="wf-finding">
     <SeverityBadge severity={g.severity} />
     <span className="wf-finding-title">{g.title}</span>
-    <span className="mono muted">{g.detector}</span>
     <RouteLink
-      className="wf-finding-run"
-      to={href({ name: 'run', repo: g.worst.repo, id: g.worst.run_id, attempt: g.worst.attempt, tab: 'insights' })}
+      className="goes"
+      to={href({
+        name: 'run',
+        repo: g.worst.repo,
+        id: g.worst.run_id,
+        attempt: g.worst.attempt,
+        tab: 'insights',
+      })}
     >
-      {g.runs} {g.runs === 1 ? 'run' : 'runs'}
+      {g.runs === 1 ? 'Open its run' : `Open the worst of ${g.runs} runs`}
     </RouteLink>
   </div>
 )
 
-/** The workflow file of the latest run, with the detector findings of this workflow placed on the job they name. */
+/** The workflow file of the latest run, with the findings of this workflow under the job they name. */
 export const WorkflowFileView = ({ run, workflow }: { run: RunSummary; workflow: string }) => {
   const { data, isLoading, isError, error, refetch } = useRunWorkflowQuery({
     repo: run.repo,
@@ -68,32 +72,23 @@ export const WorkflowFileView = ({ run, workflow }: { run: RunSummary; workflow:
       ),
     [placed.notes],
   )
-  const link = safeHref(data?.url)
-  if (isError && isNotFound(error)) return <Note icon="info">This workflow has no file to show.</Note>
+  if (isError && isNotFound(error))
+    return <Empty title="No file to show">GitHub did not return the file of its last run.</Empty>
   if (isError && !data) return <ErrorState error={error} onRetry={() => void refetch()} />
   if (isLoading || !data) return <Skeleton lines={10} />
   return (
-    <div className="wf-file">
-      <div className="wf-file-bar">
-        <span className="mono muted">
-          {data.path} · {shortSha(data.sha)}
-        </span>
-        <span className="wf-file-actions">
-          <CopyButton text={data.text} subject="workflow file" />
-          {link ? (
-            <LinkButton href={link} icon="external" external label="Open the workflow file on GitHub">
-              Open on GitHub
-            </LinkButton>
-          ) : null}
-        </span>
-      </div>
+    <>
       {placed.loose.length > 0 ? (
-        <div className="wf-loose" role="group" aria-label="Findings without a line in this file">
-          <span className="muted">Findings for this workflow without a line in the file</span>
-          {placed.loose.map((g) => (
-            <Finding key={`${g.detector}/${g.target}`} g={g} />
-          ))}
-        </div>
+        <Note
+          icon="info"
+          action={
+            <RouteLink className="goes" to={href({ name: 'repo', repo: run.repo, tab: 'insights' })}>
+              Open Insights
+            </RouteLink>
+          }
+        >
+          {plural(placed.loose.length, 'more finding')} of this workflow not tied to a line of its file.
+        </Note>
       ) : null}
       <WorkflowText file={data} highlighter={highlighter} notes={notes} />
       {data.truncated ? (
@@ -101,6 +96,6 @@ export const WorkflowFileView = ({ run, workflow }: { run: RunSummary; workflow:
           The file is long and is cut here.
         </Note>
       ) : null}
-    </div>
+    </>
   )
 }
