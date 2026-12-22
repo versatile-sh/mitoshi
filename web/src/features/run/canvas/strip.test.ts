@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { CacheUse, RunCaches } from '../../performance/cacheUses'
 import type { StepView } from '../../../model/types'
 import { job } from '../testViews'
-import { cacheCount, drawnPieces, pieceText, stripOf, toneOf } from './strip'
+import { cacheCount, drawnPieces, pieceText, stepOfPiece, stripOf, timedPieces, toneOf } from './strip'
 
 const step = (over: Partial<StepView>): StepView => ({
   number: 1,
@@ -30,6 +30,8 @@ const caches = (jobId: number, uses: CacheUse[]): RunCaches => ({
   pending: 0,
   reason: '',
 })
+
+const moment = (second: number): string => `2026-12-18T00:00:${String(second).padStart(2, '0')}Z`
 
 describe('the colour of a step', () => {
   it('says how it ended before anything else', () => {
@@ -151,5 +153,47 @@ describe('the count of caches', () => {
     expect(cacheCount(facts, 1)).toEqual({ hit: 2, miss: 1 })
     expect(cacheCount(facts, 2)).toEqual({ hit: 0, miss: 0 })
     expect(cacheCount(undefined, 1)).toEqual({ hit: 0, miss: 0 })
+  })
+})
+
+describe('the pieces on a time axis', () => {
+  const j = job({
+    started_at: moment(0),
+    duration_s: 40,
+    step_views: [
+      step({ number: 1, kind: 'setup', duration_s: 1, started_at: moment(0) }),
+      step({ number: 2, kind: 'checkout', duration_s: 1, started_at: moment(3) }),
+      step({ number: 3, kind: 'test', duration_s: 30, started_at: moment(5) }),
+    ],
+  })
+
+  it('stand where their steps ran, gaps included', () => {
+    expect(timedPieces(j, undefined, 0, 20).map((p) => [p.from, p.seconds])).toEqual([
+      [0, 1],
+      [3, 1],
+      [5, 30],
+    ])
+  })
+
+  it('join steps too thin to see and cover the time from the first to the last of them', () => {
+    const [first, second] = timedPieces(j, undefined, 0, 2)
+    expect(first).toMatchObject({ from: 0, seconds: 4 })
+    expect(first?.steps).toHaveLength(2)
+    expect(second).toMatchObject({ from: 5, seconds: 30 })
+  })
+
+  it('open a step only when they stand for one', () => {
+    const [first, second] = timedPieces(j, undefined, 0, 2)
+    expect(stepOfPiece(first)).toBeUndefined()
+    expect(stepOfPiece(second)).toBe(3)
+    expect(stepOfPiece(undefined)).toBeUndefined()
+  })
+
+  it('show a job without steps as one piece, and a job that never ran as none', () => {
+    const bare = job({ started_at: moment(0), duration_s: 12 })
+    const [only] = timedPieces(bare, undefined, 0, 1)
+    expect(only).toMatchObject({ tone: 'work', from: 0, seconds: 12 })
+    expect(only && pieceText(only)).toEqual({ title: 'No steps reported', text: '12s' })
+    expect(timedPieces(job({ status: 'queued' }), undefined, 0, 1)).toEqual([])
   })
 })

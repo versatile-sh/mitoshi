@@ -79,7 +79,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     route.tab === 'compare' && view ? baselineOf(attempts, view.run.attempt, route.vs) : undefined
   useLiveRun({ ...key, attempt: liveAttempt(key.attempt, baseline) })
   const now = useNow(baseline || view?.run.status === 'completed' ? null : 1000)
-  const [withQueue, setWithQueue] = useState(false)
+  const [withQueue, setWithQueue] = useState(true)
   const diagnosisMs = useLivePollMs(15000)
   const diagnosis = useDiagnosisQuery(key, {
     ...poll(!view || view.run.status === 'completed' || mode === 'demo' ? 0 : diagnosisMs),
@@ -208,6 +208,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                 onSelect={togglePick}
                 withQueue={withQueue}
                 onQueue={setWithQueue}
+                withCaches
               />
             )}
             {picked ? (
