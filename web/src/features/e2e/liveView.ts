@@ -104,8 +104,7 @@ const coverOf = ({ job_id, suite }: SuiteJob, reports: readonly MachineReport[])
   const ended = suite.specs + suite.specs_only
   const covers =
     parts.length > 0 &&
-    ((suite.carried === 0 && specs >= ended) ||
-      (suite.specs_only === 0 && sum(parts.map((p) => p.totals.tests)) >= suite.tests.tests))
+    (specs >= ended || (suite.specs_only === 0 && sum(parts.map((p) => p.totals.tests)) >= suite.tests.tests))
   return {
     covers,
     reported: covers || (parts.length > 0 && specs >= ended - suite.carried),

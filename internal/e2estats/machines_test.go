@@ -145,6 +145,25 @@ func TestMachinesFindTheJobThatSentTheSameResults(t *testing.T) {
 	}
 }
 
+func TestMachinesOfARerunAreToldApartByTheSpecsThatRanInIt(t *testing.T) {
+	t.Parallel()
+	rerun := func(job int64, started, ended int) model.JobTests {
+		j := sent(job, "cypress", 1, row("", 1, "carried.cy.ts", "", started), row("", 1, "again.cy.ts", "", ended))
+		for i := range j.Finished {
+			if j.Finished[i].Pkg == "carried.cy.ts" {
+				j.Finished[i].FromAttempt = 1
+			}
+		}
+		return j
+	}
+	rec := record("cypress",
+		row("electron", 1, "carried.cy.ts", "", 900), row("electron", 1, "again.cy.ts", "", 1400),
+		row("firefox", 1, "carried.cy.ts", "", 100), row("firefox", 1, "again.cy.ts", "", 1500))
+	if got := matches(Machines(rec, []model.JobTests{rerun(1, 1000, 1501), rerun(2, 1300, 1401)})); got != "electron:2 job2=2/2, firefox:2 job1=2/2" {
+		t.Fatal(got)
+	}
+}
+
 func TestMachinesCountATestOfTwoMachinesByWhatEachSaw(t *testing.T) {
 	t.Parallel()
 	bad, good := row("one", 0, "a.spec.ts", "", 10), row("two", 0, "a.spec.ts", "", 30)

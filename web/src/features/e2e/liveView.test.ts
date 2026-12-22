@@ -236,6 +236,71 @@ describe('liveView', () => {
     expect(machines).toMatchObject([{ reported: true, carried: 3 }])
   })
 
+  it('believes a report that also has the specs an earlier attempt ran', () => {
+    const rerun = job(1, {
+      done: 3,
+      total: 3,
+      running: [],
+      finished: [
+        spec('tests/cart.spec.ts', 'pass', 1, { from_attempt: 1 }),
+        spec('tests/menu.spec.ts', 'pass', 1, { from_attempt: 1 }),
+        spec('tests/crash.spec.ts', 'fail', 3),
+      ],
+      suite: suite({
+        carried: 2,
+        specs_only: 1,
+        tests: { tests: 5, passed: 5 },
+        trouble: [bad('tests/crash.spec.ts', [], 3)],
+      }),
+    })
+    const whole = totals({ tests: 6, passed: 5, failed: 1 })
+    const { machines, totals: sums } = view(
+      [rerun],
+      [
+        machine({
+          specs: 3,
+          totals: whole,
+          jobs: [{ job_id: 1, specs: 3, totals: whole }],
+          trouble: [{ test: 'crash', at: at(3) }],
+        }),
+      ],
+      [
+        e2eTest({
+          id: 'crash',
+          spec: 'tests/crash.spec.ts',
+          title_path: ['tests/crash.spec.ts'],
+          outcome: 'failed',
+        }),
+      ],
+      { attempt: 2 },
+    )
+    expect(sums).toMatchObject({ tests: 6, passed: 5, failed: 1, whole: 0, blind: 0 })
+    expect(machines).toMatchObject([{ reported: true, carried: 2, failed: 1 }])
+  })
+
+  it('keeps a machine that was stopped before its first spec, with all of them left', () => {
+    const stopped = job(1, {
+      done: 0,
+      total: 14,
+      failed: 0,
+      running: [],
+      finished: [],
+      suite: { shard: 1, shards: 1, together: true, specs: 0, tests: { tests: 0, flaky: 0, not_run: 0 } },
+    })
+    const {
+      machines,
+      specs,
+      totals: sums,
+    } = view([stopped], [], [], {
+      jobs: named({ status: 'completed', completed_at: at(10) }),
+    })
+    expect(machines).toMatchObject([
+      { over: true, planned: 14, reported: false, specs: { running: 0, left: 14 } },
+    ])
+    expect(machines.map((m) => stateOf(m, NOW))).toEqual(['lost'])
+    expect([specs, sums.tests]).toEqual([[], 0])
+  })
+
   it('tells flaky tests by what came live when the report is a JUnit file', () => {
     const live = suite({
       tests: { tests: 6, passed: 4, failed: 1, flaky: 1 },

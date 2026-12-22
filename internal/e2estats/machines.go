@@ -263,7 +263,7 @@ func pair(m *machine, s *sender) (pairing, bool) {
 			continue
 		}
 		p.shared++
-		if !part.ended.IsZero() && !r.At.IsZero() {
+		if !part.ended.IsZero() && !r.At.IsZero() && r.FromAttempt == 0 {
 			apart, timed = apart+min(part.ended.Sub(r.At).Abs(), farMoment), timed+1
 		}
 	}
