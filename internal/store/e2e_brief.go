@@ -133,7 +133,7 @@ func eachE2EBrief(ctx context.Context, l e2eLocal, repo string, w model.E2EWindo
 			return true, nil
 		}
 		r := b.Runs[0]
-		if !inE2EWindow(model.E2ERecord{At: b.At, Workflow: r.Workflow, RefClass: r.RefClass, SHA: r.SHA}, w) {
+		if !inE2EWindow(model.E2ERecord{At: b.At, Workflow: r.Workflow, Branch: r.Branch, RefClass: r.RefClass, SHA: r.SHA}, w) {
 			return true, nil
 		}
 		if runs++; runs > e2eLimit(w, maxE2EBriefs) {
