@@ -13,6 +13,7 @@ describe('readPrefs', () => {
       range: null,
       refresh: null,
       requests: 'shown',
+      notices: 'page',
     })
   })
 
@@ -26,6 +27,7 @@ describe('readPrefs', () => {
         [PREF_KEYS.range]: '7d',
         [PREF_KEYS.refresh]: '30s',
         [PREF_KEYS.requests]: 'hidden',
+        [PREF_KEYS.notices]: 'browser',
       }),
     )
     expect(prefs).toEqual({
@@ -36,6 +38,7 @@ describe('readPrefs', () => {
       range: '7d',
       refresh: '30s',
       requests: 'hidden',
+      notices: 'browser',
     })
   })
 
@@ -55,6 +58,7 @@ describe('readPrefs', () => {
       numberLocale: 'auto',
       durationFormat: 'short',
       requests: 'shown',
+      notices: 'page',
     })
   })
 })

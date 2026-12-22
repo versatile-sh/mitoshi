@@ -30,6 +30,9 @@
   gap: var(--space-2) var(--space-3);
   margin: 0;
 }
+.open-facts.is-wide {
+  --fact-name: 9rem;
+}
 .open-fact {
   display: grid;
   grid-column: 1 / -1;
@@ -58,6 +61,33 @@
   justify-self: start;
   text-decoration: underline;
   text-decoration-color: var(--line-strong);
+}
+.open-said {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0;
+  min-inline-size: 0;
+  margin: 0;
+}
+.open-said > dt {
+  color: var(--muted);
+}
+.open-said > dd {
+  max-inline-size: var(--measure);
+  min-inline-size: 0;
+  margin: 0 0 var(--space-4);
+  text-wrap: pretty;
+}
+.open-said > dd:last-child {
+  max-inline-size: none;
+  margin: 0;
+}
+@container rows (min-width: 40rem) {
+  .open-said {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    column-gap: var(--space-3);
+  }
 }
 @container rows (min-width: 48rem) {
   .open-row {

@@ -26,12 +26,3 @@ export const logLinesOf = (cause: Cause, failure: Failure | undefined): LogLines
   if (failure && around.length > 0) return { lines: around, focus: focusIndex(failure, around) }
   return { lines: (cause.message || cause.title).split('\n'), focus: 0 }
 }
-
-export type TextPart = { text: string; code: boolean }
-
-/** A sentence cut at its backticks, so that a command in it can be set as code. */
-export const codeParts = (text: string): TextPart[] =>
-  text
-    .split('`')
-    .map((part, i, all) => ({ text: part, code: i % 2 === 1 && i < all.length - 1 }))
-    .filter((p) => p.text !== '')

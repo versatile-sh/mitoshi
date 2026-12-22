@@ -10,7 +10,7 @@ import {
   type CacheUse,
   type RunCaches,
 } from '../../performance/cacheUses'
-import { jobDuration, stepDuration } from '../derive'
+import { didRun, isFailed, jobDuration, stepDuration } from '../derive'
 
 /** What a piece of time was spent on; the only thing the colours of the canvas and of the timeline say. */
 export type Tone = 'work' | 'idle' | 'hit' | 'part' | 'miss' | 'fail' | 'live'
@@ -78,6 +78,15 @@ export const stripOf = (j: JobView, caches: RunCaches | undefined, drift: number
     })
   const spent = jobDuration(j, drift)
   const left = j.status === 'in_progress' ? Math.max(0, (j.progress?.eta_s ?? 0) - drift) : 0
+  if (pieces.length === 0 && didRun(j))
+    pieces.push({
+      key: 0,
+      tone: j.status === 'in_progress' ? 'live' : isFailed(j) ? 'fail' : 'work',
+      seconds: spent,
+      from: 0,
+      steps: [],
+      use: null,
+    })
   return { pieces, left, total: spent + left }
 }
 
@@ -112,9 +121,32 @@ export const drawnPieces = (strip: Strip, room: number): Piece[] => {
   return out.length > 0 || !few ? out : [few]
 }
 
+const inTime = (j: JobView, p: Piece, drift: number): Piece => {
+  if (p.steps.length < 2) return p
+  const from = Math.min(...p.steps.map((s) => offset(j, s)))
+  const to = Math.max(...p.steps.map((s) => offset(j, s) + stepDuration(s, drift)))
+  return { ...p, from, seconds: to - from }
+}
+
+/** The pieces of a job at the moments they ran, for so many pixels to a second; steps too thin to see join their neighbours. */
+export const timedPieces = (
+  j: JobView,
+  caches: RunCaches | undefined,
+  drift: number,
+  px: number,
+): Piece[] => {
+  const strip = stripOf(j, caches, drift, 0)
+  return drawnPieces(strip, strip.total * px).map((p) => inTime(j, p, drift))
+}
+
+/** The step a piece stands for, when it is one and not several. */
+export const stepOfPiece = (p: Piece | undefined): number | undefined =>
+  p?.steps.length === 1 ? p.steps[0]?.number : undefined
+
 /** The words of one piece: the step and its time, what its cache did, or how many short steps it stands for. */
 export const pieceText = (p: Piece): { title: string; text: string } => {
   const [only] = p.steps
+  if (p.steps.length === 0) return { title: 'No steps reported', text: duration(p.seconds) }
   if (p.steps.length !== 1 || !only)
     return { title: `${p.steps.length} short steps`, text: `${duration(p.seconds)} in total` }
   const used = p.use ? [cacheLook[p.use.result].text, cacheSizeAndTime(p.use)].filter(Boolean).join(', ') : ''

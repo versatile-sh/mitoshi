@@ -1,16 +1,16 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState } from 'react'
 import { runHref } from '../../app/route'
 import { duration, plural, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { Finding } from '../../model/types'
 import { Badge, Collapse, CopyButton, Icon, RepoName, RouteLink, SeverityBadge, Tooltip } from '../../ui'
 import { ago } from '../fleet/ago'
+import { Fact } from '../fleet/Fact'
 import { detailsOf } from '../run/insight'
 import { insightMarkdown, pageBase } from './copy'
 import { costOf, fixOf, happenedOf, matterOf, readable, titleOf } from './explain'
 import { Confidence, FixBlock } from './parts'
 import { detectorNames, type Insight } from './types'
-import '../fleet/openRow.css'
 
 type Impact = { value: string; unit: string; basis: string }
 
@@ -49,13 +49,6 @@ const seenOf = (i: Insight, now: number): string => {
 const factName = (detector: string, key: string, label: string): string =>
   key === 'mean_s' && detector !== 'PAR001' ? 'Average' : label
 
-const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
-  <div className="open-fact">
-    <dt>{name}</dt>
-    <dd>{children}</dd>
-  </div>
-)
-
 const said = (f: Finding | null, ...keys: string[]): string =>
   keys.map((k) => f?.untrusted?.[k]).find(Boolean) ?? ''
 
@@ -68,7 +61,7 @@ const Body = ({ i }: { i: Insight }) => {
   const step = said(f, 'step')
   return (
     <div className="open-row">
-      <dl className="ins-rows">
+      <dl className="open-said">
         <dt>Happened</dt>
         <dd>{f ? happenedOf(f) : i.title}</dd>
         <dt>Why it matters</dt>
@@ -88,7 +81,7 @@ const Body = ({ i }: { i: Insight }) => {
         ) : null}
       </dl>
       <div className="open-side">
-        <dl className="open-facts ins-facts">
+        <dl className="open-facts is-wide">
           {job ? <Fact name="Job">{job}</Fact> : null}
           {step ? <Fact name="Step">{step}</Fact> : null}
           {f

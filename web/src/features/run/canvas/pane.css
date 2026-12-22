@@ -1,0 +1,84 @@
+:is(#run-canvas, #timeline) > .cell-head > .cell-title {
+  flex: none;
+  max-inline-size: none;
+  white-space: nowrap;
+}
+:is(#run-canvas, #timeline) > .cell-head > .cell-meta {
+  container: headline / inline-size;
+  flex: 1 1 0;
+  order: 0;
+}
+:is(#run-canvas, #timeline) > .cell-head > .cell-actions {
+  flex: none;
+  order: 0;
+  margin-inline-start: auto;
+}
+@container headline (max-width: 7rem) {
+  :is(#run-canvas, #timeline) > .cell-head > .cell-meta > * {
+    visibility: hidden;
+  }
+}
+@container page (max-width: 36rem) {
+  :is(#run-canvas, .pane-graph > #timeline) > .cell-head > :is(.cell-title, .cell-meta) {
+    display: none;
+  }
+  :is(#run-canvas, #timeline) > .cell-head > .cell-actions {
+    flex: 1 1 auto;
+  }
+  :is(#run-canvas, #timeline) > .cell-head .zoom-tools {
+    margin-inline-start: auto;
+  }
+  .pane-pipeline > #timeline > .cell-head > .cell-title {
+    flex: 1 1 calc(100% - 9rem);
+  }
+  .pane-pipeline > #timeline > .cell-head > .cell-meta {
+    display: none;
+  }
+  .pane-pipeline > #timeline > .cell-head > .cell-actions {
+    display: contents;
+  }
+  .pane-pipeline > #timeline > .cell-head .switch {
+    order: 1;
+  }
+  .pane-pipeline > #timeline > .cell-head .zoom-tools {
+    order: 2;
+  }
+}
+.pane-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-block-size: 1.875rem;
+  padding: var(--space-1) var(--pad-card);
+  border-block-start: 1px solid var(--line);
+}
+.zoom-tools {
+  display: flex;
+  align-items: center;
+}
+.zoom-box {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-key);
+  background: var(--control);
+}
+.zoom-box > .btn {
+  block-size: calc(var(--control-height) - 2px);
+  border: 0;
+  border-radius: 0;
+  color: var(--fg);
+}
+.zoom-box > .btn:not(:first-child) {
+  border-inline-start: 1px solid var(--control-edge);
+}
+.zoom-box > [data-keyboard-focus]:focus-visible {
+  outline-offset: -2px;
+}
+.zoom-level {
+  min-inline-size: 6ch;
+  margin-inline-end: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-align: end;
+}

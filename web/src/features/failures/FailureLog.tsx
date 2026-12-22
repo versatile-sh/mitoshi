@@ -2,7 +2,7 @@ import { runHref } from '../../app/route'
 import { Button, RouteLink, Skeleton } from '../../ui'
 import { useDiagnosisQuery } from '../diagnosis/api'
 import type { RunSummary } from '../../model/types'
-import { codeParts, failureOf, logLinesOf } from './logLines'
+import { failureOf, logLinesOf } from './logLines'
 import type { Cause } from './report'
 import '../diagnosis/diagnosis.css'
 
@@ -66,19 +66,4 @@ export const ReadingLog = () => (
     <Skeleton lines={4} />
     <p className="open-note">Reading the logs of this run from GitHub.</p>
   </div>
-)
-
-/** A sentence of the server with its commands set as code. */
-export const Said = ({ text }: { text: string }) => (
-  <>
-    {codeParts(text).map((p, i) =>
-      p.code ? (
-        <code key={i} className="mono">
-          {p.text}
-        </code>
-      ) : (
-        p.text
-      ),
-    )}
-  </>
 )
