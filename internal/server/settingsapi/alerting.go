@@ -320,11 +320,21 @@ func (c *Ctl) sinkOf(name, at, dir string, was notify.Spec, p *sinkPatch, files 
 		res.bad(at, err.Error())
 		return spec, false
 	}
-	if err := spec.In(dir).Ready(c.getenv); err != nil {
+	if err := spec.In(dir).Ready(c.getenv); errors.Is(err, notify.ErrUnsigned) {
+		res.bad(at+".secret", unsignedText(spec))
+		return spec, false
+	} else if err != nil {
 		res.bad(at+".url", err.Error())
 		return spec, false
 	}
 	return spec, true
+}
+
+func unsignedText(s notify.Spec) string {
+	if s.URLEnv != "" {
+		return "is needed to sign the messages: name its variable, or set " + s.URLEnv + "_SECRET where the server runs"
+	}
+	return "is needed to sign the messages"
 }
 
 func (c *Ctl) getenv(name string) string {

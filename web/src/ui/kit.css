@@ -606,8 +606,10 @@ button.segmented-item {
 }
 .section-tabs {
   display: flex;
-  flex-wrap: wrap;
   min-inline-size: 0;
+}
+.section-tabs.has-tools {
+  flex-wrap: wrap;
 }
 .section-tabs > .tabs {
   flex: 1 1 auto;
@@ -618,23 +620,53 @@ button.segmented-item {
 }
 .section-tools {
   display: flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
+  flex: 0 1000 auto;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2) var(--space-4);
-  min-inline-size: 0;
+  min-inline-size: min-content;
   max-inline-size: 100%;
   min-block-size: calc(var(--control-height) + var(--space-3));
   padding: calc(var(--space-3) / 2) var(--gutter-page);
   box-shadow: inset 0 -1px 0 var(--line);
 }
-.section-tools > .segmented-host {
+.has-tools > .section-tools {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+.section-tools:has(> .section-tabs-end:empty:only-child) {
+  display: none;
+}
+.section-tools > .segmented-host,
+.section-tabs-end {
   flex: 0 1 auto;
 }
+.section-tools .segmented-host.is-compact {
+  min-inline-size: 8rem;
+}
+.section-tools .segmented-host.is-compact > .segmented-select {
+  justify-self: end;
+  inline-size: min(100%, 14rem);
+}
+.section-tabs-end {
+  display: flex;
+  min-inline-size: 0;
+}
+.section-tabs-end:empty {
+  display: none;
+}
 @container page (max-width: 48rem) {
+  .section-tabs {
+    flex-wrap: wrap;
+  }
   .section-tools {
+    flex: 1 1 100%;
     justify-content: flex-start;
+  }
+  .section-tools .segmented-host.is-compact > .segmented-select {
+    justify-self: stretch;
+    inline-size: auto;
   }
 }
 .tab {

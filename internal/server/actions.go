@@ -105,6 +105,7 @@ func (a *actions) current() *config.Config {
 func (a *actions) browserTests(cfg e2e.Config, storeDSN string) *e2e.Service {
 	cfg.Branches, cfg.Alerts = a.branches, a.n
 	cfg.Globs = func() []string { return a.current().TestArtifactGlobs() }
+	cfg.Readers = func() string { return a.readers().Digest() }
 	cfg.Media = func() bool { return a.current().TestMedia() }
 	if storeDSN == "memory" {
 		cfg.AlertsSince = time.Now()

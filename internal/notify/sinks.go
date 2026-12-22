@@ -71,8 +71,11 @@ func (s Spec) routingKey() secret.Ref {
 	return secret.Ref{Env: s.RoutingKeyEnv, File: s.RoutingKeyFile}
 }
 
+// ErrUnsigned means that a webhook has no secret to sign its messages with.
+var ErrUnsigned = errors.New("webhook sinks are signed")
+
 func (s Spec) signingSecret() secret.Ref {
-	if s.SecretEnv == "" && s.SecretFile == "" {
+	if s.SecretEnv == "" && s.SecretFile == "" && s.URLEnv != "" {
 		return secret.Ref{Env: s.URLEnv + "_SECRET"}
 	}
 	return secret.Ref{Env: s.SecretEnv, File: s.SecretFile}
@@ -124,9 +127,13 @@ func (s Spec) credentials(getenv func(string) string) (credentials, error) {
 	}
 	switch s.Type {
 	case TypeWebhook:
-		v, err := s.signingSecret().Read(getenv)
+		ref := s.signingSecret()
+		if !ref.Set() {
+			return c, fmt.Errorf("%w; name the secret with secret_env or secret_file", ErrUnsigned)
+		}
+		v, err := ref.Read(getenv)
 		if err != nil {
-			return c, fmt.Errorf("webhook sinks are signed; set the secret in %s", s.signingSecret().Name())
+			return c, fmt.Errorf("%w; set the secret in %s", ErrUnsigned, ref.Name())
 		}
 		c.secret = []byte(v)
 	case TypePagerDuty:

@@ -99,6 +99,26 @@ func TestE2EStoreRoundTrip(t *testing.T) {
 	})
 }
 
+func TestAnEmptyRecordTakesTheResultsOfItsRunAway(t *testing.T) {
+	eachStore(t, func(t *testing.T, st model.Store) {
+		ctx, es, repo := context.Background(), st.(model.E2EStore), freshOwner()+"/app"
+		one, two := e2eRecord(repo, 1, "aaa", model.E2EFailed), e2eRecord(repo, 2, "bbb", model.E2EFailed)
+		must(t, es.PutE2E(ctx, one))
+		must(t, es.PutE2E(ctx, two))
+		one.Runs, one.Coverage = []model.E2ERunRecord{}, []model.CoverageNote{}
+		must(t, es.PutE2E(ctx, one))
+		report, _, err := es.E2ERun(ctx, one.Ref)
+		must(t, err)
+		runs, _, err := es.E2ERuns(ctx, repo, model.E2EWindow{})
+		must(t, err)
+		facts, _, err := es.E2EFacts(ctx, repo, model.E2EWindow{})
+		must(t, err)
+		if len(report.Runs) != 0 || len(runs) != 1 || runs[0].RunID != 2 || slices.ContainsFunc(facts, func(f model.E2ETestFact) bool { return f.Result.RunID != 2 }) {
+			t.Errorf("left: report %+v, runs %+v, facts %+v", report.Runs, runs, facts)
+		}
+	})
+}
+
 func TestE2EStoreOrdersTools(t *testing.T) {
 	eachStore(t, func(t *testing.T, st model.Store) {
 		ctx, es, repo := context.Background(), st.(model.E2EStore), freshOwner()+"/app"
