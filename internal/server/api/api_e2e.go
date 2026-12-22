@@ -27,6 +27,7 @@ const (
 	e2eMediaRate     = 10
 	e2eMediaBurst    = 120
 	e2eRunsPerRepo   = 200
+	e2eRangeRuns     = 5000
 	e2eHistoryRuns   = 1000
 	e2eHistoryLimit  = 200
 	e2ePage          = 50
@@ -179,7 +180,7 @@ type e2eScan struct {
 	coverage func(runs []model.E2ERunSummary, more bool) model.E2ECoverage
 }
 
-func (s *Handlers) e2eScan(w http.ResponseWriter, r *http.Request) (e2eScan, bool) {
+func (s *Handlers) e2eScan(w http.ResponseWriter, r *http.Request, perRepo int) (e2eScan, bool) {
 	if !s.requireLinked(w, r) {
 		return e2eScan{}, false
 	}
@@ -212,10 +213,10 @@ func (s *Handlers) e2eScan(w http.ResponseWriter, r *http.Request) (e2eScan, boo
 		return e2eScan{}, false
 	}
 	out := e2eScan{repos: repos, page: page, cursor: string(raw), window: model.E2EWindow{
-		Since: since.Truncate(time.Minute), Until: until.Truncate(time.Minute), Workflow: q.Get("workflow"), RefClass: ref, Runs: e2eRunsPerRepo,
+		Since: since.Truncate(time.Minute), Until: until.Truncate(time.Minute), Workflow: q.Get("workflow"), RefClass: ref, Runs: perRepo,
 	}}
 	out.coverage = func(runs []model.E2ERunSummary, more bool) model.E2ECoverage {
-		return e2estats.Cover(len(repos), runs, more, e2eRunsPerRepo, s.e2e.Stored())
+		return e2estats.Cover(len(repos), runs, more, perRepo, s.e2e.Stored())
 	}
 	return out, true
 }
@@ -291,7 +292,7 @@ func parseRunCursor(raw string) (model.E2ERunSummary, bool) {
 
 // E2E serves the stored runs with browser tests, their totals and the daily trend.
 func (s *Handlers) E2E(w http.ResponseWriter, r *http.Request) {
-	scan, ok := s.e2eScan(w, r)
+	scan, ok := s.e2eScan(w, r, e2eRangeRuns)
 	if !ok {
 		return
 	}
@@ -356,7 +357,7 @@ func (s *Handlers) E2ESpecs(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	scan, ok := s.e2eScan(w, r)
+	scan, ok := s.e2eScan(w, r, e2eRunsPerRepo)
 	if !ok {
 		return
 	}
@@ -379,7 +380,7 @@ func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	scan, ok := s.e2eScan(w, r)
+	scan, ok := s.e2eScan(w, r, e2eRunsPerRepo)
 	if !ok {
 		return
 	}

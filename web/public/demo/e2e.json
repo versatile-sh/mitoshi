@@ -866,7 +866,7 @@
   "runs_limited": 1,
   "runs_missing_shards": 1,
   "truncated": false,
-  "runs_per_repo": 200,
+  "runs_per_repo": 5000,
   "stored_history": true
  }
 }

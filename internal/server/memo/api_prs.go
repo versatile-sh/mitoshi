@@ -21,6 +21,8 @@ type Cache[V any] struct {
 	ttl time.Duration
 	now func() time.Time
 	m   map[string]cacheEntry[V]
+
+	sweep time.Time
 }
 
 // NewCache returns an empty Cache whose entries expire after ttl, timed by now.
@@ -51,12 +53,13 @@ func (c *Cache[V]) DropWhere(match func(key string) bool) {
 	}
 }
 
-// Put stores v under key for the TTL, evicting expired entries and then arbitrary ones when the cache is full.
+// Put stores v under key for the TTL. It drops expired entries once per TTL and when the cache is full, then arbitrary ones.
 func (c *Cache[V]) Put(key string, v V) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if len(c.m) >= apiCacheEntries {
-		now := c.now()
+	now := c.now()
+	if len(c.m) >= apiCacheEntries || !now.Before(c.sweep) {
+		c.sweep = now.Add(c.ttl)
 		for k, e := range c.m {
 			if !now.Before(e.until) {
 				delete(c.m, k)
@@ -69,7 +72,7 @@ func (c *Cache[V]) Put(key string, v V) {
 			delete(c.m, k)
 		}
 	}
-	c.m[key] = cacheEntry[V]{v: v, until: c.now().Add(c.ttl)}
+	c.m[key] = cacheEntry[V]{v: v, until: now.Add(c.ttl)}
 }
 
 // Size returns the number of stored entries, expired ones included.
