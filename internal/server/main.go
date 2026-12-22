@@ -334,12 +334,12 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 		_ = act.configure(e)
 		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: fast, Slow: slow, Settler: act.settler, OnSettled: act.settled(e)})
 	})
-	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: f.ingest, LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv), GitHubWrite: act.cfg.GitHub.Actions.Write, GitHubApprove: act.cfg.GitHub.Actions.Approve}
+	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: f.ingest, LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv), GitHubWrite: act.cfg.GitHub.Actions.Write, GitHubApprove: act.cfg.GitHub.Actions.Approve, Budget: requestBudget(ghStatus, gov)}
 	if loopback {
 		opt.HostPort = port
 	}
 	if localNeedsAccessToken(loopback, opt.GitHubWrite) {
-		opt.AccessToken = f.access
+		opt.AccessToken, opt.AccessFile = f.access, filepath.Join(stateDir, "browsers.json")
 	}
 	tokenFile := sources.NewTokenFile(os.Getenv, os.Getuid(), port)
 	defer tokenFile.Remove()

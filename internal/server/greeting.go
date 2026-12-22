@@ -35,7 +35,7 @@ func (g greeting) write(w io.Writer) {
 		line("run", g.base+"/"+g.fragment)
 	}
 	if g.access != "" {
-		line("sign in", g.base+"/?access="+g.access+" once in each browser")
+		line("sign in", g.base+"/?access="+g.access+" for one new browser; those already signed in stay in")
 	}
 	line("repositories", g.followed())
 	line("github", g.identity())
