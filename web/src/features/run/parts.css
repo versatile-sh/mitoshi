@@ -12,7 +12,7 @@
   white-space: nowrap;
 }
 .row-title:hover {
-  color: var(--accent);
+  color: var(--fg);
 }
 .row-meta {
   display: flex;

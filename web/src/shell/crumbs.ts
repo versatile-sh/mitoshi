@@ -1,16 +1,27 @@
 import { href, type Route } from '../app/route'
 import { nameOf, ownerOf } from '../lib/repo'
+import type { Run } from '../model/types'
 import type { IconName } from '../ui'
 import { repoTabIcon, repoTabLabel } from '../features/scope/tabs'
 import { settingsSectionInfos } from '../features/settings/tabs'
 import { navPage, navPageOf } from './nav'
 
-export type Crumb = { key: string; label: string; icon: IconName; href?: string; owner?: string }
+/** The state of a run, drawn in place of the icon of its crumb. */
+export type CrumbState = Pick<Run, 'status' | 'conclusion'>
+
+export type Crumb = {
+  key: string
+  label: string
+  icon: IconName
+  href?: string
+  owner?: string
+  state?: CrumbState
+}
 
 export type CrumbContext = {
-  workspace: string
   jobName?: string | undefined
   runName?: string | undefined
+  runState?: CrumbState | undefined
 }
 
 const repoCrumb = (repo: string): Crumb => {
@@ -29,31 +40,28 @@ const pageCrumb = (route: Route): Crumb => {
 }
 
 const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
-  const ws: Crumb = {
-    key: 'ws',
-    label: ctx.workspace,
-    icon: 'org',
-    href: href({ name: 'overview' }),
-  }
   switch (route.name) {
     case 'repo':
       return [
-        ws,
         repoCrumb(route.repo),
         { key: 'tab', label: repoTabLabel[route.tab], icon: repoTabIcon[route.tab] },
       ]
     case 'run': {
-      const run: Crumb = { key: 'run', label: ctx.runName ?? 'Run', icon: 'workflow' }
+      const run: Crumb = {
+        key: 'run',
+        label: ctx.runName ?? 'Run',
+        icon: 'workflow',
+        ...(ctx.runState ? { state: ctx.runState } : {}),
+      }
       const job: Crumb[] = ctx.jobName ? [{ key: 'job', label: ctx.jobName, icon: 'cpu' }] : []
       const linked =
         job.length > 0
           ? { ...run, href: href({ name: 'run', repo: route.repo, id: route.id, attempt: route.attempt }) }
           : run
-      return [ws, repoCrumb(route.repo), linked, ...job]
+      return [repoCrumb(route.repo), linked, ...job]
     }
     case 'pr':
       return [
-        ws,
         repoCrumb(route.repo),
         {
           key: 'prs',
@@ -64,23 +72,22 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
         { key: 'pr', label: `#${route.number}`, icon: 'pr' },
       ]
     case 'queue':
-      return [ws, ...(route.only ? [repoCrumb(route.only)] : []), pageCrumb(route)]
+      return [...(route.only ? [repoCrumb(route.only)] : []), pageCrumb(route)]
     case 'runs':
     case 'flaky':
     case 'profile':
     case 'prs':
-      return [ws, ...(route.repo ? [repoCrumb(route.repo)] : []), pageCrumb(route)]
+      return [...(route.repo ? [repoCrumb(route.repo)] : []), pageCrumb(route)]
     case 'e2e': {
       const page = pageCrumb(route)
       const scope = route.repo ? [repoCrumb(route.repo)] : []
       return route.repo && route.test
         ? [
-            ws,
             ...scope,
             { ...page, href: href({ name: 'e2e', repo: route.repo, tab: 'tests' }) },
             { key: 'test', label: 'History', icon: 'clock' },
           ]
-        : [ws, ...scope, page]
+        : [...scope, page]
     }
     case 'settings': {
       const item = navPage('settings')
@@ -88,16 +95,15 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
       const page: Crumb = { key: 'page', label: item?.label ?? 'Settings', icon: item?.icon ?? 'sliders' }
       return section
         ? [
-            ws,
             { ...page, href: href({ name: 'settings' }) },
             { key: 'tab', label: section.label, icon: section.icon },
           ]
-        : [ws, page]
+        : [page]
     }
     case 'notfound':
-      return [ws, { key: 'page', label: 'Page not found', icon: 'alert' }]
+      return [{ key: 'page', label: 'Page not found', icon: 'alert' }]
     default:
-      return [ws, pageCrumb(route)]
+      return [pageCrumb(route)]
   }
 }
 
@@ -111,7 +117,6 @@ const withoutSelfLink = (crumbs: Crumb[], route: Route): Crumb[] => {
 /** What a screen reader hears when the page changes: its most specific crumb first, then the ones above it. */
 export const pageName = (crumbs: readonly Crumb[]): string =>
   crumbs
-    .filter((c) => c.key !== 'ws')
     .map((c) => c.label)
     .toReversed()
     .join(' · ')

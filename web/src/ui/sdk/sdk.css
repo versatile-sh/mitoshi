@@ -322,8 +322,11 @@
 [data-slot='combobox-item'][data-highlighted],
 [data-slot='listbox-item'][data-highlighted],
 [data-slot='command-item'][data-highlighted] {
-  background: var(--accent-soft);
-  color: var(--accent);
+  --muted: var(--pick-fg);
+  --fg-soft: var(--pick-fg);
+  --accent: var(--pick-fg);
+  background: var(--pick);
+  color: var(--pick-fg);
 }
 [data-slot='listbox-item'][data-keyboard-focus]:focus-visible {
   outline: 2px solid var(--focus);
@@ -455,12 +458,12 @@
 }
 :is([data-slot='dialog-content'], [data-slot='popover-content'])[data-variant='palette']
   [data-slot='command-item'][data-highlighted] {
-  background: var(--accent-soft);
+  background: var(--pick);
 }
 :is([data-slot='dialog-content'], [data-slot='popover-content'])[data-variant='palette']
   [data-slot='command-item'][data-highlighted]
   .icon {
-  color: var(--accent);
+  color: var(--pick-fg);
 }
 :root[data-input='keyboard']
   :is([data-slot='dialog-content'], [data-slot='popover-content'])[data-variant='palette']

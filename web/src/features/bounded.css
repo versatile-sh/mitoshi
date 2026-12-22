@@ -67,7 +67,7 @@
 }
 .ln-name:hover,
 .ln-quiet:hover {
-  color: var(--accent);
+  color: var(--fg);
 }
 .ln-tip {
   display: grid;

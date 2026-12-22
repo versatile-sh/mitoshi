@@ -22,7 +22,7 @@ import {
   type RepoFilter,
 } from './fleetRepos'
 import { changeOf, isSlower } from './history'
-import { knownRepos, RunsOverTime, SlowAndFragile } from './RepoCharts'
+import { knownRepos } from './RepoCharts'
 import { RepoList } from './RepoList'
 import { sortRepos } from './sort'
 import '../fleet/fleetPage.css'
@@ -140,7 +140,6 @@ export const ReposPage = () => {
   const [filter, onFilter] = useRepoFilter()
   const cards = useMemo(() => (data?.repos ?? []).filter((r) => matchesRepo(r.repo, vars)), [data, vars])
   const listed = useMemo(() => listedRepos(cards, filter), [cards, filter])
-  const chart = { cards, window: data?.window, loading, room }
   return (
     <Page
       title="Repositories"
@@ -180,10 +179,6 @@ export const ReposPage = () => {
               room={room}
               onFilter={onFilter}
             />
-            <div className="fleet-side">
-              <RunsOverTime {...chart} />
-              <SlowAndFragile {...chart} />
-            </div>
           </div>
         </div>
       )}

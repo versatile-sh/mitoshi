@@ -25,7 +25,22 @@ import {
 } from '../../ui'
 import { outcomeShares, progressTone } from '../shares/outcomes'
 import { RepoMark } from '../fleet/RepoMark'
+import { elapsedAt, useElapsed } from './elapsed'
 import './runs.css'
+
+const RunDuration = ({ run, longest }: { run: RunSummary; longest: number }) => {
+  const elapsed = useElapsed(run)
+  return (
+    <span className="run-duration">
+      <span>{duration(elapsed)}</span>
+      <Meter
+        value={Math.min(100, (100 * elapsed) / longest)}
+        label={`${duration(elapsed)}; longest visible run ${duration(longest)}`}
+        tone="accent"
+      />
+    </span>
+  )
+}
 
 /** Workflow runs; `showRepo` adds the repository column for a list that spans repositories. */
 export const RunsTable = ({
@@ -37,12 +52,8 @@ export const RunsTable = ({
   showRepo?: boolean
   className?: string
 }) => {
-  const now = useNow(runs.some((r) => r.status !== 'completed') ? 1000 : RELATIVE_TICK_MS)
-  const elapsedOf = (run: RunSummary) =>
-    run.status !== 'completed'
-      ? Math.max(run.duration_s, (now - Date.parse(run.created_at)) / 1000)
-      : run.duration_s
-  const longest = runs.reduce((max, run) => Math.max(max, elapsedOf(run)), 1)
+  const now = useNow(RELATIVE_TICK_MS)
+  const longest = runs.reduce((max, run) => Math.max(max, elapsedAt(run, now)), 1)
   const outcomes = outcomeShares(runs).filter((o) => o.value > 0)
   const mix = useRef<HTMLDivElement>(null)
   useFlip(
@@ -95,7 +106,6 @@ export const RunsTable = ({
         <tbody>
           {runs.map((r) => {
             const running = r.status !== 'completed'
-            const elapsed = elapsedOf(r)
             return (
               <tr key={`${r.repo}-${r.id}-${r.attempt}`} className={running ? 'is-running' : undefined}>
                 <Td className="col-run col-main">
@@ -134,14 +144,7 @@ export const RunsTable = ({
                   {r.trend && (r.trend.verdict === 'worse' || r.trend.verdict === 'better') ? (
                     <Delta pct={r.trend.delta_pct} verdict={r.trend.verdict} />
                   ) : null}
-                  <span className="run-duration">
-                    <span>{duration(elapsed)}</span>
-                    <Meter
-                      value={(100 * elapsed) / longest}
-                      label={`${duration(elapsed)}; longest visible run ${duration(longest)}`}
-                      tone="accent"
-                    />
-                  </span>
+                  <RunDuration run={r} longest={longest} />
                 </Td>
                 <Td label="Jobs" className="col-num col-jobs">
                   {r.jobs_total > 0 ? (

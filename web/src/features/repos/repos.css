@@ -11,7 +11,7 @@
 }
 .rp-repo:hover,
 tr:hover > td > .rp-name > .rp-repo {
-  color: var(--accent);
+  color: var(--fg);
 }
 .rp-table .is-ok {
   color: var(--ok);

@@ -14,7 +14,16 @@ export { Meter } from './Meter'
 export { Donut, DonutSkeleton, type DonutDatum, type DonutProps } from './Donut'
 export { ShareStack, type ShareStackProps } from './ShareStack'
 export { layoutShares, shareText, type ShareDatum } from './donutMath'
-export { NestedPages, Page, PageHold, PageTools, PageViews, type PageWidth } from './Page'
+export {
+  InTopBar,
+  NestedPages,
+  Page,
+  PageHold,
+  PageTools,
+  PageTop,
+  PageViews,
+  type PageWidth,
+} from './Page'
 export { Note } from './Note'
 export { Row } from './Row'
 export { Segmented } from './Segmented'
@@ -89,7 +98,7 @@ export { Collapse } from './Collapse'
 export { useLinger } from './useLinger'
 export { isModalOpen } from './modalOpen'
 export { Banner, type BannerTone } from './Banner'
-export { Drawer } from './Drawer'
+export { Drawer, DrawerHead } from './Drawer'
 export { MultiSelect } from './MultiSelect'
 export { Picker, type PickerOption } from './Picker'
 export { Popover } from './Popover'

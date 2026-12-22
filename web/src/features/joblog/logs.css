@@ -145,7 +145,7 @@
   outline-offset: -2px;
 }
 .log-num:hover {
-  color: var(--accent);
+  color: var(--fg);
   text-decoration: underline;
 }
 .log-text {

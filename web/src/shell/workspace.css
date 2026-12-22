@@ -1,7 +1,7 @@
 .nav-more {
   inline-size: 100%;
   block-size: var(--nav-row);
-  padding-inline: var(--space-2);
+  padding-inline: var(--nav-pad);
   border: 0;
   border-radius: var(--radius-key);
   background: transparent;

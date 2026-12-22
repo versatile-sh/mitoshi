@@ -9,7 +9,7 @@ import { NothingInRange } from '../onboarding/empty'
 import { Held } from './Held'
 import type { FleetView } from './useFleetView'
 
-const LIMIT = 5
+const LIMIT = 15
 
 /** The workflows with the longest median duration, each with its bar and a link to the trends of its repository. */
 export const SlowestWorkflows = ({ fleet }: { fleet: FleetView }) => {
@@ -27,7 +27,7 @@ export const SlowestWorkflows = ({ fleet }: { fleet: FleetView }) => {
     <Cell
       id="slowest-workflows"
       body="chart"
-      size="grow"
+      size="fill"
       stale={fleet.stale}
       title="Slowest workflows"
       info="Workflows ranked by the median duration of their finished runs in the selected range. A row opens the trends of its repository."

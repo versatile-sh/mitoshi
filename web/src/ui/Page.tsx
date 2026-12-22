@@ -1,4 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Icon } from './Icon'
+import { Tip } from './Tip'
 
 export type PageWidth = 'narrow' | 'wide' | 'full'
 
@@ -16,6 +19,7 @@ const Nested = createContext(false)
 const Tools = createContext<ReactNode>(null)
 const Views = createContext<{ title: string; switcher: ReactNode } | null>(null)
 const Hold = createContext<ReactNode>(null)
+const Top = createContext<HTMLElement | null>(null)
 
 /** Marks the pages mounted inside it as sections of a page that already has its own heading: each renders as a section with a second-level title. */
 export const NestedPages = Nested.Provider
@@ -28,6 +32,15 @@ export const PageViews = Views.Provider
 
 /** What the top-level page shows under its title in place of its own content, while there is nothing true to show yet. */
 export const PageHold = Hold.Provider
+
+/** The place in the top bar, right after the name of the page, that belongs to the page on screen. */
+export const PageTop = Top.Provider
+
+/** Puts its content in the place the top bar keeps for the page; without a top bar it stays where it is. */
+export const InTopBar = ({ children }: { children: ReactNode }) => {
+  const at = useContext(Top)
+  return at ? createPortal(children, at) : children
+}
 
 export const Page = ({
   title,
@@ -42,30 +55,47 @@ export const Page = ({
   const tools = useContext(Tools)
   const shared = useContext(Views)
   const hold = useContext(Hold)
+  const top = useContext(Top)
   const group = nested ? null : shared
   const shown = group?.title ?? title
   const views = own ?? group?.switcher
   const Root = nested ? 'section' : 'main'
   const Title = nested ? 'h2' : 'h1'
+  const named = !nested && top !== null
+  const heading = (
+    <Title className={named ? 'visually-hidden' : 'page-title'} title={shown}>
+      {shown}
+    </Title>
+  )
+  const bar = Boolean(views || (tools && !nested) || actions)
   return (
     <Root
       className={['page', nested ? 'page-nested' : `page-${width}`, className ?? '']
         .filter(Boolean)
         .join(' ')}
     >
-      <header className="page-head">
-        <div className="page-titles">
-          <div className="page-title-row">
-            <Title className="page-title" title={shown}>
-              {shown}
-            </Title>
-            {views ? <div className="page-views">{views}</div> : null}
-            {tools && !nested ? <div className="page-tools">{tools}</div> : null}
+      {named && subtitle ? (
+        <InTopBar>
+          <Tip tip={subtitle} placement="below" align="start">
+            <Icon name="info" size={14} label={`About ${shown}`} />
+          </Tip>
+        </InTopBar>
+      ) : null}
+      {named && !bar ? (
+        heading
+      ) : (
+        <header className="page-head">
+          <div className="page-titles">
+            <div className="page-title-row">
+              {heading}
+              {views ? <div className="page-views">{views}</div> : null}
+              {tools && !nested ? <div className="page-tools">{tools}</div> : null}
+            </div>
+            {subtitle && !named ? <p className="page-sub">{subtitle}</p> : null}
           </div>
-          {subtitle ? <p className="page-sub">{subtitle}</p> : null}
-        </div>
-        {actions ? <div className="page-actions">{actions}</div> : null}
-      </header>
+          {actions ? <div className="page-actions">{actions}</div> : null}
+        </header>
+      )}
       {hold && !nested ? hold : children}
     </Root>
   )

@@ -62,7 +62,6 @@
   flex: 1;
   min-inline-size: 0;
   overflow: hidden;
-  font-family: var(--font-display);
   font-size: var(--text-title);
   font-weight: 600;
   text-overflow: ellipsis;
@@ -72,7 +71,7 @@
   text-decoration: none;
 }
 .repo-name :is(a, .route-link):hover {
-  color: var(--accent);
+  color: var(--fg);
 }
 .health-dot {
   display: block;
@@ -104,10 +103,8 @@
 }
 .repo-stat dt {
   color: var(--muted);
-  font-size: var(--text-micro);
-  font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
+  font-size: var(--text-meta);
+  font-weight: 500;
 }
 .repo-stat dd {
   display: flex;
@@ -198,7 +195,7 @@
   white-space: nowrap;
 }
 .repo-last-title:hover {
-  color: var(--accent);
+  color: var(--fg);
 }
 .repo-pr-list {
   display: grid;
@@ -221,10 +218,8 @@
 }
 
 .home {
-  --fit-body-rows: auto auto;
-  --fit-body-align: start;
+  --fit-body-rows: auto minmax(0, 1fr);
   --hm-panel: 19.5rem;
-  --hm-share: 16rem;
   --hm-count: 3.25rem;
   --hm-fail: 5.5rem;
   --hm-rate: 4.5rem;
@@ -232,50 +227,52 @@
   --hm-spark: 4.5rem;
   --hm-age: 4rem;
 }
+.home:not(:has(> .home-top)) {
+  --fit-body-rows: minmax(0, 1fr);
+}
 .home-top {
   display: grid;
   gap: var(--gutter-card);
   min-inline-size: 0;
 }
-.home-grid {
+.home-board {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--gutter-card);
+  min-inline-size: 0;
 }
-.home-grid > .cell {
-  --span: 12;
-  grid-column: span var(--span);
+.home-board > .cell {
   min-block-size: var(--hm-panel);
 }
-.home-grid > :is(#home-hours, #home-outcomes, #home-failure-sources, #home-duration-bands) {
-  min-block-size: var(--hm-share);
-}
-.home-grid > .cell > .cell-body {
+.home-board > .cell > .cell-body {
   container: hm-body / inline-size;
 }
-@container main (width < 60rem) {
-  .home-grid > #slowest-workflows {
-    min-block-size: var(--hm-share);
-  }
-}
-@container main (min-width: 60rem) {
-  .home-grid > .cell {
-    --span: 6;
-  }
-  .home-grid > :is(#home-hours, #home-duration-bands) {
-    --span: 12;
-  }
-}
-@container main (min-width: 68.75rem) {
-  .home-grid > :is(#home-attention, #home-failure-rate, #slowest-workflows) {
-    --span: 5;
-  }
-  .home-grid > :is(#home-runs, #home-duration, #home-health) {
-    --span: 7;
-  }
-  .home-grid > :is(#home-outcomes, #home-failure-sources, #home-duration-bands) {
-    --span: 4;
+@media (min-height: 34rem) {
+  @container main (min-width: 59rem) {
+    .home-board {
+      grid-auto-rows: minmax(0, 1fr);
+    }
+    .home-board > .cell {
+      min-block-size: 0;
+    }
+    .home-board.is-overview {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .home-board.is-quad {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .home-board.is-health {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+    .home-board.is-health > #home-health {
+      grid-row: span 2;
+    }
+    .home-board.is-breakdown {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .home-board.is-breakdown > #home-hours {
+      grid-column: 1 / -1;
+    }
   }
 }
 @container main (width < 26rem) {
@@ -286,16 +283,16 @@
     order: 2;
   }
 }
-.home-grid .donut {
+.home-board .donut {
   min-block-size: 100%;
 }
 @container main (68.75rem <= width < 80rem) {
-  .home-grid .donut {
+  .home-board .donut {
     --donut-size: 7.5rem;
   }
 }
 .hm-chart {
-  --chart-plot: 11rem;
+  --chart-plot: 6rem;
   min-inline-size: 0;
   block-size: 100%;
 }
@@ -308,13 +305,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.hm-list:has(> li:nth-child(5)) {
-  grid-auto-rows: minmax(calc(var(--row-height) + var(--space-4)), 1fr);
-  block-size: 100%;
-}
-.hm-list:has(> li:nth-child(5)) > li:last-child {
-  border-block-end: 0;
 }
 .hm-list > li {
   display: grid;
@@ -401,7 +391,7 @@
 .hm-name:hover,
 .hm-quiet:hover,
 .hm-age:hover {
-  color: var(--accent);
+  color: var(--fg);
 }
 .hm-mark {
   display: inline-flex;

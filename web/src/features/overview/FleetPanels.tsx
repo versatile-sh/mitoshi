@@ -6,13 +6,15 @@ import { Cell, ErrorState, RouteLink, Skeleton, Table, Th, useFirstLoad } from '
 import { OutcomesPanel } from '../shares/OutcomesPanel'
 import { FailureSourcesPanel } from '../shares/FailureSourcesPanel'
 import { DurationDistribution } from './DurationDistribution'
-import { DurationChart, FailureRateChart, RunsChart } from '../trends/parts'
+import { DurationChart, FailureRateChart, RunsChart, WaitChart } from '../trends/parts'
 import { useOverview } from './api'
+import { SlowAndFragile } from '../repos/RepoCharts'
 import { RepoSummary } from '../repos/RepoSummary'
 import type { RepoCardData } from './types'
 import { NoFollowedRepos, NothingInRange } from '../onboarding/empty'
 import { Held } from './Held'
 import { NeedsAttention } from './NeedsAttention'
+import type { HomeView } from './OverviewPage'
 import { SlowestWorkflows } from './SlowestWorkflows'
 import { useFleetView, type FleetView } from './useFleetView'
 import { WhenRunsStart } from './WhenRunsStart'
@@ -20,7 +22,7 @@ import { WhenRunsStart } from './WhenRunsStart'
 const rank: Record<RepoCardData['health'], number> = { failing: 0, warn: 1, unknown: 2, ok: 3 }
 
 /** How many repositories the home shows; the rest live on the Repositories page. */
-export const HOME_HEALTH_LIMIT = 6
+export const HOME_HEALTH_LIMIT = 50
 
 const lastAt = (r: RepoCardData): number => (r.last_run ? Date.parse(r.last_run.created_at) || 0 : 0)
 const busy = (r: RepoCardData): number => r.running + r.queued
@@ -40,7 +42,7 @@ export const homeHealth = (repos: readonly RepoCardData[], limit = HOME_HEALTH_L
     )
     .slice(0, limit)
 
-/** The repositories that need a look, worst health first, capped at six; the rest are one click away. */
+/** The repositories that need a look, worst health first; past fifty the rest are one click away. */
 export const HealthByRepo = () => {
   const { data, isLoading, isError, error, refetch } = useOverview()
   const first = useFirstLoad(isLoading, data !== undefined)
@@ -51,10 +53,10 @@ export const HealthByRepo = () => {
     <Cell
       id="home-health"
       body="list"
-      size="grow"
+      size="fill"
       stale={isError && data !== undefined}
       title="Health by repository"
-      info="The six repositories that need a look: worst health first, then the busiest and most recent. Repositories that never ran come last. All of them are on the Repositories page. Failed counts the last 24 hours; success the last 7 days."
+      info="The repositories that need a look: worst health first, then the busiest and most recent, fifty at most. Repositories that never ran come last. All of them are on the Repositories page. Failed counts the last 24 hours; success the last 7 days."
       meta={
         data
           ? all.length > repos.length
@@ -110,6 +112,14 @@ export const HealthByRepo = () => {
   )
 }
 
+const RepoDurations = () => {
+  const { data, isLoading } = useOverview()
+  const loading = useFirstLoad(isLoading, data !== undefined)
+  const vars = useVariables()
+  const cards = useMemo(() => (data?.repos ?? []).filter((r) => matchesRepo(r.repo, vars)), [data, vars])
+  return <SlowAndFragile cards={cards} window={data?.window} loading={loading} />
+}
+
 const noneFinished = (
   <NothingInRange
     title="No finished runs"
@@ -122,7 +132,7 @@ const FleetRuns = ({ fleet }: { fleet: FleetView }) => (
   <Cell
     id="home-runs"
     body="chart"
-    size="grow"
+    size="fill"
     stale={fleet.stale}
     title="Runs by result"
     meta={fleet.first || fleet.runs.length === 0 ? undefined : plural(fleet.runs.length, 'run')}
@@ -149,7 +159,7 @@ const FleetTiming = ({ fleet: { summary, frame, ...fleet } }: { fleet: FleetView
   <Cell
     id="home-duration"
     body="chart"
-    size="grow"
+    size="fill"
     stale={fleet.stale}
     title="Run duration"
     meta={
@@ -177,7 +187,7 @@ const FleetFailureRate = ({ fleet: { summary, frame, ...fleet } }: { fleet: Flee
   <Cell
     id="home-failure-rate"
     body="chart"
-    size="grow"
+    size="fill"
     stale={fleet.stale}
     title="Failure rate"
     meta={
@@ -200,43 +210,71 @@ const FleetFailureRate = ({ fleet: { summary, frame, ...fleet } }: { fleet: Flee
   </Cell>
 )
 
-/** The panels of the fleet, most urgent first: what needs attention, how runs went over time, which repository and workflow to open, when runs start, and how they split. */
-export const FleetPanels = () => {
+/** The median time runs waited for a runner, per interval. */
+const FleetWait = ({ fleet }: { fleet: FleetView }) => {
+  const { summary, frame } = fleet
+  return (
+    <Cell
+      id="home-wait"
+      body="chart"
+      size="fill"
+      stale={fleet.stale}
+      title="Queue wait"
+      meta={fleet.first || summary.queueP50 === null ? undefined : `median ${duration(summary.queueP50)}`}
+      info="Median time the runs of each interval waited for a runner. Runs without a reported wait are left out."
+      data={frame.buckets}
+    >
+      <Held fleet={fleet}>
+        {summary.queueP50 === null ? (
+          <NothingInRange
+            title="No wait was reported"
+            why="The wait shows once the jobs of a finished run were read."
+          />
+        ) : (
+          <div className="hm-chart">
+            <WaitChart frame={frame} />
+          </div>
+        )}
+      </Held>
+    </Cell>
+  )
+}
+
+/** The panels of one tab of the home; each tab fits one screen and a long list scrolls inside its panel. */
+export const FleetPanels = ({ view }: { view: Exclude<HomeView, 'dashboard'> }) => {
   const fleet = useFleetView()
   const { runs, first, stale, failure } = fleet
+  const split = { size: 'fill', runs, loading: first, stale, error: failure } as const
+  if (view === 'overview')
+    return (
+      <div className="home-board is-overview">
+        <NeedsAttention fleet={fleet} />
+        <FleetRuns fleet={fleet} />
+      </div>
+    )
+  if (view === 'trends')
+    return (
+      <div className="home-board is-quad">
+        <FleetRuns fleet={fleet} />
+        <FleetFailureRate fleet={fleet} />
+        <FleetTiming fleet={fleet} />
+        <FleetWait fleet={fleet} />
+      </div>
+    )
+  if (view === 'health')
+    return (
+      <div className="home-board is-health">
+        <HealthByRepo />
+        <RepoDurations />
+        <SlowestWorkflows fleet={fleet} />
+      </div>
+    )
   return (
-    <div className="home-grid">
-      <NeedsAttention fleet={fleet} />
-      <FleetRuns fleet={fleet} />
-      <FleetFailureRate fleet={fleet} />
-      <FleetTiming fleet={fleet} />
-      <HealthByRepo />
-      <SlowestWorkflows fleet={fleet} />
+    <div className="home-board is-breakdown">
+      <OutcomesPanel id="home-outcomes" {...split} />
+      <FailureSourcesPanel id="home-failure-sources" {...split} />
+      <DurationDistribution id="home-duration-bands" {...split} />
       <WhenRunsStart fleet={fleet} />
-      <OutcomesPanel
-        id="home-outcomes"
-        size="grow"
-        runs={runs}
-        loading={first}
-        stale={stale}
-        error={failure}
-      />
-      <FailureSourcesPanel
-        id="home-failure-sources"
-        size="grow"
-        runs={runs}
-        loading={first}
-        stale={stale}
-        error={failure}
-      />
-      <DurationDistribution
-        id="home-duration-bands"
-        size="grow"
-        runs={runs}
-        loading={first}
-        stale={stale}
-        error={failure}
-      />
     </div>
   )
 }

@@ -20,7 +20,7 @@ export const WhenRunsStart = ({ fleet }: { fleet: FleetView }) => {
     <Cell
       id="home-hours"
       body="chart"
-      size="grow"
+      size="fill"
       stale={fleet.stale}
       title="When runs start"
       meta={rhythm ? `busiest ${WEEKDAYS[day]} ${HOURS[hour]}` : undefined}

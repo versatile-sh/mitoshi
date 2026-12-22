@@ -14,7 +14,7 @@ import { needsAttention, type Trouble } from './attention'
 import { Held } from './Held'
 import type { FleetView } from './useFleetView'
 
-const LIMIT = 5
+const LIMIT = 25
 
 const placeOf = (run: RunSummary, repo = run.repo): string =>
   [repo, run.workflow, run.branch].filter(Boolean).join(' · ')
@@ -52,7 +52,7 @@ export const NeedsAttention = ({ fleet }: { fleet: FleetView }) => {
     <Cell
       id="home-attention"
       body="list"
-      size="grow"
+      size="fill"
       stale={fleet.stale}
       title="Needs attention"
       info="One row for each workflow and branch with a failed or timed-out run in the range. What is still failing comes first, the default branch before the others, then what has passed since. A row opens the newest failed run."

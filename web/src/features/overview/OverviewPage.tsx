@@ -1,13 +1,16 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { useConfig } from '../../app/config'
+import { go } from '../../app/navigate'
 import { timeLabel, useTimeRange } from '../../app/range'
-import { Cell, Page, Segmented, Skeleton } from '../../ui'
+import { href, type HomeTab } from '../../app/route'
+import { Cell, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
 import { ExportsBanner } from '../exports/ExportsBanner'
 import { useFleetRuns } from '../fleet/api'
 import { OrgScopePrompt } from './OrgScopePrompt'
 import { SetupGuide } from '../onboarding/SetupGuide'
 import { usePanelsQuery } from './api'
 import { FleetPanels } from './FleetPanels'
+import '../repos/fleetRepos.css'
 import '../run/parts.css'
 import '../runs/runs.css'
 import { defaultPanels, readPanels } from './panelConfig'
@@ -16,13 +19,18 @@ import type { PanelSpec } from './types'
 import '../scope/fit.css'
 import './overview.css'
 
-type View = 'fleet' | 'dashboard'
+export type HomeView = 'overview' | HomeTab
 
-const loadDashboard = () => import('./Dashboard')
+const BASE = 'home'
 
-const Dashboard = lazy(() => loadDashboard().then((m) => ({ default: m.Dashboard })))
+const tabs: TabItem<HomeView>[] = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'trends', label: 'Trends' },
+  { value: 'health', label: 'Health' },
+  { value: 'breakdown', label: 'Breakdown' },
+]
 
-const warmDashboard = (): void => void loadDashboard().catch(() => undefined)
+const Dashboard = lazy(() => import('./Dashboard').then((m) => ({ default: m.Dashboard })))
 
 const FleetExports = () => <ExportsBanner runs={useFleetRuns().runs} />
 
@@ -34,44 +42,47 @@ const usePanels = (): PanelSpec[] | undefined => {
   return data ?? opened
 }
 
-/** Fleet home: what needs attention first, how the runs of every followed repository went, and a way into each one. */
-export const OverviewPage = () => {
+const open = (tab: HomeView): void =>
+  go(href(tab === 'overview' ? { name: 'overview' } : { name: 'overview', tab }))
+
+/** Fleet home, one screen per question: what needs attention now, how the runs went over time, which repository needs a look, and how the runs split. */
+export const OverviewPage = ({ tab }: { tab: HomeView }) => {
   const panels = usePanels()
   const time = useTimeRange()
-  const [view, setView] = useState<View>('fleet')
   const custom = panels !== defaultPanels
-  const fleet = view === 'fleet' || !custom
+  const shown = tab === 'dashboard' && !custom ? 'overview' : tab
+  const ids = tabIds(BASE, shown)
   return (
     <Page
       title="Home"
       subtitle={`Up to 50 recent runs per repository · ${timeLabel(time).toLowerCase()}`}
       className="fit"
       views={
-        custom ? (
-          <span onPointerEnter={warmDashboard} onFocus={warmDashboard}>
-            <Segmented
-              label="Home view"
-              value={view}
-              options={[
-                { value: 'fleet', label: 'Overview' },
-                { value: 'dashboard', label: 'Dashboard' },
-              ]}
-              onChange={setView}
-            />
-          </span>
-        ) : undefined
+        <Tabs
+          label="Home sections"
+          base={BASE}
+          value={shown}
+          tabs={custom ? [...tabs, { value: 'dashboard', label: 'Dashboard' }] : tabs}
+          onChange={open}
+        />
       }
     >
-      <div className="page-body fit-body home">
-        <div className="home-top">
-          <SetupGuide />
-          <OrgScopePrompt />
-          {fleet ? <FleetExports /> : null}
-          {fleet ? <Tiles /> : null}
-        </div>
-        {fleet ? (
-          <FleetPanels />
-        ) : (
+      <div
+        key={shown}
+        className="page-body fit-body home"
+        role="tabpanel"
+        id={ids.panel}
+        aria-labelledby={ids.tab}
+      >
+        {shown === 'overview' ? (
+          <div className="home-top">
+            <SetupGuide />
+            <OrgScopePrompt />
+            <FleetExports />
+            <Tiles />
+          </div>
+        ) : null}
+        {shown === 'dashboard' ? (
           <Suspense
             fallback={
               <Cell title="Dashboard" body="list">
@@ -81,6 +92,8 @@ export const OverviewPage = () => {
           >
             <Dashboard panels={panels ?? defaultPanels} />
           </Suspense>
+        ) : (
+          <FleetPanels view={shown} />
         )}
       </div>
     </Page>

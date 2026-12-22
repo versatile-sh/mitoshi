@@ -113,8 +113,12 @@ export const e2eTabs = ['runs', 'specs', 'tests', 'errors', 'flaky', 'slowest'] 
 /** The lists of the browser tests page; the runs are the default and are not written. */
 export type E2ETab = (typeof e2eTabs)[number]
 
+export const homeTabs = ['trends', 'health', 'breakdown', 'dashboard'] as const
+/** The tabs of the home after its overview, which is the default and is not written. */
+export type HomeTab = (typeof homeTabs)[number]
+
 export type Route =
-  | { name: 'overview' }
+  | { name: 'overview'; tab?: HomeTab }
   | { name: 'repos'; query?: string }
   | ({ name: 'repo'; repo: string; tab: RepoTab; state?: PrFilter } & WorkflowPick & RunsView)
   | ({ name: 'run'; repo: string; id: number; attempt: number } & RunFocus)
@@ -394,7 +398,9 @@ const parseHash = (hash: string): Route => {
   if (head === 'settings') return settingsRoute(isSettingsTab(parts[1]) ? parts[1] : undefined, query)
   const page = own(pages, head)
   if (page) return page
-  return parts.length === 0 ? { name: 'overview' } : { name: 'notfound', path: `/${parts.join('/')}` }
+  if (parts.length > 0) return { name: 'notfound', path: `/${parts.join('/')}` }
+  const tab = oneOf(homeTabs, query.get('tab'))
+  return tab === null ? { name: 'overview' } : { name: 'overview', tab }
 }
 
 let last: { hash: string; route: Route } | null = null
@@ -466,7 +472,7 @@ const withFilters = (query: string | undefined): string => (query ? `?${query}` 
 export const href = (r: Route): string => {
   switch (r.name) {
     case 'overview':
-      return '#/'
+      return r.tab ? `#/?tab=${r.tab}` : '#/'
     case 'repos':
       return `#/repos${withFilters(r.query)}`
     case 'repo':

@@ -1,78 +1,99 @@
-import { useAppDispatch, useCurrentRoute } from '../app/hooks'
-import { toggleSidebar } from '../app/uiSlice'
+import { useCurrentRoute } from '../app/hooks'
 import { useOverview } from '../features/overview/api'
-import { Button, Collapse, RouteLink } from '../ui'
+import { useActiveOrg, useOrgs } from '../features/workspace/org'
+import { orgLabel } from '../lib/workspace'
+import { Button, Kbd, RouteLink, Tooltip } from '../ui'
 import { Logo, Wordmark } from './Logo'
+import { OrgSwitcher } from './OrgSwitcher'
+import { PaletteRow } from './PaletteTrigger'
 import { SidebarFooter } from './SidebarFooter'
 import { SidebarNav } from './SidebarNav'
 
-type SidebarToggle = { expanded: boolean; label: string; onToggle: () => void }
+/** Folds the menu to its icons and back; absent where its width cannot change. */
+export type MenuFold = { open: boolean; onToggle: () => void }
 
 export type SidebarProps = {
   expanded: boolean
-  collapsible: boolean
+  fold: MenuFold | null
   onNavigate: () => void
   onClose?: () => void
 }
 
-/** The navigation: one tree in every mode, so folding it only changes its width and what shows in it. */
-export const Sidebar = ({ expanded, collapsible, onNavigate, onClose }: SidebarProps) => {
-  const { data } = useOverview()
-  const dispatch = useAppDispatch()
-  const atHome = useCurrentRoute().name === 'overview'
-  const toggle: SidebarToggle | null = collapsible
-    ? {
-        expanded,
-        label: expanded ? 'Collapse sidebar' : 'Expand sidebar',
-        onToggle: () => dispatch(toggleSidebar()),
+const Brand = ({ org }: { org: string }) => (
+  <>
+    <span className="brand-tile">
+      <Logo size={18} />
+    </span>
+    <span className="brand-text">
+      <Wordmark />
+      {org === '' ? null : <span className="brand-org">{org}</span>}
+    </span>
+  </>
+)
+
+const FoldButton = ({ open, onToggle }: MenuFold) => {
+  const name = open ? 'Collapse sidebar' : 'Expand sidebar'
+  return (
+    <Tooltip
+      title={
+        <span className="fold-tip">
+          {name}
+          <Kbd>[</Kbd>
+        </span>
       }
-    : null
+      placement={open ? 'below' : 'right'}
+    >
+      {(bind) => (
+        <Button
+          variant="ghost"
+          icon="sidebar"
+          className="side-fold"
+          aria-label={name}
+          aria-expanded={open}
+          onClick={onToggle}
+          {...bind}
+        />
+      )}
+    </Tooltip>
+  )
+}
+
+/** The navigation: the pages on one card and, on a second one below it, the account with what is left of GitHub's limit. One tree in every mode, so folding only changes its width and what shows in it. */
+export const Sidebar = ({ expanded, fold, onNavigate, onClose }: SidebarProps) => {
+  const { data } = useOverview()
+  const atHome = useCurrentRoute().name === 'overview'
+  const active = useActiveOrg()
+  const single = useOrgs().length < 2
+  const brand = <Brand org={single && active !== '' ? orgLabel(active) : ''} />
   return (
     <div className="sidebar" data-nav={expanded ? 'expanded' : 'rail'}>
-      <div className="side-head">
-        {atHome ? (
-          <span className="brand">
-            <Logo size={26} />
-            <span aria-hidden={!expanded}>
-              <Wordmark />
-            </span>
-          </span>
-        ) : (
-          <RouteLink className="brand" to="#/" aria-label="Mitoshi, home" onNavigate={onNavigate}>
-            <Logo size={26} />
-            <span aria-hidden={!expanded}>
-              <Wordmark />
-            </span>
-          </RouteLink>
-        )}
-        <div className="side-head-end" inert={!expanded}>
+      <div className="side-card is-nav" data-fold>
+        <div className="side-head">
+          {atHome ? (
+            <span className="brand">{brand}</span>
+          ) : (
+            <RouteLink
+              className="brand"
+              to="#/"
+              aria-label="Mitoshi, home"
+              onNavigate={onNavigate}
+              {...(fold && !fold.open ? { tabIndex: -1 } : {})}
+            >
+              {brand}
+            </RouteLink>
+          )}
+          {fold ? <FoldButton {...fold} /> : null}
           {onClose ? <Button variant="ghost" icon="x" aria-label="Close menu" onClick={onClose} /> : null}
-          {toggle ? (
-            <Button
-              variant="ghost"
-              icon="sidebar"
-              aria-label={toggle.label}
-              aria-expanded={toggle.expanded}
-              onClick={toggle.onToggle}
-            />
-          ) : null}
         </div>
+        <div className="side-find">
+          <OrgSwitcher expanded={expanded} />
+          <PaletteRow expanded={expanded} onOpen={onNavigate} />
+        </div>
+        <SidebarNav expanded={expanded} repos={data?.repos ?? []} onNavigate={onNavigate} />
       </div>
-      {toggle ? (
-        <Collapse open={!expanded}>
-          <div className="side-rail-toggle">
-            <Button
-              variant="ghost"
-              icon="sidebar"
-              aria-label={toggle.label}
-              aria-expanded={toggle.expanded}
-              onClick={toggle.onToggle}
-            />
-          </div>
-        </Collapse>
-      ) : null}
-      <SidebarNav expanded={expanded} repos={data?.repos ?? []} onNavigate={onNavigate} />
-      <SidebarFooter expanded={expanded} />
+      <div className="side-card is-foot" data-fold>
+        <SidebarFooter expanded={expanded} />
+      </div>
     </div>
   )
 }
