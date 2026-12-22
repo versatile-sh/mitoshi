@@ -19,6 +19,8 @@ import {
   Tip,
 } from '../../ui'
 import { tabIds } from '../../ui/Tabs'
+import { ExtensionLinks } from '../extensions/ExtensionLinks'
+import { repoValues } from '../extensions/read'
 import { usePrContextQuery, usePrQuery } from './api'
 import { baseDelta, openToGreen } from './baseline'
 import { rollupParts, rollupSummary, rollupText, statCells, workflowTree } from './derive'
@@ -74,6 +76,7 @@ const Subtitle = ({ pr, now }: { pr: PrSummary; now: number }) => (
 export const PrHeaderActions = ({ pr, children }: { pr: PrSummary; children?: ReactNode }) => (
   <>
     {children}
+    <ExtensionLinks on="pull_request" values={{ ...repoValues(pr.repo), number: pr.number }} />
     <LinkButton href={pr.url} icon="external" external label="Open the pull request on GitHub">
       Open on GitHub
     </LinkButton>

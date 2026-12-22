@@ -139,5 +139,45 @@
       "target": "https://hooks.example.com/ci-findings",
       "enabled": false
     }
-  ]
+  ],
+  "extensions": {
+    "panels": [
+      {
+        "id": "pull-request-time:slowest",
+        "extension": "pull-request-time",
+        "title": "Slowest workflows",
+        "on": [
+          "home",
+          "repository"
+        ],
+        "chart": "rank",
+        "from": "runs",
+        "measure": "duration_p95",
+        "by": [
+          "workflow"
+        ],
+        "since_s": 1209600
+      }
+    ],
+    "links": [
+      {
+        "id": "log-search:run",
+        "extension": "log-search",
+        "title": "Service logs",
+        "on": [
+          "run"
+        ],
+        "url": "https://logs.example.com/search?q=commit:{sha}&from={started_ms}&to={completed_ms}"
+      },
+      {
+        "id": "log-search:job",
+        "extension": "log-search",
+        "title": "Runner logs",
+        "on": [
+          "job"
+        ],
+        "url": "https://logs.example.com/search?q=host:{runner}&from={started_ms}&to={completed_ms}"
+      }
+    ]
+  }
 }

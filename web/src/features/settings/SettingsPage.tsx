@@ -30,6 +30,10 @@ const OrgsTab = lazy(() => import('./OrgsTab').then((m) => ({ default: m.OrgsTab
 
 const CostTab = lazy(() => import('./CostTab').then((m) => ({ default: m.CostTab })))
 
+const ExtensionsTab = lazy(() =>
+  import('../extensions/ExtensionsTab').then((m) => ({ default: m.ExtensionsTab })),
+)
+
 const panel = (tab: Exclude<SettingsTab, 'ai' | 'cost' | 'orgs' | SettingsSection>, doc: SettingsDoc) => {
   switch (tab) {
     case 'general':
@@ -89,12 +93,15 @@ const Section = ({ page }: { page: SettingsSection }) => {
 
 /** Settings of this server and this browser, one tab per concern with its pages behind a switch; the page flows at its natural height. */
 export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
-  const { isAdmin, adminAi } = sessionOf(useConfig())
+  const { isAdmin, adminAi, mode } = sessionOf(useConfig())
+  const isLocal = mode === 'local'
   const shown: SettingsTab =
-    (tab === 'ai' && !adminAi) || (tab === 'cost' && !isAdmin) || (tab === 'orgs' && !isAdmin)
+    (tab === 'ai' && !adminAi) ||
+    ((tab === 'cost' || tab === 'orgs') && !isAdmin) ||
+    (tab === 'extensions' && !isAdmin && !isLocal)
       ? 'general'
       : tab
-  const groups = settingsSectionsFor(isAdmin, adminAi, shown)
+  const groups = settingsSectionsFor(isAdmin, adminAi, shown, isLocal)
   const ids = tabIds('settings', sectionOf(groups, shown))
   return (
     <Page
@@ -112,7 +119,7 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
         }}
       />
       <div className="st-panel fill-host" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
-        {shown === 'ai' || shown === 'cost' || shown === 'orgs' ? (
+        {shown === 'ai' || shown === 'cost' || shown === 'orgs' || shown === 'extensions' ? (
           <Suspense
             fallback={
               <Cell title="Loading">
@@ -120,7 +127,15 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
               </Cell>
             }
           >
-            {shown === 'ai' ? <AiTab /> : shown === 'orgs' ? <OrgsTab /> : <CostTab />}
+            {shown === 'ai' ? (
+              <AiTab />
+            ) : shown === 'orgs' ? (
+              <OrgsTab />
+            ) : shown === 'extensions' ? (
+              <ExtensionsTab />
+            ) : (
+              <CostTab />
+            )}
           </Suspense>
         ) : isSettingsSection(shown) ? (
           <Section page={shown} />

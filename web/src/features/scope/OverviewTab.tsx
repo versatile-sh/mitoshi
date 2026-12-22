@@ -22,6 +22,7 @@ import {
 } from '../../ui'
 import { isFailed, newestFirst } from '../fleet/derive'
 import { useJobsPending } from '../fleet/useJobsPending'
+import { ExtensionPanels } from '../extensions/ExtensionPanels'
 import { DurationDistribution } from '../overview/DurationDistribution'
 import { Age } from '../overview/Age'
 import { RunLines } from '../runs/RunLines'
@@ -200,6 +201,7 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
           repo={repo}
         />
       </div>
+      <ExtensionPanels on="repository" repo={repo} />
     </div>
   )
 }

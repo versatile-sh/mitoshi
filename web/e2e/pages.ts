@@ -35,7 +35,7 @@ const withoutSummary = patchPr('712', (detail) => {
   delete detail.summary
 })
 
-const settingsTabs = ['general', 'display', 'data', 'detectors', 'cost', 'tokens', 'orgs']
+const settingsTabs = ['general', 'display', 'data', 'detectors', 'cost', 'tokens', 'orgs', 'extensions']
 
 const runTabs = [
   'summary',

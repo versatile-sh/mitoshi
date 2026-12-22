@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { timeLabel, useTimeRange } from '../../app/range'
 import { Cell, Page, Segmented, Skeleton, useFirstLoad } from '../../ui'
 import { ExportsBanner } from '../exports/ExportsBanner'
+import { ExtensionPanels } from '../extensions/ExtensionPanels'
 import { useFleetRuns } from '../fleet/api'
 import { OrgScopePrompt } from './OrgScopePrompt'
 import { SetupGuide } from '../onboarding/SetupGuide'
@@ -98,6 +99,7 @@ export const OverviewPage = () => {
         ) : (
           <Dashboard />
         )}
+        <ExtensionPanels on="home" />
       </div>
     </Page>
   )

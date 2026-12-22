@@ -26,6 +26,8 @@ import {
   testForAI,
   titleOf,
 } from './derive'
+import { ExtensionLinks } from '../extensions/ExtensionLinks'
+import { runValues } from '../extensions/read'
 import { useE2ETest, useE2eHistoryQuery } from './e2eApi'
 import { Evidence } from './Evidence'
 import { IssueMenu } from './IssueMenu'
@@ -96,6 +98,7 @@ const Head = ({ run, report, test: t, back, link, tools }: HeadProps) => {
           <LinkButton href={href({ name: 'e2e', repo: run.repo, test: t.id })} icon="clock">
             Test history
           </LinkButton>
+          <ExtensionLinks on="test" values={{ ...runValues(run), test: titleOf(t), file: t.spec }} />
           {tools}
         </div>
         {step.total > 0 ? (

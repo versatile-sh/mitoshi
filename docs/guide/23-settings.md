@@ -14,6 +14,7 @@
 | **Connections**, Tokens | Where the GitHub token comes from, its scopes and rate limit, the sampler ingest token, the run data source per repository and your session. Values are never shown |
 | **Connections**, Organizations | Administrators only, when the server discovers repositories: tick the owners to show (with their repository counts) or choose Show all. Saved, audited and applied at once to the sidebar, fleet pages and polling; read-only with the reason when `--org` or `discover.orgs` fixes it. See [quick start](02-quick-start-local.md) |
 | **Connections**, Integrations | MCP clients, the GitHub App and webhook, run sources and sinks: [data sources](22-data-sources.md) |
+| **Connections**, Extensions | On a local server, and for administrators of a team server: the [extensions](29-extensions.md) that are installed, what each adds and did lately, what is wrong and where, a switch, **Read again**, and templates to copy |
 | **Security**: Access, Policy, Audit log, Compliance | Administrators of a team server only: [auth and access](07-auth-and-access.md) and [governance](../GOVERNANCE.md) |
 | **Assistant** | Administrators only, and only when the operator configured the assistant: the operator ceiling and the organization switches. See [the AI assistant](18-ai-assistant.md) |
 

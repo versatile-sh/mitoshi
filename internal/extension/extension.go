@@ -105,7 +105,7 @@ type Status struct {
 	Description string    `json:"description,omitempty"`
 	State       string    `json:"state"`
 	Digest      string    `json:"digest,omitempty"`
-	LoadedAt    time.Time `json:"loaded_at"`
+	LoadedAt    time.Time `json:"loaded_at,omitzero"`
 	Adds        []Part    `json:"adds"`
 	Programs    bool      `json:"programs"`
 	Problems    []Problem `json:"problems"`

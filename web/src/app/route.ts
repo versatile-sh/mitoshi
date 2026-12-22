@@ -74,6 +74,7 @@ export const settingsTabs = [
   'tokens',
   'cost',
   'orgs',
+  'extensions',
   'ai',
   ...settingsSections,
 ] as const
