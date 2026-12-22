@@ -11,26 +11,31 @@ import {
 } from 'react'
 import type { RunKey } from '../../../api/api'
 import type { RunView } from '../../../model/types'
+import { useExternalStore } from '../../../lib/externalStore'
+import { focusedByKeyboard } from '../../../lib/keyboardFocus'
 import { Cell, Empty } from '../../../ui'
 import type { RunCaches } from '../../performance/cacheUses'
 import { jobs } from '../derive'
 import { CanvasNode } from './CanvasNode'
 import { NO_GRAPH } from './graph'
 import { useRunGraphQuery } from './graphApi'
-import { layoutOf, type Layout, type Wire } from './layout'
+import { layoutOf, type Flow, type Gaps, type Layout, type Wire } from './layout'
 import { marksOf } from './legend'
 import { Legend } from './Legend'
 import { isArrow, jobTowards, spotsOf } from './moves'
-import { hasNotes, notesOf, sizeOf, stateOf } from './node'
+import { hasNotes, isMoving, legWidth, longestOf, notesOf, sizeOf, stripRoom } from './node'
 import { PieceTips } from './PieceTips'
 import { chainOf, planOf, type Box } from './plan'
 import { createStage } from './stage'
-import { stripOf } from './strip'
+import { drawnPieces, stripOf } from './strip'
 import { useRunCaches } from './useRunCaches'
 import { ZoomTools } from './ZoomTools'
 import './canvas.css'
 
-const GAPS = { across: 84, down: 16, beside: 28 }
+const GAPS: Record<Flow, Gaps> = {
+  across: { across: 84, down: 16, beside: 28 },
+  down: { across: 52, down: 14, beside: 20 },
+}
 
 const waitsFor = (box: Box, names: ReadonlyMap<string, string>, before: readonly string[]): string => {
   const all = before.flatMap((id) => names.get(id) ?? [])
@@ -96,6 +101,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
   const [over, setOver] = useState<string | null>(null)
   const [at, setAt] = useState<number | null>(null)
   const near = useDeferredValue(over)
+  const flow = useExternalStore(stage.flow)
 
   const plan = useMemo(() => planOf(view.jobs ?? [], graph), [view.jobs, graph])
   const layout = useMemo(
@@ -103,19 +109,17 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
       layoutOf(
         plan.boxes.map((b) => {
           const [only] = b.legs
-          return sizeOf(b, only !== undefined && hasNotes(only.job, notesOf(only.job, caches, 0)))
+          return sizeOf(b, only !== undefined && hasNotes(only.job, notesOf(only.job, caches, 0)), flow)
         }),
         plan.links,
-        GAPS,
+        GAPS[flow],
+        flow,
       ),
-    [plan, caches],
+    [plan, caches, flow],
   )
   const spots = useMemo(() => spotsOf(plan.boxes, layout), [plan, layout])
   const chain = useMemo(() => (near === null ? null : chainOf(plan.links, near)), [plan, near])
-  const live = useMemo(
-    () => new Set(plan.boxes.filter((b) => stateOf(b) === 'live').map((b) => b.id)),
-    [plan],
-  )
+  const live = useMemo(() => new Set(plan.boxes.filter(isMoving).map((b) => b.id)), [plan])
   const crit = useMemo(
     () => new Set(plan.boxes.filter((b) => b.legs.some((l) => l.job.critical)).map((b) => b.id)),
     [plan],
@@ -133,14 +137,18 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
       ]),
     )
   }, [plan])
-  const marks = useMemo(
-    () =>
-      marksOf(
-        (view.jobs ?? []).map((j) => stripOf(j, caches, 0)),
-        crit.size > 1 && plan.links.length > 1 ? ['crit'] : [],
-      ),
-    [view.jobs, caches, crit, plan],
-  )
+  const marks = useMemo(() => {
+    const drawn = plan.boxes.flatMap((b) => {
+      const longest = longestOf(b, 0)
+      const room = stripRoom(b)
+      return b.legs.flatMap((l) => {
+        const strip = stripOf(l.job, caches, 0)
+        return drawnPieces(strip, b.legs.length > 1 ? legWidth(strip.total, longest, room) : room)
+      })
+    })
+    const path = layout.wires.some((w) => crit.has(w.to) && [...w.from].some((id) => crit.has(id)))
+    return marksOf(drawn, path && layout.wires.length > 1 ? ['crit'] : [])
+  }, [plan, layout, caches, crit])
 
   useLayoutEffect(
     function layThePicture() {
@@ -184,7 +192,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
       ?.focus({ preventScroll: true })
   }
   const land = (e: FocusEvent<HTMLElement>) => {
-    if (!e.target.matches(':focus-visible')) return
+    if (!focusedByKeyboard(e.target)) return
     const id = Number(e.target.dataset.job)
     const spot = spots.find((s) => s.job === id)
     if (!spot) return

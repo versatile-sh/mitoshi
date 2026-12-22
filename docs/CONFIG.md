@@ -171,7 +171,7 @@ detectors:
 | `url_file` | in place of `url_env`: the path of a file that holds the URL and nothing else, relative to the configuration file. It is read again for every message, so the address can be exchanged while the server runs. `token_file`, `routing_key_file` and `secret_file` do the same for the keys below |
 | `token_env` | `incident_io` and `opsgenie`: variable with the API token, required |
 | `routing_key_env` | `pagerduty`: variable with the Events v2 routing key, required |
-| `secret_env` | webhook only: variable with the signing secret, default `<url_env>_SECRET`. Start-up fails when it is empty |
+| `secret_env` | webhook only: variable with the signing secret, default `<url_env>_SECRET`. A webhook with `url_file` has no default: name `secret_env` or `secret_file`. Start-up fails when the secret is empty |
 | `on` | `failure` (conclusion failure or timed out), `regression` (a REG001 finding), `finding:<severity>` (a finding at or above it), `broken_test` and `flaky_rate:<0-99>` (see [Browser tests](#browser-tests)); default `failure` |
 | `repos` | the repositories the sink is told about, at most 200: `owner/name`, or `owner/*` for every repository of an owner. Without it the sink takes every repository the server follows, whichever organization owns it. An empty list is an error |
 | `name` | label in logs and in the interface; two sinks cannot have the same one |

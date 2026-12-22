@@ -124,13 +124,14 @@ describe('RankBars', () => {
     expect(html(<RankBars label="Slowest jobs" rows={rows} kind="seconds" />)).toContain('--v:0.25')
   })
 
-  it('has a pressed button per row when it narrows the page, and a link still wins', () => {
+  it('has a tick box per row when it narrows the page, and a link still wins', () => {
     const out = html(
       <RankBars label="Slowest jobs" rows={rows} kind="seconds" picked={['b']} onPick={() => undefined} />,
     )
     expect(out).toContain('has-picks')
-    expect(out).toMatch(/<button type="button"[^>]*aria-pressed="true"[^>]*>lint<\/button>/)
+    expect(out).toMatch(/<button type="button"[^>]*aria-pressed="true"[^>]*>.*<svg.*lint<\/button>/)
     expect(out.match(/<button/g)).toHaveLength(1)
+    expect(out.match(/ch-rank-tick/g)).toHaveLength(1)
   })
 
   it('keeps a bar for the smallest value and none for zero', () => {

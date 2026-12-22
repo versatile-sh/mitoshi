@@ -322,9 +322,18 @@
   }
 }
 @container page (max-width: 51.99rem) {
-  .page .cell[data-panel-size='fill'],
+  .page .cell[data-panel-size='fill'] {
+    flex: 1 0 auto;
+    max-block-size: none;
+  }
+  .page .cell > .cell-body {
+    max-block-size: none;
+    overflow-y: visible;
+    scrollbar-gutter: auto;
+    --pad-end: var(--pad-card);
+  }
   .page .cell[data-panel-size='fill'] > .cell-body {
-    flex-basis: auto;
+    flex: 1 0 auto;
   }
 }
 .page:has(
@@ -438,6 +447,131 @@
       z-index: calc(var(--z-sticky) + 1);
       background: var(--canvas);
     }
+  }
+}
+.page:has(> .page-bars) {
+  row-gap: 0;
+}
+.page-bars {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: calc(var(--z-sticky) + 1);
+  min-inline-size: 0;
+  background: var(--canvas);
+}
+.head {
+  position: relative;
+  min-inline-size: 0;
+}
+.head-name {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.head-bar {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-inline-size: 0;
+}
+.head.is-row > .head-bar {
+  min-block-size: calc(var(--control-height) + var(--space-3));
+  padding-inline: var(--gutter-page);
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+.head-facts {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--text-label);
+  white-space: nowrap;
+}
+.head-facts > * {
+  flex: none;
+}
+.head-facts > .chip {
+  flex: 0 1 auto;
+  min-inline-size: 3rem;
+}
+.head-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.head-state {
+  color: var(--fg-soft);
+  font-weight: 600;
+}
+.head-state.tone-ok {
+  color: var(--ok);
+}
+.head-state.tone-danger {
+  color: var(--failure);
+}
+.head-state:is(.tone-warn, .tone-queued) {
+  color: var(--queued);
+}
+.head-state:is(.tone-accent, .tone-info) {
+  color: var(--running);
+}
+.head-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+.head-progress {
+  position: absolute;
+  z-index: var(--z-raise);
+  inset-block-end: -1px;
+  inset-inline: 0;
+}
+.head-progress .meter {
+  block-size: 2px;
+  border-radius: 0;
+  background: transparent;
+}
+.head-progress .meter-fill {
+  border-radius: 0;
+  background: var(--running);
+}
+@media (max-width: 48rem) {
+  .page-bars {
+    display: contents;
+  }
+  .page-bars > .section-tabs {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--z-sticky);
+    background: var(--canvas);
+  }
+  .head-name:not(.is-short) {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    padding: var(--space-3) var(--gutter-page) 0;
+    clip-path: none;
+    font-size: var(--text-heading);
+    font-weight: 600;
+    line-height: var(--leading-tight);
+    text-wrap: balance;
+    white-space: normal;
+  }
+  .head.is-row > .head-bar {
+    flex-wrap: wrap;
+    padding-block: var(--space-2);
+  }
+  .head-facts {
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
   }
 }
 .page-titles {
@@ -776,6 +910,13 @@ h1.page-title {
 }
 .dt-wrap.is-stack {
   container: dt / inline-size;
+}
+a.row-link {
+  text-decoration: underline 1px var(--line-strong);
+  text-underline-offset: 0.2em;
+}
+:is(tr, li, article, .stat):hover a.row-link {
+  text-decoration-color: currentcolor;
 }
 .row-link::after {
   content: '';
@@ -1353,37 +1494,8 @@ h1.page-title {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.stat-strip {
-  gap: 0;
-  box-shadow: 0 0 0 1px var(--line);
-}
-.stat-strip .stat {
-  padding-block: var(--space-1) var(--space-3);
+.stat-strip > .stat {
   gap: var(--space-0);
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.stat-strip .stat.is-linked {
-  box-shadow: var(--ring-accent);
-}
-.stat-strip .stat + .stat {
-  border-inline-start: 1px solid var(--line);
-}
-@container page (max-width: 56rem) {
-  .stat-strip .stat:nth-child(odd) {
-    border-inline-start: 0;
-  }
-  .stat-strip .stat:nth-child(n + 3) {
-    border-block-start: 1px solid var(--line);
-  }
-}
-@container page (max-width: 23rem) {
-  .stat-strip .stat + .stat {
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--line);
-  }
 }
 .seg-ok {
   --seg: var(--chart-passed);

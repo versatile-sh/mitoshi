@@ -3,12 +3,24 @@ import { duration, plural } from '../../../lib/format'
 import type { JobView } from '../../../model/types'
 import { Icon, StatusIcon } from '../../../ui'
 import type { RunCaches } from '../../performance/cacheUses'
-import { groupLook, isWaiting, jobDuration } from '../derive'
+import { didRun, groupLook, isWaiting, jobDuration } from '../derive'
 import type { Placed } from './layout'
-import { hasNotes, legColumns, notesOf, speaker, spentOf, stateOf, type Notes } from './node'
+import {
+  hasNotes,
+  legNameWidth,
+  legWidth,
+  longestOf,
+  NODE_WIDTH,
+  notesOf,
+  speaker,
+  spentOf,
+  stateOf,
+  stripRoom,
+  type Notes,
+} from './node'
 import type { Box, Leg } from './plan'
 import { StripBar } from './StripBar'
-import { stripOf } from './strip'
+import { drawnPieces, stripOf } from './strip'
 
 export type CanvasNodeProps = {
   box: Box
@@ -20,8 +32,6 @@ export type CanvasNodeProps = {
   after: string
   dim: boolean
 }
-
-const LEG_FOLD = 0.015
 
 const timeOf = (job: JobView, drift: number): string =>
   isWaiting(job)
@@ -37,63 +47,68 @@ const NoteLine = ({ notes }: { notes: Notes }) => (
     {notes.hit > 0 ? (
       <span className="is-hit">
         <Icon name="bolt" size={12} />
-        {notes.hit} hit
+        {notes.hit}
+        <span className="cv-word">hit</span>
       </span>
     ) : null}
     {notes.miss > 0 ? (
       <span className="is-miss">
         <Icon name="bolt" size={12} />
-        {notes.miss} miss
+        {notes.miss}
+        <span className="cv-word">miss</span>
       </span>
     ) : null}
     {notes.wait > 0 ? (
       <span className="is-wait">
         <Icon name="clock" size={12} />
-        {duration(notes.wait)} waiting
+        {duration(notes.wait)}
+        <span className="cv-word">waiting</span>
       </span>
     ) : null}
   </span>
 )
 
-const LegRow = memo(
-  ({
-    leg,
-    caches,
-    drift,
-    longest,
-    picked,
-    stop,
-  }: {
-    leg: Leg
-    caches: RunCaches | undefined
-    drift: number
-    longest: number
-    picked: boolean
-    stop: boolean
-  }) => {
-    const { job, name } = leg
-    const spent = jobDuration(job, drift)
-    const strip = stripOf(job, caches, drift, Math.max(1, spent * LEG_FOLD))
-    return (
-      <li>
-        <button
-          type="button"
-          className="cv-leg"
-          data-job={job.id}
-          aria-pressed={picked}
-          tabIndex={stop ? 0 : -1}
-        >
-          <StatusIcon status={job.status} conclusion={job.conclusion} size={13} />
-          <span className="cv-leg-name" data-full={job.name}>
-            {name}
-          </span>
-          <StripBar strip={strip} share={longest > 0 ? strip.total / longest : 0} />
-          <em className="mono">{timeOf(job, drift)}</em>
-        </button>
-      </li>
-    )
-  },
-)
+type LegRowProps = {
+  leg: Leg
+  caches: RunCaches | undefined
+  drift: number
+  longest: number
+  room: number
+  picked: boolean
+  stop: boolean
+}
+
+const LegRow = memo(({ leg, caches, drift, longest, room, picked, stop }: LegRowProps) => {
+  const { job, name } = leg
+  const strip = stripOf(job, caches, drift)
+  const width = legWidth(strip.total, longest, room)
+  return (
+    <li>
+      <button
+        type="button"
+        className="cv-leg"
+        data-job={job.id}
+        aria-pressed={picked}
+        tabIndex={stop ? 0 : -1}
+      >
+        <StatusIcon status={job.status} conclusion={job.conclusion} size={13} />
+        <span className="cv-leg-name" data-full={job.name}>
+          {name}
+        </span>
+        {didRun(job) ? (
+          <StripBar
+            pieces={drawnPieces(strip, width)}
+            left={strip.left}
+            width={`max(12px, ${longest > 0 ? ((strip.total / longest) * 100).toFixed(2) : 0}%)`}
+          />
+        ) : (
+          <span />
+        )}
+        <em className="mono">{timeOf(job, drift)}</em>
+      </button>
+    </li>
+  )
+})
 
 /** One node of the canvas: a job with its strip and notes, or a matrix with one row for each of its jobs. */
 export const CanvasNode = memo(({ box, at, caches, drift, picked, stop, after, dim }: CanvasNodeProps) => {
@@ -104,10 +119,10 @@ export const CanvasNode = memo(({ box, at, caches, drift, picked, stop, after, d
   if (!open) return null
   const notes = single ? notesOf(single, caches, drift) : null
   const holds = box.legs.some((l) => l.job.id === picked)
-  const columns = legColumns(box.legs.length)
-  const longest = single
-    ? 0
-    : Math.max(...box.legs.map((l) => jobDuration(l.job, drift) + (l.job.progress?.eta_s ?? 0)))
+  const columns = Math.round(at.width / NODE_WIDTH)
+  const longest = longestOf(box, drift)
+  const room = stripRoom(box)
+  const strip = single && didRun(single) ? stripOf(single, caches, drift) : null
   const head = (
     <span className="cv-head">
       <StatusIcon status={look.status} conclusion={look.conclusion} size={14} />
@@ -138,7 +153,7 @@ export const CanvasNode = memo(({ box, at, caches, drift, picked, stop, after, d
         tabIndex={single && single.id === stop ? 0 : -1}
       >
         {head}
-        {single ? <StripBar strip={stripOf(single, caches, drift)} /> : null}
+        {strip ? <StripBar pieces={drawnPieces(strip, room)} left={strip.left} /> : null}
         {notes && single && hasNotes(single, notes) ? <NoteLine notes={notes} /> : null}
         <span className="visually-hidden">{after}</span>
       </button>
@@ -146,7 +161,10 @@ export const CanvasNode = memo(({ box, at, caches, drift, picked, stop, after, d
         <ul
           className="cv-legs"
           aria-label={`${box.name}, ${plural(box.legs.length, 'job')}`}
-          style={{ gridTemplateRows: `repeat(${Math.ceil(box.legs.length / columns)}, auto)` }}
+          style={{
+            gridTemplateRows: `repeat(${Math.ceil(box.legs.length / columns)}, auto)`,
+            ['--leg-name' as string]: `${legNameWidth(box)}px`,
+          }}
         >
           {box.legs.map((l) => (
             <LegRow
@@ -155,6 +173,7 @@ export const CanvasNode = memo(({ box, at, caches, drift, picked, stop, after, d
               caches={caches}
               drift={l.job.status === 'in_progress' ? drift : 0}
               longest={longest}
+              room={room}
               picked={l.job.id === picked}
               stop={l.job.id === stop}
             />

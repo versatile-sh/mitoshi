@@ -47,6 +47,11 @@ func (d *DiagSource) E2EReport(ctx context.Context, run model.Run, globs []strin
 	if err != nil {
 		return model.E2ERecord{}, err
 	}
+	for _, a := range list {
+		if !a.Expired {
+			rec.Artifacts++
+		}
+	}
 	skip := func(reason, name string, n int) {
 		rec.Coverage = append(rec.Coverage, model.CoverageNote{Reason: reason, Artifact: name, Count: n})
 	}
@@ -75,7 +80,7 @@ func (d *DiagSource) E2EReport(ctx context.Context, run model.Run, globs []strin
 	}
 	large := turn{slots: e2eLarge}
 	defer large.free()
-	held, notes, err := d.gather(ctx, run.Repo, base, wanted, &large)
+	held, notes, err := d.gather(ctx, run, base, wanted, &large)
 	if err != nil {
 		return model.E2ERecord{}, err
 	}

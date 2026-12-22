@@ -15,9 +15,11 @@ import {
   RepoName,
   Tooltip,
 } from '../../ui'
+import { ago } from '../fleet/ago'
 import { ClipText } from '../fleet/ClipText'
 import { FailureLog, OpenRun, Said } from './FailureLog'
 import { causeName, failKindLabel, failKindTone, type CauseRow, type FailedRow } from './fleetCauses'
+import '../fleet/openRow.css'
 
 const RUNS = 6
 const OLDER = 20
@@ -69,8 +71,6 @@ export const causeMarkdown = (c: CauseRow, base: string): string => {
   ].join('\n\n')
 }
 
-const ago = (iso: string, now: number): string => relative(iso, now).replaceAll(' ', '\u00a0')
-
 const keyOf = ({ run }: FailedRow): string => `${run.repo}/${run.id}/${run.attempt}`
 
 const runLabel = (r: RunSummary): string => (r.number ? `${r.workflow} #${r.number}` : r.workflow)
@@ -80,7 +80,7 @@ const Facts = ({ c, now }: { c: CauseRow; now: number }) => {
   const newest = rows[0]
   const oldest = rows.at(-1)
   return (
-    <dl className="fail-facts">
+    <dl className="open-facts">
       {cause.test && cause.title !== cause.test ? (
         <>
           <dt>What</dt>
@@ -107,7 +107,7 @@ const Facts = ({ c, now }: { c: CauseRow; now: number }) => {
           <dd>
             {rows.length > 1
               ? `${reachOf(c)}. First ${ago(oldest.at, now)}, last ${ago(newest.at, now)}`
-              : `Once, ${relative(newest.at, now)}`}
+              : `Once, ${ago(newest.at, now)}`}
           </dd>
         </>
       ) : null}
@@ -145,7 +145,7 @@ const RunPicker = ({ rows, picked, now, onPick }: RunPickerProps) => {
         ))}
       </ul>
       {older > 0 ? (
-        <Button variant="ghost" onClick={() => setMost(most + OLDER)}>
+        <Button onClick={() => setMost(most + OLDER)}>
           {`Show ${plural(Math.min(older, OLDER), 'older run')}`}
         </Button>
       ) : null}
@@ -153,14 +153,14 @@ const RunPicker = ({ rows, picked, now, onPick }: RunPickerProps) => {
   )
 }
 
-const Body = ({ c, now }: { c: CauseRow; now: number }) => {
+const Body = ({ c, base, now }: { c: CauseRow; base: string; now: number }) => {
   const { cause, rows } = c
   const [key, setKey] = useState('')
   const row = rows.find((r) => keyOf(r) === key) ?? rows[0]
   if (!row) return null
   const { run, at } = row
   return (
-    <div className="fail-open">
+    <div className="open-row">
       <section className="fail-log" aria-label={`Log lines of ${runLabel(run)}`}>
         <header className="fail-log-head">
           <b>{runLabel(run)}</b>
@@ -172,8 +172,14 @@ const Body = ({ c, now }: { c: CauseRow; now: number }) => {
         </header>
         <FailureLog run={run} cause={cause} />
       </section>
-      <div className="fail-side">
+      <div className="open-side">
         <Facts c={c} now={now} />
+        <CopyButton
+          text={() => causeMarkdown(c, base)}
+          subject="this cause for AI"
+          label="Copy for AI"
+          variant="secondary"
+        />
         {rows.length > 1 ? <RunPicker rows={rows} picked={row} now={now} onPick={setKey} /> : null}
       </div>
     </div>
@@ -226,19 +232,13 @@ export const CauseItem = ({
             </button>
           )}
         </Tooltip>
-        <CopyButton
-          text={() => causeMarkdown(c, base)}
-          subject="this cause for AI"
-          label="Copy for AI"
-          className="ins-copy"
-        />
         <span className="cause-reach" onClick={toggle}>
           <b>{plural(rows.length, 'run')}</b>
           {newest ? <RelativeTime at={newest.at} now={now} /> : null}
         </span>
       </h3>
       <Collapse open={open} id={bodyId}>
-        {opened ? <Body c={c} now={now} /> : null}
+        {opened ? <Body c={c} base={base} now={now} /> : null}
       </Collapse>
     </li>
   )

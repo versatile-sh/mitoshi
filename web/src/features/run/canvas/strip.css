@@ -2,14 +2,14 @@
   display: flex;
   align-items: center;
   gap: 1.5px;
-  block-size: 0.625rem;
+  block-size: calc(var(--line-size, 6px) + 4px);
   min-inline-size: 0;
 }
 .piece {
   position: relative;
   flex: 1 1 0;
   min-inline-size: 2px;
-  block-size: 6px;
+  block-size: var(--line-size, 6px);
   border-radius: 1.5px;
   background: var(--piece);
 }

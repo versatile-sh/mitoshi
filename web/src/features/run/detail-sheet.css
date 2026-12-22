@@ -1,0 +1,16 @@
+.drawer.run-sheet {
+  inline-size: min(40rem, calc(100dvw - var(--space-10)));
+}
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.sheet-actions > .btn {
+  margin-inline-start: calc(var(--space-3) * -1);
+}
+@media (max-width: 40rem) {
+  .drawer.run-sheet {
+    inline-size: 100dvw;
+  }
+}

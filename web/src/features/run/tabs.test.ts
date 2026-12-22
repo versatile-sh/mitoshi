@@ -5,6 +5,7 @@ import {
   failureLogJob,
   paneOf,
   resolveTab,
+  withFinding,
   withJob,
   withPane,
   withPipelineJob,
@@ -50,6 +51,14 @@ describe('the Tests tab', () => {
   it('is there for every run, so a run without a report says how to add one', () => {
     expect(resolveTab(run({ tab: 'tests' }), false)).toBe('tests')
     expect(resolveTab(run({ tab: 'tests' }), false, true)).toBe('tests')
+  })
+})
+
+describe('withFinding', () => {
+  it('keeps the open finding in the address, and closes it without leaving the tab', () => {
+    const open = withFinding(run({ tab: 'insights', job: 7 }), 'PAR001:9f2a')
+    expect(roundTrip(open)).toEqual(run({ tab: 'insights', job: 7, open: ['PAR001:9f2a'] }))
+    expect(withFinding(open)).toEqual(run({ tab: 'insights', job: 7 }))
   })
 })
 

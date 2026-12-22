@@ -117,4 +117,6 @@ Samplers authenticate with the job's OIDC token (`oidc.issuer`, `oidc.audience`)
 
 ## Sharing a local server
 
-`serve --addr 0.0.0.0:7788` is refused without `--allow-remote`. With it, the server prints a one-time URL (`/?access=...`); opening it sets a cookie for that browser. For more than one person use the team server.
+`serve --addr 0.0.0.0:7788` is refused without `--allow-remote`. With it, the server prints a one-time URL (`/?access=...`); opening it signs that browser in for 30 days, also when the server restarts. A server on `127.0.0.1` asks for the same when it may [act on GitHub](../CONFIG.md#github-actions).
+
+The URL works for one browser. For another one, start the server again: it prints a new URL, and the browsers that are signed in stay in. To sign all of them out, delete `browsers.json` in the state directory (`~/.local/state/mitoshi`) while the server is stopped. The file holds hashes, never what a browser sends. For more than one person use the team server.

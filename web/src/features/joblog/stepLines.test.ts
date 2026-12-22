@@ -70,6 +70,23 @@ describe('stepRanges', () => {
     expect(few.get(2)).toEqual({ from: 5, to: 17 })
   })
 
+  it('finds the steps by their names when the log does not start each of them', () => {
+    const partial = log(
+      '##[group]Set up job',
+      '##[endgroup]',
+      '##[group]Build vtc from this commit',
+      '##[endgroup]',
+      'built',
+      '##[group]Complete job',
+      '##[endgroup]',
+    )
+    const found = stepRanges(partial, steps)
+    expect(found.get(1)).toEqual({ from: 1, to: 2 })
+    expect(found.get(4)).toEqual({ from: 3, to: 5 })
+    expect(found.get(10)).toEqual({ from: 6, to: 7 })
+    expect(found.has(2)).toBe(false)
+  })
+
   it('ignores commands inside a composite action', () => {
     const nested = log(
       'Current runner version',

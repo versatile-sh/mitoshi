@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react'
+import { Icon } from '../../../ui/Icon'
 import { RouteLink } from '../../../ui/RouteLink'
 import { useFlip } from '../../../ui/useFlip'
 import { useChartSource } from '../source'
@@ -30,6 +31,9 @@ const Row = ({ row, peak, kind, picked, onPick }: RowProps) => {
           aria-pressed={picked?.includes(row.id) ?? false}
           onClick={() => onPick(row.id)}
         >
+          <span className="ch-rank-tick" aria-hidden>
+            {picked?.includes(row.id) ? <Icon name="check" size={12} /> : null}
+          </span>
           {row.label}
         </button>
       ) : (
@@ -48,7 +52,7 @@ const Row = ({ row, peak, kind, picked, onPick }: RowProps) => {
   )
 }
 
-/** Named things in the order of one number, each with its bar and its value: whole names, a link or a button per row, and rows that glide when the order changes. */
+/** Named things in the order of one number, each with its bar and its value: whole names, a link or a tick box per row, and rows that glide when the order changes. */
 export const RankBars = ({ label, kind, rows, picked, onPick }: RankBarsProps) => {
   const list = useRef<HTMLOListElement>(null)
   const figure = useChartSource(() => rankSource({ label, kind, rows }))

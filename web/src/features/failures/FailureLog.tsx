@@ -19,7 +19,7 @@ export const OpenRun = ({ run, cause }: { run: RunKey; cause?: Cause | undefined
   const f = cause ? failureOf(data?.failures ?? [], cause) : undefined
   return (
     <RouteLink
-      className="fail-open-run"
+      className="open-leave"
       to={runHref(keyOf(run), {
         tab: 'failures',
         ...(f ? { job: f.job_id } : {}),
@@ -52,11 +52,8 @@ export const FailureLog = ({ run, cause }: { run: RunKey; cause: Cause }) => {
         {isLoading ? <code className="ex-line muted">Reading the lines around it</code> : null}
       </pre>
       {isError ? (
-        <p className="fail-note">
-          The lines around it could not be read.{' '}
-          <Button variant="ghost" onClick={() => void refetch()}>
-            Try again
-          </Button>
+        <p className="open-note">
+          The lines around it could not be read. <Button onClick={() => void refetch()}>Try again</Button>
         </p>
       ) : null}
     </>
@@ -67,7 +64,7 @@ export const FailureLog = ({ run, cause }: { run: RunKey; cause: Cause }) => {
 export const ReadingLog = () => (
   <div className="fail-lines is-reading" role="status">
     <Skeleton lines={4} />
-    <p className="fail-note">Reading the logs of this run from GitHub.</p>
+    <p className="open-note">Reading the logs of this run from GitHub.</p>
   </div>
 )
 

@@ -2,7 +2,6 @@ import { href, type Route } from '../app/route'
 import { nameOf, ownerOf } from '../lib/repo'
 import type { Run } from '../model/types'
 import type { IconName } from '../ui'
-import { repoTabIcon, repoTabLabel } from '../features/scope/tabs'
 import { settingsSectionInfos } from '../features/settings/tabs'
 import { navPage, navPageOf } from './nav'
 
@@ -21,6 +20,7 @@ export type Crumb = {
 export type CrumbContext = {
   runName?: string | undefined
   runState?: CrumbState | undefined
+  prTitle?: string | undefined
 }
 
 const repoCrumb = (repo: string): Crumb => {
@@ -38,13 +38,17 @@ const pageCrumb = (route: Route): Crumb => {
   return { key: 'page', label: item?.label ?? 'Home', icon: item?.icon ?? 'home' }
 }
 
+const reposCrumb = (): Crumb => ({
+  key: 'repos',
+  label: navPage('repos')?.label ?? 'Repositories',
+  icon: 'repo',
+  href: href({ name: 'repos' }),
+})
+
 const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
   switch (route.name) {
     case 'repo':
-      return [
-        repoCrumb(route.repo),
-        { key: 'tab', label: repoTabLabel[route.tab], icon: repoTabIcon[route.tab] },
-      ]
+      return [reposCrumb(), repoCrumb(route.repo)]
     case 'run': {
       const run: Crumb = {
         key: 'run',
@@ -71,7 +75,11 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
           icon: 'pr',
           href: href({ name: 'repo', repo: route.repo, tab: 'prs' }),
         },
-        { key: 'pr', label: `#${route.number}`, icon: 'pr' },
+        {
+          key: 'pr',
+          label: ctx.prTitle ? `#${route.number} ${ctx.prTitle}` : `#${route.number}`,
+          icon: 'pr',
+        },
       ]
     case 'queue':
     case 'trends':

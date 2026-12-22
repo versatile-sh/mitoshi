@@ -1,0 +1,194 @@
+.finding-list {
+  container-type: inline-size;
+  margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0;
+  margin-inline-end: calc(min(var(--space-2), var(--pad-end, var(--space-2))) * -1);
+  padding: 0;
+  list-style: none;
+}
+.finding-row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-0) var(--space-3);
+  inline-size: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-key);
+  background: transparent;
+  font-size: var(--text-label);
+  text-align: start;
+  cursor: pointer;
+}
+.finding-row:hover {
+  background: var(--wash);
+}
+.finding-row.is-selected {
+  background: var(--accent-soft);
+}
+.finding-row[data-keyboard-focus]:focus-visible {
+  outline-offset: -2px;
+}
+.finding-row > .badge {
+  justify-self: start;
+}
+.finding-name {
+  display: grid;
+  gap: var(--space-0);
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.finding-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.finding-place {
+  overflow: hidden;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.finding-save {
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.finding-gaps {
+  margin: var(--space-4) 0 0;
+  max-inline-size: var(--measure);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-wrap: pretty;
+}
+.finding-gaps .icon {
+  vertical-align: -0.125em;
+}
+.finding {
+  container: finding / inline-size;
+  display: grid;
+  gap: var(--space-4);
+  max-inline-size: 64rem;
+  font-size: var(--text-label);
+  grid-template-columns: minmax(0, 1fr);
+}
+.finding p {
+  margin: 0;
+}
+.finding-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  color: var(--muted);
+}
+.finding-facts > :is(b, .finding-where) {
+  color: var(--fg);
+}
+.finding-facts b {
+  font-weight: 600;
+}
+.finding-lead {
+  max-inline-size: var(--measure);
+  text-wrap: pretty;
+}
+.versus {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.versus-row {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) 4.5rem;
+  align-items: center;
+  gap: var(--space-3);
+}
+.versus-label,
+.versus-verdict {
+  color: var(--muted);
+}
+.versus-verdict {
+  padding-inline-start: calc(9.5rem + var(--space-3));
+  font-size: var(--text-meta);
+}
+.versus-track {
+  display: block;
+  block-size: 0.5rem;
+  border-radius: var(--radius-bar);
+  background: var(--sunken);
+}
+.versus-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: var(--radius-bar);
+  background: var(--control-line);
+}
+.versus-fill.is-now {
+  background: var(--warn);
+}
+.versus-value {
+  text-align: end;
+  white-space: nowrap;
+}
+.finding-lines {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+}
+.finding-lines > dt {
+  color: var(--muted);
+}
+.finding-lines > dd {
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.finding-lines > dd > p,
+.finding-lines > dd:not(:has(> *)) {
+  max-inline-size: var(--measure);
+}
+.finding-numbers {
+  display: grid;
+  gap: var(--space-1);
+  max-inline-size: 24rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.finding-numbers > li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+@container (max-width: 26rem) {
+  .finding-row {
+    grid-template-columns: 4rem minmax(0, 1fr);
+    align-items: start;
+  }
+  .finding-save {
+    grid-column: 2;
+  }
+}
+@container finding (max-width: 34rem) {
+  .versus-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+  }
+  .versus-track {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .versus-verdict {
+    padding-inline-start: 0;
+  }
+  .finding-lines {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .finding-lines > dd {
+    margin-block-end: var(--space-3);
+  }
+}

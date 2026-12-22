@@ -525,7 +525,9 @@
   block-size: 3.5rem;
   padding-inline: calc(var(--rail-col) - var(--req-ring) / 2) var(--space-3);
   overflow: clip;
+  border: 0;
   border-radius: 0;
+  background: transparent;
 }
 .req.is-waiting {
   border-block-end: 1px solid var(--line);
@@ -655,6 +657,7 @@
   block-size: 2.5rem;
   padding-inline: calc(var(--rail-col) - var(--space-2) - var(--avatar-md) / 2) var(--space-2);
   overflow: clip;
+  border: 0;
   background: transparent;
   color: var(--fg);
 }
@@ -739,6 +742,14 @@
   align-items: center;
   gap: var(--space-3);
   min-inline-size: 0;
+}
+.topbar:has(> .topbar-page > .head-bar) > .crumbs {
+  flex: 99 0 12rem;
+  max-inline-size: max-content;
+}
+.topbar-page:has(> .head-bar) {
+  flex: 1 1 auto;
+  max-inline-size: none;
 }
 .crumb-list {
   display: flex;
@@ -908,43 +919,28 @@ a.crumb:hover {
   min-block-size: var(--vars-height);
   padding: var(--space-2) var(--gutter-page);
 }
-.page-tools > .vars {
+:is(.page-tools, .section-tools) > .vars {
   inline-size: auto;
   max-inline-size: none;
   margin: 0;
   min-block-size: auto;
   padding: 0;
 }
-.page-tools:has(> .vars.is-folded) {
-  flex: 1 1 auto;
-}
-.vars.is-folded {
-  display: block;
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
-.vars-row {
-  display: flex;
-  gap: var(--space-2);
-}
-.vars-row > :first-child {
-  flex: 0 1 auto;
-}
-.vars-row > :last-child {
-  flex: none;
-}
-.vars-row > :first-child,
-.vars-row > :first-child > .btn {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-.vars-rest {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding-block-start: var(--space-2);
-  inline-size: 0;
-  min-inline-size: 100%;
+@media (max-width: 40rem) {
+  .vars {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+  .vars > .popover {
+    flex: none;
+  }
+  .vars > .popover:first-child {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+  }
+  .vars > .popover:last-child .chip-key {
+    display: none;
+  }
 }
 
 .shortcut-list {
@@ -970,11 +966,18 @@ a.crumb:hover {
   .crumb-list > li:not(:nth-last-child(-n + 3)) {
     display: none;
   }
+  .topbar-page {
+    flex: 0 0 auto;
+    max-inline-size: none;
+  }
   .topbar-page:empty {
     display: none;
   }
-  .crumbs {
-    flex: 1 1 0;
+  .topbar > .btn {
+    flex: none;
+  }
+  .topbar-tools {
+    margin-inline-start: auto;
   }
   .crumb[aria-current] .crumb-text {
     display: -webkit-box;
@@ -1004,6 +1007,9 @@ a.crumb:hover {
   }
   .refresh .popover {
     display: none;
+  }
+  .refresh > .btn {
+    border-radius: var(--radius-key);
   }
   .shortcut-row {
     grid-template-columns: max-content 1fr;

@@ -107,7 +107,46 @@ describe('the layout of a canvas', () => {
     expect(performance.now() - start).toBeLessThan(400)
   })
 
+  it('is never taller than its tallest stage, wherever the boxes would like to stand', () => {
+    const l = layoutOf(
+      [box('a', 200), box('b', 52), box('c', 52), box('d', 200), box('e', 52)],
+      [link('a', 'c'), link('b', 'd'), link('b', 'e'), link('c', 'd')],
+      GAPS,
+    )
+    expect(l.height).toBeLessThanOrEqual(200 + 16 + 52 + 16 + 6)
+    expect(overlaps(l)).toEqual([])
+  })
+
   it('survives a loop', () => {
     expect(layoutOf([box('a'), box('b')], [link('a', 'b'), link('b', 'a')], GAPS).boxes.size).toBe(2)
+  })
+})
+
+describe('the layout for a narrow screen', () => {
+  const boxes = [
+    box('a'),
+    ...Array.from({ length: 6 }, (_, i) => box(`b${i}`, 52 + i * 20)),
+    box('c', 160),
+    box('d', 90),
+  ]
+  const links = [...Array.from({ length: 6 }, (_, i) => link('a', `b${i}`)), link('b0', 'c'), link('b1', 'd')]
+
+  it('runs from top to bottom', () => {
+    const l = layoutOf(boxes, links, GAPS, 'down')
+    for (const { from, to } of links)
+      expect(at(l, to).y).toBeGreaterThanOrEqual(at(l, from).y + at(l, from).height + GAPS.beside)
+    expect(overlaps(l)).toEqual([])
+  })
+
+  it('keeps the size of every box and stays much narrower', () => {
+    const l = layoutOf(boxes, links, GAPS, 'down')
+    for (const b of boxes) expect(at(l, b.id)).toMatchObject({ width: b.width, height: b.height })
+    for (const b of l.boxes.values()) expect(b.x + b.width).toBeLessThanOrEqual(l.width)
+    expect(l.width).toBeLessThan(4 * 264)
+  })
+
+  it('leads its links down', () => {
+    const l = layoutOf([box('a'), box('b')], [link('a', 'b')], GAPS, 'down')
+    expect(l.wires.map((w) => w.path)).toEqual(['M132 52C132 92 132 92 132 132'])
   })
 })

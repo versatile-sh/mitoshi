@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { dotPatch, fitView, heldView, limitsOf, revealView, zoomAt, type View } from './viewport'
+import {
+  detailAt,
+  dotPatch,
+  fitView,
+  heldView,
+  limitsOf,
+  revealView,
+  textScale,
+  zoomAt,
+  type View,
+} from './viewport'
 
 const stage = { width: 1000, height: 600 }
 
@@ -76,6 +86,25 @@ describe('moving around', () => {
   it('shows the start of a part bigger than the stage', () => {
     const next = revealView({ x: 0, y: 0, z: 1 }, { x: 50, y: 0, width: 4000, height: 50 }, stage)
     expect(next.x).toBe(24 - 50)
+  })
+})
+
+describe('text far out', () => {
+  it('keeps a name of 13 px readable from the size of a phone up', () => {
+    for (let z = 0.4; z < 2.5; z += 0.01) expect(13 * textScale(z) * z).toBeGreaterThan(10)
+  })
+
+  it('never grows on the way in by more than a small step', () => {
+    for (let z = 0.4; z < 0.82; z += 0.01) expect(13 * textScale(z) * z).toBeLessThan(11.5)
+  })
+
+  it('takes few steps, so that a zoom writes the nodes again only now and then', () => {
+    const steps = new Set(Array.from({ length: 200 }, (_, i) => textScale(0.1 + i / 100)))
+    expect(steps.size).toBeLessThan(12)
+  })
+
+  it('tells less the further out it goes', () => {
+    expect([1, 0.6, 0.3].map(detailAt)).toEqual(['all', 'most', 'names'])
   })
 })
 

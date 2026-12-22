@@ -21,9 +21,9 @@ type Alerts interface {
 	ObserveTests(v notify.TestsView)
 }
 
-func (s *Service) keep(ctx context.Context, run model.Run, rec model.E2ERecord) error {
+func (s *Service) keep(ctx context.Context, run model.Run, rec model.E2ERecord, again bool) error {
 	steps, ok := s.store.(model.E2EStepper)
-	if !ok || rec.RefClass != model.RefDefault || s.cfg.Alerts == nil || !s.cfg.Alerts.TakesTests(run.Repo) {
+	if again || !ok || rec.RefClass != model.RefDefault || s.cfg.Alerts == nil || !s.cfg.Alerts.TakesTests(run.Repo) {
 		return s.store.PutE2E(ctx, rec)
 	}
 	aside := s.quarantine(ctx, run.Repo)
