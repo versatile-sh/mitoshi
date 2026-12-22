@@ -209,6 +209,18 @@ func (t *turn) take(ctx context.Context) error {
 	}
 }
 
+func (t *turn) try() bool {
+	if t.held {
+		return true
+	}
+	select {
+	case t.slots <- struct{}{}:
+		t.held = true
+	default:
+	}
+	return t.held
+}
+
 func (t *turn) free() {
 	if t.held {
 		<-t.slots
