@@ -20,8 +20,10 @@ var now = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 
 type pgLike struct {
 	model.Store
-	inner  store.PreferencesEraser
-	prefs  store.Preferences
+	inner store.PreferencesEraser
+	prefs store.Preferences
+	model.FollowStore
+	store.FollowsEraser
 	actors []model.ActorMatch
 	blobs  []string
 }
@@ -32,7 +34,7 @@ func newPGLike(t *testing.T) *pgLike {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &pgLike{Store: st, inner: st.(store.PreferencesEraser), prefs: st.(store.Preferences)}
+	return &pgLike{Store: st, inner: st.(store.PreferencesEraser), prefs: st.(store.Preferences), FollowStore: st.(model.FollowStore), FollowsEraser: st.(store.FollowsEraser)}
 }
 
 func (p *pgLike) ErasePreferences(ctx context.Context, user string) (bool, error) {
@@ -128,6 +130,11 @@ func userService(t *testing.T) (*Service, *pgLike, *state.Stores, conv.Store) {
 	if err := st.PutPreferences(ctx, "github\x00bob", []byte(`{}`)); err != nil {
 		t.Fatal(err)
 	}
+	for _, user := range []string{"github\x00alice", "github\x00bob"} {
+		if _, err := st.PutFollow(ctx, model.Follow{Person: keyOf(t, user), Repo: "acme/web", ID: 7, FollowedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	svc := &Service{
 		Store: st, Chats: chats, Now: func() time.Time { return now },
 		Identity: Identity{
@@ -142,6 +149,24 @@ func userService(t *testing.T) (*Service, *pgLike, *state.Stores, conv.Store) {
 	return svc, st, ss, chats
 }
 
+func keyOf(t *testing.T, user string) string {
+	t.Helper()
+	key, err := store.UserKey(user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
+func followed(t *testing.T, st *pgLike, user string) int {
+	t.Helper()
+	rows, err := st.Follows(context.Background(), keyOf(t, user))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(rows)
+}
+
 func TestUserErasureDryRunCountsAndChangesNothing(t *testing.T) {
 	t.Parallel()
 	svc, st, ss, _ := userService(t)
@@ -150,7 +175,7 @@ func TestUserErasureDryRunCountsAndChangesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]int{"sessions": 2, "identity_links": 1, "mcp_sessions": 1, "ai_conversations": 2, "user_preferences": 1, "audit": 7}
+	want := map[string]int{"sessions": 2, "identity_links": 1, "mcp_sessions": 1, "ai_conversations": 2, "user_preferences": 1, "run_follows": 1, "audit": 7}
 	for k, v := range want {
 		if rep.Tables[k] != v {
 			t.Errorf("%s = %d, want %d (all %v)", k, rep.Tables[k], v, rep.Tables)
@@ -165,6 +190,9 @@ func TestUserErasureDryRunCountsAndChangesNothing(t *testing.T) {
 	}
 	if _, found, _ := st.GetPreferences(ctx, "github\x00alice"); !found {
 		t.Fatal("a dry run deleted preferences")
+	}
+	if n := followed(t, st, "github\x00alice"); n != 1 {
+		t.Fatalf("a dry run left %d followed runs", n)
 	}
 }
 
@@ -194,6 +222,9 @@ func TestUserErasureRemovesThePersonAndNobodyElse(t *testing.T) {
 	}
 	if _, found, _ := st.GetPreferences(ctx, "github\x00bob"); !found {
 		t.Fatal("another user's preferences were removed")
+	}
+	if mine, theirs := followed(t, st, "github\x00alice"), followed(t, st, "github\x00bob"); mine != 0 || theirs != 1 {
+		t.Fatalf("followed runs left: %d of the person, %d of somebody else", mine, theirs)
 	}
 	left, err := chats.(conv.OwnerEraser).EraseOwners(ctx, model.ActorsOf("", "idp-2"), true)
 	if err != nil || left.Conversations != 1 {

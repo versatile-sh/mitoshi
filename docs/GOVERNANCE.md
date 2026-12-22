@@ -144,8 +144,8 @@ Finished jobs have their samples sealed into one compressed chunk (`sample_chunk
 
 | Scope | Body | Removes |
 | --- | --- | --- |
-| Person | `{"login":"octocat"}` or `{"sub":"..."}` | live sessions (and the sign-in is blocked for ten minutes), the identity link, MCP sessions, assistant conversations, messages and usage, the personal settings document, and the person's name in the audit log, the settings history and the quarantine list |
-| Repository | `{"repo":"acme/web"}` | runs, jobs, samples and their chunks, log lines and log index, analyses, completion claims, quarantine state, queued jobs that name it, cached GitHub responses for it, embeddings, and the log objects no other repository of the tenant uses (objects are content-addressed, so a shared one stays) |
+| Person | `{"login":"octocat"}` or `{"sub":"..."}` | live sessions (and the sign-in is blocked for ten minutes), the identity link, MCP sessions, assistant conversations, messages and usage, the personal settings document, the runs the person follows, and the person's name in the audit log, the settings history and the quarantine list |
+| Repository | `{"repo":"acme/web"}` | runs, jobs, samples and their chunks, log lines and log index, analyses, completion claims, quarantine state, who follows its runs, queued jobs that name it, cached GitHub responses for it, embeddings, and the log objects no other repository of the tenant uses (objects are content-addressed, so a shared one stays) |
 | Organisation | `{"owner":"acme"}` | everything of the tenant, every object under `t/<tenant>/`, the assistant data of the tenant and the tenant's settings versions |
 
 Every call takes `"dry_run":true` and then answers `{scope,target,dry_run,tables,blobs,total,confirm}` and changes nothing. A real run needs `"confirm"` equal to the `confirm` value the preview returned (the login, `owner/name` or the owner, case-insensitive). An admin cannot erase the account they are signed in with.

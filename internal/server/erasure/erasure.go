@@ -278,6 +278,9 @@ func (s *Service) eraseUser(ctx context.Context, t Target, dry bool, rep *Report
 	if err := s.erasePreferences(ctx, login, sub, dry, rep); err != nil {
 		return err
 	}
+	if err := s.eraseFollows(ctx, login, sub, dry, rep); err != nil {
+		return err
+	}
 	res, err := actors.EraseActors(ctx, who, dry)
 	for k, n := range res.Rows {
 		rep.add(k, n)
@@ -372,6 +375,28 @@ func (s *Service) erasePreferences(ctx context.Context, login, sub string, dry b
 			}
 			if found {
 				rep.add("user_preferences", 1)
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Service) eraseFollows(ctx context.Context, login, sub string, dry bool, rep *Report) error {
+	fe, ok := s.Store.(store.FollowsEraser)
+	if !ok {
+		return nil
+	}
+	for _, provider := range s.Identity.providers() {
+		for _, subject := range []string{sub, login} {
+			if subject == "" {
+				continue
+			}
+			n, err := fe.EraseFollows(ctx, provider+"\x00"+subject, dry)
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				rep.add("run_follows", n)
 			}
 		}
 	}
