@@ -52,9 +52,14 @@ type viewer interface {
 	RunView(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error)
 }
 
+type pullFinder interface {
+	PullOfRun(ctx context.Context, run model.Run) (model.RunPull, bool, error)
+}
+
 type engineViewer struct {
 	src model.Source
 	eng *engine.Engine
+	browserReader
 }
 
 func (e engineViewer) WorkflowText(ctx context.Context, run model.Run) (string, error) {
@@ -133,14 +138,17 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
 		return 2
 	}
-	n, err := cfg.Notifier(ctx, notify.Options{Getenv: os.Getenv, Now: time.Now, Logger: slog.New(slog.NewTextHandler(stderr, nil))})
+	log := slog.New(slog.NewTextHandler(stderr, nil))
+	n, err := cfg.Notifier(ctx, notify.Options{Getenv: os.Getenv, Now: time.Now, Logger: log})
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
 		return 2
 	}
 	defer n.Close()
 	o.notify = n
-	v := engineViewer{src: src, eng: eng}
+	v := engineViewer{src, eng, browserReader{
+		reports: github.NewDiagSource(src, c, nil), globs: cfg.TestArtifactGlobs(), here: os.Getenv("GITHUB_RUN_ID"), log: log,
+	}}
 	if err := execute(ctx, o, repo, id, attempt, v, c, os.Getenv("GITHUB_STEP_SUMMARY"), stdout); err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
 		return exitCode(err)
@@ -163,7 +171,8 @@ func execute(ctx context.Context, o options, repo string, id int64, attempt int,
 	if err != nil {
 		return err
 	}
-	md := Markdown(view)
+	tests := o.browserTests(ctx, v, view.Run)
+	md := tests.section(view.Run.URL) + Markdown(view)
 	if o.format == "prompt" {
 		in := PromptInput{View: view}
 		if wt, ok := v.(interface {
@@ -193,7 +202,11 @@ func execute(ctx context.Context, o options, repo string, id int64, attempt int,
 		if view.Run.SHA == "" {
 			return errors.New("--comment: the run has no head SHA")
 		}
-		if err := upsertComments(ctx, api, repo, view.Run.SHA, md); err != nil {
+		var ofFork pullLookup
+		if f, ok := v.(pullFinder); ok {
+			ofFork = func(ctx context.Context) (model.RunPull, bool, error) { return f.PullOfRun(ctx, view.Run) }
+		}
+		if err := upsertComments(ctx, api, repo, view.Run.SHA, md, ofFork); err != nil {
 			return err
 		}
 	}

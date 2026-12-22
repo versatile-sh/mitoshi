@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // Marker is the first line of the pull request comment this tool owns.
@@ -71,13 +73,30 @@ func capBody(body string) string {
 	return cut + truncationNote
 }
 
-func upsertComments(ctx context.Context, api ghAPI, repo, sha, markdown string) error {
+type pullLookup func(ctx context.Context) (model.RunPull, bool, error)
+
+func pullsOf(ctx context.Context, api ghAPI, repo, sha string, ofFork pullLookup) ([]pullRef, error) {
 	var pulls []pullRef
 	if err := api.GetJSON(ctx, fmt.Sprintf("/repos/%s/commits/%s/pulls", repo, sha), &pulls); err != nil {
-		return fmt.Errorf("list pull requests: %w", err)
+		return nil, fmt.Errorf("list pull requests: %w", err)
 	}
-	if len(pulls) == 0 {
-		return nil
+	if len(pulls) > 0 || ofFork == nil {
+		return pulls, nil
+	}
+	p, ok, err := ofFork(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("find the pull request of the run: %w", err)
+	}
+	if !ok {
+		return nil, nil
+	}
+	return []pullRef{{Number: p.Number}}, nil
+}
+
+func upsertComments(ctx context.Context, api ghAPI, repo, sha, markdown string, ofFork pullLookup) error {
+	pulls, err := pullsOf(ctx, api, repo, sha, ofFork)
+	if err != nil || len(pulls) == 0 {
+		return err
 	}
 	body := capBody(Marker + "\n" + markdown)
 	me := resolveIdentity(ctx, api)
