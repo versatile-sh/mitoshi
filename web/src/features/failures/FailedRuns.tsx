@@ -8,6 +8,7 @@ import { FailureLog, OpenRun, ReadingLog, Said, useRunLog } from './FailureLog'
 import { causeName, failKindLabel, failKindTone, reasonOf, type FailedRow } from './fleetCauses'
 import { causeOf } from './logLines'
 import type { Cause } from './report'
+import '../fleet/openRow.css'
 
 const LOGS = 3
 
@@ -27,7 +28,7 @@ const Causes = ({ row, found }: { row: FailedRow; found: Why[] }) => {
           </header>
           <FailureLog run={row.run} cause={cause} />
           {cause.hint ? (
-            <p className="fail-note">
+            <p className="open-note">
               <Said text={cause.hint} />
             </p>
           ) : null}
@@ -46,18 +47,15 @@ const Whys = ({ row }: { row: FailedRow }) => {
   if (isLoading) return <ReadingLog />
   if (isError)
     return (
-      <p className="fail-note">
-        Its logs could not be read.{' '}
-        <Button variant="ghost" onClick={() => void refetch()}>
-          Try again
-        </Button>
+      <p className="open-note">
+        Its logs could not be read. <Button onClick={() => void refetch()}>Try again</Button>
       </p>
     )
   const found = (data?.failures ?? []).map((f): Why => ({ cause: causeOf(f, row.run.repo), jobs: [] }))
   return found.length > 0 ? (
     <Causes row={row} found={found} />
   ) : (
-    <p className="fail-note">The logs of this run named no cause.</p>
+    <p className="open-note">The logs of this run named no cause.</p>
   )
 }
 
@@ -71,16 +69,16 @@ const Facts = ({ row }: { row: FailedRow }) => {
     ['Took', run.duration_s > 0 ? duration(run.duration_s) : ''],
   ].filter((f): f is [string, string] => Boolean(f[1]))
   return (
-    <div className="fail-side">
-      <dl className="fail-facts">
+    <div className="open-side">
+      <dl className="open-facts">
         {facts.map(([key, value]) => (
-          <div key={key} className="fail-fact">
+          <div key={key} className="open-fact">
             <dt>{key}</dt>
             <dd>{value}</dd>
           </div>
         ))}
         {jobs.length > 0 ? (
-          <div className="fail-fact">
+          <div className="open-fact">
             <dt>{jobs.length === 1 ? 'Job' : 'Jobs'}</dt>
             <dd>
               {jobs.map((j) => (
@@ -143,8 +141,8 @@ export const FailedRunItem = ({ row, defaultOpen = false }: { row: FailedRow; de
       </h3>
       <Collapse open={open} id={bodyId}>
         {opened ? (
-          <div className="fail-open">
-            <div className="fail-logs">
+          <div className="open-row">
+            <div className="open-main">
               <Whys row={row} />
             </div>
             <Facts row={row} />

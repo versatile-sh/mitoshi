@@ -15,7 +15,7 @@ const severityTone: Record<Severity, Tone> = {
   critical: 'danger',
   high: 'danger',
   medium: 'warn',
-  low: 'info',
+  low: 'neutral',
   info: 'neutral',
 }
 

@@ -777,6 +777,13 @@ h1.page-title {
 .dt-wrap.is-stack {
   container: dt / inline-size;
 }
+a.row-link {
+  text-decoration: underline 1px var(--line-strong);
+  text-underline-offset: 0.2em;
+}
+:is(tr, li, article, .stat):hover a.row-link {
+  text-decoration-color: currentcolor;
+}
 .row-link::after {
   content: '';
   position: absolute;
