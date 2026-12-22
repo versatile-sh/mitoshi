@@ -46,7 +46,7 @@ Runner samples are not recorded for act runs.
 mitoshi serve --open
 ```
 
-Open **Local runs** (`g` then `m`). `serve` follows the local repositories it finds in the store on its own; no `--repo` is needed. While `run` works, samples are pushed live to the open dashboard.
+Open **Runs**, Local (`g` then `m`). `serve` follows the local repositories it finds in the store on its own; no `--repo` is needed. While `run` works, samples are pushed live to the open dashboard.
 
 ## Flags
 

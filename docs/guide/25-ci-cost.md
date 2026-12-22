@@ -1,6 +1,6 @@
 # CI cost
 
-**CI cost** (`#/cost`, under Analyze) turns the completed runs of the selected time range into billable minutes and money, rolled up per repository, workflow and runner class. It reports what the runs spent. It makes no claim about what could be saved: for that, read the findings in [Insights](09-detectors-and-diagnosis.md).
+**CI cost** (`#/cost`, the Cost view of **Performance**) turns the completed runs of the selected time range into billable minutes and money, rolled up per repository, workflow and runner class. It reports what the runs spent. It makes no claim about what could be saved: for that, read the findings in [Insights](09-detectors-and-diagnosis.md).
 
 The page follows the time range and the organization of the top bar. It never opens a repository on its own: it covers every repository you may read, and the repository, workflow and branch-type variables narrow it when each names one value.
 

@@ -71,6 +71,6 @@ A missing or failed delivery is reported by the `OPS001` detector. Without an Ap
 | Run sources | The states above, per repository |
 | Notification sinks | The configured sinks, by host only; edit them in the file ([alerting](21-alerting.md)) |
 
-Settings, **Tokens and connection** repeats the run data source and shows where the GitHub token comes from, its rate limit and the sampler ingest token. Token values are never shown.
+Settings, **Connections**, Tokens repeats the run data source and shows where the GitHub token comes from, its rate limit and the sampler ingest token. Token values are never shown.
 
 See also [Concepts](14-concepts.md#data-sources-polling-and-webhooks) and [local runs](05-local-runs.md).
