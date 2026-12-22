@@ -183,6 +183,21 @@ Every panel of a repository page and of a fleet page follows the panel contract 
 - Two panels in one row share the row height (grid stretch, no `align-items: start`); the shorter one keeps its rows at the top and does not stretch its content.
 - Settings cards sit in a fill grid with a 26rem minimum (`.st-cols`) and share the height of their row, so the cards of a row end together; a short last row grows to the full width. A card that sits alone in the panel, outside a grid, is at most `--st-card-max` (48rem) wide.
 
+## Fleet pages
+
+Insights, Failures, Logs, Repositories and Pull requests answer for every followed repository as soon as they open. None of them asks for a repository first.
+
+- **One shape.** The head carries the filters of the bar (repository, workflow) and the actions; four figures say how things stand; one main list under them says what to do about it. Where there is room for lists (`useRoomForLists`) the list and what stands beside it are a frame and scroll inside; without it the page scrolls and the list is cut to its first rows with a button for more.
+- **Filters of one page live in its address** after the hash (`useHashQuery`): `#/insights?severity=high&new=1`. A link, a saved bookmark and the back button keep them, and a change replaces the address without moving the page.
+- **A chart is a filter.** A bar of `RankBars` with `onPick` narrows the page and shows itself as pressed; the others go pale and keep their value, so the reader can still compare. A chart is not narrowed by the filter it sets.
+- **Coverage is said, never hidden** (`ReadMore`): how many runs of the window were read, and a button for the next ones. Reading costs GitHub requests, so it never starts on its own; when GitHub holds them the button is off and the sentence says until when.
+- **CSV** (`saveCsv`) and **Copy all for AI** take the list as it is filtered.
+
+| Page: panel | Size | Behaviour |
+|---|---|---|
+| Insights: By impact | `fill`; `grow` without room | the ranked list, 50 rows at a time in a frame and 14 without room; the row of a list of several repositories names its repository and mounts its details when it is first opened |
+| Insights: Savings by detector, Savings by repository | `fill` | two halves of the side column, at most eight bars each and a line for the rest; without room `m` and `grow` |
+
 ## The menu and the tabs
 
 A menu is read many times a day, so it is short, it names questions and it never moves.

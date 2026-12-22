@@ -66,6 +66,10 @@ const pages = {
     () => import('../features/repos/RepoPicker'),
     (m) => m.RepoPicker,
   ),
+  insights: entry(
+    () => import('../features/insights/FleetInsightsPage'),
+    (m) => m.FleetInsightsPage,
+  ),
   failures: entry(
     () => import('../features/failures/FleetFailuresPage'),
     (m) => m.FleetFailuresPage,
@@ -124,6 +128,7 @@ export const IntegrationsPage = pages.integrations.Page
 export const LocalPage = pages.local.Page
 export const PrPage = pages.pr.Page
 export const RepoPicker = pages.pick.Page
+export const FleetInsightsPage = pages.insights.Page
 export const FleetFailuresPage = pages.failures.Page
 export const FleetPrsPage = pages.prs.Page
 export const FlakyPage = pages.flaky.Page
@@ -141,6 +146,10 @@ const isPage = (name: string): name is keyof typeof pages => Object.hasOwn(pages
 /** Loads the code of the page a route opens and keeps it, so the swap mounts the page and not a placeholder. */
 export const preload = async (route: Route): Promise<void> => {
   if (!isPage(route.name)) return
+  if (route.name === 'pick' && isPage(route.tab)) {
+    await pages[route.tab].warm()
+    return
+  }
   const section = route.name === 'settings' && route.tab && isPage(route.tab) ? route.tab : null
   await Promise.all([pages[route.name].warm(), section ? pages[section].warm() : null])
 }

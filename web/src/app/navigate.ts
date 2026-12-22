@@ -23,6 +23,8 @@ const pageOf = (r: Route): string => {
       return `repo/${r.repo}`
     case 'e2e':
       return r.test ? `e2e/${r.repo ?? ''}/${r.test}` : 'e2e'
+    case 'pick':
+      return r.tab
     default:
       return r.name
   }

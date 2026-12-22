@@ -73,7 +73,17 @@ describe('readFindings', () => {
   it('keeps valid groups and reads the coverage', () => {
     const r = readFindings({
       groups: [group({}), { detector: 1 }],
-      coverage: { runs_considered: 5, runs_analysed: 3, runs_failed: 1, truncated: true, pending: 1 },
+      coverage: {
+        runs_considered: 5,
+        runs_analysed: 3,
+        runs_failed: 1,
+        runs_unread: 4,
+        truncated: true,
+        pending: 1,
+        compared: 2,
+        comparing: 1,
+        repos: [{ repo: 'o/a', analysed: 3, unread: 4, compared: 2 }, { repo: 7 }, null],
+      },
     })
     expect(r.groups).toHaveLength(1)
     expect(r.totals).toMatchObject({ findings: 2, groups: 1, saving_s: 100 })
@@ -81,8 +91,12 @@ describe('readFindings', () => {
       runs_considered: 5,
       runs_analysed: 3,
       runs_failed: 1,
+      runs_unread: 4,
       truncated: true,
       pending: 1,
+      compared: 2,
+      comparing: 1,
+      repos: [{ repo: 'o/a', analysed: 3, unread: 4, failed: 0, pending: 0, compared: 2 }],
     })
   })
 
@@ -133,6 +147,13 @@ describe('rankInsights', () => {
       lastSeen: '2026-12-19T10:00:00Z',
     })
     expect(one?.worst.run_id).toBe(9)
+  })
+
+  it('calls a merged finding new only when it is new in every workflow', () => {
+    const fresh = group({ new: true })
+    expect(rankInsights([fresh])[0]?.isNew).toBe(true)
+    expect(rankInsights([fresh, group({ workflow: 'release', new: true })])[0]?.isNew).toBe(true)
+    expect(rankInsights([fresh, group({ workflow: 'release' })])[0]?.isNew).toBe(false)
   })
 
   it('keeps findings of different targets or repositories apart', () => {

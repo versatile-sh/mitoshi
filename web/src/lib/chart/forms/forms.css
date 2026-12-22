@@ -364,6 +364,19 @@
   text-decoration: none;
   overflow-wrap: anywhere;
 }
+button.ch-rank-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-label);
+  text-align: start;
+  cursor: pointer;
+}
+.ch-rank .has-picks li:not(:has([aria-pressed='true'])) .ch-rank-bar {
+  opacity: 0.35;
+}
 .ch-rank-value {
   font-size: var(--text-label);
   text-align: end;
@@ -377,16 +390,18 @@
   grid-column: 1 / -1;
   grid-row: 2;
   align-self: center;
+  position: relative;
   block-size: 6px;
   clip-path: inset(0 round 0 3px 3px 0);
   background: var(--sunken);
+  pointer-events: none;
 }
 .ch-rank li:hover:has(.row-link) .ch-rank-track {
   background: var(--line);
 }
 .ch-rank-bar {
-  display: block;
-  block-size: 100%;
+  position: absolute;
+  inset: 0;
   border-radius: 0 3px 3px 0;
   background: var(--c);
   transform: translateX(calc((var(--v) - 1) * 100%));

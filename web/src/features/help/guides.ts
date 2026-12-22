@@ -47,6 +47,7 @@ const forRoute: Record<HelpKey, string> = {
   flaky: '09-detectors-and-diagnosis',
   profile: '04-sampler-action',
   e2e: '27-end-to-end-tests',
+  insights: '09-detectors-and-diagnosis',
   'repo-insights': '09-detectors-and-diagnosis',
   failures: '09-detectors-and-diagnosis',
   'repo-failures': '09-detectors-and-diagnosis',

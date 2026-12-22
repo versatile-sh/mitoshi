@@ -1,9 +1,10 @@
 import { useId, useState } from 'react'
-import { runHref } from '../../app/route'
+import { href, runHref } from '../../app/route'
 import { approx, plural, relative, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
+import { nameOf } from '../../lib/repo'
 import { runIdLabel } from '../../lib/runName'
-import { Collapse, CopyButton, Icon, RouteLink, SeverityBadge, Tooltip } from '../../ui'
+import { Badge, Collapse, CopyButton, Icon, RepoName, RouteLink, SeverityBadge, Tooltip } from '../../ui'
 import { plainTitle } from '../run/insight'
 import { insightMarkdown, pageBase } from './copy'
 import { costOf, fixOf, happenedOf, matterOf } from './explain'
@@ -31,10 +32,18 @@ export const impactOf = (i: Insight): { head: string; basis: string } => {
   return { head: 'No time estimate', basis: 'This check reports a risk, not a time you would win back.' }
 }
 
+/** `fleet` is for a list of several repositories: the row names its repository, says when the finding is new, and holds its details only once they were opened. */
+export type InsightItemProps = { i: Insight; defaultOpen?: boolean; fleet?: boolean }
+
 /** One finding group as a one-line row (severity, detector, title, yield) that opens to what happened, the evidence, why it matters and a fix to copy. */
-export const InsightItem = ({ i, defaultOpen = false }: { i: Insight; defaultOpen?: boolean }) => {
+export const InsightItem = ({ i, defaultOpen = false, fleet = false }: InsightItemProps) => {
   const now = useNow()
   const [open, setOpen] = useState(defaultOpen)
+  const [opened, setOpened] = useState(defaultOpen || !fleet)
+  const toggle = (): void => {
+    setOpened(true)
+    setOpen((o) => !o)
+  }
   const bodyId = useId()
   const f = i.occurrence
   const impact = impactOf(i)
@@ -65,12 +74,18 @@ export const InsightItem = ({ i, defaultOpen = false }: { i: Insight; defaultOpe
               className="ins-toggle"
               aria-expanded={open}
               aria-controls={bodyId}
-              onClick={() => setOpen((o) => !o)}
+              onClick={toggle}
             >
               <Icon name="chevron-down" className={open ? 'row-caret' : 'row-caret is-closed'} />
               <SeverityBadge severity={i.severity} />
+              {fleet ? (
+                <span className="ins-repo clip">
+                  <RepoName repo={i.repo} />
+                </span>
+              ) : null}
               <span className="ins-id mono muted">{i.detector}</span>
               <span className="ins-name clip">{title}</span>
+              {fleet && i.isNew ? <Badge tone="accent">new</Badge> : null}
             </button>
           )}
         </Tooltip>
@@ -80,60 +95,67 @@ export const InsightItem = ({ i, defaultOpen = false }: { i: Insight; defaultOpe
           label="Copy for AI"
           className="ins-copy"
         />
-        <span className="ins-impact mono" onClick={() => setOpen((o) => !o)}>
+        <span className="ins-impact mono" onClick={toggle}>
           {impact.head}
         </span>
       </h3>
       <Collapse open={open} id={bodyId}>
-        <div className="ins-body">
-          <p className="ins-tags">
-            <ConfidenceBadge
-              confidence={i.confidence}
-              {...(f?.rule ? { rule: f.rule } : {})}
-              {...(f?.vs ? { vs: f.vs } : {})}
-            />
-            <span className="muted">{detectorNames[i.detector] ?? ''}</span>
-          </p>
-          <dl className="ins-rows">
-            <dt>Happened</dt>
-            <dd>{f ? happenedOf(f) : i.title}</dd>
-            <dt>Evidence</dt>
-            <dd>
-              {f ? <Facts f={f} /> : null}
-              <p className="ins-seen muted">
-                Seen {i.count}× in {plural(i.runs, 'run')} of {i.workflows.join(', ')}, {day(i.firstSeen)}
-                {day(i.firstSeen) === day(i.lastSeen) ? '' : ` to ${day(i.lastSeen)}`} (last{' '}
-                {relative(i.lastSeen, now)}), {i.trend}.
-              </p>
-              <p className="ins-links">
-                <RouteLink to={link({})} className="mono">
-                  Worst run {runIdLabel(i.worst.run_id)}
-                </RouteLink>
-                {f?.job_id ? (
-                  <RouteLink to={link({ job: f.job_id })}>{job ? `Job ${job}` : 'Job'}</RouteLink>
-                ) : null}
-                {f?.job_id && f.step ? (
-                  <RouteLink to={link({ job: f.job_id, step: f.step })}>Step {f.step}</RouteLink>
-                ) : null}
-              </p>
-            </dd>
-            <dt>Why it matters</dt>
-            <dd>
-              {matter}
-              {cost ? ` Each occurrence costs about ${cost.text}.` : ''} {impact.basis}
-              {cost?.method ? <span className="muted"> Estimated as: {cost.method}.</span> : null}
-            </dd>
-            {f?.action.text || fix ? (
-              <>
-                <dt>Fix</dt>
-                <dd>
-                  {f?.action.text ? <p className="ins-fix">{f.action.text}</p> : null}
-                  {fix ? <FixBlock fix={fix} /> : null}
-                </dd>
-              </>
-            ) : null}
-          </dl>
-        </div>
+        {opened ? (
+          <div className="ins-body">
+            <p className="ins-tags">
+              <ConfidenceBadge
+                confidence={i.confidence}
+                {...(f?.rule ? { rule: f.rule } : {})}
+                {...(f?.vs ? { vs: f.vs } : {})}
+              />
+              <span className="muted">{detectorNames[i.detector] ?? ''}</span>
+            </p>
+            <dl className="ins-rows">
+              <dt>Happened</dt>
+              <dd>{f ? happenedOf(f) : i.title}</dd>
+              <dt>Evidence</dt>
+              <dd>
+                {f ? <Facts f={f} /> : null}
+                <p className="ins-seen muted">
+                  Seen {i.count}× in {plural(i.runs, 'run')} of {i.workflows.join(', ')}, {day(i.firstSeen)}
+                  {day(i.firstSeen) === day(i.lastSeen) ? '' : ` to ${day(i.lastSeen)}`} (last{' '}
+                  {relative(i.lastSeen, now)}), {i.trend}.
+                </p>
+                <p className="ins-links">
+                  <RouteLink to={link({})} className="mono">
+                    Worst run {runIdLabel(i.worst.run_id)}
+                  </RouteLink>
+                  {f?.job_id ? (
+                    <RouteLink to={link({ job: f.job_id })}>{job ? `Job ${job}` : 'Job'}</RouteLink>
+                  ) : null}
+                  {f?.job_id && f.step ? (
+                    <RouteLink to={link({ job: f.job_id, step: f.step })}>Step {f.step}</RouteLink>
+                  ) : null}
+                  {fleet ? (
+                    <RouteLink to={href({ name: 'repo', repo: i.repo, tab: 'insights' })}>
+                      All insights of {nameOf(i.repo)}
+                    </RouteLink>
+                  ) : null}
+                </p>
+              </dd>
+              <dt>Why it matters</dt>
+              <dd>
+                {matter}
+                {cost ? ` Each occurrence costs about ${cost.text}.` : ''} {impact.basis}
+                {cost?.method ? <span className="muted"> Estimated as: {cost.method}.</span> : null}
+              </dd>
+              {f?.action.text || fix ? (
+                <>
+                  <dt>Fix</dt>
+                  <dd>
+                    {f?.action.text ? <p className="ins-fix">{f.action.text}</p> : null}
+                    {fix ? <FixBlock fix={fix} /> : null}
+                  </dd>
+                </>
+              ) : null}
+            </dl>
+          </div>
+        ) : null}
       </Collapse>
     </li>
   )

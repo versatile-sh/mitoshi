@@ -71,4 +71,11 @@ export type HistogramProps = { label: string; kind: AxisKind; bins: HistogramBin
 
 export type RankRow = { id: string; label: string; value: number; note?: string; color?: string; to?: string }
 
-export type RankBarsProps = { label: string; kind: AxisKind; rows: RankRow[] }
+/** `onPick` makes a row without a link a button that narrows what stands beside it; `picked` are the ids it narrows to now. */
+export type RankBarsProps = {
+  label: string
+  kind: AxisKind
+  rows: RankRow[]
+  picked?: readonly string[] | undefined
+  onPick?: ((id: string) => void) | undefined
+}

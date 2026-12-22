@@ -46,6 +46,10 @@ Text from CI (test names, files, messages) is never copied into the action text;
 
 The Insights tab merges the same finding across workflows and ranks the results by the time they cost per week, with the critical ones first. A week figure appears only after at least a day was observed, and it is a rate over the days the analysed runs cover, not a forecast. Each card says what happened, shows the numbers behind it, says why it matters and offers a fix: a snippet to copy and adapt, built from the numbers of the finding and never run for you. The confidence badge names the rule and the thresholds in force that raised the finding. The savings of different insights can overlap, so they are never added into one total.
 
+The **Insights** page of the menu does the same for every followed repository. Its tiles and its two charts count only the largest finding of each workflow, because findings of one workflow can point at the same minutes. An insight is **new** when it was seen in the last seven days of the range and in no analysed run of the seven days before; a workflow with nothing analysed in that week is not compared, so it raises no new ones. The filters stay in the address: `#/insights?severity=high&detector=CAC001&new=1`.
+
+A run nobody opened is listed but not analysed, because reading its jobs costs GitHub requests. The page says how many are missing, and **Analyse 10 more** reads the next ones, newest first.
+
 ## Diagnosis
 
 Diagnosis turns a failed job into a list of failures. Mitoshi downloads the log of a completed job (the tail when over 5 MB), cuts it into steps and runs one parser per tool: `go test`, `go build`, jest and vitest, pytest, JUnit, golangci-lint, eslint, oxlint, tsc, npm, pnpm, yarn, docker and generic runner, GitHub, git and registry rules. If none matches, the exit code of the last `##[error]` line classifies the step.

@@ -84,7 +84,7 @@ export const navGroups: NavGroup[] = [
       {
         id: 'insights',
         label: 'Insights',
-        description: 'Findings of every detector, grouped, with the time they could save.',
+        description: 'What to fix first across every followed repository, ranked by the time it costs.',
         icon: 'spark',
       },
       {

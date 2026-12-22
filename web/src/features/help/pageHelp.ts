@@ -14,6 +14,7 @@ export type HelpKey =
   | Exclude<Route['name'], 'repo' | 'runs' | 'pick' | 'rules' | 'sinks' | 'notfound'>
   | SettingsSection
   | `repo-${RepoTab}`
+  | 'insights'
 
 /** The help entry that explains a route; each repository tab has its own. */
 export const helpKeyOf = (route: Route): HelpKey => {
@@ -23,7 +24,7 @@ export const helpKeyOf = (route: Route): HelpKey => {
     case 'runs':
       return 'repo-runs'
     case 'pick':
-      return `repo-${route.tab}`
+      return route.tab === 'insights' ? route.tab : `repo-${route.tab}`
     case 'prs':
       return route.repo ? 'repo-prs' : 'prs'
     case 'rules':
@@ -88,6 +89,30 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
         text: 'The Repository and Workflow chips narrow the list and are kept in the address.',
       },
     ],
+  },
+  insights: {
+    title: 'Insights',
+    summary: 'What to fix first across the followed repositories, ranked by the time it costs.',
+    panels: [
+      {
+        name: 'Tiles',
+        text: 'The time and the money that fixing the largest finding of each workflow would win back per week, how many insights there are with the ones new since last week, and how many repositories have one.',
+      },
+      {
+        name: 'By impact',
+        text: 'Every insight with its repository. Open one for what happened, the evidence, why it matters and a fix to copy. Narrow the list by severity, detector or what is new; CSV and Copy all for AI take what is shown.',
+      },
+      {
+        name: 'Savings by detector and by repository',
+        text: 'Where the time is. Choose a bar to narrow the page to it, choose it again to undo.',
+      },
+      {
+        name: 'Runs analysed',
+        text: 'Reading a run costs a few GitHub requests, so runs nobody opened are read only when you ask, ten at a time.',
+      },
+    ],
+    reading:
+      'A saving is an estimate of what you would recover, not a measurement. Findings of one workflow can cover the same minutes, so only its largest one counts in the tiles.',
   },
   'repo-overview': {
     title: 'Repository overview',

@@ -8,7 +8,9 @@ import './forms.css'
 /** The most rows drawn; the rest is counted under them. */
 export const RANK_MAX = 100
 
-const Row = ({ row, peak, kind }: { row: RankRow; peak: number } & Pick<RankBarsProps, 'kind'>) => {
+type RowProps = { row: RankRow; peak: number } & Pick<RankBarsProps, 'kind' | 'picked' | 'onPick'>
+
+const Row = ({ row, peak, kind, picked, onPick }: RowProps) => {
   const share = peak > 0 && measured(row.value) ? Math.min(1, Math.max(0, row.value / peak)) : 0
   return (
     <>
@@ -16,6 +18,15 @@ const Row = ({ row, peak, kind }: { row: RankRow; peak: number } & Pick<RankBars
         <RouteLink to={row.to} className="row-link ch-rank-name">
           {row.label}
         </RouteLink>
+      ) : onPick ? (
+        <button
+          type="button"
+          className="row-link ch-rank-name"
+          aria-pressed={picked?.includes(row.id) ?? false}
+          onClick={() => onPick(row.id)}
+        >
+          {row.label}
+        </button>
       ) : (
         <span className="ch-rank-name">{row.label}</span>
       )}
@@ -31,8 +42,8 @@ const Row = ({ row, peak, kind }: { row: RankRow; peak: number } & Pick<RankBars
   )
 }
 
-/** Named things in the order of one number, each with its bar and its value: whole names, a link per row, and rows that glide when the order changes. */
-export const RankBars = ({ label, kind, rows }: RankBarsProps) => {
+/** Named things in the order of one number, each with its bar and its value: whole names, a link or a button per row, and rows that glide when the order changes. */
+export const RankBars = ({ label, kind, rows, picked, onPick }: RankBarsProps) => {
   const list = useRef<HTMLOListElement>(null)
   const drawn = useMemo(() => rows.slice(0, RANK_MAX), [rows])
   const peak = Math.max(0, ...drawn.map((r) => (measured(r.value) ? r.value : 0)))
@@ -42,10 +53,16 @@ export const RankBars = ({ label, kind, rows }: RankBarsProps) => {
   )
   return (
     <figure className="ch ch-rank">
-      <ol ref={list} aria-label={label} className={drawn.some((r) => r.note) ? 'has-notes' : ''}>
+      <ol
+        ref={list}
+        aria-label={label}
+        className={[drawn.some((r) => r.note) ? 'has-notes' : '', picked?.length ? 'has-picks' : '']
+          .filter(Boolean)
+          .join(' ')}
+      >
         {drawn.map((r) => (
           <li key={r.id}>
-            <Row row={r} peak={peak} kind={kind} />
+            <Row row={r} peak={peak} kind={kind} picked={picked} onPick={onPick} />
           </li>
         ))}
       </ol>

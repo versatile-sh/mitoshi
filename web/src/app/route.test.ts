@@ -195,6 +195,15 @@ describe('repository scope', () => {
       expect(href({ name: 'pick', tab })).toBe(`#/${tab}`)
     }
   })
+  it('keeps the filters of a fleet page in its address', () => {
+    for (const hash of ['#/insights?severity=high&new=1', '#/failures?kind=test', '#/prs?state=ready']) {
+      expect(href(parseRoute(hash))).toBe(hash)
+      expect(canonicalHash(hash)).toBe(hash)
+    }
+    expect(parseRoute('#/insights?new=1')).toEqual({ name: 'pick', tab: 'insights', query: 'new=1' })
+    expect(parseRoute('#/pulls?state=ready')).toEqual({ name: 'prs', query: 'state=ready' })
+    expect(parseRoute('#/failures/o/r?kind=test')).toEqual({ name: 'repo', repo: 'o/r', tab: 'failures' })
+  })
   it('never lands a sidebar page on a repository when the hash has none', () => {
     for (const hash of ['#/insights', '#/failures', '#/logs', '#/trends', '#/pipelines', '#/prs', '#/runs'])
       expect(repoOf(parseRoute(hash))).toBeNull()

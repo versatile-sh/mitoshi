@@ -24,7 +24,12 @@
   list-style: none;
 }
 .ins-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
   margin: var(--space-3) 0 0;
+  font-size: var(--text-meta);
 }
 .ins {
   min-inline-size: 0;

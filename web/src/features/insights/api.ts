@@ -1,17 +1,19 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { api, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange } from '../../app/range'
+import { useScopeRepo } from '../../app/route'
 import { useVariables } from '../../app/variables'
 import { useActiveOrg } from '../workspace/org'
 import { narrowGroups } from './derive'
+import { narrowCoverage } from './fleet'
 import { readFindings, type FindingsReport } from './types'
 
-type FindingsArg = { since: string; until?: string; org: string }
+type FindingsArg = { since: string; until?: string; org: string; repo?: string }
 
 const insightsApi = api.injectEndpoints({
   endpoints: (b) => ({
     findings: b.query<FindingsReport, FindingsArg>({
-      query: ({ since, until, org }) => ({ path: 'findings', params: { since, until, org } }),
+      query: ({ since, until, org, repo }) => ({ path: 'findings', params: { since, until, org, repo } }),
       transformResponse: (body: unknown) => readFindings(body),
       providesTags: ['Live'],
     }),
@@ -20,20 +22,33 @@ const insightsApi = api.injectEndpoints({
 
 export const { useFindingsQuery } = insightsApi
 
-/** The findings of the analysed runs in the selected time range, narrowed to the selected repositories and workflows. */
+/** The findings of the analysed runs in the selected time range: `data` narrowed to the selected repositories and workflows with its coverage, `everywhere` to the workflows alone. An open repository is asked for by name, so none of its runs is left out for another one. */
 export const useInsights = () => {
   const time = useTimeRange()
   const vars = useVariables()
   const org = useActiveOrg()
+  const scope = useScopeRepo()
   const [pending, setPending] = useState(0)
-  const result = useFindingsQuery({ ...timeQuery(time), org }, { ...pendingPoll(pending) })
-  const reported = result.data?.coverage.pending ?? 0
+  const result = useFindingsQuery(
+    { ...timeQuery(time), org, ...(scope ? { repo: scope } : {}) },
+    { ...pendingPoll(pending) },
+  )
+  const answer = result.data
+  const reported = (answer?.coverage.pending ?? 0) + (answer?.coverage.comparing ?? 0)
   if (reported !== pending) setPending(reported)
+  const data = useMemo(
+    () =>
+      answer && {
+        ...answer,
+        groups: narrowGroups(answer.groups, vars),
+        coverage: narrowCoverage(answer.coverage, vars.repo),
+      },
+    [answer, vars],
+  )
+  const everywhere = useMemo(() => narrowGroups(answer?.groups ?? [], { ...vars, repo: [] }), [answer, vars])
   return {
-    data:
-      result.data === undefined
-        ? undefined
-        : { ...result.data, groups: narrowGroups(result.data.groups, vars) },
+    data,
+    everywhere,
     isLoading: result.isLoading,
     isError: result.isError,
     error: result.error,

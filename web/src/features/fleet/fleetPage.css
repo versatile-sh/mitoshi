@@ -1,0 +1,31 @@
+.fleet-frame {
+  --frame-cols: minmax(0, 1fr) minmax(18rem, 27%);
+}
+.fleet-side {
+  gap: var(--gutter-card);
+}
+.page .is-whole > .fleet-side > .cell:not(:last-child) {
+  flex-grow: 0;
+}
+.fleet-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  margin-block-end: var(--space-1);
+}
+.fleet-lead {
+  margin: 0;
+  color: var(--fg-soft);
+  font-size: var(--text-label);
+  text-wrap: pretty;
+}
+.fleet-lead b {
+  color: var(--fg);
+}
+.fleet-rest {
+  margin: var(--space-3) 0 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}

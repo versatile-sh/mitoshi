@@ -18,6 +18,11 @@ describe('variablesFor', () => {
     ])
   })
 
+  it('offers what the rows of a fleet page carry', () => {
+    expect(variablesFor({ name: 'pick', tab: 'insights' })).toEqual(['repo', 'workflow'])
+    expect(variablesFor({ name: 'failures' })).toEqual(['repo', 'workflow'])
+  })
+
   it('leaves the open repository to its own header', () => {
     for (const tab of repoTabs) expect(variablesFor({ name: 'repo', repo: 'a/b', tab })).toEqual([])
   })
