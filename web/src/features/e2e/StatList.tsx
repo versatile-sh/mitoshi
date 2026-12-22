@@ -5,7 +5,7 @@ import { GuidedEmpty, useWidenAction } from '../onboarding/empty'
 import { KEEP_HISTORY_COMMAND } from '../onboarding/snippets'
 import { CsvButton, type CsvList } from './csv'
 import { PAGE_ROWS } from './e2eApi'
-import { setUpReports } from './parts'
+import { MOST_ROWS, setUpReports } from './parts'
 import type { Coverage } from './types'
 
 /** How many rows a ranking has and over how many runs, and whether a limit kept older runs of the time range out of it. */
@@ -21,7 +21,7 @@ type ListQuery = {
   fetchNextPage: () => unknown
 }
 
-/** One list over the time range with its paging, waiting, failed and empty states; `csv` saves all of its rows. */
+/** One list over the time range with its paging, waiting, failed and empty states; `csv` saves all of its rows, also the ones past `MOST_ROWS`. */
 export const StatList = ({
   title,
   info,
@@ -70,7 +70,9 @@ export const StatList = ({
     ) : (
       <>
         {children}
-        {query.hasNextPage ? (
+        {!query.hasNextPage ? null : rows >= MOST_ROWS ? (
+          <p className="e2e-more muted">The first {rows} rows are shown. The CSV file has all of them.</p>
+        ) : (
           <p className="e2e-more">
             <Button
               variant="ghost"
@@ -80,7 +82,7 @@ export const StatList = ({
               Show {PAGE_ROWS} more
             </Button>
           </p>
-        ) : null}
+        )}
       </>
     )}
   </Cell>

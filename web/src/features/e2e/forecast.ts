@@ -142,10 +142,10 @@ export const howText = (f: Forecast): string[] => {
 
 const steps = [2, 5, 10, 20, 50, 100, 200, 500]
 
-/** The choices that show the curve in about a dozen rows: round numbers, the present one, the best one and the one where the limit begins. */
-export const someChoices = (f: Forecast): MachineChoice[] => {
-  if (f.choices.length <= 16) return f.choices
-  const step = steps.find((s) => f.choices.length / s <= 10) ?? 1000
+/** The choices that show the curve in about `most` rows: all of them when they are few, else round numbers with the present one, the best one and the one where the limit begins. */
+export const someChoices = (f: Forecast, most = 10): MachineChoice[] => {
+  if (f.choices.length <= 1.6 * most) return f.choices
+  const step = steps.find((s) => f.choices.length / s <= most) ?? 1000
   const named = new Set([1, f.machines, f.best, f.limit?.machines])
   return f.choices.filter((c) => c.machines % step === 0 || named.has(c.machines))
 }

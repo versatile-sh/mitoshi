@@ -62,9 +62,12 @@ const Choice = ({
   </tr>
 )
 
+const MOST = 200
+
 const Choices = ({ forecast: f }: { forecast: Forecast }) => {
   const [all, setAll] = useState(false)
-  const shown = all ? f.choices : someChoices(f)
+  const most = someChoices(f, MOST)
+  const shown = all ? most : someChoices(f)
   const longest = Math.max(f.duration_ms, ...f.choices.map((c) => c.duration_ms))
   const width = Math.min(longest, 3 * f.duration_ms)
   const share = (duration: number): number => duration / width
@@ -88,9 +91,11 @@ const Choices = ({ forecast: f }: { forecast: Forecast }) => {
           ))}
         </tbody>
       </Table>
-      {shown.length < f.choices.length ? (
+      {shown.length < most.length ? (
         <p className="mch-more">
-          <Button onClick={() => setAll(true)}>Show all {f.choices.length} numbers</Button>
+          <Button onClick={() => setAll(true)}>
+            {most.length < f.choices.length ? 'Show more numbers' : `Show all ${most.length} numbers`}
+          </Button>
         </p>
       ) : null}
       {howText(f).map((line) => (

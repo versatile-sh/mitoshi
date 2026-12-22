@@ -122,6 +122,11 @@ describe('the numbers in the list', () => {
       1, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000,
     ])
   })
+
+  it('stay a table that can be read when the reader asks for more of them', () => {
+    expect(someChoices(forecast({ machines: 100, choices: upTo(200) }), 200)).toHaveLength(200)
+    expect(someChoices(forecast({ machines: 500, best: 500, choices: upTo(1000) }), 200)).toHaveLength(201)
+  })
 })
 
 describe('a run without a forecast', () => {
