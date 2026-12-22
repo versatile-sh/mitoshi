@@ -195,15 +195,16 @@ test.describe('the collector of the guide', () => {
 
   test('counts rows once and leaves out what is only in the data', async ({ page }) => {
     const row = (name: string, n: number) =>
-      `<tr><td>${name}</td><td>ana${n}@shop.test</td><td><button>Delete ${name}</button><button>Pay ${n * 1000}.50</button><button disabled>Send</button></td></tr>`
+      `<tr><td>${name}, order ${n}</td><td>ana${n}@shop.test</td><td><button>Delete ${name}</button><button>Pay ${n * 1000}.50</button><button>Archive ${n}</button><button disabled>Send</button></td></tr>`
     const [view] = await collect(
       page,
-      `<table>${row('Blue shirt', 1)}${row('Red cap', 2)}${row('Green sock', 3)}</table>`,
+      `<table>${row('Blue shirt', 7)}${row('Red cap', 318)}${row('Green sock', 1042)}</table>`,
       nothing,
     )
     expect(view?.elements.map((e) => [e.name, e.count, e.off])).toEqual([
       ['Delete …', 3, undefined],
       ['Pay #', 3, undefined],
+      ['Archive #', 3, undefined],
       ['Send', 3, true],
     ])
   })

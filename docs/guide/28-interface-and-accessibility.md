@@ -157,7 +157,7 @@ The collector folds what changes from one test to the next: `/orders/1042` and `
 | Rule | Example | Meaning |
 | --- | --- | --- |
 | `views` | `['/shop/:product', '/reports?tab']` | Routes that hold a name, which would otherwise be one view for each name, and parameters that open another view. Every other parameter is left out |
-| `names` | `{ '.result > button': 'Open a result' }` | A name for controls that are called after their data |
+| `names` | `{ '.result > button': 'Open a result' }` | A name for controls that are called after their data, or that change their name when they are used, such as "Pay" and "Paid" |
 | `skip` | `'#chat, .cookie-banner'` | A selector of what is not yours to test |
 | `hosts` | `['shop.example', 'admin.example']` | The hosts of your application, when it has more than the one of the base URL. A page of any other host is not observed |
 
@@ -389,18 +389,20 @@ export function observe({ views, names, skip, hosts, trusted, channel, send }, w
   }
 
   const typed = new Map()
+  const isText = (part) => part.length > 2 && /\p{L}/u.test(part)
+  const plain = (text) => ` ${text.replace(/[^\p{L}\p{N}@]+/gu, ' ').trim()} `
 
   const withoutData = (name, el) => {
     for (const value of typed.values())
-      if (value.length > 2) name = name.replace(new RegExp(`(?<!\\w)${value.replace(/[^\w\s]/g, '\\$&')}(?!\\w)`, 'g'), '…')
+      if (isText(value)) name = name.replace(new RegExp(`(?<!\\w)${value.replace(/[^\w\s]/g, '\\$&')}(?!\\w)`, 'g'), '…')
     const row = closest(el, rows)
-    const around = row && row !== el ? ` ${flat(textOf(row)).replace(flat(textOf(el)), ' ')} ` : ''
+    const around = row && row !== el ? plain(flat(textOf(row)).replace(flat(textOf(el)), ' ')) : ''
     const words = name.split(' ')
     let said = ''
     for (let i = 0; around && i < words.length; i++)
       for (let j = i + 1; j <= words.length && j - i < words.length; j++) {
         const some = words.slice(i, j).join(' ')
-        if (some.length > said.length && some.length > 2 && around.includes(` ${some} `)) said = some
+        if (some.length > said.length && isText(some) && around.includes(plain(some))) said = some
       }
     return said ? name.replace(said, '…') : name
   }
