@@ -13,11 +13,13 @@ import type { RunKey } from '../../../api/api'
 import type { RunView } from '../../../model/types'
 import { useExternalStore } from '../../../lib/externalStore'
 import { Cell, Empty } from '../../../ui'
+import { ClipText } from '../../fleet/ClipText'
 import type { RunCaches } from '../../performance/cacheUses'
 import { jobs } from '../derive'
 import { CanvasNode } from './CanvasNode'
 import { NO_GRAPH } from './graph'
 import { useRunGraphQuery } from './graphApi'
+import { headlineOf } from './headline'
 import { layoutOf, type Flow, type Gaps, type Layout, type Wire } from './layout'
 import { marksOf } from './legend'
 import { Legend } from './Legend'
@@ -30,6 +32,8 @@ import { stepOfPiece } from './strip'
 import { useRunCaches } from './useRunCaches'
 import { ZoomTools } from './ZoomTools'
 import './canvas.css'
+
+const TITLE = 'What each job waits for'
 
 const GAPS: Record<Flow, Gaps> = {
   across: { across: 84, down: 16, beside: 28 },
@@ -204,9 +208,11 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
     setOver(e.target.closest<HTMLElement>('[data-box]')?.dataset.box ?? null)
   }
 
+  const headline = headlineOf(plan.boxes)
+
   if (all.length === 0)
     return (
-      <Cell id="run-canvas" title="Jobs" size="fill">
+      <Cell id="run-canvas" title={TITLE} size="fill">
         <Empty title="No jobs reported yet" />
       </Cell>
     )
@@ -214,7 +220,8 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
   return (
     <Cell
       id="run-canvas"
-      title="Jobs"
+      title={TITLE}
+      meta={headline ? <ClipText tabbable={false}>{headline}</ClipText> : undefined}
       size="fill"
       actions={<ZoomTools percent={stage.percent} zoom={stage.zoom} fit={stage.fit} />}
       menu={{ data: { boxes: plan.boxes.map((b) => b.name), links: plan.links } }}
@@ -266,7 +273,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
           </div>
         )}
       </PieceTips>
-      <footer className="cv-foot">
+      <footer className="pane-foot">
         <Legend marks={marks} />
       </footer>
     </Cell>
