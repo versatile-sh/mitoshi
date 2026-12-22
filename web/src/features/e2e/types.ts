@@ -83,6 +83,9 @@ export type E2ERun = {
   failure_groups: FailureGroup[]
 }
 
+/** A Jira project an issue can be opened in: the address of its site and the numbers of the project and the issue type. */
+export type JiraProject = { site: string; project: number; issue_type: number }
+
 export type E2EReport = {
   repo: string
   run_id: number
@@ -90,6 +93,7 @@ export type E2EReport = {
   runs: E2ERun[]
   coverage: CoverageNote[]
   can_read_detail: boolean
+  jira: JiraProject | null
 }
 
 export type E2EError = { message: string; stack: string; snippet: string; file: string; line: number }

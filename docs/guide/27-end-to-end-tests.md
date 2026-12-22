@@ -148,6 +148,15 @@ Failures with the same cause are grouped: the first error is compared without it
 
 A test is identified by its repository, tool, project, file and full title. Renaming a test, or moving it to another file, starts a new history; moving it to another line does not.
 
+## Open an issue
+
+**New issue** on the page of a failed or flaky test opens the form of a new issue on GitHub, and in Jira when the configuration [names a project](../CONFIG.md#issues). The text is already there: the test, the run, the branch and the commit, since when it fails and how often, and the first lines of the error. You read it and send it in your own session. Mitoshi sends nothing and needs no token for it.
+
+- A link has a limit, so a long error is cut, and the text says how many of its lines are there. **Copy the text** has up to 60 lines, for any other tracker and for a form that opens without it.
+- Everything that comes from CI stands inside code, so the name of a test cannot mention a person or load an image in your issue.
+- Without the `export` permission the text has no error, and the menu says so.
+- The address of the test is in the text only when Mitoshi has an address that others can open, so not on `127.0.0.1`.
+
 ## Who can see what
 
 Results need `read_runs`. Error text, steps and media need `export` as well, like job logs, because a screen can show data that GitHub does not mask. Every download of a trace is audited. Media are served only from the artifact of the run that was asked for, images and videos are recognised by their bytes, and anything else, a page included, is a download. Set [`tests.media: off`](../CONFIG.md#tests) to serve none.

@@ -782,5 +782,10 @@
    "count": 1
   }
  ],
- "can_read_detail": true
+ "can_read_detail": true,
+ "jira": {
+  "site": "https://jira.example.com",
+  "project": 10000,
+  "issue_type": 10004
+ }
 }

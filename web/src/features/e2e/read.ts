@@ -1,3 +1,4 @@
+import { safeHref } from '../../lib/safeHref'
 import { asRecord, list, num, numOrNull, str, texts, type Json } from '../../model/read'
 import {
   attemptStatuses,
@@ -20,6 +21,7 @@ import {
   type E2ETests,
   type E2ETimeline,
   type Framework,
+  type JiraProject,
   type MediaKind,
   type MediaRole,
   type PastResult,
@@ -67,6 +69,12 @@ const spec = (o: Json): E2ESpec => ({
   duration_ms: num(o['duration_ms']),
   totals: totals(o['totals']),
 })
+
+const jira = (v: unknown): JiraProject | null => {
+  const o = asRecord(v)
+  const site = safeHref(str(o['site'])) ?? ''
+  return site ? { site, project: num(o['project']), issue_type: num(o['issue_type']) } : null
+}
 
 /** Reads one test row; a missing fact gets its empty value and an unknown number stays null. */
 export const readTestRow = (o: Json): E2ETest => ({
@@ -127,6 +135,7 @@ export const readReport = (body: unknown): E2EReport => {
       patterns: texts(c['patterns']),
     })),
     can_read_detail: o['can_read_detail'] === true,
+    jira: jira(o['jira']),
   }
 }
 

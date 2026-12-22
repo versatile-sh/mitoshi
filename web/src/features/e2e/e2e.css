@@ -290,6 +290,22 @@
     display: none;
   }
 }
+.e2e-issue {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+}
+.e2e-issue-note {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-wrap: pretty;
+}
+.e2e-issue > .menu {
+  padding: 0;
+}
 .e2e-title-name {
   display: flex;
   gap: var(--space-2);

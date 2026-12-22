@@ -140,6 +140,21 @@ const pickReport = async (page: Page) => {
   await page.getByRole('option').first().click()
 }
 
+const openIssueMenu = async (page: Page) => {
+  await page.locator('.e2e-head-actions .popover-trigger').click()
+  await page.getByRole('menuitem', { name: 'New issue on GitHub' }).waitFor()
+}
+
+const issueMenus: PageCase[] = [
+  { id: 'run-test-issue', hash: `${RUN_TESTS}&test=${testIds.failed}`, prepare: openIssueMenu },
+  {
+    id: 'run-test-closed-issue',
+    hash: `${RUN_TESTS}&test=${testIds.failed}`,
+    mock: patched('run/e2e', { can_read_detail: false, jira: null }),
+    prepare: openIssueMenu,
+  },
+]
+
 const runTests: PageCase[] = [
   ...['specs', 'tests', 'timeline'].map((view) => ({
     id: `run-tests-${view}`,
@@ -225,6 +240,7 @@ export const pages: PageCase[] = [
     hash: t === 'summary' ? `#/run/${RUN}` : `#/run/${RUN}?tab=${t}`,
   })),
   ...runTests,
+  ...issueMenus,
   ...e2ePages,
   { id: 'run-small', hash: `#/run/${RUN}`, query: 'run=small' },
   ...['704', '709', '712'].map((n) => ({ id: `pr-${n}`, hash: `#/pr/${REPO}/${n}` })),

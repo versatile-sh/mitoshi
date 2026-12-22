@@ -48,6 +48,13 @@ describe('readReport', () => {
     expect(readReport({}).can_read_detail).toBe(false)
     expect(readReport({ can_read_detail: 'yes' }).can_read_detail).toBe(false)
   })
+
+  it('takes a Jira project only with an address a link can use', () => {
+    const jira = { site: 'https://jira.example.com', project: 10000, issue_type: 10004 }
+    expect(readReport({ jira }).jira).toEqual(jira)
+    expect(readReport({}).jira).toBeNull()
+    expect(readReport({ jira: { ...jira, site: 'javascript:alert(1)' } }).jira).toBeNull()
+  })
 })
 
 describe('readTestRow', () => {
