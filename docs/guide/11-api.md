@@ -60,6 +60,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/run/artifacts` | Artifacts a run uploaded (metadata; downloads stay on GitHub) |
 | `GET /api/run/e2e` | The [browser tests](27-end-to-end-tests.md) of a run: totals, shards, specs, tests and failure groups; `format=csv` gives its tests |
 | `GET /api/run/e2e/test`, `/api/run/e2e/media` | One test with its attempts, errors, steps and media; the bytes of one media item. Need `export` |
+| `GET /api/run/e2e/replay` | The [steps](27-end-to-end-tests.md#replay-a-test) of one recorded attempt with their errors, pages, console and requests ([REPLAY.md](../REPLAY.md)). Needs `export` |
 | `GET /api/run/e2e/timeline` | One lane per machine and worker slot, and how long the run would take on another number of machines |
 | `GET /api/e2e` | Stored runs with browser tests, pass and flaky rate, daily trend with the size of the suite. This and the next three rows take `format=csv` |
 | `GET /api/e2e/specs`, `/api/e2e/tests` | Spec files and tests, slowest, most failing or flakiest first |
@@ -83,7 +84,7 @@ Every error is `application/problem+json` (RFC 9457) and every response carries 
 {"type":"https://mitoshi.versatile.sh/problems/not_found","title":"Not Found","status":404,"detail":"not found","code":"not_found","instance":"/api/run","request_id":"..."}
 ```
 
-`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `internal`. `rate_limited` is 429 and adds `retry_after_s`. A job log requested before the job completes is `409 not_ready` (log endpoint), described in [DIAGNOSIS.md](../DIAGNOSIS.md).
+`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `internal`. `rate_limited` is 429 and adds `retry_after_s`. A job log requested before the job completes is `409 not_ready` (log endpoint), described in [DIAGNOSIS.md](../DIAGNOSIS.md). The files of a browser test add `expired`, `disabled`, `too_large`, `unsupported`, `damaged` and `503 not_ready`, which says when to ask again ([CONTRACT.md](../CONTRACT.md)).
 
 ## Authentication
 

@@ -15,6 +15,11 @@ describe('scrollIdentity', () => {
     expect(scrollIdentity('#/run/o/r/1/1?tab=tests&test=a&retry=2')).toBe(test)
     expect(scrollIdentity('#/run/o/r/1/1?tab=tests&test=b')).not.toBe(test)
   })
+  it('tells a test from its replay, but not two steps of that replay', () => {
+    const replay = scrollIdentity('#/run/o/r/1/1?tab=tests&test=a&replay=1')
+    expect(replay).not.toBe(scrollIdentity('#/run/o/r/1/1?tab=tests&test=a'))
+    expect(scrollIdentity('#/run/o/r/1/1?tab=tests&test=a&replay=9&show=console')).toBe(replay)
+  })
   it('tells two pages apart', () => {
     expect(scrollIdentity('#/r/o/r/runs')).not.toBe(scrollIdentity('#/r/o/r/prs'))
     expect(scrollIdentity('#/')).toBe('')

@@ -131,6 +131,7 @@ var vtcStates = map[string]string{"pass": "passed", "fail": "failed", "skip": "p
 
 type cypressTest struct {
 	titles, states []string
+	replays        []string
 	name           string
 	fault          rawError
 	state, result  string
@@ -161,11 +162,11 @@ func (d *cypressDecoder) test() {
 			t.fault = splitFault(d.Text(maxFault))
 		case "attempts":
 			d.List(func() {
-				s := d.attempt()
+				s, replay := d.attempt()
 				if t.runs++; len(t.states) < maxAttempts {
-					t.states = append(t.states, s)
+					t.states, t.replays = append(t.states, s), append(t.replays, replay)
 				} else {
-					t.states[maxAttempts-1] = s
+					t.states[maxAttempts-1], t.replays[maxAttempts-1] = s, replay
 				}
 			})
 		}
@@ -182,16 +183,19 @@ func (d *cypressDecoder) test() {
 	d.keep(t)
 }
 
-func (d *cypressDecoder) attempt() (state string) {
+func (d *cypressDecoder) attempt() (state, replay string) {
 	if !d.IsObject() {
-		return d.Text(maxTitle)
+		return d.Text(maxTitle), ""
 	}
 	d.Object(func(name []byte) {
-		if string(name) == "state" {
+		switch string(name) {
+		case "state":
 			state = d.Text(maxTitle)
+		case "replay":
+			replay = inFolder(d.dir, d.Text(maxPath))
 		}
 	})
-	return state
+	return state, replay
 }
 
 func (d *cypressDecoder) keep(t cypressTest) {
@@ -205,6 +209,9 @@ func (d *cypressDecoder) keep(t cypressTest) {
 		a := model.E2EAttempt{Retry: i, Status: attemptStatus(s)}
 		if s == "pending" {
 			a.Status = model.E2EAttemptSkipped
+		}
+		if i < len(t.replays) && t.replays[i] != "" {
+			got.media = []rawMedia{{name: model.E2EMediaReplay, file: t.replays[i]}}
 		}
 		if i == len(t.states)-1 {
 			a.Retry = t.runs - 1

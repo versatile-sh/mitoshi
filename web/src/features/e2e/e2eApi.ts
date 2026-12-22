@@ -104,7 +104,8 @@ type Answer = { currentData?: unknown; error?: unknown }
 export const isReading = ({ currentData, error }: Answer): boolean =>
   currentData === undefined && error !== undefined && toProblem(error).code === 'not_ready'
 
-const useReading = () => {
+/** Asks again while the server still reads what was asked for; `settle` says when it does. */
+export const useReading = () => {
   const [every, setEvery] = useState(0)
   return {
     options: every > 0 ? poll(every) : {},
@@ -147,6 +148,7 @@ const DEMO_FILE: Record<E2EMedia['kind'], string> = {
   image: 'screen.webp',
   video: 'recording.webm',
   trace: 'trace.zip',
+  replay: 'trace.zip',
   other: 'trace.zip',
 }
 

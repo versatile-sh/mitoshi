@@ -154,8 +154,11 @@ func (s *Handlers) RunE2EMedia(w http.ResponseWriter, r *http.Request) {
 	h.Set("ETag", `"`+id+`"`)
 	if !m.Inline {
 		name := "attachment.bin"
-		if m.Kind == model.E2EMediaTrace {
+		switch m.Kind {
+		case model.E2EMediaTrace:
 			name = "trace.zip"
+		case model.E2EMediaReplay:
+			name = "recording.replay.ndjson"
 		}
 		h.Set("Content-Disposition", `attachment; filename="`+name+`"`)
 		s.G.Audit(r.Context(), actor, "e2e.download", v.Run.Repo, "run="+strconv.FormatInt(v.Run.ID, 10)+" kind="+m.Kind)

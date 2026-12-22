@@ -73,6 +73,9 @@ func (b *mcpBackend) dispatch(h http.HandlerFunc, path string, q url.Values, out
 	if rec.status == http.StatusServiceUnavailable {
 		return mcp.Public("still reading the reports of this run, retry in a few seconds")
 	}
+	if text, ok := closedFiles[rec.status]; ok {
+		return mcp.Public(text)
+	}
 	return mcp.Public("unavailable")
 }
 

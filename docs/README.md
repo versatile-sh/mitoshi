@@ -42,6 +42,7 @@ Start with the guide. Each page is short and task oriented.
 |---|---|
 | [CONTRACT.md](CONTRACT.md) | Packages, signatures, commands, HTTP API, sample transport |
 | [CONFIG.md](CONFIG.md), [config.schema.json](config.schema.json) | The `mitoshi.yaml` reference and its schema |
+| [REPLAY.md](REPLAY.md) | The model and the file of a replay, the limits, and how any browser suite can record one |
 | [EXPORT.md](EXPORT.md) | Prometheus CI metrics, OTLP export, incident sinks and the Grafana dashboard |
 | [AUTHZ.md](AUTHZ.md) | The authorization model and policy file |
 | [DEPLOY.md](DEPLOY.md) | Docker Compose, Helm, systemd, Render, Postgres, backups, upgrades |

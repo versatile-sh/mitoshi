@@ -27,6 +27,7 @@ import {
   RepoScope,
   ReposPage,
   RunPage,
+  ReplayPage,
   SettingsPage,
   SetupPage,
   FleetQueuePage,
@@ -69,7 +70,11 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
       if (route.tab === 'insights') return <FleetInsightsPage />
       return route.tab === 'logs' ? <LogsPage /> : <RepoPicker tab={route.tab} />
     case 'run':
-      return <RunPage key={pageKey(route)} route={route} mode={mode} />
+      return route.tests?.replay ? (
+        <ReplayPage key={pageKey(route)} route={route} />
+      ) : (
+        <RunPage key={pageKey(route)} route={route} mode={mode} />
+      )
     case 'pr':
       return <PrPage key={pageKey(route)} route={route} />
     case 'notfound':

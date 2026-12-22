@@ -4,6 +4,7 @@ import { demoAnswer } from './demoAnswer'
 import { fleetPages } from './fleetPages'
 import { performancePages } from './performancePages'
 import { interfacePages } from './interfacePages'
+import { replayPages } from './replayPages'
 
 export const REPO = 'versatile-sh/vtc'
 export const RUN = `${REPO}/50322554217/0`
@@ -436,6 +437,7 @@ export const pages: PageCase[] = [
   ...e2ePages,
   ...comparePages(RUN_TESTS, `#/pr/${REPO}/712`),
   ...interfacePages(RUN_TESTS, `#/pr/${REPO}/712`, REPO),
+  ...replayPages(RUN_TESTS),
   { id: 'run-small', hash: `#/run/${RUN}`, query: 'run=small' },
   { id: 'run-small-failures', hash: `#/run/${RUN}?tab=failures`, query: 'run=small' },
   ...['701', '704', '709', '712'].map((n) => ({ id: `pr-${n}`, hash: `#/pr/${REPO}/${n}` })),

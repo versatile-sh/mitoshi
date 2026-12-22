@@ -71,6 +71,24 @@ describe('crumbsOf', () => {
     for (const route of routes) expect(linked(route)).not.toContain(href(route))
   })
 
+  it('puts the replay of a test under its run', () => {
+    const route: Route = {
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 1,
+      tab: 'tests',
+      tests: { test: 'ab12', replay: { step: 3 } },
+    }
+    expect(crumbsOf(route, { ...ctx, runName: 'Fix the cache key' }).map((c) => c.label)).toEqual([
+      'Demo workspace',
+      'r',
+      'Fix the cache key',
+      'Replay',
+    ])
+    expect(linked(route)).toEqual(['#/', '#/r/o/r', '#/run/o/r/9/1'])
+  })
+
   it('leads from the history of a test back to the tests of its repository', () => {
     expect(linked({ name: 'e2e', repo: 'o/r', test: 'ab12' })).toContain('#/e2e/o/r?tab=tests')
     expect(crumbsOf({ name: 'e2e' }, ctx).map((c) => c.label)).toEqual(['Demo workspace', 'Browser tests'])

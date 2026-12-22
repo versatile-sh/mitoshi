@@ -234,6 +234,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/run/cache` | session, linked | `read_runs` | one repository; the keys, sizes and times of the caches, never another line of the log | decisions |
 | `GET /api/run/e2e`, `/api/run/e2e/timeline` | session, linked | `read_runs`; the text of failure groups also needs `export`, in the CSV too | one repository | decisions |
 | `GET /api/run/e2e/test`, `/api/run/e2e/media` | session, linked | `read_runs` and `export` | one repository; the test or media must belong to the run | decisions; `e2e.download` for each media served as a download (detail: run id and kind) |
+| `GET /api/run/e2e/replay`, `/api/run/e2e/replay/page`, `/frame`, `/source` | session, linked | `read_runs` and `export` | one repository; the test and the file must belong to the run | decisions; `e2e.replay` once for each replay opened (detail: run id and kind) |
 | `GET /api/run/e2e/compare`, `/api/pr/e2e` | session, linked | `read_runs`; the first line of each error also needs `export` | one repository | decisions |
 | `GET /api/run/interface`, `/api/run/interface/view`, `/api/run/a11y`, `/api/pr/interface` | session, linked | `read_runs`; what an accessibility tool said about an element also needs `export`, in the CSV too | one repository | decisions |
 | `GET /api/stream` | session, linked | `read_runs`, `read_samples`, `read_analysis` | one repository; rechecked every ping interval | decisions |

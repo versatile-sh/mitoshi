@@ -147,6 +147,7 @@ type Handlers struct {
 	media       *httpx.Limiter
 	tries       *httpx.Limiter
 	effects     chan struct{}
+	replays     *httpx.Limiter
 	e2e         *e2e.Service
 	e2eCache    *memo.Cache[e2eOfRepo]
 	ui          *uireport.Service
@@ -201,6 +202,7 @@ func New(cfg Config) *Handlers {
 		media:     httpx.NewLimiter(e2eMediaRate, e2eMediaBurst, cfg.Now),
 		tries:     httpx.NewLimiter(5, 20, cfg.Now),
 		effects:   make(chan struct{}, effectAtOnce),
+		replays:   httpx.NewLimiter(replayRate, replayBurst, cfg.Now),
 		e2e:       cfg.E2E,
 		lightWait: lightWait,
 		scan:      cfg.Scan,
@@ -247,6 +249,10 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/run/e2e/timeline", s.RunE2ETimeline)
 	mux.HandleFunc("GET /api/run/e2e/compare", s.RunE2ECompare)
 	mux.HandleFunc("GET /api/run/e2e/media", s.RunE2EMedia)
+	mux.HandleFunc("GET /api/run/e2e/replay", s.RunE2EReplay)
+	mux.HandleFunc("GET /api/run/e2e/replay/page", s.RunE2EReplayPage)
+	mux.HandleFunc("GET /api/run/e2e/replay/frame", s.RunE2EReplayFrame)
+	mux.HandleFunc("GET /api/run/e2e/replay/source", s.RunE2EReplaySource)
 	mux.HandleFunc("GET /api/run/interface", s.RunInterface)
 	mux.HandleFunc("GET /api/run/interface/view", s.RunInterfaceView)
 	mux.HandleFunc("GET /api/run/a11y", s.RunA11y)

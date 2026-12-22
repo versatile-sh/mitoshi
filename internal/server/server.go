@@ -415,6 +415,7 @@ func (s *Server) routes(mux httpx.Router) {
 	if s.opt.SCIMToken.Get() != "" && s.opt.Auth != nil {
 		s.scimH.Mount(mux)
 	}
+	mux.Handle("GET /demo/run/e2e/replay/", api.DemoReplay(s.ui))
 	mux.Handle("GET /", s.ui)
 }
 

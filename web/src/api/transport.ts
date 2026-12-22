@@ -107,6 +107,14 @@ const demoPath = ({ path, params }: Route): string => {
       return `demo/${path}${demoVariant('live') || e2eVariant()}.json`
     case 'run/e2e/test':
       return `demo/run/e2e/test/${encodeURIComponent(asked('test'))}.json`
+    case 'run/e2e/replay':
+      return `demo/${path}/${asked('media')}.json`
+    case 'run/e2e/replay/page':
+      return `demo/run/e2e/replay/${asked('media')}/page-${asked('n', '0')}.html`
+    case 'run/e2e/replay/frame':
+      return `demo/run/e2e/replay/${asked('media')}/frame-${asked('n', '0')}.jpg`
+    case 'run/e2e/replay/source':
+      return `demo/run/e2e/replay/${asked('media')}/source-${asked('n', '0')}.json`
     case 'run/interface/view':
       return `demo/${path}/${fileName(asked('view')) || 'home'}.json`
     case 'e2e/tests':

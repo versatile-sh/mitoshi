@@ -8,6 +8,12 @@
 - The sampler reads counters, process names and memory. It never records process arguments or environment.
 - External detectors and `mitoshi.yaml` rules run with no token and no shell, and only from a file you pass with `--config`.
 
+## Pages of a replay
+
+A [replay](27-end-to-end-tests.md#replay-a-test) shows pages that a test, perhaps of a pull request from a fork, had on its screen. Mitoshi never opens such a page as it is. It writes it again with only what can be seen, puts its styles and pictures inside, and shows it in a frame that can run no script, load nothing, send nothing and see nothing of Mitoshi or your session. The [threats and their tests](../SECURITY-MODEL.md#pages-of-a-replay) are in the security model.
+
+A replay can show what was on the screen, so it needs the same permission as a screenshot. `tests.media: off` turns both off.
+
 ## The badge
 
 The [badge](27-end-to-end-tests.md#a-badge-for-a-readme) of a repository is the only result Mitoshi gives without a login. It is off until the operator [lists the repository](../CONFIG.md#badges), and a private repository in that list shows its result to everybody who can reach the server.

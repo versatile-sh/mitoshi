@@ -35,7 +35,7 @@ import {
   type Totals,
 } from './types'
 
-const kinds: readonly MediaKind[] = ['image', 'video', 'trace', 'other']
+const kinds: readonly MediaKind[] = ['image', 'video', 'trace', 'replay', 'other']
 const roles: readonly MediaRole[] = ['expected', 'actual', 'diff']
 
 const known = <T extends string>(all: readonly T[], v: unknown): T | null => all.find((x) => x === v) ?? null
@@ -188,6 +188,7 @@ const media = (o: Json): E2EMedia => ({
   size_bytes: num(o['size_bytes']),
   inline: o['inline'] === true,
   available: o['available'] === true,
+  replay: o['replay'] === true,
   reason: str(o['reason']),
   expires_at: str(o['expires_at']),
 })

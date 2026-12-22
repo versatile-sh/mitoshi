@@ -50,7 +50,7 @@ Cypress itself writes no file that keeps the retries of a test. Without vtc, add
 // cypress.config.js
 const { defineConfig } = require('cypress')
 const { createHash } = require('node:crypto')
-const { appendFileSync, mkdirSync, writeFileSync } = require('node:fs')
+const { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { env, pid } = require('node:process')
 
@@ -66,14 +66,32 @@ function outcomeOf({ state, attempts }) {
   return { pending: 'skipped', skipped: 'not_run' }[state] || state
 }
 
+function fileOf(ending, ...parts) {
+  const id = createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 16)
+  mkdirSync('cypress/results', { recursive: true })
+  return join('cypress/results', [env.GITHUB_RUN_ATTEMPT || 1, env.SHARD || 0, pid, id].join('-') + ending)
+}
+
+function replayOf(spec, title, retry) {
+  return fileOf('.replay.ndjson', spec, ...title, retry)
+}
+
+function keepReplay({ spec, title, retry, from, text, last }) {
+  const source = last && existsSync(spec) && { type: 'source', file: spec, text: readFileSync(spec, 'utf8') }
+  writeFileSync(replayOf(spec, title, retry), source ? text + JSON.stringify(source) + '\n' : text, { flag: from ? 'a' : 'w' })
+  return null
+}
+
+function attemptOf(spec, title, { state }, retry) {
+  const replay = replayOf(spec, title, retry)
+  return existsSync(replay) ? { state, replay } : { state }
+}
+
 function writeResults(spec, results) {
   if (!results || !results.stats) return
   const { startedAt, endedAt, failures } = results.stats
   const tests = results.tests || []
-  const id = createHash('sha256').update(spec.relative).digest('hex').slice(0, 16)
-  const name = [env.GITHUB_RUN_ATTEMPT || 1, env.SHARD || 0, pid, id].join('-') + '.json'
-  mkdirSync('cypress/results', { recursive: true })
-  writeFileSync(join('cypress/results', name), JSON.stringify({
+  writeFileSync(fileOf('.json', spec.relative), JSON.stringify({
     schema: 'mitoshi.cypress/1',
     cypress: launched.cypressVersion,
     browser: launched.browser && launched.browser.name,
@@ -85,7 +103,7 @@ function writeResults(spec, results) {
       state: t.state,
       duration_ms: t.duration,
       error: t.displayError || '',
-      attempts: (t.attempts || []).map((a) => ({ state: a.state })),
+      attempts: (t.attempts || []).map((a, retry) => attemptOf(spec.relative, t.title, a, retry)),
     })),
     screenshots: (results.screenshots || []).map((s) => ({ path: s.path })),
     video: results.video || '',
@@ -125,6 +143,7 @@ module.exports = defineConfig({
         writeProgress({ type: 'spec', spec: spec.relative, status: 'running' })
       })
       on('after:spec', writeResults)
+      on('task', { 'mitoshi:replay': keepReplay })
       on('after:run', (results) => {
         writeProgress({ type: 'end', status: results && results.totalFailed === 0 ? 'passed' : 'failed' })
       })
@@ -154,6 +173,26 @@ module.exports = defineConfig({
 - Several `cypress run` commands on one machine: set `trashAssetsBeforeRuns: false`, or each run deletes the screenshots and videos of the one before.
 - A spec file that does not compile has no tests, so it is shown as one failed test named after the file, with the error of the compiler and without a duration.
 - What Cypress does not report stays "not available": the error and the duration of each single attempt, the steps, and the worker. The run keeps the state of each attempt, so flaky tests are exact.
+
+### Record the steps of a Cypress test
+
+A screenshot shows how a test ended. A recording lets you [step through it](#replay-a-test): the page before and after each command, the console, the network and the source. The configuration above already keeps what the tests send; two things are left.
+
+1. Save the recorder of your Mitoshi, `https://mitoshi.example.com/replay/mitoshi-replay.js`, as `cypress/support/mitoshi-replay.js`. It is one readable file that needs no package.
+2. Start it in the support file:
+
+```js
+// cypress/support/e2e.js
+import './mitoshi-replay.js'
+
+globalThis.MitoshiReplay.cypress({ mask: ['[data-private]'] })
+```
+
+- **What is recorded.** Each failed attempt, and every attempt of a test that was tried again. `keep: 'all'` records the tests that passed too. Nothing is written under `cypress open`, unless you set `interactive: true`.
+- **Where it goes.** One file per attempt next to the results, at most 8 MB; `limits: { total: 4_000_000 }` makes it smaller. When an attempt has more, its steps and the page of the failure stay, other late pages are left out, and the replay says so.
+- **What is never written.** Passwords, one-time codes and card fields, the values of parameters such as `token` or `secret` in an address, headers, cookies, storage, and the bodies of requests. Name the rest in `mask`, a list of selectors: text and values inside them become dots before anything leaves the page. A command with `{ log: false }` is not recorded, and what it types is hidden.
+- **What a recording lacks.** Pages of another origin (`cy.origin`), the console and the network of an inner frame, WebSocket messages, and the styles of a sheet from another origin unless its `<link>` has `crossorigin`.
+- The recorder uses only documented events of Cypress, asks the network for nothing and does not change the result of a test.
 
 ## Only JUnit
 
@@ -337,6 +376,41 @@ The list of runs, the figures above the lists and the errors read more: the newe
 
 A test is identified by its repository, tool, project, file and full title. Renaming a test, or moving it to another file, starts a new history; moving it to another line does not.
 
+## Replay a test
+
+**Replay** on the page of a test opens the recording of an attempt: the page of the application as it was at each step, with the console, the network and the source of the same moment. The button is there when the attempt left a recording. A list of attempts stands above it when the test ran more than once.
+
+It opens at the step that failed.
+
+- **Page** shows the page after the step, or before it, with a mark on what the step acted on. A page wider than the panel is made smaller to fit; **Actual size** shows it pixel for pixel.
+- **The time line** under it has the pictures of the screen, a bar for each step and a mark for each error and failed request. Press or drag it to go to a moment. Play goes on by itself and cuts long waits short.
+- **Steps, Error, Console, Network and Source** follow the moment; a message or a request that came later is muted. Choose a row to go there; a message or a request then opens in full.
+- **Compare with** puts a second attempt beside the first, step by step. **Differences** lists what one of them did, printed or received and the other did not.
+- **The address** keeps the step, the list and the second attempt, so a link shows a colleague the same moment. Back returns to the test.
+
+| Key | Does |
+| --- | --- |
+| `←` `→` | The step before or after that acts on the page or checks it |
+| `↑` `↓` | In a list, the row above or below |
+| `Home` `End` | The first or the last step |
+| `Space` | Play or pause |
+| `b` | The page before the step, or after it |
+
+### Where a recording comes from
+
+| Suite | What to keep |
+| --- | --- |
+| Playwright 1.49 to 1.66 | The trace: `trace: 'on-first-retry'` or `'retain-on-failure'`, in the blob report or attached to a JUnit file. Its options `snapshots`, `screenshots` and `sources` give the pages, the pictures and the source; all three are on unless your configuration turns them off |
+| Cypress | The [recorder](#record-the-steps-of-a-cypress-test) in the support file |
+| Any other browser suite | The [same script](../REPLAY.md#record-any-other-suite), started by the suite itself |
+
+- **Another version of Playwright** may write a trace this server cannot read. The page then says which version it is and offers the download, which `npx playwright show-trace trace.zip` opens.
+- **What the recording does not have** is said in its place, with the option that adds it.
+- **Size.** A file of up to 32 MB is fetched from GitHub once and kept in the private cache of the server for a while. A larger one is read in place, only the parts a step needs, when the artifact was uploaded with `compression-level: 0`; the traces are compressed already, so that costs little space. In a compressed artifact it has to be fetched whole, once.
+- **How long.** A recording opens until GitHub deletes the artifact.
+
+The pages come from a test, so they are shown as pictures that can be read and selected: no script runs in them, they load nothing from any address, and a click in them does nothing ([how](../SECURITY-MODEL.md#pages-of-a-replay)).
+
 ## Over time
 
 **Tests** in the sidebar, on its **Browser** view, shows every followed repository, or the one you pick, over the time range of the page: the runs, the spec files, the tests and the errors. The tests have three orders: those that fail most, the flaky ones and the slowest.
@@ -390,7 +464,7 @@ A badge shows how the browser tests of the newest completed run ended, to anybod
 
 Results need `read_runs`. Error text, steps and media need `export` as well, like job logs, because a screen can show data that GitHub does not mask. Every download of a trace is audited. Media are served only from the artifact of the run that was asked for, images and videos are recognised by their bytes, and anything else, a page included, is a download. Set [`tests.media: off`](../CONFIG.md#tests) to serve none.
 
-Open a downloaded trace with `npx playwright show-trace trace.zip`.
+A [replay](#replay-a-test) needs the same permissions as the trace it comes from, and opening one is audited like a download. A downloaded trace opens with `npx playwright show-trace trace.zip`.
 
 ## What a change did
 
@@ -501,4 +575,4 @@ jobs:
 
 ## API and agents
 
-The routes are `GET /api/run/e2e`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/media`, `/api/e2e`, `/api/e2e/specs`, `/api/e2e/tests`, `/api/e2e/errors`, `/api/e2e/errors/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)); the lists take `format=csv`. Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history`, `list_e2e_errors` and `get_e2e_machines` ([agents](15-agents.md)).
+The routes are `GET /api/run/e2e`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/media`, `/api/run/e2e/replay`, `/api/e2e`, `/api/e2e/specs`, `/api/e2e/tests`, `/api/e2e/errors`, `/api/e2e/errors/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)); the lists take `format=csv`. Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history`, `list_e2e_errors`, `get_e2e_machines` and `get_e2e_replay` ([agents](15-agents.md)).

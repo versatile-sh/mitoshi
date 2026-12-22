@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Notes</title>
+  </head>
+  <body>
+    <p id="note">Loading</p>
+    <p id="old">Loading</p>
+    <script>
+      const show = (id) => (text) => (document.getElementById(id).textContent = text)
+      fetch('note.txt').then((answer) => answer.text()).then(show('note'))
+      const request = new XMLHttpRequest()
+      request.open('GET', 'note.txt?again=1')
+      request.onload = () => show('old')(request.responseText)
+      request.send()
+    </script>
+  </body>
+</html>

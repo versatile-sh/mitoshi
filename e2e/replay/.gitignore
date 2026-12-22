@@ -1,0 +1,10 @@
+/node_modules/
+/package-lock.json
+/cypress.guide.js
+/cypress/support/
+/cypress/results/
+/cypress/screenshots/
+/cypress/videos/
+/mitoshi-replay.js
+/replay.mjs
+/results/

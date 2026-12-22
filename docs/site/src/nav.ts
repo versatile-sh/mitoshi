@@ -87,6 +87,7 @@ export const groups: Group[] = [
       { slug: 'contract', icon: 'FileText', source: 'docs/CONTRACT.md', title: 'Contract', description: 'The packages, signatures, commands, HTTP API, sample transport and detectors of Mitoshi.' },
       { slug: 'diagnosis', icon: 'Bug', source: 'docs/DIAGNOSIS.md', title: 'Logs and diagnosis', description: 'How a failed job log becomes a list of failures with a hint: endpoints, parsers, flaky marking and delivery issues.' },
       { slug: 'dependencies', icon: 'Cube', source: 'docs/DEPENDENCIES.md', description: 'The reviewed direct dependencies of the application and how the release SBOMs cover the rest.' },
+      { slug: 'replays', icon: 'Play', source: 'docs/REPLAY.md', description: 'The model of a replay, the files it is read from, how a page is made safe to show, and the script that records any browser suite.' },
       { slug: 'validation', icon: 'CheckCircle', source: 'docs/VALIDATION.md', description: 'The acceptance matrix of Mitoshi with light workloads, and how each row is checked.' },
       { slug: 'end-to-end-kit', icon: 'FlowArrow', source: 'docs/E2E.md', title: 'End-to-end kit', description: 'Synthetic workflows that produce each case on purpose and a verifier that prints a pass or fail table.' },
     ],

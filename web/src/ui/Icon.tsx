@@ -73,6 +73,7 @@ export type IconName =
   | 'browser'
   | 'flask'
   | 'play'
+  | 'pause'
   | 'image'
   | 'table'
   | 'pointer'
@@ -260,6 +261,7 @@ const paths: Record<IconName, ReactNode> = {
   ),
   pointer: <path d="M3 3l10 3.8-4.4 1.8L6.8 13z" />,
   stop: <rect x="4" y="4" width="8" height="8" rx="1.5" />,
+  pause: <path d="M5.5 3.5v9M10.5 3.5v9" />,
   folder: (
     <path d="M2 4.5A1.5 1.5 0 013.5 3h2.75L8 4.75h4.5A1.5 1.5 0 0114 6.25v5.25a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 11.5z" />
   ),

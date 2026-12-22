@@ -95,6 +95,7 @@ export const media = (over: Partial<E2EMedia> = {}): E2EMedia => ({
   size_bytes: 10,
   inline: true,
   available: true,
+  replay: false,
   reason: '',
   expires_at: '',
   ...over,

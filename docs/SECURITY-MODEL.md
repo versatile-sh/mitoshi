@@ -68,10 +68,29 @@ Optional (`platform.blobs`, `platform.logs`, see [CONFIG.md](CONFIG.md#blob-stor
 
 - **Reading.** Archives are read with caps on entries, on unpacked bytes counted while reading (never the declared size), on tests, steps and text. Absolute paths, `..`, backslashes, links, encrypted entries and duplicate names are left out, and no entry is written under its own name. Text loses its control and escape codes and is shown as text. A ranking reads stored runs up to a limit of runs, results and text, so many such reports do not fill the memory of the server.
 - **Storage requests.** The short-lived URL GitHub signs for an artifact stays in memory and never reaches a log, an error or the browser. The GitHub token is not sent to it, only HTTPS is followed, and with github.com a private or loopback address is refused.
-- **Media.** A client sends an opaque media id, which only the stored index of the authorised run resolves; it can name no path, artifact or URL. PNG, JPEG, WebP, GIF, WebM and MP4, recognised by their bytes, are shown; anything else is an attachment. Every answer has `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff` and a same-origin resource policy. No report page and no trace viewer is served. Requests are limited per person, and a download is audited as `e2e.download`.
+- **Media.** A client sends an opaque media id, which only the stored index of the authorised run resolves; it can name no path, artifact or URL. PNG, JPEG, WebP, GIF, WebM and MP4, recognised by their bytes, are shown; anything else is an attachment. Every answer has `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff` and a same-origin resource policy. No report page and no viewer of another tool is served. Requests are limited per person, and a download is audited as `e2e.download`.
+- **Replays.** A trace or a recording holds whole pages written by somebody else; they are shown as [still documents](#pages-of-a-replay).
 - **Permission.** Results need `read_runs`; error text, steps and media need `export` too, because a screen can show data that GitHub does not mask.
 - **CSV.** The name of a test or a branch can be a spreadsheet formula. A cell that starts like one has an apostrophe in front of it, in every CSV file of these results.
-- **At rest.** `e2e_runs`, `e2e_tests` and `e2e_media` force row-level security with the tenant policy and are part of the erasure of a repository and of an organisation, together with the cached reading of each artifact. `tests.media: off` serves no media.
+- **At rest.** `e2e_runs`, `e2e_tests` and `e2e_media` force row-level security with the tenant policy and are part of the erasure of a repository and of an organisation, together with the cached reading of each artifact. `tests.media: off` serves no media and no replay.
+
+### Pages of a replay
+
+A [replay](REPLAY.md) shows the pages of a browser test at each step. Such a page is the most hostile input Mitoshi has: a pull request can put any markup, style or picture in it, and the person who opens it is signed in.
+
+| What could go wrong | What prevents it | Proven by |
+| --- | --- | --- |
+| A script of the page runs | The page is taken apart and written again from a list of allowed elements and attributes: no script, no handler, no `javascript:`, no plug-in, no `<meta>` or `<base>`. The policy of the document has `default-src 'none'` and no `script-src`, and the frame is sandboxed without `allow-scripts` | `page_test.go` and its fuzz test, `web/e2e/replay.e2e.ts` |
+| It reads the session or the portal | `sandbox` in the header and on the frame gives it an opaque origin: no cookie, no storage, no access to the parent. The policy of the portal is unchanged; its frames are its own origin only | `web/e2e/replay.e2e.ts` |
+| It sends something out, or tells somebody that the page was opened | Styles, pictures and fonts are `data:` addresses inside the document. Every other address is replaced, in attributes and in style sheets, and the policy refuses what is left. No form, no link, no `ping`, no DNS prefetch, `no-referrer` | `css_test.go` and its fuzz test, `web/e2e/replay.e2e.ts` |
+| It is opened alone, or in a frame of another site | It is served only to a frame (`Sec-Fetch-Dest`), with `frame-ancestors 'self'`, `X-Frame-Options` and a same-origin resource policy. Opened alone it would still have the `sandbox` of the header | `api_e2e_replay_test.go` |
+| It looks like Mitoshi and asks for a password | It is drawn inside a labelled frame of the viewer, takes no key and no focus, and no form in it can be sent | `web/e2e/replay.e2e.ts` |
+| A small archive fills the memory or the disk | Limits on entries, on unpacked bytes counted while reading, on events, steps, elements, attributes, depth, styles that import each other and inner documents; what a page may read and write is counted before it is done. Four replays stay open at most, two are read at a time, and the private file has no name | `page_test.go`, `trace_test.go`, `recording_test.go` and their fuzz tests |
+| A path of the archive or a source file leads elsewhere | Entries are looked up by name in the archive and never written under it; a source file is one that the recording carries, never a file of the server | `trace_test.go` |
+| A client asks for the replay of another run | The route takes the ids of a test and of a file, which only the stored index of the authorised run resolves; the rules are those of the media | `api_e2e_replay_test.go` |
+| A password typed in a test is shown | The recorder writes `••••••••` for the value of a password field and of what the configuration names, in the page and in the step, before anything leaves the browser. Playwright writes traces without that, so the reader hides the value of password fields and of the step that filled one | `page_test.go`, `web/e2e/replayRecorder.e2e.ts` |
+
+What stays: a page can show whatever the test had on its screen, so a replay needs `export`, like a screenshot. The style parser of the browser still reads what the page brought; it does so in a sandboxed frame, as with any picture. The still page was checked in Chromium; Firefox and Safari have the same rules for `sandbox` and the policy, but no test of ours runs there.
 
 ## The interface files
 

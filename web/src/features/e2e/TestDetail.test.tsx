@@ -233,6 +233,15 @@ describe('the details of an attempt', () => {
     expect(out).toContain('npx playwright show-trace trace.zip')
     expect(out).toMatch(/e2e-file-head"><span class="clip">Trace<\/span>/)
   })
+
+  it('open a recording here, at its attempt, and leave the command to a trace that cannot be', () => {
+    const file = media({ kind: 'trace', name: 'trace', inline: false, replay: true })
+    const out = evidence([attempt({ media: [file] })])
+    expect(out).toContain('href="#/run/o/r/9/1?tab=tests&amp;test=f1&amp;retry=0&amp;replay=0"')
+    expect(out).not.toContain('npx playwright show-trace')
+    const recording = evidence([attempt({ media: [media({ kind: 'replay', name: 'x.zip', replay: true })] })])
+    expect(recording).toMatch(/e2e-file-head"><span class="clip">Recording<\/span>/)
+  })
 })
 
 describe('without the permission to read the evidence', () => {
