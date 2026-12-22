@@ -168,7 +168,7 @@ Bounded is not light: every row a panel scrolls past is still in the page. The d
 On a desktop window either the panels scroll or the page does, never both (owner rule, 2026-12-21). A wheel turned over a list then always moves what the reader expects.
 
 - **A frame** is a tab made of panels that fits the screen. `.panel-frame` (`src/ui/parts.css`) gives its panels what is left under the head of the page, side by side in the columns of `--frame-cols`; each is `size="fill"` and scrolls inside, with a floor of `--panel-floor` (10rem). Failures, Jobs, Timeline, Logs, the Summary and the history of a test are frames. A page with one main list needs no frame: its panel is `fill` in the page itself.
-- **A document** has more than one screen can hold: insights, cost, the test profile, a pull request, one test, the cards of Settings. The page scrolls and every panel is whole: `flow`, or `grow` for the last ones. A long list on it is cut to its first rows with a link or a note, not given a scroll of its own.
+- **A document** has more than one screen can hold: insights, trends, queue, cost, delivery, the test profile, a pull request, one test, the cards of Settings. The page scrolls and every panel is whole: `flow`, or `grow` for the last ones. A long list on it is cut to its first rows with a link or a note, not given a scroll of its own.
 - **Figures over lists** are a frame only when the window has room under the figures (`useRoomForLists`: 64rem wide and 58rem tall, 48rem for the Tests tab, which has less above its list). On a smaller one the frame gets `is-whole`: the page scrolls, the lists of the Logs page, of the Tests tab and of a test history are whole, and the Summary shows six jobs, failed ones first, with a link to the Jobs tab.
 - Under 52rem of the page container the panels of a frame stand one above the other and the page scrolls; a list there is as tall as its rows, up to one screen.
 
@@ -267,7 +267,7 @@ Every panel of a repository page and of a fleet page follows the panel contract 
 
 A menu is read many times a day, so it is short, it names questions and it never moves.
 
-- **At most ten entries**, in three groups divided by a line with no headings and nothing to fold (`navGroups`, `src/shell/nav.ts`; a test fails on the eleventh). A new page is first a view of the entry that answers the same question: Runs (CI, Local), Tests (Browser, Flaky, Profile), Performance (Trends, Queue, Cost).
+- **At most ten entries**, in three groups divided by a line with no headings and nothing to fold (`navGroups`, `src/shell/nav.ts`; a test fails on the eleventh). A new page is first a view of the entry that answers the same question: Runs (CI, Local), Tests (Browser, Flaky, Profile), Performance (Trends, Queue, Cost, Delivery, Tuning).
 - **The views of an entry are a switch beside the title** (`PageViews`, fed by `navSwitchOf`). The title is the name of the entry and neither moves when the view changes (`e2e/menu.e2e.ts`). A repository picked on one view stays picked on the next one that can show it. A page with views of its own (Home) passes `views` to `Page`, so every head has the same shape: title, switch, filters, and the actions at the end.
 - **A view is still a page.** It keeps its address, its help and its breadcrumb, and the command palette lists it under its full name (`label`, "Queue time"). The switch uses the short one (`short`, "Queue").
 - **A count in the menu asks for attention now**: the runs in progress and the failures. A total that is only information (repositories, open pull requests, findings) belongs on its page.
@@ -367,10 +367,24 @@ The Tests tab of a run, the page `#/e2e` and the history of one test. The first 
 
 ## Flaky, queue, cost and webhook panels
 
-- Flaky tests is `flow` with a reason (the ranking is the page) over Quarantined, which is `grow`; the Queue panels are `m` and the last one is `grow`; the cost tables are whole (`flow`, and `grow` for the last two); the Price table form is `flow` with a reason; the loading, error and defaults cards are `s`. Rows are one line: `ClipText` or `ClipLink` with the extra facts (suite, file, reason, repository) in the kit tooltip.
-- The cost tables and the queue lists show at most 15 and 12 rows (`capped`) with a note that says how many are left out. They have no `seeAll` because no other page lists more; the CSV holds every cost row.
+- Flaky tests is `flow` with a reason (the ranking is the page) over Quarantined, which is `grow`; the Queue charts and lists are `m`, its two tables about the number of runners are `flow` (at most 12 labels and 10 numbers) and the last one is `grow`; the cost tables are whole (`flow`, and `grow` for the last two); the Price table form is `flow` with a reason; the loading, error and defaults cards are `s`. Rows are one line: `ClipText` or `ClipLink` with the extra facts (suite, file, reason, repository) in the kit tooltip.
+- The cost tables and the queue lists show at most 15 and 12 rows (`capped`) with a note that says how many are left out. They have no `seeAll` because no other page lists more; the CSV holds every cost row. A cost stack has at most five parts: the four largest names and the others together. The budgets show four, the one for everything first, then the repositories nearest to theirs.
 - The repository list of the webhook health card takes `bound-list`.
 - `PanelHead`, `StatusIcon`, `Badge` and `KeyValueList` use the kit tooltip, not the native `title`. The panel title and the key open it only when they are cut; `StatusIcon` keeps its `aria-label`; a `Badge` with a `title` is a `Tip`, so it is also reachable by keyboard.
+
+## Performance panels
+
+Trends, Queue, Cost, Delivery and Tuning answer for every repository at once. They start on all of them, and a repository or a workflow is chosen in the head and kept in the address.
+
+- **Documents and frames.** Trends, Queue, Cost and Delivery are documents: figures, then the chart they come from, then the tables. In Tuning, Next changes and What if are frames (`useRoomForLists`: 34rem and 54rem of height), and Runner sizes, Waste and the list of workflows are one `fill` list.
+- **A figure opens what it was counted from.** The four figures of Delivery change the list at the end of the page, and the list says which figure it stands behind. A figure without a source reads `n/a` in the muted ink with the reason under it, never 0.
+- **The small print is inside its panel** (`Evidence`, `.pf-note`): how many runs were read, what is missing, which definition is used. It follows the figures it explains and never stands alone at the end of a page.
+- **Every change to try stands beside today.** What if shows the figure with the change, a badge with the difference in words (`6m 01s, 31% less`, `no change`) and today's figure under it. Better and worse have a color and a word.
+- **The timeline of a planned run.** One lane a job, in the order they start. The thin grey bar is today and the bar under it, in `--viz-1`, is the run with the changes. The rest is drawn as in the timeline of a run: an amber lead segment is the wait for a runner, and the critical path has the outline in `--accent-line` and a bold name. The critical path is also written out as text under the lanes, so color is never alone. Under 32rem of the panel the name and the time stand over the bar.
+- **An idea is a switch** (`Switch`), so it can be taken back where it was taken. A change made by hand is a removable chip over the timeline. Both live in the address.
+- **A suggestion is one row**: what to do, where, what it saves, how sure. It opens in place to how the number was made, what to check first and the YAML. Savings are never added up, because two changes to one job overlap; the panel says so.
+- **The map of the runner time** is colored by the kind of step, the same color for a kind on every page. The table beside it (a switch in the head) holds every value, because the smallest boxes have no room for text.
+- **Tables of four or more columns** stand side by side only where each half has about 43rem (`.pf-grid.is-tables`, from 86rem); narrower, one stands over the other. Under 52rem a row is a card.
 
 ## First-run setup
 

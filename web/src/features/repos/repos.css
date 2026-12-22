@@ -115,17 +115,6 @@ tr:hover > td > .rp-name > .rp-repo {
   max-inline-size: 9rem;
   inline-size: 100%;
 }
-.rp-picker .rp-signal {
-  display: inline-flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  justify-content: end;
-  gap: var(--space-1) var(--space-2);
-  font-weight: 600;
-}
-.rp-picker .rp-signal .delta {
-  margin-inline-start: 0;
-}
 .rp-picker .rp-name .badge {
   flex-shrink: 0;
 }

@@ -34,6 +34,18 @@ const pages = {
     () => import('../features/cost/CostPage'),
     (m) => m.CostPage,
   ),
+  trends: entry(
+    () => import('../features/trends/FleetTrendsPage'),
+    (m) => m.FleetTrendsPage,
+  ),
+  delivery: entry(
+    () => import('../features/delivery/DeliveryPage'),
+    (m) => m.DeliveryPage,
+  ),
+  tuning: entry(
+    () => import('../features/tuning/TuningPage'),
+    (m) => m.TuningPage,
+  ),
   alerting: entry(
     () => import('../features/alerting/AlertingPage'),
     (m) => m.AlertingPage,
@@ -116,6 +128,9 @@ export const AccessPage = pages.access.Page
 export const PolicyPage = pages.policy.Page
 export const CompliancePage = pages.compliance.Page
 export const CostPage = pages.cost.Page
+export const FleetTrendsPage = pages.trends.Page
+export const DeliveryPage = pages.delivery.Page
+export const TuningPage = pages.tuning.Page
 export const AlertingPage = pages.alerting.Page
 export const AuditPage = pages.audit.Page
 export const LoginPage = pages.login.Page

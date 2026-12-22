@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import { own } from '../lib/own'
+import { performanceHref, performanceRoute, type PerformanceRoute } from './performance'
 import { LAST_REPO_KEY, readStored, writeStored } from './persist'
 
 export type LogFocus = { job?: number; step?: number; line?: number }
@@ -105,7 +106,7 @@ export type WorkflowPick = { workflow?: string; view?: WorkflowView }
 export const alertingTabs = ['rules', 'sinks', 'thresholds'] as const
 export type AlertingTab = (typeof alertingTabs)[number]
 
-export const pickTabs = ['insights', 'logs', 'trends'] as const
+export const pickTabs = ['insights', 'logs'] as const
 /** A page that works on one repository and asks for it first; it never opens one on its own. */
 export type PickTab = (typeof pickTabs)[number]
 
@@ -120,7 +121,6 @@ export type Route =
   | ({ name: 'run'; repo: string; id: number; attempt: number } & RunFocus)
   | { name: 'pr'; repo: string; number: number; tab?: PrTab }
   | { name: 'local' }
-  | { name: 'cost' }
   | { name: 'alerting'; tab?: AlertingTab }
   | { name: 'settings'; tab?: SettingsTab; query?: string }
   | { name: 'login'; error?: string }
@@ -131,7 +131,7 @@ export type Route =
   | { name: 'flaky'; repo?: string }
   | { name: 'profile'; repo?: string }
   | { name: 'e2e'; repo?: string; tab?: E2ETab; spec?: string; error?: string; test?: string }
-  | { name: 'queue'; only?: string }
+  | PerformanceRoute
   | { name: 'failures' }
   | { name: 'pick'; tab: PickTab }
   | { name: 'rules' }
@@ -165,7 +165,6 @@ const pages: Record<string, Route> = {
   repos: { name: 'repos' },
   failures: { name: 'failures' },
   local: { name: 'local' },
-  cost: { name: 'cost' },
 }
 
 const isRepoTab = (v: string | undefined): v is RepoTab => repoTabs.some((t) => t === v)
@@ -357,10 +356,8 @@ const parseHash = (hash: string): Route => {
     if (number !== null)
       return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number, ...(tab === null ? {} : { tab }) }
   }
-  if (head === 'queue') {
-    const only = query.get('repo')
-    return only ? { name: 'queue', only } : { name: 'queue' }
-  }
+  const performance = performanceRoute(head, query)
+  if (performance) return performance
   if (head === 'login') {
     const error = query.get('error')
     return error ? { name: 'login', error } : { name: 'login' }
@@ -462,8 +459,12 @@ export const href = (r: Route): string => {
       return r.repo ? `#/profile/${r.repo}` : '#/profile'
     case 'e2e':
       return e2eHref(r)
+    case 'trends':
     case 'queue':
-      return r.only ? `#/queue?repo=${encodeURIComponent(r.only)}` : '#/queue'
+    case 'cost':
+    case 'delivery':
+    case 'tuning':
+      return performanceHref(r)
     case 'failures':
       return '#/failures'
     case 'pick':
@@ -476,8 +477,6 @@ export const href = (r: Route): string => {
       return '#/'
     case 'local':
       return '#/local'
-    case 'cost':
-      return '#/cost'
     case 'alerting':
       return `#/alerting/${r.tab ?? 'rules'}`
     case 'rules':
@@ -530,6 +529,9 @@ const followedPages: ReadonlySet<Route['name']> = new Set([
   'failures',
   'pick',
   'cost',
+  'trends',
+  'delivery',
+  'tuning',
 ])
 
 /** Whether a page lists what the followed repositories did, so it has nothing true to say before they were read. */

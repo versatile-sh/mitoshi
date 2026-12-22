@@ -1,0 +1,19 @@
+.delivery-repos {
+  --dt-cols: minmax(12rem, 2fr) minmax(11rem, 1.6fr) 6.5rem 6rem 4.5rem 6.5rem;
+}
+.delivery-deploys {
+  --dt-cols: minmax(15rem, 3fr) 7.5rem 5.5rem 6rem 7rem 7rem;
+}
+.delivery-changes {
+  --dt-cols: minmax(18rem, 4fr) 6rem 6rem 6rem 7rem;
+}
+.delivery-meaning {
+  max-inline-size: var(--measure);
+  margin: 0;
+  text-wrap: pretty;
+}
+.delivery-keep {
+  display: grid;
+  gap: var(--space-2);
+  max-inline-size: 44rem;
+}

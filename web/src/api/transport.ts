@@ -1,13 +1,19 @@
 import { isAppConfig } from '../model/guards'
 import type { AppConfig, Mode } from '../model/types'
+import { performanceFile } from './demoPerformance'
 
 export type { Mode }
 
-type Route = { path: string; params?: Record<string, string | number | undefined> }
+type Route = {
+  path: string
+  params?: Record<string, string | number | undefined>
+  many?: Record<string, readonly string[]>
+}
 
-const query = (params: Route['params']): string => {
+const query = (params: Route['params'], many: Route['many'] = {}): string => {
   const q = new URLSearchParams()
   for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined && v !== '') q.set(k, String(v))
+  for (const [k, values] of Object.entries(many)) for (const v of values) q.append(k, v)
   const s = q.toString()
   return s ? `?${s}` : ''
 }
@@ -24,6 +30,8 @@ const e2eVariant = (): string => {
 
 const demoPath = ({ path, params }: Route): string => {
   if (params?.format === 'csv') return `demo/${path}.csv`
+  const performance = performanceFile(path, params)
+  if (performance) return performance
   switch (path) {
     case 'runs':
       return 'demo/runs.json'
@@ -67,7 +75,7 @@ const demoPath = ({ path, params }: Route): string => {
 export const createTransport = (mode: Mode) => ({
   mode,
   url: (route: Route): string =>
-    mode === 'demo' ? demoPath(route) : `api/${route.path}${query(route.params)}`,
+    mode === 'demo' ? demoPath(route) : `api/${route.path}${query(route.params, route.many)}`,
   stream: (params: Route['params']): string | null => (mode === 'demo' ? null : `api/stream${query(params)}`),
 })
 

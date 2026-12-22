@@ -12,6 +12,7 @@ import { usePageAddress } from './navigate'
 import {
   AlertingPage,
   CostPage,
+  DeliveryPage,
   E2EPage,
   FlakyPage,
   ProfilePage,
@@ -28,6 +29,8 @@ import {
   SetupPage,
   FleetQueuePage,
   FleetFailuresPage,
+  FleetTrendsPage,
+  TuningPage,
 } from './pages'
 import { pageKey, parseRoute, ShownHashProvider, useAddressShown, useHash, type Route } from './route'
 import { RouteFallback } from './RouteFallback'
@@ -53,7 +56,7 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
     case 'e2e':
       return <E2EPage route={route} />
     case 'queue':
-      return <FleetQueuePage {...(route.only ? { only: route.only } : {})} />
+      return <FleetQueuePage route={route} />
     case 'failures':
       return <FleetFailuresPage />
     case 'pick':
@@ -67,7 +70,13 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
     case 'local':
       return <LocalPage />
     case 'cost':
-      return <CostPage />
+      return <CostPage by={route.by ?? 'repositories'} />
+    case 'trends':
+      return <FleetTrendsPage route={route} />
+    case 'delivery':
+      return <DeliveryPage route={route} />
+    case 'tuning':
+      return <TuningPage route={route} />
     case 'alerting':
       return <AlertingPage tab={route.tab ?? 'rules'} />
     case 'settings':

@@ -17,6 +17,7 @@ export const currentTransport = (): Transport => transport
 type Arg = {
   path: string
   params?: Record<string, string | number | undefined>
+  many?: Record<string, readonly string[]>
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: unknown
 }

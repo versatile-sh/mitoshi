@@ -64,6 +64,9 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
         { key: 'pr', label: `#${route.number}`, icon: 'pr' },
       ]
     case 'queue':
+    case 'trends':
+    case 'delivery':
+    case 'tuning':
       return [ws, ...(route.only ? [repoCrumb(route.only)] : []), pageCrumb(route)]
     case 'runs':
     case 'flaky':

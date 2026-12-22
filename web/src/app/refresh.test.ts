@@ -27,7 +27,19 @@ describe('refreshScope', () => {
   const followed = ['o/a', 'o/b', 'local/here']
 
   it('is every followed repository on a page about all of them, without the ones of this machine', () => {
-    for (const name of ['overview', 'failures', 'runs', 'repos', 'prs', 'queue', 'e2e', 'cost'] as const)
+    for (const name of [
+      'overview',
+      'failures',
+      'runs',
+      'repos',
+      'prs',
+      'trends',
+      'queue',
+      'e2e',
+      'cost',
+      'delivery',
+      'tuning',
+    ] as const)
       expect(refreshScope({ name }, followed)).toEqual(['o/a', 'o/b'])
   })
 

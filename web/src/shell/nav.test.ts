@@ -43,7 +43,9 @@ describe('the menu', () => {
       [{ name: 'e2e', repo: 'o/r', test: 'ab12' }, 'tests'],
       [{ name: 'flaky', repo: 'o/r' }, 'tests'],
       [{ name: 'profile' }, 'tests'],
-      [{ name: 'pick', tab: 'trends' }, 'performance'],
+      [{ name: 'trends' }, 'performance'],
+      [{ name: 'delivery', only: 'o/r' }, 'performance'],
+      [{ name: 'tuning', tab: 'what-if' }, 'performance'],
       [{ name: 'repo', repo: 'o/r', tab: 'trends' }, 'performance'],
       [{ name: 'queue', only: 'o/r' }, 'performance'],
       [{ name: 'cost' }, 'performance'],
@@ -63,6 +65,8 @@ describe('the pages of the menu', () => {
       'Test profile',
       'Queue time',
       'CI cost',
+      'Delivery',
+      'Tuning',
     ])
       expect(names).toContain(name)
   })
@@ -83,6 +87,8 @@ describe('the pages of the menu', () => {
       'trends',
       'queue',
       'cost',
+      'delivery',
+      'tuning',
       'alerting/rules',
       'settings',
     ]
@@ -102,7 +108,7 @@ describe('navSwitchOf', () => {
     const s = navSwitchOf({ name: 'queue' })
     expect(s?.title).toBe('Performance')
     expect(s?.value).toBe('queue')
-    expect(s?.views.map((v) => v.label)).toEqual(['Trends', 'Queue', 'Cost'])
+    expect(s?.views.map((v) => v.label)).toEqual(['Trends', 'Queue', 'Cost', 'Delivery', 'Tuning'])
   })
 
   it('keeps the repository when the other page can show one', () => {

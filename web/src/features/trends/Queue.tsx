@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useConfig } from '../../app/config'
 import { useTimeRange } from '../../app/range'
 import { useNow } from '../../lib/now'
@@ -25,6 +25,7 @@ import { bucketsFor } from './derive'
 import { WaitChart } from './parts'
 import { jobsByLabel } from './shares'
 import { headcount, kindLabel, runnersLine, skippedLine, waitTone } from './queue'
+import './trends.css'
 
 const LABEL_ROWS = 12
 
@@ -160,8 +161,16 @@ const SaturationRows = ({ series }: { series: SaturationSeries[] }) => (
 
 const noRuns: RunSummary[] = []
 
-/** Job wait percentiles, sampled run wait and runner capacity for the selected scope. */
-export const Queue = ({ repo, runs = noRuns }: { repo: string; runs?: RunSummary[] }) => {
+/** Job wait percentiles, sampled run wait and runner capacity for the selected scope; `children` stand between the waits and the capacity. */
+export const Queue = ({
+  repo,
+  runs = noRuns,
+  children,
+}: {
+  repo: string
+  runs?: RunSummary[]
+  children?: ReactNode
+}) => {
   const { mode } = useConfig()
   const time = useTimeRange()
   const now = useNow(60_000)
@@ -194,7 +203,7 @@ export const Queue = ({ repo, runs = noRuns }: { repo: string; runs?: RunSummary
       id="queue-job-mix"
       title="Job mix by runner label"
       span="narrow"
-      size="s"
+      size={fleet ? 's' : 'grow'}
       info="Job counts by runner label explain workload distribution; they do not measure queue wait."
       data={data?.labels ?? []}
     >
@@ -301,6 +310,7 @@ export const Queue = ({ repo, runs = noRuns }: { repo: string; runs?: RunSummary
           </Cell>
         ) : null}
       </div>
+      {children}
       <div className="tr-grid fill-last">
         {fleet ? null : jobMix}
         <Cell
