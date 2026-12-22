@@ -24,6 +24,7 @@ import {
 import { useRepoList } from '../fleet/api'
 import { saveCsv } from '../fleet/csv'
 import { ReadMore } from '../fleet/ReadMore'
+import { ROOM_ROWS } from '../fleet/room'
 import { useHashQuery } from '../fleet/useHashQuery'
 import { docsAction, GuidedEmpty, NoFollowedRepos } from '../onboarding/empty'
 import { useInsights } from './api'
@@ -334,7 +335,7 @@ const Shell = ({ actions, children }: { actions?: ReactNode; children: ReactNode
 export const FleetInsightsPage = () => {
   const followed = useRepoList()
   const vars = useVariables()
-  const room = useRoomForLists()
+  const room = useRoomForLists(ROOM_ROWS)
   const now = useNow(null)
   const { data, everywhere, isLoading, isError, error, refetch } = useInsights()
   const loading = useFirstLoad(isLoading, data !== undefined)
@@ -391,7 +392,7 @@ export const FleetInsightsPage = () => {
           followed={vars.repo.length || followed.length}
           loading={loading}
         />
-        <div className={`panel-frame fleet-frame${room ? '' : ' is-whole'}`}>
+        <div className={`panel-frame fleet-frame ins-frame${room ? '' : ' is-whole'}`}>
           <Ranking
             insights={insights}
             shown={shown}
