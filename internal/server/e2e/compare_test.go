@@ -1,11 +1,12 @@
 package e2e
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"slices"
-	"sync/atomic"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,40 +15,70 @@ import (
 
 type hub struct {
 	source
-	pull    model.RunPull
-	pullErr error
-	runs    []model.Run
-	files   []string
-	asked   atomic.Int32
+	trunk    string
+	trunkErr error
+	pull     model.RunPull
+	pullErr  error
+	runs     []model.Run
+	files    []string
+	takes    time.Duration
+
+	mu    sync.Mutex
+	asked map[string]int
 }
 
-func (h *hub) DefaultBranch(context.Context, string) (string, error) { return "main", nil }
-
-func (h *hub) PullOfRun(context.Context, model.Run) (model.RunPull, bool, error) {
-	h.asked.Add(1)
-	return h.pull, h.pull.Number != 0, h.pullErr
+func (h *hub) question(ctx context.Context, name string) error {
+	h.mu.Lock()
+	if h.asked == nil {
+		h.asked = map[string]int{}
+	}
+	h.asked[name]++
+	h.mu.Unlock()
+	if h.takes == 0 {
+		return nil
+	}
+	select {
+	case <-time.After(h.takes):
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
-func (h *hub) RunsBefore(_ context.Context, run model.Run, branch string) ([]model.Run, error) {
+func (h *hub) times(name string) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.asked[name]
+}
+
+func (h *hub) DefaultBranch(ctx context.Context, _ string) (string, error) {
+	return cmp.Or(h.trunk, "main"), cmp.Or(h.trunkErr, h.question(ctx, "default branch"))
+}
+
+func (h *hub) PullOfRun(ctx context.Context, _ model.Run) (model.RunPull, bool, error) {
+	return h.pull, h.pull.Number != 0, cmp.Or(h.pullErr, h.question(ctx, "pull request"))
+}
+
+func (h *hub) RunsBefore(ctx context.Context, run model.Run, branch string) ([]model.Run, error) {
 	return slices.DeleteFunc(slices.Clone(h.runs), func(r model.Run) bool {
 		return r.Branch != branch || r.Workflow != run.Workflow || !r.CreatedAt.Before(run.CreatedAt)
-	}), nil
+	}), h.question(ctx, "runs before")
 }
 
-func (h *hub) RunsOf(_ context.Context, _, sha string) ([]model.Run, error) {
-	return slices.DeleteFunc(slices.Clone(h.runs), func(r model.Run) bool { return r.SHA != sha }), nil
+func (h *hub) RunsOf(ctx context.Context, _, sha string) ([]model.Run, error) {
+	return slices.DeleteFunc(slices.Clone(h.runs), func(r model.Run) bool { return r.SHA != sha }), h.question(ctx, "runs of a commit")
 }
 
-func (h *hub) ChangedFiles(context.Context, string, int) ([]string, bool, error) {
-	return h.files, true, nil
+func (h *hub) ChangedFiles(ctx context.Context, _ string, _ int) ([]string, bool, error) {
+	return h.files, true, h.question(ctx, "files")
 }
 
-func (h *hub) GetRun(_ context.Context, _ string, id int64, _ int) (model.Run, error) {
+func (h *hub) GetRun(ctx context.Context, _ string, id int64, _ int) (model.Run, error) {
 	i := slices.IndexFunc(h.runs, func(r model.Run) bool { return r.ID == id })
 	if i < 0 {
 		return model.Run{}, errors.New("no such run")
 	}
-	return h.runs[i], nil
+	return h.runs[i], h.question(ctx, fmt.Sprint("jobs of ", id))
 }
 
 var noon = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
@@ -199,8 +230,38 @@ func TestAPullRequestNobodyCouldLookUpIsAskedForAgain(t *testing.T) {
 			t.Errorf("with an answer = %+v, %v", got, err)
 		}
 	}
-	if n := src.asked.Load(); n != 2 {
+	if n := src.times("pull request"); n != 2 {
 		t.Errorf("asked %d times, want once for each comparison until there is an answer", n)
+	}
+}
+
+func TestASlowAnswerIsKeptForTheNextRequest(t *testing.T) {
+	t.Parallel()
+	base, run := runOn(1, "e2e", "push", "release", 1), runOn(9, "e2e", "pull_request", "topic", 5)
+	base.Conclusion, run.Conclusion = model.ConclusionFailure, model.ConclusionFailure
+	src := &hub{runs: []model.Run{base, run}, files: []string{"a.spec.ts"}, takes: 30 * time.Millisecond}
+	src.rec = outcomes(map[int64]map[string]model.E2EOutcome{1: {"a": model.E2EPassed}, 9: {"a": model.E2EFailed}})
+	s, _ := setup(t, &src.source, nil)
+	s.cfg.Source = src
+	ask := func() (model.E2EPullReport, error) {
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+		defer cancel()
+		return s.Pull(ctx, model.PRSummary{Repo: "o/r", Number: 7, Base: "release", HeadSHA: "sha9"})
+	}
+	got, err := ask()
+	for range 100 {
+		if err == nil && got.Reading+got.Looking == 0 {
+			break
+		}
+		got, err = ask()
+	}
+	if err != nil || len(got.Runs) != 1 || listed(got.Runs[0]) != "a new, " || got.Runs[0].Runs[0].Changed.Count != 1 {
+		t.Fatalf("after many short requests = %+v, %v", got, err)
+	}
+	for _, name := range []string{"runs of a commit", "default branch", "runs before", "jobs of 1", "jobs of 9", "files"} {
+		if n := src.times(name); n != 1 {
+			t.Errorf("%s: asked %d times, want once", name, n)
+		}
 	}
 }
 
@@ -226,20 +287,60 @@ func TestASlowBaseAnswersNotReady(t *testing.T) {
 	}
 }
 
+func TestAGuessedDefaultBranchIsNotKept(t *testing.T) {
+	t.Parallel()
+	src := &hub{trunk: "develop", trunkErr: errors.New("offline"), pull: model.RunPull{Number: 7, Base: "develop"}}
+	src.runs = []model.Run{runOn(1, "e2e", "push", "develop", 1), runOn(9, "e2e", "pull_request", "topic", 5)}
+	src.rec = outcomes(map[int64]map[string]model.E2EOutcome{1: {"a": model.E2EPassed}, 9: {"a": model.E2EFailed}})
+	s, _ := setup(t, &src.source, nil)
+	s.cfg.Source = src
+	if _, err := s.Pull(t.Context(), model.PRSummary{Repo: "o/r", Number: 7, Base: "develop", HeadSHA: "sha9"}); err != nil {
+		t.Fatal(err)
+	}
+	src.trunkErr = nil
+	if got, err := s.Compare(t.Context(), src.runs[1]); err != nil || got.BaseBranch != "develop" || listed(got) != "a new, " {
+		t.Errorf("comparison = %+v, %v", got, err)
+	}
+}
+
+func TestARunOfTheDefaultBranchKeepsItsBaseInAPullRequest(t *testing.T) {
+	t.Parallel()
+	src := &hub{runs: []model.Run{runOn(1, "e2e", "push", "main", 1), runOn(9, "e2e", "push", "main", 5)}}
+	src.rec = outcomes(map[int64]map[string]model.E2EOutcome{1: {"a": model.E2EPassed}, 9: {"a": model.E2EFailed}})
+	s, _ := setup(t, &src.source, nil)
+	s.cfg.Source = src
+	got, err := s.Pull(t.Context(), model.PRSummary{Repo: "o/r", Number: 7, Base: "release", HeadSHA: "sha9"})
+	if err != nil || len(got.Runs) != 1 || got.Runs[0].BaseBranch != "main" || got.Runs[0].PullRequest != 0 || got.Runs[0].Runs[0].Base.RunID != 1 {
+		t.Errorf("report = %+v, %v", got, err)
+	}
+}
+
 func TestACancelledJobHidesTests(t *testing.T) {
 	t.Parallel()
-	for _, inBase := range []bool{true, false} {
+	for _, c := range []struct {
+		inBase bool
+		run    model.Conclusion
+		jobs   []model.Conclusion
+	}{
+		{true, model.ConclusionFailure, []model.Conclusion{model.ConclusionFailure, model.ConclusionCancelled}},
+		{false, model.ConclusionFailure, []model.Conclusion{model.ConclusionFailure, model.ConclusionCancelled}},
+		{true, model.ConclusionCancelled, []model.Conclusion{model.ConclusionSuccess}},
+		{false, model.ConclusionCancelled, []model.Conclusion{model.ConclusionSuccess}},
+	} {
+		inBase := c.inBase
 		base, run := runOn(1, "e2e", "push", "main", 1), runOn(9, "e2e", "pull_request", "topic", 5)
 		hurt := &run
 		if inBase {
 			hurt = &base
 		}
-		hurt.Conclusion = model.ConclusionFailure
+		hurt.Conclusion = c.run
 		src := &hub{runs: []model.Run{base}}
 		src.rec = outcomes(map[int64]map[string]model.E2EOutcome{1: {"a": model.E2EPassed}, 9: {"a": model.E2EPassed, "b": model.E2EPassed}})
 		s, _ := setup(t, &src.source, nil)
 		full := *hurt
-		full.Jobs = []model.Job{{Conclusion: model.ConclusionFailure}, {Conclusion: model.ConclusionCancelled}}
+		for _, how := range c.jobs {
+			full.Jobs = append(full.Jobs, model.Job{Conclusion: how})
+		}
 		s.cfg.Source = jobsOf{src, full}
 		got, err := s.Compare(t.Context(), run)
 		if err != nil {
@@ -247,7 +348,7 @@ func TestACancelledJobHidesTests(t *testing.T) {
 		}
 		one, stopped := got.Runs[0], []string{model.E2EGapStopped}
 		if (one.Added == nil) != inBase || (one.Removed == nil) == inBase || slices.Equal(one.Gaps, stopped) == inBase || slices.Equal(one.Base.Gaps, stopped) != inBase {
-			t.Errorf("in the base %v: added %v removed %v gaps %v, of the base %v", inBase, one.Added, one.Removed, one.Gaps, one.Base.Gaps)
+			t.Errorf("%+v: added %v removed %v gaps %v, of the base %v", c, one.Added, one.Removed, one.Gaps, one.Base.Gaps)
 		}
 	}
 }
@@ -290,7 +391,7 @@ func TestAPullRequestShowsEachWorkflowWithBrowserTests(t *testing.T) {
 	if smoke.RunID != 23 || !smoke.Running || len(smoke.Runs) != 0 {
 		t.Errorf("a workflow that is still going = %+v", smoke)
 	}
-	if src.asked.Load() != 0 {
+	if src.times("pull request") != 0 {
 		t.Error("the pull request is known, nobody has to look for it")
 	}
 

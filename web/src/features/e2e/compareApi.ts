@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { poll, type RunKey } from '../../api/api'
+import { pendingPoll, poll, type RunKey } from '../../api/api'
 import { isOutdated } from './compareDerive'
 import { readComparison, readPullTests } from './compareRead'
 import type { PullTests, RunComparison } from './compareTypes'
@@ -32,31 +32,22 @@ export const compareApi = e2eApi.injectEndpoints({
 
 const { useE2eComparisonQuery, usePullTestsQuery } = compareApi
 
-const useWaiting = () => {
-  const [waiting, setWaiting] = useState(false)
-  return {
-    options: waiting ? poll(READING_POLL_MS) : {},
-    wait: (more: boolean) => {
-      if (more !== waiting) setWaiting(more)
-    },
-  }
-}
-
 /** What a run did to the browser tests against its base; the base is read for it, so `skip` leaves it unasked while nobody looks at it. */
 export const useE2EComparison = (run: RunKey, skip: boolean) => {
-  const { options, wait } = useWaiting()
-  const answer = useE2eComparisonQuery(run, { ...options, skip })
+  const [waiting, setWaiting] = useState(false)
+  const answer = useE2eComparisonQuery(run, { ...(waiting ? poll(READING_POLL_MS) : {}), skip })
   const reading = isReading(answer)
-  wait(reading)
+  if (reading !== waiting) setWaiting(reading)
   return { ...answer, reading }
 }
 
 /** The browser tests of a pull request, asked again by itself while some of its runs are still being read; `reading` says that there is no answer at all yet. */
 export const usePullTests = (pull: PullKey) => {
-  const { options, wait } = useWaiting()
-  const answer = usePullTestsQuery(pull, options)
+  const [pending, setPending] = useState(0)
+  const answer = usePullTestsQuery(pull, pendingPoll(pending))
   const { currentData } = answer
   const reading = isReading(answer)
-  wait(currentData ? currentData.reading + currentData.looking > 0 : reading)
+  const left = currentData ? currentData.reading + currentData.looking : Number(reading)
+  if (left !== pending) setPending(left)
   return { ...answer, reading }
 }

@@ -12,7 +12,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
-const e2ePullWait = 4 * time.Second
+const e2ePullWait = 2500 * time.Millisecond
 
 func withoutErrors(c *model.E2EComparison) {
 	for _, run := range c.Runs {

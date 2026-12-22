@@ -79,13 +79,13 @@ func (s *Service) Pull(ctx context.Context, pr model.PRSummary) (model.E2EPullRe
 	if err != nil {
 		return out, late(ctx, err)
 	}
-	def := s.defaultBranch(ctx, pr.Repo)
+	def, err := s.defaultBranch(ctx, pr.Repo)
 	picked, left := pick(runs, known)
 	var wg sync.WaitGroup
 	for i := range picked {
 		p := &picked[i]
-		if model.RefClassOf(p.run, def) != model.RefDefault {
-			s.asked.targets.Put(keyOf(p.run.RunRef), e2ebase.Of(model.RunPull{Number: pr.Number, Base: pr.Base}, def))
+		if err == nil && model.RefClassOf(p.run, def) != model.RefDefault {
+			s.asked.targets.kept.Put(keyOf(p.run.RunRef), e2ebase.Of(model.RunPull{Number: pr.Number, Base: pr.Base}, def))
 		}
 		wg.Go(func() { p.got, p.err = s.Compare(ctx, p.run) })
 	}

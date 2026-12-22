@@ -4,52 +4,11 @@ import (
 	"context"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/e2ebase"
 	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
-	"github.com/versatile-sh/mitoshi/internal/server/memo"
 )
-
-const (
-	listTTL       = time.Minute
-	lookupTimeout = 5 * time.Second
-)
-
-type answers struct {
-	targets *memo.Cache[e2ebase.Target]
-	runs    *memo.Cache[[]model.Run]
-	files   *memo.Cache[e2estats.Changes]
-}
-
-func newAnswers(now func() time.Time) answers {
-	return answers{targets: memo.NewCache[e2ebase.Target](settledTTL, now), runs: memo.NewCache[[]model.Run](listTTL, now), files: memo.NewCache[e2estats.Changes](listTTL, now)}
-}
-
-func once[T any](c *memo.Cache[T], key string, ask func() (T, error)) (T, error) {
-	if v, ok := c.Get(key); ok {
-		return v, nil
-	}
-	v, err := ask()
-	if err == nil {
-		c.Put(key, v)
-	}
-	return v, err
-}
-
-type rememberedBase struct {
-	model.E2EBaseSource
-	asked answers
-}
-
-func (r rememberedBase) RunsBefore(ctx context.Context, run model.Run, branch string) ([]model.Run, error) {
-	return once(r.asked.runs, keyOf(run.RunRef)+"\x00"+branch, func() ([]model.Run, error) { return r.E2EBaseSource.RunsBefore(ctx, run, branch) })
-}
-
-func (r rememberedBase) RunsOf(ctx context.Context, repo, sha string) ([]model.Run, error) {
-	return once(r.asked.runs, strings.ToLower(repo)+"@"+sha, func() ([]model.Run, error) { return r.E2EBaseSource.RunsOf(ctx, repo, sha) })
-}
 
 func (s *Service) bases(repo string) model.E2EBaseSource {
 	src, ok := s.source(repo).(model.E2EBaseSource)
@@ -60,9 +19,7 @@ func (s *Service) bases(repo string) model.E2EBaseSource {
 }
 
 func (s *Service) finder(repo string) e2ebase.Finder {
-	f := e2ebase.Finder{Read: s.raw, Jobs: func(ctx context.Context, run model.Run) (model.Run, error) {
-		return s.cfg.Source.GetRun(ctx, run.Repo, run.ID, run.Attempt)
-	}}
+	f := e2ebase.Finder{Read: s.raw, Jobs: s.endings}
 	if src := s.bases(repo); src != nil {
 		f.Source = src
 	}
@@ -75,35 +32,32 @@ func (s *Service) finder(repo string) e2ebase.Finder {
 	return f
 }
 
-func (s *Service) defaultBranch(ctx context.Context, repo string) string {
+func (s *Service) defaultBranch(ctx context.Context, repo string) (string, error) {
 	if b := s.cfg.Branches.Get(repo); b != "" {
-		return b
+		return b, nil
 	}
 	src := s.bases(repo)
 	if src == nil {
-		return ""
+		return "", nil
 	}
 	b, err := src.DefaultBranch(ctx, repo)
-	if err != nil {
-		return ""
+	if err == nil {
+		s.cfg.Branches.Set(repo, b)
 	}
-	s.cfg.Branches.Set(repo, b)
-	return b
+	return b, err
 }
 
 func (s *Service) target(ctx context.Context, run model.Run) e2ebase.Target {
-	key := keyOf(run.RunRef)
-	if t, ok := s.asked.targets.Get(key); ok {
-		return t
-	}
-	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
-	defer cancel()
-	t, err := s.finder(run.Repo).Target(ctx, run, s.defaultBranch(ctx, run.Repo))
-	switch {
-	case err != nil:
-		s.cfg.Log.WarnContext(ctx, "pull request of a run unavailable", "repo", run.Repo, "run", run.ID, "err", err.Error())
-	case t.Branch != "":
-		s.asked.targets.Put(key, t)
+	t, err := s.asked.targets.get(ctx, keyOf(run.RunRef), func(ctx context.Context) (e2ebase.Target, error) {
+		def, err := s.defaultBranch(ctx, run.Repo)
+		if err != nil {
+			return e2ebase.Target{}, err
+		}
+		return s.finder(run.Repo).Target(ctx, run, def)
+	})
+	if err != nil {
+		s.cfg.Log.WarnContext(ctx, "base branch of a run unavailable", "repo", run.Repo, "run", run.ID, "err", err.Error())
+		return e2ebase.Of(model.RunPull{}, s.cfg.Branches.Get(run.Repo))
 	}
 	return t
 }
@@ -131,7 +85,7 @@ func (s *Service) changes(ctx context.Context, repo string, pull int) *e2estats.
 	if src == nil || pull == 0 {
 		return nil
 	}
-	c, err := once(s.asked.files, strings.ToLower(repo)+"#"+strconv.Itoa(pull), func() (e2estats.Changes, error) {
+	c, err := s.asked.files.get(ctx, strings.ToLower(repo)+"#"+strconv.Itoa(pull), func(ctx context.Context) (e2estats.Changes, error) {
 		paths, whole, err := src.ChangedFiles(ctx, repo, pull)
 		return e2estats.Changes{Paths: paths, Whole: whole}, err
 	})
