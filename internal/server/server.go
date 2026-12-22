@@ -416,7 +416,7 @@ func (s *Server) routes(mux httpx.Router) {
 	s.settingsH.MountPreferences(mux)
 	s.mcpH.Mount(mux)
 	s.aiH.MountAssistant(mux)
-	mux.HandleFunc("GET /api/github/budget", s.handleBudget)
+	pages.HandleFunc("GET /api/github/budget", s.handleBudget)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /readyz", s.handleReady)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)
