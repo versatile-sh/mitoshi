@@ -37,6 +37,10 @@ for tool in "$@"; do
     shinsoku) pin=$shinsoku make=(from_source "github.com/versatile-sh/shinsoku/cmd/shinsoku@$shinsoku") ;;
     vtc) pin=$vtc make=(from_source "github.com/versatile-sh/vtc/cmd/vtc@$vtc") ;;
     vxc) pin=$vxc make=(vxc_release) ;;
+    vlint)
+      pin=$(sed -n 's|^"go:github.com/versatile-sh/go-lint/cmd/vlint" = "\(.*\)"$|v\1|p' "$root/mise.toml")
+      make=(from_source "github.com/versatile-sh/go-lint/cmd/vlint@$pin")
+      ;;
     govulncheck) pin=$govulncheck make=(from_source "golang.org/x/vuln/cmd/govulncheck@$govulncheck") ;;
     mitoshi)
       pin=$(sed -n 's|.*uses: versatile-sh/mitoshi/action@\([0-9a-f]\{40\}\).*|\1|p' "$root/.github/workflows/ci.yml" | head -n 1)

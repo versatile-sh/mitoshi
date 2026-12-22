@@ -21,12 +21,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: ./.github/actions/go-setup
         with:
           build: host
       - uses: ./.github/actions/tools
         with:
-          names: govulncheck
+          names: govulncheck vlint vxc
       - name: The Go of the module
         run: test "$(go env GOVERSION)" = "$(sed -n 's/^toolchain //p' go.mod)" || { go version; grep '^toolchain' go.mod; exit 1; }
       - name: Format
@@ -35,6 +36,10 @@ jobs:
         run: python3 tools/release/verify-actions.py --form
       - name: Vet
         run: go vet ./...
+      - name: Lint config
+        run: vlint golangci -check -out .config/lint
+      - name: Lint
+        run: tools/gate/lint.sh
       - name: Build
         run: go build ./...
       - name: Known vulnerabilities
