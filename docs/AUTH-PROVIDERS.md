@@ -78,7 +78,8 @@ auth:
 ```
 
 - **Realm roles instead of groups**: map the roles into the ID token and set `groups_claim: realm_access.roles`. A name with dots is read as a path.
-- **Second factor**: map a level to a flow in **Realm settings, General, ACR to LoA Mapping**, and set `require: {acr: [gold]}` with that name.
+- **Second factor**: map a level to a flow in **Realm settings, General, ACR to LoA Mapping**, and set `require: {acr: [gold]}` with that name. Or give the steps of the browser flow an *Authenticator Reference* and a *max age* (in **Authentication, browser**, the cog of the step), add the mapper *Authentication Method Reference (AMR)*, and set `require: {amr: [otp]}`.
+- **An example that works**: the [realm of the tests](../internal/server/testdata/keycloak/README.md) has the two clients, the mappers and the sign-out addresses. Its secrets are public test values.
 
 ## Microsoft Entra ID
 

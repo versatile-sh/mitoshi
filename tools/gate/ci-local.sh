@@ -6,7 +6,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 
-all_jobs=(check cross postgres web layout-integrity lighthouse-portal lighthouse-site)
+all_jobs=(check cross postgres keycloak web layout-integrity lighthouse-portal lighthouse-site)
 only=""
 run_one=""
 skip=""
@@ -95,7 +95,7 @@ job_cross() {
   done
 }
 
-job_postgres() {
+with_postgres() {
   local port
   port=$(free_port)
   name="mitoshi-ci-local-$$-$port"
@@ -109,8 +109,20 @@ job_postgres() {
     sleep 1
   done
   docker exec "$name" pg_isready -U postgres -d mitoshi_test
-  MITOSHI_TEST_POSTGRES_DSN="postgres://postgres:postgres@127.0.0.1:$port/mitoshi_test?sslmode=disable" \
-    go test -race -count=1 ./internal/store/... ./internal/backup/...
+  MITOSHI_TEST_POSTGRES_DSN="postgres://postgres:postgres@127.0.0.1:$port/mitoshi_test?sslmode=disable" "$@"
+}
+
+job_postgres() {
+  with_postgres go test -race -count=1 ./internal/store/... ./internal/backup/...
+}
+
+job_keycloak() {
+  with_postgres go test -race -count=1 ./internal/server/... ./internal/platform/...
+  if [ -z "${MITOSHI_TEST_KEYCLOAK_URL:-}" ]; then
+    echo "skipped: sign-in against Keycloak, MITOSHI_TEST_KEYCLOAK_URL is not set (internal/server/testdata/keycloak/README.md)"
+    return 0
+  fi
+  go test -race -count=1 -v -run '^TestKeycloak$' ./internal/server/
 }
 
 job_web() {

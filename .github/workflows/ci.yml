@@ -109,6 +109,57 @@ jobs:
           pg_dump --version
           go test -race -count=1 -v ./internal/backup/...
 
+  keycloak:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mitoshi_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      MITOSHI_TEST_POSTGRES_DSN: postgres://postgres:postgres@localhost:5432/mitoshi_test?sslmode=disable
+      KEYCLOAK_IMAGE: quay.io/keycloak/keycloak:26.8.4@sha256:2fb894a2f22d48cecaf538fa7c552e6cbd8958dbd4f39f5c2718fbdf37778b17
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Test the team server on a shared database
+        run: go test -race -count=1 ./internal/server/... ./internal/platform/...
+      - name: Start Keycloak with the realm of the tests
+        run: |
+          docker run --detach --name keycloak --network host --env KC_HEALTH_ENABLED=true \
+            --volume "$PWD/internal/server/testdata/keycloak/mitoshi-test-realm.json:/opt/keycloak/data/import/mitoshi-test-realm.json:ro" \
+            "$KEYCLOAK_IMAGE" start-dev --import-realm
+          for _ in $(seq 1 90); do
+            curl --fail --silent --output /dev/null http://127.0.0.1:9000/health/ready && exit 0
+            test "$(docker inspect --format '{{.State.Running}}' keycloak)" = true || break
+            sleep 2
+          done
+          echo "::error::Keycloak was not ready after three minutes, or it stopped"
+          exit 1
+      - name: Test sign-in and sign-out against Keycloak
+        env:
+          MITOSHI_TEST_KEYCLOAK_URL: http://127.0.0.1:8080
+        run: go test -race -count=1 -v -run '^TestKeycloak$' ./internal/server/
+      - name: The last lines of the log of Keycloak
+        if: failure()
+        run: docker logs --tail 200 keycloak
+
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -253,7 +304,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [check, cross, postgres, web, layout-integrity, lighthouse-portal, lighthouse-site]
+    needs: [check, cross, postgres, keycloak, web, layout-integrity, lighthouse-portal, lighthouse-site]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -262,11 +313,12 @@ jobs:
           CHECK: ${{ needs.check.result }}
           CROSS: ${{ needs.cross.result }}
           POSTGRES: ${{ needs.postgres.result }}
+          KEYCLOAK: ${{ needs.keycloak.result }}
           WEB: ${{ needs.web.result }}
           LAYOUT: ${{ needs.layout-integrity.result }}
           LH_PORTAL: ${{ needs.lighthouse-portal.result }}
           LH_SITE: ${{ needs.lighthouse-site.result }}
         run: |
-          for r in "$CHECK" "$CROSS" "$POSTGRES" "$WEB" "$LAYOUT" "$LH_PORTAL" "$LH_SITE"; do
+          for r in "$CHECK" "$CROSS" "$POSTGRES" "$KEYCLOAK" "$WEB" "$LAYOUT" "$LH_PORTAL" "$LH_SITE"; do
             test "$r" = success || { echo "::error::a job finished as $r"; exit 1; }
           done
