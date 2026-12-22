@@ -225,7 +225,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
       title={TITLE}
       meta={headline ? <ClipText tabbable={false}>{headline}</ClipText> : undefined}
       size="fill"
-      actions={<ZoomTools percent={stage.percent} zoom={stage.zoom} fit={stage.fit} />}
+      actions={<ZoomTools zooming={stage.zooming} zoom={stage.zoom} fit={stage.fit} />}
       menu={{ data: { boxes: plan.boxes.map((b) => b.name), links: plan.links } }}
     >
       <PieceTips pieceOf={pieceOf}>

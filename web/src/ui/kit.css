@@ -57,9 +57,12 @@
   background: var(--control-hover);
   color: var(--fg);
 }
-.btn:disabled {
+.btn:is(:disabled, [aria-disabled='true']) {
   opacity: 0.45;
   cursor: not-allowed;
+}
+.btn[aria-disabled='true'] {
+  pointer-events: none;
 }
 .badge {
   display: inline-flex;

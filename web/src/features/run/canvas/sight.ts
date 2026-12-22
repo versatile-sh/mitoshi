@@ -2,8 +2,11 @@ import { clamp } from '../../../lib/stats'
 import { TICK_STEPS } from '../chart'
 import type { Spot } from './gestures'
 
-/** What of a timeline is in sight: its zoom, 1 at the start; the second at the left edge; the pixels of its rows above the upper edge. */
-export type Sight = { zoom: number; from: number; top: number }
+/** How far in a timeline is: `zoom` counts for the time and the rows alike, 1 at the start; `squeeze` makes the rows alone lower, 1 at the start. */
+export type Zoom = { zoom: number; squeeze: number }
+
+/** What of a timeline is in sight: how far in it is; the second at the left edge; the pixels of its rows above the upper edge. */
+export type Sight = Zoom & { from: number; top: number }
 
 /** What there is to see and the room for it: seconds on a width, plain rows of `row` pixels at the start on a height. `first` is the `top` where a scroll begins: 0 in a panel, less on a page that has more above the rows. */
 export type Reach = {
@@ -27,6 +30,8 @@ const SIDE = 8
 
 const CLOSEST = 96
 
+const FARTHEST = 0.25
+
 const LOWEST_ROW = 3
 
 const TALLEST_ROW = 72
@@ -35,44 +40,51 @@ const TICK_ROOM = 72
 
 const wholePx = ({ span, width }: Reach): number => Math.max(1, width - SIDE * 2) / Math.max(1, span)
 
-/** The pixels of one second: at the start and further out the whole run takes the width, further in it grows. */
-export const pxOf = ({ zoom }: Sight, reach: Reach): number => {
+/** The pixels of one second: at the start the whole run takes the width, further in it grows and further out it gets narrower. */
+export const pxOf = ({ zoom }: Zoom, reach: Reach): number => {
   const whole = wholePx(reach)
-  return clamp(whole * zoom, whole, Math.max(whole, CLOSEST))
+  return clamp(whole * zoom, whole * FARTHEST, Math.max(whole, CLOSEST))
 }
 
-/** The height of a plain row: it grows and shrinks with the zoom, until it has room for the names of the steps. */
-export const rowPxOf = ({ zoom }: Sight, { row }: Reach): number =>
-  Math.min(row * zoom, Math.max(row, TALLEST_ROW))
+/** The height of a plain row: it grows and shrinks with the time, until it has room for the names of the steps. */
+export const rowPxOf = ({ zoom, squeeze }: Zoom, { row }: Reach): number =>
+  clamp(row * zoom * squeeze, Math.min(row, LOWEST_ROW), Math.max(row, TALLEST_ROW))
 
 /** The height that shows rows once what is above them is scrolled away. */
 export const viewOf = ({ height, first }: Reach): number => height - first
 
-const limitsOf = (reach: Reach): { least: number; most: number } => ({
-  least: Math.min(1, Math.max(LOWEST_ROW, reach.height / Math.max(1, reach.rows)) / reach.row),
-  most: Math.max(1, TALLEST_ROW / reach.row, CLOSEST / wholePx(reach)),
+const allRows = ({ row, rows, height }: Reach): number =>
+  Math.min(1, Math.max(LOWEST_ROW, height / Math.max(1, rows)) / row)
+
+/** The least and the most a zoom can be: out to a quarter, or as far as every row needs to be on the screen, and in to single seconds. */
+export const limitsOf = (reach: Reach, squeeze = 1): { least: number; most: number } => ({
+  least: Math.min(FARTHEST, allRows(reach) / squeeze),
+  most: Math.max(1, TALLEST_ROW / (reach.row * squeeze), CLOSEST / wholePx(reach)),
 })
 
-/** Keeps a sight between the whole run and single seconds, and inside the run, so that nothing empty comes into view. */
+/** Keeps a sight inside the limits of its zoom and inside the run, which stands at the left and at the top where it is smaller than the panel. */
 export const heldSight = (s: Sight, reach: Reach): Sight => {
-  const { least, most } = limitsOf(reach)
-  const zoom = clamp(s.zoom, least, most)
-  const px = pxOf({ ...s, zoom }, reach)
+  const squeeze = clamp(s.squeeze, allRows(reach), 1)
+  const { least, most } = limitsOf(reach, squeeze)
+  const held: Zoom = { zoom: clamp(s.zoom, least, most), squeeze }
+  const px = pxOf(held, reach)
   const first = -SIDE / px
   const last = reach.span + (SIDE - reach.width) / px
-  const below = reach.rows * rowPxOf({ ...s, zoom }, reach) - viewOf(reach)
+  const below = reach.rows * rowPxOf(held, reach) - viewOf(reach)
   return {
-    zoom,
+    ...held,
     from: last - first < 1e-6 ? first : clamp(s.from, first, last),
     top: clamp(s.top, reach.first, Math.max(reach.first, below)),
   }
 }
 
 /** The start: the whole time on the width, and rows that say all they have to say. */
-export const startSight = (reach: Reach): Sight => heldSight({ zoom: 1, from: 0, top: reach.first }, reach)
+export const startSight = (reach: Reach): Sight =>
+  heldSight({ zoom: 1, squeeze: 1, from: 0, top: reach.first }, reach)
 
-/** Everything on one screen: the whole time and every row, as far as the rows can still be told apart. */
-export const fitSight = (reach: Reach): Sight => heldSight({ zoom: 0, from: 0, top: reach.first }, reach)
+/** Everything on one screen: the whole time on the width and every row, as far as the rows can still be told apart. */
+export const fitSight = (reach: Reach): Sight =>
+  heldSight({ zoom: 1, squeeze: 0, from: 0, top: reach.first }, reach)
 
 /** The point of the picture at a spot of the panel. */
 export const pointAt = (s: Sight, spot: Spot, reach: Reach): Point => ({
@@ -87,9 +99,9 @@ export const spotOf = (s: Sight, point: Point, reach: Reach): Spot => ({
 })
 
 /** The sight at a zoom that has one point of the picture at one spot of the panel, in time and in the rows, as far as the run goes. */
-export const sightAt = (point: Point, spot: Spot, zoom: number, reach: Reach): Sight => {
-  const { least, most } = limitsOf(reach)
-  const next: Sight = { zoom: clamp(zoom, least, most), from: 0, top: 0 }
+export const sightAt = (point: Point, spot: Spot, { zoom, squeeze }: Zoom, reach: Reach): Sight => {
+  const { least, most } = limitsOf(reach, squeeze)
+  const next: Zoom = { zoom: clamp(zoom, least, most), squeeze }
   return heldSight(
     {
       ...next,
@@ -109,7 +121,7 @@ export const nextZoom = (zoom: number, direction: 1 | -1): number => {
 
 /** Moves the picture by so many pixels, to the right and down when positive. */
 export const slideSight = (s: Sight, dx: number, dy: number, reach: Reach): Sight =>
-  heldSight({ zoom: s.zoom, from: s.from - dx / pxOf(s, reach), top: s.top - dy }, reach)
+  heldSight({ ...s, from: s.from - dx / pxOf(s, reach), top: s.top - dy }, reach)
 
 /** The same sight when a stretch of time is in it, else the one that starts a little before that stretch. */
 export const sightOf = (s: Sight, { from, to }: Stretch, reach: Reach): Sight => {

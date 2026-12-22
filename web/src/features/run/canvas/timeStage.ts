@@ -1,4 +1,4 @@
-import { createExternalStore, type ExternalStore } from '../../../lib/externalStore'
+import type { ExternalStore } from '../../../lib/externalStore'
 import { MOTION, prefersReducedMotion } from '../../../lib/motion'
 import { clamp } from '../../../lib/stats'
 import { isModalOpen } from '../../../ui'
@@ -8,6 +8,7 @@ import { boxPath, hitIn, inkOf, type Hit, type Plot, type Scene } from './ink'
 import {
   fitSight,
   heldSight,
+  limitsOf,
   nextZoom,
   pivotOf,
   pointAt,
@@ -26,9 +27,11 @@ import {
   type Reach,
   type Sight,
   type Stretch,
+  type Zoom,
 } from './sight'
 import { timedPieces, type Piece } from './strip'
 import { createTimeInk, type TimeInk } from './timeInk'
+import { createZooming, type Zooming } from './zooming'
 
 type Box = { left: number; right: number; top: number; bottom: number }
 
@@ -37,7 +40,7 @@ export type Under = { entry: Entry; low: boolean; hit: Hit | null; box: Box }
 
 /** The surface of a timeline: it owns what is in sight, in time and in the rows, and draws it outside React. */
 export type TimeStage = {
-  percent: ExternalStore<number>
+  zooming: ExternalStore<Zooming>
   attach: (host: HTMLElement | null) => (() => void) | undefined
   draw: (scene: Scene) => void
   zoom: (direction: 1 | -1) => void
@@ -101,6 +104,12 @@ const barsOver = (host: HTMLElement): number => {
 
 const settle = (t: number): number => 1 - (1 - t) ** 3
 
+type Mode = 'start' | 'fit' | 'free'
+
+const modeOf = ({ zoom, squeeze }: Zoom): Mode => (zoom !== 1 ? 'free' : squeeze === 1 ? 'start' : 'fit')
+
+const between = (from: number, to: number, e: number): number => from * (to / from) ** e
+
 const piecesFrom = (scene: Scene): PiecesAt => {
   let at = 0
   let known = new Map<number, readonly Piece[]>()
@@ -117,13 +126,13 @@ const piecesFrom = (scene: Scene): PiecesAt => {
 }
 
 export const createTimeStage = (): TimeStage => {
-  const percent = createExternalStore(100)
+  const { zooming, tell } = createZooming()
   let parts: Parts | null = null
   let scene: Scene | null = null
   let piecesAt = noPieces
   let reach: Reach = { span: 0, width: 0, rows: 0, row: 40, height: 0, first: 0 }
-  let sight: Sight = { zoom: 1, from: 0, top: 0 }
-  let mode: 'start' | 'fit' | 'free' = 'start'
+  let sight: Sight = { zoom: 1, squeeze: 1, from: 0, top: 0 }
+  let mode: Mode = 'start'
   let tops: readonly number[] = [0]
   let said: string[] = []
   let least = 30
@@ -166,8 +175,16 @@ export const createTimeStage = (): TimeStage => {
       dot: 1 / (devicePixelRatio || 1),
     }
   }
-  const settled = (): void => {
-    mode = sight.zoom <= fitSight(reach).zoom * 1.001 ? 'fit' : sight.zoom === 1 ? 'start' : 'free'
+  const standing = (): Zooming => {
+    const { zoom, squeeze } = goal ?? sight
+    const ends = limitsOf(reach, squeeze)
+    const start = zoom === 1 && squeeze === 1
+    return {
+      percent: Math.round(sight.zoom * 100),
+      out: zoom > ends.least * 1.001,
+      in: zoom < ends.most * 0.999,
+      next: zoom === 1 && squeeze < 1 ? 'start' : start && fitSight(reach).squeeze === 1 ? null : 'all',
+    }
   }
   const say = (row: number): void => {
     if (!parts || !scene) return
@@ -236,7 +253,7 @@ export const createTimeStage = (): TimeStage => {
     const share = clamp((sight.from + reach.width / px) / reach.span, 0, 1) - start
     thumb?.style.setProperty('transform', `translateX(${start * 100}%) scaleX(${share})`)
     host.toggleAttribute('data-zoomed', sight.zoom > 1.001)
-    percent.set(Math.round(sight.zoom * 100))
+    tell(standing())
   }
   const soon = (): void => {
     waiting ||= requestAnimationFrame(show)
@@ -248,25 +265,25 @@ export const createTimeStage = (): TimeStage => {
   }
   const glide = (to: Sight): void => {
     stop()
+    mode = modeOf(to)
     if (prefersReducedMotion() || !ready()) {
       sight = to
-      settled()
       show()
       return
     }
     const middle = { x: reach.width / 2, y: viewOf(reach) / 2 }
     const point = pointAt(sight, middle, reach)
     const last = spotOf(to, point, reach)
-    const { zoom } = sight
+    const { zoom, squeeze } = sight
     const begin = performance.now()
     goal = to
     const step = (now: number): void => {
       const e = settle(clamp((now - begin) / MOTION.morph, 0, 1))
       const spot = { x: middle.x + (last.x - middle.x) * e, y: middle.y + (last.y - middle.y) * e }
-      sight = e === 1 ? to : sightAt(point, spot, zoom * (to.zoom / zoom) ** e, reach)
+      const far = { zoom: between(zoom, to.zoom, e), squeeze: between(squeeze, to.squeeze, e) }
+      sight = e === 1 ? to : sightAt(point, spot, far, reach)
       gliding = e === 1 ? 0 : requestAnimationFrame(step)
       if (e === 1) goal = null
-      if (e === 1) settled()
       show()
     }
     gliding = requestAnimationFrame(step)
@@ -310,8 +327,8 @@ export const createTimeStage = (): TimeStage => {
     stop()
     const same = kept?.sight === sight && Math.hypot(kept.spot.x - spot.x, kept.spot.y - spot.y) <= SAME_SPOT
     const point = same && kept ? kept.point : pointAt(sight, spot, reach)
-    sight = sightAt(point, spot, zoom, reach)
-    settled()
+    sight = sightAt(point, spot, { ...sight, zoom }, reach)
+    mode = modeOf(sight)
     kept = { point, spot, sight }
     soon()
   }
@@ -346,17 +363,15 @@ export const createTimeStage = (): TimeStage => {
     const same = kept?.sight === from ? kept : null
     const point = same?.point ?? pivotOf(seen, pickedAt(), starts())
     const spot = same?.spot ?? spotOf(from, point, reach)
-    const to = sightAt(point, spot, nextZoom(from.zoom, direction), reach)
+    const to = sightAt(point, spot, { ...from, zoom: nextZoom(from.zoom, direction) }, reach)
     kept = { point, spot, sight: to }
     glide(to)
-    mode = 'free'
   }
   const fit = (): void => {
     if (!parts || !ready()) return
     measure(parts)
     worth()
-    glide(fitSight(reach))
-    mode = 'fit'
+    glide(mode === 'fit' ? startSight(reach) : fitSight(reach))
   }
   const spotIn = (at: Spot): Spot | null => {
     if (!parts) return null
@@ -368,7 +383,7 @@ export const createTimeStage = (): TimeStage => {
   }
 
   return {
-    percent,
+    zooming,
     attach: (el) => {
       if (!el) return undefined
       parts = partsOf(el)

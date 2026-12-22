@@ -16,16 +16,24 @@ import {
   ticksIn,
   wordsAt,
   type Reach,
+  type Zoom,
 } from './sight'
 
 const reach: Reach = { span: 100, width: 1016, rows: 60, row: 40, height: 600, first: 0 }
 
-const tall = (r: Reach, zoom: number): number => r.rows * rowPxOf({ zoom, from: 0, top: 0 }, r)
+const many: Reach = { ...reach, rows: 1000 }
+
+const tall = (r: Reach, s: Zoom): number => r.rows * rowPxOf(s, r)
+
+const at = (zoom: number, squeeze = 1, r = reach): [number, number] => {
+  const s = heldSight({ zoom, squeeze, from: 0, top: 0 }, r)
+  return [pxOf(s, r), rowPxOf(s, r)]
+}
 
 describe('the start of a timeline', () => {
   it('has the whole time on the width and rows of their usual height', () => {
     const s = startSight(reach)
-    expect(s).toEqual({ zoom: 1, from: -0.8, top: 0 })
+    expect(s).toEqual({ zoom: 1, squeeze: 1, from: -0.8, top: 0 })
     expect(pxOf(s, reach)).toBe(10)
     expect(rowPxOf(s, reach)).toBe(40)
   })
@@ -37,15 +45,14 @@ describe('the start of a timeline', () => {
 })
 
 describe('everything on one screen', () => {
-  it('is the whole time and every row, with nothing left to scroll', () => {
+  it('is the whole time on the width and every row, with nothing left to scroll', () => {
     const s = fitSight(reach)
     expect(pxOf(s, reach)).toBe(10)
     expect(rowPxOf(s, reach)).toBe(10)
-    expect(tall(reach, s.zoom)).toBeLessThanOrEqual(reach.height)
+    expect(tall(reach, s)).toBeLessThanOrEqual(reach.height)
   })
 
   it('keeps three pixels for a row of a very large run', () => {
-    const many = { ...reach, rows: 1000 }
     expect(rowPxOf(fitSight(many), many)).toBe(3)
   })
 
@@ -56,24 +63,35 @@ describe('everything on one screen', () => {
 })
 
 describe('one zoom for both axes', () => {
-  it('makes rows lower on the way out and never the time narrower than the panel', () => {
-    const [half, start] = [0.5, 1].map((zoom) => heldSight({ zoom, from: 0, top: 0 }, reach))
-    expect(half && [pxOf(half, reach), rowPxOf(half, reach)]).toEqual([10, 20])
-    expect(start && [pxOf(start, reach), rowPxOf(start, reach)]).toEqual([10, 40])
+  it('makes the time narrower and the rows lower on the way out', () => {
+    expect(at(1)).toEqual([10, 40])
+    expect(at(0.5)).toEqual([5, 20])
+  })
+
+  it('ends on the way out at a quarter, or where every row is on the screen', () => {
+    expect(at(0)).toEqual([2.5, 10])
+    expect(at(0, 1, { ...reach, rows: 5 })).toEqual([2.5, 10])
+    expect(at(0, 1, many)).toEqual([2.5, 3])
   })
 
   it('makes both larger on the way in, then only the time once a row has room for names', () => {
-    const at = (zoom: number) => heldSight({ zoom, from: 0, top: 0 }, reach)
-    expect([pxOf(at(1.5), reach), rowPxOf(at(1.5), reach)]).toEqual([15, 60])
-    expect([pxOf(at(4), reach), rowPxOf(at(4), reach)]).toEqual([40, 72])
-    expect(pxOf(at(1000), reach)).toBeCloseTo(96)
+    expect(at(1.5)).toEqual([15, 60])
+    expect(at(4)).toEqual([40, 72])
+    expect(at(1000)[0]).toBeCloseTo(96)
+  })
+
+  it('goes on in both directions from everything on one screen', () => {
+    const { squeeze } = fitSight(reach)
+    expect(at(1.6, squeeze)).toEqual([16, 16])
+    expect(at(0.5, squeeze)).toEqual([5, 5])
+    expect(at(0, squeeze)).toEqual([2.5, 3])
   })
 
   it('leaves the point under the pointer where it is, in time and in the rows', () => {
-    const s = { zoom: 2, from: 30, top: 900 }
+    const s = { zoom: 2, squeeze: 1, from: 30, top: 900 }
     const spot = { x: 420, y: 250 }
     for (const zoom of [1.4, 2.6, 5]) {
-      const next = sightAt(pointAt(s, spot, reach), spot, zoom, reach)
+      const next = sightAt(pointAt(s, spot, reach), spot, { zoom, squeeze: 1 }, reach)
       const now = pointAt(next, spot, reach)
       expect(now.at).toBeCloseTo(pointAt(s, spot, reach).at)
       expect(now.row).toBeCloseTo(pointAt(s, spot, reach).row)
@@ -81,10 +99,10 @@ describe('one zoom for both axes', () => {
   })
 
   it('comes back to where it was when the same point is held', () => {
-    const s = { zoom: 1.5, from: 20, top: 700 }
+    const s = { zoom: 1.5, squeeze: 1, from: 20, top: 700 }
     const spot = { x: 300, y: 200 }
     const point = pointAt(s, spot, reach)
-    const back = sightAt(point, spot, 1.5, reach)
+    const back = sightAt(point, spot, s, reach)
     expect(back.from).toBeCloseTo(20)
     expect(back.top).toBeCloseTo(700)
     expect(spotOf(back, point, reach).x).toBeCloseTo(300)
@@ -101,13 +119,16 @@ describe('one zoom for both axes', () => {
 
 describe('a sight on a timeline', () => {
   it('never shows an empty panel beyond the run', () => {
-    expect(slideSight({ zoom: 2, from: 40, top: 100 }, 5000, 5000, reach)).toMatchObject({
-      from: -0.4,
-      top: 0,
-    })
-    const end = slideSight({ zoom: 2, from: 40, top: 100 }, -5000, -9000, reach)
+    const s = { zoom: 2, squeeze: 1, from: 40, top: 100 }
+    expect(slideSight(s, 5000, 5000, reach)).toMatchObject({ from: -0.4, top: 0 })
+    const end = slideSight(s, -5000, -9000, reach)
     expect(end.from + reach.width / pxOf(end, reach)).toBeCloseTo(100.4)
-    expect(end.top + reach.height).toBeCloseTo(tall(reach, 2))
+    expect(end.top + reach.height).toBeCloseTo(tall(reach, end))
+  })
+
+  it('stands at the left once the run is narrower than the panel', () => {
+    const s = slideSight({ zoom: 0.5, squeeze: 1, from: 40, top: 0 }, -300, 0, reach)
+    expect(s.from * pxOf(s, reach)).toBe(-8)
   })
 
   it('shows what a page has above the rows at the start and when everything fits', () => {
@@ -117,7 +138,7 @@ describe('a sight on a timeline', () => {
   })
 
   it('moves only when the time to show is out of it', () => {
-    const s = { zoom: 4, from: 40, top: 0 }
+    const s = { zoom: 4, squeeze: 1, from: 40, top: 0 }
     expect(sightOf(s, { from: 45, to: 50 }, reach)).toBe(s)
     const moved = sightOf(s, { from: 90, to: 92 }, reach)
     expect(moved.from).toBeLessThan(90)
@@ -125,7 +146,7 @@ describe('a sight on a timeline', () => {
   })
 
   it('brings a row in with the least move, from both sides', () => {
-    const s = { zoom: 1, from: -0.8, top: 400 }
+    const s = { zoom: 1, squeeze: 1, from: -0.8, top: 400 }
     expect(sightOfRow(s, 12, 13, reach)).toBe(s)
     expect(sightOfRow(s, 5, 6, reach).top).toBe(200)
     expect(sightOfRow(s, 30, 31, reach).top).toBe(640)
