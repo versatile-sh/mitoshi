@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -182,6 +183,39 @@ func TestMediaCacheStaysUnderItsBudget(t *testing.T) {
 	c.close()
 	if left, _ := os.ReadDir(dir); len(left) != 0 {
 		t.Errorf("left on disk: %v", left)
+	}
+}
+
+func TestAFullDiskDropsTheOldestMedia(t *testing.T) {
+	t.Parallel()
+	const disk = 60
+	c := newMediaCache(t.TempDir())
+	t.Cleanup(c.close)
+	open := func(key string, size int64) error {
+		f, err := c.fetch(t.Context(), key, func(context.Context) error {
+			if c.used+size > disk {
+				return &os.PathError{Op: "write", Path: "part", Err: syscall.ENOSPC}
+			}
+			return c.save(key, strings.NewReader(strings.Repeat("x", int(size))), disk)
+		})
+		if err == nil {
+			err = f.Close()
+		}
+		return err
+	}
+	for i := range 20 {
+		if err := open("image "+strconv.Itoa(i), 10); err != nil {
+			t.Fatalf("image %d: %v", i, err)
+		}
+	}
+	if n := c.order.Len(); n < 3 || c.items["image 19"] == nil || c.items["image 18"] == nil || c.items["image 0"] != nil {
+		t.Errorf("%d images left: %v", n, c.items)
+	}
+	if err := open("video", 55); err != nil || c.used != 55 {
+		t.Errorf("a video that needs the whole disk: %v, %d bytes held", err, c.used)
+	}
+	if err := open("too long", disk+1); !errors.Is(err, syscall.ENOSPC) || c.used != 0 {
+		t.Errorf("a video larger than the disk: %v, %d bytes held", err, c.used)
 	}
 }
 

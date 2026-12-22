@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/flight"
@@ -264,10 +265,28 @@ func (c *mediaCache) save(key string, r io.Reader, limit int64) error {
 	}
 	c.items[key] = c.order.PushFront(mediaItem{key: key, path: final, size: n})
 	c.used += n
-	for c.used > c.budget && c.order.Len() > 1 {
+	c.trim(c.budget, 1)
+	return nil
+}
+
+func (c *mediaCache) trim(size int64, items int) {
+	for c.used > size && c.order.Len() > items {
 		c.drop(c.order.Back())
 	}
-	return nil
+}
+
+func (c *mediaCache) withRoom(ctx context.Context, build func(context.Context) error) error {
+	err := build(ctx)
+	for _, percent := range []int64{50, 0} {
+		if !errors.Is(err, syscall.ENOSPC) {
+			break
+		}
+		c.mu.Lock()
+		c.trim(c.used*percent/100, 0)
+		c.mu.Unlock()
+		err = build(ctx)
+	}
+	return err
 }
 
 func cacheKey(repo string, artifact int64, names ...string) string {
@@ -283,7 +302,7 @@ func (c *mediaCache) fetch(ctx context.Context, key string, build func(context.C
 		_, err := c.flight.Do(ctx, key, func() (struct{}, error) {
 			own, cancel := context.WithTimeout(context.WithoutCancel(ctx), extractTimeout)
 			defer cancel()
-			return struct{}{}, build(own)
+			return struct{}{}, c.withRoom(own, build)
 		})
 		if err != nil {
 			return nil, err
