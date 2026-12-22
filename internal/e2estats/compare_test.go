@@ -1,0 +1,315 @@
+package e2estats
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"slices"
+	"testing"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+func made(id string, o model.E2EOutcome) model.E2ETest {
+	return model.E2ETest{ID: id, Spec: id + ".spec.ts", TitlePath: []string{id}, Outcome: o, Retries: ptr(0), DurationMS: ptr(int64(100))}
+}
+
+func side(tests []model.E2ETest, gaps ...string) Side {
+	flakyTests := 0
+	for _, t := range tests {
+		if t.Outcome == model.E2EFlaky {
+			flakyTests++
+		}
+	}
+	return Side{Run: model.E2ERun{Framework: model.E2EPlaywright, Tests: tests, Totals: model.E2ETotals{Tests: len(tests), Flaky: &flakyTests}}, Gaps: append([]string{}, gaps...)}
+}
+
+func ids(d *model.E2EDelta) []string {
+	if d == nil {
+		return nil
+	}
+	out := []string{}
+	for _, t := range d.Tests {
+		out = append(out, t.ID)
+	}
+	return out
+}
+
+func want(t *testing.T, name string, d *model.E2EDelta, partial bool, tests ...string) {
+	t.Helper()
+	if d == nil {
+		t.Errorf("%s is not available, want %v", name, tests)
+		return
+	}
+	if d.Count != len(tests) || d.Partial != partial || !slices.Equal(ids(d), append([]string{}, tests...)) {
+		t.Errorf("%s = %d %v partial %v, want %v partial %v", name, d.Count, ids(d), d.Partial, tests, partial)
+	}
+}
+
+func unavailable(t *testing.T, lists map[string]*model.E2EDelta) {
+	t.Helper()
+	for name, d := range lists {
+		if d != nil {
+			t.Errorf("%s = %d %v, want not available", name, d.Count, ids(d))
+		}
+	}
+}
+
+func TestFixedNeedsTheTestToPassHere(t *testing.T) {
+	t.Parallel()
+	base := side([]model.E2ETest{
+		made("passes", model.E2EFailed), made("skipped", model.E2EFailed), made("gone", model.E2EFailed), made("not run", model.E2EFailed),
+		made("second try", model.E2EFailed), made("always passed", model.E2EPassed),
+	})
+	here := side([]model.E2ETest{
+		made("passes", model.E2EPassed), made("skipped", model.E2ESkipped), made("not run", model.E2ENotRun), made("second try", model.E2EFlaky), made("always passed", model.E2EPassed),
+	})
+	got := Compare(here, &base, nil)
+	want(t, "fixed", got.Failed.Fixed, false, "passes")
+	want(t, "removed", got.Removed, false, "gone")
+	want(t, "newly flaky", got.Flaky.New, false, "second try")
+	if r := got.Failed.Fixed.Tests[0]; r.Outcome != model.E2EPassed || r.BaseOutcome != model.E2EFailed || *r.BaseDurationMS != 100 {
+		t.Errorf("fixed row = %+v", r)
+	}
+	if r := got.Removed.Tests[0]; r.Outcome != "" || r.BaseOutcome != model.E2EFailed || r.DurationMS != nil {
+		t.Errorf("removed row = %+v", r)
+	}
+}
+
+func TestARunThatLacksTestsClaimsOnlyWhatItSaw(t *testing.T) {
+	t.Parallel()
+	for _, gap := range []string{model.E2EGapRunning, model.SkipMissingShard, model.SkipFailed, model.SkipExpired} {
+		base := side([]model.E2ETest{made("fixed", model.E2EFailed), made("not seen", model.E2EFailed), made("calm", model.E2EFlaky)})
+		here := side([]model.E2ETest{made("fixed", model.E2EPassed), made("calm", model.E2EPassed), made("extra", model.E2EPassed)}, gap)
+		got := Compare(here, &base, nil)
+		unavailable(t, map[string]*model.E2EDelta{gap + ": removed": got.Removed})
+		want(t, gap+": fixed", got.Failed.Fixed, true, "fixed")
+		want(t, gap+": flaky gone", got.Flaky.Gone, true, "calm")
+		want(t, gap+": added", got.Added, true, "extra")
+		want(t, gap+": new", got.Failed.New, true)
+		want(t, gap+": new flaky", got.Flaky.New, true)
+	}
+}
+
+func TestABaseThatLacksTestsNeverSaysAdded(t *testing.T) {
+	t.Parallel()
+	fails := made("extra", model.E2EFailed)
+	fails.Failure = model.E2EFailureUnknown
+	base := side([]model.E2ETest{made("fixed", model.E2EFailed), made("left", model.E2EPassed)}, model.SkipMissingShard)
+	got := Compare(side([]model.E2ETest{made("fixed", model.E2EPassed), fails, made("shaky", model.E2EFlaky)}), &base, nil)
+	unavailable(t, map[string]*model.E2EDelta{"added": got.Added, "new": got.Failed.New, "known": got.Failed.Known, "new flaky": got.Flaky.New, "known flaky": got.Flaky.Known})
+	want(t, "fixed", got.Failed.Fixed, true, "fixed")
+	want(t, "removed", got.Removed, true, "left")
+	want(t, "failed without a past", got.Failed.Unknown, false, "extra")
+	want(t, "flaky without a past", got.Flaky.Unknown, false, "shaky")
+	if got.Failed.Unknown.Tests[0].Added {
+		t.Error("a base that lacks tests cannot say that a test was added")
+	}
+}
+
+func TestAFailureOfAnAddedTestIsNeitherNewNorKnown(t *testing.T) {
+	t.Parallel()
+	fails := made("extra", model.E2EFailed)
+	fails.Failure = model.E2EFailureUnknown
+	base := side([]model.E2ETest{made("old", model.E2EPassed)})
+	got := Compare(side([]model.E2ETest{made("old", model.E2EPassed), fails, made("shaky", model.E2EFlaky)}), &base, nil)
+	want(t, "added", got.Added, false, "extra", "shaky")
+	want(t, "new", got.Failed.New, false)
+	want(t, "known", got.Failed.Known, false)
+	want(t, "unknown", got.Failed.Unknown, false, "extra")
+	want(t, "new flaky", got.Flaky.New, false)
+	want(t, "unknown flaky", got.Flaky.Unknown, false, "shaky")
+	if !got.Failed.Unknown.Tests[0].Added || !got.Flaky.Unknown.Tests[0].Added {
+		t.Error("the rows do not say that the change added the test")
+	}
+}
+
+func TestAReportWithoutRetriesSaysNothingAboutFlakyTests(t *testing.T) {
+	t.Parallel()
+	junit := func(tests ...model.E2ETest) Side {
+		s := side(tests)
+		s.Run.Totals.Flaky, s.Run.Limited, s.Run.Source = nil, true, model.E2ESourceJUnit
+		for i := range s.Run.Tests {
+			s.Run.Tests[i].Retries = nil
+		}
+		return s
+	}
+	rich := side([]model.E2ETest{made("shaky", model.E2EFlaky), made("other", model.E2EPassed)})
+	got := Compare(junit(made("shaky", model.E2EPassed), made("other", model.E2EPassed)), &rich, nil)
+	unavailable(t, map[string]*model.E2EDelta{"new": got.Flaky.New, "known": got.Flaky.Known, "unknown": got.Flaky.Unknown, "gone": got.Flaky.Gone})
+
+	limited := junit(made("shaky", model.E2EPassed))
+	got = Compare(rich, &limited, nil)
+	unavailable(t, map[string]*model.E2EDelta{"new": got.Flaky.New, "known": got.Flaky.Known, "gone": got.Flaky.Gone})
+	want(t, "unknown", got.Flaky.Unknown, false, "shaky")
+
+	mixed := side([]model.E2ETest{made("shaky", model.E2EPassed), made("other", model.E2EFlaky)})
+	mixed.Run.Tests[0].Retries = nil
+	base := side([]model.E2ETest{made("shaky", model.E2EFlaky), made("other", model.E2EPassed)})
+	base.Run.Tests[1].Retries = nil
+	got = Compare(mixed, &base, nil)
+	want(t, "gone", got.Flaky.Gone, false)
+	want(t, "unknown", got.Flaky.Unknown, false, "other")
+}
+
+func TestFlakyTestsAreSplitByTheBase(t *testing.T) {
+	t.Parallel()
+	base := side([]model.E2ETest{made("still", model.E2EFlaky), made("calm", model.E2EFlaky), made("became", model.E2EPassed), made("was skipped", model.E2ESkipped), made("broke", model.E2EFlaky)})
+	broke := made("broke", model.E2EFailed)
+	broke.Failure = model.E2EFailureNew
+	got := Compare(side([]model.E2ETest{made("still", model.E2EFlaky), made("calm", model.E2EPassed), made("became", model.E2EFlaky), made("was skipped", model.E2EFlaky), broke}), &base, nil)
+	want(t, "known", got.Flaky.Known, false, "still")
+	want(t, "new", got.Flaky.New, false, "became")
+	want(t, "unknown", got.Flaky.Unknown, false, "was skipped")
+	want(t, "gone", got.Flaky.Gone, false, "calm")
+	want(t, "new failures", got.Failed.New, false, "broke")
+}
+
+func TestARenamedTestIsOneRemovedAndOneAdded(t *testing.T) {
+	t.Parallel()
+	base := side([]model.E2ETest{made("pays", model.E2EFailed), made("logs in", model.E2EPassed)})
+	got := Compare(side([]model.E2ETest{made("pays with a card", model.E2EPassed), made("logs in", model.E2EPassed)}), &base, nil)
+	want(t, "removed", got.Removed, false, "pays")
+	want(t, "added", got.Added, false, "pays with a card")
+	want(t, "fixed", got.Failed.Fixed, false)
+}
+
+func TestWithoutABaseOnlyTheHistorySpeaks(t *testing.T) {
+	t.Parallel()
+	known, unknown := made("a", model.E2EFailed), made("b", model.E2EFailed)
+	known.Failure, unknown.Failure = model.E2EFailureKnown, model.E2EFailureUnknown
+	got := Compare(side([]model.E2ETest{known, unknown, made("c", model.E2EPassed)}), nil, nil)
+	unavailable(t, map[string]*model.E2EDelta{"fixed": got.Failed.Fixed, "gone": got.Flaky.Gone, "added": got.Added, "removed": got.Removed, "changed": got.Changed})
+	want(t, "known", got.Failed.Known, false, "a")
+	want(t, "new", got.Failed.New, false)
+	want(t, "unknown", got.Failed.Unknown, false, "b")
+
+	got = Compare(side([]model.E2ETest{unknown}), nil, nil)
+	unavailable(t, map[string]*model.E2EDelta{"new": got.Failed.New, "known": got.Failed.Known})
+	got = Compare(side([]model.E2ETest{made("c", model.E2EPassed)}), nil, nil)
+	want(t, "new of a run without failures", got.Failed.New, false)
+}
+
+func TestTheListsAreTheFailureStates(t *testing.T) {
+	t.Parallel()
+	outcomes := []model.E2EOutcome{model.E2EPassed, model.E2EFailed, model.E2EFlaky, model.E2ESkipped, model.E2ENotRun, ""}
+	r := rand.New(rand.NewPCG(1, 2))
+	for range 300 {
+		var facts []model.E2ETestFact
+		var tests, before []model.E2ETest
+		for i := range 40 {
+			id := fmt.Sprintf("t%02d", i)
+			if o := outcomes[r.IntN(len(outcomes))]; o != "" {
+				tests = append(tests, made(id, o))
+			}
+			if o := outcomes[r.IntN(len(outcomes))]; o != "" {
+				before = append(before, made(id, o))
+				facts = append(facts, fact(8, "b", model.RefDefault, id, "", o, ptr(0)))
+			}
+			if o := outcomes[r.IntN(len(outcomes))]; o != "" {
+				facts = append(facts, fact(7, "a", model.RefDefault, id, "", o, ptr(0)))
+			}
+		}
+		pointers := make([]*model.E2ETest, len(tests))
+		for i := range tests {
+			pointers[i] = &tests[i]
+		}
+		Annotate(model.RunRef{ID: 9, Attempt: 1}, pointers, facts, nil)
+		base := side(before)
+		got := Compare(side(tests), &base, nil)
+		marks := map[string]int{}
+		for _, one := range tests {
+			marks[one.Failure]++
+		}
+		for state, list := range map[string]*model.E2EDelta{model.E2EFailureNew: got.Failed.New, model.E2EFailureKnown: got.Failed.Known, model.E2EFailureUnknown: got.Failed.Unknown} {
+			if list.Count != marks[state] {
+				t.Fatalf("%s: %d in the list, %d marks", state, list.Count, marks[state])
+			}
+			for _, row := range list.Tests {
+				if row.Failure != state || (ran(row.BaseOutcome) && row.BaseOutcome != "" && (row.BaseOutcome == model.E2EFailed) != (state == model.E2EFailureKnown)) {
+					t.Fatalf("%s row = %+v", state, row)
+				}
+			}
+		}
+	}
+}
+
+func TestAListKeepsItsWholeCountAndAHundredRows(t *testing.T) {
+	t.Parallel()
+	var tests []model.E2ETest
+	for i := range 250 {
+		tests = append(tests, made(fmt.Sprintf("t%03d", i), model.E2EPassed))
+	}
+	base := side(nil)
+	got := Compare(side(tests), &base, nil)
+	if got.Added.Count != 250 || len(got.Added.Tests) != CompareRows || got.Added.Tests[99].ID != "t099" {
+		t.Errorf("added = %d with %d rows", got.Added.Count, len(got.Added.Tests))
+	}
+}
+
+func TestChangedNeedsAPullRequestAndTheSpecFile(t *testing.T) {
+	t.Parallel()
+	at := func(id, spec string, o model.E2EOutcome) model.E2ETest {
+		out := made(id, o)
+		out.Spec = spec
+		return out
+	}
+	tests := []model.E2ETest{
+		at("a", "checkout/pay.spec.ts", model.E2EPassed), at("b", "pay.spec.ts", model.E2EFailed), at("c", "../shared/login.spec.ts", model.E2EPassed), at("d", "checkout/repay.spec.ts", model.E2EPassed),
+	}
+	base := side([]model.E2ETest{at("old", "checkout/pay.spec.ts", model.E2EPassed)})
+	files := &Changes{Paths: []string{"web/e2e/checkout/pay.spec.ts", "web/shared/login.spec.ts", "README.md"}, Whole: true}
+	got := Compare(side(tests), &base, files)
+	want(t, "changed", got.Changed, false, "a", "b", "c")
+	if !got.Removed.Tests[0].SpecChanged || got.Added.Tests[3].SpecChanged {
+		t.Errorf("removed = %+v, added = %+v", got.Removed.Tests, got.Added.Tests)
+	}
+	files.Whole = false
+	want(t, "changed with a cut list of files", Compare(side(tests), &base, files).Changed, true, "a", "b", "c")
+	unavailable(t, map[string]*model.E2EDelta{"changed without a pull request": Compare(side(tests), &base, nil).Changed})
+}
+
+func TestTheFirstLineOfTheErrorGoesWithTheTest(t *testing.T) {
+	t.Parallel()
+	here := side([]model.E2ETest{made("a", model.E2EFailed), made("b", model.E2EPassed)})
+	here.Run.FailureGroups = []model.E2EFailureGroup{{Message: "Error: no total\nLocator: #total", Tests: []string{"a"}}, {Message: "Error: later", Tests: []string{"a"}}}
+	if row := Compare(here, nil, nil).Failed.Unknown.Tests[0]; row.Error != "Error: no total" {
+		t.Errorf("error = %q", row.Error)
+	}
+}
+
+func TestGapsNameWhatHidesTests(t *testing.T) {
+	t.Parallel()
+	note := func(reason, framework string) model.CoverageNote {
+		return model.CoverageNote{Reason: reason, Framework: framework}
+	}
+	for name, c := range map[string]struct {
+		attempt int
+		running bool
+		notes   []model.CoverageNote
+		want    []string
+	}{
+		"a whole report":               {1, false, []model.CoverageNote{note(model.SkipDuplicateTest, model.E2EPlaywright), note(model.SkipJUnitOnly, ""), note(model.SkipOtherNames, "")}, nil},
+		"still going":                  {1, true, nil, []string{model.E2EGapRunning}},
+		"a shard left nothing":         {1, false, []model.CoverageNote{note(model.SkipMissingShard, model.E2EPlaywright), note(model.SkipMissingShard, model.E2EPlaywright)}, []string{model.SkipMissingShard}},
+		"the other tool lacks a shard": {1, false, []model.CoverageNote{note(model.SkipMissingShard, model.E2ECypress)}, nil},
+		"an artifact nobody read":      {1, false, []model.CoverageNote{note(model.SkipTooLarge, ""), note(model.SkipFailed, "")}, []string{model.SkipTooLarge, model.SkipFailed}},
+		"left by a later attempt":      {1, false, []model.CoverageNote{note(model.SkipOtherAttempt, "")}, nil},
+		"a run of the failed jobs":     {2, false, []model.CoverageNote{note(model.SkipOtherAttempt, "")}, []string{model.SkipOtherAttempt}},
+	} {
+		got := Gaps(model.E2ERunReport{RunAttempt: c.attempt, Coverage: c.notes}, model.E2EPlaywright, c.running)
+		if got == nil || !slices.Equal(got, append([]string{}, c.want...)) {
+			t.Errorf("%s: gaps = %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+func TestOnlyReportsWithTheSameNamesAreCompared(t *testing.T) {
+	t.Parallel()
+	run := func(framework, source string) model.E2ERun { return model.E2ERun{Framework: framework, Source: source} }
+	if Comparable(run(model.E2ECypress, model.E2ESourceJUnit), run(model.E2ECypress, model.E2ESourceCypress)) {
+		t.Error("a JUnit file of Cypress names its tests in another way")
+	}
+	if !Comparable(run(model.E2ECypress, model.E2ESourceCypress), run(model.E2ECypress, model.E2ESourceCypress)) || !Comparable(run(model.E2EPlaywright, model.E2ESourceJUnit), run(model.E2EPlaywright, model.E2ESourcePlaywrightBlob)) {
+		t.Error("these reports name their tests in the same way")
+	}
+}
