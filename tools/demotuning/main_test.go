@@ -70,6 +70,13 @@ func TestTheSampleDataHasTheShapeOfTheAnswers(t *testing.T) {
 		if err := dec.Decode(into); err != nil {
 			t.Errorf("%s: %v; write it again with go run ./tools/demotuning", name, err)
 		}
+		if w, ok := into.(*sampleWhatIf); ok {
+			for _, j := range w.Jobs {
+				if j.Guessed {
+					t.Errorf("%s: the needs of %s were guessed, although its workflow file is there to be read", name, j.ID)
+				}
+			}
+		}
 		seen[strings.SplitN(strings.TrimSuffix(name, ".json"), "/", 2)[0]]++
 		return nil
 	})

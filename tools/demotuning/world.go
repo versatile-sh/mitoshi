@@ -9,6 +9,7 @@ import (
 	"hash/fnv"
 	"math"
 	"math/rand/v2"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -422,12 +423,12 @@ func (w *world) Samples(_ context.Context, run model.Run) (map[int64][]model.Sam
 }
 
 func (w *world) WorkflowJobs(_ context.Context, run model.Run) ([]model.WorkflowJob, error) {
-	r, ok := w.byID[run.ID]
+	flow, ok := w.flows[strings.TrimPrefix(run.Repo, owner)+"/"+strings.TrimSuffix(path.Base(run.WorkflowPath), ".yml")]
 	if !ok {
 		return nil, errUnknown
 	}
 	var out []model.WorkflowJob
-	for _, j := range w.flows[strings.TrimPrefix(r.Repo, owner)+"/"+r.Workflow].jobs {
+	for _, j := range flow.jobs {
 		if !slices.ContainsFunc(out, func(o model.WorkflowJob) bool { return o.ID == j.id }) {
 			out = append(out, model.WorkflowJob{ID: j.id, Name: j.id, Needs: j.needs})
 		}
