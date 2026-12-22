@@ -34,11 +34,3 @@ const pathIn = (nodes: readonly StepNode<Nested>[]): number[] => {
 
 /** The places in the list of the steps that lead to the first one that failed by itself, outermost first; empty when none failed. */
 export const failedPath = (steps: readonly Nested[]): number[] => pathIn(stepTree(steps))
-
-/** How many rows the list has when only the steps on the path are open. */
-export const openRows = (steps: readonly Nested[]): number => {
-  const path = failedPath(steps)
-  const rows = (nodes: readonly StepNode<Nested>[]): number =>
-    nodes.reduce((n, i) => n + 1 + (path.includes(i.at) ? rows(i.inner) : 0), 0)
-  return rows(stepTree(steps))
-}

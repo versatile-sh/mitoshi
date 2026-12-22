@@ -107,7 +107,7 @@ const OverviewSkeleton = ({ error, onRetry }: { error: unknown; onRetry: () => v
           <Cell id="pr-workflows" size="flow" reason={WORKFLOWS_REASON} title="Workflows">
             {error ? <ErrorState error={error} onRetry={onRetry} /> : <Skeleton lines={8} />}
           </Cell>
-          <Cell id="pr-description" size="fill" body="tile" title="Description">
+          <Cell id="pr-description" size="grow" body="tile" title="Description">
             <Skeleton lines={3} />
           </Cell>
         </>
@@ -122,7 +122,7 @@ const OverviewSkeleton = ({ error, onRetry }: { error: unknown; onRetry: () => v
           >
             <Skeleton lines={6} />
           </Cell>
-          <Cell id="pr-findings" size="fill" title="Top findings">
+          <Cell id="pr-findings" size="grow" title="Top findings">
             <Skeleton lines={4} />
           </Cell>
         </>
@@ -136,7 +136,7 @@ const Description = ({ pr, context }: { pr: PrSummary; context: PrContext | unde
   return (
     <Cell
       id="pr-description"
-      size="fill"
+      size="grow"
       body="tile"
       title="Description"
       info="The description written on the pull request. Links open on GitHub; HTML in it shows as plain text."
@@ -232,7 +232,7 @@ const Overview = ({
                 now={now}
               />
             </Cell>
-            <Cell id="pr-findings" size="fill" title="Top findings">
+            <Cell id="pr-findings" size="grow" title="Top findings">
               <PrFindings detail={data} />
             </Cell>
           </>

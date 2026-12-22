@@ -178,8 +178,7 @@ export const Comparison = ({ a, b, now }: { a: RunView; b: RunView; now: number 
             <Segmented label="Sort jobs" options={orderOptions} value={order} onChange={setOrder} />
           ) : null
         }
-        size="l"
-        span="full"
+        size="fill"
         title="Job changes"
         meta={`${labels.from} → ${labels.to}`}
         info={`The upper bar is ${labels.from}, the lower bar is ${labels.to}. All bars share a duration scale. Change is the second duration minus the first. Open a job to compare steps.`}
@@ -227,7 +226,7 @@ export const Compare = ({ view, baseline }: { view: RunView; baseline: number })
     )
   if (!a)
     return (
-      <Cell title="Job changes" size="l">
+      <Cell title="Job changes" size="fill">
         <Skeleton lines={6} />
       </Cell>
     )

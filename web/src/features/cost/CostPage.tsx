@@ -203,8 +203,7 @@ const Trend = ({
       id="cost-trend"
       title="Daily trend"
       span="narrow"
-      size="fill"
-      scroll
+      size="grow"
       info="Cost and billable minutes per UTC day of the runs counted, newest first."
       meta={first ? undefined : plural(days.length, 'day')}
       data={days}
@@ -274,8 +273,7 @@ const Drivers = ({
       id="cost-drivers"
       title="Top cost drivers"
       span="narrow"
-      size="fill"
-      scroll
+      size="grow"
       info="The jobs that spend the most, with matrix and shard expansions counted as one job."
       meta={first ? undefined : plural(report?.drivers.length ?? 0, 'job')}
       data={report?.drivers}

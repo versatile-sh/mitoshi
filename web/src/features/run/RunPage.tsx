@@ -10,7 +10,6 @@ import { isFailedConclusion, isFailedItem } from '../../model/conclusion'
 import { useNow } from '../../lib/now'
 import {
   Badge,
-  capped,
   Cell,
   isModalOpen,
   LinkButton,
@@ -26,7 +25,7 @@ import { useDiagnosisQuery } from '../diagnosis/api'
 import { JobLogs } from '../joblog/JobLogs'
 import { JobSection } from '../joblog/JobSection'
 import { drift, isFailed, jobs, pickJob } from './derive'
-import { InsightBrief, Insights, rankInsights } from './Insights'
+import { Insights } from './Insights'
 import { JobDetail } from './JobDetail'
 import { JobsList } from './JobsList'
 import { attemptRoute, baselineOf, compareRoute, liveAttempt } from './attempts'
@@ -35,7 +34,7 @@ import { RunHead } from './RunHead'
 import { RunArtifacts } from './Artifacts'
 import { RunWorkflow } from './WorkflowFile'
 import { RunStale } from './RunStale'
-import { RunStats } from './RunStats'
+import { RunSummary } from './RunSummary'
 import { Shards, worstFirst } from './Shards'
 import {
   failureLogJob,
@@ -106,6 +105,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
             </Cell>
           ) : (
             <Cell
+              size="fill"
               title={`Loading ${runTabLabel[resolveTab(route, true)].toLowerCase()}`}
               meta={`${route.repo} · run id ${route.id} · ${route.attempt > 0 ? `attempt ${route.attempt}` : 'latest attempt'}`}
             >
@@ -128,7 +128,6 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const opensOnFailures = isFailedItem(view.run)
   const tab = resolveTab(route, sets.length > 0, opensOnFailures)
   const job = pickJob(view, route.job)
-  const { rows: top, hidden } = capped(rankInsights(view))
 
   const onTab = (t: RunTab) => {
     if (t !== 'compare') go(withTab(route, t, job?.id, opensOnFailures))
@@ -173,7 +172,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     switch (tab) {
       case 'compare':
         return (
-          <div className="pane pane-compare">
+          <div className="pane fill-host">
             {baseline ? (
               <Compare view={view} baseline={baseline} />
             ) : history.isLoading ? (
@@ -185,7 +184,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
         )
       case 'graph':
         return (
-          <div className={`pane pane-graph${picked ? ' has-detail' : ''}`} onKeyDown={closePick}>
+          <div className={`panel-frame pane-graph${picked ? ' has-detail' : ''}`} onKeyDown={closePick}>
             <Timeline
               view={view}
               drift={d}
@@ -201,7 +200,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
         )
       case 'jobs':
         return (
-          <div className="pane pane-jobs">
+          <div className="panel-frame pane-jobs">
             <JobsList id="jobs-master" view={view} drift={d} selected={job?.id ?? null} onSelect={choose} />
             {job ? (
               <JobSection
@@ -227,36 +226,32 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
         const clean =
           diagnosis.currentData !== undefined && !failedRun && failures.length === 0 && delivery.length === 0
         return (
-          <div className={`pane pane-failures${logJob ? '' : ' is-single'}`}>
-            <div>
-              {clean ? (
-                <Cell id="run-healthy" title="No failures detected" size="s" span="full">
-                  <div className="run-healthy">
-                    {view.run.status !== 'completed' || !all.length ? (
-                      <Badge tone="neutral">{all.length ? 'In progress' : 'No jobs reported'}</Badge>
-                    ) : (
-                      <Badge tone="ok">Checks clear</Badge>
-                    )}
-                    <p>{plural(all.length, 'job')} reported. No delivery problems detected.</p>
-                    {view.run.status !== 'completed' ? (
-                      <p className="muted">This run is still active. Diagnosis updates as jobs finish.</p>
-                    ) : null}
-                    <div className="run-healthy-actions">
-                      <RouteLink to={href(withTab(route, 'jobs'))}>Inspect jobs</RouteLink>
-                      <RouteLink to={href(withTab(route, 'insights'))}>Review insights</RouteLink>
-                    </div>
+          <div className="panel-frame pane-failures">
+            {clean ? (
+              <Cell id="run-healthy" title="No failures detected" size="fill">
+                <div className="run-healthy">
+                  {view.run.status !== 'completed' || !all.length ? (
+                    <Badge tone="neutral">{all.length ? 'In progress' : 'No jobs reported'}</Badge>
+                  ) : (
+                    <Badge tone="ok">Checks clear</Badge>
+                  )}
+                  <p>{plural(all.length, 'job')} reported. No delivery problems detected.</p>
+                  {view.run.status !== 'completed' ? (
+                    <p className="muted">This run is still active. Diagnosis updates as jobs finish.</p>
+                  ) : null}
+                  <div className="run-healthy-actions">
+                    <RouteLink to={href(withTab(route, 'jobs'))}>Inspect jobs</RouteLink>
+                    <RouteLink to={href(withTab(route, 'insights'))}>Review insights</RouteLink>
                   </div>
-                </Cell>
-              ) : (
-                <DiagnosisCell view={view} mode={mode} />
-              )}
-            </div>
+                </div>
+              </Cell>
+            ) : (
+              <DiagnosisCell view={view} mode={mode} />
+            )}
             {logJob ? (
               <Cell
                 id="failure-log"
-                span="full"
-                size="flow"
-                reason="The log viewer is the content of its tab and scrolls inside its own box, which is tied to the screen height."
+                size="fill"
                 title={`${logJob.name} log`}
                 meta={logJob.duration_s ? duration(logJob.duration_s) : undefined}
                 info="The raw log of the failed job. Pick a failure on the left to jump to its line."
@@ -294,58 +289,25 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
         )
       case 'shards':
         return (
-          <div className="pane pane-shards">
+          <div className="pane fill-host">
             <Shards view={view} />
           </div>
         )
       case 'workflow':
         return (
-          <div className="pane pane-workflow">
+          <div className="pane fill-host">
             <RunWorkflow run={key} />
           </div>
         )
       case 'artifacts':
         return (
-          <div className="pane pane-artifacts">
+          <div className="pane fill-host">
             <RunArtifacts run={key} />
           </div>
         )
       default:
         return (
-          <div className="pane pane-summary">
-            <RunStats view={view} drift={d} />
-            <section className="overview-row">
-              <div className={`overview${top.length ? ' has-top' : ''}`}>
-                <JobsList
-                  id="jobs-summary"
-                  view={view}
-                  drift={d}
-                  selected={job?.id ?? null}
-                  onSelect={openJob}
-                  compact
-                />
-                {top.length ? (
-                  <Cell
-                    id="top-insights"
-                    size="s"
-                    body="list"
-                    title="Top insights"
-                    meta={`${top.length} of ${findings.length}`}
-                    info="The findings that matter most, worst first. Each row names what to fix and the time it could save; hover it for what happened, and open it for where the run is now, where it could be, and what to do."
-                    {...(hidden > 0
-                      ? { seeAll: { to: href(withTab(route, 'insights')), label: `All ${findings.length}` } }
-                      : {})}
-                    menu={{ data: top }}
-                  >
-                    <InsightBrief list={top} to={href(withTab(route, 'insights'))} />
-                  </Cell>
-                ) : null}
-              </div>
-              {top.length ? null : (
-                <Note icon="check">No insights for this run: every check that had its data passed.</Note>
-              )}
-            </section>
-          </div>
+          <RunSummary view={view} route={route} drift={d} selected={job?.id ?? null} onSelect={openJob} />
         )
     }
   })()

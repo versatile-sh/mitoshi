@@ -2,7 +2,7 @@ import { useHash } from '../../app/route'
 import { useRunAnnotationsQuery, notesOf, type RunAnnotations } from './runExtrasApi'
 import { duration, plural, ratio } from '../../lib/format'
 import type { JobView, RunView } from '../../model/types'
-import { Badge, Cell, Empty, Icon, ShareBar, StatusIcon, Tip, Tooltip, statusLook } from '../../ui'
+import { Badge, Cell, Empty, Icon, ShareBar, StatusIcon, Tip, Tooltip, capped, statusLook } from '../../ui'
 import { Caret } from './Caret'
 import './parts.css'
 import {
@@ -19,14 +19,14 @@ import {
 } from './derive'
 import { flipGroup, groupOpen, groupsOf, writeGroups } from './groups'
 
-/** Job list scope, selection and presentation. */
+/** Job list scope and selection; `preview` shows only the first `rows`, failed jobs before the others, and links to the whole list. */
 export type JobsListProps = {
   id: string
   view: RunView
   drift: number
   selected: number | null
   onSelect: (id: number) => void
-  compact?: boolean
+  preview?: { rows: number; to: string }
 }
 
 type Cols = { queue: number; time: string; share: number; skipped: boolean }
@@ -68,6 +68,9 @@ const NoteCount = ({ n }: { n: number }) =>
       <Icon name="alert" size={12} /> {n}
     </span>
   ) : null
+
+const failedFirst = (all: Lane[]): Lane[] =>
+  all.toSorted((a, b) => Number(b.jobs.some(isFailed)) - Number(a.jobs.some(isFailed)))
 
 const countOf = (data: RunAnnotations | undefined, id: number): number => notesOf(data, id)?.count ?? 0
 
@@ -185,14 +188,16 @@ const Group = ({
 }
 
 /** Selectable job timing list with grouped matrix rows and outcome coverage. */
-export const JobsList = ({ id, view, drift, selected, onSelect, compact = false }: JobsListProps) => {
+export const JobsList = ({ id, view, drift, selected, onSelect, preview }: JobsListProps) => {
   const groups = groupsOf(useHash())
   const { currentData: notes } = useRunAnnotationsQuery(
     { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt },
-    { skip: compact || view.run.provider !== 'github' },
+    { skip: preview !== undefined || view.run.provider !== 'github' },
   )
   const wall = wallOf(view, drift)
-  const entries = lanes(view)
+  const every = lanes(view)
+  const limit = preview?.rows ?? Infinity
+  const { rows: entries, hidden } = capped(every.length > limit ? failedFirst(every) : every, limit)
   const all = view.jobs ?? []
   const failed = all.filter(isFailed).length
   const completed = all.filter((j) => j.status === 'completed').length
@@ -202,8 +207,8 @@ export const JobsList = ({ id, view, drift, selected, onSelect, compact = false 
     <Cell
       id={id}
       title="Jobs"
-      span="full"
-      {...(compact ? ({ body: 'list', size: 's' } as const) : {})}
+      size={limit === Infinity ? 'fill' : 'grow'}
+      {...(preview && hidden > 0 ? { seeAll: { to: preview.to, label: `All ${all.length}` } } : {})}
       meta={`${view.run.workflow} · ${plural(all.length, 'job')}`}
       info="Every job of this workflow, with how long it waited for a runner, how long it ran and what share of the run's wall time that is. Pick a job to see its steps. Shards of one matrix are grouped; open a group to see each shard. A dot marks a job on the critical path: these jobs set when the run ends."
       menu={{

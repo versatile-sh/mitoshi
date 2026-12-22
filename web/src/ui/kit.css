@@ -411,6 +411,15 @@ button.segmented-item {
   min-block-size: 0;
   max-block-size: 100%;
 }
+.cell[data-panel-size='grow'] {
+  flex: 1 0 auto;
+}
+.cell[data-panel-size='grow'] > .cell-body {
+  flex: 1 0 auto;
+  max-block-size: none;
+  overflow-y: visible;
+  scrollbar-gutter: auto;
+}
 :is(.page, .fill-host, .fill-last) .cell[data-panel-size='fill'] {
   max-block-size: calc(100dvh - var(--control-height) * 2);
 }

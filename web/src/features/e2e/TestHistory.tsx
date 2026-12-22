@@ -1,5 +1,6 @@
 import { href, runHref } from '../../app/route'
 import { plural, relative, shortSha } from '../../lib/format'
+import { useRoomForLists } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { isNotFound } from '../../lib/problem'
 import { runIdLabel } from '../../lib/runName'
@@ -278,6 +279,7 @@ const Figures = ({ data }: { data: E2EHistory }) => {
 export const TestHistory = ({ repo, test }: { repo: string; test: string }) => {
   const { data, currentData, isError, error, refetch } = useE2eHistoryQuery({ repo, test })
   const shown = currentData ?? (data?.repo === repo ? data : undefined)
+  const room = useRoomForLists()
   const back = (
     <LinkButton href={href({ name: 'e2e', repo, tab: 'tests' })} icon="arrow-left">
       Tests of this repository
@@ -317,10 +319,10 @@ export const TestHistory = ({ repo, test }: { repo: string; test: string }) => {
         >
           <PastStrip {...past} median={t.p50_ms} />
         </Cell>
-        <div className="fill-grid e2e-history-lists">
+        <div className={`panel-frame${room ? '' : ' is-whole'} e2e-history-lists`}>
           <Cell
             id="e2e-results"
-            size="fill"
+            size={room ? 'fill' : 'grow'}
             body="list"
             scroll
             title="Results"
@@ -332,7 +334,7 @@ export const TestHistory = ({ repo, test }: { repo: string; test: string }) => {
           </Cell>
           <Cell
             id="e2e-projects"
-            size="fill"
+            size={room ? 'fill' : 'grow'}
             body="list"
             scroll
             title="Projects compared"

@@ -209,6 +209,7 @@ export const JobDetail = ({ view, job, drift, onClose }: JobDetailProps) => {
   return (
     <aside className="job-detail" id="job-detail" aria-label={`Details of ${job.name}`} ref={reveal}>
       <Cell
+        size="fill"
         title={job.name}
         meta={job.runner_name || job.os || undefined}
         actions={
@@ -229,7 +230,10 @@ export const JobDetail = ({ view, job, drift, onClose }: JobDetailProps) => {
               onChange={setTab}
               options={[
                 { value: 'steps', label: 'Steps' },
-                { value: 'findings', label: findings.length > 0 ? `Findings ${findings.length}` : 'Findings' },
+                {
+                  value: 'findings',
+                  label: findings.length > 0 ? `Findings ${findings.length}` : 'Findings',
+                },
                 { value: 'tests', label: running > 0 ? `Tests ${running}` : 'Tests' },
               ]}
             />

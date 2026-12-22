@@ -3,6 +3,69 @@ import type { Allow } from './layoutRules.ts'
 export const allowlist: Allow[] = [
   {
     file: 'src/ui/parts.css',
+    rule: 'row-squeeze',
+    selector: '.page .panel-frame:not(.is-whole)',
+    reason:
+      'The panels of a frame share what is left of the screen, never less than --panel-floor, and scroll inside, so the page does not.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'min-height-zero',
+    selector: '.panel-frame:not(.is-whole) > :not(.cell)',
+    reason:
+      'The panels of a frame share what is left of the screen, never less than --panel-floor, and scroll inside, so the page does not.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'min-height-zero',
+    selector: ".page .panel-frame:not(.is-whole) .cell[data-panel-size='fill']",
+    reason:
+      'The panels of a frame share what is left of the screen, never less than --panel-floor, and scroll inside, so the page does not.',
+  },
+  {
+    file: 'src/ui/kit.css',
+    rule: 'unbounded-panel',
+    selector: ".cell[data-panel-size='grow'] > .cell-body",
+    reason:
+      'A grow panel ends a page that scrolls: it has all of its content, and a scroll of its own would be the second one of that page.',
+  },
+  {
+    file: 'src/features/joblog/logs.css',
+    rule: 'min-height-zero',
+    selector: '.logs',
+    reason:
+      'The log viewer is the body of its panel: it shrinks to what the panel was given so its rows scroll and the toolbar stays in view.',
+  },
+  {
+    file: 'src/features/joblog/logs.css',
+    rule: 'min-height-zero',
+    selector: '.log-frame',
+    reason:
+      'The log viewer is the body of its panel: it shrinks to what the panel was given so its rows scroll and the toolbar stays in view.',
+  },
+  {
+    file: 'src/features/joblog/logs.css',
+    rule: 'min-height-zero',
+    selector: '.log-scroll',
+    reason:
+      'The log viewer is the body of its panel: it shrinks to what the panel was given so its rows scroll and the toolbar stays in view.',
+  },
+  {
+    file: 'src/features/run/timeline.css',
+    rule: 'min-height-zero',
+    selector: '.tl-frame',
+    reason:
+      'The timeline is the body of its panel: its rows scroll and the ruler, the legend and the keys stay in view.',
+  },
+  {
+    file: 'src/features/run/workflow.css',
+    rule: 'min-height-zero',
+    selector: '.wf-scroll',
+    reason:
+      'The workflow file is the body of its panel: it scrolls both ways inside it and the head stays in view.',
+  },
+  {
+    file: 'src/ui/parts.css',
     rule: 'min-height-zero',
     selector:
       ".page:has( > .page-body > .cell[data-panel-size='fill'], > .page-body > .fill-grid > .cell[data-panel-size='fill'] ):not(:has(.fill-host, .fill-last)), .page-body:has(> .cell[data-panel-size='fill'], > .fill-grid > .cell[data-panel-size='fill']):not( :has(.fill-host, .fill-last) )",
@@ -15,61 +78,6 @@ export const allowlist: Allow[] = [
     selector: ":is(.page, .fill-host, .fill-last) .cell[data-panel-size='fill']",
     reason:
       'A fill panel takes the height its page gives it and is never taller than the screen, so its head and body stay in view together when the page scrolls.',
-  },
-  {
-    file: 'src/features/run/run.css',
-    rule: 'row-squeeze',
-    selector: '.pane-summary > .overview-row',
-    reason:
-      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
-  },
-  {
-    file: 'src/features/run/run.css',
-    rule: 'min-height-zero',
-    selector: '.pane-summary .overview',
-    reason:
-      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
-  },
-  {
-    file: 'src/features/run/run.css',
-    rule: 'row-squeeze',
-    selector: '.pane-summary .overview',
-    reason:
-      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
-  },
-  {
-    file: 'src/features/run/run.css',
-    rule: 'min-height-zero',
-    selector: '.pane-summary .overview > .cell',
-    reason:
-      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
-  },
-  {
-    file: 'src/features/run/run.css',
-    rule: 'min-height-zero',
-    selector: '.pane-summary .overview > .cell > .cell-body',
-    reason:
-      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
-  },
-  {
-    file: 'src/features/run/timeline.css',
-    rule: 'row-squeeze',
-    selector: '.run-panel:has(> .pane-graph) > .pane-graph',
-    reason:
-      'The one row is the height left under the run head; the timeline and the job detail scroll inside it.',
-  },
-  {
-    file: 'src/features/run/timeline.css',
-    rule: 'min-height-zero',
-    selector: '.pane-graph > .cell, .pane-graph > .job-detail, .pane-graph > .job-detail > .cell',
-    reason:
-      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
-  },
-  {
-    file: 'src/features/run/timeline.css',
-    rule: 'min-height-zero',
-    selector: '.pane-graph > .job-detail > .cell > .cell-body',
-    reason: 'The job detail body is the scroller of the detail panel.',
   },
   {
     file: 'src/features/prs/files.css',
@@ -89,13 +97,6 @@ export const allowlist: Allow[] = [
     rule: 'min-height-zero',
     selector: ".cell[data-panel-size='fill'] > .cell-body",
     reason: 'The body is the one scroller of a fill panel, so it shrinks to the space the panel was given.',
-  },
-  {
-    file: 'src/features/run/run.css',
-    rule: 'viewport-unit',
-    selector: '.page.run-page',
-    reason:
-      'The timeline and the job steps grow to the bottom of the screen, never below their 11-row floor; both scroll inside.',
   },
   {
     file: 'src/ui/sdk/sdk.css',
@@ -155,13 +156,6 @@ export const allowlist: Allow[] = [
     reason: 'The history body is the scroller of a drawer exactly as tall as the screen.',
   },
   {
-    file: 'src/features/joblog/logs.css',
-    rule: 'negative-margin',
-    selector: '.logs',
-    reason:
-      'The log viewer runs edge to edge: it cancels the padding of the panel body it sits in and is bounded by its own scroller.',
-  },
-  {
     file: 'src/features/logs/logs.css',
     rule: 'min-height-zero',
     selector: '.logs-pane',
@@ -194,20 +188,6 @@ export const allowlist: Allow[] = [
     selector: '.rp-pin',
     reason:
       'Optical alignment of the pin button inside the cell padding; the row gap keeps it off the next item.',
-  },
-  {
-    file: 'src/features/run/run.css',
-    rule: 'viewport-unit',
-    selector: '.pane-jobs .log-scroll, .pane-failures .log-scroll',
-    reason:
-      'The log viewer is the content of its tab: its scroller is tied to the screen height so the toolbar and the first lines stay in view.',
-  },
-  {
-    file: 'src/features/run/workflow.css',
-    rule: 'viewport-unit',
-    selector: '.pane-workflow .wf-scroll',
-    reason:
-      'The workflow file is the content of its tab: its scroller is tied to the screen height so the header and the first lines stay in view.',
   },
   {
     file: 'src/features/run/run.css',

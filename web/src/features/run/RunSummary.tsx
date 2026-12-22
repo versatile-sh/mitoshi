@@ -1,0 +1,55 @@
+import { href } from '../../app/route'
+import { useRoomForLists } from '../../lib/media'
+import type { RunView } from '../../model/types'
+import { Cell, LIST_ROWS, Note, capped } from '../../ui'
+import { InsightBrief, rankInsights } from './Insights'
+import { JobsList } from './JobsList'
+import { RunStats } from './RunStats'
+import { withTab, type RunRoute } from './tabs'
+
+export type RunSummaryProps = {
+  view: RunView
+  route: RunRoute
+  drift: number
+  selected: number | null
+  onSelect: (id: number) => void
+}
+
+/** The figures of a run, then its jobs and what to fix first. With room under the figures the lists are whole and scroll in their panels; without it they show their first rows and only the page scrolls. */
+export const RunSummary = ({ view, route, drift, selected, onSelect }: RunSummaryProps) => {
+  const room = useRoomForLists()
+  const { rows: top, hidden } = capped(rankInsights(view))
+  const findings = view.analysis.findings ?? []
+  const insights = href(withTab(route, 'insights'))
+  return (
+    <div className="pane pane-summary fill-host">
+      <RunStats view={view} drift={drift} />
+      {top.length ? null : (
+        <Note icon="check">No insights for this run: every check that had its data passed.</Note>
+      )}
+      <div className={`panel-frame${room ? '' : ' is-whole'}${top.length ? ' has-top' : ''}`}>
+        <JobsList
+          id="jobs-summary"
+          view={view}
+          drift={drift}
+          selected={selected}
+          onSelect={onSelect}
+          preview={{ rows: room ? Infinity : LIST_ROWS, to: href(withTab(route, 'jobs')) }}
+        />
+        {top.length ? (
+          <Cell
+            id="top-insights"
+            size={room ? 'fill' : 'grow'}
+            title="Top insights"
+            meta={`${top.length} of ${findings.length}`}
+            info="The findings that matter most, worst first. Each row names what to fix and the time it could save; hover it for what happened, and open it for where the run is now, where it could be, and what to do."
+            {...(hidden > 0 ? { seeAll: { to: insights, label: `All ${findings.length}` } } : {})}
+            menu={{ data: top }}
+          >
+            <InsightBrief list={top} to={insights} />
+          </Cell>
+        ) : null}
+      </div>
+    </div>
+  )
+}

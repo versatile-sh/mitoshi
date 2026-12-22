@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { failedPath, innerCount, openRows, stepTree, type StepNode } from './stepPath'
+import { failedPath, innerCount, stepTree, type StepNode } from './stepPath'
 
 const steps = (...list: [depth: number, failed?: boolean][]) =>
   list.map(([depth, failed = false]) => ({ depth, failed }))
@@ -62,12 +62,5 @@ describe('failedPath', () => {
   it('is empty when no step failed', () => {
     expect(failedPath(steps([0], [1]))).toEqual([])
     expect(failedPath([])).toEqual([])
-  })
-})
-
-describe('openRows', () => {
-  it('counts the outermost steps and those beside the path', () => {
-    expect(openRows(steps([0], [1], [1], [0, true], [1], [1, true], [0], [1]))).toBe(5)
-    expect(openRows(steps([0], [1], [0]))).toBe(2)
   })
 })

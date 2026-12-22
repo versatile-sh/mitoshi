@@ -65,8 +65,10 @@ const Features = ({ config }: { config: Json }) => {
 export const ConfigPanels = () => (
   <ConfigGate title="Dashboard">
     {(raw) => (
-      <Cell title="Dashboard and features" info="Set in the configuration file; shown here read only."
-        size="fill"
+      <Cell
+        title="Dashboard and features"
+        info="Set in the configuration file; shown here read only."
+        size="grow"
       >
         <div className="st-stack">
           <Features config={raw} />

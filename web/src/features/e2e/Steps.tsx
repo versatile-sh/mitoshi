@@ -1,7 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { plural } from '../../lib/format'
 import { Collapse, Icon, Note, Tooltip } from '../../ui'
-import { revealBlock } from '../../ui/reveal'
 import { ms } from './derive'
 import { cutText } from './evidence'
 import { failedPath, innerCount, stepTree, type StepNode } from './stepPath'
@@ -91,22 +90,14 @@ const StepList = ({ nodes, path, longest, level = 0 }: StepListProps) => (
   </ol>
 )
 
-/** The steps of an attempt in order, with the share of the time each one took. A step with steps inside is folded, except on the way to the one that failed, which is in view from the start. */
-export const Steps = ({ attempt }: { attempt: E2EAttempt }) => {
-  const list = useRef<HTMLDivElement>(null)
-  useEffect(function showFailedStep() {
-    const row = list.current?.querySelector('[data-failed-step]')
-    const panel = list.current?.closest('.cell-body')
-    if (row && panel) revealBlock(panel, row)
-  }, [])
-  return (
-    <div className="e2e-steps-box" ref={list}>
-      <StepList
-        nodes={stepTree(attempt.steps)}
-        path={failedPath(attempt.steps)}
-        longest={Math.max(1, ...attempt.steps.map((s) => s.duration_ms))}
-      />
-      {attempt.steps_cut > 0 ? <Note icon="info">{cutText(attempt.steps_cut)}</Note> : null}
-    </div>
-  )
-}
+/** The steps of an attempt in order, with the share of the time each one took. A step with steps inside is folded, except on the way to the one that failed. */
+export const Steps = ({ attempt }: { attempt: E2EAttempt }) => (
+  <div className="e2e-steps-box">
+    <StepList
+      nodes={stepTree(attempt.steps)}
+      path={failedPath(attempt.steps)}
+      longest={Math.max(1, ...attempt.steps.map((s) => s.duration_ms))}
+    />
+    {attempt.steps_cut > 0 ? <Note icon="info">{cutText(attempt.steps_cut)}</Note> : null}
+  </div>
+)

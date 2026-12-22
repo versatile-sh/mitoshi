@@ -74,10 +74,6 @@
     display: none;
   }
 }
-.pane-compare > .cell {
-  --panel-max: calc(var(--run-jobs-body) - 4.5rem);
-  block-size: calc(var(--run-jobs-body) - 4.5rem + var(--run-cell-head));
-}
 .cmp-table tbody tr.is-open {
   position: sticky;
   inset-block-start: 0;

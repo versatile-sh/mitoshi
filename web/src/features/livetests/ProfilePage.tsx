@@ -66,7 +66,7 @@ const Ranking = ({
 }) => {
   const [open, setOpen] = useState<string | null>(null)
   return (
-    <Cell id={id} scroll size="fill" title={title} info={info} data={rows}>
+    <Cell id={id} size="grow" title={title} info={info} data={rows}>
       {rows.length === 0 ? (
         <Empty title={none} />
       ) : (
@@ -129,8 +129,7 @@ const Ranking = ({
 const Packages = ({ p }: { p: TestProfile }) => (
   <Cell
     id="profile-packages"
-    scroll
-    size="fill"
+    size="grow"
     title="Time by package"
     info="Share of the measured test time each package took."
     data={p.packages}

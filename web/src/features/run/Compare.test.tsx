@@ -19,7 +19,7 @@ describe('Comparison', () => {
     )
     b.run.attempt = 3
     const html = renderToStaticMarkup(<Comparison a={a} b={b} now={0} />)
-    expect(html).toContain('data-panel-size="l"')
+    expect(html).toContain('data-panel-size="fill"')
     expect(html).toContain('Failed → Succeeded')
     expect(html).toContain('2s → 5s')
     expect(html).toContain('−6s')

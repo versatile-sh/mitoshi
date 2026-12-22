@@ -1,11 +1,18 @@
 .tl-frame {
   container: tl / inline-size;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
 }
 .cell-body:has(> .tl-frame) {
+  display: flex;
+  flex-direction: column;
   padding-block-start: 0;
 }
 .tl-scroll {
-  max-block-size: var(--run-tl-max);
+  flex: 1 1 auto;
+  min-block-size: calc(var(--control-height) * 4);
   overflow-x: clip;
   overflow-y: auto;
   scroll-padding-block-start: var(--control-height);
@@ -533,48 +540,4 @@
   .bar.is-running::after {
     animation: none;
   }
-}
-.run-page:has(> .run-panel > .pane-graph) {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-}
-.run-panel:has(> .pane-graph),
-.run-panel:has(> .pane-graph) > .pane-graph {
-  flex: 1 1 0;
-}
-@container run (min-width: 54rem) {
-  .run-panel:has(> .pane-graph) > .pane-graph {
-    grid-template-rows: minmax(0, 1fr);
-  }
-  .pane-graph > .cell,
-  .pane-graph > .job-detail,
-  .pane-graph > .job-detail > .cell {
-    min-block-size: 0;
-    max-block-size: 100%;
-  }
-  .pane-graph > .job-detail {
-    display: flex;
-    flex-direction: column;
-  }
-  .pane-graph > .job-detail > .cell {
-    --panel-max: var(--run-panel-max);
-    flex: 1 1 0;
-  }
-  .pane-graph > .job-detail > .cell > .cell-body {
-    flex: 1 1 0;
-    min-block-size: 0;
-  }
-}
-.pane-graph > #timeline > .cell-body,
-.pane-graph .tl-frame {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-block-size: auto;
-}
-.pane-graph .tl-scroll {
-  flex: 1 1 0;
-  min-block-size: calc(var(--control-height) * 4);
-  max-block-size: none;
 }

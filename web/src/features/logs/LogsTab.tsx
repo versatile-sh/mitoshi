@@ -124,7 +124,7 @@ const LogsResults = ({ query }: { query: string }) => {
   return (
     <>
       {error ? (
-        <Cell title="Logs" id="logs-error">
+        <Cell title="Logs" id="logs-error" size="fill">
           <ErrorState error={isNotFound(error) ? missingEndpoint : error} onRetry={() => void refetch()} />
         </Cell>
       ) : (
@@ -145,10 +145,10 @@ const LogsResults = ({ query }: { query: string }) => {
               {first ? <Skeleton lines={3} /> : <Histogram buckets={buckets} />}
             </div>
           </Cell>
-          <div className="logs-body">
+          <div className="panel-frame logs-body">
             <Cell
               id="logs-fields"
-              body="list"
+              size="fill"
               title="Fields"
               info="The most frequent values of each field among the matching lines. Click a value to add it to the query, click it again to remove it."
               data={lines.slice(0, PAGE)}
@@ -167,7 +167,7 @@ const LogsResults = ({ query }: { query: string }) => {
             </Cell>
             <Cell
               id="logs-lines"
-              body="list"
+              size="fill"
               title="Lines"
               info="Newest first. Select a line to see its full text and the run it came from."
               meta={first ? undefined : `${linesLabel(lines.length)}${isFetching ? ' · updating' : ''}`}
@@ -236,7 +236,7 @@ const LogsResults = ({ query }: { query: string }) => {
 export const LogsTab = () => {
   const query = new URLSearchParams(useSearch()).get(PARAM) ?? ''
   return (
-    <div className="logs-root">
+    <div className="logs-root fill-host">
       <QueryBar query={query} onSubmit={setQuery} />
       <LogsResults key={query} query={query} />
     </div>

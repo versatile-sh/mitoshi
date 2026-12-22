@@ -1,10 +1,4 @@
 .page.run-page {
-  --run-tl-rows: 11;
-  --run-tl-max: max(calc(var(--control-height) * (var(--run-tl-rows) + 1)), calc(100dvh - 24rem));
-  --run-steps-max: max(calc(var(--control-height) * 11), calc(100dvh - 30rem));
-  --run-jobs-body: calc(var(--run-tl-max) + 7rem);
-  --run-panel-max: calc(100dvh - var(--control-height) * 2);
-  --run-cell-head: calc(var(--control-height) + var(--space-2) * 2 + 3px);
   --run-sev-col: 4.5rem;
   --run-save-col: 7.5rem;
   container: page run / inline-size;
@@ -29,71 +23,12 @@
 .pane > * {
   min-inline-size: 0;
 }
-.pane-graph,
-.pane-artifacts {
-  grid-template-rows: minmax(min-content, 1fr);
-}
-.pane-shards {
+.pane.fill-host {
   display: flex;
   flex-direction: column;
 }
-.pane-shards > .panel-row.is-fill {
-  flex-grow: 1;
-}
-.pane-failures {
-  grid-template-columns: minmax(20rem, 2fr) minmax(0, 3fr);
-  align-items: start;
-}
-.pane-failures > :first-child {
-  position: sticky;
-  inset-block-start: var(--space-4);
-}
-.pane-failures > .cell-full {
-  grid-column: auto;
-}
-.pane-failures.is-single {
-  grid-template-columns: minmax(0, 1fr);
-}
-.pane-jobs .log-scroll,
-.pane-failures .log-scroll {
-  block-size: clamp(14rem, calc(100dvh - 22rem), 60rem);
-}
-.run-page .log-toolbar {
-  inset-block-start: 0;
-}
-@container run (min-width: 60rem) {
-  .pane-jobs:has(> :nth-child(2)) {
-    grid-template-columns: minmax(22rem, 2fr) minmax(0, 3fr);
-    align-items: start;
-  }
-  .pane-jobs:has(> :nth-child(2)) > * {
-    grid-column: auto;
-    min-inline-size: 0;
-  }
-  .pane-jobs:has(> :nth-child(2)) > .cell,
-  .pane-jobs:has(> :nth-child(2)) .job-pane > .cell {
-    --panel-max: var(--run-jobs-body);
-    block-size: calc(var(--run-jobs-body) + var(--run-cell-head));
-  }
-  .pane-jobs:has(> :nth-child(2)) .job-pane > #job > .cell-body {
-    max-block-size: 100%;
-    overflow-y: auto;
-  }
-  .pane-jobs:has(> :nth-child(2)) #job .steps-box {
-    max-block-size: none;
-    overflow-y: visible;
-  }
-  .pane-jobs:has(> :nth-child(2)) .log-scroll {
-    block-size: calc(var(--run-jobs-body) - 5rem - 5px);
-  }
-}
-@container run (max-width: 64rem) {
-  .pane-failures {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .pane-failures > :first-child {
-    position: static;
-  }
+:is(.pane-failures, .pane-jobs):has(> :nth-child(2)) {
+  --frame-cols: minmax(20rem, 2fr) minmax(0, 3fr);
 }
 
 .run-head {
@@ -225,51 +160,12 @@
   }
 }
 
-:is(.tl-scroll, .steps-box) {
+.tl-scroll {
   scrollbar-color: var(--scroll-thumb) transparent;
 }
 
-.overview-row {
-  display: grid;
-  gap: var(--space-2);
-  grid-template-columns: minmax(0, 1fr);
-}
-.overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: stretch;
-  gap: var(--gutter-card);
-}
-@container run (min-width: 52rem) {
-  .overview.has-top {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  }
-  .pane-summary {
-    display: flex;
-    flex: 1 1 0;
-    flex-direction: column;
-  }
-  .pane-summary > .overview-row {
-    flex: 1 1 0;
-    min-block-size: calc(var(--panel-list) + var(--run-cell-head));
-    grid-template-rows: minmax(0, 1fr);
-  }
-  .pane-summary .overview {
-    min-block-size: 0;
-    grid-template-rows: minmax(0, 1fr);
-  }
-  .overview.has-top > .cell-full {
-    grid-column: auto;
-  }
-  .pane-summary .overview > .cell {
-    --panel-max: var(--run-panel-max);
-    min-block-size: 0;
-    max-block-size: 100%;
-  }
-  .pane-summary .overview > .cell > .cell-body {
-    flex: 1 1 0;
-    min-block-size: 0;
-  }
+.pane-summary > .panel-frame.has-top {
+  --frame-cols: minmax(0, 3fr) minmax(0, 2fr);
 }
 
 .jobs {
@@ -668,7 +564,10 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
-@container run (min-width: 84rem) {
+.job-section {
+  container: job / inline-size;
+}
+@container job (min-width: 64rem) {
   .job-grid.has-chart {
     grid-template-columns: minmax(0, 1fr) 26rem;
     align-items: start;
@@ -676,10 +575,9 @@
 }
 .steps-box {
   min-inline-size: 0;
-  max-block-size: var(--run-steps-max);
-  overflow-x: clip;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
+}
+.cell-body:has(> .job-grid) {
+  padding-block-start: 0;
 }
 .steps-box.has-prog {
   --c-prog: minmax(8rem, 2fr);
