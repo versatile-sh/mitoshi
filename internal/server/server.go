@@ -80,7 +80,7 @@ type Deps struct {
 	PlatformMetrics func(w io.Writer)
 }
 
-// Options select the mode and the security posture of a Server.
+// Options select the mode and the security posture of a Server. Current returns the configuration in force; Actions is one that never changes, for a caller without it.
 type Options struct {
 	Mode            string
 	Repos           []string
@@ -101,6 +101,7 @@ type Options struct {
 	MaxStreams      int
 	LocalRuns       bool
 	Actions         *config.Config
+	Current         func() *config.Config
 	Retention       *retention.Sweeper
 	LocalUser       string
 	AI              core.AIOptions
@@ -219,7 +220,7 @@ func New(deps Deps, opt Options) *Server {
 	s.mcpLimiter, s.mcpStore = limiter, mcpStore
 	s.mcpH = s.newMCP()
 	s.aiH = s.newAI()
-	s.integrationsH = integrations.New(integrations.Config{G: s.guard, MCP: s.mcpH, Hub: deps.Hub, Identity: deps.Identity, Actions: opt.Actions, Auth: opt.Auth, WebhookSecret: opt.WebhookSecret, Mode: opt.Mode, App: s.settings.App, Metrics: s.metrics, Health: s.health, HookClient: deps.HookClient, PublicURL: opt.PublicURL, Repos: s.repos})
+	s.integrationsH = integrations.New(integrations.Config{G: s.guard, MCP: s.mcpH, Hub: deps.Hub, Identity: deps.Identity, Actions: s.configNow, Auth: opt.Auth, WebhookSecret: opt.WebhookSecret, Mode: opt.Mode, App: s.settings.App, Metrics: s.metrics, Health: s.health, HookClient: deps.HookClient, PublicURL: opt.PublicURL, Repos: s.repos})
 	s.streamH = s.newStream()
 	if deps.Export != nil {
 		deps.Export.SetRates(func() map[string]int { return s.api.CiRates(context.Background()) })
@@ -408,6 +409,13 @@ func (a apiSettings) LiveDashboard() (config.Dashboard, bool) { return a.s.setti
 
 func (a apiSettings) PreferencesAvailable() bool { return a.s.settingsH.PreferencesAvailable() }
 
+func (s *Server) configNow() *config.Config {
+	if s.opt.Current != nil {
+		return s.opt.Current()
+	}
+	return s.opt.Actions
+}
+
 func (s *Server) newAPI() *api.Handlers {
 	cfg := api.Config{
 		G:             s.guard,
@@ -433,7 +441,7 @@ func (s *Server) newAPI() *api.Handlers {
 		StoreLater:    s.deps.Platform.StoreLater,
 		Mode:          s.opt.Mode,
 		OptRepos:      s.opt.Repos,
-		Actions:       s.opt.Actions,
+		Actions:       s.configNow,
 		Auth:          s.opt.Auth,
 		Retention:     s.opt.Retention,
 		LocalUser:     s.opt.LocalUser,

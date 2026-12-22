@@ -291,6 +291,7 @@ func New(ctx context.Context, specs []Spec, o Options) (*Notifier, error) {
 		o.Client = &http.Client{
 			Timeout:       clientTimeout,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+			Transport:     ownConnections(),
 		}
 	}
 	if o.Logger == nil {
@@ -513,6 +514,13 @@ func raised(kind, sev string, v model.RunView) ([]model.Finding, bool) {
 		}
 		return out, len(out) > 0
 	}
+}
+
+func ownConnections() http.RoundTripper {
+	if t, ok := http.DefaultTransport.(*http.Transport); ok {
+		return t.Clone()
+	}
+	return nil
 }
 
 func (n *Notifier) deliverOne(ctx context.Context, s *sink, j job) {

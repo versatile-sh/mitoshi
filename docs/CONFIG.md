@@ -8,6 +8,28 @@ mitoshi works with no configuration. Add `mitoshi.yaml` (or `.json`) to the repo
 - Decoding is strict. An unknown key, a wrong type or an invalid value stops start-up with every problem listed as `file:line: message`.
 - The YAML dialect is a strict subset: block mappings and sequences, flow `{}` and `[]` (also over several lines), plain, single and double quoted scalars, comments. Anchors, tags, block scalars (`|`, `>`) and tabs are rejected. A value that starts with `>` or `|` must be quoted. JSON is accepted unchanged.
 
+## A change takes effect at once
+
+`mitoshi serve` and `mitoshi server` follow the file. A saved change is in force about two seconds later, without a restart, and an open page stays open. `kill -HUP <pid>` reads the file now, also when nothing about it seems to have changed. The other commands read it once, when they start.
+
+- Everything is checked before anything changes. A file with a mistake changes nothing: the last good configuration stays in force, and the log and Settings name every line that is wrong.
+- What a key held before is let go of. A sink that is gone sends nothing more, an export that is gone stops, and a repository that is gone from `repos` is no longer followed, unless `--repo` names it.
+- A new sink hears only of runs that end after it appeared, so a change never replays history. An alert that a `pagerduty`, `opsgenie` or `incident_io` sink opened is still closed after the sink changed, as long as it keeps its `name`.
+- A flag wins over the file: `--fast`, `--slow`, `--sync`, `--github-budget` and `--repo`. A change of a key that a flag overrides is named in the log and in Settings.
+- On a team server that keeps its settings in the database, the [stored sections](#mode-and-settings) win where they win at the start: a section the file does not set.
+- The variables of a process do not change while it runs. For a secret that is exchanged without a restart, name a file with the `*_file` form of the key: it is read again for every message.
+- Each change that was applied is one `settings.file` entry of the audit log, with the names of the keys and the SHA-256 of the file.
+
+These wait for a restart, and say so in the log and in Settings:
+
+| Key | Why |
+| --- | --- |
+| `github.actions.write`, `github.actions.approve` | the access token of the dashboard and its write routes are made at the start |
+| `polling.sync` | the pollers are made at the start |
+| Every key of the server's own file (`mitoshi server --config`) | it is read at the start; the file that its `actions_config` names is followed |
+
+An editor may write the file in place or replace it, and the file may appear after the start or be a symlink, so a volume of a Kubernetes ConfigMap is followed. Kubernetes does not update a file that is mounted with `subPath`. A process that was started in a terminal still stops when that terminal closes, which is what the same signal means there; a service, a container and `nohup` keep running.
+
 ## Example
 
 ```yaml
@@ -71,7 +93,7 @@ cost:
     my-gpu-runner: 0.4
 ```
 
-`cost.prices` maps a runner label (case-insensitive) to USD per billed minute and overrides the GitHub hosted list price used for `cost_usd` of runs and of the overview. A family key (`linux`, `windows`, `macos`) prices the unsized runners of that family. Self-hosted runners cost 0 unless one of their labels is priced. Values must be >= 0. The overview, the run list and the detectors (`cost_usd`, the CST and PAR005 findings) all read these prices through `internal/cost`. They are read at start. The [CI cost](guide/25-ci-cost.md) page does not read them: it uses the price table edited in Settings, which starts from the same list prices below.
+`cost.prices` maps a runner label (case-insensitive) to USD per billed minute and overrides the GitHub hosted list price used for `cost_usd` of runs and of the overview. A family key (`linux`, `windows`, `macos`) prices the unsized runners of that family. Self-hosted runners cost 0 unless one of their labels is priced. Values must be >= 0. The overview, the run list and the detectors (`cost_usd`, the CST and PAR005 findings) all read these prices through `internal/cost`. The [CI cost](guide/25-ci-cost.md) page does not read them: it uses the price table edited in Settings, which starts from the same list prices below.
 
 ### List prices
 
@@ -126,12 +148,13 @@ detectors:
 | --- | --- |
 | `type` | `webhook` (signed JSON), `slack` (incoming webhook, `{"text": ...}`), `teams` (a card, see [Microsoft Teams](#microsoft-teams)), `generic` (unsigned JSON), or the incident sinks `incident_io`, `pagerduty` and `opsgenie` (see [EXPORT.md](EXPORT.md#alert-sinks)) |
 | `url_env` | name of the environment variable that holds the URL. The URL is a secret and cannot be written in the file. It must be `https` (`http` only for loopback). Optional for `pagerduty` and `opsgenie`, which have a default endpoint |
+| `url_file` | in place of `url_env`: the path of a file that holds the URL and nothing else, relative to the configuration file. It is read again for every message, so the address can be exchanged while the server runs. `token_file`, `routing_key_file` and `secret_file` do the same for the keys below |
 | `token_env` | `incident_io` and `opsgenie`: variable with the API token, required |
 | `routing_key_env` | `pagerduty`: variable with the Events v2 routing key, required |
 | `secret_env` | webhook only: variable with the signing secret, default `<url_env>_SECRET`. Start-up fails when it is empty |
 | `on` | `failure` (conclusion failure or timed out), `regression` (a REG001 finding), `finding:<severity>` (a finding at or above it), `broken_test` and `flaky_rate:<0-99>` (see [Browser tests](#browser-tests)); default `failure` |
 | `repos` | the repositories the sink is told about, at most 200: `owner/name`, or `owner/*` for every repository of an owner. Without it the sink takes every repository the server follows, whichever organization owns it. An empty list is an error |
-| `name` | label in logs |
+| `name` | label in logs and in the interface; two sinks cannot have the same one |
 
 A server that follows several organizations keeps them apart with `repos`: a run never reaches a sink that does not name its repository, and it does not count toward what that sink makes Mitoshi read.
 
@@ -211,6 +234,7 @@ Opt-in export of CI data to Prometheus and OTLP collectors; off unless declared.
 | `prometheus.enabled` | `true` adds the `mitoshi_ci_*` series to `/metrics` |
 | `otlp.endpoint_env` | variable with the base URL of an OTLP/HTTP collector (`https`, or `http` on loopback), required |
 | `otlp.headers_env` | variable with `name=value` pairs separated by commas |
+| `otlp.endpoint_file`, `otlp.headers_file` | in place of the two above: the path of a file with the same content, read again for every request |
 | `otlp.traces`, `otlp.metrics` | signals to send, default `true`, at least one |
 | `otlp.batch` | runs per traces request, 1 to 1000, default 64 |
 | `otlp.flush_s` | partial batch wait, 1 to 3600, default 15 |
@@ -289,7 +313,7 @@ badges:
 - A name that is not in `workflows` or `branches` answers `unknown`, whether or not it exists, so that nobody finds out the names of a private repository by trying them.
 - Up to 200 repositories, with up to 20 workflows and 20 branches each.
 - The page of the browser tests of a listed repository gives the Markdown to paste. When it says what, and how to use it, is in [the guide](guide/27-end-to-end-tests.md#a-badge-for-a-readme); what it cannot do is in [Security](guide/12-security-and-verification.md#the-badge).
-- Like `exports`, `badges` is refused in a file found by name in the working directory; pass the file with `--config`. A change needs a restart.
+- Like `exports`, `badges` is refused in a file found by name in the working directory; pass the file with `--config`.
 
 ## github actions
 
@@ -336,7 +360,7 @@ After a start, or when a repository is read again after a long pause, Mitoshi do
 
 ## repos and polling
 
-`polling.sync` (`on-demand`, the default, or `background`; the flag `--sync` wins) decides whether a local `serve` or `watch` polls GitHub on a timer. On demand, nothing is read in the background: GitHub is read when a view has no stored data, when the person presses refresh, or when they pick an auto-refresh interval in the UI (default off), and `fast_s`, `slow_s`, `reconcile_s`, `idle_max_s` apply only to `background`. A refresh of a repository within 5 seconds of its last sync is answered from the store. `GET /api/config` reports the mode as `sync` on a local server (absent on the team server, which keeps webhooks plus reconcile polling). `repos` lists the repositories a local `serve` follows at start (at most 200, `owner/name`), merged with `--repo`. `polling` sets `fast_s` (running runs) and `slow_s` (idle repositories), each 1 to 3600 with `fast_s` not above `slow_s`; the flags `--fast` and `--slow` win. `reconcile_s` (default 600) is the only poll of a repository whose webhook is healthy, and `idle_max_s` (default 300) is where the idle backoff of a polled repository stops; `hook_window_s` (default 900) is how long a repository stays webhook-fed after its last verified delivery before polling resumes; all three are 1 to 3600 and `reconcile_s` and `idle_max_s` are not below `fast_s`. See "Data path" in [CONTRACT.md](CONTRACT.md#data-path).
+`polling.sync` (`on-demand`, the default, or `background`; the flag `--sync` wins) decides whether a local `serve` or `watch` polls GitHub on a timer. On demand, nothing is read in the background: GitHub is read when a view has no stored data, when the person presses refresh, or when they pick an auto-refresh interval in the UI (default off), and `fast_s`, `slow_s`, `reconcile_s`, `idle_max_s` apply only to `background`. A refresh of a repository within 5 seconds of its last sync is answered from the store. `GET /api/config` reports the mode as `sync` on a local server (absent on the team server, which keeps webhooks plus reconcile polling). `repos` lists the repositories a local `serve` follows (at most 200, `owner/name`), merged with `--repo`. `polling` sets `fast_s` (running runs) and `slow_s` (idle repositories), each 1 to 3600 with `fast_s` not above `slow_s`; the flags `--fast` and `--slow` win. `reconcile_s` (default 600) is the only poll of a repository whose webhook is healthy, and `idle_max_s` (default 300) is where the idle backoff of a polled repository stops; `hook_window_s` (default 900) is how long a repository stays webhook-fed after its last verified delivery before polling resumes; all three are 1 to 3600 and `reconcile_s` and `idle_max_s` are not below `fast_s`. See "Data path" in [CONTRACT.md](CONTRACT.md#data-path).
 
 ## Organization scope
 
@@ -346,8 +370,8 @@ Which owners Mitoshi shows is not a key of this file. Precedence: `discover.orgs
 
 The Settings page edits `repos`, `polling`, `thresholds` and `disable` of the file in use and applies them to the running server. Without a file, `serve` creates `$XDG_CONFIG_HOME/mitoshi/mitoshi.yaml` (mode 0600) on the first save. Keys the page does not manage, comments and ordering are kept, and the write is atomic and re-validated.
 
-- `GET /api/settings`: `{mode, writable, read_only_reason, file, file_exists, general{repos, can_follow, polling{fast_s,slow_s,max_s}, history_runs{value,default,min,max}}, detectors[{id,name,enabled,thresholds[{key,default,min,max,min_open,integer,value,custom}]}], data{store{kind,path}, retention|null, caches[{name,entries,ttl_s}]}, tokens{github{source,configured,scopes,scopes_known,rate_remaining,rate_limit,rate_reset_at,error}, ingest{configured,path,can_rotate}}}`. Token values are never returned.
-- `PATCH /api/settings` (JSON): `{general:{repos:{add,remove}, polling:{fast_s,slow_s}, history_runs}, detectors:{ID:{enabled, thresholds:{key:number|null}}}}`; `null` resets a threshold. A new repository is checked against GitHub access first. Errors are `422` problem+json with `errors[{field,message}]`; `409` when the file is read only or managed by the file.
+- `GET /api/settings`: `{mode, writable, read_only_reason, file, file_exists, general{repos, can_follow, polling{fast_s,slow_s,max_s}, history_runs{value,default,min,max}}, detectors[{id,name,enabled,thresholds[{key,default,min,max,min_open,integer,value,custom}]}], data{store{kind,path}, retention|null, caches[{name,entries,ttl_s}]}, tokens{github{source,configured,scopes,scopes_known,rate_remaining,rate_limit,rate_reset_at,error}, ingest{configured,path,can_rotate}}, config{file,digest,loaded_at,changed,restart[{key,why}],flags[{key,flag}],errors[{line,message}],failed_at}}`. Token values are never returned. `config` is the last reading of the file: `digest` is the one in force, `changed` the keys that reading brought, `restart` the keys that wait for one, `flags` the keys a flag overrides, and `errors` with `failed_at` why a newer file is not in force.
+- `PATCH /api/settings` (JSON): `{general:{repos:{add,remove}, polling:{fast_s,slow_s}, history_runs}, detectors:{ID:{enabled, thresholds:{key:number|null}}}}`; `null` resets a threshold. A new repository is checked against GitHub access first. Errors are `422` problem+json with `errors[{field,message}]`; `409` when the file is read only or managed by the file, or when the file has an error that must be fixed first. A save reads the file before it writes, so a change made in an editor a moment ago is kept.
 - `POST /api/settings/ingest-token/rotate`, `POST /api/settings/cache/clear`: JSON content type required.
 - Team `server` mode: needs the `admin_settings` action (role `admin`), every change is audited, repository edits are refused and detector edits need an `actions_config` file.
 - `GET /api/integrations`: MCP status, connected clients, setup snippets, GitHub App and webhook status, sinks. `POST /api/mcp/report` takes session reports from `mitoshi mcp` with the ingest bearer token (`--no-report` or an unreachable server turns it off).

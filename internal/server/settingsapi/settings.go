@@ -25,6 +25,7 @@ type settingsView struct {
 	Source         string         `json:"source"`
 	Versions       map[string]int `json:"versions,omitempty"`
 	Managed        []string       `json:"managed,omitempty"`
+	Config         fileView       `json:"config"`
 	General        generalView    `json:"general"`
 	Detectors      []detectorView `json:"detectors"`
 	Data           dataView       `json:"data"`
@@ -145,6 +146,10 @@ func (s *Handlers) handleSettingsPatch(w http.ResponseWriter, r *http.Request) {
 			return s.G.Err(context.WithoutCancel(r.Context()), actor, "settings.update", "settings",
 				strings.Join(res.changed, ",")+" before_digest="+res.before+" after_digest="+res.after)
 		}
+	}
+	if err := s.catchUp(context.WithoutCancel(r.Context())); err != nil {
+		httpx.WriteProblem(w, r, http.StatusConflict, "the configuration file has an error, so nothing was changed: "+fileErrors(err)[0].text())
+		return
 	}
 	res := s.Ctl.apply(r.Context(), p, actor, audit)
 	switch {

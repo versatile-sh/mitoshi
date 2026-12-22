@@ -16,7 +16,7 @@ const (
 
 var settingSections = map[string][]string{
 	SettingDetectors: {"disable", "thresholds", "rules"},
-	SettingPolling:   {"fast_s", "slow_s", "reconcile_s", "idle_max_s", "sync"},
+	SettingPolling:   {"fast_s", "slow_s", "reconcile_s", "idle_max_s", "hook_window_s", "sync"},
 	SettingDashboard: {"panels"},
 }
 

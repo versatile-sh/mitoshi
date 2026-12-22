@@ -48,7 +48,7 @@ func (s *Handlers) Badge(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-cache")
 	name, picture := strings.CutSuffix(r.PathValue("file"), ".svg")
 	repo := r.PathValue("owner") + "/" + name
-	open := s.opt.Actions.BadgeFor(repo)
+	open := s.actions().BadgeFor(repo)
 	if !picture || open == nil || !s.repos.Allows(repo) {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return

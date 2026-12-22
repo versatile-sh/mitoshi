@@ -26,7 +26,7 @@ const (
 	OutcomeDropped = "dropped"
 )
 
-// Delivery is one message that a sink was given and what came of it. Error is a short reason without an address or an answer.
+// Delivery is one message that a sink was given at the time At, and what came of it. Error is a short reason without an address or an answer.
 type Delivery struct {
 	At        time.Time `json:"at"`
 	Sink      string    `json:"sink"`
@@ -49,7 +49,7 @@ var ErrNoSink = errors.New("there is no sink with this name")
 
 func (n *Notifier) record(s *sink, j job, status, tries int, took time.Duration, err error) Delivery {
 	d := deliveryOf(s, j)
-	d.At, d.Status, d.Tries, d.Millis, d.Outcome = n.opt.Now().UTC(), status, tries, took.Milliseconds(), OutcomeSent
+	d.Status, d.Tries, d.Millis, d.Outcome = status, tries, took.Milliseconds(), OutcomeSent
 	if err != nil {
 		d.Outcome, d.Error = OutcomeFailed, reason(err)
 	}
@@ -60,13 +60,13 @@ func (n *Notifier) record(s *sink, j job, status, tries int, took time.Duration,
 func (n *Notifier) dropped(s *sink, j job, event string) {
 	n.opt.Logger.Warn("notification dropped: queue full", "sink", s.name, "event", event)
 	d := deliveryOf(s, j)
-	d.At, d.Outcome, d.Error = n.opt.Now().UTC(), OutcomeDropped, "the queue of the sink is full"
+	d.Outcome, d.Error = OutcomeDropped, "the queue of the sink is full"
 	n.keep(d)
 }
 
 func deliveryOf(s *sink, j job) Delivery {
 	r := j.payload.Run
-	d := Delivery{Sink: s.name, Type: s.spec.Type, Extension: s.spec.Extension, Event: j.kind, Repo: r.Repo, RunID: r.ID, Attempt: r.Attempt, Workflow: clip(r.Workflow, 200)}
+	d := Delivery{At: j.payload.SentAt, Sink: s.name, Type: s.spec.Type, Extension: s.spec.Extension, Event: j.kind, Repo: r.Repo, RunID: r.ID, Attempt: r.Attempt, Workflow: clip(r.Workflow, 200)}
 	if j.payload.Event == EventTest {
 		d.Event, d.Repo, d.RunID, d.Attempt, d.Workflow = EventTest, "", 0, 0, ""
 	}

@@ -4,6 +4,8 @@ package config
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math"
@@ -165,9 +167,10 @@ type External struct {
 	ID   string
 }
 
-// Config is a validated configuration; the zero value is not usable, call Default.
+// Config is a validated configuration; the zero value is not usable, call Default. Digest is the one of the file that Load read.
 type Config struct {
 	Path       string
+	Digest     string
 	Repos      []string
 	Polling    Polling
 	GitHub     GitHub
@@ -185,6 +188,35 @@ type Config struct {
 	Badges     []Badge
 
 	extra []model.Detector
+	lines map[string]int
+}
+
+// SinkSpecs lists the sinks of the file, with every file they name resolved beside the configuration.
+func (c *Config) SinkSpecs() []notify.Spec {
+	out := make([]notify.Spec, 0, len(c.Sinks))
+	for _, s := range c.Sinks {
+		out = append(out, s.In(c.Dir()))
+	}
+	return out
+}
+
+// Prices returns the runner prices of the file.
+func (c *Config) Prices() map[string]float64 { return c.CostPrices }
+
+// Dir is the folder that the relative paths of the file start from; it is empty when no file was read.
+func (c *Config) Dir() string {
+	if c.Path == "" {
+		return ""
+	}
+	return filepath.Dir(c.Path)
+}
+
+// At wraps err with the file and the line of key, such as sinks.0 or exports; a key the file does not have gives only the file.
+func (c *Config) At(key string, err error) error {
+	if c.Path == "" {
+		return err
+	}
+	return Errors{{File: c.Path, Line: c.lines[key], Msg: err.Error()}}
 }
 
 // Default returns the configuration used when no file exists: no overrides, every feature on.
@@ -266,7 +298,13 @@ func Load(path string, env Env) (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("config: %w", err)
 	}
-	return Parse(path, b, env)
+	c, err := Parse(path, b, env)
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(b)
+	c.Digest = "sha256:" + hex.EncodeToString(sum[:])
+	return c, nil
 }
 
 type decoder struct {
@@ -285,22 +323,30 @@ func Parse(name string, src []byte, env Env) (*Config, error) {
 	d := &decoder{file: name, dir: filepath.Dir(name), env: env}
 	root, err := parseDocument(src)
 	if err != nil {
-		var se *syntaxError
-		if errors.As(err, &se) {
-			d.fail(se.line, "%s", se.msg)
-		} else {
-			d.fail(0, "%v", err)
-		}
+		d.syntax(err)
 		return nil, d.errs
 	}
 	c := Default()
 	c.Path = name
 	d.top(root, c)
 	if len(d.errs) > 0 {
-		sort.SliceStable(d.errs, func(i, j int) bool { return d.errs[i].Line < d.errs[j].Line })
+		d.sorted()
 		return nil, d.errs
 	}
 	return c, nil
+}
+
+func (d *decoder) syntax(err error) {
+	var se *syntaxError
+	if errors.As(err, &se) {
+		d.fail(se.line, "%s", se.msg)
+		return
+	}
+	d.fail(0, "%v", err)
+}
+
+func (d *decoder) sorted() {
+	sort.SliceStable(d.errs, func(i, j int) bool { return d.errs[i].Line < d.errs[j].Line })
 }
 
 func (d *decoder) fields(n *node, ctx string, allowed ...string) map[string]pair {
@@ -401,7 +447,11 @@ func (d *decoder) texts(p pair, ctx string) []string {
 }
 
 func (d *decoder) top(root *node, c *Config) {
-	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling", "tests", "github", "issues", "badges")
+	f := d.fields(root, "the file", topKeys...)
+	c.lines = map[string]int{}
+	for key, p := range f {
+		c.lines[key] = p.line
+	}
 	if p, ok := f["cost"]; ok {
 		d.cost(p, c)
 	}
@@ -488,19 +538,24 @@ func (d *decoder) cost(p pair, c *Config) {
 	if !ok {
 		return
 	}
-	c.CostPrices = map[string]float64{}
-	for _, kp := range d.fields(pp.val, "cost.prices", keysOf(pp.val)...) {
-		ctx := "cost.prices." + kp.key
-		v, ok := d.number(kp, ctx)
+	c.CostPrices = d.priceTable(pp, "cost.prices")
+}
+
+func (d *decoder) priceTable(p pair, ctx string) map[string]float64 {
+	out := map[string]float64{}
+	for _, kp := range d.fields(p.val, ctx, keysOf(p.val)...) {
+		name := ctx + "." + kp.key
+		v, ok := d.number(kp, name)
 		if !ok {
 			continue
 		}
 		if v < 0 {
-			d.fail(kp.line, "%s must be >= 0", ctx)
+			d.fail(kp.line, "%s must be >= 0", name)
 			continue
 		}
-		c.CostPrices[kp.key] = v
+		out[kp.key] = v
 	}
+	return out
 }
 
 func (d *decoder) thresholds(p pair, c *Config) {
@@ -653,20 +708,7 @@ func (d *decoder) rules(p pair, c *Config) {
 	}
 	taken := d.takenIDs(c)
 	for _, it := range items {
-		f := d.fields(it, "a rule", "id", "title", "when", "severity", "action")
-		spec := detect.RuleSpec{Numeric: map[string]string{}}
-		for key, dst := range map[string]*string{"id": &spec.ID, "title": &spec.Title, "severity": &spec.Severity, "action": &spec.Action} {
-			if fp, ok := f[key]; ok {
-				if v, ok := d.text(fp, "rule "+key); ok {
-					*dst = v
-				}
-			}
-		}
-		if wp, ok := f["when"]; ok {
-			d.when(wp, &spec)
-		} else if it.kind == kindMap {
-			d.fail(it.line, "a rule needs a when mapping")
-		}
+		spec := d.ruleSpec(it)
 		if it.kind != kindMap {
 			continue
 		}
@@ -683,6 +725,24 @@ func (d *decoder) rules(p pair, c *Config) {
 		c.Rules = append(c.Rules, spec)
 		c.extra = append(c.extra, det)
 	}
+}
+
+func (d *decoder) ruleSpec(it *node) detect.RuleSpec {
+	f := d.fields(it, "a rule", "id", "title", "when", "severity", "action")
+	spec := detect.RuleSpec{Numeric: map[string]string{}}
+	for key, dst := range map[string]*string{"id": &spec.ID, "title": &spec.Title, "severity": &spec.Severity, "action": &spec.Action} {
+		if fp, ok := f[key]; ok {
+			if v, ok := d.text(fp, "rule "+key); ok {
+				*dst = v
+			}
+		}
+	}
+	if wp, ok := f["when"]; ok {
+		d.when(wp, &spec)
+	} else if it.kind == kindMap {
+		d.fail(it.line, "a rule needs a when mapping")
+	}
+	return spec
 }
 
 func (d *decoder) when(p pair, spec *detect.RuleSpec) {
@@ -774,30 +834,45 @@ func (d *decoder) sinks(p pair, c *Config) {
 	if !ok {
 		return
 	}
-	for _, it := range items {
-		f := d.fields(it, "a sink", "type", "url_env", "secret_env", "token_env", "routing_key_env", "on", "name", "repos")
-		var s notify.Spec
-		for key, dst := range map[string]*string{"type": &s.Type, "url_env": &s.URLEnv, "secret_env": &s.SecretEnv, "token_env": &s.TokenEnv, "routing_key_env": &s.RoutingKeyEnv, "name": &s.Name} {
-			if fp, ok := f[key]; ok {
-				if v, ok := d.text(fp, "sink "+key); ok {
-					*dst = v
-				}
-			}
-		}
-		if fp, ok := f["on"]; ok {
-			s.On = d.texts(fp, "sink on")
-		}
-		if fp, ok := f["repos"]; ok {
-			if s.Repos = d.texts(fp, "sink repos"); len(s.Repos) == 0 {
-				d.fail(fp.line, "sink: repos must list at least one owner/name or owner/*")
-			}
-		}
+	names := map[string]bool{}
+	for i, it := range items {
+		f := d.fields(it, "a sink", "type", "url_env", "url_file", "secret_env", "secret_file", "token_env", "token_file", "routing_key_env", "routing_key_file", "on", "name", "repos")
+		s := d.sinkFields(f)
 		if err := s.Validate(); err != nil {
 			d.fail(it.line, "sink: %v", err)
 			continue
 		}
+		if names[s.Label(i)] {
+			d.fail(it.line, "sink: the name %q is used twice", s.Label(i))
+			continue
+		}
+		names[s.Label(i)] = true
+		c.lines["sinks."+strconv.Itoa(len(c.Sinks))] = it.line
 		c.Sinks = append(c.Sinks, s)
 	}
+}
+
+func (d *decoder) sinkFields(f map[string]pair) notify.Spec {
+	var s notify.Spec
+	for key, dst := range map[string]*string{
+		"type": &s.Type, "name": &s.Name, "url_env": &s.URLEnv, "url_file": &s.URLFile, "secret_env": &s.SecretEnv, "secret_file": &s.SecretFile,
+		"token_env": &s.TokenEnv, "token_file": &s.TokenFile, "routing_key_env": &s.RoutingKeyEnv, "routing_key_file": &s.RoutingKeyFile,
+	} {
+		if fp, ok := f[key]; ok {
+			if v, ok := d.text(fp, "sink "+key); ok {
+				*dst = v
+			}
+		}
+	}
+	if fp, ok := f["on"]; ok {
+		s.On = d.texts(fp, "sink on")
+	}
+	if fp, ok := f["repos"]; ok {
+		if s.Repos = d.texts(fp, "sink repos"); len(s.Repos) == 0 {
+			d.fail(fp.line, "sink: repos must list at least one owner/name or owner/*")
+		}
+	}
+	return s
 }
 
 func (d *decoder) exports(p pair, c *Config) {
@@ -823,9 +898,9 @@ func (d *decoder) exports(p pair, c *Config) {
 	if !ok || op.val.isNull() {
 		return
 	}
-	of := d.fields(op.val, "exports.otlp", "endpoint_env", "headers_env", "traces", "metrics", "batch", "flush_s")
+	of := d.fields(op.val, "exports.otlp", "endpoint_env", "endpoint_file", "headers_env", "headers_file", "traces", "metrics", "batch", "flush_s")
 	spec := export.OTLPSpec{Traces: true, Metrics: true, Batch: export.DefaultBatch, FlushS: export.DefaultFlushS}
-	for key, dst := range map[string]*string{"endpoint_env": &spec.EndpointEnv, "headers_env": &spec.HeadersEnv} {
+	for key, dst := range map[string]*string{"endpoint_env": &spec.EndpointEnv, "endpoint_file": &spec.EndpointFile, "headers_env": &spec.HeadersEnv, "headers_file": &spec.HeadersFile} {
 		if fp, ok := of[key]; ok {
 			if v, ok := d.text(fp, "exports.otlp."+key); ok {
 				*dst = v
@@ -960,9 +1035,9 @@ func (c *Config) DetectorSet() ([]model.Detector, error) {
 	return detect.Build(detect.BuildSpec{Disable: c.Disable, Extra: c.extra, Thresholds: c.Thresholds})
 }
 
-// Notifier starts the sinks of the file; it returns nil when the file declares none.
+// Notifier starts the sinks of the file.
 func (c *Config) Notifier(ctx context.Context, o notify.Options) (*notify.Notifier, error) {
-	return notify.New(ctx, c.Sinks, o)
+	return notify.New(ctx, c.SinkSpecs(), o)
 }
 
 func (c *Config) letsDataOut() bool {
@@ -970,17 +1045,17 @@ func (c *Config) letsDataOut() bool {
 		return true
 	}
 	for _, s := range c.Sinks {
-		if s.TokenEnv != "" || s.RoutingKeyEnv != "" {
+		if s.TokenEnv != "" || s.RoutingKeyEnv != "" || s.URLFile != "" || s.SecretFile != "" || s.TokenFile != "" || s.RoutingKeyFile != "" {
 			return true
 		}
 	}
 	return false
 }
 
-// Exporter starts the exports of the file; it returns nil when the file declares none.
+// Exporter starts the exports of the file; it returns nil when the file declares none and o is not Live.
 func (c *Config) Exporter(ctx context.Context, o export.Options) (*export.Exporter, error) {
-	o.Prices = cost.New(c.CostPrices)
-	return export.New(ctx, c.Exports, o)
+	o.Prices = cost.New(c.Prices())
+	return export.New(ctx, c.Exports.In(c.Dir()), o)
 }
 
 // Configure sets the thresholds, the detectors and the prices of e.
@@ -995,7 +1070,7 @@ func (c *Config) Configure(e *engine.Engine) error {
 	}
 	e.Detectors = ds
 	e.Config = cfg
-	e.Prices = cost.New(c.CostPrices)
-	e.Config.PricePerMinute = c.CostPrices
+	e.Prices = cost.New(c.Prices())
+	e.Config.PricePerMinute = c.Prices()
 	return nil
 }

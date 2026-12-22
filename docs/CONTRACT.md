@@ -102,11 +102,25 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mito
 | `internal/live` | `New`, `Poller.Run`, `Runs`, `View`, `Subscribe`, `Ingest`, `Touch`, `ApplyHook`, `Sources` |
 | `internal/sampler` | `Main`, `GitHubSamples`, `ResolveJobID`, `NewCheckRunRelay`, `NewIngestRelay`, `NewTokenSource`, `EncodeText`, `DecodeText`, `ReadNDJSON`, `Downsample`, `Summarize` |
 | `internal/progress` | `NewTailer`, `Tailer.Poll` |
-| `internal/config` | `Open`, `Load`, `Parse`, `Find`, `Default`, `Config.Apply`, `Config.DetectorSet`, `Config.Configure`, `Config.Notifier`, `Errors` |
+| `internal/config` | `Open`, `Load`, `Parse`, `Find`, `Default`, `Config.Apply`, `Config.DetectorSet`, `Config.Configure`, `Config.Notifier`, `Config.SinkSpecs`, `Config.Prices`, `Config.Changed`, `Config.NeedsRestart`, `Source`, `Errors` |
 | `internal/notify` | `New`, `Notifier.Observe`, `Notifier.Prepare`, `Notifier.Reconfigure`, `Notifier.Test`, `Notifier.Recent`, `Notifier.Close`, `Spec`, `Sign`, `Verify` |
 | `internal/report` | `Main`, `Markdown`, `Marker` |
 | `internal/mcp` | `Main`, `NewCore`, `Core.Handle`, `Core.Tools`, `Core.Call`, `Register`, `Spec`, `Annotations`, `Backend`, `RunLister`, `RunViewer`, `Observer`, `Negotiate`, `SupportedVersions`, `Tools`, `ServerVersion` |
 | `internal/remote` | `Open`, `New`, `Client.Repos`, `Client.Runs`, `Client.RunView`, `Client.PullRequests`, `Client.PullRequest`, `Client.Logout`, `Client.Token`, `LoadCredential`, `DeleteCredential`, `CredentialDir`, `NormalizeServer`, `StatusError`, `ErrUnauthorized` |
+
+## Live configuration
+
+`serve` and `server` watch the file that `config.Open` read (`config.Source`: name, size, time and mode, looked at once a second, acted on when two looks agree). A change is one step in two halves. `actions.reconfigure` builds the detectors and asks the notifier and the exporter to prepare; nothing has changed until all of them have agreed, and the functions they return then swap. The parts that are replaced:
+
+| Part | How |
+| --- | --- |
+| Detectors, thresholds, prices | `Engine.Reconfigure` and `Engine.SetPrices`; the open runs are analysed again |
+| Sinks | `Notifier.Prepare`: a sink whose description did not change keeps its queue, its open alerts and what it sent; one that is gone ends after the message it is sending |
+| Exports | `Exporter.Prepare`: the Prometheus series go on when only OTLP changed |
+| Intervals, budget, repositories | `live.Poller.SetTuning`, `fleet.Fleet.SetTuning`, `github.Governor.SetPercent`, and the follow and unfollow of the poller |
+| Everything read at a request (features, dashboard, badges, issues, artifact patterns, Grafana address) | `core.Options.Current`, a function that answers with the configuration in force |
+
+`settingsapi.Handlers.ApplyFile` is the one door: it overlays the stored settings, names the keys that wait for a start (`config.NeedsRestart`) or lose to a flag, applies, and audits `settings.file`. A save of the Settings page goes through it first, so that it never writes over a change of the file it has not read.
 
 ## Token
 

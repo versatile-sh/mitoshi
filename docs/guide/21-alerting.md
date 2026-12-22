@@ -53,4 +53,4 @@ Omitted keys keep their defaults. To alert on queue wait, tune `QUE001`: it judg
 
 ## Where the file is read
 
-`serve` and `watch` read `mitoshi.yaml` from the working directory or from `--config`. A team server reads the file named by `actions_config`. When no file exists the tabs say so and show the YAML to add. A file with an unknown key stops start-up and lists every problem.
+`serve` and `watch` read `mitoshi.yaml` from the working directory or from `--config`. A team server reads the file named by `actions_config`. When no file exists the tabs say so and show the YAML to add. A file with an unknown key stops start-up and lists every problem. While the server runs, a saved change of the file is in force about two seconds later; a file with a mistake changes nothing, and Settings names the line.

@@ -16,6 +16,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/ai/conv"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider"
 	"github.com/versatile-sh/mitoshi/internal/cli"
+	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/discover"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
@@ -534,6 +535,8 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 2
 	}
 	defer act.close()
+	ctx, reread, stop := hangups(ctx)
+	defer stop()
 	ps, err := openPlatformState(ctx, cfg, secrets, st, rt)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
@@ -596,7 +599,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	opt := Options{
 		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, PublicURL: cfg.PublicURL, Auth: authn,
 		OIDC:           &oidc.OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
-		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, SCIMRoles: cfg.Identity.SCIMGroupRoles, Actions: act.cfg, Retention: sweeper,
+		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, SCIMRoles: cfg.Identity.SCIMGroupRoles, Current: act.current, Retention: sweeper,
 		AI: core.AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores, Org: strings.Join(cfg.Org, ","), TokenDefaultTTL: cfg.Tokens.Default(), TokenMaxTTL: cfg.Tokens.Max(), GitHubWrite: cfg.GitHub.Actions.Write, GitHubApprove: cfg.GitHub.Actions.Approve, GitHubApp: cfg.GitHub.AppID != 0,
 	}
 	if ps.settings != nil {
@@ -611,6 +614,12 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	hooks := &settingsapi.Hooks{
 		Path: cfg.ActionsConfig, Env: os.Getenv, Config: act.cfg,
 		Reconfigure: act.reconfigure,
+		Open:        act.from.Open, File: fileCfg, StartOnly: startOnly(*path),
+		Applied: func(c *config.Config) {
+			tuning := intake.Tuning(c.Polling)
+			poller.SetTuning(tuning)
+			hub.SetTuning(tuning)
+		},
 		TokenSource: sources.TokenSourceOf(os.Getenv, true),
 		Probe: func(ctx context.Context) (settingsapi.TokenProbe, error) {
 			c, err := src.apiClient(ctx)
@@ -694,6 +703,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if orgScope != nil && ps.settings != nil {
 		go orgScope.Run(ctx, orgScopeRefresh, func(err error) { log.Warn("organization scope reload failed", "err", err.Error()) })
 	}
+	go srv.followConfig(ctx, act, reread)
 	go srv.settings.Watch(ctx, func(err error) { log.Warn("settings reload failed", "err", err.Error()) })
 	if authn.Bindings != nil {
 		go authn.Bindings.Watch(ctx, ps.stores.Notify, func(err error) { log.Warn("bindings reload failed", "err", err.Error()) })

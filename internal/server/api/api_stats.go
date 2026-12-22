@@ -82,8 +82,8 @@ func (s *Handlers) Stats(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	views, failed, pending := s.timedRuns(actx, refs)
 	var prices cost.Table
-	if s.opt.Actions != nil {
-		prices = cost.New(s.opt.Actions.CostPrices)
+	if ac := s.actions(); ac != nil {
+		prices = cost.New(ac.Prices())
 	}
 	rep := BuildStats(views, prices)
 	rep.Coverage = model.StatsCoverage{RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated, Pending: pending}

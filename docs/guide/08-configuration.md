@@ -11,6 +11,10 @@ Mitoshi works with no configuration. Add `mitoshi.yaml` (or `.yml`, `.json`) to 
 
 Decoding is strict. An unknown key, a wrong type or an invalid value stops start-up and lists every problem as `file:line: message`. The YAML dialect is a subset: block and flow mappings and sequences, plain and quoted scalars, comments; no anchors, tags, block scalars or tabs.
 
+## A change needs no restart
+
+`serve` and `server` follow the file: a saved change is in force about two seconds later, and `kill -HUP <pid>` reads it now. A file with a mistake changes nothing. The last good one stays in force, and the log and **Settings, General** name the line that is wrong. Three keys wait for a restart (`github.actions.write`, `github.actions.approve` and `polling.sync`) and say so in the same places. What follows at once, and what a flag overrides, is in the [reference](../CONFIG.md#a-change-takes-effect-at-once).
+
 ## Example
 
 ```yaml

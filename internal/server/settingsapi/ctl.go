@@ -1,6 +1,7 @@
 package settingsapi
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
@@ -32,7 +34,9 @@ const (
 	historyKey       = "history_runs"
 )
 
-// Hooks connects the settings API to the running process; a nil hook disables the matching change.
+// Hooks connects the settings API to the running process; a nil hook disables the matching change. Open reads the configuration as the start did, File is what
+// it said when that differs from Config, Pinned lists the repositories a flag follows, Applied puts the polling and the GitHub budget of a new one to work,
+// and StartOnly lists what changed since the start and is read only then.
 type Hooks struct {
 	Path            string
 	ManagedReason   string
@@ -60,6 +64,20 @@ type Hooks struct {
 	OrgPinnedBy     string
 	OrgPersisted    bool
 	OrgOwners       func(r *http.Request, sess *auth.Session) (discover.Owners, error)
+
+	Open    func() (*config.Config, error)
+	File    *config.Config
+	Pinned  []string
+	Flags   []FlagWins
+	Applied func(*config.Config)
+
+	StartOnly func() []config.Restart
+}
+
+// FlagWins is a key of the file that a flag of this process overrides, so a change of the file waits for a start without the flag.
+type FlagWins struct {
+	Key  string `json:"key"`
+	Flag string `json:"flag"`
 }
 
 // AppInfo names the GitHub App of a team server; it holds no key and no secret.
@@ -109,8 +127,13 @@ type Ctl struct {
 	now func() time.Time
 	db  *settingsDB
 
-	mu  sync.Mutex
-	cfg *config.Config
+	force atomic.Pointer[config.Config]
+
+	mu     sync.Mutex
+	cfg    *config.Config
+	file   *config.Config
+	boot   *config.Config
+	loaded fileState
 
 	probeMu  sync.Mutex
 	probeAt  time.Time
@@ -128,11 +151,23 @@ func NewCtl(h *Hooks, now func() time.Time) *Ctl {
 	if c.cfg == nil {
 		c.cfg = config.Default()
 	}
+	c.put(c.cfg)
+	c.file = cmp.Or(c.h.File, c.cfg)
 	if c.h.Store != nil {
 		c.db = newSettingsDB(c.h)
+		c.file = c.db.base
 	}
+	c.boot, c.loaded = c.file, fileState{LoadedAt: now()}
 	return c
 }
+
+func (c *Ctl) put(cfg *config.Config) {
+	c.cfg = cfg
+	c.force.Store(cfg)
+}
+
+// Config returns the configuration in force; nobody may change it.
+func (c *Ctl) Config() *config.Config { return c.force.Load() }
 
 // CanFollow reports whether the process can follow and unfollow repositories.
 func (c *Ctl) CanFollow() bool {
@@ -360,9 +395,10 @@ func (c *Ctl) apply(ctx context.Context, p settingsPatch, actor string, audit fu
 		res.detail = "the configuration file could not be written: " + saveReason(err)
 		return res
 	}
-	c.applyLive(&next, follow, unfollow)
-	c.cfg = &next
-	res.after = settingsDigest(&next, repos)
+	eff := c.savedAs(&next)
+	c.applyLive(eff, follow, unfollow)
+	c.put(eff)
+	res.after = settingsDigest(eff, repos)
 	return res
 }
 
@@ -394,11 +430,16 @@ func (c *Ctl) applyLive(next *config.Config, follow, unfollow []string) {
 	for _, r := range unfollow {
 		c.h.Unfollow(r)
 	}
-	if c.h.SetIntervals != nil && (next.Polling.FastS > 0 || next.Polling.SlowS > 0) {
+	switch {
+	case c.h.SetIntervals != nil && (next.Polling.FastS > 0 || next.Polling.SlowS > 0):
 		c.h.SetIntervals(time.Duration(next.Polling.FastS)*time.Second, time.Duration(next.Polling.SlowS)*time.Second)
+	case c.db != nil && c.h.Applied != nil:
+		c.h.Applied(next)
 	}
 	if c.h.Reconfigure != nil {
-		_ = c.h.Reconfigure(next)
+		if err := c.h.Reconfigure(next); err != nil {
+			c.loaded.Errors, c.loaded.FailedAt = fileErrors(err), c.now()
+		}
 	}
 }
 
@@ -531,7 +572,7 @@ func (c *Ctl) view(ctx context.Context, mode string, caches []cacheView) setting
 	cfg := c.cfg
 	reason := c.readOnlyReason()
 	path := c.filePath()
-	v := settingsView{Mode: mode, Writable: reason == "", ReadOnlyReason: reason, File: path, Source: "file"}
+	v := settingsView{Mode: mode, Writable: reason == "", ReadOnlyReason: reason, File: path, Source: "file", Config: c.fileView()}
 	if c.db != nil {
 		v.Source, v.File = "database", ""
 		v.Versions, v.Managed = c.dbView()

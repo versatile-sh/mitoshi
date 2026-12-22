@@ -95,7 +95,7 @@ func (s *Handlers) Alerting(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
 		return
 	}
-	ac := s.opt.Actions
+	ac := s.actions()
 	if ac == nil {
 		ac = config.Default()
 	}
@@ -105,7 +105,7 @@ func (s *Handlers) Alerting(w http.ResponseWriter, r *http.Request) {
 		file = filepath.Base(ac.Path)
 	}
 	var visible []string
-	if slices.ContainsFunc(ac.Sinks, func(sp notify.Spec) bool { return len(sp.Repos) > 0 }) {
+	if slices.ContainsFunc(ac.SinkSpecs(), func(sp notify.Spec) bool { return len(sp.Repos) > 0 }) {
 		visible = s.visibleRepos(r, false, "")
 	}
 	httpx.WriteJSON(w, http.StatusOK, AlertingView{
@@ -272,7 +272,7 @@ func yamlList(items []string) string {
 }
 
 func alertSinks(ac *config.Config, readable func(repo string) bool) []alertSink {
-	views := dto.MaskSinks(ac.Sinks, readable)
+	views := dto.MaskSinks(ac.SinkSpecs(), readable)
 	out := make([]alertSink, 0, len(views))
 	for _, v := range views {
 		sp := v.Spec

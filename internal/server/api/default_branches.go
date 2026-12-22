@@ -52,5 +52,6 @@ func (s *Handlers) learnDefaultBranches(ctx context.Context) {
 }
 
 func (s *Handlers) onDemand() bool {
-	return s.opt.Mode == core.ModeLocal && s.opt.Actions != nil && s.opt.Actions.Polling.SyncMode() == config.SyncOnDemand
+	ac := s.actions()
+	return s.opt.Mode == core.ModeLocal && ac != nil && ac.Polling.SyncMode() == config.SyncOnDemand
 }

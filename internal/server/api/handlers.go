@@ -62,7 +62,7 @@ type deps struct {
 type opt struct {
 	Mode         string
 	Repos        []string
-	Actions      *config.Config
+	Actions      func() *config.Config
 	Auth         *auth.Auth
 	Retention    *retention.Sweeper
 	LocalUser    string
@@ -106,7 +106,7 @@ type Config struct {
 	E2E           *e2e.Service
 	Mode          string
 	OptRepos      []string
-	Actions       *config.Config
+	Actions       func() *config.Config
 	Auth          *auth.Auth
 	Retention     *retention.Sweeper
 	LocalUser     string
@@ -149,6 +149,13 @@ type Handlers struct {
 	cardSem     chan struct{}
 }
 
+func (s *Handlers) actions() *config.Config {
+	if s.opt.Actions == nil {
+		return nil
+	}
+	return s.opt.Actions()
+}
+
 // New builds Handlers from cfg.
 func New(cfg Config) *Handlers {
 	h := &Handlers{
@@ -179,7 +186,7 @@ func New(cfg Config) *Handlers {
 		cardSem:   make(chan struct{}, overviewWorkers),
 	}
 	if h.e2e == nil {
-		h.e2e = e2e.New(e2e.Config{Source: cfg.Source, Store: cfg.Store, Branches: cfg.Branches, Globs: cfg.Actions.TestArtifactGlobs, Media: cfg.Actions.TestMedia, Log: cfg.Log, Now: cfg.Now})
+		h.e2e = e2e.New(e2e.Config{Source: cfg.Source, Store: cfg.Store, Branches: cfg.Branches, Globs: func() []string { return h.actions().TestArtifactGlobs() }, Media: func() bool { return h.actions().TestMedia() }, Log: cfg.Log, Now: cfg.Now})
 	}
 	h.e2eCache = memo.NewCache[e2eOfRepo](memo.APICacheTTL, cfg.Now)
 	h.badges = newBadgeReads(cfg.Now)

@@ -203,7 +203,7 @@ func (c *Ctl) commitDB(ctx context.Context, next *config.Config, res *applyResul
 		}
 	}
 	c.applyLive(next, nil, nil)
-	c.cfg = next
+	c.put(next)
 }
 
 func (c *Ctl) reloadLocked(ctx context.Context) error {
@@ -217,7 +217,7 @@ func (c *Ctl) reloadLocked(ctx context.Context) error {
 	}
 	db.versions = versions
 	c.applyLive(eff, nil, nil)
-	c.cfg = eff
+	c.put(eff)
 	return nil
 }
 
@@ -291,9 +291,7 @@ func (c *Ctl) LiveDashboard() (config.Dashboard, bool) {
 	if c == nil || c.db == nil {
 		return config.Dashboard{}, false
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.cfg.Dashboard, true
+	return c.Config().Dashboard, true
 }
 
 type versionsView struct {

@@ -26,6 +26,8 @@
 | Read only | The page says why, for example that the file or the server manages the section |
 | Team server with `platform.settings: database` | Bindings and the `detectors`, `polling` and `dashboard` sections are versioned in Postgres, and two editors cannot overwrite each other. See [governance](../GOVERNANCE.md#versioned-settings) |
 
+The file may be changed by hand at the same time: the server follows it without a restart, and a save on the page reads it first, so neither overwrites the other. While the file has a mistake, the page says which line is wrong and saves nothing.
+
 An invalid value is refused with the field named. A new repository is rejected when GitHub does not let the token read it.
 
 ## What stays in the file

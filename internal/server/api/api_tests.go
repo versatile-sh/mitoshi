@@ -80,7 +80,7 @@ func (s *Handlers) scanRequest(w http.ResponseWriter, r *http.Request) (testScan
 	if len(refs) > testsRunsTotal {
 		refs, truncated = refs[:testsRunsTotal], true
 	}
-	globs := s.opt.Actions.TestArtifactGlobs()
+	globs := s.actions().TestArtifactGlobs()
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	results, failed, pending := s.scanTestsLoaded(actx, refs)
@@ -121,7 +121,7 @@ func (s *Handlers) scanOne(ctx context.Context, ref scanRef) (runTests, error) {
 	if got, err := s.loader.one(ctx, ref); err == nil {
 		run = got.Run
 	}
-	t, err := s.runTestsOf(ctx, src, ref, s.opt.Actions.TestArtifactGlobs())
+	t, err := s.runTestsOf(ctx, src, ref, s.actions().TestArtifactGlobs())
 	if err != nil {
 		return runTests{}, err
 	}
