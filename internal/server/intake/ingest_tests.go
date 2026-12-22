@@ -21,7 +21,7 @@ func cleanBatch(b model.TestBatch) (model.TestBatch, bool) {
 	b.Runner = truncate(b.Runner, 32)
 	if b.Suite != nil {
 		suite := e2ereport.CleanSuite(*b.Suite)
-		suite.Running = nil
+		suite.Running, suite.Finished = nil, nil
 		b.Suite = &suite
 	}
 	for i := range b.Running {

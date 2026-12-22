@@ -17,6 +17,7 @@ func suiteSample(i int, trouble int) model.Sample {
 	s := mk(i, 10, 1<<30)
 	suite := &model.SuiteState{Shard: 1, Shards: 3, Specs: i, Running: []model.LiveTest{{Name: "cypress/e2e/now.cy.ts"}}}
 	for n := range trouble {
+		suite.Finished = append(suite.Finished, model.TestResult{Seq: int64(n) + 1, Pkg: fmt.Sprintf("cypress/e2e/s%d.cy.ts", n), Outcome: model.OutcomeFail})
 		suite.Trouble = append(suite.Trouble, model.SuiteTest{
 			Spec: fmt.Sprintf("cypress/e2e/s%d.cy.ts", n), Title: []string{strings.Repeat("a", 200), fmt.Sprintf("%x", n*7919*7919)}, Outcome: model.E2EFailed, At: epoch,
 		})
@@ -98,6 +99,9 @@ func TestEncodeTextMakesASuiteFit(t *testing.T) {
 	suite := got[len(got)-1].Progress.Suite
 	if suite == nil || len(suite.Trouble) == 0 || len(suite.Trouble)+suite.TroubleMore != model.MaxSuiteTrouble {
 		t.Fatalf("%+v", suite)
+	}
+	if n := len(suite.Finished); n == 0 || n == model.MaxSuiteTrouble || suite.Finished[n-1].Seq != model.MaxSuiteTrouble {
+		t.Fatalf("the newest specs stay: %+v", suite.Finished)
 	}
 	if n := len(samples[500].Progress.Suite.Trouble); n != model.MaxSuiteTrouble {
 		t.Fatalf("the sample of the caller lost %d rows", model.MaxSuiteTrouble-n)

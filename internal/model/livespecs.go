@@ -5,6 +5,7 @@ import "time"
 // Limits of the live state of a browser suite, shared by the sampler and the server so that a message never grows past them.
 const (
 	MaxSuiteTrouble = 100
+	MaxSuiteEnded   = 500
 	MaxSuiteCount   = 100000
 	MaxSuiteShards  = 1000
 )
@@ -18,7 +19,7 @@ func CountsSpecs(runner string) bool {
 }
 
 // SuiteState is what a browser suite adds to the counters of its job; docs/CONTRACT.md explains each field.
-// Every message carries all of it, so a lost one, a reconnect or a new server heals with the next.
+// Every message carries all of it, so a lost one heals with the next; Running and Finished are for a relay that sends no TestBatch.
 type SuiteState struct {
 	Shard       int         `json:"shard,omitempty"`
 	Shards      int         `json:"shards,omitempty"`
@@ -32,7 +33,9 @@ type SuiteState struct {
 	Tests       E2ETotals   `json:"tests"`
 	Trouble     []SuiteTest `json:"trouble,omitempty"`
 	TroubleMore int         `json:"trouble_more,omitempty"`
-	Running     []LiveTest  `json:"running,omitempty"`
+
+	Running  []LiveTest   `json:"running,omitempty"`
+	Finished []TestResult `json:"finished,omitempty"`
 }
 
 // SuiteTest is a failed or flaky test of a suite that may still run; At is when its result was written, FromAttempt the earlier attempt that ran it.

@@ -99,7 +99,7 @@ func (t *Tailer) Tests() *model.TestBatch {
 	return b
 }
 
-// Suite returns where the browser suite stands and the specs that run now, or nil when the file is not the progress file of one.
+// Suite returns where the browser suite stands with the specs that run and that ended, or nil when the file is not the progress file of one.
 func (t *Tailer) Suite() *model.SuiteState {
 	s, ok := t.parser.(suiteSource)
 	if !ok || !t.have {
@@ -107,7 +107,7 @@ func (t *Tailer) Suite() *model.SuiteState {
 	}
 	out := s.state()
 	running := t.live.list(t.live.now())
-	out.Running = running[:min(len(running), model.MaxLiveRunning)]
+	out.Running, out.Finished = running[:min(len(running), model.MaxLiveRunning)], s.results()
 	return out
 }
 
@@ -278,6 +278,7 @@ type liveOwner interface{ ownsLive() }
 type suiteSource interface {
 	idle() bool
 	state() *model.SuiteState
+	results() []model.TestResult
 }
 
 type flusher interface{ flush() }

@@ -103,12 +103,12 @@ func (f *fixedSamples) set(job int64, s ...model.Sample) {
 	f.out = map[int64][]model.Sample{job: s}
 }
 
-func specSample(seq int64, at time.Time, suite *model.SuiteState, ended ...string) model.Sample {
-	s := model.Sample{Seq: seq, T: at, Progress: &model.TestProgress{Runner: model.E2ECypress, Done: int(seq), Total: 9, Suite: suite}}
-	for _, name := range ended {
-		s.Progress.Tasks = append(s.Progress.Tasks, model.Task{Name: name, Kind: model.TaskTest, Status: model.OutcomePass, DurationS: 4})
-	}
-	return s
+func specSample(seq int64, at time.Time, suite *model.SuiteState) model.Sample {
+	return model.Sample{Seq: seq, T: at, Progress: &model.TestProgress{Runner: model.E2ECypress, Done: int(seq), Total: 9, Suite: suite}}
+}
+
+func ended(seq int64, spec string) model.TestResult {
+	return model.TestResult{Seq: seq, Pkg: spec, Outcome: model.OutcomePass, DurationS: 4}
 }
 
 func TestSuitesOfCheckRunsReachTheTestsOfARun(t *testing.T) {
@@ -129,9 +129,10 @@ func TestSuitesOfCheckRunsReachTheTestsOfARun(t *testing.T) {
 
 	suite := &model.SuiteState{
 		Shard: 1, Shards: 2, Specs: 2, Running: []model.LiveTest{{Name: "c.cy.ts", ElapsedS: 3}},
-		Trouble: []model.SuiteTest{{Spec: "a\x00.cy.ts", Title: []string{strings.Repeat("x", 5000)}, Outcome: model.E2EFailed}, {Spec: "b.cy.ts", Outcome: "weird"}},
+		Trouble:  []model.SuiteTest{{Spec: "a\x00.cy.ts", Title: []string{strings.Repeat("x", 5000)}, Outcome: model.E2EFailed}, {Spec: "b.cy.ts", Outcome: "weird"}},
+		Finished: []model.TestResult{ended(1, "a.cy.ts"), {Seq: 2, Pkg: "x", Outcome: "weird"}, ended(3, "./b.cy.ts")},
 	}
-	src.set(1, specSample(1, now.Add(-20*time.Second), nil, "a.cy.ts"), specSample(2, now.Add(-5*time.Second), suite, "b.cy.ts"))
+	src.set(1, specSample(1, now.Add(-20*time.Second), nil), specSample(2, now.Add(-5*time.Second), suite))
 	read()
 	read()
 	jobs := p.RunTests(run.RunRef)
@@ -139,7 +140,7 @@ func TestSuitesOfCheckRunsReachTheTestsOfARun(t *testing.T) {
 		t.Fatalf("%+v", jobs)
 	}
 	j := jobs[0]
-	if len(j.Running) != 1 || j.Running[0].Name != "c.cy.ts" || len(j.Suite.Running) != 0 {
+	if len(j.Running) != 1 || j.Running[0].Name != "c.cy.ts" || len(j.Suite.Running)+len(j.Suite.Finished) != 0 {
 		t.Fatalf("running %+v, in the suite %+v", j.Running, j.Suite.Running)
 	}
 	if len(j.Suite.Trouble) != 1 || j.Suite.Trouble[0].Spec != "a.cy.ts" || len(j.Suite.Trouble[0].Title[0]) > 512 {
@@ -150,7 +151,7 @@ func TestSuitesOfCheckRunsReachTheTestsOfARun(t *testing.T) {
 	}
 
 	now = now.Add(30 * time.Second)
-	src.set(1, specSample(1, now.Add(-50*time.Second), nil, "a.cy.ts"), specSample(17, now, &model.SuiteState{Specs: 3}, "c.cy.ts"))
+	src.set(1, specSample(17, now, &model.SuiteState{Specs: 3, Finished: []model.TestResult{ended(3, "b.cy.ts"), ended(4, "c.cy.ts")}}))
 	read()
 	if j = p.RunTests(run.RunRef)[0]; len(j.Finished) != 3 || j.Finished[2].Pkg != "c.cy.ts" || len(j.Running) != 0 || j.Running == nil {
 		t.Fatalf("%+v", j)

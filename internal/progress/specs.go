@@ -52,6 +52,8 @@ type specFile struct {
 	outcome model.E2EOutcome
 	from    int
 	order   int
+	at      time.Time
+	took    float64
 	told    bool
 	tests   tally
 	trouble []model.SuiteTest
@@ -237,12 +239,27 @@ func (s *specs) settle(f *specFile, l specLine, outcome model.E2EOutcome, at tim
 	if over := len(f.trouble) - model.MaxSuiteTrouble; over > 0 {
 		f.trouble, f.more = slices.Clone(f.trouble[:model.MaxSuiteTrouble]), f.more+over
 	}
-	r := model.TestResult{Pkg: f.name, Outcome: plain(outcome), At: at}
+	f.at, f.took = at, 0
 	if f.from == 0 && outcome != model.E2ENotRun {
-		r.DurationS = seconds(ms)
-		s.tasks.add(model.Task{Name: f.name, Kind: model.TaskTest, DurationS: r.DurationS, Status: r.Outcome})
+		f.took = seconds(ms)
+		s.tasks.add(model.Task{Name: f.name, Kind: model.TaskTest, DurationS: f.took, Status: plain(outcome)})
 	}
-	s.emit(r)
+	s.emit(f.result())
+}
+
+func (f *specFile) result() model.TestResult {
+	return model.TestResult{Seq: int64(f.order), Pkg: f.name, Outcome: plain(f.outcome), DurationS: f.took, At: f.at, FromAttempt: f.from}
+}
+
+func (s *specs) results() []model.TestResult {
+	out := []model.TestResult{}
+	for _, f := range s.files {
+		if f.settled > 0 {
+			out = append(out, f.result())
+		}
+	}
+	slices.SortFunc(out, func(a, b model.TestResult) int { return cmp.Compare(a.Seq, b.Seq) })
+	return out[max(len(out)-model.MaxSuiteEnded, 0):]
 }
 
 func (s *specs) test(f *specFile, t specTest, outcome model.E2EOutcome, at time.Time, names map[string]int) {

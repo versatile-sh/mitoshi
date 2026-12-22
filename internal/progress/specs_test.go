@@ -223,7 +223,7 @@ func TestSpecsCarriedOverFromAnEarlierAttempt(t *testing.T) {
 	if b.Suite.Carried != 2 || b.Suite.Tests.Passed != 2 || *b.Suite.Tests.Flaky != 2 || b.Suite.Trouble[0].FromAttempt != 1 {
 		t.Fatalf("%+v", b.Suite)
 	}
-	if len(b.Finished) != 2 || b.Finished[0].Name != "" || b.Finished[0].DurationS != 0 {
+	if len(b.Finished) != 2 || b.Finished[0].Name != "" || b.Finished[0].DurationS != 0 || b.Finished[0].FromAttempt != 1 {
 		t.Fatalf("the time and the tests of an earlier attempt are not of this job: %+v", b.Finished)
 	}
 }
@@ -492,11 +492,35 @@ func TestSpecsSuiteForARelayWithoutBatches(t *testing.T) {
 	s.now.add(3)
 	s.tl.Poll()
 	got := s.tl.Suite()
-	if got == nil || len(got.Running) != 1 || got.Running[0].Name != "a.cy.ts" || got.Running[0].ElapsedS != 3 {
+	if got == nil || len(got.Running) != 1 || got.Running[0].Name != "a.cy.ts" || got.Running[0].ElapsedS != 3 || len(got.Finished) != 0 {
 		t.Fatalf("%+v", got)
 	}
-	if out, _ := json.Marshal(s.tl.Tests().Suite); strings.Contains(string(out), "running") {
-		t.Fatalf("a batch has the running specs already: %s", out)
+	s.done("a.cy.ts", "failed", oneTest("a", "failed"))
+	s.line("b.cy.ts", "passed", `,"duration_ms":7000,"from_attempt":2`)
+	s.tl.Poll()
+	got = s.tl.Suite()
+	if len(got.Running) != 0 || len(got.Finished) != 2 {
+		t.Fatalf("%+v", got)
+	}
+	a, b := got.Finished[0], got.Finished[1]
+	if a.Pkg != "a.cy.ts" || a.Outcome != model.OutcomeFail || a.DurationS != 1.5 || b.Pkg != "b.cy.ts" || b.FromAttempt != 2 || b.DurationS != 0 || b.Seq <= a.Seq {
+		t.Fatalf("%+v", got.Finished)
+	}
+	if out, _ := json.Marshal(s.tl.Tests().Suite); strings.Contains(string(out), "running") || strings.Contains(string(out), "finished") {
+		t.Fatalf("a batch has these specs already: %s", out)
+	}
+}
+
+func TestSpecsSuiteForARelayWithoutBatchesIsBounded(t *testing.T) {
+	t.Parallel()
+	s := newSuiteFile(t, Options{})
+	s.start(model.MaxSuiteEnded + 9)
+	for i := range model.MaxSuiteEnded + 9 {
+		s.line(fmt.Sprintf("s%d.cy.ts", i), "passed", "")
+	}
+	s.tl.Poll()
+	if got := s.tl.Suite().Finished; len(got) != model.MaxSuiteEnded || got[0].Pkg != "s9.cy.ts" {
+		t.Fatalf("%d, first %+v", len(got), got[0])
 	}
 }
 

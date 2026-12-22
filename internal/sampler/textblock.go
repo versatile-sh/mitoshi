@@ -54,12 +54,12 @@ func light(s model.Sample, limit int) (model.Sample, error) {
 	for {
 		text, err := encodeBlock([]model.Sample{s})
 		suite := *s.Progress.Suite
-		rows, running := len(suite.Trouble), len(suite.Running)
-		if err != nil || len(text) <= limit || rows+running == 0 {
+		rows, running, ended := len(suite.Trouble), len(suite.Running), len(suite.Finished)
+		if err != nil || len(text) <= limit || rows+running+ended == 0 {
 			return s, err
 		}
 		suite.Trouble, suite.TroubleMore = suite.Trouble[:rows/2], suite.TroubleMore+rows-rows/2
-		suite.Running = suite.Running[:running/2]
+		suite.Running, suite.Finished = suite.Running[:running/2], suite.Finished[ended-ended/2:]
 		s = suited(s, &suite)
 	}
 }

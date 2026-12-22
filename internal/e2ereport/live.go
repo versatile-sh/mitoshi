@@ -91,11 +91,18 @@ func CleanSuite(s model.SuiteState) model.SuiteState {
 		}
 		s.Trouble = append(s.Trouble, x)
 	}
-	running := s.Running[:min(len(s.Running), model.MaxLiveRunning)]
-	s.Running = nil
+	running, ended := s.Running[:min(len(s.Running), model.MaxLiveRunning)], s.Finished[max(len(s.Finished)-model.MaxSuiteEnded, 0):]
+	s.Running, s.Finished = nil, nil
 	for _, r := range running {
 		if name := slashed(r.Name); name != "" {
 			s.Running = append(s.Running, model.LiveTest{Name: name, ElapsedS: max(r.ElapsedS, 0)})
+		}
+	}
+	for _, r := range ended {
+		if name := slashed(r.Pkg); name != "" && r.Seq > 0 && (r.Outcome == model.OutcomePass || r.Outcome == model.OutcomeFail || r.Outcome == model.OutcomeSkip) {
+			s.Finished = append(s.Finished, model.TestResult{
+				Seq: r.Seq, Pkg: name, Outcome: r.Outcome, DurationS: max(r.DurationS, 0), At: r.At, FromAttempt: suiteCount(r.FromAttempt),
+			})
 		}
 	}
 	return s

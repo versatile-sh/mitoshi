@@ -36,15 +36,16 @@ type LiveTest struct {
 }
 
 // TestResult is one finished test; Name is empty for a package or build result. Seq orders the results of one job and makes a resend idempotent.
-// Output holds the last lines of a failure only, already redacted.
+// Output holds the last lines of a failure only, already redacted; FromAttempt is the earlier attempt that ran a spec file, whose time is then left out.
 type TestResult struct {
-	Seq       int64     `json:"seq"`
-	Pkg       string    `json:"pkg"`
-	Name      string    `json:"name,omitempty"`
-	Outcome   string    `json:"outcome"`
-	DurationS float64   `json:"duration_s"`
-	At        time.Time `json:"at,omitempty"`
-	Output    []string  `json:"output,omitempty"`
+	Seq         int64     `json:"seq"`
+	Pkg         string    `json:"pkg"`
+	Name        string    `json:"name,omitempty"`
+	Outcome     string    `json:"outcome"`
+	DurationS   float64   `json:"duration_s"`
+	At          time.Time `json:"at,omitempty"`
+	Output      []string  `json:"output,omitempty"`
+	FromAttempt int       `json:"from_attempt,omitempty"`
 }
 
 // Key identifies the test inside a repository's history.
