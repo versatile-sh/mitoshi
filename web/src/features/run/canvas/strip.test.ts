@@ -187,8 +187,10 @@ describe('the pieces on a time axis', () => {
     ],
   })
 
+  const at = (one: typeof j, px: number) => timedPieces(stripOf(one, undefined, 0, 0), px)
+
   it('stand where their steps ran, gaps included', () => {
-    expect(timedPieces(j, undefined, 0, 20).map((p) => [p.from, p.seconds])).toEqual([
+    expect(at(j, 20).map((p) => [p.from, p.seconds])).toEqual([
       [0, 1],
       [3, 1],
       [5, 30],
@@ -196,14 +198,14 @@ describe('the pieces on a time axis', () => {
   })
 
   it('join steps too thin to see and cover the time from the first to the last of them', () => {
-    const [first, second] = timedPieces(j, undefined, 0, 2)
+    const [first, second] = at(j, 2)
     expect(first).toMatchObject({ from: 0, seconds: 4 })
     expect(first?.steps).toHaveLength(2)
     expect(second).toMatchObject({ from: 5, seconds: 30 })
   })
 
   it('open a step only when they stand for one', () => {
-    const [first, second] = timedPieces(j, undefined, 0, 2)
+    const [first, second] = at(j, 2)
     expect(stepOfPiece(first)).toBeUndefined()
     expect(stepOfPiece(second)).toBe(3)
     expect(stepOfPiece(undefined)).toBeUndefined()
@@ -211,9 +213,9 @@ describe('the pieces on a time axis', () => {
 
   it('show a job without steps as one piece, and a job that never ran as none', () => {
     const bare = job({ started_at: moment(0), duration_s: 12 })
-    const [only] = timedPieces(bare, undefined, 0, 1)
+    const [only] = at(bare, 1)
     expect(only).toMatchObject({ tone: 'work', from: 0, seconds: 12 })
     expect(only && pieceText(only)).toEqual({ title: 'No steps reported', text: '12s' })
-    expect(timedPieces(job({ status: 'queued' }), undefined, 0, 1)).toEqual([])
+    expect(at(job({ status: 'queued' }), 1)).toEqual([])
   })
 })

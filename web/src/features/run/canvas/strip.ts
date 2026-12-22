@@ -108,8 +108,14 @@ const joined = (a: Piece, b: Piece): Piece => ({
   use: null,
 })
 
+const joinedInTime = (a: Piece, b: Piece): Piece => {
+  const from = Math.min(a.from, b.from)
+  const to = Math.max(a.from + a.seconds, b.from + b.seconds)
+  return { ...joined(a, b), from, seconds: to - from }
+}
+
 /** The pieces that can be told apart in so many pixels: thin ones join each other, and only a failure, a miss and what runs stay however thin. */
-export const drawnPieces = (strip: Strip, room: number): Piece[] => {
+export const drawnPieces = (strip: Strip, room: number, join = joined): Piece[] => {
   const thin = (p: Piece): boolean => (p.seconds / Math.max(1, strip.total)) * room < LEAST_PX
   const out: Piece[] = []
   let few: Piece | null = null
@@ -119,7 +125,7 @@ export const drawnPieces = (strip: Strip, room: number): Piece[] => {
       few = null
       continue
     }
-    few = few ? joined(few, p) : p
+    few = few ? join(few, p) : p
     if (thin(few)) continue
     out.push(few)
     few = null
@@ -127,23 +133,9 @@ export const drawnPieces = (strip: Strip, room: number): Piece[] => {
   return out.length > 0 || !few ? out : [few]
 }
 
-const inTime = (j: JobView, p: Piece, drift: number): Piece => {
-  if (p.steps.length < 2) return p
-  const from = Math.min(...p.steps.map((s) => offset(j, s)))
-  const to = Math.max(...p.steps.map((s) => offset(j, s) + stepDuration(s, drift)))
-  return { ...p, from, seconds: to - from }
-}
-
-/** The pieces of a job at the moments they ran, for so many pixels to a second; steps too thin to see join their neighbours. */
-export const timedPieces = (
-  j: JobView,
-  caches: RunCaches | undefined,
-  drift: number,
-  px: number,
-): Piece[] => {
-  const strip = stripOf(j, caches, drift, 0)
-  return drawnPieces(strip, strip.total * px).map((p) => inTime(j, p, drift))
-}
+/** The pieces of a job at the moments they ran, for so many pixels to a second; steps too thin to see join their neighbours and cover the time from the first to the last. */
+export const timedPieces = (strip: Strip, px: number): Piece[] =>
+  drawnPieces(strip, strip.total * px, joinedInTime)
 
 /** The step a piece stands for, when it is one and not several. */
 export const stepOfPiece = (p: Piece | undefined): number | undefined =>

@@ -2,15 +2,18 @@ import { describe, expect, it } from 'vite-plus/test'
 import { planOf } from './canvas/plan'
 import { buildChart } from './chart'
 import {
+  endOfGroup,
   entriesOf,
   foldedLines,
   jobKey,
+  rowAt,
   rowOf,
-  rowSizes,
   rowTowards,
+  stopsOf,
   stretchOf,
   tabStopOf,
-  tracesOf,
+  topsOf,
+  usualRow,
 } from './timeline'
 import { job, view } from './testViews'
 
@@ -179,62 +182,67 @@ describe('foldedLines', () => {
 
 const plain = (rows: number) => Array.from({ length: rows }, () => 0)
 
-const taken = (room: number, folded: readonly number[]) => {
-  const { row, most } = rowSizes(room, folded)
-  return folded.reduce((sum, n) => sum + Math.max(row, n > 0 ? foldedLines(n, most).height : 0), 0)
-}
-
-describe('rowSizes', () => {
-  it('uses the room there is, up to a comfortable row', () => {
-    expect(rowSizes(1000, plain(3)).row).toBe(40)
-    expect(rowSizes(320, plain(10)).row).toBe(32)
-    expect(rowSizes(Number.POSITIVE_INFINITY, plain(500)).row).toBe(40)
+describe('usualRow', () => {
+  it('is as high as lets all rows fit, up to a comfortable one', () => {
+    expect(usualRow(1000, plain(3), 30)).toBe(40)
+    expect(usualRow(350, plain(10), 30)).toBe(35)
   })
 
   it('makes room for the lines of a folded matrix', () => {
-    expect(rowSizes(212, [16, ...plain(5)]).row).toBe(30)
-    expect(taken(212, [16, ...plain(5)])).toBeLessThanOrEqual(212)
+    expect(usualRow(350, [150, ...plain(5)], 30)).toBe(40)
+    expect(usualRow(310, [150, ...plain(5)], 30)).toBe(32)
   })
 
-  it('moves the lines of a very large matrix closer before the rows need a scroll', () => {
-    const rows = [256, 24, ...plain(16)]
-    expect(taken(700, rows)).toBeLessThanOrEqual(700)
-    expect(rowSizes(700, rows).row).toBe(24)
-    expect(foldedLines(256, rowSizes(700, rows).most).pitch).toBeGreaterThanOrEqual(0.5)
-  })
-
-  it('stays readable when the rows cannot all fit', () => {
-    expect(rowSizes(100, plain(50)).row).toBe(24)
-    expect(rowSizes(0, plain(1)).row).toBe(24)
-    expect(foldedLines(256, rowSizes(0, [256]).most).pitch).toBe(0.5)
+  it('never gets too low to say all it has to, and has a size without a room', () => {
+    expect(usualRow(100, plain(50), 30)).toBe(30)
+    expect(usualRow(0, plain(1), 44)).toBe(44)
   })
 })
 
-describe('tracesOf', () => {
-  it('draws a line under each job of the longest path and an upright from the end of one to the next', () => {
+describe('where the rows are', () => {
+  it('counts them in plain rows: steps are lower, a folded matrix has room for its lines', () => {
+    const { chart, boxes } = run()
+    const steps = topsOf(entriesOf(chart, boxes, { ...none, steps: new Set([1]) }), 40)
+    expect(steps.map((t) => Math.round(t * 10) / 10)).toEqual([0, 1, 1.7, 2.4, 3.4, 4.4, 5.4])
+    const many = matrix(256, [])
+    const [, end = 0] = topsOf(entriesOf(many.chart, many.boxes, none), 40)
+    expect(end * 40).toBeCloseTo(foldedLines(256).height)
+  })
+
+  it('finds the row at a height, and the first or the last one beyond them', () => {
+    const tops = [0, 1, 1.7, 2.4, 3.4]
+    expect([-3, 0, 0.9, 1, 2, 2.4, 3.3, 9].map((y) => rowAt(tops, y))).toEqual([0, 0, 0, 1, 2, 3, 3, 3])
+    expect(rowAt([0], 5)).toBe(0)
+  })
+
+  it('knows where an open matrix ends, steps included', () => {
+    const { chart, boxes } = run()
+    const entries = entriesOf(chart, boxes, { ...open, steps: new Set([3]) })
+    expect(keys(entries).slice(1, endOfGroup(entries, 1))).toEqual(['g:race', 'j:2', 'j:3'])
+  })
+})
+
+describe('stopsOf', () => {
+  it('goes from the end of one job of the longest path to the next, row by row', () => {
     const { chart, boxes } = run([1, 3, 5])
-    const traces = tracesOf(chart, entriesOf(chart, boxes, open))
-    expect(traces.get('j:1')).toEqual({ lines: [{ from: 0, to: 5 }], turns: [{ at: 5, part: 'below' }] })
-    expect(traces.get('j:2')).toEqual({ lines: [], turns: [{ at: 5, part: 'whole' }] })
-    expect(traces.get('j:3')).toEqual({
-      lines: [{ from: 5, to: 26 }],
-      turns: [
-        { at: 5, part: 'above' },
-        { at: 26, part: 'below' },
-      ],
-    })
-    expect(traces.get('j:5')).toEqual({ lines: [{ from: 26, to: 35 }], turns: [{ at: 26, part: 'above' }] })
+    expect(stopsOf(chart, entriesOf(chart, boxes, open))).toEqual([
+      { row: 0, from: 0, to: 5 },
+      { row: 3, from: 5, to: 26 },
+      { row: 4, from: 26, to: 35 },
+    ])
   })
 
   it('leads through a folded matrix to the job inside it', () => {
     const { chart, boxes } = run([1, 3])
-    const traces = tracesOf(chart, entriesOf(chart, boxes, none))
-    expect(traces.get('g:race')?.lines).toEqual([{ from: 5, to: 26 }])
+    expect(stopsOf(chart, entriesOf(chart, boxes, none))).toEqual([
+      { row: 0, from: 0, to: 5 },
+      { row: 1, from: 5, to: 26 },
+    ])
   })
 
   it('draws nothing for a path of one job', () => {
     const { chart, boxes } = run([3])
-    expect(tracesOf(chart, entriesOf(chart, boxes, none)).size).toBe(0)
+    expect(stopsOf(chart, entriesOf(chart, boxes, none))).toEqual([])
   })
 })
 

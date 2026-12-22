@@ -9,26 +9,23 @@ import {
   type ReactNode,
 } from 'react'
 import { useHash } from '../../app/route'
-import { tickLabel } from '../../lib/chart/tickLabel'
-import { useExternalStore } from '../../lib/externalStore'
+import { duration } from '../../lib/format'
 import { focusedByKeyboard } from '../../lib/keyboardFocus'
 import type { RunView } from '../../model/types'
 import { Cell, Empty, Switch } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
-import { createAxis } from './canvas/axis'
 import { NO_GRAPH } from './canvas/graph'
 import { useRunGraphQuery } from './canvas/graphApi'
 import { headlineOf } from './canvas/headline'
+import { waitShows, type Scene } from './canvas/ink'
 import { marksOf } from './canvas/legend'
 import { Legend } from './canvas/Legend'
-import { createNearRows } from './canvas/nearRows'
-import { PieceTips } from './canvas/PieceTips'
+import { PieceTips, type Tip, type TipHands } from './canvas/PieceTips'
 import { planOf } from './canvas/plan'
-import { lightRow, rowUnder } from './canvas/rowLight'
-import { ticksIn } from './canvas/sight'
-import { cacheCount, stepOfPiece, stripOf, timedPieces, type CacheCount, type Piece } from './canvas/strip'
-import { at, FarLane, TimeLane, waitShows } from './canvas/TimeLane'
+import { cacheCount, pieceText, stepOfPiece, stripOf, type CacheCount, type Piece } from './canvas/strip'
 import { TimeName } from './canvas/TimeNames'
+import { TimePlot } from './canvas/TimePlot'
+import { createTimeStage, type Under } from './canvas/timeStage'
 import { useRunCaches } from './canvas/useRunCaches'
 import { ZoomTools } from './canvas/ZoomTools'
 import { buildChart } from './chart'
@@ -39,13 +36,12 @@ import {
   groupKey,
   jobKey,
   laneOpen,
+  needOf,
   rowOf,
-  rowSizes,
   rowTowards,
+  stopsOf,
   stretchOf,
-  stretchOfJob,
   tabStopOf,
-  tracesOf,
 } from './timeline'
 import './parts.css'
 import './timeline.css'
@@ -56,14 +52,34 @@ const AT_FIRST = { groups: { open: [], shut: [] }, steps: NO_STEPS }
 
 const NO_CACHES: CacheCount = { hit: 0, miss: 0, first: null }
 
-const TICK_LABEL_PX = 52
+const USUAL_WIDTH = 1000
 
-const lazily = <T,>(make: (id: number) => T): ((id: number) => T) => {
-  const known = new Map<number, T>()
-  return (id) => {
-    const made = known.get(id) ?? make(id)
-    known.set(id, made)
-    return made
+const isLow = (row: HTMLElement | null | undefined): boolean =>
+  ['name', 'mark', 'block'].includes(row?.dataset['say'] ?? '')
+
+const rowUnder = (target: EventTarget | null): HTMLElement | null =>
+  target instanceof Element ? target.closest<HTMLElement>('[data-row]') : null
+
+const wordsOfRow = (row: HTMLElement | null): { title: string; text: string } => {
+  const { full = '', note = '' } = row?.querySelector<HTMLElement>('.tl-text')?.dataset ?? {}
+  return { title: full, text: note }
+}
+
+const tipOf = (at: Under | null, row: HTMLElement | null): Tip | null => {
+  if (!at) return null
+  const { entry, low, hit, box } = at
+  if (low) return { key: entry.key, box, ...wordsOfRow(row) }
+  if (!hit) return null
+  const key = `${entry.key} ${hit.on === 'piece' ? hit.piece.key : hit.on}`
+  switch (hit.on) {
+    case 'piece':
+      return { key, box, ...pieceText(hit.piece) }
+    case 'wait': {
+      const waited = duration(hit.row.queueTo - hit.row.queueFrom)
+      return { key, box, title: `Waited ${waited} for a runner`, text: hit.row.job.name }
+    }
+    default:
+      return { key, box, title: wordsOfRow(row).title, text: 'Click to see each job' }
   }
 }
 
@@ -100,7 +116,7 @@ export type TimelineProps = {
   onGroups?: (groups: Groups) => void
 }
 
-/** The jobs of a run on one time axis the reader zooms and drags: a matrix folds, a job opens its steps, a piece opens its log. Its open groups live in the address of the run page unless `groups` holds them. */
+/** The jobs of a run on one time axis, from all of them on one screen to single seconds of one: a matrix folds, a job opens its steps, a piece opens its log. Its open groups live in the address of the run page unless `groups` holds them. */
 export const Timeline = ({
   view,
   drift,
@@ -117,14 +133,9 @@ export const Timeline = ({
   const hash = useHash()
   const inAddress = useMemo(() => groupsOf(hash), [hash])
   const groups = held ?? inAddress
-  const [axis] = useState(createAxis)
-  const [nearRows] = useState(createNearRows)
+  const [stage] = useState(createTimeStage)
   const [steps, setSteps] = useState<ReadonlySet<number>>(NO_STEPS)
   const [remembered, setRemembered] = useState<string | null>(null)
-  const frame = useExternalStore(axis.frame)
-  const { px } = frame
-  const room = useExternalStore(axis.room)
-  const near = useExternalStore(nearRows.range)
   const key = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
   const count = (view.jobs ?? []).length
   const caches = useRunCaches(key, withCaches)
@@ -133,19 +144,23 @@ export const Timeline = ({
   const { boxes } = useMemo(() => planOf(view.jobs ?? [], graph), [view.jobs, graph])
   const chart = useMemo(() => buildChart(view, drift, withQueue), [view, drift, withQueue])
   const entries = useMemo(() => entriesOf(chart, boxes, { groups, steps }), [chart, boxes, groups, steps])
-  const traces = useMemo(() => tracesOf(chart, entries), [chart, entries])
   const rows = useMemo(() => [...chart.rows.values()], [chart])
-  const piecesOf = useMemo(
-    () =>
-      lazily((id): readonly Piece[] => {
-        const row = chart.rows.get(id)
-        return row ? timedPieces(row.job, caches, drift, px) : []
-      }),
-    [chart, caches, drift, px],
-  )
-  const pieces = useMemo(
-    () => rows.flatMap((r) => stripOf(r.job, caches, drift, 0).pieces),
+  const strips = useMemo(
+    () => new Map(rows.map((r) => [r.job.id, stripOf(r.job, caches, drift, 0)] as const)),
     [rows, caches, drift],
+  )
+  const scene = useMemo(
+    (): Scene => ({
+      entries,
+      atFirst: entriesOf(chart, boxes, AT_FIRST).map(needOf),
+      strips,
+      path: stopsOf(chart, entries),
+      span: chart.span,
+      now: chart.now,
+      waits: withQueue,
+      picked: selected,
+    }),
+    [entries, chart, boxes, strips, withQueue, selected],
   )
   const counts = useMemo(
     () =>
@@ -160,51 +175,29 @@ export const Timeline = ({
       ),
     [boxes, caches],
   )
-  const marks = marksOf(pieces, [
-    ...(withQueue && rows.some((r) => waitShows(r, px)) ? (['wait'] as const) : []),
-    ...(rows.some((r) => r.etaTo > r.runTo) ? (['left'] as const) : []),
-    ...(traces.size > 0 ? (['crit'] as const) : []),
-    ...(chart.now === null ? [] : (['now'] as const)),
-  ])
-  const ticks = ticksIn(frame.from, frame.to, px)
+  const marks = marksOf(
+    [...strips.values()].flatMap((s) => s.pieces),
+    [
+      ...(withQueue && rows.some((r) => waitShows(r, USUAL_WIDTH / chart.span)) ? (['wait'] as const) : []),
+      ...(rows.some((r) => r.etaTo > r.runTo) ? (['left'] as const) : []),
+      ...(scene.path.length > 0 ? (['crit'] as const) : []),
+      ...(chart.now === null ? [] : (['now'] as const)),
+    ],
+  )
   const headline = headlineOf(boxes)
   const tabStop = tabStopOf(entries, remembered, selected)
   const pickedRow = rowOf(entries, selected)
   const wall = chart.now === null ? wallOf(view, drift) : 0
-  const { row: height, most } = useMemo(
-    () =>
-      rowSizes(
-        room,
-        entriesOf(chart, boxes, AT_FIRST).map((e) => (e.type === 'group' && !e.open ? e.rows.length : 0)),
-      ),
-    [room, chart, boxes],
-  )
 
   useLayoutEffect(
-    function tellTheAxisHowLongItIs() {
-      axis.span(chart.span)
+    function drawWhatThePageKnows() {
+      stage.draw(scene)
     },
-    [axis, chart.span],
-  )
-  useLayoutEffect(
-    function tellTheAxisWhereTheStepsAre() {
-      axis.weigh(rows.flatMap((r) => r.steps.map((s) => s.from)))
-    },
-    [axis, rows],
-  )
-  useLayoutEffect(
-    function zoomWhereTheReaderLooks() {
-      axis.aim(
-        selected === null
-          ? stretchOf(entries.find((e) => e.key === remembered))
-          : stretchOfJob(chart.rows.get(selected)),
-      )
-    },
-    [axis, chart, entries, remembered, selected],
+    [stage, scene],
   )
 
   const pieceOf = (job: number, piece: number): Piece | undefined =>
-    piecesOf(job).find((p) => p.key === piece)
+    strips.get(job)?.pieces.find((p) => p.key === piece)
   const flipSteps = (id: number) => {
     setRemembered(jobKey(id))
     setSteps((prev) => {
@@ -217,33 +210,51 @@ export const Timeline = ({
     const entry = entries.find((e) => e.key === groupRow)
     if (entry?.type === 'group') onGroups(flipGroup(groups, entry.lane.key, laneOpen(groups, entry.lane)))
   }
-  const bringIn = (row: string | null) => {
+  const bringIn = (row: string | undefined) => {
     const stretch = stretchOf(entries.find((e) => e.key === row))
-    if (stretch) axis.show(stretch)
+    if (stretch) stage.bring(stretch)
+  }
+  const openPiece = (job: number, piece: Piece | undefined) => {
+    const start = chart.rows.get(job)?.runFrom ?? 0
+    if (piece) stage.bring({ from: start + piece.from, to: start + piece.from + piece.seconds })
+    onSelect(job, stepOfPiece(piece))
+  }
+  const pressDrawing = ({ entry, low, hit }: Under) => {
+    if (entry.type === 'group') {
+      if (low || hit) flip(entry.key)
+    } else if (hit?.on === 'piece' && !low) openPiece(hit.job, hit.piece)
+    else if (low) onSelect(entry.job.id, entry.type === 'step' ? entry.bar.number : undefined)
   }
   const press = (e: MouseEvent<HTMLElement>) => {
     if (!(e.target instanceof Element)) return
     const el = e.target.closest<HTMLElement>('[data-fold], [data-group], [data-pick], [data-piece]')
-    if (!el) return
-    const { fold, group, pick, step, piece } = el.dataset
+    if (!el) {
+      const at = stage.under(e)
+      if (at) pressDrawing(at)
+      return
+    }
+    const { fold, group, pick, step, piece, job } = el.dataset
     if (fold !== undefined) flipSteps(Number(fold))
     else if (group !== undefined) flip(group)
     else if (pick !== undefined) {
-      bringIn(rowUnder(el))
+      bringIn(rowUnder(el)?.dataset['row'])
       onSelect(Number(pick), step === undefined ? undefined : Number(step))
-    } else {
-      const job = Number(el.closest<HTMLElement>('[data-job]')?.dataset.job)
-      const found = pieceOf(job, Number(piece))
-      const start = chart.rows.get(job)?.runFrom ?? 0
-      if (found) axis.show({ from: start + found.from, to: start + found.from + found.seconds })
-      onSelect(job, stepOfPiece(found))
-    }
+    } else openPiece(Number(job), pieceOf(Number(job), Number(piece)))
   }
-  const land = (e: FocusEvent<HTMLElement>) => {
+  const land = (e: FocusEvent<HTMLElement>, tips: TipHands) => {
     const row = e.target.dataset['tlKey']
     if (row === undefined) return
     setRemembered(row)
-    if (focusedByKeyboard(e.target)) bringIn(row)
+    if (!focusedByKeyboard(e.target)) return
+    bringIn(row)
+    if (isLow(rowUnder(e.target))) tips.focus(wordsOfRow(rowUnder(e.target)), e)
+  }
+  const aim = (e: PointerEvent<HTMLElement>, tips: TipHands) => {
+    const el = e.currentTarget
+    if (el.dataset['dragging'] !== undefined) return
+    const at = stage.under(e)
+    el.toggleAttribute('data-aim', at !== null && (at.low || (at.hit !== null && at.hit.on !== 'wait')))
+    tips.point(tipOf(at, rowUnder(e.target)), e)
   }
 
   return (
@@ -255,7 +266,7 @@ export const Timeline = ({
       actions={
         <>
           <Switch label="Waiting time" checked={withQueue} onChange={onQueue} />
-          <ZoomTools percent={axis.percent} zoom={axis.zoom} fit={axis.fit} />
+          <ZoomTools percent={stage.percent} zoom={stage.zoom} fit={stage.fit} />
           {actions}
         </>
       }
@@ -282,43 +293,28 @@ export const Timeline = ({
             {(tips) => (
               <div
                 className="tl-stage"
-                ref={axis.attach}
+                ref={stage.attach}
                 onClick={press}
                 onKeyDown={moveOn}
-                onFocus={land}
-                onPointerOver={(e: PointerEvent<HTMLElement>) => {
-                  if (e.pointerType !== 'touch') lightRow(e.currentTarget, rowUnder(e.target))
-                  tips.onPointerOver(e)
+                onFocus={(e) => land(e, tips)}
+                onBlur={tips.blur}
+                onPointerOver={(e) => {
+                  if (!isLow(rowUnder(e.target))) tips.onPointerOver(e)
                 }}
-                onPointerLeave={(e) => {
-                  lightRow(e.currentTarget, null)
-                  tips.onPointerLeave()
-                }}
+                onPointerMove={(e) => aim(e, tips)}
+                onPointerLeave={tips.onPointerLeave}
                 onPointerDown={tips.onPointerDown}
               >
-                <div className="tl-axis" aria-hidden>
+                <div className="tl-ruler" data-ruler aria-hidden>
                   <div className="tl-plot" data-plot>
-                    <div className="tl-ticks">
-                      <div className="tl-moved" data-moved>
-                        {ticks.map((t) => (
-                          <span key={t} className="tl-tick mono" style={at(t)}>
-                            {(chart.span - t) * px < TICK_LABEL_PX && t > 0 ? null : (
-                              <span>{tickLabel(t)}</span>
-                            )}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
+                    <svg className="tl-ticks" data-ticks>
+                      <path className="tl-notches" data-notches />
+                    </svg>
                     <i className="tl-sight" data-sight />
                   </div>
                 </div>
-                <div className="tl-rows" style={{ ['--tl-row' as string]: `${height}px` }}>
-                  <ul
-                    className="tl-names"
-                    data-names
-                    ref={nearRows.attach}
-                    aria-label="Jobs on a shared time axis"
-                  >
+                <div className="tl-rows">
+                  <ul className="tl-names" data-names aria-label="Jobs on a shared time axis">
                     {entries.map((entry) => (
                       <TimeName
                         key={entry.key}
@@ -327,49 +323,16 @@ export const Timeline = ({
                         picked={entry.key === pickedRow}
                         drift={entry.type === 'job' && entry.job.status !== 'completed' ? drift : 0}
                         wall={wall}
-                        most={most}
                         stop={tabStop === entry.key}
                       />
                     ))}
                   </ul>
-                  <div className="tl-plot is-lanes" aria-hidden>
-                    <div className="tl-moved" data-moved>
-                      <div className="tl-grid">
-                        {ticks.map((t) => (
-                          <i key={t} className="tl-rule" style={at(t)} />
-                        ))}
-                        {chart.now === null ? null : <i className="tl-now" style={at(chart.now)} />}
-                      </div>
-                      {entries.map((entry, i) =>
-                        i < near.first || i >= near.last ? (
-                          <FarLane key={entry.key} entry={entry} most={most} />
-                        ) : (
-                          <TimeLane
-                            key={entry.key}
-                            entry={entry}
-                            piecesOf={piecesOf}
-                            step={
-                              entry.type === 'step'
-                                ? stripOf(entry.job, caches, drift, 0).pieces.find(
-                                    (p) => p.key === entry.bar.number,
-                                  )
-                                : undefined
-                            }
-                            trace={traces.get(entry.key)}
-                            waits={withQueue}
-                            px={px}
-                            most={most}
-                            picked={entry.key === pickedRow ? selected : null}
-                          />
-                        ),
-                      )}
-                    </div>
-                  </div>
+                  <TimePlot />
                 </div>
               </div>
             )}
           </PieceTips>
-          <footer className="pane-foot">
+          <footer className="pane-foot" data-foot>
             <Legend marks={marks} />
           </footer>
         </div>
