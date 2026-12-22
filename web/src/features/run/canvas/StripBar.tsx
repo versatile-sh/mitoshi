@@ -16,8 +16,8 @@ export const StripBar = ({
 }) => (
   <span className="strip" style={width ? { inlineSize: width } : undefined} aria-hidden>
     {pieces.map((p) => (
-      <i key={p.key} className={`piece is-${p.tone}`} data-piece={p.key} style={grow(p.seconds)} />
+      <i key={p.key} className={`strip-piece is-${p.tone}`} data-piece={p.key} style={grow(p.seconds)} />
     ))}
-    {left > 0 ? <i className="piece is-left" style={grow(left)} /> : null}
+    {left > 0 ? <i className="strip-piece is-left" style={grow(left)} /> : null}
   </span>
 )

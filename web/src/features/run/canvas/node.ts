@@ -25,6 +25,9 @@ const ONE = 52
 
 const NOTES = 22
 
+/** The room under the last job of a matrix for its notes, with the line above them. */
+export const FOOT = 28
+
 const FRAME = 2
 
 const MOST_LEGS = 16
@@ -98,13 +101,12 @@ export const longestOf = (box: Box, drift: number): number =>
   )
 
 export const sizeOf = (box: Box, notes: boolean, flow: Flow = 'across'): Size => {
-  const last = notes ? NOTES : 0
-  if (box.legs.length === 1) return { id: box.id, width: NODE_WIDTH, height: ONE + last }
+  if (box.legs.length === 1) return { id: box.id, width: NODE_WIDTH, height: ONE + (notes ? NOTES : 0) }
   const columns = legColumns(box.legs.length, flow)
   return {
     id: box.id,
     width: NODE_WIDTH * columns,
-    height: HEAD + Math.ceil(box.legs.length / columns) * LEG + last + FRAME,
+    height: HEAD + Math.ceil(box.legs.length / columns) * LEG + (notes ? FOOT : 0) + FRAME,
   }
 }
 

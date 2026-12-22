@@ -71,7 +71,7 @@ const GroupName = ({ entry, caches, picked, stop }: GroupNameProps) => {
             </span>
             <span className="tl-count">{rows.length}</span>
             <span className="tl-notes">
-              {failed > 0 && !open ? <span className="note is-fail">{failed} failed</span> : null}
+              {failed > 0 && !open ? <span className="strip-note is-fail">{failed} failed</span> : null}
               <MissNote
                 caches={caches}
                 nameOf={(id) => lane.jobs.find((j) => j.id === id)?.name ?? lane.label}

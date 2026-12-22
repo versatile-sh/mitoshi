@@ -5,7 +5,7 @@
   block-size: calc(var(--line-size, 6px) + 4px);
   min-inline-size: 0;
 }
-.piece {
+.strip-piece {
   position: relative;
   flex: 1 1 0;
   min-inline-size: 2px;
@@ -13,99 +13,61 @@
   border-radius: 1.5px;
   background: var(--piece);
 }
-.piece::after {
+.strip-piece::after {
   content: '';
   position: absolute;
   inset: -0.5rem -1px;
 }
-.piece.is-work {
+.strip-piece.is-work {
   --piece: var(--work);
 }
-.piece.is-idle {
+.strip-piece.is-idle {
   --piece: var(--idle);
 }
-.piece.is-hit {
+.strip-piece.is-hit {
   --piece: var(--hit);
 }
-.piece.is-part {
+.strip-piece.is-part {
   --piece: repeating-linear-gradient(
     135deg,
     var(--hit) 0 3px,
     color-mix(in srgb, var(--hit) 35%, transparent) 3px 5px
   );
 }
-.piece.is-miss {
+.strip-piece.is-miss {
   --piece: var(--miss);
   min-inline-size: 5px;
 }
-.piece.is-fail {
+.strip-piece.is-fail {
   --piece: var(--danger);
   min-inline-size: 5px;
   block-size: 100%;
 }
-.piece.is-live {
+.strip-piece.is-live {
   --piece: var(--running);
-  animation: piece-breathe var(--duration-pulse) ease-in-out infinite;
+  animation: strip-breathe var(--duration-pulse) ease-in-out infinite;
 }
-.piece.is-left {
+.strip-piece.is-left {
   --piece: var(--line);
 }
-.job-lines {
-  position: absolute;
-  inset-inline-start: 0;
-  inline-size: 1px;
-  overflow: visible;
-  pointer-events: none;
-}
-.job-line {
-  fill: none;
-  stroke: var(--work);
-}
-.job-line.is-idle {
-  stroke: var(--idle);
-}
-.job-line.is-hit {
-  stroke: var(--hit);
-}
-.job-line.is-part {
-  stroke: color-mix(in srgb, var(--hit) 65%, transparent);
-}
-.job-line.is-live {
-  stroke: var(--running);
-}
-.job-line.is-left {
-  stroke: var(--line);
-}
-.job-line.is-wait {
-  stroke: var(--queued);
-  stroke-width: 1px;
-}
-.job-line:is(.is-miss, .is-fail),
-.job-lines .is-picked > .job-line:not(.is-wait) {
-  stroke-width: 5px;
-}
-.job-line.is-miss {
-  stroke: var(--miss);
-}
-.job-line.is-fail {
-  stroke: var(--danger);
-}
-.note {
+.strip-note {
   display: inline-flex;
   flex: none;
+  align-items: center;
   gap: 0.35em;
+  color: var(--muted);
   line-height: 1.25;
   white-space: nowrap;
 }
-.note-figure {
+.strip-figure {
   display: inline-flex;
   align-items: center;
   gap: 0.35em;
 }
-.note.is-fail {
+.strip-note.is-fail {
   color: var(--danger);
 }
-.miss-note {
+.strip-miss {
   box-sizing: content-box;
   padding: 0.1em 0.375em;
   border: 1px solid color-mix(in srgb, var(--miss) 45%, transparent);
@@ -114,20 +76,20 @@
   color: var(--miss);
   cursor: pointer;
 }
-.miss-note:hover {
+.strip-miss:hover {
   background: color-mix(in srgb, var(--miss) 22%, transparent);
 }
-@keyframes piece-breathe {
+@keyframes strip-breathe {
   50% {
     opacity: 0.5;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .piece.is-live {
+  .strip-piece.is-live {
     animation: none;
   }
 }
-.marks {
+.strip-legend {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
@@ -138,58 +100,58 @@
   font-size: var(--text-meta);
   white-space: nowrap;
 }
-.marks li {
+.strip-legend li {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
 }
-.marks-swatch {
+.strip-swatch {
   flex: none;
   inline-size: 12px;
   block-size: 6px;
   border-radius: 1.5px;
   background: var(--piece);
 }
-.marks-swatch.is-work {
+.strip-swatch.is-work {
   --piece: var(--work);
 }
-.marks-swatch.is-idle {
+.strip-swatch.is-idle {
   --piece: var(--idle);
 }
-.marks-swatch.is-hit {
+.strip-swatch.is-hit {
   --piece: var(--hit);
 }
-.marks-swatch.is-part {
+.strip-swatch.is-part {
   --piece: repeating-linear-gradient(
     135deg,
     var(--hit) 0 3px,
     color-mix(in srgb, var(--hit) 35%, transparent) 3px 5px
   );
 }
-.marks-swatch.is-miss {
+.strip-swatch.is-miss {
   --piece: var(--miss);
 }
-.marks-swatch.is-fail {
+.strip-swatch.is-fail {
   --piece: var(--danger);
   inline-size: 6px;
   block-size: 10px;
 }
-.marks-swatch.is-live {
+.strip-swatch.is-live {
   --piece: var(--running);
 }
-.marks-swatch.is-wait {
+.strip-swatch.is-wait {
   --piece: var(--queued);
   block-size: 2px;
 }
-.marks-swatch.is-crit {
+.strip-swatch.is-crit {
   --piece: var(--muted);
   inline-size: 16px;
   block-size: 1.5px;
 }
-.marks-swatch.is-left {
+.strip-swatch.is-left {
   --piece: var(--line-strong);
 }
-.marks-swatch.is-now {
+.strip-swatch.is-now {
   inline-size: 0;
   block-size: 10px;
   border-inline-start: 1px dashed var(--running);

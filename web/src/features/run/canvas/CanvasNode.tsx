@@ -6,6 +6,7 @@ import type { RunCaches } from '../../performance/cacheUses'
 import { didRun, groupLook, isWaiting, jobDuration } from '../derive'
 import type { Placed } from './layout'
 import {
+  FOOT,
   hasNotes,
   legNameWidth,
   longestOf,
@@ -45,12 +46,12 @@ const timeOf = (job: JobView, drift: number): string =>
 const NoteLine = ({ box, notes }: { box: Box; notes: Notes }) => (
   <span className={notes.hit > 0 && notes.miss > 0 && notes.wait > 0 ? 'cv-notes is-full' : 'cv-notes'}>
     {notes.hit > 0 ? (
-      <span className="note is-hit">
-        <span className="note-figure">
+      <span className="strip-note is-hit">
+        <span className="strip-figure">
           <Icon name="bolt" size={12} />
           {notes.hit}
         </span>
-        <span className="note-word">hit</span>
+        <span className="strip-word">hit</span>
       </span>
     ) : null}
     <MissNote
@@ -62,15 +63,15 @@ const NoteLine = ({ box, notes }: { box: Box; notes: Notes }) => (
     />
     {notes.wait > 0 ? (
       <span
-        className="note is-wait"
+        className="strip-note is-wait"
         data-full={`Waited ${duration(notes.wait)} for a runner`}
         data-note={box.legs.length > 1 ? 'The longest wait of these jobs' : ''}
       >
-        <span className="note-figure">
+        <span className="strip-figure">
           <Icon name="clock" size={12} />
           {duration(notes.wait)}
         </span>
-        <span className="note-word">waiting</span>
+        <span className="strip-word">waiting</span>
       </span>
     ) : null}
   </span>
@@ -189,7 +190,7 @@ export const CanvasNode = memo(({ box, at, caches, drift, picked, stop, after, d
         </ul>
       )}
       {!single && hasNotes(notes) ? (
-        <div className="cv-foot" data-job={open.id}>
+        <div className="cv-foot" style={{ blockSize: FOOT }} data-job={open.id}>
           <NoteLine box={box} notes={notes} />
         </div>
       ) : null}
