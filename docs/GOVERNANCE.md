@@ -65,10 +65,10 @@ With `platform.settings: database` (implied by `platform.mode: ha`) the access b
 ## Retention
 
 ```json
-"retention": {"runs_days": 365, "samples_days": 30, "logs_days": 7, "audit_days": 365}
+"retention": {"runs_days": 365, "samples_days": 30, "logs_days": 7, "audit_days": 365, "e2e_days": 90}
 ```
 
-A field left out or `0` takes the default (the legacy `retention_days.samples` and `.analyses` still seed `samples_days` and `runs_days`). `-1` keeps that kind forever. Every other value must be at least 1, and `audit_days` at least 30. `runs_days` also removes the analyses of the runs.
+A field left out or `0` takes the default (the legacy `retention_days.samples` and `.analyses` still seed `samples_days` and `runs_days`). `-1` keeps that kind forever. Every other value must be at least 1, and `audit_days` at least 30. `runs_days` also removes the analyses of the runs. `e2e_days` removes the stored end-to-end results (outcomes, error text, steps and media metadata; the media themselves live in GitHub artifacts).
 
 In Postgres `samples` is partitioned by day (UTC): the sweeper creates `platform.postgres.partitions.ahead_days` (default 7) partitions ahead and drops each partition whose whole day ends at or before the `samples_days` cutoff, so expiry costs no row deletes and leaves no bloat. A sample therefore lives up to one day longer than `samples_days`. A sample whose day has no partition (a skewed runner clock, or a day before the first partition) goes to the `samples_default` partition; the sweeper deletes the rows of that partition older than the cutoff. The maintainer runs at start and daily on every pod; both calls take an advisory lock, so it is idempotent and safe to run concurrently. File and memory stores still prune rows. `audit` and `runs` are not partitioned: the audit chain must not be dropped by partition and the `runs` primary key has no time column.
 

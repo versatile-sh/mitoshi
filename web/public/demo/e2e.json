@@ -1,0 +1,836 @@
+{
+ "runs": [
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322554217,
+   "run_attempt": 1,
+   "run_number": 1117,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c",
+   "ref_class": "default",
+   "at": "2026-12-18T15:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 33870,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2
+    ],
+    "missing": [
+     3
+    ]
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 21,
+    "failed": 2,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": 1
+   }
+  },
+  {
+   "repo": "versatile-sh/shinsoku",
+   "run_id": 50322554218,
+   "run_attempt": 1,
+   "run_number": 412,
+   "workflow": "browser tests",
+   "branch": "feat/profile",
+   "sha": "84a516841ba77a5b4648de2cd0dfcb30ea46dbb4",
+   "ref_class": "pr",
+   "at": "2026-12-18T13:08:00.000Z",
+   "framework": "cypress",
+   "version": "16.6.0",
+   "source": "cypress-results",
+   "limited": false,
+   "duration_ms": 21750,
+   "projects": [
+    "chrome"
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 5,
+    "passed": 2,
+    "failed": 1,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322554219,
+   "run_attempt": 1,
+   "run_number": 1116,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "da4b9237bacccdf19c0760cab7aec4a8359010b0",
+   "ref_class": "default",
+   "at": "2026-12-18T10:08:00.000Z",
+   "framework": "playwright",
+   "source": "junit",
+   "limited": true,
+   "duration_ms": null,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 26,
+    "passed": 22,
+    "failed": 2,
+    "flaky": null,
+    "skipped": 2,
+    "not_run": null
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322551217,
+   "run_attempt": 1,
+   "run_number": 1115,
+   "workflow": "e2e",
+   "branch": "fix/checkout",
+   "sha": "77de68daecd823babbb58edb1c8e14d7106e83bb",
+   "ref_class": "pr",
+   "at": "2026-12-17T18:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 46455,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 23,
+    "failed": 2,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322550217,
+   "run_attempt": 1,
+   "run_number": 1114,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "1b6453892473a467d07372d45eb05abc2031647a",
+   "ref_class": "default",
+   "at": "2026-12-17T11:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 37812,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 23,
+    "failed": 2,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322549217,
+   "run_attempt": 1,
+   "run_number": 1113,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "ac3478d69a3c81fa62e60f5c3696165a4e5e6ac4",
+   "ref_class": "default",
+   "at": "2026-12-17T04:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 46120,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 25,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322548217,
+   "run_attempt": 1,
+   "run_number": 1112,
+   "workflow": "e2e",
+   "branch": "fix/checkout",
+   "sha": "c1dfd96eea8cc2b62785275bca38ac261256e278",
+   "ref_class": "pr",
+   "at": "2026-12-16T21:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 43867,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 25,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322547217,
+   "run_attempt": 1,
+   "run_number": 1111,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "902ba3cda1883801594b6e1b452790cc53948fda",
+   "ref_class": "default",
+   "at": "2026-12-16T14:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 38929,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 24,
+    "failed": 0,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322546217,
+   "run_attempt": 1,
+   "run_number": 1110,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "fe5dbbcea5ce7e2988b8c69bcfdfde8904aabc1f",
+   "ref_class": "default",
+   "at": "2026-12-16T07:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 46179,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 23,
+    "failed": 2,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322545217,
+   "run_attempt": 1,
+   "run_number": 1109,
+   "workflow": "e2e",
+   "branch": "fix/checkout",
+   "sha": "0ade7c2cf97f75d009975f4d720d1fa6c19f4897",
+   "ref_class": "pr",
+   "at": "2026-12-16T00:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 46528,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 25,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322544217,
+   "run_attempt": 1,
+   "run_number": 1108,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "b1d5781111d84f7b3fe45a0852e59758cd7a87e5",
+   "ref_class": "default",
+   "at": "2026-12-15T17:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 40078,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 22,
+    "failed": 2,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322543217,
+   "run_attempt": 1,
+   "run_number": 1107,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "17ba0791499db908433b80f37c5fbc89b870084b",
+   "ref_class": "default",
+   "at": "2026-12-15T10:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 45974,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 25,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322542217,
+   "run_attempt": 1,
+   "run_number": 1106,
+   "workflow": "e2e",
+   "branch": "fix/checkout",
+   "sha": "7b52009b64fd0a2a49e6d8a939753077792b0554",
+   "ref_class": "pr",
+   "at": "2026-12-15T03:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 37976,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 24,
+    "failed": 0,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322541217,
+   "run_attempt": 1,
+   "run_number": 1105,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "bd307a3ec329e10a2cff8fb87480823da114f8f4",
+   "ref_class": "default",
+   "at": "2026-12-14T20:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 45133,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 23,
+    "failed": 2,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322540217,
+   "run_attempt": 1,
+   "run_number": 1104,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "fa35e192121eabf3dabf9f5ea6abdbcbc107ac3b",
+   "ref_class": "default",
+   "at": "2026-12-14T13:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 42146,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 23,
+    "failed": 2,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322539217,
+   "run_attempt": 1,
+   "run_number": 1103,
+   "workflow": "e2e",
+   "branch": "fix/checkout",
+   "sha": "f1abd670358e036c31296e66b3b66c382ac00812",
+   "ref_class": "pr",
+   "at": "2026-12-14T06:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 44424,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 23,
+    "failed": 1,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322538217,
+   "run_attempt": 1,
+   "run_number": 1102,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "1574bddb75c78a6fd2251d61e2993b5146201319",
+   "ref_class": "default",
+   "at": "2026-12-13T23:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 41070,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 25,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322537217,
+   "run_attempt": 1,
+   "run_number": 1101,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "0716d9708d321ffb6a00818614779e779925365c",
+   "ref_class": "default",
+   "at": "2026-12-13T16:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 40999,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 24,
+    "failed": 0,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322536217,
+   "run_attempt": 1,
+   "run_number": 1100,
+   "workflow": "e2e",
+   "branch": "fix/checkout",
+   "sha": "9e6a55b6b4563e652a23be9d623ca5055c356940",
+   "ref_class": "pr",
+   "at": "2026-12-13T09:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 41919,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 24,
+    "failed": 0,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322535217,
+   "run_attempt": 1,
+   "run_number": 1099,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "b3f0c7f6bb763af1be91d9e74eabfeb199dc1f1f",
+   "ref_class": "default",
+   "at": "2026-12-13T02:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 42627,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 23,
+    "failed": 2,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": 0
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322534217,
+   "run_attempt": 1,
+   "run_number": 1098,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "91032ad7bbcb6cf72875e8e8207dcfba80173f7c",
+   "ref_class": "default",
+   "at": "2026-12-12T19:08:00.000Z",
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "limited": false,
+   "duration_ms": 46977,
+   "projects": [
+    "chromium",
+    "firefox"
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2,
+     3
+    ],
+    "missing": []
+   },
+   "totals": {
+    "tests": 26,
+    "passed": 24,
+    "failed": 1,
+    "flaky": 0,
+    "skipped": 1,
+    "not_run": 0
+   }
+  }
+ ],
+ "run_count": 21,
+ "pass_rate": 0.4286,
+ "flaky_rate": 0.4,
+ "p50_ms": 42146,
+ "totals": {
+  "tests": 525,
+  "passed": 473,
+  "failed": 21,
+  "flaky": null,
+  "skipped": 22,
+  "not_run": null
+ },
+ "trend": [
+  {
+   "day": "2026-12-12",
+   "runs": 1,
+   "pass_rate": 0.0,
+   "flaky_rate": 0.0,
+   "p50_ms": 46977
+  },
+  {
+   "day": "2026-12-13",
+   "runs": 4,
+   "pass_rate": 0.75,
+   "flaky_rate": 0.5,
+   "p50_ms": 41070
+  },
+  {
+   "day": "2026-12-14",
+   "runs": 3,
+   "pass_rate": 0.0,
+   "flaky_rate": 0.3333,
+   "p50_ms": 44424
+  },
+  {
+   "day": "2026-12-15",
+   "runs": 3,
+   "pass_rate": 0.6667,
+   "flaky_rate": 0.6667,
+   "p50_ms": 40078
+  },
+  {
+   "day": "2026-12-16",
+   "runs": 4,
+   "pass_rate": 0.75,
+   "flaky_rate": 0.25,
+   "p50_ms": 43867
+  },
+  {
+   "day": "2026-12-17",
+   "runs": 3,
+   "pass_rate": 0.3333,
+   "flaky_rate": 0.0,
+   "p50_ms": 46120
+  },
+  {
+   "day": "2026-12-18",
+   "runs": 3,
+   "pass_rate": 0.0,
+   "flaky_rate": 1.0,
+   "p50_ms": 21750
+  }
+ ],
+ "coverage": {
+  "repos": 2,
+  "runs": 21,
+  "runs_limited": 1,
+  "runs_missing_shards": 1,
+  "truncated": false,
+  "runs_per_repo": 200,
+  "stored_history": true
+ }
+}

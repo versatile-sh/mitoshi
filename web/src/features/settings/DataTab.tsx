@@ -23,7 +23,7 @@ export const DataTab = ({ doc }: { doc: SettingsDoc }) => {
   }
   return (
     <div className="st-cols fill-grid">
-      <Cell size="fill" title="Store" info="Where runs, samples and analyses are kept.">
+      <Cell size="grow" title="Store" info="Where runs, samples and analyses are kept.">
         <div className="st-stack">
           <KeyValueList
             items={[
@@ -39,6 +39,9 @@ export const DataTab = ({ doc }: { doc: SettingsDoc }) => {
                     { key: 'sample retention', value: keep(retention.samplesDays) },
                     { key: 'log retention', value: keep(retention.logsDays) },
                     { key: 'audit retention', value: keep(retention.auditDays) },
+                    ...(retention.e2eDays === 0
+                      ? []
+                      : [{ key: 'end-to-end test retention', value: keep(retention.e2eDays) }]),
                     { key: 'sweep', value: retention.enforced ? 'Enforced' : 'Not enforced' },
                   ]
                 : [
@@ -52,7 +55,7 @@ export const DataTab = ({ doc }: { doc: SettingsDoc }) => {
           />
         </div>
       </Cell>
-      <Cell size="fill" title="Caches" info="Short-lived copies that spare the GitHub API.">
+      <Cell size="grow" title="Caches" info="Short-lived copies that spare the GitHub API.">
         <div className="st-stack">
           {server.error ? (
             <Banner tone="danger">

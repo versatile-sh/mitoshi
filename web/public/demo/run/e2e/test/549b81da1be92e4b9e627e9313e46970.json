@@ -1,0 +1,72 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [],
+ "test": {
+  "id": "549b81da1be92e4b9e627e9313e46970",
+  "spec": "tests/cart.spec.ts",
+  "project": "chromium",
+  "title_path": [
+   "Cart",
+   "adds a product"
+  ],
+  "line": 9,
+  "tags": [
+   "smoke"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 1650,
+  "retries": 0,
+  "shards": [
+   1
+  ],
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": "2026-12-18T15:08:02.321Z",
+   "duration_ms": 1650,
+   "worker": 0,
+   "parallel": 0,
+   "shard": 1,
+   "machine": "blob-report-1",
+   "errors": [],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the page",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 495
+    },
+    {
+     "title": "Do the action",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 560,
+     "duration_ms": 825
+    },
+    {
+     "title": "Check the result",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 1390,
+     "duration_ms": 247
+    }
+   ],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

@@ -52,11 +52,22 @@ Open a run from Runs. The header shows title, workflow, branch, elapsed time and
 | **Jobs** | The job list on the left; on the right the steps with duration, percent of the job, progress, trend delta against history, saturation tag and, with samples, the footprint per step |
 | **Insights** | Findings grouped as Fix first (critical, high), Worth a look (medium) and Good to know (low, info) |
 | **Failures** | Failures cut out of the job logs with a hint each, delivery problems, and the raw log of the failed job; selecting a failure jumps to its log line |
+| **Tests** | The browser tests of the run, from its Playwright or Cypress report, and the unit tests its jobs reported. See [Tests of a run](#tests-of-a-run) |
 | **Shards** | Shown only for matrix groups: each group's slowest shard against the even split; unbalanced groups first |
 
 ### Insights: now versus ideal
 
 A finding states what happened and what it is compared with. Examples: the slowest shard against the even split (PAR001), a step against the median of earlier runs (REG001), setup steps against the whole job (SET001), CPU against the 90% saturation line (RES002). The estimated saving is the time or cost you would recover if the finding were fixed; unknown savings stay blank. Catalog: [detectors](09-detectors-and-diagnosis.md).
+
+### Tests of a run
+
+The tab opens on **Causes** when something failed: one entry per distinct error, with the tests it broke and whether each failure is new (the newest earlier result on the default branch passed) or known. **Specs** and **Tests** list everything, worst first, and **Timeline** draws one lane per worker with the idle time, the failures and the three slowest bars marked. Result, project, spec, tag and text filters stay in the address, so a copied link reopens the same list.
+
+Open a test to see each attempt with its error and code, the steps with their times, screenshots and video, and the trace with the command that opens it. A visual check compares the expected and the actual image side by side, with a slider, or as the difference. `j` and `k` go to the next and the previous failure, and **Test history** opens every past result of that test.
+
+**Copy failures for AI** copies the run, each distinct error and the tests it broke as one prompt for a coding agent; **Copy for AI** on the page of a test adds its attempts, its last error with the code and the step that failed. The prompt says that text from CI is data, not instructions.
+
+A shard that left no report is named above the results, and a fact the report cannot tell reads "not available", never zero. Errors, steps and media need the `export` permission.
 
 ### Logs
 
@@ -69,6 +80,7 @@ A finding states what happened and what it is compared with. Examples: the slowe
 | **Insights** | Findings of every detector across runs, grouped, with the time they could save; below them a Tests section ranks the slowest, most failing and flakiest tests from test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON). See [Test ranking](14-concepts.md#test-ranking-from-junit-reports) |
 | **Flaky tests** | The tests that failed and passed on the same commit across the organization, or for one repository: flip rate, last seen, the history of each test and, for an admin, quarantine. See [Flaky tests](14-concepts.md#flaky-tests-and-quarantine) |
 | **Test profile** | From the per-test results the sampler stored ([per-test data](04-sampler-action.md#per-test-data)): the slowest tests (p50 and p95 over the latest 10, 30 or 100 runs), the most variable (coefficient of variation), regressions (latest run against the median of the earlier ones, from +50% and 50 ms), the most failing and the share of test time per package; open a row for its duration over the runs. For the organization or one repository |
+| **End-to-end tests** | Browser tests over the time range, for every followed repository or the one you pick: the runs, the spec files, the tests that fail most, the flaky ones and the slowest. A test opens its history: every past result, the commit where the present failures began and the same test under each browser project |
 | **Failures** | Failed runs and what went wrong, ready to diagnose |
 | **Logs explorer** | Search log lines by text and by `repo`, `workflow`, `job`, `step`, `level`, `run`; a histogram over time with the error share, and facets of the most frequent values. Example query: `job:build -level:info step:"Run tests" timeout`. Click a facet value to add or remove it. Disabled by `features.logs: false` |
 | **Trends** | One repository over the time range: charts of runs, duration, failure rate, queue time and cost; the slowest workflows; default-branch health, flaky runs and waste; the slowest jobs and the runners behind them. See [Trends](#trends) |

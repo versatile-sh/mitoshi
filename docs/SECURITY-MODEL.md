@@ -53,6 +53,16 @@ Optional (`platform.blobs`, `platform.logs`, see [CONFIG.md](CONFIG.md#blob-stor
 - **Partitions.** `sample_chunks` and `log_chunks` are partitioned like `samples`, created and dropped through `SECURITY DEFINER` functions with a fixed `search_path`, `EXECUTE` granted to `mitoshi_app` only.
 - **Known limit.** An object whose reference was renewed while the sweeper was deleting it can leave a reference with no object; readers fall back to the source (GitHub) when the object is missing, so nothing is returned wrongly.
 
+## End-to-end results and media
+
+[End-to-end reports](guide/27-end-to-end-tests.md) come from CI and may be written by a pull request from a fork, so every byte is treated as hostile.
+
+- **Reading.** Archives are read with caps on entries, on unpacked bytes counted while reading (never the declared size), on tests, steps and text. Absolute paths, `..`, backslashes, links, encrypted entries and duplicate names are left out, and no entry is written under its own name. Text loses its control and escape codes and is shown as text. A ranking reads stored runs up to a limit of runs, results and text, so many such reports do not fill the memory of the server.
+- **Storage requests.** The short-lived URL GitHub signs for an artifact stays in memory and never reaches a log, an error or the browser. The GitHub token is not sent to it, only HTTPS is followed, and with github.com a private or loopback address is refused.
+- **Media.** A client sends an opaque media id, which only the stored index of the authorised run resolves; it can name no path, artifact or URL. PNG, JPEG, WebP, GIF, WebM and MP4, recognised by their bytes, are shown; anything else is an attachment. Every answer has `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff` and a same-origin resource policy. No report page and no trace viewer is served. Requests are limited per person, and a download is audited as `e2e.download`.
+- **Permission.** Results need `read_runs`; error text, steps and media need `export` too, because a screen can show data that GitHub does not mask.
+- **At rest.** `e2e_runs`, `e2e_tests` and `e2e_media` force row-level security with the tenant policy and are part of the erasure of a repository and of an organisation, together with the cached reading of each artifact. `tests.media: off` serves no media.
+
 ## Assistant retrieval
 
 `search_logs` in the assistant uses `internal/ai/retrieval` over `log_chunks` and, when embeddings are on, `chunk_embeddings`.
@@ -70,6 +80,7 @@ Optional (`platform.blobs`, `platform.logs`, see [CONFIG.md](CONFIG.md#blob-stor
 | Runs and analyses | 365 days | `retention.runs_days` |
 | Runner samples | 30 days | `retention.samples_days` |
 | Job logs | 7 days | `retention.logs_days` |
+| End-to-end results: outcomes, error text, steps, media metadata | 90 days | `retention.e2e_days` |
 | Audit entries | 365 days, at least 30 | `retention.audit_days` |
 | Assistant conversations and messages | 30 days | the organization's `retention_days` setting (`PUT /api/admin/ai`); swept hourly |
 

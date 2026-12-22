@@ -37,7 +37,7 @@ func flakyRows(in []model.FlakyTest, limit int) []flakyRow {
 			break
 		}
 		u := map[string]string{
-			"suite": clipText(t.Suite, clipLine), "name": clipText(t.Name, clipLine), "file": clipText(t.File, clipLine), "workflow": clipText(t.Workflow, clipLine),
+			"suite": clipText(t.Suite, clipLine), "name": clipText(t.Name, clipLine), "project": clipText(t.Project, clipLine), "file": clipText(t.File, clipLine), "workflow": clipText(t.Workflow, clipLine),
 		}
 		if t.Quarantine != nil {
 			u["reason"] = clipText(t.Quarantine.Reason, clipMessage)

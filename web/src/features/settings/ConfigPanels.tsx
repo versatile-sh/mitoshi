@@ -20,7 +20,7 @@ const Panels = ({ config }: { config: Json }) => {
       />
     )
   return (
-    <Table>
+    <Table className="st-panels">
       <thead>
         <tr>
           <th scope="col">Id</th>
@@ -63,10 +63,12 @@ const Features = ({ config }: { config: Json }) => {
 
 /** Dashboard panels and feature flags, which only the configuration file changes. */
 export const ConfigPanels = () => (
-  <ConfigGate title="Dashboard">
+  <ConfigGate title="Dashboard and features">
     {(raw) => (
-      <Cell title="Dashboard and features" info="Set in the configuration file; shown here read only."
-        size="fill"
+      <Cell
+        title="Dashboard and features"
+        info="Set in the configuration file; shown here read only."
+        size="grow"
       >
         <div className="st-stack">
           <Features config={raw} />

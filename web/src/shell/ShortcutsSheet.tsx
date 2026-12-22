@@ -15,6 +15,8 @@ const rows: Row[] = [
   { keys: ['g', 't'], text: 'Go to Trends' },
   { keys: ['g', 'm'], text: 'Go to Local runs' },
   { keys: ['g', 's'], text: 'Go to Settings' },
+  { keys: ['j'], text: 'On a test of a run, go to the next failure' },
+  { keys: ['k'], text: 'On a test of a run, go to the previous failure' },
   { keys: ['a'], text: 'Ask Mitoshi, when the assistant is turned on' },
   {
     keys: ['Alt', 'S'],

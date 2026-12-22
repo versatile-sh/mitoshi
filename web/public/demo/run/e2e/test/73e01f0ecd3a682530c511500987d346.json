@@ -1,0 +1,73 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [],
+ "test": {
+  "id": "73e01f0ecd3a682530c511500987d346",
+  "spec": "tests/checkout.spec.ts",
+  "project": "firefox",
+  "title_path": [
+   "Checkout",
+   "pays with a saved card"
+  ],
+  "line": 14,
+  "tags": [
+   "smoke",
+   "payments"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 5026,
+  "retries": 0,
+  "shards": [
+   2
+  ],
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": "2026-12-18T15:08:22.112Z",
+   "duration_ms": 5026,
+   "worker": 6,
+   "parallel": 0,
+   "shard": 2,
+   "machine": "blob-report-2",
+   "errors": [],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the page",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 1507
+    },
+    {
+     "title": "Do the action",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 1572,
+     "duration_ms": 2513
+    },
+    {
+     "title": "Check the result",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 4090,
+     "duration_ms": 753
+    }
+   ],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

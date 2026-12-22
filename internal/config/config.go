@@ -131,15 +131,25 @@ const MaxFollowed = 200
 // MaxArtifactGlobs is the most patterns a file may list under tests.artifact_globs.
 const MaxArtifactGlobs = 16
 
-// DefaultArtifactGlobs are the artifact name patterns read as JUnit test reports when a file sets none.
-var DefaultArtifactGlobs = []string{"*junit*", "*test-results*"}
+// DefaultArtifactGlobs are the artifact name patterns read as test reports when a file sets none.
+var DefaultArtifactGlobs = []string{"*junit*", "*test-results*", "*playwright*", "*blob-report*", "*cypress*"}
+
+// The values of tests.media.
+const (
+	MediaOff      = "off"
+	MediaOnDemand = "on_demand"
+)
 
 // Tests configures per-test reports read from run artifacts.
 type Tests struct {
 	ArtifactGlobs []string
+	Media         string
 }
 
-// TestArtifactGlobs returns the artifact name patterns to read as JUnit reports; a nil receiver gives the defaults.
+// TestMedia reports whether the media of browser tests may be opened; it is on unless the file turns it off.
+func (c *Config) TestMedia() bool { return c == nil || c.Tests.Media != MediaOff }
+
+// TestArtifactGlobs returns the artifact name patterns to read as test reports; a nil receiver gives the defaults.
 func (c *Config) TestArtifactGlobs() []string {
 	if c == nil || len(c.Tests.ArtifactGlobs) == 0 {
 		return DefaultArtifactGlobs
@@ -431,7 +441,13 @@ func (d *decoder) top(root *node, c *Config) {
 }
 
 func (d *decoder) tests(p pair, c *Config) {
-	f := d.fields(p.val, "tests", "artifact_globs")
+	f := d.fields(p.val, "tests", "artifact_globs", "media")
+	if mp, ok := f["media"]; ok {
+		if c.Tests.Media, ok = d.text(mp, "tests.media"); ok && c.Tests.Media != MediaOff && c.Tests.Media != MediaOnDemand {
+			d.fail(mp.line, "tests.media must be %s or %s", MediaOff, MediaOnDemand)
+			return
+		}
+	}
 	gp, ok := f["artifact_globs"]
 	if !ok {
 		return

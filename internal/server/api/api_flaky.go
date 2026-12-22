@@ -23,11 +23,13 @@ func observationsOf(runs []runTests) []flaky.Observation {
 		if rt.Run.CompletedAt != nil {
 			at = *rt.Run.CompletedAt
 		}
+		uploads := flaky.UploadsOf(rt.Run, rt.Tests.Cases)
 		for _, c := range rt.Tests.Cases {
+			artifact, execution := uploads.Of(c)
 			out = append(out, flaky.Observation{
 				Repo: rt.Run.Repo, Workflow: rt.Run.Workflow, Suite: c.Suite, Name: c.Name, File: c.File,
 				RunID: rt.Run.ID, Attempt: rt.Run.Attempt, SHA: rt.Run.SHA, Branch: rt.Run.Branch, At: at,
-				Status: c.Status, InReport: c.Flaky,
+				Status: c.Status, InReport: c.Flaky, Project: c.Project, Artifact: artifact, ArtifactID: execution,
 			})
 		}
 	}
@@ -40,9 +42,11 @@ func scanCoverage(scan testScan) model.TestsCoverage {
 		c.RunsScanned++
 		if rt.Tests.Artifacts == 0 {
 			c.RunsWithoutReports++
+			addSkipped(&c, rt.Tests)
 			continue
 		}
 		c.RunsWithReports++
+		addSkipped(&c, rt.Tests)
 		c.Cases += len(rt.Tests.Cases)
 	}
 	return scan.coverage(c)

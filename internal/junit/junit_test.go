@@ -93,18 +93,21 @@ func TestParseZipSkipsUnsafeAndNonXMLEntries(t *testing.T) {
 		"notes.txt":       report,
 		"results/bad.xml": "<testsuite",
 	})
-	cases, err := junit.ParseZip(raw)
+	cases, notes, err := junit.ParseZip(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(cases) != 6 {
 		t.Fatalf("only the safe xml entry counts, got %d", len(cases))
 	}
+	if len(notes) != 1 || notes[0].Reason != model.SkipFailed || notes[0].Count != 1 {
+		t.Errorf("the malformed report must be counted, got %+v", notes)
+	}
 }
 
 func TestParseZipRefusesOversizedArchive(t *testing.T) {
 	t.Parallel()
-	if _, err := junit.ParseZip(make([]byte, junit.MaxArtifactBytes+1)); !errors.Is(err, junit.ErrTooLarge) {
+	if _, _, err := junit.ParseZip(make([]byte, junit.MaxArtifactBytes+1)); !errors.Is(err, junit.ErrTooLarge) {
 		t.Fatalf("err = %v", err)
 	}
 }

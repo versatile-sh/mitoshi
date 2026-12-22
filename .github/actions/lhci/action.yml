@@ -1,5 +1,5 @@
 name: lhci
-description: One Lighthouse CI run of a config, rerun only when Chrome fails to record the trace
+description: One Lighthouse CI run of a config, with the phone calibrated to the speed of the runner
 
 inputs:
   working-directory:
@@ -17,12 +17,4 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         PRESET: ${{ inputs.preset }}
-      run: |
-        args=(--config=lighthouserc.json "--upload.outputDir=.lighthouseci/$PRESET")
-        if [ "$PRESET" = desktop ]; then args+=(--collect.settings.preset=desktop); fi
-        for attempt in 1 2 3; do
-          if npx --yes @lhci/cli@0.15.1 autorun "${args[@]}" 2>&1 | tee lhci.log; then exit 0; fi
-          grep -q NO_NAVSTART lhci.log || exit 1
-          echo "::warning::Chrome did not record the trace (NO_NAVSTART), attempt $attempt of 3"
-        done
-        exit 1
+      run: bash "$GITHUB_ACTION_PATH/run.sh" "$PRESET" lighthouserc.json

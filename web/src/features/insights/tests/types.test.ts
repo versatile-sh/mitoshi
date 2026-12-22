@@ -30,6 +30,18 @@ describe('readTests', () => {
     })
   })
 
+  describe('with the project of a browser test and reports that were left out', () => {
+    it('keeps both, and reads a body of an older server without them', () => {
+      const row = { repo: 'o/r', suite: 's', name: 't' }
+      const skipped = [{ reason: 'expired', count: 1 }]
+      const r = readTests({ slowest: [{ ...row, project: 'webkit' }, row], coverage: { skipped } })
+      expect(r.slowest[0]?.project).toBe('webkit')
+      expect(r.slowest[1]).not.toHaveProperty('project')
+      expect(r.coverage.skipped).toEqual(skipped)
+      expect(readTests({}).coverage.skipped).toEqual([])
+    })
+  })
+
   describe('with vtc fields', () => {
     it('reads the cache summary and the per-test retries', () => {
       const r = readTests({

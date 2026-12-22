@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { duration } from '../../../lib/format'
 import { pct } from '../../../lib/format'
+import { skippedText } from '../../../model/skipped'
 import { Badge, Cell, Empty, ErrorState, Skeleton, Table, Th } from '../../../ui'
 import { ClipText } from '../../fleet/ClipText'
 import { GuidedEmpty, docsAction } from '../../onboarding/empty'
@@ -10,23 +11,31 @@ import './tests.css'
 
 const rate = (t: TestStat): string => `${t.failed}/${t.runs}`
 
-const NoReports = ({ globs }: { globs: string[] }) => (
-  <GuidedEmpty
-    title="No JUnit reports found"
-    why={
-      <>
-        Upload the test report with <span className="mono">actions/upload-artifact</span> under a name that
-        matches <span className="mono">{globs.join(', ') || '*junit*'}</span>, for example{' '}
-        <span className="mono">name: junit-results</span>.
-      </>
-    }
-    action={docsAction('CONFIG.md', 'Configure the artifact names', '#tests')}
-  />
-)
+const NoReports = ({ coverage: { globs, skipped } }: { coverage: TestsCoverage }) =>
+  skipped.length > 0 ? (
+    <GuidedEmpty
+      title="No test report could be used"
+      why={`The runs have test reports, but each one was left out: ${skippedText(skipped)}.`}
+      action={docsAction('CONFIG.md', 'Configure the test reports', '#tests')}
+    />
+  ) : (
+    <GuidedEmpty
+      title="No JUnit reports found"
+      why={
+        <>
+          Upload the test report with <span className="mono">actions/upload-artifact</span> under a name that
+          matches <span className="mono">{globs.join(', ') || '*junit*'}</span>, for example{' '}
+          <span className="mono">name: junit-results</span>.
+        </>
+      }
+      action={docsAction('CONFIG.md', 'Configure the artifact names', '#tests')}
+    />
+  )
 
 const coverageNote = (c: TestsCoverage): string =>
   `${c.runs_with_reports} of ${c.runs_scanned} runs had a report` +
   (c.runs_failed > 0 ? `, ${c.runs_failed} could not be read` : '') +
+  (c.skipped.length > 0 ? `, reports left out: ${skippedText(c.skipped)}` : '') +
   (c.truncated ? ', newest runs only' : '')
 
 const vtcNote = (v: VtcSummary): string =>
@@ -82,16 +91,17 @@ const Ranking = ({
         </thead>
         <tbody>
           {rows.map((t) => (
-            <tr key={`${t.repo}#${t.workflow}#${t.suite}#${t.name}#${t.file ?? ''}`}>
+            <tr key={`${t.repo}#${t.workflow}#${t.suite}#${t.name}#${t.project ?? ''}#${t.file ?? ''}`}>
               <td>
                 <ClipText
                   className="tests-name"
-                  tip={`${t.suite} · ${t.name}${t.file ? ` (${t.file})` : ''}`}
+                  tip={`${[t.suite, t.name, t.project].filter(Boolean).join(' · ')}${t.file ? ` (${t.file})` : ''}`}
                 >
                   {t.name}
                 </ClipText>
                 <span className="tests-sub">
                   <ClipText className="tests-suite mono muted">{t.suite}</ClipText>
+                  {t.project ? <Badge tone="neutral">{t.project}</Badge> : null}
                   {t.vtc && (
                     <Badge tone="info" title="Read from a vtc run record">
                       vtc
@@ -130,7 +140,7 @@ export const TestsSection = () => {
   if (data.coverage.runs_with_reports === 0)
     return (
       <Cell id="insights-tests" title="Tests" meta={coverageNote(data.coverage)} data={[]}>
-        <NoReports globs={data.coverage.globs} />
+        <NoReports coverage={data.coverage} />
       </Cell>
     )
   const meta = coverageNote(data.coverage) + vtcNote(data.vtc)

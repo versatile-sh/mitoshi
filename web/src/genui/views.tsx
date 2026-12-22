@@ -24,6 +24,7 @@ import { SavingsPanel } from '../features/insights/SavingsPanel'
 import '../features/insights/insights.css'
 import { RunsTable } from '../features/runs/RunsTable'
 import '../features/runs/runs.css'
+import { Fact } from './Fact'
 import type {
   AnalysisResult,
   CompareResult,
@@ -103,13 +104,6 @@ export const TrendSeriesView = ({ data }: { data: TrendSeriesResult }) => (
     />
     <figcaption className="muted">{data.label}</figcaption>
   </figure>
-)
-
-const Fact = ({ label, value }: { label: string; value: string }) => (
-  <div className="genui-fact">
-    <dt className="muted">{label}</dt>
-    <dd className="mono">{value}</dd>
-  </div>
 )
 
 export const AnalysisView = ({ data }: { data: AnalysisResult }) => {

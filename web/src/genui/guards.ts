@@ -4,6 +4,15 @@ import { isRecord } from '../lib/record'
 import type { Failure, FailureKind } from '../features/diagnosis/types'
 import { isFindingGroup } from '../features/insights/types'
 import type { FindingGroup } from '../features/insights/types'
+import {
+  attemptStatuses,
+  outcomes,
+  type AttemptStatus,
+  type Framework,
+  type Outcome,
+  type Shards,
+  type Totals,
+} from '../features/e2e/types'
 
 export type InsightResult = { groups: FindingGroup[]; analysed?: number }
 export type FindingResult = { findings: Finding[] }
@@ -243,3 +252,174 @@ export const isPrChecksResult = (v: unknown): v is PrChecksResult =>
   typeof v['pr']['state'] === 'string' &&
   Array.isArray(v['checks']) &&
   v['checks'].every(isPrCheck)
+
+type E2ENamed = { id: string; spec: string; project: string; title: string }
+export type E2ETestLine = E2ENamed & {
+  outcome: Outcome
+  duration_ms: number | null
+  retries: number | null
+}
+export type E2ERunLine = {
+  repo: string
+  run_id: number
+  run_attempt: number
+  framework: Framework
+  totals: Totals
+  workflow: string
+  branch: string
+  projects: string
+}
+export type E2ERunsResult = {
+  runs: E2ERunLine[]
+  total: number
+  pass_rate: number | null
+  flaky_rate: number | null
+  p50_ms: number | null
+}
+export type E2EToolLine = {
+  framework: Framework
+  limited: boolean
+  duration_ms: number | null
+  totals: Totals
+  shards: Shards | null
+  tests: E2ETestLine[]
+  matched: number
+}
+export type E2ERunResult = { repo: string; run_id: number; run_attempt: number; runs: E2EToolLine[] }
+export type E2EAttemptLine = {
+  retry: number
+  status: AttemptStatus
+  duration_ms: number | null
+  media: Record<string, number>
+  error?: string
+  steps?: string
+}
+export type E2ETestResult = { test: E2ETestLine; attempts: E2EAttemptLine[]; attempts_total: number }
+export type E2EStatLine = E2ENamed & {
+  runs: number
+  failed: number
+  flaky: number | null
+  p50_ms: number | null
+}
+export type E2EPastLine = {
+  run_id: number
+  run_attempt: number
+  sha: string
+  at: string
+  outcome: Outcome
+  duration_ms: number | null
+  retries: number | null
+}
+export type E2EHistoryResult = {
+  repo: string
+  test: E2EStatLine
+  results: E2EPastLine[]
+  first_failing: E2EPastLine | null
+  projects: E2EStatLine[]
+}
+
+const allNumbers = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
+  keys.every((k) => isNumber(o[k]))
+
+const allTexts = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
+  keys.every((k) => typeof o[k] === 'string')
+
+const isFramework = (v: unknown): v is Framework => v === 'playwright' || v === 'cypress'
+
+const isOutcome = (v: unknown): v is Outcome => outcomes.some((o) => o === v)
+
+const isTotals = (v: unknown): v is Totals =>
+  isRecord(v) &&
+  allNumbers(v, ['tests', 'passed', 'failed', 'skipped']) &&
+  isNullableNumber(v['flaky']) &&
+  isNullableNumber(v['not_run'])
+
+const areNumbers = (v: unknown): v is number[] => Array.isArray(v) && v.every(isNumber)
+
+const isShards = (v: unknown): v is Shards =>
+  isRecord(v) && isNumber(v['total']) && areNumbers(v['reported']) && areNumbers(v['missing'])
+
+const isE2ENamed = (v: Record<string, unknown>): boolean => allTexts(v, ['id', 'spec', 'project', 'title'])
+
+const isE2ETestLine = (v: unknown): v is E2ETestLine =>
+  isRecord(v) &&
+  isE2ENamed(v) &&
+  isOutcome(v['outcome']) &&
+  isNullableNumber(v['duration_ms']) &&
+  isNullableNumber(v['retries'])
+
+const isE2ERunLine = (v: unknown): v is E2ERunLine =>
+  isRecord(v) &&
+  allTexts(v, ['repo', 'workflow', 'branch', 'projects']) &&
+  allNumbers(v, ['run_id', 'run_attempt']) &&
+  isFramework(v['framework']) &&
+  isTotals(v['totals'])
+
+export const isE2ERunsResult = (v: unknown): v is E2ERunsResult =>
+  isRecord(v) &&
+  Array.isArray(v['runs']) &&
+  v['runs'].every(isE2ERunLine) &&
+  isNumber(v['total']) &&
+  isNullableNumber(v['pass_rate']) &&
+  isNullableNumber(v['flaky_rate']) &&
+  isNullableNumber(v['p50_ms'])
+
+const isE2EToolLine = (v: unknown): v is E2EToolLine =>
+  isRecord(v) &&
+  isFramework(v['framework']) &&
+  typeof v['limited'] === 'boolean' &&
+  isNullableNumber(v['duration_ms']) &&
+  isTotals(v['totals']) &&
+  (v['shards'] === null || isShards(v['shards'])) &&
+  Array.isArray(v['tests']) &&
+  v['tests'].every(isE2ETestLine) &&
+  isNumber(v['matched'])
+
+export const isE2ERunResult = (v: unknown): v is E2ERunResult =>
+  isRecord(v) &&
+  typeof v['repo'] === 'string' &&
+  allNumbers(v, ['run_id', 'run_attempt']) &&
+  Array.isArray(v['runs']) &&
+  v['runs'].every(isE2EToolLine)
+
+const isE2EAttemptLine = (v: unknown): v is E2EAttemptLine =>
+  isRecord(v) &&
+  isNumber(v['retry']) &&
+  attemptStatuses.some((s) => s === v['status']) &&
+  isNullableNumber(v['duration_ms']) &&
+  isRecord(v['media']) &&
+  Object.values(v['media']).every(isNumber) &&
+  (v['error'] === undefined || typeof v['error'] === 'string') &&
+  (v['steps'] === undefined || typeof v['steps'] === 'string')
+
+export const isE2ETestResult = (v: unknown): v is E2ETestResult =>
+  isRecord(v) &&
+  isE2ETestLine(v['test']) &&
+  Array.isArray(v['attempts']) &&
+  v['attempts'].every(isE2EAttemptLine) &&
+  isNumber(v['attempts_total'])
+
+const isE2EStatLine = (v: unknown): v is E2EStatLine =>
+  isRecord(v) &&
+  isE2ENamed(v) &&
+  allNumbers(v, ['runs', 'failed']) &&
+  isNullableNumber(v['flaky']) &&
+  isNullableNumber(v['p50_ms'])
+
+const isE2EPastLine = (v: unknown): v is E2EPastLine =>
+  isRecord(v) &&
+  allNumbers(v, ['run_id', 'run_attempt']) &&
+  allTexts(v, ['sha', 'at']) &&
+  isOutcome(v['outcome']) &&
+  isNullableNumber(v['duration_ms']) &&
+  isNullableNumber(v['retries'])
+
+export const isE2EHistoryResult = (v: unknown): v is E2EHistoryResult =>
+  isRecord(v) &&
+  typeof v['repo'] === 'string' &&
+  isE2EStatLine(v['test']) &&
+  Array.isArray(v['results']) &&
+  v['results'].every(isE2EPastLine) &&
+  (v['first_failing'] === null || isE2EPastLine(v['first_failing'])) &&
+  Array.isArray(v['projects']) &&
+  v['projects'].every(isE2EStatLine)

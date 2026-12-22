@@ -1,0 +1,673 @@
+package model
+
+import (
+	"context"
+	"io"
+	"maps"
+	"slices"
+	"time"
+)
+
+// The tools an end-to-end report comes from.
+const (
+	E2EPlaywright = "playwright"
+	E2ECypress    = "cypress"
+)
+
+// The report formats an end-to-end result is read from, richest first; E2ESourceJUnit always has limited detail.
+const (
+	E2ESourcePlaywrightBlob = "playwright-blob"
+	E2ESourcePlaywrightJSON = "playwright-json"
+	E2ESourceCypress        = "cypress-results"
+	E2ESourceJUnit          = "junit"
+)
+
+// E2EOutcome is the final result of one test after its retries, as the tool itself judged it.
+type E2EOutcome string
+
+// The outcomes of a test; a test that was expected to fail and did is passed, and one that was planned but never executed is not_run.
+const (
+	E2EPassed  E2EOutcome = "passed"
+	E2EFailed  E2EOutcome = "failed"
+	E2EFlaky   E2EOutcome = "flaky"
+	E2ESkipped E2EOutcome = "skipped"
+	E2ENotRun  E2EOutcome = "not_run"
+)
+
+// How a failure compares with the newest earlier result of the same test on the default branch; unknown means there is none.
+const (
+	E2EFailureNew     = "new"
+	E2EFailureKnown   = "known"
+	E2EFailureUnknown = "unknown"
+)
+
+// The two separate signs of a flaky test: it failed and then passed inside one run, or it failed and passed in different runs of one commit.
+const (
+	E2EFlakyRetry  = "retry_in_run"
+	E2EFlakyCommit = "mixed_on_commit"
+)
+
+// The statuses of one attempt of a test.
+const (
+	E2EAttemptPassed      = "passed"
+	E2EAttemptFailed      = "failed"
+	E2EAttemptTimedOut    = "timed_out"
+	E2EAttemptInterrupted = "interrupted"
+	E2EAttemptSkipped     = "skipped"
+)
+
+// The facts a report format may not carry; E2ERun.Unavailable lists the missing ones so nothing is shown as zero.
+const (
+	E2ELacksAttempts         = "attempts"
+	E2ELacksAttemptErrors    = "attempt_errors"
+	E2ELacksAttemptDurations = "attempt_durations"
+	E2ELacksSteps            = "steps"
+	E2ELacksStepTimes        = "step_times"
+	E2ELacksWorkers          = "workers"
+	E2ELacksStartTimes       = "start_times"
+	E2ELacksProjects         = "projects"
+	E2ELacksMedia            = "media"
+	E2ELacksShards           = "shards"
+	E2ELacksRunStatus        = "run_status"
+	E2ELacksNotRun           = "not_run"
+)
+
+// The reasons a coverage note carries, shared by the end-to-end and the JUnit readers.
+const (
+	SkipTooLarge         = "too_large"
+	SkipTooManyEntries   = "too_many_entries"
+	SkipTooManyArtifacts = "too_many_artifacts"
+	SkipExpired          = "expired"
+	SkipUnknownFormat    = "unknown_format"
+	SkipFailed           = "failed"
+	SkipMissingShard     = "missing_shard"
+	SkipTruncated        = "truncated"
+	SkipDuplicateTest    = "duplicate_test"
+	SkipJUnitOnly        = "junit_only"
+	SkipOtherAttempt     = "other_attempt"
+	SkipUnknownVersion   = "unknown_version"
+	SkipOnlyFailures     = "only_failures"
+	SkipOtherNames       = "other_names"
+)
+
+// CoverageNote is one thing a report scan left out and why; Artifact and Names are untrusted text, Count is how many items the note stands for.
+// Framework is empty when the note is about the whole run; Names and Patterns come with SkipOtherNames only.
+type CoverageNote struct {
+	Reason    string   `json:"reason"`
+	Artifact  string   `json:"artifact,omitempty"`
+	Framework string   `json:"framework,omitempty"`
+	Shard     int      `json:"shard,omitempty"`
+	Count     int      `json:"count,omitempty"`
+	Names     []string `json:"names,omitempty"`
+	Patterns  []string `json:"patterns,omitempty"`
+}
+
+// E2ETotals counts tests by outcome; Flaky and NotRun are nil when the report cannot tell, never zero.
+type E2ETotals struct {
+	Tests   int  `json:"tests"`
+	Passed  int  `json:"passed"`
+	Failed  int  `json:"failed"`
+	Flaky   *int `json:"flaky"`
+	Skipped int  `json:"skipped"`
+	NotRun  *int `json:"not_run"`
+}
+
+// E2EProject is one browser or project of a run; Browser is set only when the report names it.
+type E2EProject struct {
+	Name       string    `json:"name"`
+	Browser    string    `json:"browser,omitempty"`
+	DurationMS int64     `json:"duration_ms"`
+	Totals     E2ETotals `json:"totals"`
+}
+
+// E2EShards says which shards reported; Missing shards ran or were planned but left no report. When a matrix runs every shard on several
+// machines, a number is in both lists if only some of them reported it.
+type E2EShards struct {
+	Total    int   `json:"total"`
+	Reported []int `json:"reported"`
+	Missing  []int `json:"missing"`
+}
+
+// E2ESpec is one spec file under one project; DurationMS sums its tests and StartedAt is nil when the report has no times.
+// Runs is set for a tool that times specs and not attempts; DurationMS is then the longest of them.
+type E2ESpec struct {
+	Path       string       `json:"path"`
+	Project    string       `json:"project"`
+	Shards     []int        `json:"shards,omitempty"`
+	StartedAt  *time.Time   `json:"started_at"`
+	DurationMS int64        `json:"duration_ms"`
+	Totals     E2ETotals    `json:"totals"`
+	Runs       []E2ESpecRun `json:"runs,omitempty"`
+}
+
+// E2ESpecRun is one spec on one machine; Machine is named as in E2EAttempt.
+type E2ESpecRun struct {
+	Machine    string    `json:"machine,omitempty"`
+	Shard      int       `json:"shard,omitempty"`
+	StartedAt  time.Time `json:"started_at"`
+	DurationMS int64     `json:"duration_ms"`
+	Failed     bool      `json:"failed,omitempty"`
+}
+
+// E2ETest is one test of one project in one run attempt. DurationMS and Retries are nil when the report cannot tell, Duplicate marks a test
+// that several shards ran, Failure is new, known or unknown, and Broken says its last two or more default-branch runs failed after a pass.
+type E2ETest struct {
+	ID         string     `json:"id"`
+	Spec       string     `json:"spec"`
+	Project    string     `json:"project"`
+	TitlePath  []string   `json:"title_path"`
+	Line       int        `json:"line,omitempty"`
+	Tags       []string   `json:"tags,omitempty"`
+	Outcome    E2EOutcome `json:"outcome"`
+	Expected   string     `json:"expected,omitempty"`
+	DurationMS *int64     `json:"duration_ms"`
+	Retries    *int       `json:"retries"`
+	Shards     []int      `json:"shards,omitempty"`
+	MediaCount int        `json:"media_count"`
+	Pictures   int        `json:"pictures"`
+	Duplicate  bool       `json:"duplicate,omitempty"`
+
+	FlakyReasons []string `json:"flaky_reasons,omitempty"`
+	Failure      string   `json:"failure,omitempty"`
+	Broken       bool     `json:"broken,omitempty"`
+}
+
+// E2EError is one failure message; every field is untrusted text already stripped of control codes and capped.
+type E2EError struct {
+	Message string `json:"message"`
+	Stack   string `json:"stack,omitempty"`
+	Snippet string `json:"snippet,omitempty"`
+	File    string `json:"file,omitempty"`
+	Line    int    `json:"line,omitempty"`
+}
+
+// E2EStep is one step of an attempt in reading order; Depth is its nesting and OffsetMS is nil when the report has no step times.
+type E2EStep struct {
+	Title      string `json:"title"`
+	Category   string `json:"category,omitempty"`
+	Depth      int    `json:"depth"`
+	OffsetMS   *int64 `json:"offset_ms"`
+	DurationMS int64  `json:"duration_ms"`
+	Failed     bool   `json:"failed,omitempty"`
+	Error      string `json:"error,omitempty"`
+}
+
+// The kinds of media and the roles an image can play in an attempt.
+const (
+	E2EMediaImage = "image"
+	E2EMediaVideo = "video"
+	E2EMediaTrace = "trace"
+	E2EMediaOther = "other"
+
+	E2ERoleExpected = "expected"
+	E2ERoleActual   = "actual"
+	E2ERoleDiff     = "diff"
+)
+
+// Reasons a media item is listed but cannot be served.
+const (
+	E2EMediaExpired   = "expired"
+	E2EMediaMissing   = "missing"
+	E2EMediaAmbiguous = "ambiguous"
+	E2EMediaTooLarge  = "too_large"
+	E2EMediaDisabled  = "disabled"
+	E2EMediaEmbedded  = "embedded"
+)
+
+// E2EMedia describes one attachment; it never carries where the bytes live. Images with one Group are the parts of a visual comparison.
+// Inline says the server may answer with a viewable type; anything else is a download.
+type E2EMedia struct {
+	ID          string     `json:"id"`
+	Kind        string     `json:"kind"`
+	Name        string     `json:"name"`
+	Group       string     `json:"group,omitempty"`
+	Role        string     `json:"role,omitempty"`
+	ContentType string     `json:"content_type,omitempty"`
+	SizeBytes   int64      `json:"size_bytes,omitempty"`
+	Inline      bool       `json:"inline"`
+	Available   bool       `json:"available"`
+	Reason      string     `json:"reason,omitempty"`
+	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
+
+	Loc E2EMediaLoc `json:"-"`
+}
+
+// E2EMediaLoc is where the bytes of a media item live, kept on the server only; Inner is an entry of the zip stored at Entry.
+type E2EMediaLoc struct {
+	ArtifactID   int64  `json:"artifact_id"`
+	ArtifactSize int64  `json:"artifact_size"`
+	Entry        string `json:"entry"`
+	Inner        string `json:"inner,omitempty"`
+}
+
+// E2EAttempt is one execution of a test; Retry counts from zero and is not the run attempt, Repeat is the index of a deliberate repetition.
+// Nil numbers are facts the report does not have; Machine is the untrusted name of the artifact, or of the part of it, that held the report.
+type E2EAttempt struct {
+	Retry      int        `json:"retry"`
+	Status     string     `json:"status"`
+	StartedAt  *time.Time `json:"started_at"`
+	DurationMS *int64     `json:"duration_ms"`
+	Worker     *int       `json:"worker"`
+	Parallel   *int       `json:"parallel"`
+	Shard      int        `json:"shard,omitempty"`
+	Machine    string     `json:"machine,omitempty"`
+	Repeat     int        `json:"repeat,omitempty"`
+	JobID      int64      `json:"job_id,omitempty"`
+	Errors     []E2EError `json:"errors"`
+	Steps      []E2EStep  `json:"steps"`
+	StepsCut   int        `json:"steps_cut,omitempty"`
+
+	Fingerprint string `json:"fingerprint,omitempty"`
+
+	Media []E2EMedia `json:"media"`
+}
+
+// E2ETestDetail is the answer of GET /api/run/e2e/test: one test with its attempts; SpecMedia belongs to the whole spec, such as a Cypress video.
+type E2ETestDetail struct {
+	Framework   string       `json:"framework"`
+	Source      string       `json:"source"`
+	Unavailable []string     `json:"unavailable"`
+	Test        E2ETest      `json:"test"`
+	Attempts    []E2EAttempt `json:"attempts"`
+	SpecMedia   []E2EMedia   `json:"spec_media"`
+}
+
+// E2EFailureGroup is one cause shared by failed attempts: ID hashes the normalised first error under rule version Rule.
+// Message is that normalised text, untrusted, and empty when the caller may not read errors; Count is failed attempts, Tests the affected test ids.
+type E2EFailureGroup struct {
+	ID      string   `json:"id"`
+	Rule    int      `json:"rule"`
+	Message string   `json:"message,omitempty"`
+	Count   int      `json:"count"`
+	Tests   []string `json:"tests"`
+}
+
+// E2ERun is the merged report of one tool in one run attempt. Limited says the source cannot show attempts, steps or media; Unavailable names each missing fact.
+// Status is passed, failed, timed_out or interrupted as the tool reported it, empty when it did not; FailureGroups is largest first.
+type E2ERun struct {
+	Framework   string       `json:"framework"`
+	Version     string       `json:"version,omitempty"`
+	Source      string       `json:"source"`
+	Status      string       `json:"status,omitempty"`
+	Limited     bool         `json:"limited"`
+	Unavailable []string     `json:"unavailable"`
+	StartedAt   *time.Time   `json:"started_at"`
+	DurationMS  *int64       `json:"duration_ms"`
+	Totals      E2ETotals    `json:"totals"`
+	Projects    []E2EProject `json:"projects"`
+	Shards      *E2EShards   `json:"shards"`
+	Specs       []E2ESpec    `json:"specs"`
+	Tests       []E2ETest    `json:"tests"`
+	Errors      int          `json:"global_errors,omitempty"`
+
+	FailureGroups []E2EFailureGroup `json:"failure_groups"`
+}
+
+// E2ERunReport is the answer of GET /api/run/e2e: one entry per tool, empty when the run has no browser test report.
+// CanReadDetail says the caller may open errors, steps and media.
+type E2ERunReport struct {
+	Repo          string         `json:"repo"`
+	RunID         int64          `json:"run_id"`
+	RunAttempt    int            `json:"run_attempt"`
+	Runs          []E2ERun       `json:"runs"`
+	Coverage      []CoverageNote `json:"coverage"`
+	CanReadDetail bool           `json:"can_read_detail"`
+}
+
+// E2ESpan is one bar of the timeline: a whole spec when the report times specs only, else an attempt of a test.
+// Attempt is its place, from 0, among the attempts of that test.
+type E2ESpan struct {
+	Test       string `json:"test,omitempty"`
+	Spec       string `json:"spec"`
+	Project    string `json:"project"`
+	Title      string `json:"title"`
+	Attempt    int    `json:"attempt"`
+	Retry      int    `json:"retry"`
+	Status     string `json:"status"`
+	OffsetMS   int64  `json:"offset_ms"`
+	DurationMS int64  `json:"duration_ms"`
+}
+
+// E2ELane is one worker of one machine, which is named as in E2EAttempt; JobID is set only when the artifact itself names the job.
+type E2ELane struct {
+	ID        string    `json:"id"`
+	Framework string    `json:"framework"`
+	Label     string    `json:"label"`
+	Shard     int       `json:"shard,omitempty"`
+	Machine   string    `json:"machine,omitempty"`
+	Parallel  *int      `json:"parallel"`
+	JobID     int64     `json:"job_id,omitempty"`
+	BusyMS    int64     `json:"busy_ms"`
+	Spans     []E2ESpan `json:"spans"`
+}
+
+// E2ETimeline is the answer of GET /api/run/e2e/timeline; Unit is test or spec, and Unavailable is true when no report carries start times.
+type E2ETimeline struct {
+	StartedAt     *time.Time `json:"started_at"`
+	DurationMS    int64      `json:"duration_ms"`
+	Unit          string     `json:"unit"`
+	Unavailable   bool       `json:"unavailable"`
+	Lanes         []E2ELane  `json:"lanes"`
+	MissingShards []int      `json:"missing_shards"`
+	Truncated     int        `json:"truncated,omitempty"`
+}
+
+// MaxListedProjects is how many project names a list page shows for one run.
+const MaxListedProjects = 100
+
+// E2ERunSummary is one tool's result in one run attempt, as the list pages show it; Projects has at most MaxListedProjects names.
+type E2ERunSummary struct {
+	Repo       string     `json:"repo"`
+	RunID      int64      `json:"run_id"`
+	RunAttempt int        `json:"run_attempt"`
+	RunNumber  int        `json:"run_number,omitempty"`
+	Workflow   string     `json:"workflow"`
+	Branch     string     `json:"branch"`
+	SHA        string     `json:"sha"`
+	RefClass   string     `json:"ref_class,omitempty"`
+	At         time.Time  `json:"at"`
+	Framework  string     `json:"framework"`
+	Version    string     `json:"version,omitempty"`
+	Source     string     `json:"source"`
+	Limited    bool       `json:"limited"`
+	DurationMS *int64     `json:"duration_ms"`
+	Projects   []string   `json:"projects"`
+	Shards     *E2EShards `json:"shards"`
+	Totals     E2ETotals  `json:"totals"`
+}
+
+// E2ECoverage says what a list was computed over; Truncated means older runs of the window were left out and are not in Runs.
+type E2ECoverage struct {
+	Repos         int  `json:"repos"`
+	Runs          int  `json:"runs"`
+	RunsLimited   int  `json:"runs_limited"`
+	RunsMissing   int  `json:"runs_missing_shards"`
+	Truncated     bool `json:"truncated"`
+	RunsPerRepo   int  `json:"runs_per_repo"`
+	StoredHistory bool `json:"stored_history"`
+}
+
+// E2ETrendPoint totals the runs of one UTC day; rates are nil when nothing could be measured.
+type E2ETrendPoint struct {
+	Day       string   `json:"day"`
+	Runs      int      `json:"runs"`
+	PassRate  *float64 `json:"pass_rate"`
+	FlakyRate *float64 `json:"flaky_rate"`
+	P50MS     *int64   `json:"p50_ms"`
+}
+
+// E2EFleet is the answer of GET /api/e2e: the runs newest first, their totals and the daily trend.
+// PassRate is the share of runs without a failed test, FlakyRate the share of runs with a flaky one among those that can tell.
+type E2EFleet struct {
+	Runs      []E2ERunSummary `json:"runs"`
+	RunCount  int             `json:"run_count"`
+	PassRate  *float64        `json:"pass_rate"`
+	FlakyRate *float64        `json:"flaky_rate"`
+	P50MS     *int64          `json:"p50_ms"`
+	Totals    E2ETotals       `json:"totals"`
+	Trend     []E2ETrendPoint `json:"trend"`
+	Coverage  E2ECoverage     `json:"coverage"`
+	Next      string          `json:"next,omitempty"`
+}
+
+// E2ESpecStat ranks one spec file over the window; rates are shares of its runs and FlakyRate is nil when no run could tell.
+type E2ESpecStat struct {
+	Repo        string     `json:"repo"`
+	Framework   string     `json:"framework"`
+	Path        string     `json:"path"`
+	Projects    []string   `json:"projects"`
+	Tests       int        `json:"tests"`
+	Runs        int        `json:"runs"`
+	Failed      int        `json:"failed"`
+	Flaky       *int       `json:"flaky"`
+	FailureRate float64    `json:"failure_rate"`
+	FlakyRate   *float64   `json:"flaky_rate"`
+	P50MS       *int64     `json:"p50_ms"`
+	P95MS       *int64     `json:"p95_ms"`
+	LastOutcome E2EOutcome `json:"last_outcome"`
+	LastAt      time.Time  `json:"last_at"`
+}
+
+// E2ESpecs is the answer of GET /api/e2e/specs.
+type E2ESpecs struct {
+	Specs    []E2ESpecStat `json:"specs"`
+	Total    int           `json:"total"`
+	Coverage E2ECoverage   `json:"coverage"`
+	Next     string        `json:"next,omitempty"`
+}
+
+// E2ETestStat ranks one test of one project over the window; skipped and not executed runs count in Runs only.
+// Flaky counts runs where a retry passed, MixedCommits commits where separate runs both failed and passed; they are different signs.
+type E2ETestStat struct {
+	Repo        string     `json:"repo"`
+	Framework   string     `json:"framework"`
+	ID          string     `json:"id"`
+	Spec        string     `json:"spec"`
+	Project     string     `json:"project"`
+	TitlePath   []string   `json:"title_path"`
+	Runs        int        `json:"runs"`
+	Failed      int        `json:"failed"`
+	Flaky       *int       `json:"flaky"`
+	Skipped     int        `json:"skipped"`
+	FailureRate float64    `json:"failure_rate"`
+	FlakyRate   *float64   `json:"flaky_rate"`
+	P50MS       *int64     `json:"p50_ms"`
+	P95MS       *int64     `json:"p95_ms"`
+	LastOutcome E2EOutcome `json:"last_outcome"`
+	LastAt      time.Time  `json:"last_at"`
+	LastRunID   int64      `json:"last_run_id"`
+	LastAttempt int        `json:"last_run_attempt"`
+	Quarantined bool       `json:"quarantined,omitempty"`
+
+	MixedCommits int  `json:"mixed_commits"`
+	Broken       bool `json:"broken,omitempty"`
+}
+
+// E2ETests is the answer of GET /api/e2e/tests.
+type E2ETests struct {
+	Tests    []E2ETestStat `json:"tests"`
+	Total    int           `json:"total"`
+	Sort     string        `json:"sort"`
+	Coverage E2ECoverage   `json:"coverage"`
+	Next     string        `json:"next,omitempty"`
+}
+
+// E2EResult is one past result of one test.
+type E2EResult struct {
+	RunID      int64      `json:"run_id"`
+	RunAttempt int        `json:"run_attempt"`
+	RunNumber  int        `json:"run_number,omitempty"`
+	Workflow   string     `json:"workflow"`
+	Branch     string     `json:"branch"`
+	SHA        string     `json:"sha"`
+	At         time.Time  `json:"at"`
+	Outcome    E2EOutcome `json:"outcome"`
+	DurationMS *int64     `json:"duration_ms"`
+	Retries    *int       `json:"retries"`
+}
+
+// E2EHistory is the answer of GET /api/e2e/history: the results of one test newest first, and the same test under every project.
+// FirstFailing is the oldest result of the failing streak the newest results are in, nil when the newest one did not fail.
+type E2EHistory struct {
+	Repo         string        `json:"repo"`
+	Test         E2ETestStat   `json:"test"`
+	Results      []E2EResult   `json:"results"`
+	FirstFailing *E2EResult    `json:"first_failing"`
+	Projects     []E2ETestStat `json:"projects"`
+	Truncated    bool          `json:"truncated"`
+}
+
+// E2ETestRecord is one test with everything the store keeps of it.
+type E2ETestRecord struct {
+	Test     E2ETest
+	Attempts []E2EAttempt
+}
+
+// E2ERunRecord is the report of one tool with its test details; SpecMedia is keyed by project, a zero byte and spec path.
+type E2ERunRecord struct {
+	Run       E2ERun
+	Tests     []E2ETestRecord
+	SpecMedia map[string][]E2EMedia
+}
+
+// Detail returns one test as the API shows it.
+func (r E2ERunRecord) Detail(t E2ETestRecord) E2ETestDetail {
+	media := r.SpecMedia[t.Test.Project+"\x00"+t.Test.Spec]
+	if media == nil {
+		media = []E2EMedia{}
+	}
+	return E2ETestDetail{Framework: r.Run.Framework, Source: r.Run.Source, Unavailable: r.Run.Unavailable, Test: t.Test, Attempts: t.Attempts, SpecMedia: media}
+}
+
+// E2ERecord is everything read for one run attempt, with the run facts the history pages need.
+type E2ERecord struct {
+	Ref       RunRef
+	RunNumber int
+	Workflow  string
+	Branch    string
+	SHA       string
+	RefClass  string
+	At        time.Time
+	Runs      []E2ERunRecord
+	Coverage  []CoverageNote
+}
+
+// Details returns every test of the record with its attempts.
+func (r E2ERecord) Details() []E2ETestDetail {
+	var out []E2ETestDetail
+	for _, run := range r.Runs {
+		for _, t := range run.Tests {
+			out = append(out, run.Detail(t))
+		}
+	}
+	return out
+}
+
+// FindTest returns the test with the given id.
+func (r E2ERecord) FindTest(id string) (E2ETestDetail, bool) {
+	for _, run := range r.Runs {
+		for _, t := range run.Tests {
+			if t.Test.ID == id {
+				return run.Detail(t), true
+			}
+		}
+	}
+	return E2ETestDetail{}, false
+}
+
+// FindMedia returns the media item with the given id, with its location.
+func (r E2ERecord) FindMedia(id string) (E2EMedia, bool) {
+	var out E2EMedia
+	found := false
+	r.EachMedia(func(m *E2EMedia) {
+		if m.ID == id && !found {
+			out, found = *m, true
+		}
+	})
+	return out, found
+}
+
+// EachMedia visits every media item in a fixed order; the pointer is into the record.
+func (r E2ERecord) EachMedia(visit func(*E2EMedia)) {
+	for _, run := range r.Runs {
+		for _, t := range run.Tests {
+			for _, a := range t.Attempts {
+				for i := range a.Media {
+					visit(&a.Media[i])
+				}
+			}
+		}
+		for _, key := range slices.Sorted(maps.Keys(run.SpecMedia)) {
+			for i := range run.SpecMedia[key] {
+				visit(&run.SpecMedia[key][i])
+			}
+		}
+	}
+}
+
+// Report returns the record as the run page shows it, without the details of each test.
+func (r E2ERecord) Report() E2ERunReport {
+	out := E2ERunReport{Repo: r.Ref.Repo, RunID: r.Ref.ID, RunAttempt: r.Ref.Attempt, Runs: []E2ERun{}, Coverage: r.Coverage}
+	for _, run := range r.Runs {
+		out.Runs = append(out.Runs, run.Run)
+	}
+	if out.Coverage == nil {
+		out.Coverage = []CoverageNote{}
+	}
+	return out
+}
+
+// Summary returns the row of one tool on the list pages.
+func (r E2ERecord) Summary(run E2ERun) E2ERunSummary {
+	s := E2ERunSummary{
+		Repo: r.Ref.Repo, RunID: r.Ref.ID, RunAttempt: r.Ref.Attempt, RunNumber: r.RunNumber, Workflow: r.Workflow, Branch: r.Branch, SHA: r.SHA,
+		RefClass: r.RefClass, At: r.At, Framework: run.Framework, Version: run.Version, Source: run.Source, Limited: run.Limited,
+		DurationMS: run.DurationMS, Projects: []string{}, Shards: run.Shards, Totals: run.Totals,
+	}
+	for _, p := range run.Projects[:min(len(run.Projects), MaxListedProjects)] {
+		s.Projects = append(s.Projects, p.Name)
+	}
+	return s
+}
+
+// Result returns one test as a point of its history.
+func (r E2ERecord) Result(t E2ETest) E2EResult {
+	return E2EResult{
+		RunID: r.Ref.ID, RunAttempt: r.Ref.Attempt, RunNumber: r.RunNumber, Workflow: r.Workflow, Branch: r.Branch, SHA: r.SHA, At: r.At,
+		Outcome: t.Outcome, DurationMS: t.DurationMS, Retries: t.Retries,
+	}
+}
+
+// E2ETestName is what tells one test from another; ID is computed from the rest.
+type E2ETestName struct {
+	ID        string
+	Spec      string
+	Project   string
+	TitlePath []string
+}
+
+// E2ETestFact is one stored test result joined with its run, the row every ranking is computed from; the facts of one test share Test.
+type E2ETestFact struct {
+	Framework string
+	RefClass  string
+	Test      *E2ETestName
+	Result    E2EResult
+}
+
+// E2EWindow selects stored runs of one repository, newest first; zero times and empty strings or lists do not filter.
+// Runs caps the run attempts, and Tests keeps only these test ids in E2EFacts.
+type E2EWindow struct {
+	Since    time.Time
+	Until    time.Time
+	Workflow string
+	RefClass string
+	SHA      string
+	Tests    []string
+	Runs     int
+}
+
+// E2EStore keeps end-to-end results; PutE2E replaces everything stored for the run attempt, so a repeated read is idempotent.
+// The flag of E2ERuns and E2EFacts says that older runs of the window were left out.
+type E2EStore interface {
+	PutE2E(ctx context.Context, rec E2ERecord) error
+	E2ERun(ctx context.Context, ref RunRef) (E2ERunReport, bool, error)
+	E2ETest(ctx context.Context, ref RunRef, testID string) (E2ETestDetail, bool, error)
+	E2EAttempts(ctx context.Context, ref RunRef) ([]E2ETestDetail, error)
+	E2EMedia(ctx context.Context, ref RunRef, mediaID string) (E2EMedia, bool, error)
+	E2ERuns(ctx context.Context, repo string, w E2EWindow) ([]E2ERunSummary, bool, error)
+	E2EFacts(ctx context.Context, repo string, w E2EWindow) ([]E2ETestFact, bool, error)
+	PruneE2E(ctx context.Context, before time.Time) (int, error)
+}
+
+// ArtifactFile is an artifact opened for random reads; Close frees what backs it.
+type ArtifactFile interface {
+	io.ReaderAt
+	io.Closer
+	Size() int64
+}
+
+// E2ESource reads the end-to-end reports of a run attempt from its artifacts and opens an artifact for ranged reads.
+type E2ESource interface {
+	E2EReport(ctx context.Context, run Run, globs []string) (E2ERecord, error)
+	OpenArtifact(ctx context.Context, repo string, artifactID, size int64) (ArtifactFile, error)
+}

@@ -1,10 +1,12 @@
 import { isRecord } from '../../../lib/record'
+import { readSkipped, type SkippedReports } from '../../../model/skipped'
 
 export type TestStat = {
   repo: string
   workflow: string
   suite: string
   name: string
+  project?: string
   file?: string
   runs: number
   failed: number
@@ -23,6 +25,7 @@ export type TestsCoverage = {
   runs_with_reports: number
   runs_without_reports: number
   runs_failed: number
+  skipped: SkippedReports[]
   cases: number
   truncated: boolean
   globs: string[]
@@ -60,6 +63,7 @@ const readStat = (v: TestStat): TestStat => ({
   workflow: typeof v.workflow === 'string' ? v.workflow : '',
   suite: v.suite,
   name: v.name,
+  ...(typeof v.project === 'string' && v.project !== '' ? { project: v.project } : {}),
   ...(typeof v.file === 'string' && v.file !== '' ? { file: v.file } : {}),
   runs: num(v.runs),
   failed: num(v.failed),
@@ -97,6 +101,7 @@ export const readTests = (body: unknown): TestsReport => {
       runs_with_reports: num(c['runs_with_reports']),
       runs_without_reports: num(c['runs_without_reports']),
       runs_failed: num(c['runs_failed']),
+      skipped: readSkipped(c['skipped']),
       cases: num(c['cases']),
       truncated: c['truncated'] === true,
       globs: Array.isArray(c['globs']) ? c['globs'].filter((g): g is string => typeof g === 'string') : [],

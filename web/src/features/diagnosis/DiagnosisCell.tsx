@@ -28,18 +28,12 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: Mode }) => 
   const delivery = data?.delivery ?? []
   const done = view.run.status === 'completed'
 
-  if (isLoading)
-    return failed ? (
-      <Cell id="why" span="full" title="Why it failed">
-        <Skeleton lines={4} />
+  if (isLoading || error)
+    return (
+      <Cell id="why" size="fill" title={failed ? 'Why it failed' : 'Failures'}>
+        {error ? <ErrorState error={error} /> : <Skeleton lines={4} />}
       </Cell>
-    ) : null
-  if (error)
-    return failed ? (
-      <Cell id="why" span="full" title="Why it failed">
-        <ErrorState error={error} />
-      </Cell>
-    ) : null
+    )
   if (!failed && failures.length === 0 && delivery.length === 0 && !done) return null
 
   const { active, quarantined } = splitQuarantined(failures)
@@ -52,7 +46,7 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: Mode }) => 
     : undefined
 
   return (
-    <Cell id="why" span="full" title="Why it failed" meta={meta}>
+    <Cell id="why" size="fill" title="Why it failed" meta={meta}>
       {delivery.length ? (
         <ul className="delivery-strip" aria-label="Delivery issues">
           {delivery.map((d) => (
@@ -61,7 +55,9 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: Mode }) => 
               <span className="delivery-label">{deliveryLabel[d.kind]}</span>
               <span className="delivery-detail">{d.detail}</span>
               {d.delivery_id ? <span className="mono muted">#{d.delivery_id}</span> : null}
-              <span className="muted delivery-at"><RelativeTime at={d.at} now={now} /></span>
+              <span className="muted delivery-at">
+                <RelativeTime at={d.at} now={now} />
+              </span>
             </li>
           ))}
         </ul>

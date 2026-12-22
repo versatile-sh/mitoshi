@@ -11,6 +11,7 @@ export type LayoutCheck =
   | 'card-squeezed'
   | 'unbounded-panel'
   | 'bottom-gap'
+  | 'double-scroll'
   | 'prose-hscroll'
   | 'row-overlap'
   | 'empty-band'
@@ -329,6 +330,7 @@ export const layoutChecks = (): LayoutResult => {
     const body = [...el.children].find((c) => c.classList.contains('cell-body'))
     if (!body) continue
     const rect = el.getBoundingClientRect()
+    if (el.getAttribute('data-panel-size') === 'grow') continue
     if (el.getAttribute('data-panel-size') === 'flow') {
       if ((el.getAttribute('data-panel-reason') ?? '').trim().length < 8)
         add(
@@ -416,7 +418,8 @@ export const layoutChecks = (): LayoutResult => {
         )
     }
     for (const row of rows) {
-      if (row.items.length < 2 || row.items.some((i) => getComputedStyle(i.el).position === 'sticky')) continue
+      if (row.items.length < 2 || row.items.some((i) => getComputedStyle(i.el).position === 'sticky'))
+        continue
       const heights = row.items.map((i) => i.r.height)
       const diff = Math.max(...heights) - Math.min(...heights)
       if (diff > HEIGHT_TOL)
@@ -518,6 +521,24 @@ export const layoutChecks = (): LayoutResult => {
         'ends below the visible content region after scrolling to the end',
       )
     content.scrollTop = previous
+    const wide = 60 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+    if (overflowing && content.clientWidth >= wide) {
+      const inner = all.filter(
+        (el) =>
+          el.closest('.cell') !== null &&
+          content.contains(el) &&
+          el.clientHeight > 0 &&
+          el.scrollHeight > el.clientHeight + TOL &&
+          scrolls(getComputedStyle(el).overflowY),
+      )
+      for (const el of inner)
+        add(
+          'double-scroll',
+          el,
+          el.scrollHeight - el.clientHeight,
+          `scrolls inside its panel while the page scrolls ${Math.round(content.scrollHeight - content.clientHeight)}px; share the screen in a .panel-frame, or show the whole list`,
+        )
+    }
     if (!overflowing) {
       const probe = document.createElement('div')
       probe.style.cssText = 'position:absolute;visibility:hidden;block-size:var(--space-6)'

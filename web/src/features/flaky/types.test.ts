@@ -34,6 +34,25 @@ describe('readFlaky', () => {
   })
 })
 
+describe('the browser project of a flaky test', () => {
+  it('is kept on the row and on its observations, and left out when the server sends none', () => {
+    const row = { repo: 'o/r', suite: 's', name: 't' }
+    const r = readFlaky({ tests: [{ ...row, project: 'firefox' }, row] })
+    expect(r.tests[0]?.project).toBe('firefox')
+    expect(r.tests[1]).not.toHaveProperty('project')
+    const h = readFlakyHistory({ observations: [{ run_id: 1, status: 'passed', project: 'firefox' }] })
+    expect(h.observations[0]?.project).toBe('firefox')
+  })
+})
+
+describe('the reports a scan left out', () => {
+  it('are read with their reason, and none for an older server', () => {
+    const skipped = [{ reason: 'too_large', count: 2 }]
+    expect(readFlaky({ tests: [], coverage: { skipped } }).coverage.skipped).toEqual(skipped)
+    expect(readFlaky({ tests: [], coverage: {} }).coverage.skipped).toEqual([])
+  })
+})
+
 describe('readFlakyHistory', () => {
   describe('with unknown statuses', () => {
     it('drops the observations it cannot read', () => {

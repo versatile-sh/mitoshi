@@ -16,13 +16,17 @@ if have helm; then
     exit 1
   fi
   helm template check deploy/helm/mitoshi --set metrics.serviceMonitor.enabled=true | grep -q 'kind: ServiceMonitor'
+  helm template check deploy/helm/mitoshi | grep -A1 'name: GOMEMLIMIT' | grep -q 'value: "[1-9]'
   helm template check deploy/helm/mitoshi --set networkPolicy.postgres.podSelector=null --set 'networkPolicy.postgres.cidrs={10.0.0.0/24}' --set replicaCount=2 --set ha.enabled=true --set ha.leaderElection=true --set podDisruptionBudget.enabled=true >/dev/null
 else
   skipped+=(helm)
 fi
 
 if have docker && docker compose version >/dev/null 2>&1; then
-  MITOSHI_WEBHOOK_SECRET=x MITOSHI_CLIENT_SECRET=x MITOSHI_SESSION_KEY=x POSTGRES_PASSWORD=x docker compose -f deploy/compose/docker-compose.yml config -q
+  for file in docker-compose.yml docker-compose.ha.yml; do
+    MITOSHI_WEBHOOK_SECRET=x MITOSHI_CLIENT_SECRET=x MITOSHI_SESSION_KEY=x POSTGRES_PASSWORD=x MITOSHI_S3_ACCESS_KEY=x MITOSHI_S3_SECRET_KEY=x \
+      docker compose -f "deploy/compose/$file" config -q
+  done
 else
   skipped+=(docker-compose)
 fi

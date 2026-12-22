@@ -1,0 +1,27 @@
+{
+ "repo": "versatile-sh/vtc",
+ "run_id": 50322554217,
+ "run_attempt": 1,
+ "runs": [],
+ "coverage": [
+  {
+   "reason": "other_names",
+   "count": 12,
+   "names": [
+    "record-1",
+    "record-2",
+    "record-3",
+    "plan",
+    "coverage"
+   ],
+   "patterns": [
+    "*junit*",
+    "*test-results*",
+    "*playwright*",
+    "*blob-report*",
+    "*cypress*"
+   ]
+  }
+ ],
+ "can_read_detail": true
+}

@@ -1,0 +1,291 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [],
+ "test": {
+  "id": "3894cdafc802da9e7090e580471f10a5",
+  "spec": "tests/home.visual.spec.ts",
+  "project": "chromium",
+  "title_path": [
+   "Home page",
+   "matches the reference image"
+  ],
+  "line": 8,
+  "tags": [
+   "visual"
+  ],
+  "outcome": "failed",
+  "expected": "passed",
+  "duration_ms": 7020,
+  "retries": 2,
+  "shards": [
+   2
+  ],
+  "media_count": 10,
+  "pictures": 9,
+  "failure": "new"
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "failed",
+   "started_at": "2026-12-18T15:08:19.204Z",
+   "duration_ms": 2300,
+   "worker": 3,
+   "parallel": 1,
+   "shard": 2,
+   "machine": "blob-report-2",
+   "errors": [
+    {
+     "message": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  1284 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: home.png",
+     "stack": "Error: expect(page).toHaveScreenshot(expected) failed\n    at tests/home.visual.spec.ts:11:22",
+     "snippet": "  10 |   await page.goto('/')\n> 11 |   await expect(page).toHaveScreenshot('home.png')\n     |                      ^",
+     "file": "tests/home.visual.spec.ts",
+     "line": 11
+    }
+   ],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the home page",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 910
+    },
+    {
+     "title": "Compare with the reference image",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 975,
+     "duration_ms": 1240,
+     "failed": true,
+     "error": "1284 pixels are different"
+    }
+   ],
+   "media": [
+    {
+     "id": "a9d17079cdffdfe3102a3b447986b740",
+     "kind": "image",
+     "name": "home-expected.png",
+     "group": "home",
+     "role": "expected",
+     "content_type": "image/png",
+     "size_bytes": 90112,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "e00db6934ab2dd5985fa7604642c9a89",
+     "kind": "image",
+     "name": "home-actual.png",
+     "group": "home",
+     "role": "actual",
+     "content_type": "image/png",
+     "size_bytes": 90544,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "cacdaa56ee0d44f954b60d96fd399967",
+     "kind": "image",
+     "name": "home-diff.png",
+     "group": "home",
+     "role": "diff",
+     "content_type": "image/png",
+     "size_bytes": 14208,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "4f0ee2bb437c6edcb46fb7e6c112db82",
+     "kind": "trace",
+     "name": "trace.zip",
+     "content_type": "application/zip",
+     "size_bytes": 0,
+     "inline": false,
+     "available": false,
+     "reason": "missing",
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ],
+   "fingerprint": "7d917b500a9e4bae"
+  },
+  {
+   "retry": 1,
+   "status": "failed",
+   "started_at": "2026-12-18T15:08:19.728Z",
+   "duration_ms": 2340,
+   "worker": 4,
+   "parallel": 0,
+   "shard": 2,
+   "machine": "blob-report-2",
+   "errors": [
+    {
+     "message": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  1284 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: home.png",
+     "stack": "Error: expect(page).toHaveScreenshot(expected) failed\n    at tests/home.visual.spec.ts:11:22",
+     "snippet": "  10 |   await page.goto('/')\n> 11 |   await expect(page).toHaveScreenshot('home.png')\n     |                      ^",
+     "file": "tests/home.visual.spec.ts",
+     "line": 11
+    }
+   ],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the home page",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 910
+    },
+    {
+     "title": "Compare with the reference image",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 975,
+     "duration_ms": 1240,
+     "failed": true,
+     "error": "1284 pixels are different"
+    }
+   ],
+   "media": [
+    {
+     "id": "ab5ce3b6e494c1bb1e0349cbaced1805",
+     "kind": "image",
+     "name": "home-expected.png",
+     "group": "home",
+     "role": "expected",
+     "content_type": "image/png",
+     "size_bytes": 90112,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "029ddf35a1ea4d130909ccab7cfd4c07",
+     "kind": "image",
+     "name": "home-actual.png",
+     "group": "home",
+     "role": "actual",
+     "content_type": "image/png",
+     "size_bytes": 90544,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "b37ca978082a8fa779a398398ea0b5df",
+     "kind": "image",
+     "name": "home-diff.png",
+     "group": "home",
+     "role": "diff",
+     "content_type": "image/png",
+     "size_bytes": 14208,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ],
+   "fingerprint": "7d917b500a9e4bae"
+  },
+  {
+   "retry": 2,
+   "status": "failed",
+   "started_at": "2026-12-18T15:08:21.571Z",
+   "duration_ms": 2380,
+   "worker": 5,
+   "parallel": 1,
+   "shard": 2,
+   "machine": "blob-report-2",
+   "errors": [
+    {
+     "message": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  1284 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: home.png",
+     "stack": "Error: expect(page).toHaveScreenshot(expected) failed\n    at tests/home.visual.spec.ts:11:22",
+     "snippet": "  10 |   await page.goto('/')\n> 11 |   await expect(page).toHaveScreenshot('home.png')\n     |                      ^",
+     "file": "tests/home.visual.spec.ts",
+     "line": 11
+    }
+   ],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the home page",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 910
+    },
+    {
+     "title": "Compare with the reference image",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 975,
+     "duration_ms": 1240,
+     "failed": true,
+     "error": "1284 pixels are different"
+    }
+   ],
+   "media": [
+    {
+     "id": "d93542d230b7ec41fdd1e3ab3f062d74",
+     "kind": "image",
+     "name": "home-expected.png",
+     "group": "home",
+     "role": "expected",
+     "content_type": "image/png",
+     "size_bytes": 90112,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "8a0dfe45fa26f72a016b226b40e827da",
+     "kind": "image",
+     "name": "home-actual.png",
+     "group": "home",
+     "role": "actual",
+     "content_type": "image/png",
+     "size_bytes": 90544,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "798b275f7e1a9b8704bb0dea7bb26fa1",
+     "kind": "image",
+     "name": "home-diff.png",
+     "group": "home",
+     "role": "diff",
+     "content_type": "image/png",
+     "size_bytes": 14208,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ],
+   "fingerprint": "7d917b500a9e4bae"
+  }
+ ],
+ "spec_media": []
+}

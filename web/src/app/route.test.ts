@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
   canonicalHash,
+  e2eTabs,
   href,
   parseRoute,
   repoOf,
@@ -8,6 +9,7 @@ import {
   scopeRepoOf,
   settingsTabs,
   type Route,
+  type TestsFocus,
 } from './route'
 
 describe('the queue route', () => {
@@ -196,6 +198,86 @@ describe('repository scope', () => {
   it('never lands a sidebar page on a repository when the hash has none', () => {
     for (const hash of ['#/insights', '#/failures', '#/logs', '#/trends', '#/pipelines', '#/prs', '#/runs'])
       expect(repoOf(parseRoute(hash))).toBeNull()
+  })
+})
+
+describe('the end-to-end tests page', () => {
+  it('opens the fleet for the bare address and never a repository, whatever tab it asks for', () => {
+    expect(parseRoute('#/e2e')).toEqual({ name: 'e2e' })
+    expect(href({ name: 'e2e' })).toBe('#/e2e')
+    for (const hash of ['#/e2e', '#/e2e?', '#/e2e/', ...e2eTabs.map((t) => `#/e2e?tab=${t}`)])
+      expect(repoOf(parseRoute(hash)), hash).toBeNull()
+  })
+
+  it('round-trips each section, for the fleet and for a repository, and writes nothing for the runs', () => {
+    expect(href({ name: 'e2e', repo: 'o/r', tab: 'runs' })).toBe('#/e2e/o/r')
+    for (const tab of e2eTabs.filter((t) => t !== 'runs'))
+      for (const scope of [{}, { repo: 'o/r' }]) {
+        const route: Route = { name: 'e2e', ...scope, tab }
+        expect(parseRoute(href(route))).toEqual(route)
+      }
+  })
+
+  it('keeps the spec filter of the tests section only', () => {
+    const route: Route = { name: 'e2e', repo: 'o/r', tab: 'tests', spec: 'tests/a b&c.spec.ts' }
+    expect(parseRoute(href(route))).toEqual(route)
+    expect(parseRoute('#/e2e/o/r?tab=flaky&spec=a.ts')).toEqual({ name: 'e2e', repo: 'o/r', tab: 'flaky' })
+  })
+
+  it('round-trips the history of one test', () => {
+    const route: Route = { name: 'e2e', repo: 'o/r', test: 'ab12' }
+    expect(href(route)).toBe('#/e2e/o/r/test/ab12')
+    expect(parseRoute(href(route))).toEqual(route)
+  })
+
+  it('ignores a section it does not know and refuses an address that names no page', () => {
+    expect(parseRoute('#/e2e?tab=nope')).toEqual({ name: 'e2e' })
+    for (const hash of ['#/e2e/o', '#/e2e/o/r/nope', '#/e2e/o/r/test', '#/e2e/o/r/test/a/b'])
+      expect(parseRoute(hash).name, hash).toBe('notfound')
+  })
+})
+
+describe('the Tests tab of a run', () => {
+  const run = { name: 'run', repo: 'o/r', id: 9, attempt: 1, tab: 'tests' } as const
+
+  it('round-trips the source, the view, every filter and the open attempt of a test', () => {
+    const states: TestsFocus[] = [
+      { tool: 'cypress' },
+      { tool: 'playwright', view: 'timeline' },
+      {
+        view: 'tests',
+        outcome: ['failed', 'flaky'],
+        project: ['chromium'],
+        spec: ['tests/a, b.spec.ts', 'tests/c&d.spec.ts'],
+        tag: ['@smoke'],
+        q: 'pays with 50% off',
+      },
+      { test: 'ab12' },
+      { outcome: ['failed'], test: 'ab12', retry: 0 },
+    ]
+    for (const tests of states) {
+      const route: Route = { ...run, tests }
+      expect(parseRoute(href(route))).toEqual(route)
+    }
+  })
+
+  it('opens on its default view when the address asks for nothing or for something unknown', () => {
+    expect(parseRoute('#/run/o/r/9/1?tab=tests')).toEqual(run)
+    expect(parseRoute('#/run/o/r/9/1?tab=tests&view=nope&outcome=&q=')).toEqual(run)
+  })
+
+  it('drops an attempt without its test and one that is not a small whole number', () => {
+    expect(parseRoute('#/run/o/r/9/1?tab=tests&retry=1')).toEqual(run)
+    for (const retry of ['-1', '1.5', 'x', '1000', ''])
+      expect(parseRoute(`#/run/o/r/9/1?tab=tests&test=a&retry=${retry}`)).toEqual({
+        ...run,
+        tests: { test: 'a' },
+      })
+  })
+
+  it('reads and writes its filters on this tab only', () => {
+    expect(parseRoute('#/run/o/r/9/1?tab=jobs&outcome=failed&test=a')).toEqual({ ...run, tab: 'jobs' })
+    expect(href({ ...run, tab: 'jobs', tests: { q: 'x' } })).toBe('#/run/o/r/9/1?tab=jobs')
   })
 })
 

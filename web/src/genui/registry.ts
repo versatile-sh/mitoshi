@@ -3,6 +3,10 @@ import {
   isAnalysisResult,
   isCompareResult,
   isDiagnosisResult,
+  isE2EHistoryResult,
+  isE2ERunResult,
+  isE2ERunsResult,
+  isE2ETestResult,
   isFindingResult,
   isFixPromptResult,
   isInsightResult,
@@ -11,7 +15,6 @@ import {
   isRunSummaryResult,
   isTrendSeriesResult,
 } from './guards'
-import type * as Views from './views'
 
 export type ResultKind = {
   accepts: (data: unknown) => boolean
@@ -31,11 +34,14 @@ const kind = <T>(
   }
 }
 
-const views = () => import('./views')
-const view =
-  <K extends keyof typeof Views>(name: K) =>
+const from =
+  <M extends Record<string, unknown>>(load: () => Promise<M>) =>
+  <K extends keyof M>(name: K) =>
   () =>
-    views().then((m) => ({ default: m[name] }))
+    load().then((m) => ({ default: m[name] }))
+
+const view = from(() => import('./views'))
+const e2eView = from(() => import('./e2eViews'))
 
 /** Result kinds the portal can render, each with the guard that vets its payload. */
 export const registry = {
@@ -49,6 +55,10 @@ export const registry = {
   fix_prompt: kind(isFixPromptResult, view('FixPromptView')),
   log_hits: kind(isLogHitsResult, view('LogHitsView')),
   pr_checks: kind(isPrChecksResult, view('PrChecksView')),
+  e2e_runs: kind(isE2ERunsResult, e2eView('E2ERunsView')),
+  e2e_run: kind(isE2ERunResult, e2eView('E2ERunView')),
+  e2e_test: kind(isE2ETestResult, e2eView('E2ETestView')),
+  e2e_history: kind(isE2EHistoryResult, e2eView('E2EHistoryView')),
 } as const satisfies Record<string, ResultKind>
 
 export type ResultKindName = keyof typeof registry
@@ -67,6 +77,10 @@ export const toolKinds: Readonly<Record<string, ResultKindName>> = {
   get_fix_prompt: 'fix_prompt',
   search_logs: 'log_hits',
   get_pr: 'pr_checks',
+  list_e2e_runs: 'e2e_runs',
+  get_e2e_run: 'e2e_run',
+  get_e2e_test: 'e2e_test',
+  get_e2e_history: 'e2e_history',
 }
 
 export const kindOfTool = (tool: string): ResultKindName | null =>

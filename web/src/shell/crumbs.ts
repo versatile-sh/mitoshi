@@ -77,6 +77,18 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
         { key: 'page', label: item?.label ?? route.name, icon: item?.icon ?? 'list' },
       ]
     }
+    case 'e2e': {
+      const page: Crumb = { key: 'page', label: 'End-to-end tests', icon: 'browser' }
+      const scope = route.repo ? [repoCrumb(route.repo)] : []
+      return route.repo && route.test
+        ? [
+            ws,
+            ...scope,
+            { ...page, href: href({ name: 'e2e', repo: route.repo, tab: 'tests' }) },
+            { key: 'test', label: 'History', icon: 'clock' },
+          ]
+        : [ws, ...scope, page]
+    }
     case 'settings': {
       const item = navItem('settings')
       const section = settingsSectionInfos.find((p) => p.value === route.tab)

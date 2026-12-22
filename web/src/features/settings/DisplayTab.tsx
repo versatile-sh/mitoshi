@@ -66,7 +66,7 @@ const Appearance = () => {
   const prefs = usePrefs()
   const chooseTheme = (next: ThemePreference) => dispatch(setThemePreference(next))
   return (
-    <Cell title="Appearance" info="Kept in this browser only." size="fill">
+    <Cell title="Appearance" info="Kept in this browser only." size="grow">
       <div className="st-stack">
         <Row label="Theme" hint="System follows your operating system when the page loads.">
           <Segmented
@@ -102,7 +102,7 @@ const Formats = () => {
   return (
     <Cell
       title="Time and numbers"
-      size="fill"
+      size="grow"
       info="How times, durations and numbers read on every page. Pages you open next use them at once."
     >
       <div className="st-stack">

@@ -2,7 +2,9 @@ package api
 
 import (
 	"testing"
+	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/flaky"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -73,5 +75,24 @@ func TestBuildTestsListsQuarantinedTestsApartAndKeepsThemSlow(t *testing.T) {
 	}
 	if len(rep.Slowest) == 0 || rep.Slowest[0].Name != "known" {
 		t.Fatalf("a quarantined test still counts for the slowest list: %+v", rep.Slowest)
+	}
+}
+
+func TestARerunUnderTheNextAttemptNumberIsFlakyInBothRankings(t *testing.T) {
+	t.Parallel()
+	start := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	before := start.Add(-time.Hour)
+	runs := []runTests{{
+		Run: model.Run{RunRef: model.RunRef{Repo: "o/r", ID: 1, Attempt: 2}, Workflow: "ci", SHA: "a", StartedAt: &start},
+		Tests: model.RunTests{Artifacts: 2, Cases: []model.TestCase{
+			{Suite: "s", Name: "t", Status: model.TestFailed, Artifact: "junit-1", ArtifactID: 1, ArtifactAt: &before},
+			{Suite: "s", Name: "t", Status: model.TestPassed, Artifact: "junit-2", ArtifactID: 2, ArtifactAt: &start},
+		}},
+	}}
+	if rep := buildTests(runs, nil); len(rep.Flaky) != 1 || rep.Flaky[0].Flaky != 1 {
+		t.Errorf("insights: flaky = %+v", rep.Flaky)
+	}
+	if got := flaky.Rank(observationsOf(runs)); len(got) != 1 || got[0].Flips != 1 {
+		t.Errorf("flaky tests: got %+v", got)
 	}
 }

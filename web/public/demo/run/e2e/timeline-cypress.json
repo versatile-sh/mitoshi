@@ -1,0 +1,39 @@
+{
+ "started_at": "2026-12-18T15:08:00.000Z",
+ "duration_ms": 21750,
+ "unit": "spec",
+ "unavailable": false,
+ "lanes": [
+  {
+   "id": "cypress-0-cypress-results-0",
+   "framework": "cypress",
+   "label": "Machine 1",
+   "machine": "cypress-results",
+   "parallel": null,
+   "busy_ms": 20850,
+   "spans": [
+    {
+     "spec": "cypress/e2e/search.cy.ts",
+     "project": "chrome",
+     "title": "cypress/e2e/search.cy.ts",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 0,
+     "duration_ms": 2530
+    },
+    {
+     "spec": "cypress/e2e/profile.cy.ts",
+     "project": "chrome",
+     "title": "cypress/e2e/profile.cy.ts",
+     "attempt": 0,
+     "retry": 0,
+     "status": "failed",
+     "offset_ms": 3430,
+     "duration_ms": 18320
+    }
+   ]
+  }
+ ],
+ "missing_shards": []
+}

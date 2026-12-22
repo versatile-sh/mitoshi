@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"io"
+	"log/slog"
 	"os"
 	"sync"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/export"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/notify"
+	"github.com/versatile-sh/mitoshi/internal/server/e2e"
 )
 
 type actions struct {
@@ -50,6 +52,19 @@ func (a *actions) configure(e *engine.Engine) error {
 	a.mu.Unlock()
 	e.DefaultBranch = a.branches.Get
 	return cfg.Configure(e, a.n)
+}
+
+func (a *actions) current() *config.Config {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.cfg
+}
+
+func (a *actions) browserTests(src model.Source, st model.Store, dir string, log *slog.Logger) *e2e.Service {
+	return e2e.New(e2e.Config{
+		Source: src, Store: st, Branches: a.branches, MediaDir: dir, Log: log,
+		Globs: func() []string { return a.current().TestArtifactGlobs() }, Media: func() bool { return a.current().TestMedia() },
+	})
 }
 
 func (a *actions) completed(e *engine.Engine) func(model.RunView) {

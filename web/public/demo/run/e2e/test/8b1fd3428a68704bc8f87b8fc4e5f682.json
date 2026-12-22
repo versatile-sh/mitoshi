@@ -1,0 +1,69 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [],
+ "test": {
+  "id": "8b1fd3428a68704bc8f87b8fc4e5f682",
+  "spec": "tests/sign-in.spec.ts",
+  "project": "chromium",
+  "title_path": [
+   "Sign in",
+   "rejects a wrong password"
+  ],
+  "line": 24,
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 1420,
+  "retries": 0,
+  "shards": [
+   1
+  ],
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": "2026-12-18T15:08:00.400Z",
+   "duration_ms": 1420,
+   "worker": 1,
+   "parallel": 1,
+   "shard": 1,
+   "machine": "blob-report-1",
+   "errors": [],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the page",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 426
+    },
+    {
+     "title": "Do the action",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 491,
+     "duration_ms": 710
+    },
+    {
+     "title": "Check the result",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 1206,
+     "duration_ms": 213
+    }
+   ],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

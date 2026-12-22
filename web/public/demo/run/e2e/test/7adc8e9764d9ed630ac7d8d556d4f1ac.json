@@ -1,0 +1,53 @@
+{
+ "framework": "cypress",
+ "source": "cypress-results",
+ "unavailable": [
+  "attempt_errors",
+  "attempt_durations",
+  "steps",
+  "step_times",
+  "workers",
+  "run_status",
+  "not_run"
+ ],
+ "test": {
+  "id": "7adc8e9764d9ed630ac7d8d556d4f1ac",
+  "spec": "cypress/e2e/search.cy.ts",
+  "project": "chrome",
+  "title_path": [
+   "Search",
+   "finds a product by name"
+  ],
+  "outcome": "passed",
+  "duration_ms": 1310,
+  "retries": 0,
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": null,
+   "worker": null,
+   "parallel": null,
+   "machine": "cypress-results",
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": [
+  {
+   "id": "b2f63336f08d95d9f41e601170f24f9d",
+   "kind": "video",
+   "name": "search.cy.ts.mp4",
+   "content_type": "video/mp4",
+   "size_bytes": 2204110,
+   "inline": true,
+   "available": true,
+   "expires_at": "2027-03-18T15:20:00Z"
+  }
+ ]
+}

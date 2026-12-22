@@ -1,13 +1,5 @@
 .job-section {
-  display: grid;
-  grid-column: 1 / -1;
   min-inline-size: 0;
-  grid-template-columns: minmax(0, 1fr);
-}
-.job-pane {
-  display: grid;
-  min-inline-size: 0;
-  grid-template-columns: minmax(0, 1fr);
   animation: fade-up var(--duration-in) var(--ease-settle) both;
 }
 .job-section .cell-head .cell-actions {
@@ -20,21 +12,27 @@
   text-overflow: ellipsis;
 }
 @media (prefers-reduced-motion: reduce) {
-  .job-pane {
+  .job-section {
     animation: none;
   }
 }
 
+.cell-body:has(> .logs) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
 .logs {
-  display: grid;
-  margin: calc(var(--pad-card) * -1);
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
 }
 .log-toolbar {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: var(--z-sticky);
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
@@ -103,9 +101,14 @@
 
 .log-frame {
   position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
 }
 .log-scroll {
-  block-size: min(70vh, 44rem);
+  flex: 1 1 min(70vh, 44rem);
+  min-block-size: 0;
   overflow: auto;
   overscroll-behavior: contain;
   background: var(--sunken);

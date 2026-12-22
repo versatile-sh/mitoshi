@@ -1,0 +1,202 @@
+package e2estats
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+const (
+	maxSpans = 5000
+	maxLanes = 1000
+)
+
+type placed struct {
+	span  model.E2ESpan
+	start time.Time
+}
+
+func (p placed) end() time.Time {
+	return p.start.Add(time.Duration(p.span.DurationMS) * time.Millisecond)
+}
+
+type laneKey struct {
+	framework string
+	shard     int
+	machine   string
+	slot      int
+	specs     bool
+}
+
+func (a laneKey) compare(b laneKey) int {
+	return cmp.Or(
+		cmp.Compare(a.framework, b.framework), cmp.Compare(a.shard, b.shard), natural(a.machine, b.machine),
+		cmp.Compare(a.machine, b.machine), cmp.Compare(a.slot, b.slot),
+	)
+}
+
+func natural(a, b string) int {
+	digits := func(s string) int { return len(s) - len(strings.TrimLeft(s, "0123456789")) }
+	for a != "" && b != "" {
+		m, n := digits(a), digits(b)
+		if m == 0 || n == 0 {
+			if a[0] != b[0] {
+				return cmp.Compare(a[0], b[0])
+			}
+			a, b = a[1:], b[1:]
+			continue
+		}
+		x, y := strings.TrimLeft(a[:m], "0"), strings.TrimLeft(b[:n], "0")
+		if c := cmp.Or(cmp.Compare(len(x), len(y)), cmp.Compare(x, y)); c != 0 {
+			return c
+		}
+		a, b = a[m:], b[n:]
+	}
+	return cmp.Compare(len(a), len(b))
+}
+
+// Timeline places every attempt on the worker slot of the machine that ran it. A tool that times whole specs gets, for each machine,
+// the fewest lanes on which its specs do not overlap.
+func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2ETimeline {
+	out := model.E2ETimeline{Unit: "test", Lanes: []model.E2ELane{}, MissingShards: []int{}}
+	lanes, timed := map[laneKey][]placed{}, map[string]bool{}
+	for _, d := range details {
+		for i, a := range d.Attempts {
+			if a.StartedAt == nil || a.DurationMS == nil || a.Parallel == nil {
+				continue
+			}
+			k := laneKey{framework: d.Framework, shard: a.Shard, machine: a.Machine, slot: *a.Parallel}
+			timed[d.Framework] = true
+			lanes[k] = append(lanes[k], placed{start: *a.StartedAt, span: model.E2ESpan{
+				Test: d.Test.ID, Spec: d.Test.Spec, Project: d.Test.Project, Title: strings.Join(d.Test.TitlePath, " › "),
+				Attempt: i, Retry: a.Retry, Status: a.Status, DurationMS: *a.DurationMS,
+			}})
+		}
+	}
+	for _, r := range report.Runs {
+		if r.Shards != nil {
+			for _, n := range r.Shards.Missing {
+				if !slices.Contains(out.MissingShards, n) {
+					out.MissingShards = append(out.MissingShards, n)
+				}
+			}
+		}
+		if timed[r.Framework] {
+			continue
+		}
+		for k, list := range specsByMachine(r) {
+			for i, lane := range pack(list) {
+				k.slot = i
+				lanes[k] = lane
+			}
+		}
+	}
+	slices.Sort(out.MissingShards)
+	if len(lanes) == 0 {
+		out.Unavailable = true
+		return out
+	}
+	keys := make([]laneKey, 0, len(lanes))
+	from, to := time.Time{}, time.Time{}
+	specs := true
+	for k, list := range lanes {
+		keys, specs = append(keys, k), specs && k.specs
+		for _, p := range list {
+			if from.IsZero() || p.start.Before(from) {
+				from = p.start
+			}
+			if end := p.end(); end.After(to) {
+				to = end
+			}
+		}
+	}
+	if specs {
+		out.Unit = "spec"
+	}
+	out.StartedAt, out.DurationMS = &from, to.Sub(from).Milliseconds()
+	slices.SortFunc(keys, laneKey.compare)
+	spans, nth := 0, 0
+	for i, k := range keys {
+		if nth++; i == 0 || k.framework != keys[i-1].framework || k.shard != keys[i-1].shard {
+			nth = 1
+		}
+		list := lanes[k]
+		if i >= maxLanes {
+			out.Truncated += len(list)
+			continue
+		}
+		lane := model.E2ELane{
+			ID: fmt.Sprintf("%s-%d-%s-%d", k.framework, k.shard, k.machine, k.slot), Framework: k.framework, Label: k.label(nth),
+			Shard: k.shard, Machine: k.machine, Spans: []model.E2ESpan{},
+		}
+		if !k.specs {
+			lane.Parallel = ptr(k.slot)
+		}
+		slices.SortStableFunc(list, func(a, b placed) int { return a.start.Compare(b.start) })
+		for _, p := range list {
+			lane.BusyMS += p.span.DurationMS
+			if spans >= maxSpans {
+				out.Truncated++
+				continue
+			}
+			spans++
+			p.span.OffsetMS = p.start.Sub(from).Milliseconds()
+			lane.Spans = append(lane.Spans, p.span)
+		}
+		out.Lanes = append(out.Lanes, lane)
+	}
+	return out
+}
+
+func (k laneKey) label(nth int) string {
+	switch {
+	case k.specs && k.shard > 0 && nth == 1:
+		return fmt.Sprintf("Shard %d", k.shard)
+	case k.specs && k.shard > 0:
+		return fmt.Sprintf("Shard %d, machine %d", k.shard, nth)
+	case k.specs:
+		return fmt.Sprintf("Machine %d", nth)
+	case k.shard > 0:
+		return fmt.Sprintf("Shard %d, worker slot %d", k.shard, k.slot)
+	}
+	return fmt.Sprintf("Worker slot %d", k.slot)
+}
+
+func specsByMachine(r model.E2ERun) map[laneKey][]placed {
+	out := map[laneKey][]placed{}
+	for _, s := range r.Specs {
+		runs := s.Runs
+		if len(runs) == 0 && s.StartedAt != nil {
+			runs = []model.E2ESpecRun{{StartedAt: *s.StartedAt, DurationMS: s.DurationMS, Failed: s.Totals.Failed > 0}}
+			if len(s.Shards) == 1 {
+				runs[0].Shard = s.Shards[0]
+			}
+		}
+		for _, run := range runs {
+			status := model.E2EAttemptPassed
+			if run.Failed {
+				status = model.E2EAttemptFailed
+			}
+			k := laneKey{framework: r.Framework, shard: run.Shard, machine: run.Machine, specs: true}
+			out[k] = append(out[k], placed{start: run.StartedAt, span: model.E2ESpan{Spec: s.Path, Project: s.Project, Title: s.Path, Status: status, DurationMS: run.DurationMS}})
+		}
+	}
+	return out
+}
+
+func pack(list []placed) [][]placed {
+	slices.SortStableFunc(list, func(a, b placed) int { return a.start.Compare(b.start) })
+	var lanes [][]placed
+	for _, p := range list {
+		i := slices.IndexFunc(lanes, func(lane []placed) bool { return !lane[len(lane)-1].end().After(p.start) })
+		if i < 0 {
+			lanes, i = append(lanes, nil), len(lanes)
+		}
+		lanes[i] = append(lanes[i], p)
+	}
+	return lanes
+}

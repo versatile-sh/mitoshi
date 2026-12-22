@@ -47,6 +47,12 @@ describe('nav', () => {
     expect(navIdOf({ name: 'flaky', repo: 'o/r' })).toBe('flaky')
   })
 
+  it('lists the end-to-end tests under Analyze and opens every repository', () => {
+    expect(sectionOf('e2e')).toBe('analyze')
+    expect(navRoute('e2e')).toEqual({ name: 'e2e' })
+    expect(navIdOf({ name: 'e2e', repo: 'o/r', test: 'ab12' })).toBe('e2e')
+  })
+
   it('puts queue time in the fleet views, not behind the repository picker', () => {
     expect(navRoute('queue')).toEqual({ name: 'queue' })
     expect(navIdOf({ name: 'queue', only: 'o/r' })).toBe('queue')

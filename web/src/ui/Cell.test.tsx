@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
 import { Cell } from './Cell'
 import kit from './kit.css?raw'
+import parts from './parts.css?raw'
 import tokens from './tokens.css?raw'
 
 const html = (node: React.ReactNode): string => renderToStaticMarkup(node)
@@ -99,13 +100,14 @@ describe('panel sizes in the stylesheets', () => {
     expect(body).toContain('overflow-y: auto')
   })
 
-  it('maps each size to its token and lifts the cap only for flow and fullscreen, and bounds fill by its page', () => {
+  it('maps each size to its token and lifts the cap only for flow, grow and fullscreen, and bounds fill by its page', () => {
     expect(ruleOf(".cell[data-panel-size='s']")).toContain('--panel-max: var(--panel-max-s)')
     expect(ruleOf(".cell[data-panel-size='m']")).toContain('--panel-max: var(--panel-max-m)')
     expect(ruleOf(".cell[data-panel-size='flow'] > .cell-body")).toContain('max-block-size: none')
+    expect(ruleOf(".cell[data-panel-size='grow'] > .cell-body")).toContain('max-block-size: none')
     expect(ruleOf('.cell:fullscreen > .cell-body')).toContain('max-block-size: none')
     expect(ruleOf(".cell[data-panel-size='fill']")).toContain('max-block-size: 100%')
-    expect(kit.match(/max-block-size: none/g)).toHaveLength(2)
+    expect(kit.match(/max-block-size: none/g)).toHaveLength(3)
   })
 
   it('stretches a fill panel to the height left under the page head, never a fixed screen fraction', () => {
@@ -116,6 +118,22 @@ describe('panel sizes in the stylesheets', () => {
     const body = ruleOf(".cell[data-panel-size='fill'] > .cell-body")
     expect(body).toContain('min-block-size: 0')
     expect(body).not.toContain('100dvh')
+  })
+
+  it('lets a grow panel end a page that scrolls with all of its content and no scroll of its own', () => {
+    const body = ruleOf(".cell[data-panel-size='grow'] > .cell-body")
+    expect(body).toContain('overflow-y: visible')
+    expect(body).toContain('flex: 1 0 auto')
+    expect(ruleOf(".cell[data-panel-size='grow']")).toContain('flex: 1 0 auto')
+  })
+
+  it('gives the panels of a frame what is left of the screen, above a floor, and whole panels their content', () => {
+    expect(parts).toMatch(
+      /\.page \.panel-frame:not\(\.is-whole\) \{\s*flex: 1 1 0;\s*min-block-size: var\(--panel-floor\);\s*grid-template-rows: minmax\(0, 1fr\);/,
+    )
+    expect(parts).toMatch(
+      /\.page \.panel-frame \{\s*display: grid;\s*grid-template-rows: minmax\(min-content, 1fr\);/,
+    )
   })
 
   it('reserves the scrollbar gutter of a scrolling body, so content never shifts sideways', () => {

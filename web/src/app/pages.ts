@@ -82,6 +82,10 @@ const pages = {
     () => import('../features/livetests/ProfilePage'),
     (m) => m.ProfilePage,
   ),
+  e2e: entry(
+    () => import('../features/e2e/E2EPage'),
+    (m) => m.E2EPage,
+  ),
   runs: entry(
     () => import('../features/runs/FleetRunsPage'),
     (m) => m.FleetRunsPage,
@@ -124,6 +128,7 @@ export const FleetFailuresPage = pages.failures.Page
 export const FleetPrsPage = pages.prs.Page
 export const FlakyPage = pages.flaky.Page
 export const ProfilePage = pages.profile.Page
+export const E2EPage = pages.e2e.Page
 export const FleetRunsPage = pages.runs.Page
 export const ReposPage = pages.repos.Page
 export const FleetQueuePage = pages.queue.Page

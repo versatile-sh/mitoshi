@@ -140,6 +140,10 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
         name: 'Failures',
         text: 'Failures cut out of the job logs, with a hint to reproduce each, and the raw log.',
       },
+      {
+        name: 'Tests',
+        text: 'The browser and unit tests of the run. It opens on what broke: one entry per cause, with the tests it hit and if the failure is new. Open a test for its attempts, error, steps, screenshots, video and trace; j and k go to the next and the previous failure.',
+      },
       { name: 'Shards', text: 'Only for matrix groups: the slowest shard against an even split.' },
     ],
     reading:
@@ -194,6 +198,31 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     ],
     reading:
       'The profile reads the per-test results the sampler stored while jobs ran, so a repository whose jobs never give a test report to the sampler (go test -json, JUnit XML, TRX, Jest or Vitest JSON, TAP or libtest JSON) shows nothing.',
+  },
+  e2e: {
+    title: 'End-to-end tests',
+    summary:
+      'Browser tests of the followed repositories over the time range, read from the Playwright and Cypress reports their runs upload.',
+    panels: [
+      {
+        name: 'Runs',
+        text: 'Each run with its results. Open one to see what broke, with the error, the steps and the screenshots.',
+      },
+      {
+        name: 'Specs, Tests and Slowest',
+        text: 'Spec files and tests ranked by the share of runs that failed or by their median time. A test opens its history.',
+      },
+      {
+        name: 'Flaky',
+        text: 'Two signs, counted apart: passed on a retry of the same run, and failed and passed in separate runs of one commit.',
+      },
+      {
+        name: 'Test history',
+        text: 'Every past result of one test, the commit where the present failures began and the same test under each project.',
+      },
+    ],
+    reading:
+      'A figure marked n/a or not available is one the report cannot tell; it is never a zero. The JUnit file of either tool has no attempts, steps or media: upload the Playwright blob report or the Cypress results for them.',
   },
   'repo-prs': {
     title: 'Pull requests',

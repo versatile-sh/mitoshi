@@ -38,7 +38,7 @@ const GitHubToken = ({ doc }: { doc: SettingsDoc }) => {
     gh.rateRemaining === null ? 'neutral' : gh.rateRemaining < 100 ? 'danger' : used > 80 ? 'warn' : 'ok'
   return (
     <Cell
-      size="fill"
+      size="grow"
       title="GitHub token"
       info="Where the token comes from and what GitHub says about it. The value is never shown."
     >
@@ -107,7 +107,7 @@ const IngestToken = ({ doc }: { doc: SettingsDoc }) => {
   }
   return (
     <Cell
-      size="fill"
+      size="grow"
       title="Sampler ingest token"
       info="Lets a sampler or an MCP session send data to this server. Read from a private file; never shown."
     >
@@ -172,7 +172,7 @@ export const TokensTab = ({ doc }: { doc: SettingsDoc }) => {
   return (
     <div className="st-cols fill-grid">
       <GitHubToken doc={doc} />
-      <Cell size="fill" title="Session" info="Who you are and how this dashboard is served.">
+      <Cell size="grow" title="Session" info="Who you are and how this dashboard is served.">
         <KeyValueList items={sessionItems(config)} />
       </Cell>
       <IngestToken doc={doc} />

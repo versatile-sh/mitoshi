@@ -9,8 +9,8 @@ import {
   ErrorState,
   Meter,
   Page,
+  Picker,
   Segmented,
-  SelectField,
   Skeleton,
   Sparkline,
   Table,
@@ -66,7 +66,7 @@ const Ranking = ({
 }) => {
   const [open, setOpen] = useState<string | null>(null)
   return (
-    <Cell id={id} scroll size="fill" title={title} info={info} data={rows}>
+    <Cell id={id} size="grow" title={title} info={info} data={rows}>
       {rows.length === 0 ? (
         <Empty title={none} />
       ) : (
@@ -92,7 +92,7 @@ const Ranking = ({
                     <td>
                       <button
                         type="button"
-                        className="linklike pf-name"
+                        className="pf-name"
                         aria-expanded={expanded}
                         onClick={() => setOpen(expanded ? null : k)}
                       >
@@ -129,8 +129,7 @@ const Ranking = ({
 const Packages = ({ p }: { p: TestProfile }) => (
   <Cell
     id="profile-packages"
-    scroll
-    size="fill"
+    size="grow"
     title="Time by package"
     info="Share of the measured test time each package took."
     data={p.packages}
@@ -266,16 +265,15 @@ export function ProfilePage({ repo = ALL }: { repo?: string }) {
               { value: '100', label: '100 runs' },
             ]}
           />
-          <SelectField
+          <Picker
             label="Repository"
+            trigger={<span>{repo === ALL ? 'All repositories' : repo}</span>}
+            options={[{ value: ALL, text: 'All repositories' }, ...repos.map((r) => ({ value: r, text: r }))]}
             value={repo}
-            options={[
-              { value: ALL, label: 'All repositories' },
-              ...repos.map((r) => ({ value: r, label: r })),
-            ]}
-            onChange={(v) => {
+            onSelect={(v) => {
               go(href({ name: 'profile', ...(v ? { repo: v } : {}) }))
             }}
+            searchable
           />
         </>
       }

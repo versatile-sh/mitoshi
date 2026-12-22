@@ -62,28 +62,24 @@ export const JobSection = ({
     </>
   )
   return (
-    <div className="job-section" ref={root}>
-      <div className="job-pane" key={shown}>
-        {shown === 'steps' ? (
-          <JobPanel view={view} job={job} drift={drift} mode={mode} toggle={toggle} />
-        ) : shown === 'tests' ? (
-          <Cell id="job-tests" span="full" size="l" title={`${job.name} tests`} actions={actions}>
-            <LiveTests run={run} job={job.id} />
-          </Cell>
-        ) : (
-          <Cell
-            id="job-logs"
-            span="full"
-            size="flow"
-            reason="The log viewer is the content of its tab and scrolls inside its own box, which is tied to the screen height."
-            title={`${job.name} log`}
-            meta={job.duration_s ? duration(job.duration_s) : undefined}
-            actions={actions}
-          >
-            <JobLogs view={view} job={job} drift={drift} mode={mode} focus={deep ? focus : {}} link={LINK} />
-          </Cell>
-        )}
-      </div>
+    <div className="job-section" ref={root} key={shown}>
+      {shown === 'steps' ? (
+        <JobPanel view={view} job={job} drift={drift} mode={mode} toggle={toggle} />
+      ) : shown === 'tests' ? (
+        <Cell id="job-tests" size="fill" title={`${job.name} tests`} actions={actions}>
+          <LiveTests run={run} job={job.id} />
+        </Cell>
+      ) : (
+        <Cell
+          id="job-logs"
+          size="fill"
+          title={`${job.name} log`}
+          meta={job.duration_s ? duration(job.duration_s) : undefined}
+          actions={actions}
+        >
+          <JobLogs view={view} job={job} drift={drift} mode={mode} focus={deep ? focus : {}} link={LINK} />
+        </Cell>
+      )}
     </div>
   )
 }

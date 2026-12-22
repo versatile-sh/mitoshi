@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { revealInline } from './reveal'
 
 export type TabItem<T extends string> = { value: T; label: string; count?: number | undefined }
 
@@ -17,12 +18,13 @@ export const tabIds = (base: string, value: string) => ({
 
 export const Tabs = <T extends string>({ label, base, value, tabs, onChange }: TabsProps<T>) => {
   const list = useRef<HTMLDivElement>(null)
+  const counts = tabs.map((t) => t.count ?? 0).join()
   useEffect(
-    function revealActiveTab() {
+    function keepActiveTabInStrip() {
       const active = list.current?.querySelector<HTMLElement>('[aria-selected="true"]')
-      active?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+      if (list.current && active) revealInline(list.current, active)
     },
-    [value],
+    [value, counts],
   )
   const move = (e: KeyboardEvent<HTMLDivElement>) => {
     const at = tabs.findIndex((t) => t.value === value)

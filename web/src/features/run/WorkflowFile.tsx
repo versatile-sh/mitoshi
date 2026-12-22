@@ -47,8 +47,7 @@ export const RunWorkflow = ({ run }: { run: RunKey }) => {
   return (
     <Cell
       id="run-workflow"
-      size="flow"
-      reason="The workflow file is the content of its tab and scrolls inside its own box, which is tied to the screen height."
+      size="fill"
       title="Workflow file"
       meta={data ? `${data.path} · ${shortSha(data.sha)}` : undefined}
       info="The workflow file this run executed, read at the commit it ran on, so it is the file as it was and not as it is now."

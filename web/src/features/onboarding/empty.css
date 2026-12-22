@@ -18,6 +18,12 @@
 .ge-action .codeblock {
   inline-size: 100%;
 }
+.ge-how {
+  color: var(--fg-soft);
+  font-size: var(--text-label);
+  text-align: center;
+  text-wrap: balance;
+}
 .ge-who {
   display: block;
   margin-block-start: var(--space-2);

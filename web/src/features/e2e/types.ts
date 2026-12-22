@@ -1,0 +1,281 @@
+export const outcomes = ['failed', 'flaky', 'not_run', 'skipped', 'passed'] as const
+/** The final result of one test after its retries, worst first. */
+export type Outcome = (typeof outcomes)[number]
+
+export const attemptStatuses = ['passed', 'failed', 'timed_out', 'interrupted', 'skipped'] as const
+export type AttemptStatus = (typeof attemptStatuses)[number]
+
+export const failureAges = ['new', 'known', 'unknown'] as const
+/** How a failure compares with the newest earlier result of the same test on the default branch. */
+export type FailureAge = (typeof failureAges)[number]
+
+export const flakySigns = ['retry_in_run', 'mixed_on_commit'] as const
+/** The two separate signs of a flaky test: it passed on a retry, or one commit both failed and passed it. */
+export type FlakySign = (typeof flakySigns)[number]
+
+export type Framework = 'playwright' | 'cypress'
+
+/** Counts of tests by outcome; `flaky` and `not_run` are null when the report cannot tell. */
+export type Totals = {
+  tests: number
+  passed: number
+  failed: number
+  flaky: number | null
+  skipped: number
+  not_run: number | null
+}
+
+/** Something the scan left out: `framework` is null when it concerns every tool; `names` and `patterns` come only with `other_names`. */
+export type CoverageNote = {
+  reason: string
+  artifact: string
+  framework: Framework | null
+  shard: number
+  count: number
+  names: string[]
+  patterns: string[]
+}
+
+export type Shards = { total: number; reported: number[]; missing: number[] }
+
+export type E2ESpec = {
+  path: string
+  project: string
+  shards: number[]
+  duration_ms: number
+  totals: Totals
+}
+
+export type E2ETest = {
+  id: string
+  spec: string
+  project: string
+  title_path: string[]
+  line: number
+  tags: string[]
+  outcome: Outcome
+  expected: string
+  duration_ms: number | null
+  retries: number | null
+  shards: number[]
+  media_count: number
+  pictures: number
+  duplicate: boolean
+  flaky_reasons: FlakySign[]
+  failure: FailureAge | null
+  broken: boolean
+}
+
+export type FailureGroup = { id: string; message: string; count: number; tests: string[] }
+
+export type E2ERun = {
+  framework: Framework
+  version: string
+  source: string
+  status: string
+  limited: boolean
+  unavailable: string[]
+  duration_ms: number | null
+  totals: Totals
+  shards: Shards | null
+  specs: E2ESpec[]
+  tests: E2ETest[]
+  global_errors: number
+  failure_groups: FailureGroup[]
+}
+
+export type E2EReport = {
+  repo: string
+  run_id: number
+  run_attempt: number
+  runs: E2ERun[]
+  coverage: CoverageNote[]
+  can_read_detail: boolean
+}
+
+export type E2EError = { message: string; stack: string; snippet: string; file: string; line: number }
+
+export type E2EStep = {
+  title: string
+  category: string
+  depth: number
+  offset_ms: number | null
+  duration_ms: number
+  failed: boolean
+  error: string
+}
+
+export type MediaKind = 'image' | 'video' | 'trace' | 'other'
+export type MediaRole = 'expected' | 'actual' | 'diff'
+
+export type E2EMedia = {
+  id: string
+  kind: MediaKind
+  name: string
+  group: string
+  role: MediaRole | null
+  size_bytes: number
+  inline: boolean
+  available: boolean
+  reason: string
+  expires_at: string
+}
+
+export type E2EAttempt = {
+  retry: number
+  status: AttemptStatus
+  started_at: string | null
+  duration_ms: number | null
+  worker: number | null
+  parallel: number | null
+  shard: number
+  machine: string
+  repeat: number
+  job_id: number
+  errors: E2EError[]
+  steps: E2EStep[]
+  steps_cut: number
+  fingerprint: string
+  media: E2EMedia[]
+}
+
+export type E2ETestDetail = {
+  framework: Framework
+  source: string
+  unavailable: string[]
+  test: E2ETest
+  attempts: E2EAttempt[]
+  spec_media: E2EMedia[]
+}
+
+export type Span = {
+  test: string
+  spec: string
+  project: string
+  title: string
+  attempt: number
+  retry: number
+  status: AttemptStatus
+  offset_ms: number
+  duration_ms: number
+}
+
+export type Lane = {
+  id: string
+  framework: Framework
+  label: string
+  shard: number
+  machine: string
+  parallel: number | null
+  job_id: number
+  busy_ms: number
+  spans: Span[]
+}
+
+export type E2ETimeline = {
+  duration_ms: number
+  unit: 'test' | 'spec'
+  unavailable: boolean
+  lanes: Lane[]
+  truncated: number
+}
+
+export type Coverage = {
+  repos: number
+  runs: number
+  runs_limited: number
+  runs_missing_shards: number
+  truncated: boolean
+  runs_per_repo: number
+  stored_history: boolean
+}
+
+export type RunRow = {
+  repo: string
+  run_id: number
+  run_attempt: number
+  run_number: number
+  workflow: string
+  branch: string
+  sha: string
+  at: string
+  framework: Framework
+  limited: boolean
+  duration_ms: number | null
+  projects: string[]
+  shards: Shards | null
+  totals: Totals
+}
+
+export type TrendDay = {
+  day: string
+  runs: number
+  pass_rate: number | null
+  flaky_rate: number | null
+  p50_ms: number | null
+}
+
+export type E2EFleet = {
+  runs: RunRow[]
+  run_count: number
+  pass_rate: number | null
+  flaky_rate: number | null
+  p50_ms: number | null
+  trend: TrendDay[]
+  coverage: Coverage
+  next: string
+}
+
+type Stat = {
+  repo: string
+  framework: Framework
+  runs: number
+  failed: number
+  flaky: number | null
+  failure_rate: number
+  flaky_rate: number | null
+  p50_ms: number | null
+  p95_ms: number | null
+  last_outcome: Outcome
+  last_at: string
+}
+
+export type SpecStat = Stat & { path: string; projects: string[]; tests: number }
+
+export type TestStat = Stat & {
+  id: string
+  spec: string
+  project: string
+  title_path: string[]
+  skipped: number
+  last_run_id: number
+  last_run_attempt: number
+  quarantined: boolean
+  mixed_commits: number
+  broken: boolean
+}
+
+export type E2ESpecs = { specs: SpecStat[]; total: number; coverage: Coverage; next: string }
+export type E2ETests = { tests: TestStat[]; total: number; coverage: Coverage; next: string }
+
+export type PastResult = {
+  run_id: number
+  run_attempt: number
+  run_number: number
+  workflow: string
+  branch: string
+  sha: string
+  at: string
+  outcome: Outcome
+  duration_ms: number | null
+  retries: number | null
+}
+
+export type E2EHistory = {
+  repo: string
+  test: TestStat
+  results: PastResult[]
+  first_failing: PastResult | null
+  projects: TestStat[]
+  truncated: boolean
+}

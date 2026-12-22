@@ -100,6 +100,8 @@ From a real public run of 28 jobs kept as the test fixture `internal/model/testd
 | `test-shard` | 4 | 1.14 | balanced |
 | `race` | 6 | 1.20 | balanced |
 
+When a run holds Playwright or Cypress reports, its Tests tab shows every test with its retries, the error, the steps, screenshots, videos and traces, one lane per machine, and the history of each test across runs. Mitoshi reads the artifacts the workflow already uploads: [End-to-end tests](docs/guide/27-end-to-end-tests.md).
+
 Every finding is deterministic, with its evidence, its baseline and a suggested fix, as JSON, Markdown, a step summary, a pull request comment or over MCP.
 
 | Output | How |
@@ -109,7 +111,7 @@ Every finding is deterministic, with its evidence, its baseline and a suggested 
 | Step summary | `analyze <run-url> --summary` appends it to `$GITHUB_STEP_SUMMARY` |
 | Pull request comment | `analyze <run-url> --comment` keeps one comment up to date; needs `pull-requests: write` |
 | Exit status | `--fail-on <severity>` |
-| MCP | `list_runs`, `get_run`, `analyze_run`, `get_fix_prompt`, `get_findings`, `compare_runs`; on the server endpoint also `get_diagnosis`, `get_insights`, `get_trend`, `search_logs`, `get_pr`, `get_flaky_tests`, `get_test_profile`, `get_webhook_health`, `get_queue`, `get_cost` |
+| MCP | `list_runs`, `get_run`, `analyze_run`, `get_fix_prompt`, `get_findings`, `compare_runs`; on the server endpoint also `get_diagnosis`, `get_insights`, `get_trend`, `search_logs`, `get_pr`, `get_flaky_tests`, `get_test_profile`, `get_webhook_health`, `get_queue`, `get_cost`, `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history` |
 
 <a id="how-it-works"></a>
 
@@ -256,6 +258,7 @@ The [guide](docs/README.md) walks through every feature, task by task:
 | [The portal](docs/guide/03-the-portal.md) | Every page and panel |
 | [Sampler action](docs/guide/04-sampler-action.md) | CPU, memory and disk per step |
 | [vtc](docs/guide/26-vtc.md) | Read vtc run records, cache and flaky data, and give timings back to vtc |
+| [End-to-end tests](docs/guide/27-end-to-end-tests.md) | Playwright and Cypress results: retries, errors, screenshots, videos and history |
 | [Team server](docs/guide/06-team-server.md) | One shared instance |
 | [Detectors and diagnosis](docs/guide/09-detectors-and-diagnosis.md) | Every finding |
 | [CLI, TUI and MCP](docs/guide/10-cli-tui-mcp.md) | Every command and flag |

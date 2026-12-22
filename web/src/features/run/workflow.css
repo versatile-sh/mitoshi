@@ -1,5 +1,10 @@
-.pane-workflow .wf-scroll {
-  block-size: clamp(14rem, calc(100dvh - 22rem), 60rem);
+.cell-body:has(> .wf-scroll) {
+  display: flex;
+  flex-direction: column;
+}
+.wf-scroll {
+  flex: 1 1 auto;
+  min-block-size: 0;
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-key);

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/versatile-sh/mitoshi/internal/flaky"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -167,12 +168,29 @@ func (s *Handlers) scanTests(ctx context.Context, refs []scanRef, globs []string
 	return out, failed
 }
 
-type testStatKey struct{ repo, workflow, suite, name, file string }
+type testStatKey struct{ repo, workflow, suite, project, name, file string }
 
 type testAcc struct {
 	stat      model.TestStat
 	durations []float64
-	bySHA     map[string][2]bool
+	bySHA     map[string]*flaky.Tally
+}
+
+func addSkipped(c *model.TestsCoverage, t model.RunTests) {
+	if len(t.Skipped) == 0 {
+		return
+	}
+	if t.Artifacts == 0 {
+		c.RunsUnread++
+	}
+	for _, n := range t.Skipped {
+		i := slices.IndexFunc(c.Skipped, func(o model.CoverageNote) bool { return o.Reason == n.Reason })
+		if i < 0 {
+			c.Skipped = append(c.Skipped, model.CoverageNote{Reason: n.Reason})
+			i = len(c.Skipped) - 1
+		}
+		c.Skipped[i].Count += max(n.Count, 1)
+	}
 }
 
 // buildTests builds the test report of the given runs; tests that quarantined reports leave the failing and flaky lists and are listed apart.
@@ -183,15 +201,18 @@ func buildTests(runs []runTests, quarantined func(model.TestStat) bool) model.Te
 		rep.Coverage.RunsScanned++
 		if rt.Tests.Artifacts == 0 {
 			rep.Coverage.RunsWithoutReports++
+			addSkipped(&rep.Coverage, rt.Tests)
 			continue
 		}
 		rep.Coverage.RunsWithReports++
+		addSkipped(&rep.Coverage, rt.Tests)
+		uploads := flaky.UploadsOf(rt.Run, rt.Tests.Cases)
 		for _, c := range rt.Tests.Cases {
 			rep.Coverage.Cases++
-			k := testStatKey{rt.Run.Repo, rt.Run.Workflow, c.Suite, c.Name, c.File}
+			k := testStatKey{rt.Run.Repo, rt.Run.Workflow, c.Suite, c.Project, c.Name, c.File}
 			a := accs[k]
 			if a == nil {
-				a = &testAcc{stat: model.TestStat{Repo: k.repo, Workflow: k.workflow, Suite: k.suite, Name: k.name, File: k.file}, bySHA: map[string][2]bool{}}
+				a = &testAcc{stat: model.TestStat{Repo: k.repo, Workflow: k.workflow, Suite: k.suite, Project: k.project, Name: k.name, File: k.file}, bySHA: map[string]*flaky.Tally{}}
 				accs[k] = a
 			}
 			a.stat.Runs++
@@ -213,20 +234,18 @@ func buildTests(runs []runTests, quarantined func(model.TestStat) bool) model.Te
 				a.durations = append(a.durations, c.DurationS)
 			}
 			if rt.Run.SHA != "" && c.Status != model.TestSkipped && !c.Flaky {
-				seen := a.bySHA[rt.Run.SHA]
-				if c.Failing() {
-					seen[0] = true
-				} else {
-					seen[1] = true
+				if a.bySHA[rt.Run.SHA] == nil {
+					a.bySHA[rt.Run.SHA] = &flaky.Tally{}
 				}
-				a.bySHA[rt.Run.SHA] = seen
+				artifact, execution := uploads.Of(c)
+				a.bySHA[rt.Run.SHA].Add(rt.Run.ID, artifact, execution, c.Failing())
 			}
 		}
 	}
 	all := make([]model.TestStat, 0, len(accs))
 	for _, a := range accs {
 		for _, seen := range a.bySHA {
-			if seen[0] && seen[1] {
+			if seen.Mixed() {
 				a.stat.Flaky++
 			}
 		}
@@ -269,7 +288,7 @@ func topTests(all []model.TestStat, keep func(model.TestStat) bool, order func(a
 		}
 	}
 	slices.SortFunc(out, func(a, b model.TestStat) int {
-		return cmp.Or(order(a, b), strings.Compare(a.Repo+"\x00"+a.Workflow+"\x00"+a.Suite+"\x00"+a.Name+"\x00"+a.File, b.Repo+"\x00"+b.Workflow+"\x00"+b.Suite+"\x00"+b.Name+"\x00"+b.File))
+		return cmp.Or(order(a, b), strings.Compare(a.Repo+"\x00"+a.Workflow+"\x00"+a.Suite+"\x00"+a.Name+"\x00"+a.File+"\x00"+a.Project, b.Repo+"\x00"+b.Workflow+"\x00"+b.Suite+"\x00"+b.Name+"\x00"+b.File+"\x00"+b.Project))
 	})
 	if len(out) > testsTopN {
 		out = out[:testsTopN]

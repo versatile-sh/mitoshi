@@ -1,16 +1,5 @@
-.job-detail {
-  min-inline-size: 0;
-}
-@container run (min-width: 54rem) {
-  .pane-graph.has-detail {
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
-  }
-  .pane-graph.has-detail > .cell-full {
-    grid-column: 1;
-  }
-  .pane-graph.has-detail > .job-detail > .cell {
-    --panel-max: calc(var(--run-tl-max) + 7rem);
-  }
+.pane-graph.has-detail {
+  --frame-cols: minmax(0, 1fr) minmax(18rem, 24rem);
 }
 .detail-body {
   display: grid;

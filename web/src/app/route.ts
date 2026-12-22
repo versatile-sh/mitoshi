@@ -10,6 +10,7 @@ export const runTabs = [
   'jobs',
   'insights',
   'failures',
+  'tests',
   'shards',
   'compare',
   'workflow',
@@ -20,6 +21,22 @@ export type RunTab = (typeof runTabs)[number]
 export const jobPanes = ['steps', 'logs', 'tests'] as const
 export type JobPane = (typeof jobPanes)[number]
 
+export const testViews = ['causes', 'specs', 'tests', 'timeline'] as const
+/** What the Tests tab of a run shows; without one it opens on the failure causes when something failed, else on the specs. */
+export type TestView = (typeof testViews)[number]
+
+/** The filters of the Tests tab, each kept in the hash query; an empty filter is not written. */
+export type TestFilter = {
+  outcome?: string[]
+  project?: string[]
+  spec?: string[]
+  tag?: string[]
+  q?: string
+}
+
+/** What the Tests tab of a run is showing: its view, its filters and the open test with the attempt on screen. */
+export type TestsFocus = TestFilter & { tool?: string; view?: TestView; test?: string; retry?: number }
+
 /** Job graph selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
 export type RunFocus = LogFocus & {
   tab?: RunTab
@@ -27,6 +44,7 @@ export type RunFocus = LogFocus & {
   pane?: JobPane
   open?: string[]
   shut?: string[]
+  tests?: TestsFocus
 }
 
 export const prTabs = ['files'] as const
@@ -91,6 +109,10 @@ export const pickTabs = ['insights', 'logs', 'trends'] as const
 /** A page that works on one repository and asks for it first; it never opens one on its own. */
 export type PickTab = (typeof pickTabs)[number]
 
+export const e2eTabs = ['runs', 'specs', 'tests', 'flaky', 'slowest'] as const
+/** The sections of the end-to-end page; the runs are the default and are not written. */
+export type E2ETab = (typeof e2eTabs)[number]
+
 export type Route =
   | { name: 'overview' }
   | { name: 'repos' }
@@ -108,6 +130,7 @@ export type Route =
   | { name: 'prs'; repo?: string }
   | { name: 'flaky'; repo?: string }
   | { name: 'profile'; repo?: string }
+  | { name: 'e2e'; repo?: string; tab?: E2ETab; spec?: string; test?: string }
   | { name: 'queue'; only?: string }
   | { name: 'failures' }
   | { name: 'pick'; tab: PickTab }
@@ -191,6 +214,64 @@ const workflowPick = (query: URLSearchParams): WorkflowPick => {
 
 const names = (values: string[]): string[] => values.filter(Boolean)
 
+const attemptIndex = (v: string | null): number | null => {
+  if (v === null || !/^\d{1,3}$/.test(v)) return null
+  return Number(v)
+}
+
+const testsFocus = (query: URLSearchParams): TestsFocus | null => {
+  const view = oneOf(testViews, query.get('view'))
+  const tool = query.get('tool')
+  const q = query.get('q')
+  const test = query.get('test')
+  const retry = attemptIndex(query.get('retry'))
+  const many = (['outcome', 'project', 'spec', 'tag'] as const).flatMap((k) => {
+    const values = names(query.getAll(k))
+    return values.length ? [[k, values] as const] : []
+  })
+  const focus: TestsFocus = {
+    ...(tool ? { tool } : {}),
+    ...(view === null ? {} : { view }),
+    ...Object.fromEntries(many),
+    ...(q ? { q } : {}),
+    ...(test ? { test } : {}),
+    ...(test && retry !== null ? { retry } : {}),
+  }
+  return Object.keys(focus).length ? focus : null
+}
+
+const testsQuery = (f: TestsFocus, q: URLSearchParams): void => {
+  if (f.tool) q.set('tool', f.tool)
+  if (f.view) q.set('view', f.view)
+  for (const k of ['outcome', 'project', 'spec', 'tag'] as const) for (const v of f[k] ?? []) q.append(k, v)
+  if (f.q) q.set('q', f.q)
+  if (f.test) q.set('test', f.test)
+  if (f.test && f.retry !== undefined) q.set('retry', String(f.retry))
+}
+
+const e2eRoute = (parts: string[], query: URLSearchParams): Route => {
+  const repo = parts.length >= 3 ? { repo: `${parts[1]}/${parts[2]}` } : {}
+  if (parts.length === 5 && parts[3] === 'test' && parts[4]) return { name: 'e2e', ...repo, test: parts[4] }
+  if (parts.length === 2 || parts.length > 3) return { name: 'notfound', path: `/${parts.join('/')}` }
+  const tab = oneOf(e2eTabs, query.get('tab'))
+  const spec = tab === 'tests' ? query.get('spec') : null
+  return {
+    name: 'e2e',
+    ...repo,
+    ...(tab === null || tab === 'runs' ? {} : { tab }),
+    ...(spec ? { spec } : {}),
+  }
+}
+
+const e2eHref = (r: Extract<Route, { name: 'e2e' }>): string => {
+  if (r.repo && r.test) return `#/e2e/${r.repo}/test/${encodeURIComponent(r.test)}`
+  const q = new URLSearchParams()
+  if (r.tab && r.tab !== 'runs') q.set('tab', r.tab)
+  if (r.tab === 'tests' && r.spec) q.set('spec', r.spec)
+  const rest = q.toString()
+  return `#/e2e${r.repo ? `/${r.repo}` : ''}${rest ? `?${rest}` : ''}`
+}
+
 const tabAliases: Record<string, RepoTab> = {
   pulls: 'prs',
   runs: 'runs',
@@ -221,6 +302,7 @@ const parseHash = (hash: string): Route => {
     const pane = oneOf(jobPanes, query.get('pane'))
     const open = names(query.getAll('open'))
     const shut = names(query.getAll('shut'))
+    const tests = tab === 'tests' ? testsFocus(query) : null
     if (id !== null) {
       const base = {
         name: 'run' as const,
@@ -238,6 +320,7 @@ const parseHash = (hash: string): Route => {
         ...(pane === null ? {} : { pane }),
         ...(open.length ? { open } : {}),
         ...(shut.length ? { shut } : {}),
+        ...(tests === null ? {} : { tests }),
       }
     }
   }
@@ -258,6 +341,7 @@ const parseHash = (hash: string): Route => {
   if ((head === 'prs' || head === 'pulls') && parts.length < 3) return { name: 'prs' }
   if (head === 'flaky')
     return parts.length >= 3 ? { name: 'flaky', repo: `${parts[1]}/${parts[2]}` } : { name: 'flaky' }
+  if (head === 'e2e') return e2eRoute(parts, query)
   if (head === 'profile')
     return parts.length >= 3 ? { name: 'profile', repo: `${parts[1]}/${parts[2]}` } : { name: 'profile' }
   if ((head === 'pipelines' || head === 'runs') && parts.length < 3) return { name: 'runs', ...runsView(query) }
@@ -317,6 +401,7 @@ const focusQuery = (f: RunFocus): string => {
   if (f.pane) q.set('pane', f.pane)
   for (const g of f.open ?? []) q.append('open', g)
   for (const g of f.shut ?? []) q.append('shut', g)
+  if (f.tab === 'tests' && f.tests) testsQuery(f.tests, q)
   const out = q.toString()
   return out ? `?${out}` : ''
 }
@@ -371,6 +456,8 @@ export const href = (r: Route): string => {
       return r.repo ? `#/flaky/${r.repo}` : '#/flaky'
     case 'profile':
       return r.repo ? `#/profile/${r.repo}` : '#/profile'
+    case 'e2e':
+      return e2eHref(r)
     case 'queue':
       return r.only ? `#/queue?repo=${encodeURIComponent(r.only)}` : '#/queue'
     case 'failures':

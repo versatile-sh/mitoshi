@@ -184,8 +184,13 @@
           "type": "array",
           "maxItems": 16,
           "items": { "type": "string", "minLength": 1, "maxLength": 128 },
-          "default": ["*junit*", "*test-results*"],
-          "description": "Artifact name patterns (case-insensitive) read as JUnit XML reports."
+          "default": ["*junit*", "*test-results*", "*playwright*", "*blob-report*", "*cypress*"],
+          "description": "Artifact name patterns (case-insensitive) read as test reports."
+        },
+        "media": {
+          "enum": ["on_demand", "off"],
+          "default": "on_demand",
+          "description": "Whether the screenshots, videos and traces of end-to-end tests can be opened from their artifacts."
         }
       }
     },

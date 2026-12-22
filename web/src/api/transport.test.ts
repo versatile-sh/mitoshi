@@ -23,6 +23,33 @@ describe('the demo transport', () => {
     expect(t.url({ path: 'repo/workflows', params: { repo: 'o/r' } })).toBe('demo/repo/workflows.json')
   })
 
+  it('serves the browser tests of the demo run, and those of another tool when the address asks', () => {
+    const t = createTransport('demo')
+    const run = { repo: 'o/r', id: 1, attempt: 1 }
+    stubLocation('?demo')
+    expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e.json')
+    expect(t.url({ path: 'run/e2e/timeline', params: run })).toBe('demo/run/e2e/timeline.json')
+    expect(t.url({ path: 'run/e2e/test', params: { ...run, test: 'ab12' } })).toBe(
+      'demo/run/e2e/test/ab12.json',
+    )
+    stubLocation('?demo&e2e=cypress')
+    expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e-cypress.json')
+    stubLocation('?demo&e2e=../../secret')
+    expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e.json')
+  })
+
+  it('serves a fixture per ranking and per test history, and never leaves the sample folder', () => {
+    stubLocation('?demo')
+    const t = createTransport('demo')
+    expect(t.url({ path: 'e2e', params: { repo: '' } })).toBe('demo/e2e.json')
+    expect(t.url({ path: 'e2e/specs', params: { repo: '' } })).toBe('demo/e2e/specs.json')
+    expect(t.url({ path: 'e2e/tests', params: { sort: 'flaky' } })).toBe('demo/e2e/tests-flaky.json')
+    expect(t.url({ path: 'e2e/history', params: { test: 'ab12' } })).toBe('demo/e2e/history/ab12.json')
+    expect(t.url({ path: 'e2e/history', params: { test: '../../x' } })).toBe(
+      'demo/e2e/history/..%2F..%2Fx.json',
+    )
+  })
+
   it('serves the test profile from a fixture that reads whole', () => {
     stubLocation('?demo')
     const t = createTransport('demo')

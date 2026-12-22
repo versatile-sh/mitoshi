@@ -294,8 +294,10 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	if pr, ok := st.(model.CachePruner); ok {
 		go settingsapi.PruneCache(ctx, pr, log, settingsapi.CachePruneEvery, settingsapi.CacheBudget)
 	}
+	browser := act.browserTests(src, st, filepath.Join(stateDir, "media"), log)
+	defer browser.Close()
 	remoteOnDemand := func(repo string) bool { return onDemand && !sources.IsLocalRepo(repo) }
-	poller := live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, Budget: pacer(gov), OnCompleted: act.completed(eng), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
+	poller := live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, Budget: pacer(gov), OnCompleted: browser.Completed(act.completed(eng)), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
 	if client != nil {
 		client.OnRead(poller.Read)
 	}
@@ -305,7 +307,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 			e := engine.New(src, samples)
 			e.Store = st
 			_ = act.configure(e)
-			return live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: []string{repo}, Source: src, Engine: e, Fast: fast, Slow: slow, Remaining: rate, Budget: pacer(gov), OnCompleted: act.completed(e), Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
+			return live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: []string{repo}, Source: src, Engine: e, Fast: fast, Slow: slow, Remaining: rate, Budget: pacer(gov), OnCompleted: browser.Completed(act.completed(e)), Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
 		}
 		e := engine.New(localSrc, localSamples)
 		e.Store = st
@@ -380,7 +382,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	}
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate, Export: act.x, Branches: act.branches,
-		Logger: log, LocalStore: lst, ExtraRepos: hub.Repos,
+		Logger: log, LocalStore: lst, ExtraRepos: hub.Repos, E2E: browser,
 		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks, GitHub: ghStatus, Identity: identity,
 		HookClient: localHookClient(client),
 		Rediscover: func() {
@@ -419,6 +421,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	}
 	go func() { _ = poller.Run(ctx) }()
 	go hub.Run(ctx)
+	go browser.Work(ctx)
 	go srv.LearnDefaultBranches(ctx)
 	if err := serveHTTP(ctx, srv.Handler(), ln, "", "", nil); err != nil {
 		say(stderr, "mitoshi:", err)

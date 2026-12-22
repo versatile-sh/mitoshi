@@ -68,7 +68,7 @@ export const ArtifactList = ({ data, link, now }: { data: Listing; link: string 
   </>
 )
 
-/** The artifacts a run uploaded, read when the tab opens; each links to the provider's artifact list, never to the bytes. */
+/** The artifacts a run uploaded, read when the tab opens; each links to the provider's artifact list for the download. */
 export const RunArtifacts = ({ run }: { run: RunKey }) => {
   const now = useNow(RELATIVE_TICK_MS)
   const { data, isLoading, isError, error, refetch } = useRunArtifactsQuery(run)
@@ -82,7 +82,7 @@ export const RunArtifacts = ({ run }: { run: RunKey }) => {
       body="list"
       title="Artifacts"
       meta={data ? plural(list.length, 'artifact') : undefined}
-      info="The files this run uploaded, with their size and when they expire. Downloads happen on GitHub: Mitoshi lists them and never serves the bytes."
+      info="The files this run uploaded, with their size and when they expire. Downloads happen on GitHub; only the screenshots, videos and traces of a browser test open here, in the Tests tab."
       {...(data ? { data: list } : {})}
       actions={
         link ? (

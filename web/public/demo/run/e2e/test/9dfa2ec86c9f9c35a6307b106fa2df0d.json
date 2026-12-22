@@ -1,0 +1,151 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [],
+ "test": {
+  "id": "9dfa2ec86c9f9c35a6307b106fa2df0d",
+  "spec": "tests/cart.spec.ts",
+  "project": "firefox",
+  "title_path": [
+   "Cart",
+   "applies a discount code"
+  ],
+  "line": 31,
+  "outcome": "flaky",
+  "expected": "passed",
+  "duration_ms": 8438,
+  "retries": 1,
+  "shards": [
+   1
+  ],
+  "media_count": 3,
+  "pictures": 2,
+  "flaky_reasons": [
+   "retry_in_run",
+   "mixed_on_commit"
+  ]
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "timed_out",
+   "started_at": "2026-12-18T15:08:11.133Z",
+   "duration_ms": 5630,
+   "worker": 1,
+   "parallel": 1,
+   "shard": 1,
+   "machine": "blob-report-1",
+   "errors": [
+    {
+     "message": "TimeoutError: locator.click: Timeout 5000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Apply' })",
+     "stack": "TimeoutError: locator.click: Timeout 5000ms exceeded.\n    at tests/cart.spec.ts:38:50",
+     "snippet": "  37 |   await page.getByLabel('Discount code').fill('WINTER')\n> 38 |   await page.getByRole('button', { name: 'Apply' }).click()\n     |                                                     ^",
+     "file": "tests/cart.spec.ts",
+     "line": 38
+    }
+   ],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the cart",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 540
+    },
+    {
+     "title": "Apply the code",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 605,
+     "duration_ms": 5002,
+     "failed": true,
+     "error": "Timeout 5000ms exceeded"
+    }
+   ],
+   "media": [
+    {
+     "id": "9f8b81d282751fc8a09c15a2f937cb16",
+     "kind": "image",
+     "name": "test-failed-1.png",
+     "content_type": "image/png",
+     "size_bytes": 48211,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "c7229b0b45d2afdbdeb3f6f3bb28a837",
+     "kind": "video",
+     "name": "video.webm",
+     "content_type": "video/webm",
+     "size_bytes": 412880,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ],
+   "fingerprint": "21c5430ac10b712e"
+  },
+  {
+   "retry": 1,
+   "status": "passed",
+   "started_at": "2026-12-18T15:08:11.441Z",
+   "duration_ms": 2808,
+   "worker": 0,
+   "parallel": 0,
+   "shard": 1,
+   "machine": "blob-report-1",
+   "errors": [],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the page",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 842
+    },
+    {
+     "title": "Do the action",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 907,
+     "duration_ms": 1404
+    },
+    {
+     "title": "Check the result",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 2316,
+     "duration_ms": 421
+    }
+   ],
+   "media": [
+    {
+     "id": "3f79c2fd9ad80ea1d4469c86433a6536",
+     "kind": "trace",
+     "name": "trace.zip",
+     "content_type": "application/zip",
+     "size_bytes": 1834022,
+     "inline": false,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ]
+  }
+ ],
+ "spec_media": []
+}

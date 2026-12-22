@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { shotFiles, shotPath, shotSrcSet, shotWidths, type ShotId, type Theme } from '@/lib/shot-files';
 
 type Stop = { id: ShotId; tab: string; title: string; body: string };
@@ -47,9 +47,24 @@ function Shot({ id, title, first }: { id: ShotId; title: string; first: boolean 
   );
 }
 
-/** A tabbed tour of the panel with real screens from the demo data, in the visitor's theme. */
+/** Turns true once the page has loaded and the browser is idle, or as soon as the returned function is called. */
+function useSettled(): [boolean, () => void] {
+  const [settled, setSettled] = useState(false);
+  const settle = () => setSettled(true);
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 200));
+    const whenIdle = () => void idle(() => setSettled(true), { timeout: 2000 });
+    if (document.readyState === 'complete') whenIdle();
+    else window.addEventListener('load', whenIdle, { once: true });
+    return () => window.removeEventListener('load', whenIdle);
+  }, []);
+  return [settled, settle];
+}
+
+/** A tabbed tour of the panel with real screens from the demo data, in the visitor's theme; the views behind the first load after the page. */
 export function Tour() {
   const [at, setAt] = useState(0);
+  const [settled, settle] = useSettled();
   const base = useId();
   const stop = stops[at] ?? stops[0]!;
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -67,7 +82,7 @@ export function Tour() {
         <h2 id="tour-title">See it before you install it</h2>
         <p>Real screens from the demo data. Pick a view.</p>
       </div>
-      <div className="tour-tabs" role="tablist" aria-label="Panel views" onKeyDown={move}>
+      <div className="tour-tabs" role="tablist" aria-label="Panel views" onKeyDown={move} onPointerEnter={settle} onFocus={settle}>
         {stops.map((s, i) => (
           <button
             key={s.id}
@@ -98,7 +113,7 @@ export function Tour() {
           <div className="tour-screens">
             {stops.map((s, i) => (
               <div key={s.id} className="tour-screen" data-active={i === at || undefined} aria-hidden={i !== at} inert={i !== at}>
-                <Shot id={s.id} title={s.title} first={i === 0} />
+                {settled || i === at || i === 0 ? <Shot id={s.id} title={s.title} first={i === 0} /> : null}
               </div>
             ))}
           </div>

@@ -30,6 +30,7 @@ Start with the guide. Each page is short and task oriented.
 | [24 FAQ](guide/24-faq.md) | Short answers |
 | [25 CI cost](guide/25-ci-cost.md) | Billable minutes and cost per repository, workflow and runner class, and the price table |
 | [26 vtc](guide/26-vtc.md) | Read vtc run records, show cache and flaky data, and give timings back to vtc |
+| [27 End-to-end tests](guide/27-end-to-end-tests.md) | Playwright and Cypress results: retries, errors, media, shards and the history of each test |
 
 ## Reference
 

@@ -3,14 +3,17 @@ type Entry = { id: string; y: number }
 const CAP_MS = 5000
 const MAX_ENTRIES = 200
 const CONTENT = 'content'
+const FLOOR = 'content-floor'
 
-/** What identifies the page a hash shows: its path and its tab, never a selection inside the tab. */
+/** What identifies the page a hash shows: its path, its tab and the test opened in place of the tab, never a selection inside the tab. */
 export const scrollIdentity = (hash: string): string => {
   const raw = hash.replace(/^#\/?/, '')
   const at = raw.indexOf('?')
   const path = at === -1 ? raw : raw.slice(0, at)
-  const tab = new URLSearchParams(at === -1 ? '' : raw.slice(at + 1)).get('tab')
-  return tab ? `${path}?tab=${tab}` : path
+  const query = new URLSearchParams(at === -1 ? '' : raw.slice(at + 1))
+  const tab = query.get('tab')
+  const test = tab === 'tests' ? query.get('test') : null
+  return tab ? `${path}?tab=${tab}${test ? `&test=${test}` : ''}` : path
 }
 
 /** Remembers the scroll position of every history entry and says where a visit to one should land. */
@@ -23,20 +26,16 @@ export const createScrollBook = () => {
       if (entry) entry.y = y
     },
     visit(key: string, id: string, y: number): number | null {
-      const known = entries.get(key)
-      if (known) {
-        current = key
-        return known.y
-      }
-      const left = entries.get(current)
-      const same = left?.id === id
-      entries.set(key, { id, y: same ? y : 0 })
+      const known = key === current ? undefined : entries.get(key)
+      const stays = entries.get(current)?.id === id
+      const land = known?.id === id ? known.y : stays ? null : 0
+      entries.set(key, { id, y: land ?? y })
       if (entries.size > MAX_ENTRIES) {
         const oldest = entries.keys().next()
         if (!oldest.done) entries.delete(oldest.value)
       }
       current = key
-      return same ? null : 0
+      return land
     },
   }
 }
@@ -57,6 +56,17 @@ const entryKey = (): string => {
 const idle = (): void => {}
 
 const content = (): HTMLElement | null => document.getElementById(CONTENT)
+
+/** Holds the page at least as long as the reader has scrolled, so it cannot lose its scroll while a part of it is swapped. */
+const setFloor = (box: HTMLElement | null): void => {
+  const floor = document.getElementById(FLOOR)
+  if (floor) floor.style.insetBlockStart = box ? `${box.scrollTop + box.clientHeight - 1}px` : ''
+}
+
+let shown = idle
+
+/** Tells the scroll that the page on screen now draws the address in the bar. */
+export const pageShown = (): void => shown()
 
 type Scroller = {
   scrollHeight: number
@@ -118,36 +128,68 @@ const watchContent =
     }
   }
 
-/** Gives each page its own scroll: a new page opens at the top, back and forward return to where the page was left. */
+/** Gives each page its own scroll: a new page opens at the top, back and forward return to where the page was left, and a part swapped inside a page leaves the reader in place. Call it before anything that draws on an address change. */
 export const restoreScroll = (): (() => void) => {
   const book = createScrollBook()
   let restoring = false
   let stop = idle
 
-  const place = (y: number): void => {
-    const box = content()
-    if (!box) return
-    if (y === 0) {
-      box.scrollTo({ top: 0, behavior: 'instant' })
-      return
-    }
+  const rest = (): void => {
+    restoring = false
+    stop = idle
+    shown = idle
+    setFloor(null)
+  }
+
+  const follow = (box: HTMLElement, y: number): void => {
     const interrupts = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
     const interrupt = (): void => stop()
-    restoring = true
     for (const t of interrupts) box.addEventListener(t, interrupt, { passive: true })
-    const end = followOffset(box, y, watchContent(box), () => {
+    stop = followOffset(box, y, watchContent(box), () => {
       for (const t of interrupts) box.removeEventListener(t, interrupt)
-      restoring = false
+      rest()
       book.record(box.scrollTop)
-      stop = idle
     })
-    if (restoring) stop = end
+  }
+
+  const land = (y: number | null): void => {
+    const box = content()
+    const at = y ?? box?.scrollTop ?? 0
+    rest()
+    if (!box) return
+    if (y === null && box.scrollHeight - box.clientHeight >= at) {
+      book.record(at)
+      return
+    }
+    restoring = true
+    follow(box, at)
   }
 
   const onHashChange = (): void => {
     stop()
-    const target = book.visit(entryKey(), scrollIdentity(location.hash), content()?.scrollTop ?? 0)
-    if (target !== null) place(target)
+    const box = content()
+    const y = book.visit(entryKey(), scrollIdentity(location.hash), box?.scrollTop ?? 0)
+    if (!box) return
+    restoring = true
+    if (y === null) setFloor(box)
+    const late = setTimeout(() => land(y), CAP_MS)
+    shown = () => {
+      clearTimeout(late)
+      land(y)
+    }
+    stop = () => {
+      clearTimeout(late)
+      rest()
+    }
+  }
+
+  const onAct = (): void => {
+    const box = content()
+    if (!box || restoring || box.scrollTop === 0) return
+    setFloor(box)
+    requestAnimationFrame(() => {
+      if (!restoring) setFloor(null)
+    })
   }
 
   const onScroll = (e: Event): void => {
@@ -155,12 +197,15 @@ export const restoreScroll = (): (() => void) => {
     if (!restoring && box && e.target === box) book.record(box.scrollTop)
   }
 
+  const acts = ['click', 'keydown'] as const
   document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+  for (const t of acts) document.addEventListener(t, onAct, { capture: true, passive: true })
   addEventListener('hashchange', onHashChange)
   onHashChange()
   return () => {
     stop()
     document.removeEventListener('scroll', onScroll, { capture: true })
+    for (const t of acts) document.removeEventListener(t, onAct, { capture: true })
     removeEventListener('hashchange', onHashChange)
   }
 }

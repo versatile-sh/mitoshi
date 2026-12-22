@@ -1,0 +1,26 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [],
+ "test": {
+  "id": "1e230673970adec7d3165cbfb4c83db4",
+  "spec": "tests/orders.spec.ts",
+  "project": "firefox",
+  "title_path": [
+   "Orders",
+   "downloads the invoice"
+  ],
+  "line": 29,
+  "outcome": "skipped",
+  "expected": "skipped",
+  "duration_ms": 0,
+  "retries": 0,
+  "shards": [
+   2
+  ],
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [],
+ "spec_media": []
+}

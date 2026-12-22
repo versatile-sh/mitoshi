@@ -203,8 +203,7 @@ const Trend = ({
       id="cost-trend"
       title="Daily trend"
       span="narrow"
-      size="fill"
-      scroll
+      size="grow"
       info="Cost and billable minutes per UTC day of the runs counted, newest first."
       meta={first ? undefined : plural(days.length, 'day')}
       data={days}
@@ -221,7 +220,7 @@ const Trend = ({
         ) : (
           <>
             <Sparkline points={sparkOf(report.trend)} label="Daily cost" />
-            <Table label="Cost per day" density="tight" sticky>
+            <Table label="Cost per day" className="cost-list" density="tight">
               <thead>
                 <tr>
                   <th scope="col">Day</th>
@@ -274,8 +273,7 @@ const Drivers = ({
       id="cost-drivers"
       title="Top cost drivers"
       span="narrow"
-      size="fill"
-      scroll
+      size="grow"
       info="The jobs that spend the most, with matrix and shard expansions counted as one job."
       meta={first ? undefined : plural(report?.drivers.length ?? 0, 'job')}
       data={report?.drivers}
@@ -290,7 +288,7 @@ const Drivers = ({
             why="Jobs appear here once completed runs fall inside the range."
           />
         ) : (
-          <Table label="Top cost drivers" density="tight" sticky>
+          <Table label="Top cost drivers" className="cost-list" density="tight">
             <thead>
               <tr>
                 <th scope="col">Job</th>

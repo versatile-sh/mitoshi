@@ -48,6 +48,7 @@
         "runs_days": { "type": "integer", "minimum": -1 },
         "samples_days": { "type": "integer", "minimum": -1 },
         "logs_days": { "type": "integer", "minimum": -1 },
+        "e2e_days": { "type": "integer", "minimum": -1 },
         "audit_days": { "type": "integer", "minimum": -1 }
       }
     },

@@ -1,0 +1,812 @@
+{
+ "repo": "versatile-sh/vtc",
+ "run_id": 50322554217,
+ "run_attempt": 1,
+ "runs": [
+  {
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "status": "failed",
+   "limited": false,
+   "unavailable": [],
+   "started_at": "2026-12-18T15:08:00.000Z",
+   "duration_ms": 33870,
+   "totals": {
+    "tests": 26,
+    "passed": 21,
+    "failed": 2,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": 1
+   },
+   "projects": [
+    {
+     "name": "chromium",
+     "duration_ms": 56960,
+     "totals": {
+      "tests": 13,
+      "passed": 11,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "name": "firefox",
+     "duration_ms": 39916,
+     "totals": {
+      "tests": 13,
+      "passed": 10,
+      "failed": 0,
+      "flaky": 1,
+      "skipped": 1,
+      "not_run": 1
+     }
+    }
+   ],
+   "shards": {
+    "total": 3,
+    "reported": [
+     1,
+     2
+    ],
+    "missing": [
+     3
+    ]
+   },
+   "specs": [
+    {
+     "path": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "shards": [
+      1
+     ],
+     "started_at": "2026-12-18T15:08:00.400Z",
+     "duration_ms": 5470,
+     "totals": {
+      "tests": 3,
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/cart.spec.ts",
+     "project": "chromium",
+     "shards": [
+      1
+     ],
+     "started_at": "2026-12-18T15:08:02.321Z",
+     "duration_ms": 7150,
+     "totals": {
+      "tests": 3,
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "shards": [
+      2
+     ],
+     "started_at": "2026-12-18T15:08:00.400Z",
+     "duration_ms": 30500,
+     "totals": {
+      "tests": 3,
+      "passed": 2,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/orders.spec.ts",
+     "project": "chromium",
+     "shards": [
+      2
+     ],
+     "started_at": "2026-12-18T15:08:15.497Z",
+     "duration_ms": 6820,
+     "totals": {
+      "tests": 3,
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/home.visual.spec.ts",
+     "project": "chromium",
+     "shards": [
+      2
+     ],
+     "started_at": "2026-12-18T15:08:19.204Z",
+     "duration_ms": 7020,
+     "totals": {
+      "tests": 1,
+      "passed": 0,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/sign-in.spec.ts",
+     "project": "firefox",
+     "shards": [
+      1
+     ],
+     "started_at": "2026-12-18T15:08:06.520Z",
+     "duration_ms": 6453,
+     "totals": {
+      "tests": 3,
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/cart.spec.ts",
+     "project": "firefox",
+     "shards": [
+      1
+     ],
+     "started_at": "2026-12-18T15:08:09.116Z",
+     "duration_ms": 14066,
+     "totals": {
+      "tests": 3,
+      "passed": 2,
+      "failed": 0,
+      "flaky": 1,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/checkout.spec.ts",
+     "project": "firefox",
+     "shards": [
+      2
+     ],
+     "started_at": "2026-12-18T15:08:22.112Z",
+     "duration_ms": 14642,
+     "totals": {
+      "tests": 3,
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/orders.spec.ts",
+     "project": "firefox",
+     "shards": [
+      2
+     ],
+     "started_at": "2026-12-18T15:08:27.698Z",
+     "duration_ms": 2336,
+     "totals": {
+      "tests": 3,
+      "passed": 1,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "not_run": 1
+     }
+    },
+    {
+     "path": "tests/home.visual.spec.ts",
+     "project": "firefox",
+     "shards": [
+      2
+     ],
+     "started_at": "2026-12-18T15:08:30.089Z",
+     "duration_ms": 2419,
+     "totals": {
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    }
+   ],
+   "tests": [
+    {
+     "id": "46b7810b886b3ddf1ef75d46194f9894",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Sign in",
+      "accepts a valid account"
+     ],
+     "line": 12,
+     "tags": [
+      "smoke"
+     ],
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 1840,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "8b1fd3428a68704bc8f87b8fc4e5f682",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Sign in",
+      "rejects a wrong password"
+     ],
+     "line": 24,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 1420,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "03c9f2358c7d915b1c5d5a2d7a96eb50",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Sign in",
+      "keeps the session after a reload"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 2210,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "549b81da1be92e4b9e627e9313e46970",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Cart",
+      "adds a product"
+     ],
+     "line": 9,
+     "tags": [
+      "smoke"
+     ],
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 1650,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "b0e0e015639b9209a06e57e807589c76",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Cart",
+      "applies a discount code"
+     ],
+     "line": 31,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 2380,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "aaa1924d6627fa866625c774842c18fa",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Cart",
+      "keeps the items after sign in"
+     ],
+     "line": 52,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 3120,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "ea9c3f6d3e0c34f917334f1b7ab7a895",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Checkout",
+      "pays with a saved card"
+     ],
+     "line": 14,
+     "tags": [
+      "smoke",
+      "payments"
+     ],
+     "outcome": "failed",
+     "expected": "passed",
+     "duration_ms": 22350,
+     "retries": 2,
+     "shards": [
+      2
+     ],
+     "media_count": 12,
+     "pictures": 9,
+     "failure": "known",
+     "broken": true
+    },
+    {
+     "id": "a06231e0d8a356e5c9caa66dbc5ed1b1",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Checkout",
+      "shows an error when the card is declined"
+     ],
+     "line": 48,
+     "tags": [
+      "payments"
+     ],
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 3010,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "382323040d8f82d6444175a24c0fe431",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Checkout",
+      "guest",
+      "creates an account at the end"
+     ],
+     "line": 79,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 5140,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "bd72db8b21e8680f5b11d4b7d41d5fb7",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders",
+      "lists the newest order first"
+     ],
+     "line": 11,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 1980,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "fc5c9bdaefde11513a43ef97fad19616",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders",
+      "downloads the invoice"
+     ],
+     "line": 29,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 2740,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "1eb3d73c46c5b1f576e64cb86920c25e",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders",
+      "cancels an order"
+     ],
+     "line": 44,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 2100,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "3894cdafc802da9e7090e580471f10a5",
+     "spec": "tests/home.visual.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Home page",
+      "matches the reference image"
+     ],
+     "line": 8,
+     "tags": [
+      "visual"
+     ],
+     "outcome": "failed",
+     "expected": "passed",
+     "duration_ms": 7020,
+     "retries": 2,
+     "shards": [
+      2
+     ],
+     "media_count": 10,
+     "pictures": 9,
+     "failure": "new"
+    },
+    {
+     "id": "89404d79672818c1b97354cec667ebb9",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "firefox",
+     "title_path": [
+      "Sign in",
+      "accepts a valid account"
+     ],
+     "line": 12,
+     "tags": [
+      "smoke"
+     ],
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 2171,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "dd5d4830f4968c945d86e544f43c2846",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "firefox",
+     "title_path": [
+      "Sign in",
+      "rejects a wrong password"
+     ],
+     "line": 24,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 1675,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "8028ff9be05fbbdd7676c82cde7e0a0d",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "firefox",
+     "title_path": [
+      "Sign in",
+      "keeps the session after a reload"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 2607,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "b0137c3a8c4627fd1d7f952432270555",
+     "spec": "tests/cart.spec.ts",
+     "project": "firefox",
+     "title_path": [
+      "Cart",
+      "adds a product"
+     ],
+     "line": 9,
+     "tags": [
+      "smoke"
+     ],
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 1947,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "9dfa2ec86c9f9c35a6307b106fa2df0d",
+     "spec": "tests/cart.spec.ts",
+     "project": "firefox",
+     "title_path": [
+      "Cart",
+      "applies a discount code"
+     ],
+     "line": 31,
+     "outcome": "flaky",
+     "expected": "passed",
+     "duration_ms": 8438,
+     "retries": 1,
+     "shards": [
+      1
+     ],
+     "media_count": 3,
+     "pictures": 2,
+     "flaky_reasons": [
+      "retry_in_run",
+      "mixed_on_commit"
+     ]
+    },
+    {
+     "id": "d56c49664bc60037daaf78046333d44d",
+     "spec": "tests/cart.spec.ts",
+     "project": "firefox",
+     "title_path": [
+      "Cart",
+      "keeps the items after sign in"
+     ],
+     "line": 52,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 3681,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "73e01f0ecd3a682530c511500987d346",
+     "spec": "tests/checkout.spec.ts",
+     "project": "firefox",
+     "title_path": [
+      "Checkout",
+      "pays with a saved card"
+     ],
+     "line": 14,
+     "tags": [
+      "smoke",
+      "payments"
+     ],
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 5026,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "b8495d9dc388f97f613fbe533cefc4f1",
+     "spec": "tests/checkout.spec.ts",
+     "project": "firefox",
+     "title_path": [
+      "Checkout",
+      "shows an error when the card is declined"
+     ],
+     "line": 48,
+     "tags": [
+      "payments"
+     ],
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 3551,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "2d543a551e691b0f9c10bf9ad89cd84d",
+     "spec": "tests/checkout.spec.ts",
+     "project": "firefox",
+     "title_path": [
+      "Checkout",
+      "guest",
+      "creates an account at the end"
+     ],
+     "line": 79,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 6065,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "505be73085663a8464b7070fda7d1686",
+     "spec": "tests/orders.spec.ts",
+     "project": "firefox",
+     "title_path": [
+      "Orders",
+      "lists the newest order first"
+     ],
+     "line": 11,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 2336,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "1e230673970adec7d3165cbfb4c83db4",
+     "spec": "tests/orders.spec.ts",
+     "project": "firefox",
+     "title_path": [
+      "Orders",
+      "downloads the invoice"
+     ],
+     "line": 29,
+     "outcome": "skipped",
+     "expected": "skipped",
+     "duration_ms": 0,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "daa4399cd09e37560d3756dd4ce9cd8d",
+     "spec": "tests/orders.spec.ts",
+     "project": "firefox",
+     "title_path": [
+      "Orders",
+      "cancels an order"
+     ],
+     "line": 44,
+     "outcome": "not_run",
+     "expected": "passed",
+     "duration_ms": 0,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "9af62171011002e372658e276785e2c5",
+     "spec": "tests/home.visual.spec.ts",
+     "project": "firefox",
+     "title_path": [
+      "Home page",
+      "matches the reference image"
+     ],
+     "line": 8,
+     "tags": [
+      "visual"
+     ],
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 2419,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    }
+   ],
+   "failure_groups": [
+    {
+     "id": "f2208db89b375681",
+     "rule": 1,
+     "message": "Error: expect(locator).toHaveText(expected) failed",
+     "count": 3,
+     "tests": [
+      "ea9c3f6d3e0c34f917334f1b7ab7a895"
+     ]
+    },
+    {
+     "id": "7d917b500a9e4bae",
+     "rule": 1,
+     "message": "Error: expect(page).toHaveScreenshot(expected) failed",
+     "count": 3,
+     "tests": [
+      "3894cdafc802da9e7090e580471f10a5"
+     ]
+    },
+    {
+     "id": "21c5430ac10b712e",
+     "rule": 1,
+     "message": "TimeoutError: locator.click: Timeout 5000ms exceeded.",
+     "count": 1,
+     "tests": [
+      "9dfa2ec86c9f9c35a6307b106fa2df0d"
+     ]
+    }
+   ]
+  }
+ ],
+ "coverage": [
+  {
+   "reason": "missing_shard",
+   "shard": 3,
+   "count": 1
+  },
+  {
+   "reason": "too_large",
+   "artifact": "playwright-videos-all",
+   "count": 1
+  }
+ ],
+ "can_read_detail": true
+}

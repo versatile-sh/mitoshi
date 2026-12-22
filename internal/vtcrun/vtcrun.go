@@ -6,15 +6,12 @@ import (
 	"archive/zip"
 	"bytes"
 	"cmp"
-	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"path"
 	"slices"
 	"strings"
-	"time"
-	"unicode/utf8"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -45,55 +42,6 @@ var ErrSchema = errors.New("vtcrun: unknown schema")
 // ErrTooLarge reports a record or an archive over a limit.
 var ErrTooLarge = errors.New("vtcrun: input too large")
 
-type wireUnit struct {
-	Name    string `json:"name"`
-	Package string `json:"package"`
-	Outcome string `json:"outcome"`
-	MS      int64  `json:"ms"`
-	Cached  bool   `json:"cached"`
-	Retries int    `json:"retries"`
-	Flaky   string `json:"flaky"`
-}
-
-type wireRecord struct {
-	Schema string `json:"schema"`
-	ID     string `json:"id"`
-	Kind   string `json:"kind"`
-	Gate   string `json:"gate"`
-	Task   string `json:"task"`
-	Shard  *struct {
-		Index int `json:"index"`
-		Of    int `json:"of"`
-	} `json:"shard"`
-	Git struct {
-		Commit string `json:"commit"`
-		Branch string `json:"branch"`
-	} `json:"git"`
-	Start      time.Time  `json:"start"`
-	WallMS     int64      `json:"wall_ms"`
-	CPUMS      int64      `json:"cpu_ms"`
-	PeakRSSKiB int64      `json:"peak_rss_kib"`
-	Status     string     `json:"status"`
-	Packages   []wireUnit `json:"packages"`
-	Tests      []wireUnit `json:"tests"`
-	Cache      struct {
-		Units   int   `json:"units"`
-		Hits    int   `json:"hits"`
-		SavedMS int64 `json:"saved_ms_est"`
-	} `json:"cache"`
-	Flaky []struct {
-		Name    string `json:"name"`
-		Package string `json:"package"`
-		Label   string `json:"label"`
-	} `json:"flaky"`
-	Hints []struct {
-		Kind     string `json:"kind"`
-		Subject  string `json:"subject"`
-		ImpactMS int64  `json:"impact_ms"`
-		Detail   string `json:"detail"`
-	} `json:"hints"`
-}
-
 // Record is one decoded run record: its summary and the test cases it holds.
 type Record struct {
 	Run   model.VTCRun
@@ -106,40 +54,25 @@ func Decode(data []byte) (Record, error) {
 	if len(data) > MaxRecordBytes {
 		return Record{}, ErrTooLarge
 	}
-	var w wireRecord
-	if err := json.Unmarshal(data, &w); err != nil {
+	w, err := decodeWire(data)
+	if err != nil {
 		return Record{}, err
 	}
-	if w.Schema != schemaCurrent && w.Schema != schemaLegacy {
-		return Record{}, ErrSchema
-	}
 	run := model.VTCRun{
-		ID: clip(w.ID), Kind: clip(w.Kind), Gate: clip(w.Gate), Task: clip(w.Task), Branch: clip(w.Git.Branch), Commit: clip(w.Git.Commit),
-		Status: clip(w.Status), Start: w.Start.UTC(), WallMS: pos(w.WallMS), CPUMS: pos(w.CPUMS), PeakRSSKiB: pos(w.PeakRSSKiB),
-		CacheUnits: int(min(pos(int64(w.Cache.Units)), MaxUnits*2)), CacheHits: int(min(pos(int64(w.Cache.Hits)), MaxUnits*2)), CacheSavedMS: pos(w.Cache.SavedMS),
+		ID: clip(w.ID), Kind: clip(w.Kind), Gate: clip(w.Gate), Task: clip(w.Task), Branch: clip(w.Branch), Commit: clip(w.Commit),
+		Status: clip(w.Status), Start: w.Start.UTC(), WallMS: w.WallMS, CPUMS: w.CPUMS, PeakRSSKiB: w.PeakRSSKiB,
+		CacheUnits: int(min(w.Units, MaxUnits*2)), CacheHits: int(min(w.Hits, MaxUnits*2)), CacheSavedMS: w.SavedMS,
 	}
-	if w.Shard != nil && w.Shard.Of > 0 && w.Shard.Index >= 0 && w.Shard.Index < w.Shard.Of && w.Shard.Of <= 4096 {
-		run.ShardIndex, run.ShardOf = w.Shard.Index, w.Shard.Of
+	if w.Of > 0 && w.Shard >= 0 && w.Shard < w.Of && w.Of <= 4096 {
+		run.ShardIndex, run.ShardOf = w.Shard, w.Of
 	}
 	for _, h := range w.Hints {
-		if len(run.Hints) == maxHints {
-			break
-		}
-		run.Hints = append(run.Hints, model.VTCHint{Kind: clip(h.Kind), Subject: clip(h.Subject), ImpactMS: pos(h.ImpactMS), Detail: clip(h.Detail)})
-	}
-	labels := map[string]string{}
-	for _, f := range w.Flaky {
-		labels[f.Package+"."+f.Name] = f.Label
+		run.Hints = append(run.Hints, model.VTCHint{Kind: clip(h.Kind), Subject: clip(h.Subject), ImpactMS: h.ImpactMS, Detail: clip(h.Detail)})
 	}
 	var cases []model.TestCase
 	for _, u := range w.Tests {
-		if len(cases) == MaxUnits {
-			break
-		}
-		cases = append(cases, testCase(u, labels))
-		if len(run.Units) < MaxUnits {
-			run.Units = append(run.Units, unitOf(u, false))
-		}
+		cases = append(cases, testCase(u, w.Labels))
+		run.Units = append(run.Units, unitOf(u, false))
 	}
 	for _, u := range w.Packages {
 		if len(run.Units) >= MaxUnits {
@@ -155,7 +88,7 @@ func testCase(u wireUnit, labels map[string]string) model.TestCase {
 	label := cmp.Or(u.Flaky, labels[u.Name])
 	status := statusOf(u.Outcome)
 	c := model.TestCase{
-		Suite: suite, Name: name, DurationS: float64(pos(u.MS)) / 1000, Status: status, Cached: u.Cached, Retries: int(min(pos(int64(u.Retries)), 1000)), Source: model.SourceVTC,
+		Suite: suite, Name: name, DurationS: float64(u.MS) / 1000, Status: status, Cached: u.Cached, Retries: min(u.Retries, 1000), Source: model.SourceVTC,
 	}
 	c.Flaky = label == "flaky" && status != model.TestFailed && status != model.TestError
 	return c
@@ -180,7 +113,7 @@ func unitOf(u wireUnit, pkg bool) model.VTCUnit {
 		}
 	}
 	st := statusOf(u.Outcome)
-	return model.VTCUnit{Key: key, Package: pkg, MS: pos(u.MS), Pass: st == model.TestPassed, Cached: u.Cached}
+	return model.VTCUnit{Key: key, Package: pkg, MS: u.MS, Pass: st == model.TestPassed, Cached: u.Cached}
 }
 
 func statusOf(outcome string) model.TestStatus {
@@ -195,21 +128,11 @@ func statusOf(outcome string) model.TestStatus {
 	return model.TestSkipped
 }
 
-func pos(v int64) int64 {
-	if v < 0 {
-		return 0
-	}
-	return v
-}
-
 func clip(s string) string {
 	if len(s) > maxText {
-		s = s[:maxText]
+		return strings.Clone(strings.ToValidUTF8(s[:maxText], ""))
 	}
-	if !utf8.ValidString(s) {
-		s = strings.ToValidUTF8(s, "")
-	}
-	return s
+	return strings.ToValidUTF8(s, "")
 }
 
 func isRecord(name string) bool {
@@ -264,7 +187,7 @@ func MergeCases(cases []model.TestCase) []model.TestCase {
 	index := map[string]int{}
 	out := make([]model.TestCase, 0, len(cases))
 	for _, c := range cases {
-		k := c.Suite + "\x00" + c.Name
+		k := c.Suite + "\x00" + c.Project + "\x00" + c.Name
 		i, ok := index[k]
 		if !ok {
 			index[k] = len(out)

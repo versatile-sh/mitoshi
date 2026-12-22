@@ -7,6 +7,14 @@ describe('scrollIdentity', () => {
     expect(scrollIdentity('#/run/o/r/1/1?tab=jobs&job=7')).toBe('run/o/r/1/1?tab=jobs')
     expect(scrollIdentity('#/run/o/r/1/1?tab=insights')).toBe('run/o/r/1/1?tab=insights')
   })
+  it('tells the list of tests from the test opened in its place, but not two attempts of that test', () => {
+    const list = scrollIdentity('#/run/o/r/1/1?tab=tests&outcome=failed')
+    const test = scrollIdentity('#/run/o/r/1/1?tab=tests&outcome=failed&test=a')
+    expect(list).toBe('run/o/r/1/1?tab=tests')
+    expect(test).not.toBe(list)
+    expect(scrollIdentity('#/run/o/r/1/1?tab=tests&test=a&retry=2')).toBe(test)
+    expect(scrollIdentity('#/run/o/r/1/1?tab=tests&test=b')).not.toBe(test)
+  })
   it('tells two pages apart', () => {
     expect(scrollIdentity('#/r/o/r/runs')).not.toBe(scrollIdentity('#/r/o/r/prs'))
     expect(scrollIdentity('#/')).toBe('')
@@ -54,6 +62,22 @@ describe('createScrollBook', () => {
     book.visit('a', 'run/1?tab=jobs', 0)
     book.record(300)
     expect(book.visit('b', 'run/1?tab=insights', 300)).toBe(0)
+  })
+
+  it('leaves the reader in place when the address of the entry is rewritten for a selection', () => {
+    const book = createScrollBook()
+    book.visit('a', 'run/1?tab=tests&test=x', 0)
+    book.record(200)
+    expect(book.visit('a', 'run/1?tab=tests&test=x', 240)).toBeNull()
+    book.visit('b', 'home', 240)
+    expect(book.visit('a', 'run/1?tab=tests&test=x', 0)).toBe(240)
+  })
+
+  it('opens another page at the top also when it takes the place of the entry', () => {
+    const book = createScrollBook()
+    book.visit('a', 'repo/runs', 0)
+    book.record(300)
+    expect(book.visit('a', 'repo/prs', 300)).toBe(0)
   })
 })
 

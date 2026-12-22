@@ -1,0 +1,104 @@
+package e2ereport
+
+import (
+	"io"
+	"path"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+const vtcResultsVersion = 1
+
+var vtcHead = regexp.MustCompile(`^\s*\{\s*"schema"\s*:\s*\d+\s*,\s*"runner"\s*:\s*"`)
+
+func decodeVTC(r io.Reader, m *room, dir string) (*Report, error) {
+	d := newCypress(r, m, dir)
+	schema, runner, shard, of, specs := 0, "", 0, 0, 0
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "schema":
+			schema = d.Integer()
+		case "runner":
+			runner = d.Text(maxTitle)
+		case "runner_version":
+			d.version = d.Text(maxTitle)
+		case "browser":
+			d.Object(func(name []byte) {
+				if string(name) == "name" {
+					d.project = d.Text(maxTitle)
+				}
+			})
+		case "shard":
+			if !d.Null() {
+				shard = d.Integer() + 1
+			}
+		case "of":
+			of = d.Integer()
+		case "problems":
+			d.List(func() { d.out.GlobalErrors++ })
+		case "specs":
+			d.List(func() {
+				specs++
+				d.spec()
+			})
+		}
+	})
+	if err := d.Failure(); err != nil {
+		return nil, err
+	}
+	if runner != model.E2ECypress {
+		return nil, ErrNotAReport
+	}
+	if schema != vtcResultsVersion {
+		return unknownVersion(d.out), nil
+	}
+	if d.out.setShard(shard, of); d.out.Shard == 0 {
+		d.out.Unavailable = append(d.out.Unavailable, model.E2ELacksShards)
+	}
+	d.finish()
+	d.out.span(specs)
+	d.out.Whole = true
+	return d.out, nil
+}
+
+func (d *cypressDecoder) spec() {
+	first := len(d.out.Tests)
+	var s cypressSpec
+	d.Object(func(name []byte) { d.field(name, &s) })
+	if s.path == "" {
+		clear(d.out.Tests[first:])
+		d.out.Tests, d.stems = d.out.Tests[:first], nil
+		d.out.note(model.SkipFailed, 1)
+		return
+	}
+	d.add(first, s)
+}
+
+func (r *Report) span(specs int) bool {
+	if specs == 0 || len(r.SpecTimes) != specs {
+		return false
+	}
+	var from, to time.Time
+	for _, t := range r.SpecTimes {
+		end := t.StartedAt.Add(time.Duration(t.DurationMS) * time.Millisecond)
+		if from.IsZero() || t.StartedAt.Before(from) {
+			from = *t.StartedAt
+		}
+		if end.After(to) {
+			to = end
+		}
+	}
+	r.StartedAt, r.DurationMS = &from, ptr(to.Sub(from).Milliseconds())
+	return true
+}
+
+func inFolder(dir, p string) string {
+	p = strings.ReplaceAll(p, `\`, "/")
+	if p == "" || dir == "" || path.IsAbs(p) {
+		return p
+	}
+	return path.Join(dir, p)
+}

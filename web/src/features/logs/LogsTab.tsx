@@ -4,6 +4,7 @@ import { useConfig } from '../../app/config'
 import { rangeSeconds, useTimeRange } from '../../app/range'
 import { replaceSearch, useSearch } from '../../app/urlState'
 import { useVariables } from '../../app/variables'
+import { useRoomForLists } from '../../lib/media'
 import { useNow } from '../../lib/now'
 import { isNotFound } from '../../lib/problem'
 import { usePrefs } from '../../lib/prefs'
@@ -120,11 +121,12 @@ const LogsResults = ({ query }: { query: string }) => {
     ? buckets.reduce((n, b) => n + b.errors, 0)
     : lines.filter((l) => l.level === 'error').length
   const coverage = data?.coverage
+  const room = useRoomForLists()
 
   return (
     <>
       {error ? (
-        <Cell title="Logs" id="logs-error">
+        <Cell title="Logs" id="logs-error" size="fill">
           <ErrorState error={isNotFound(error) ? missingEndpoint : error} onRetry={() => void refetch()} />
         </Cell>
       ) : (
@@ -145,10 +147,10 @@ const LogsResults = ({ query }: { query: string }) => {
               {first ? <Skeleton lines={3} /> : <Histogram buckets={buckets} />}
             </div>
           </Cell>
-          <div className="logs-body">
+          <div className={`panel-frame logs-body${room ? '' : ' is-whole'}`}>
             <Cell
               id="logs-fields"
-              body="list"
+              size={room ? 'fill' : 'grow'}
               title="Fields"
               info="The most frequent values of each field among the matching lines. Click a value to add it to the query, click it again to remove it."
               data={lines.slice(0, PAGE)}
@@ -167,7 +169,7 @@ const LogsResults = ({ query }: { query: string }) => {
             </Cell>
             <Cell
               id="logs-lines"
-              body="list"
+              size={room ? 'fill' : 'grow'}
               title="Lines"
               info="Newest first. Select a line to see its full text and the run it came from."
               meta={first ? undefined : `${linesLabel(lines.length)}${isFetching ? ' · updating' : ''}`}
@@ -191,9 +193,9 @@ const LogsResults = ({ query }: { query: string }) => {
                 <div className="logs-pane">
                   <div
                     className="logs-scroll is-flush"
-                    tabIndex={0}
+                    tabIndex={room ? 0 : undefined}
                     role="region"
-                    aria-label="Log lines, scrollable"
+                    aria-label={room ? 'Log lines, scrollable' : 'Log lines'}
                   >
                     <ul className="lg-list">
                       {visible.map((l, i) => {
@@ -236,7 +238,7 @@ const LogsResults = ({ query }: { query: string }) => {
 export const LogsTab = () => {
   const query = new URLSearchParams(useSearch()).get(PARAM) ?? ''
   return (
-    <div className="logs-root">
+    <div className="logs-root fill-host">
       <QueryBar query={query} onSubmit={setQuery} />
       <LogsResults key={query} query={query} />
     </div>

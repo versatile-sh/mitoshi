@@ -29,24 +29,29 @@ type Observation struct {
 	At       time.Time
 	Status   model.TestStatus
 	InReport bool
+
+	Project    string
+	Artifact   string
+	ArtifactID int64
 }
 
-type testKey struct{ repo, suite, name string }
+type testKey struct{ repo, suite, project, name string }
 
 type commitKey struct{ workflow, sha string }
 
 type commitState struct {
-	failed, passed, inReport bool
-	last                     time.Time
+	tally    *Tally
+	inReport bool
+	last     time.Time
 }
 
-func (c commitState) flipped() bool { return c.inReport || (c.failed && c.passed) }
+func (c commitState) flipped() bool { return c.inReport || c.tally.Mixed() }
 
 func (o Observation) failing() bool {
 	return o.Status == model.TestFailed || o.Status == model.TestError
 }
 
-func (o Observation) key() testKey { return testKey{o.Repo, o.Suite, o.Name} }
+func (o Observation) key() testKey { return testKey{o.Repo, o.Suite, o.Project, o.Name} }
 
 func (o Observation) commit() commitKey {
 	if o.SHA == "" {
@@ -62,12 +67,10 @@ func fold(obs []Observation) map[commitKey]commitState {
 			continue
 		}
 		c := out[o.commit()]
-		switch {
-		case o.failing():
-			c.failed = true
-		default:
-			c.passed = true
+		if c.tally == nil {
+			c.tally = &Tally{}
 		}
+		c.tally.Add(o.RunID, o.Artifact, o.ArtifactID, o.failing())
 		c.inReport = c.inReport || o.InReport
 		if o.At.After(c.last) {
 			c.last = o.At
@@ -86,7 +89,7 @@ func Rank(obs []Observation) []model.FlakyTest {
 	}
 	out := make([]model.FlakyTest, 0, len(groups))
 	for k, g := range groups {
-		t := model.FlakyTest{Repo: k.repo, Suite: k.suite, Name: k.name}
+		t := model.FlakyTest{Repo: k.repo, Suite: k.suite, Project: k.project, Name: k.name}
 		newest := g[0]
 		for _, o := range g {
 			t.Runs++
@@ -118,26 +121,31 @@ func Rank(obs []Observation) []model.FlakyTest {
 			cmp.Compare(b.Flips, a.Flips),
 			cmp.Compare(b.FlipRate, a.FlipRate),
 			b.LastFlip.Compare(a.LastFlip),
-			strings.Compare(a.Repo+"\x00"+a.Suite+"\x00"+a.Name, b.Repo+"\x00"+b.Suite+"\x00"+b.Name),
+			strings.Compare(a.Repo+"\x00"+a.Suite+"\x00"+a.Name+"\x00"+a.Project, b.Repo+"\x00"+b.Suite+"\x00"+b.Name+"\x00"+b.Project),
 		)
 	})
 	return out
 }
 
-// History returns the observations of one test, newest first and at most MaxHistory, each marked when its commit flipped.
+// History returns the observations of one test under every project, newest first and at most MaxHistory, each marked when its commit flipped in that project.
 func History(obs []Observation, repo, suite, name string) []model.FlakyObservation {
 	var own []Observation
+	projects := map[string][]Observation{}
 	for _, o := range obs {
-		if o.key() == (testKey{repo, suite, name}) {
+		if o.Repo == repo && o.Suite == suite && o.Name == name {
 			own = append(own, o)
+			projects[o.Project] = append(projects[o.Project], o)
 		}
 	}
-	commits := fold(own)
+	commits := map[string]map[commitKey]commitState{}
+	for p, list := range projects {
+		commits[p] = fold(list)
+	}
 	out := make([]model.FlakyObservation, 0, len(own))
 	for _, o := range own {
 		out = append(out, model.FlakyObservation{
-			RunID: o.RunID, Attempt: o.Attempt, SHA: o.SHA, Workflow: o.Workflow, Branch: o.Branch, At: o.At,
-			Status: o.Status, Flip: commits[o.commit()].flipped(),
+			RunID: o.RunID, Attempt: o.Attempt, Project: o.Project, SHA: o.SHA, Workflow: o.Workflow, Branch: o.Branch, At: o.At,
+			Status: o.Status, Flip: commits[o.Project][o.commit()].flipped(),
 		})
 	}
 	slices.SortFunc(out, func(a, b model.FlakyObservation) int {

@@ -29,6 +29,7 @@ export const GUIDES: GuideEntry[] = [
   { slug: '24-faq', title: 'FAQ' },
   { slug: '25-ci-cost', title: 'CI cost' },
   { slug: '26-vtc', title: 'vtc' },
+  { slug: '27-end-to-end-tests', title: 'End-to-end tests' },
 ]
 
 export const guideTitle = (slug: string): string => GUIDES.find((g) => g.slug === slug)?.title ?? slug
@@ -45,6 +46,7 @@ const forRoute: Record<HelpKey, string> = {
   pr: '03-the-portal',
   flaky: '09-detectors-and-diagnosis',
   profile: '04-sampler-action',
+  e2e: '27-end-to-end-tests',
   'repo-insights': '09-detectors-and-diagnosis',
   failures: '09-detectors-and-diagnosis',
   'repo-failures': '09-detectors-and-diagnosis',
