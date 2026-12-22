@@ -145,6 +145,7 @@ What cannot change is asked for once. The rest has a rule of its own:
 | The artifact list of a run (`model.WithEnded`) | until it was confirmed 10 minutes after the attempt ended, and again once one of its artifacts expired | Uploads arrive late, and artifacts expire |
 | The check suites and check runs of a commit | always | A commit can get more of them at any time |
 | A pull request | always | It can be opened again |
+| What came before a finished run: the earlier runs of its workflow, and the pull request found by its branch or commit | once an hour when it was confirmed after the run ended | It hardly changes |
 | The context of a closed pull request and the runs of its branch, which are its commits | once an hour when they were confirmed after it was closed and every run had ended; at the usual pace again once it is open | A review or a new attempt is rare, but possible |
 | A run that was deleted, or anything the token may no longer read (403) | after 10 minutes behind a page, after an hour (403: 10 minutes) by a poller | What was read of it stays readable |
 | `404` and `410` of any other address | after 10 minutes behind a page, after an hour by a poller | The refusal is remembered per address and credential, also across restarts |
@@ -393,7 +394,18 @@ Local mode writes its ingest token to `$XDG_RUNTIME_DIR/mitoshi/ingest-token` (d
 
 ## Data path
 
-This section is the team server and a local `serve --sync=background`. A local `serve` is on demand by default: its pollers hold no timer, and `live.Poller.Refresh` (behind `POST /api/refresh`) syncs one repository on request, shares a sync already running, and skips one done within `MinGap` (5 s); a view with no stored runs asks once. A first reading takes at most eight repositories at a time and lists all of them before it reads jobs, four runs at a time over every repository and only while less than half of the hourly budget is spent, so that a large organization is listed whole. `GET /api/config` carries `sync`, and `GET /api/sync` keeps the stored `synced_at` across restarts.
+This section is the team server and a local `serve --sync=background`. A local `serve` is on demand by default: its pollers hold no timer, and `live.Poller.Refresh` (behind `POST /api/refresh`) syncs one repository on request, shares a sync already running, and skips one done within `MinGap` (5 s); a repository with no stored runs is listed once, and what a page shows is looked at behind its answer, as below. A first reading takes at most eight repositories at a time and lists all of them before it reads jobs, four runs at a time over every repository and only while less than half of the hourly budget is spent, so that a large organization is listed whole. `GET /api/config` carries `sync`, and `GET /api/sync` keeps the stored `synced_at` across restarts.
+
+A run or a list that was read once is answered at once from memory or the store, in both modes and also after a restart: `Poller.View` and `Poller.List` record what the answer was made from (`internal/trail`) and look at it behind the answer.
+
+| What | Looked at behind an answer |
+| --- | --- |
+| A finished attempt, asked for by its number | never |
+| An attempt that goes on | once every `MinGap`; the stored view is refreshed at most every 30 seconds |
+| The latest attempt (`attempt=0`) of a finished run | once every `MinGap`, with one request that says whether a new attempt began |
+| The runs of a repository read on demand | once every 30 seconds; the jobs of new runs only while the list is on screen |
+
+Four looks run at a time for all the pollers of a process (`live.Looks`), at most 64 runs wait per poller, and each ends after a minute. The times grow with the budget that is spent, and nothing is looked at while the budget is paused, after a failure until its backoff ends, or on a pod that does not lead. `Options.OnChecked` hears what each look found. `Poller.RefreshRun`, for a person who presses refresh on a run, reads that run alone and waits for it; when GitHub does not answer, the held view is returned.
 
 Push first, polling as the fallback, decided per repository by `live.Poller`:
 

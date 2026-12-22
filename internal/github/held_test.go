@@ -796,9 +796,7 @@ func TestTheAskBehindAKeptValueWaitsForGitHubAndRecordsNothing(t *testing.T) {
 	if v, _ := keep(ctx, c.Client, k); v != "one" {
 		t.Fatalf("second read = %s", v)
 	}
-	c.next(t)
-	for len(c.told) > 0 {
-		<-c.told
+	for c.next(t).piece != keptPrefix+k.key {
 	}
 	if v, _ := keep(WithHeld(ctx), c.Client, k); v != "two" {
 		t.Fatalf("read after the check = %s, want what GitHub says now", v)

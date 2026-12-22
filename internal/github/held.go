@@ -55,6 +55,12 @@ func WithAsk(ctx context.Context) context.Context {
 	return context.WithValue(ctx, modeKey{}, modeAsk)
 }
 
+// Asked reports whether ctx was made with WithAsk.
+func Asked(ctx context.Context) bool { return ctx.Value(modeKey{}) == modeAsk }
+
+// HeldOnly reports whether ctx was made with WithHeld.
+func HeldOnly(ctx context.Context) bool { return ctx.Value(modeKey{}) == modeHeld }
+
 // Waiting returns ctx without the modes above and without a record: every read asks GitHub and waits, as a poller wants.
 func Waiting(ctx context.Context) context.Context {
 	return context.WithValue(trail.Without(ctx), modeKey{}, modeWait)
@@ -207,17 +213,25 @@ func (c *Client) fromHeld(ctx context.Context, u string, mode readMode) (res rea
 
 type quietKey struct{}
 
-// quietSince makes the questions behind the reads under ctx rare, one an hour, for what was confirmed after the pull request it belongs to was closed.
-func quietSince(ctx context.Context, closed time.Time) context.Context {
-	return context.WithValue(ctx, quietKey{}, closed)
+// quietSince makes the questions behind the reads under ctx rare, one an hour, for what was confirmed after at: when a pull request was closed or a run ended.
+func quietSince(ctx context.Context, at time.Time) context.Context {
+	return context.WithValue(ctx, quietKey{}, at)
+}
+
+// quietAfter is quietSince for what came before run, which hardly changes once run has ended.
+func quietAfter(ctx context.Context, run model.Run) context.Context {
+	if run.CompletedAt == nil {
+		return ctx
+	}
+	return quietSince(ctx, *run.CompletedAt)
 }
 
 func gapOf(ctx context.Context, e cacheEntry) time.Duration {
-	closed, quiet := ctx.Value(quietKey{}).(time.Time)
+	at, quiet := ctx.Value(quietKey{}).(time.Time)
 	switch {
 	case e.refused != nil:
 		return refusedCheckGap
-	case quiet && e.at.After(closed):
+	case quiet && e.at.After(at):
 		return quietGap
 	}
 	return checkGap

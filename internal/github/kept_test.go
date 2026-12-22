@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -169,6 +170,51 @@ func TestTheCommitsOfAClosedPullRequestAreCheckedOnceAnHourUntilItIsOpenedAgain(
 	set("open", nil, "completed")
 	step("opened again, which the page does not know yet", time.Minute, false)
 	step("opened again", time.Minute, true)
+}
+
+func TestWhatCameBeforeARunIsCheckedOnceAnHourOnceTheRunHasEnded(t *testing.T) {
+	t.Parallel()
+	gh, clock := newTellingGitHub(t), newTestClock()
+	const sha = "0123456789abcdef0123456789abcdef01234567"
+	const runs, pulls = "/repos/o/r/actions/workflows/ci.yml/runs", "/repos/o/r/commits/" + sha + "/pulls"
+	gh.set(runs, page{body: `{"total_count":0,"workflow_runs":[]}`})
+	gh.set(pulls, page{body: `[]`})
+	gh.set("/repos/o/r/actions/runs/9/attempts/1", page{body: `{"id":9,"run_attempt":1}`})
+	c := gh.client(nil, clock)
+	d := &DiagSource{Source: &source{c: c.Client, now: clock.now}, c: c.Client, now: clock.now}
+	run := model.Run{RunRef: model.RunRef{Repo: "o/r", ID: 9, Attempt: 1}, WorkflowPath: ".github/workflows/ci.yml", Event: "push", Branch: "main", SHA: sha, CreatedAt: clock.now()}
+	step := func(what string, after time.Duration, want ...string) {
+		t.Helper()
+		clock.add(after)
+		if _, err := d.History(WithStale(t.Context()), run, 5); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.RunsBefore(WithStale(t.Context()), run, "main"); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := d.PullOfRun(WithStale(t.Context()), run); err != nil {
+			t.Fatal(err)
+		}
+		for c.pending() {
+			c.next(t)
+		}
+		var got []string
+		for _, path := range gh.take() {
+			if path == runs || path == pulls {
+				got = append(got, path)
+			}
+		}
+		if slices.Sort(got); !slices.Equal(got, want) {
+			t.Errorf("%s: asked %v, want %v", what, got, want)
+		}
+	}
+	step("first read", 0, runs, runs, pulls)
+	step("a minute later, the run goes on", time.Minute, runs, runs, pulls)
+	ended := clock.now().Add(time.Second)
+	run.Status, run.CompletedAt = model.StatusCompleted, &ended
+	step("the run has ended", time.Minute, runs, runs, pulls)
+	step("ten minutes later", 10*time.Minute)
+	step("more than an hour later", 51*time.Minute, runs, runs, pulls)
 }
 
 func TestTheRunCountOfADayStaysWhileItsStartMoves(t *testing.T) {

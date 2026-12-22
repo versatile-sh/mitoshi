@@ -13,8 +13,10 @@ import (
 const (
 	kindRuns    = "hub-runs"
 	kindView    = "hub-view"
+	kindLatest  = "hub-latest"
 	kindSynced  = "hub-synced"
 	persistWait = 5 * time.Second
+	keepEvery   = 30 * time.Second
 )
 
 func viewKey(repo string, k watchKey) string {
@@ -35,13 +37,36 @@ func (p *Poller) persist(kind, key string, v any) {
 }
 
 func (p *Poller) load(kind, key string, v any) bool {
+	_, ok := p.loadAt(kind, key, v)
+	return ok
+}
+
+func (p *Poller) loadAt(kind, key string, v any) (time.Time, bool) {
 	if p.opt.Cache == nil {
-		return false
+		return time.Time{}, false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), persistWait)
 	defer cancel()
 	e, ok, err := p.opt.Cache.GetCache(ctx, kind, key)
-	return err == nil && ok && json.Unmarshal(e.Body, v) == nil
+	return e.At, err == nil && ok && json.Unmarshal(e.Body, v) == nil
+}
+
+// toKeepLocked returns the view of w when the store should have it: a finished one as soon as it is final, one that goes on every 30 seconds.
+func (p *Poller) toKeepLocked(w *watch) *model.RunView {
+	now := p.now()
+	if p.opt.Cache == nil || !w.has || !w.done && (w.run.Status == model.StatusCompleted || now.Sub(w.keptAt) < keepEvery) {
+		return nil
+	}
+	w.keptAt = now
+	v := w.view
+	return &v
+}
+
+func (p *Poller) keepView(repo string, k watchKey, v model.RunView) {
+	p.persist(kindView, viewKey(repo, watchKey{v.Run.ID, v.Run.Attempt}), v)
+	if k.attempt == 0 {
+		p.persist(kindLatest, latestKey(repo, v.Run.ID), v.Run.Attempt)
+	}
 }
 
 func settledRow(s model.RunSummary) bool {
@@ -73,21 +98,45 @@ func (p *Poller) warm(r *repoState) {
 	}
 }
 
-func (p *Poller) warmView(r *repoState, w *watch) (model.RunView, bool) {
-	var v model.RunView
-	if w.key.attempt == 0 || !p.load(kindView, viewKey(r.name, w.key), &v) || v.Run.Status != model.StatusCompleted {
-		return model.RunView{}, false
-	}
+func (p *Poller) heldView(r *repoState, w *watch) (model.RunView, bool) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	if w.has {
-		return w.view, true
+	has, view := w.has, w.view
+	r.mu.Unlock()
+	if has {
+		return view, true
 	}
-	w.rev++
-	v.Rev = w.rev
-	w.run, w.view, w.has = v.Run, v, true
-	w.done, w.completed = true, true
-	return v, true
+	return p.warmView(r, w)
+}
+
+// warmView takes the view of w from the store. One that goes on, or that may not be the latest attempt any more, is taken only while the poller runs and can look at it again.
+func (p *Poller) warmView(r *repoState, w *watch) (model.RunView, bool) {
+	attempts := []int{w.key.attempt}
+	if w.key.attempt == 0 {
+		read, listed := p.latestAttempts(r, w.key.id)
+		attempts = []int{max(read, listed), read}
+	}
+	for _, attempt := range attempts {
+		if attempt == 0 {
+			continue
+		}
+		var v model.RunView
+		at, ok := p.loadAt(kindView, viewKey(r.name, watchKey{w.key.id, attempt}), &v)
+		ended := v.Run.Status == model.StatusCompleted
+		if !ok || (!ended || w.key.attempt == 0) && p.life() == nil {
+			continue
+		}
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if w.has {
+			return w.view, true
+		}
+		w.rev++
+		v.Rev = w.rev
+		w.run, w.view, w.has, w.lastFetch = v.Run, v, true, at
+		w.done, w.completed, w.stale = ended, ended, !ended
+		return v, true
+	}
+	return model.RunView{}, false
 }
 
 // Read counts one GitHub read of repo by how it was answered; use it with Options.ClientCounted.

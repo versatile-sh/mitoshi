@@ -240,6 +240,7 @@ func (s *source) History(ctx context.Context, run model.Run, n int) ([]model.Run
 	if run.WorkflowPath == "" || wf == "." {
 		return nil, errors.New("github: run has no workflow path")
 	}
+	ctx = quietAfter(ctx, run)
 	q := url.Values{"per_page": {strconv.Itoa(min(maxLimit, n*2+2))}, "status": {"success"}}
 	if run.Branch != "" {
 		q.Set("branch", run.Branch)

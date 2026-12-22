@@ -19,6 +19,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/bus"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
 const (
@@ -48,6 +49,16 @@ const (
 	modeFull = iota
 	modeLight
 	modeWatch
+	modeList
+	modeFirst
+	modeLook
+	modeAsk
+)
+
+const (
+	demandNone = iota
+	demandLook
+	demandSync
 )
 
 type viewer interface {
@@ -60,7 +71,7 @@ type resetter interface {
 }
 
 // Options configures a Poller; zero durations mean the defaults. Every completed run reaches OnSettled and then OnCompleted once, watched or not.
-// OnSettled must not read GitHub; OnCompleted may, so it is left out for a run nobody opened while the budget is low.
+// OnSettled must not read GitHub; OnCompleted may, so it is left out for a run nobody opened while the budget is low. OnChecked hears what was found behind an answer.
 type Options struct {
 	Repos  []string
 	Source model.Source
@@ -87,6 +98,9 @@ type Options struct {
 
 	OnDemand func(repo string) bool
 	MinGap   time.Duration
+
+	OnChecked func(ctx context.Context, repo, piece string, found trail.Outcome)
+	Looks     *Looks
 }
 
 type watchKey struct {
@@ -110,6 +124,11 @@ type watch struct {
 	pushed       bool
 	stale        bool
 	lastWant     time.Time
+	looking      bool
+	readers      int
+	lookedAt     time.Time
+	askedAt      time.Time
+	keptAt       time.Time
 }
 
 type jobCounts struct {
@@ -126,6 +145,10 @@ type repoState struct {
 
 	syncing   bool
 	force     bool
+	looking   bool
+	glance    bool
+	lookedAt  time.Time
+	listings  int
 	attemptAt time.Time
 	cycleCh   chan struct{}
 
@@ -186,6 +209,11 @@ type Poller struct {
 
 	counting chan struct{}
 
+	looks   *Looks
+	lookMu  sync.Mutex
+	queued  []look
+	looking int
+
 	running bool
 	stopped bool
 
@@ -225,6 +253,7 @@ func New(opt Options) *Poller {
 		unwatchAfter: unwatchAfter,
 		shared:       opt.Shared,
 		settler:      opt.Settler,
+		looks:        cmp.Or(opt.Looks, NewLooks()),
 		cold:         make(chan struct{}, coldStarts),
 		counting:     make(chan struct{}, countReads),
 	}
@@ -433,38 +462,50 @@ func (p *Poller) demandLoop(ctx context.Context, r *repoState) {
 		case <-r.touch:
 		}
 		mode := p.touchMode(r)
-		if !p.demanded(r) {
-			continue
+		switch p.demanded(r) {
+		case demandLook:
+			p.lookAtList(ctx, r)
+		case demandSync:
+			seen := p.beginLook(r, false)
+			p.syncCycle(ctx, r, mode, true)
+			p.endLook(r, seen)
 		}
-		p.syncCycle(ctx, r, mode, true)
 	}
 }
 
-func (p *Poller) demanded(r *repoState) bool {
+func (p *Poller) demanded(r *repoState) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.syncing {
-		return false
+		return demandNone
 	}
 	want := r.force
-	r.force = false
 	if !want && p.now().Sub(r.attemptAt) >= p.opt.MinGap {
 		want = !r.hasRuns
 		for _, w := range r.watches {
-			want = want || !w.has
+			want = want || !w.has && w.readers == 0
 		}
 	}
-	if want {
+	switch {
+	case want:
 		r.syncing, r.attemptAt = true, p.now()
+		return demandSync
+	case r.looking:
+		return demandLook
 	}
-	return want
+	return demandNone
 }
 
 func (p *Poller) syncCycle(ctx context.Context, r *repoState, mode int, begun bool) bool {
+	r.mu.Lock()
 	if !begun {
-		r.mu.Lock()
 		r.syncing, r.attemptAt = true, p.now()
-		r.mu.Unlock()
+	}
+	asked := r.force
+	r.force = false
+	r.mu.Unlock()
+	if asked {
+		ctx = github.WithAsk(ctx)
 	}
 	active := p.cycle(ctx, r, mode)
 	r.mu.Lock()
@@ -617,7 +658,7 @@ func (p *Poller) cycle(ctx context.Context, r *repoState, mode int) bool {
 	if !p.gate(ctx, r, wake) {
 		return false
 	}
-	if mode == modeFull {
+	if mode == modeFull || mode == modeList {
 		p.refreshList(ctx, r, listed)
 		r.mu.Lock()
 		r.reconciled = p.now()
@@ -720,6 +761,7 @@ func (p *Poller) listOK(r *repoState) {
 	r.fails, r.lastErr, r.lastErrAt, r.problem = 0, "", time.Time{}, ""
 	now := p.now()
 	r.syncedAt = now
+	r.listings++
 	r.mu.Unlock()
 	if p.onDemand(r) {
 		p.persist(kindSynced, r.name, now)
@@ -752,7 +794,7 @@ func (p *Poller) refreshList(ctx context.Context, r *repoState, listed func()) {
 	p.listOK(r)
 	p.publishRows(ctx, r, runs)
 	listed()
-	if p.v != nil && p.enrich(ctx, r, runs) > 0 {
+	if p.v != nil && p.wantsJobs(r) && p.enrich(ctx, r, runs) > 0 {
 		p.publishRows(ctx, r, runs)
 	}
 }
@@ -891,23 +933,35 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 	w.fetch.Lock()
 	defer w.fetch.Unlock()
 	r.mu.Lock()
+	asked, look := mode == modeAsk, mode == modeLook && w.key.attempt == 0
 	light := mode == modeLight || mode == modeWatch && p.now().Sub(w.lastFetch) < watchSafety
-	skip := w.done && !w.dirty
-	run := w.run
-	fetched := !w.done || !w.has
+	skip := w.done && !w.dirty && !look || mode == modeFirst && w.has
+	if asked {
+		skip = w.has && !w.askedAt.IsZero() && p.now().Sub(w.askedAt) < p.opt.MinGap
+	}
+	if skip {
+		r.mu.Unlock()
+		return nil
+	}
+	run, ended := w.run, w.done
+	fetched := !w.done || !w.has || look
 	if fetched && w.has && !w.stale && (light || w.pushed) {
 		fetched = false
 	}
+	fetched = fetched || asked
 	pushed := w.pushed
 	w.dirty, w.pushed = false, false
 	r.mu.Unlock()
-	if skip {
-		return nil
-	}
 	if fetched {
 		got, err := p.opt.Source.GetRun(ctx, r.name, w.key.id, w.key.attempt)
 		if err != nil {
 			return err
+		}
+		if look && ended && sameRun(got, run) {
+			r.mu.Lock()
+			w.lastFetch = p.now()
+			r.mu.Unlock()
+			return nil
 		}
 		run = got
 	}
@@ -915,16 +969,19 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 	if err != nil {
 		return err
 	}
-	restale := false
-	var settled *model.RunView
+	restale, changed := false, false
+	var settled, keep *model.RunView
 	r.mu.Lock()
 	defer func() {
 		if restale {
 			r.kickSamples = true
 		}
+		if changed || settled != nil {
+			keep = p.toKeepLocked(w)
+		}
 		r.mu.Unlock()
-		if settled != nil && w.key.attempt > 0 {
-			p.persist(kindView, viewKey(r.name, w.key), *settled)
+		if keep != nil {
+			p.keepView(r.name, w.key, *keep)
 		}
 		if restale {
 			p.signal(r)
@@ -934,9 +991,15 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 		}
 	}()
 	wasCompleted := w.has && w.run.Status == model.StatusCompleted
+	if w.has && w.run.Attempt != run.Attempt {
+		w.completed = false
+	}
 	if fetched {
 		w.stale = false
 		w.lastFetch = p.now()
+	}
+	if asked {
+		w.askedAt = w.lastFetch
 	}
 	if !w.pushed {
 		w.run = run
@@ -947,7 +1010,7 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 	if run.Status != model.StatusCompleted {
 		w.done, w.finalPending, w.completed = false, false, false
 	} else if fetched {
-		if !w.has || wasCompleted || w.finalPending {
+		if !w.has || wasCompleted || w.finalPending || longEnded(run, p.now()) {
 			w.done, w.finalPending = true, false
 		} else {
 			w.finalPending, w.stale, restale = true, true, true
@@ -960,6 +1023,7 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 		}
 	}
 	if !w.has || !sameView(w.view, view) {
+		changed = true
 		w.rev = p.nextViewRev(w, view.Run.RunRef)
 		view.Rev = w.rev
 		w.view, w.has = view, true
@@ -1055,7 +1119,8 @@ func (p *Poller) watchFor(r *repoState, id int64, attempt int) *watch {
 	return w
 }
 
-// View returns the current view of a run and marks it watched.
+// View returns the view of a run and marks it watched. What was read before, also by an earlier process, is returned at once and looked at behind the answer;
+// only a run that was never read, or a context made with github.WithAsk, waits for GitHub.
 func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
 	r := p.repo(repo)
 	if r == nil {
@@ -1064,22 +1129,18 @@ func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (
 	if p.opt.Source == nil {
 		return model.RunView{}, errors.New("live: no source")
 	}
-	w := p.watchFor(r, id, attempt)
-	r.mu.Lock()
-	has, view := w.has, w.view
-	r.mu.Unlock()
-	if has {
-		return view, nil
-	}
-	if v, ok := p.warmView(r, w); ok {
+	w := p.viewWatch(r, id, attempt)
+	v, held := p.heldView(r, w)
+	if held && !github.Asked(ctx) {
+		p.lookBehind(ctx, r, w, attempt)
 		return v, nil
 	}
-	if err := p.refreshWatch(ctx, r, w, modeFull); err != nil {
-		p.noteError(r, err)
+	if err := p.readView(ctx, r, w); err != nil && !held {
 		return model.RunView{}, err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	trail.Used(ctx, viewPiece(r.name, w.key), w.lastFetch)
 	return w.view, nil
 }
 
@@ -1102,7 +1163,8 @@ func (p *Poller) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
 	}
 	r.mu.Unlock()
 	if id != 0 {
-		w := p.watchFor(r, id, 0)
+		w := p.viewWatch(r, id, 0)
+		p.heldView(r, w)
 		r.mu.Lock()
 		if w.has {
 			ref := w.view.Run.RunRef
