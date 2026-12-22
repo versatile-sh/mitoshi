@@ -375,6 +375,23 @@
   text-align: end;
   white-space: nowrap;
 }
+@container run (max-width: 40rem) {
+  .brief-head,
+  .brief-row {
+    grid-template-columns: var(--run-sev-col) minmax(0, 1fr);
+  }
+  .brief-head > :last-child {
+    display: none;
+  }
+  .brief-row {
+    row-gap: 0;
+    padding-block: var(--space-2);
+  }
+  .brief-save {
+    grid-column: 2;
+    text-align: start;
+  }
+}
 .insight {
   display: grid;
   gap: var(--space-2);

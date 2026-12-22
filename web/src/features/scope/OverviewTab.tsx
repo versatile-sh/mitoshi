@@ -64,7 +64,7 @@ const Attention = ({ runs, repo }: { runs: RunSummary[]; repo: string }) => {
         ) : (
           failures.map((r) => (
             <tr key={`${r.id}/${r.attempt}`}>
-              <td>
+              <td colSpan={2}>
                 <span className="dt-cell">
                   <StatusIcon status={r.status} conclusion={r.conclusion} />
                   <ClipLink className="ln-name row-link" tip={runName(r)} to={runLink(r)}>
@@ -72,7 +72,7 @@ const Attention = ({ runs, repo }: { runs: RunSummary[]; repo: string }) => {
                   </ClipLink>
                 </span>
               </td>
-              <td className="col-num mono" colSpan={2}>
+              <td className="col-num mono">
                 <Age at={r.created_at} />
               </td>
             </tr>

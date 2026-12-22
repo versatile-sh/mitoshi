@@ -12,6 +12,7 @@ import {
   Meter,
   Skeleton,
   Table,
+  Td,
   Th,
   Trendline,
   capped,
@@ -30,7 +31,7 @@ const LABEL_ROWS = 12
 const LabelRows = ({ labels }: { labels: QueueGroup[] }) => {
   const top = Math.max(1, ...labels.map((g) => g.wait_p95_s))
   return (
-    <Table label="Queue wait by runner label">
+    <Table label="Queue wait by runner label" className="queue-labels" sticky stack>
       <thead>
         <tr>
           <th scope="col">Runner label</th>
@@ -44,14 +45,16 @@ const LabelRows = ({ labels }: { labels: QueueGroup[] }) => {
       <tbody>
         {labels.map((g) => (
           <tr key={g.label}>
-            <td className="trends-name">
+            <Td className="col-main">
               <span className="trends-runner">
                 <ClipText className="dt-name">{g.label}</ClipText>
                 <Badge tone="neutral">{kindLabel(g.kind)}</Badge>
               </span>
-            </td>
-            <td className="col-num mono">{g.jobs}</td>
-            <td className="trends-bar-cell">
+            </Td>
+            <Td className="col-num mono" label="Jobs">
+              {g.jobs}
+            </Td>
+            <Td className="queue-wait" label="Wait p50 · p95">
               <span className="trends-bar">
                 <Meter label={`p95 ${duration(g.wait_p95_s)}`} value={(100 * g.wait_p95_s) / top} />
                 <span className="mono">
@@ -59,10 +62,10 @@ const LabelRows = ({ labels }: { labels: QueueGroup[] }) => {
                   <Badge tone={waitTone(g.wait_p95_s)}>{duration(g.wait_p95_s)}</Badge>
                 </span>
               </span>
-            </td>
-            <td className="col-num mono">
+            </Td>
+            <Td className="col-num mono" label="Run p50 · p95">
               {duration(g.exec_p50_s)} · {duration(g.exec_p95_s)}
-            </td>
+            </Td>
           </tr>
         ))}
       </tbody>
@@ -105,7 +108,7 @@ const RepoRows = ({ repos }: { repos: QueueRepo[] }) => {
 }
 
 const SaturationRows = ({ series }: { series: SaturationSeries[] }) => (
-  <Table label="Concurrent jobs by runner label">
+  <Table label="Concurrent jobs by runner label" className="queue-capacity" sticky stack>
     <thead>
       <tr>
         <th scope="col">Runner label</th>
@@ -124,25 +127,31 @@ const SaturationRows = ({ series }: { series: SaturationSeries[] }) => (
     <tbody>
       {series.map((s) => (
         <tr key={s.label}>
-          <td className="trends-name">
+          <Td className="col-main">
             <ClipText className="dt-name">{s.label}</ClipText>
-          </td>
-          <td className="trends-bar-cell">
+          </Td>
+          <Td label="Running">
             <Trendline
               values={s.running}
               label={`${s.label} running jobs over the range, peak ${s.peak_running}`}
             />
-          </td>
-          <td className="col-num mono">{s.peak_running}</td>
-          <td className="trends-bar-cell">
+          </Td>
+          <Td className="col-num mono" label="Peak running">
+            {s.peak_running}
+          </Td>
+          <Td label="Waiting">
             <Trendline
               values={s.waiting}
               tone="warn"
               label={`${s.label} jobs waiting for a runner over the range, peak ${s.peak_waiting}`}
             />
-          </td>
-          <td className="col-num mono">{s.peak_waiting}</td>
-          <td className="col-num mono">{headcount(s) ?? '–'}</td>
+          </Td>
+          <Td className="col-num mono" label="Peak waiting">
+            {s.peak_waiting}
+          </Td>
+          <Td className="col-num mono" label="Runners">
+            {headcount(s) ?? '–'}
+          </Td>
         </tr>
       ))}
     </tbody>

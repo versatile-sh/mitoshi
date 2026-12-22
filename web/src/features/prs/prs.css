@@ -352,6 +352,18 @@
   font-size: var(--text-meta);
   text-align: end;
 }
+@container page (max-width: 40rem) {
+  .pr-job-progress {
+    inline-size: auto;
+  }
+  .pr-job-progress:empty,
+  .pr-job-meter {
+    display: none;
+  }
+  .pr-job-time {
+    min-inline-size: 0;
+  }
+}
 .pr-findings {
   display: grid;
   margin: 0;
