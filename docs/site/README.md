@@ -23,16 +23,25 @@ Run them from `docs/site/`.
 | `bun run build` | Checks the patches, generates the docs, builds, prerenders, writes the extra files and runs the checks below |
 | `bun run start` | Serves `build/client` with `src/main.ts` on `PORT` (default 3000) |
 
-The build ends with five checks that fail it: the patches are applied, no internal link is broken, every docs page has its sidebar, the client bundle holds no `process` reference, and the landing page repeats no claim held back in the claims policy (`scripts/check-claims.ts`). The same check only warns for the docs, which mirror the repository sources.
+The build fails when one of its checks fails:
+
+- the tests in `src/` pass, and the patches are applied
+- no internal link is broken, and every entry of the docs menu has its mark
+- the client bundle holds no `process` reference, and no route reads the docs source in the browser
+- the first answer for each page in `lighthouserc.json` fits in 14,600 bytes (`scripts/check-weight.ts`)
+- the landing page repeats no claim held back in the claims policy (`scripts/check-claims.ts`). For the docs, which mirror the repository sources, this check only warns
+- every page has its search metadata, and `content-dates.json` matches git (`bun run dates` writes it again)
+
+The look of the site and its rules are in `DESIGN.md`.
 
 ## Layout
 
 | Path | Holds |
 | --- | --- |
-| `app/routes/` | The routes: `home`, `docs`, `not-found`, `search` |
+| `app/routes/` | The routes: `home`, `docs`, `blog`, `blog-post`, `not-found`, `search` |
 | `app/components/` | Site chrome, one file for each section of the landing page and the pieces they share: `run-picture` (the jobs as one SVG), `minutes` (the axis), `shot` (a picture of the panel) |
 | `app/lib/` | Copy (`copy.ts`), the findings of the recorded run (`findings.ts`), the pictures of the panel (`shot-files.ts`), the button skin, the copy hook, SEO helpers |
-| `app/*.css` | Tokens and base (`app.css`), frame and controls (`frame.css`), docs (`docs.css`), the ground of the landing page (`landing.css`), its first view (`live-run.css`) and its other sections (`story.css`) |
+| `app/*.css` | Tokens and base (`app.css`), frame and controls (`frame.css`), the panes of the docs (`docs.css`), their text and its bands (`prose.css`), the ground of the landing page (`landing.css`), its first view (`live-run.css`) and its other sections (`story.css`) |
 | `src/run.json`, `src/readings.json` | The run the landing page draws and the CPU and memory readings under its longest job, written by `scripts/build-run.ts` |
 | `src/nav.ts` | The one source of the docs navigation: groups, entries, descriptions, the route of each source file |
 | `src/markdown.ts` | Link rewriting, MDX escaping and image handling for the generated pages |
