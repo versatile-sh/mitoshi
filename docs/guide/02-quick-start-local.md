@@ -63,6 +63,10 @@ To open one run directly:
 ./mitoshi watch https://github.com/owner/name/actions/runs/123
 ```
 
+**The first opening fills in by itself.** The page says which repositories it is reading ("Reading 3 of 12" in the top bar), lists their runs first and reads the jobs behind waits and costs after that. A repository GitHub refuses, for example a mistyped name, is named at the top of the page with the reason.
+
+**Follow another repository without a restart** in Settings, General: type `owner/name` and press Follow. A server that follows nothing shows the same form in place of its pages.
+
 ## 4. Look around
 
 Open `http://127.0.0.1:7788`. Home lists the followed repositories; open **Runs** for a repository, then a run. Press `?` for the keyboard shortcuts. See [the portal](03-the-portal.md).

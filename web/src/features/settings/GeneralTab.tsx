@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { href } from '../../app/route'
 import { toggleFavourite } from '../../app/workspaceSlice'
-import { Badge, Button, Cell, ClipLink, Field, Input, TextField } from '../../ui'
+import { Badge, Button, Cell, ClipLink, TextField } from '../../ui'
 import '../bounded.css'
 import { Feedback } from './Feedback'
+import { FollowForm } from './FollowForm'
 import { parseNumber, type SettingsDoc, type SettingsPatch } from './model'
 import { useSave } from './useSave'
 import { GuidedEmpty } from '../onboarding/empty'
@@ -14,13 +15,8 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
   const saver = useSave()
   const dispatch = useAppDispatch()
   const favourites = useAppSelector((s) => s.workspace.prefs.favourites)
-  const [name, setName] = useState('')
   const editable = doc.writable && doc.general.canFollow
-  const add = async () => {
-    if (await saver.save({ general: { repos: { add: [name.trim()] } } })) setName('')
-  }
   const remove = (repo: string) => void saver.save({ general: { repos: { remove: [repo] } } })
-  const error = saver.errors['general.repos.add[0]'] ?? saver.errors['general.repos']
   return (
     <Cell
       size="grow"
@@ -31,33 +27,7 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
     >
       <div className="st-stack">
         <Feedback doc={doc} saver={saver} />
-        <form
-          className="st-inline"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (name.trim()) void add()
-          }}
-        >
-          <Field label="Add by owner/repo" error={error}>
-            <Input
-              mono
-              value={name}
-              placeholder="owner/repo"
-              disabled={!editable || saver.saving}
-              spellCheck={false}
-              autoCapitalize="none"
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-          <Button
-            variant="primary"
-            icon="plus"
-            type="submit"
-            disabled={!editable || saver.saving || name.trim() === ''}
-          >
-            {saver.saving ? 'Checking' : 'Follow'}
-          </Button>
-        </form>
+        <FollowForm saver={saver} editable={editable} />
         {doc.general.repos.length === 0 ? (
           <GuidedEmpty
             title="No followed repositories"

@@ -8,6 +8,7 @@
 | `usage: mitoshi tui ...` | Give at least one `--repo` or a run URL |
 | `not a GitHub Actions run URL` | Use `https://github.com/<owner>/<repo>/actions/runs/<id>` |
 | Rate limited (`429`, code `rate_limited`) | The GitHub API budget is used up. Wait `retry_after_s`, raise `--slow`, follow fewer repositories, or use a GitHub App on the team server |
+| "GitHub did not find `owner/name`" at the top of the page | The name is mistyped, or the token cannot read it. Change it in Settings, General; the other repositories keep working |
 | 404 on a repository you can open on GitHub | The token cannot read it, or on a team server the repository is not in `repos` or the policy denies it |
 | The config stops start-up with `file:line: message` lines | Decoding is strict. Fix every listed line; compare with the [schema](../config.schema.json) |
 | `declares external detectors; pass it with --config` | A file found by name never runs programs. Pass it explicitly with `--config` |

@@ -6,7 +6,6 @@ import { Badge, Button, CodeBlock, Icon, LinkButton, Meter, Note, Skeleton, Rout
 import { openHelp } from '../help/helpStore'
 import { confirmStep } from './setupState'
 import {
-  KEEP_HISTORY_COMMAND,
   LOCAL_RUN_COMMAND,
   LOGIN_COMMAND,
   MCP_COMMAND,
@@ -15,7 +14,8 @@ import {
   SERVE_COMMAND,
   TOKEN_COMMAND,
 } from './snippets'
-import { repoScopeMissing, sourceLabel, type GithubStatus } from './read'
+import { missingLead, repoScopeMissing, sourceLabel, type GithubStatus } from './read'
+import { FollowHere } from '../settings/FollowForm'
 import type { SetupFacts, StepId } from './steps'
 
 type BodyProps = { facts: SetupFacts; recheck: () => void }
@@ -94,14 +94,6 @@ const ConnectedGithub = ({ status }: { status: GithubStatus }) => (
   </>
 )
 
-const missingLead: Record<string, string> = {
-  bad_credentials:
-    'GitHub rejected the token. It may be expired or revoked. Sign in again or use a new token.',
-  rate_limited: 'GitHub is not answering until the rate limit resets. Wait for the reset, then check again.',
-  unreachable:
-    'Mitoshi could not reach GitHub. Check the network, or the --api-url of a GitHub Enterprise Server.',
-}
-
 const GithubBody = ({ facts, recheck }: BodyProps) => {
   const { user } = useConfig()
   if (facts.mode === 'server')
@@ -143,11 +135,7 @@ const GithubBody = ({ facts, recheck }: BodyProps) => {
       </p>
     )
   if (g.status.connected) return <ConnectedGithub status={g.status} />
-  const lead =
-    g.status.source === 'none'
-      ? 'Mitoshi found no token in MITOSHI_TOKEN, GH_TOKEN, GITHUB_TOKEN or gh auth token. Use either one:'
-      : (missingLead[g.status.problem] ?? 'The token does not work. Use either one:')
-  return <FixToken recheck={recheck} lead={lead} />
+  return <FixToken recheck={recheck} lead={missingLead(g.status)} />
 }
 
 const FollowBody = ({ facts }: BodyProps) => (
@@ -170,14 +158,11 @@ const FollowBody = ({ facts }: BodyProps) => (
     ) : (
       <>
         <p className="su-text">
-          {facts.followed.length > 0
-            ? 'Repeat --repo to follow more, and keep history across restarts with --store.'
-            : 'Mitoshi follows the repositories you name when you start it. Repeat --repo for more.'}
+          {facts.mode === 'demo'
+            ? 'Start mitoshi against your own repository:'
+            : 'Mitoshi follows every repository your token can read. Add one that is missing here, with no restart:'}
         </p>
-        <CodeBlock code={SERVE_COMMAND} label="serve command" />
-        {facts.followed.length > 0 ? (
-          <CodeBlock code={KEEP_HISTORY_COMMAND} label="keep history command" />
-        ) : null}
+        {facts.mode === 'demo' ? <CodeBlock code={SERVE_COMMAND} label="serve command" /> : <FollowHere />}
       </>
     )}
   </>

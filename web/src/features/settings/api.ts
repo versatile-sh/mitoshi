@@ -13,10 +13,11 @@ const settingsApi = api.injectEndpoints({
     patchSettings: b.mutation<SettingsDoc | null, SettingsPatch>({
       query: (body) => ({ path: 'settings', method: 'PATCH', body }),
       transformResponse: (body: unknown) => readSettings(body),
-      onQueryStarted: async (_arg, { dispatch, queryFulfilled }) => {
+      onQueryStarted: async (patch, { dispatch, queryFulfilled }) => {
         try {
           const { data } = await queryFulfilled
           void dispatch(settingsApi.util.upsertQueryData('settings', undefined, data))
+          if (patch.general?.repos) dispatch(api.util.invalidateTags(['Live']))
         } catch {
           return
         }
@@ -41,7 +42,9 @@ const settingsApi = api.injectEndpoints({
 })
 
 /** Fetches `/api/config` again, so lists that follow the server configuration pick up a change at once. */
-export const refreshRawConfig = (dispatch: (action: ReturnType<typeof settingsApi.endpoints.rawConfig.initiate>) => unknown): void => {
+export const refreshRawConfig = (
+  dispatch: (action: ReturnType<typeof settingsApi.endpoints.rawConfig.initiate>) => unknown,
+): void => {
   void dispatch(settingsApi.endpoints.rawConfig.initiate(undefined, { forceRefetch: true }))
 }
 
