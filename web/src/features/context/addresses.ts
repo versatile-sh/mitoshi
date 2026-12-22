@@ -1,8 +1,9 @@
-import { runHref, type RepoTab } from '../../app/route'
+import { href, type RepoTab } from '../../app/route'
 import { repoWeb } from '../../lib/githubWeb'
 import { safeHref } from '../../lib/safeHref'
 import { workflowFile } from '../actions/derive'
 import { isLocalRepo } from '../fleet/derive'
+import { withPane, type RunRoute } from '../run/tabs'
 import type { RunKey, Thing } from './target'
 
 /** Any run of a repository: its address names the GitHub the repository is on. */
@@ -42,12 +43,19 @@ export const githubOf = (thing: Thing, { url, provider = 'github' }: Origin = {}
   }
 }
 
-/** Where the log of a job, of one of its steps or of one line of it opens in the app. */
-export const logHref = (run: RunKey, job: number, at: { step?: number | null; line?: number } = {}): string =>
-  runHref(run, {
-    tab: 'jobs',
-    job,
-    ...(at.step ? { step: at.step } : {}),
-    ...(at.line ? { line: at.line } : {}),
-    pane: 'logs',
-  })
+type Place = { step?: number | null; line?: number }
+
+const pageOf = (run: RunKey, screen: RunRoute | null): RunRoute => screen ?? { name: 'run', ...run }
+
+/** Where a job opens: in the panel of the page on screen when that shows its run, else in the list of its jobs. */
+export const jobHref = (run: RunKey, job: number, screen: RunRoute | null = null): string =>
+  href(withPane(pageOf(run, screen), job, 'steps'))
+
+/** Where the log of a job, of one of its steps or of one line of it opens, in the same panel as the job. */
+export const logHref = (
+  run: RunKey,
+  job: number,
+  { step, line }: Place = {},
+  screen: RunRoute | null = null,
+): string =>
+  href(withPane(pageOf(run, screen), job, 'logs', { ...(step ? { step } : {}), ...(line ? { line } : {}) }))

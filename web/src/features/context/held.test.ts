@@ -4,8 +4,8 @@ import { href, runHref } from '../../app/route'
 import { createStore, type AppDispatch } from '../../app/store'
 import { e2eApi } from '../e2e/e2eApi'
 import { readTestDetail } from '../e2e/read'
-import { aJob, aStep, aSummary, aTest, aView, key } from './context.fixture'
-import { actionsOff, heldFor, type Held } from './held'
+import { aFollow, aJob, aStep, aSummary, aTest, aView, key } from './context.fixture'
+import { actionsOff, heldFor, screenOf, type Held, type Queries } from './held'
 import { thingAt } from './target'
 
 const heldAt = async (address: string, fill: (dispatch: AppDispatch) => unknown): Promise<Held> => {
@@ -83,6 +83,81 @@ describe('heldFor', () => {
     expect(
       await heldAt(href({ name: 'runs' }), (dispatch) => list(dispatch, 'acme/web', [aSummary()])),
     ).toEqual({})
+  })
+})
+
+const following = (...follows: ReturnType<typeof aFollow>[]): Queries => ({
+  follows: { endpointName: 'follows', data: { limit: 20, sinks: [], follows } },
+})
+
+const viewed = (attempt: number, view: ReturnType<typeof aView>): Queries => ({
+  [`run ${attempt}`]: { endpointName: 'run', originalArgs: { ...key, attempt }, data: view },
+})
+
+const listed = (...runs: ReturnType<typeof aSummary>[]): Queries => ({
+  runs: { endpointName: 'runs', originalArgs: { repo: 'acme/web' }, data: runs },
+})
+
+const runAt = (queries: Queries, attempt: number): Held => {
+  const thing = thingAt(runHref({ ...key, attempt }))
+  if (!thing) throw new Error('no run')
+  return heldFor(queries, thing)
+}
+
+describe('a run somebody follows', () => {
+  it('is known from what is said of it in the sidebar', () => {
+    const held = runAt(following(aFollow({ attempt: 3 })), 0)
+    expect(held.run).toMatchObject({ attempt: 3, workflow: 'ci', branch: 'fix/cart', status: 'in_progress' })
+    expect(held.follow?.id).toBe(42)
+  })
+
+  it('is told apart from a run nobody follows, and from a server that has not said', () => {
+    expect(runAt({ ...following(aFollow({ id: 7 })), ...listed(aSummary()) }, 1).follow).toBeNull()
+    expect(runAt(listed(aSummary()), 1).follow).toBeUndefined()
+  })
+
+  it('takes its newest attempt before one that was read earlier', () => {
+    const held = runAt({ ...viewed(1, aView()), ...following(aFollow({ attempt: 2 })) }, 0)
+    expect(held.run).toMatchObject({ attempt: 2, status: 'in_progress' })
+    expect(held.view).toBeUndefined()
+    expect(held.origin?.url).toBe('https://github.com/acme/web/actions/runs/42')
+  })
+
+  it('is over as soon as one answer saw it end', () => {
+    const over = aView([], { status: 'completed', conclusion: 'success' })
+    expect(runAt({ ...viewed(1, over), ...following(aFollow()) }, 1).run?.status).toBe('completed')
+    const ended = aFollow({ status: 'completed', conclusion: 'failure' })
+    const going = aView([], { status: 'in_progress' })
+    expect(runAt({ ...viewed(1, going), ...following(ended) }, 1).run?.conclusion).toBe('failure')
+  })
+
+  it('reads from another run of the repository which GitHub it is on', () => {
+    const url = 'https://git.example.com/acme/web/actions/runs/1'
+    const held = runAt({ ...following(aFollow()), ...listed(aSummary({ id: 1, url })) }, 0)
+    expect(held.origin?.url).toBe(url)
+  })
+})
+
+const screen = (here: string, attempt: number, queries: Queries = {}) => {
+  const job = thingAt(runHref({ ...key, attempt }, { tab: 'jobs', job: 7 }))
+  return job && screenOf(queries, here, job)
+}
+
+describe('screenOf', () => {
+  it('is the page of the run a job belongs to', () => {
+    expect(screen(runHref(key, { tab: 'canvas' }), 1)).toMatchObject({ tab: 'canvas', attempt: 1 })
+  })
+
+  it('knows which attempt a page of the latest one shows', () => {
+    const queries = viewed(0, aView([], { attempt: 2 }))
+    const here = runHref({ ...key, attempt: 0 }, { tab: 'canvas' })
+    expect(screen(here, 2, queries)).toMatchObject({ tab: 'canvas', attempt: 0 })
+    expect(screen(here, 1, queries)).toBeNull()
+  })
+
+  it('is no page for the job of another run', () => {
+    expect(screen(runHref({ ...key, id: 43 }), 1)).toBeNull()
+    expect(screen(href({ name: 'runs' }), 1)).toBeNull()
   })
 })
 

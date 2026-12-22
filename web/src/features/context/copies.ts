@@ -1,4 +1,4 @@
-import type { RunView } from '../../model/types'
+import type { JobView, RunView } from '../../model/types'
 import type { Failure } from '../diagnosis/types'
 import type { E2ECauses } from '../e2e/types'
 import { parseLog } from '../joblog/parse'
@@ -14,7 +14,7 @@ export type Reads = {
   view: (run: RunKey) => Promise<RunView>
   causes: (run: RunKey) => Promise<E2ECauses>
   failures: (run: RunKey) => Promise<Failure[]>
-  log: (run: RunKey, job: number) => Promise<string>
+  log: (run: RunKey, job: number, done: boolean) => Promise<string>
   test: (thing: Extract<Thing, { kind: 'test' }>) => Promise<TestFacts>
 }
 
@@ -31,15 +31,21 @@ const or = async <T>(read: Promise<T>, reason: string): Promise<T> => {
   }
 }
 
+const logOf = (run: RunKey, id: number, job: JobView | undefined, read: Reads): Promise<string> =>
+  or(read.log(run, id, job?.status === 'completed'), 'The log of this job is not available')
+
 const isOfJob = (job: number) => (f: Failure) => f.job_id === job || (f.job_ids ?? []).includes(job)
 
 const said = ({ excerpt, message }: Failure): string => (excerpt?.length ? excerpt.join('\n') : message)
 
-const failingLines = async (run: RunKey, job: number, read: Reads): Promise<string> => {
+const failingLines = async (
+  { thing: { run, job }, held }: { thing: Extract<Thing, { kind: 'job' }>; held: Held },
+  read: Reads,
+): Promise<string> => {
   const known = await read.failures(run).catch((): Failure[] => [])
   const texts = known.filter(isOfJob(job)).map(said).filter(Boolean)
   if (texts.length > 0) return texts.join('\n\n')
-  const { lines } = parseLog(await or(read.log(run, job), 'The log of this job is not available'))
+  const { lines } = parseLog(await logOf(run, job, held.job, read))
   const failing = lines.filter((l) => l.failing).slice(0, LOG_LINES)
   if (failing.length === 0) throw new Error('No failing lines found')
   return failing.map((l) => l.text).join('\n')
@@ -50,8 +56,8 @@ const commandOfStep = async (
   read: Reads,
 ): Promise<string> => {
   const view = held.view ?? (await or(read.view(run), 'This run could not be read'))
-  const steps = view.jobs?.find((j) => j.id === job)?.step_views ?? []
-  const found = stepCommand(await or(read.log(run, job), 'The log of this job is not available'), steps, step)
+  const known = view.jobs?.find((j) => j.id === job)
+  const found = stepCommand(await logOf(run, job, known, read), known?.step_views ?? [], step)
   if (found.kind === 'command') return found.text
   throw new Error(found.kind === 'action' ? 'This step runs an action' : 'The log does not show its command')
 }
@@ -95,7 +101,7 @@ export const copyOf = (what: CopyKind, from: Source, read: Reads): string | Prom
     case 'results':
       return thing.kind === 'run' ? results(thing.run, held, read) : nothing()
     case 'failing':
-      return thing.kind === 'job' ? failingLines(thing.run, thing.job, read) : nothing()
+      return thing.kind === 'job' ? failingLines({ thing, held }, read) : nothing()
     case 'name':
       if (thing.kind === 'repo') return thing.repo
       return thing.kind === 'test' ? testOf({ thing, held }, read).then(testName) : nothing()

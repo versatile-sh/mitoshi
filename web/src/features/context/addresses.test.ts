@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { href, runHref } from '../../app/route'
-import { githubOf, logHref, repoOfThing } from './addresses'
+import { href, parseRoute, runHref } from '../../app/route'
+import type { RunRoute } from '../run/tabs'
+import { githubOf, jobHref, logHref, repoOfThing } from './addresses'
 import { thingAt, type Thing } from './target'
 
 const run = { repo: 'acme/web', id: 42, attempt: 1 }
@@ -105,5 +106,33 @@ describe('logHref', () => {
       step: null,
       line: 12,
     })
+  })
+})
+
+const screen = (address: string): RunRoute | null => {
+  const route = parseRoute(address)
+  return route.name === 'run' ? route : null
+}
+
+describe('a job and its log in the page that is open', () => {
+  const canvas = screen(runHref({ ...run, attempt: 0 }, { tab: 'canvas', job: 6 }))
+  const list = screen(runHref(run, { tab: 'jobs', job: 6, open: ['test'] }))
+  const summary = screen(runHref(run))
+
+  it('open beside the canvas they were found on, at the attempt it shows', () => {
+    const latest = { ...run, attempt: 0 }
+    expect(jobHref(run, 7, canvas)).toBe(runHref(latest, { tab: 'canvas', job: 7 }))
+    expect(logHref(run, 7, { step: 3 }, canvas)).toBe(
+      runHref(latest, { tab: 'canvas', job: 7, step: 3, pane: 'logs' }),
+    )
+  })
+
+  it('keep the groups of the list open', () => {
+    expect(jobHref(run, 7, list)).toBe(runHref(run, { tab: 'jobs', job: 7, open: ['test'] }))
+  })
+
+  it('open in the list of jobs from any other place', () => {
+    expect(jobHref(run, 7)).toBe(runHref(run, { tab: 'jobs', job: 7 }))
+    expect(jobHref(run, 7, summary)).toBe(runHref(run, { tab: 'jobs', job: 7 }))
   })
 })

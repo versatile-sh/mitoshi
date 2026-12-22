@@ -1,9 +1,12 @@
+import { parseRoute } from '../../app/route'
 import { isRecord } from '../../lib/record'
 import { isRunSummary, isRunView } from '../../model/guards'
-import type { JobView, Run, RunView, StepView } from '../../model/types'
+import type { JobView, Run, RunSummary, RunView, StepView } from '../../model/types'
 import { readCapabilities, type Capabilities } from '../actions/types'
 import type { E2ETest } from '../e2e/types'
+import type { Follow } from '../follow/types'
 import type { PrSummary } from '../prs/types'
+import type { RunRoute } from '../run/tabs'
 import { repoOfThing, type Origin } from './addresses'
 import type { RunKey, Thing } from './target'
 
@@ -14,8 +17,13 @@ export type Queries = Readonly<Record<string, Asked | undefined>>
 
 type Fields = Record<string, unknown>
 
-/** What the menu of a run depends on. */
-export type RunFacts = RunKey & Pick<Run, 'workflow' | 'workflow_path' | 'branch' | 'status' | 'conclusion'>
+type Part = Extract<Thing, { job: number }>
+
+/** What the menu of a run depends on, and what following it starts from. */
+export type RunFacts = RunKey &
+  Pick<Run, 'workflow' | 'workflow_path' | 'branch' | 'status' | 'conclusion' | 'number' | 'title'> &
+  Pick<Run, 'created_at'> &
+  Partial<Pick<RunSummary, 'jobs_done' | 'jobs_total'>>
 
 export type PrFacts = Pick<PrSummary, 'repo' | 'number' | 'branch' | 'url'>
 
@@ -23,11 +31,12 @@ export type PrFacts = Pick<PrSummary, 'repo' | 'number' | 'branch' | 'url'>
 export type TestFacts = Pick<E2ETest, 'id' | 'framework' | 'spec' | 'project' | 'title_path' | 'quarantine'> &
   Partial<Pick<E2ETest, 'line'>>
 
-/** What the app has already read about the thing of a menu; what is absent was not read yet. */
+/** What the app has already read about the thing of a menu; what is absent was not read yet. `follow` is null for a run nobody follows. */
 export type Held = {
   origin?: Origin | undefined
   view?: RunView | undefined
   run?: RunFacts | undefined
+  follow?: Follow | null | undefined
   job?: JobView | undefined
   step?: StepView | undefined
   pr?: PrFacts | undefined
@@ -36,6 +45,7 @@ export type Held = {
 
 const VIEWS: ReadonlySet<string> = new Set(['run'])
 const RUNS: ReadonlySet<string> = new Set(['runs', 'fleet', 'overview', 'pr', 'prRuns'])
+const FOLLOWS: ReadonlySet<string> = new Set(['follows'])
 const PRS: ReadonlySet<string> = new Set(['prs', 'openPrs', 'prsPage', 'pr'])
 const TESTS: ReadonlySet<string> = new Set([
   'e2eTest',
@@ -84,11 +94,26 @@ const isRunLike = (o: Fields): boolean => typeof o['created_at'] === 'string' &&
 const listedRun = (queries: Queries, is: (r: RunKey) => boolean): (RunFacts & Origin) | undefined =>
   first(answers(queries, RUNS), (o) => (isRunLike(o) ? (isRunSummary(o) && is(o) ? o : null) : undefined))
 
-const viewOf = (queries: Queries, run: RunKey): RunView | undefined =>
-  answers(queries, VIEWS)
-    .map((a) => a.data)
-    .filter(isRunView)
-    .find((v) => sameRun(v.run, run))
+const viewOf = (queries: Queries, run: RunKey): RunView | undefined => {
+  const all = answers(queries, VIEWS)
+    .flatMap(({ asked, data }) =>
+      isRunView(data) && sameRun(data.run, run) ? [{ attempt: asked['attempt'], view: data }] : [],
+    )
+    .toSorted((a, b) => b.view.run.attempt - a.view.run.attempt)
+  return (all.find((a) => a.attempt === run.attempt) ?? all[0])?.view
+}
+
+const isFollowLike = (o: Fields): o is Follow =>
+  typeof o['id'] === 'number' && typeof o['jobsTotal'] === 'number' && Array.isArray(o['sinks'])
+
+const followOfRun = (queries: Queries, run: RunKey): Follow | null | undefined => {
+  const all = answers(queries, FOLLOWS)
+  if (all.length === 0) return undefined
+  const one = first(all, (o) =>
+    isFollowLike(o) ? (o.id === run.id && o.repo === run.repo ? o : null) : undefined,
+  )
+  return one ?? null
+}
 
 const isPrLike = (o: Fields): o is PrFacts =>
   typeof o['number'] === 'number' && typeof o['branch'] === 'string' && typeof o['head_sha'] === 'string'
@@ -98,10 +123,45 @@ const isTestLike = (o: Fields): o is TestFacts =>
 
 const isOf = (o: Fields, repo: string): boolean => o['repo'] === undefined || o['repo'] === repo
 
-const heldRun = (queries: Queries, run: RunKey): Pick<Held, 'view' | 'run' | 'origin'> => {
+const isOver = (r: RunFacts): number => Number(r.status === 'completed')
+
+/** The newest attempt, as told by the answer that saw it end when one of them did. */
+const newest = (all: readonly (RunFacts | undefined)[]): RunFacts | undefined =>
+  all.filter((r) => r !== undefined).toSorted((a, b) => b.attempt - a.attempt || isOver(b) - isOver(a))[0]
+
+const heldRun = (queries: Queries, asked: RunKey): Held => {
+  const follow = followOfRun(queries, asked)
+  const told = follow && sameRun(follow, asked) ? { ...follow, created_at: follow.startedAt } : undefined
+  const view = viewOf(queries, asked)
+  const listed = listedRun(queries, (r) => sameRun(r, asked))
+  const run = newest([view?.run, told, listed])
+  if (!run) return { follow }
+  return {
+    follow,
+    run,
+    view: view?.run.attempt === run.attempt ? view : undefined,
+    origin: view?.run ?? listed ?? listedRun(queries, (r) => r.repo === asked.repo),
+  }
+}
+
+const heldPart = (queries: Queries, { run, job: id, ...part }: Part): Held => {
   const view = viewOf(queries, run)
-  const known = view?.run ?? listedRun(queries, (r) => sameRun(r, run))
-  return known ? { view, run: known, origin: known } : {}
+  const job = view?.jobs?.find((j) => j.id === id)
+  return {
+    view,
+    run: view?.run,
+    job,
+    step: 'step' in part ? job?.step_views?.find((s) => s.number === part.step) : undefined,
+    origin: view?.run ?? listedRun(queries, (r) => r.repo === run.repo),
+  }
+}
+
+/** The page of a run on screen when the thing is a part of that very run, so that it can open there. */
+export const screenOf = (queries: Queries, here: string, thing: Thing): RunRoute | null => {
+  const at = parseRoute(here)
+  if (at.name !== 'run' || !('job' in thing)) return null
+  const attempt = at.attempt || (viewOf(queries, at)?.run.attempt ?? 0)
+  return sameRun({ ...at, attempt }, thing.run) ? at : null
 }
 
 const ACTIONS: ReadonlySet<string> = new Set(['githubActions'])
@@ -119,12 +179,8 @@ export const heldFor = (queries: Queries, thing: Thing): Held => {
       return heldRun(queries, thing.run)
     case 'job':
     case 'step':
-    case 'line': {
-      const held = heldRun(queries, thing.run)
-      const job = held.view?.jobs?.find((j) => j.id === thing.job)
-      const step = 'step' in thing ? job?.step_views?.find((s) => s.number === thing.step) : undefined
-      return { ...held, job, step }
-    }
+    case 'line':
+      return heldPart(queries, thing)
     case 'pr':
       return {
         pr: first(answers(queries, PRS), (o) =>

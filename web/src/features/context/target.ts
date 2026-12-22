@@ -1,4 +1,4 @@
-import { parseRoute, repoOf, runHref, type RepoTab, type Route } from '../../app/route'
+import { href, parseRoute, repoOf, runHref, type RepoTab, type Route } from '../../app/route'
 
 export type RunKey = { repo: string; id: number; attempt: number }
 
@@ -22,16 +22,19 @@ export const CONTEXT = 'data-context'
 
 const ANY = { repo: 'any/one', id: 1, attempt: 1 }
 
-/** A job of the run on screen, one of its steps or a line of its log, as `data-context` takes it: the address without the run. */
-export const inRun = ({ job, step, line }: { job: number; step?: number; line?: number }): string => {
-  const whole = runHref(ANY, {
+type Inside = { job: number; step?: number | undefined; line?: number | undefined }
+
+/** A job of a run, one of its steps or a line of its log, as `data-context` takes it.
+ * Without `run` it is the address without the run, which is then the one on screen. */
+export const inRun = ({ job, step, line }: Inside, run?: RunKey): string => {
+  const whole = runHref(run ?? ANY, {
     tab: 'jobs',
     job,
     ...(step ? { step } : {}),
     ...(line ? { line } : {}),
     ...(step || line ? { pane: 'logs' } : {}),
   })
-  return whole.slice(whole.indexOf('?'))
+  return run ? whole : whole.slice(whole.indexOf('?'))
 }
 
 const ofRun = (r: Extract<Route, { name: 'run' }>): Kinds => {
@@ -69,10 +72,18 @@ const whole = (address: string, here: string): string =>
 
 /** What an address inside the app leads to, seen from the address on screen; null for one that leaves the app or leads nowhere. */
 export const thingAt = (address: string, here = ''): Thing | null => {
-  const href = whole(address, here)
-  if (!href.startsWith('#/')) return null
-  const kind = kindOf(parseRoute(href))
-  return kind && { ...kind, href }
+  const to = whole(address, here)
+  if (!to.startsWith('#/')) return null
+  const kind = kindOf(parseRoute(to))
+  return kind && { ...kind, href: to }
+}
+
+/** A job, a step and a line belong to one attempt: where the address says only the latest one, they get the number it has now. */
+export const ofAttempt = (thing: Thing, attempt = 0): Thing => {
+  if (!('job' in thing) || thing.run.attempt > 0 || attempt === 0) return thing
+  const at = parseRoute(thing.href)
+  if (at.name !== 'run') return thing
+  return { ...thing, run: { ...thing.run, attempt }, href: href({ ...at, attempt }) }
 }
 
 /** The part of an element the search reads, so that a test can hand in plain objects. */
