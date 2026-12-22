@@ -6,15 +6,11 @@
   inset: 0;
   z-index: var(--z-popover);
   background: var(--scrim);
-  backdrop-filter: blur(2px);
   transition: opacity var(--duration-fast) var(--ease-settle);
 }
 [data-slot='dialog-backdrop']:is([data-starting-style], [data-ending-style]),
 [data-slot='drawer-backdrop']:is([data-starting-style], [data-ending-style]) {
   opacity: 0;
-}
-[data-slot='drawer-backdrop'] {
-  backdrop-filter: none;
 }
 
 [data-slot='dialog-content'] {
