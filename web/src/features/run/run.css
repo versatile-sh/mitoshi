@@ -140,10 +140,8 @@
   white-space: nowrap;
 }
 .job-flag {
+  display: inline-flex;
   flex: none;
-  color: var(--warn);
-  font-size: var(--text-meta);
-  font-weight: 400;
 }
 .job-critical {
   display: inline-flex;

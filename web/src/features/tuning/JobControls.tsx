@@ -35,7 +35,7 @@ const Machines = ({ job, ideas, c }: { job: ModelJob; ideas: Idea[]; c: Changes 
       onChange={(v) => c.change(next(Number(v)))}
       hint={
         job.shardable
-          ? 'Its tests are spread over this many, as unevenly as today.'
+          ? 'Its tests are spread over this many, balanced as they are today.'
           : 'It has no tests to spread, or its matrix is not a list of shards.'
       }
     />

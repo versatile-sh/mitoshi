@@ -1,5 +1,5 @@
 import type { JobView } from '../../model/types'
-import { Icon } from '../../ui'
+import { Badge, Icon } from '../../ui'
 import { inRun } from '../context/target'
 import { jobNames, kindOfFailure, stepOf } from '../diagnosis/derive'
 import type { Failure } from '../diagnosis/types'
@@ -35,7 +35,7 @@ export const FailureRow = ({ f, jobs, open = false, onOpen }: FailureRowProps) =
           {[kindOfFailure(f), jobNames(f, jobs), stepOf(f, jobs)].filter(Boolean).join(' · ')}
         </span>
       </span>
-      {f.flaky ? <span className="finding-flaky">flaky</span> : null}
+      {f.flaky ? <Badge tone="warn">Flaky</Badge> : null}
     </button>
   </li>
 )

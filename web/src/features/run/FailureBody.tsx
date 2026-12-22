@@ -51,7 +51,7 @@ export const FailureBody = ({ f, list, jobs, repo, shown, onOpen, onJob }: Failu
         {f.test && !f.title.includes(f.test) ? <span className="mono">{f.test}</span> : null}
         {f.flaky ? (
           <Tip tip="It failed here and passed on a retry or in another run of the same commit, so the cause may not be the change">
-            <Badge tone="warn">flaky</Badge>
+            <Badge tone="warn">Flaky</Badge>
           </Tip>
         ) : null}
         {f.first_seen_run ? (
