@@ -67,6 +67,10 @@ func runningInput(elapsed int, hist []model.Run, samples []model.Sample) model.I
 	return in
 }
 
+func specs(done, total, carried int) []model.Sample {
+	return []model.Sample{{JobID: 10, T: *at(40), Progress: &model.TestProgress{Runner: model.E2ECypress, Done: done, Total: total, Carried: carried}}}
+}
+
 func TestProgressLevels(t *testing.T) {
 	t.Parallel()
 	hist := []model.Run{histRun(0, 120, 100), histRun(1, 120, 100), histRun(2, 120, 100)}
@@ -83,6 +87,10 @@ func TestProgressLevels(t *testing.T) {
 		{"estimated from history", runningInput(40, hist, nil), model.ProgressEstimated, 40, 60, 80},
 		{"indeterminate without either", runningInput(40, nil, nil), model.ProgressIndeterminate, 0, 0, 0},
 		{"estimate is capped below 100", runningInput(500, hist, nil), model.ProgressEstimated, 99, 0, 0},
+		{"specs of a browser suite", runningInput(50, hist, specs(4, 12, 0)), model.ProgressMeasured, 33.33, 100, 70},
+		{"specs of an earlier attempt took no time now", runningInput(50, hist, specs(11, 14, 10)), model.ProgressMeasured, 25, 150, 70},
+		{"only specs of an earlier attempt yet", runningInput(40, hist, specs(10, 14, 10)), model.ProgressEstimated, 40, 60, 80},
+		{"every spec came from an earlier attempt", runningInput(40, hist, specs(14, 14, 14)), model.ProgressEstimated, 40, 60, 80},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
