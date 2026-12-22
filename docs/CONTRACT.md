@@ -10,6 +10,7 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | `internal/github` | The GitHub REST client, the `model.Source` for GitHub, conversion from API JSON to `model.Run`, webhook HMAC verification, GitHub App JWT and installation tokens, token discovery | `model` |
 | `internal/zipfetch` | Zip archives read over byte ranges with block caching and hard limits | standard library only |
 | `internal/e2ereport` | Decoders of the Playwright blob and JSON, Cypress and browser JUnit reports, test identity, error fingerprints and the merge of the shards of a run | `model`, `zipfetch` |
+| `internal/replay` | The reader of Playwright traces and of Mitoshi's own [recordings](REPLAY.md) as one model, `mitoshi.replay/1`, over byte ranges; the writer of a page as a document that can run and load nothing | `bounded`, `zipfetch` |
 | `internal/e2estats` | Rankings, history, errors, failure states and timeline of stored end-to-end results, the comparison of a run with its base, and the forecast of another number of machines; pure, no I/O | `model`, `flaky` |
 | `internal/e2ebase` | The search for the run that browser tests are compared with, one rule for the server and for `analyze` | `model`, `e2estats` |
 | `internal/live` | The adaptive poller, the per-run state with a monotonic revision and the event fan-out used by SSE | `model`, `engine` |
