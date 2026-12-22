@@ -9,6 +9,7 @@ GET /api/run/samples
 GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
+GET /api/run/e2e/causes
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
@@ -103,6 +104,7 @@ GET /api/run/samples
 GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
+GET /api/run/e2e/causes
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
@@ -218,6 +220,7 @@ GET /api/run/samples
 GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
+GET /api/run/e2e/causes
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
@@ -350,6 +353,7 @@ GET /api/run/samples
 GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
+GET /api/run/e2e/causes
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media
@@ -467,6 +471,7 @@ GET /api/run/samples
 GET /api/run/tests
 GET /api/run/e2e
 GET /api/run/e2e/test
+GET /api/run/e2e/causes
 GET /api/run/e2e/timeline
 GET /api/run/e2e/compare
 GET /api/run/e2e/media

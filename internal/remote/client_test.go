@@ -4,14 +4,56 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	neturl "net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
+
+type answers func(r *http.Request) *http.Response
+
+func (a answers) RoundTrip(r *http.Request) (*http.Response, error) { return a(r), nil }
+
+func TestTestsAreAskedAgainWhileTheServerReadsThem(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		asked := 0
+		say := func(code int, wait, body string) *http.Response {
+			return &http.Response{StatusCode: code, Header: http.Header{"Retry-After": {wait}}, Body: io.NopCloser(strings.NewReader(body))}
+		}
+		c := New("https://mitoshi.example.com", Credential{Session: "s"})
+		c.HTTP = &http.Client{Transport: answers(func(r *http.Request) *http.Response {
+			if asked++; asked%3 != 0 {
+				return say(http.StatusServiceUnavailable, "5", `{"code":"not_ready"}`)
+			}
+			if r.URL.RawQuery != "attempt=2&id=7&repo=o%2Fr" {
+				t.Errorf("asked %s", r.URL)
+			}
+			return say(http.StatusOK, "", `{"runs":[{"framework":"go"}],"causes":[{"framework":"go"}],"total":1}`)
+		})}
+		ref, start := model.RunRef{Repo: "o/r", ID: 7, Attempt: 2}, time.Now()
+		if got, err := c.Comparison(t.Context(), ref); err != nil || len(got.Runs) != 1 || time.Since(start) != 10*time.Second {
+			t.Errorf("%+v, %v after %v", got, err, time.Since(start))
+		}
+		if got, err := c.Causes(t.Context(), ref); err != nil || got.Total != 1 {
+			t.Errorf("%+v, %v", got, err)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		var refused *StatusError
+		if _, err := c.Causes(ctx, ref); !errors.As(err, &refused) || refused.Wait != 5*time.Second {
+			t.Errorf("a server that never ends: %v", err)
+		}
+	})
+}
 
 var now = time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 

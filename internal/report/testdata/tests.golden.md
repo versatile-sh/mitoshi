@@ -1,4 +1,4 @@
-### Browser tests: 1 new failure, 1 known failure, 1 failure with nothing to compare with, 1 fixed, 1 newly flaky
+### Tests: 1 new failure, 1 known failure, 1 failure with nothing to compare with, 1 fixed, 1 newly flaky
 
 | Tool | Run | Tests | Passed | Failed | Flaky | Skipped | Not run | Time |
 | --- | --- | --: | --: | --: | --: | --: | --: | --: |

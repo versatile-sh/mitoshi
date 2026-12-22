@@ -58,7 +58,7 @@ func TestJudge(t *testing.T) {
 		"both limits at once":             {compared(suite(tally{passed: 8, fresh: 1, known: 1})), config.TestLimits{Failed: n(1), NewFailed: n(0)}, stateFailure, "2 of 10 tests failed (1 allowed): 1 new, 1 known; 1 new failure (0 allowed)"},
 		"a flaky limit alone":             {compared(suite(tally{passed: 8, known: 1, flaky: 1})), config.TestLimits{Flaky: n(1)}, stateFailure, "1 of 10 tests failed: 1 known"},
 		"flaky over the limit":            {compared(suite(tally{passed: 8, flaky: 2})), config.TestLimits{Flaky: n(1)}, stateFailure, "2 flaky tests (1 allowed)"},
-		"flaky that nobody can tell":      {compared(junit), config.TestLimits{Flaky: n(1)}, stateError, "A JUnit file does not tell which tests are flaky"},
+		"flaky that nobody can tell":      {compared(junit), config.TestLimits{Flaky: n(1)}, stateError, "A report does not tell which tests are flaky"},
 		"flaky that nobody asks for":      {compared(junit), none, stateSuccess, "5 of 5 tests passed"},
 		"a part is missing":               {compared(suite(tally{passed: 9}, model.SkipExpired)), none, stateError, "An artifact has expired"},
 		"a tool is missing":               {compared(suite(tally{passed: 9}), lost), none, stateError, "Cypress: there is no report, and a job failed"},
@@ -67,9 +67,9 @@ func TestJudge(t *testing.T) {
 		"still going":                     {going(suite(tally{passed: 9}, model.E2EGapRunning)), none, statePending, "Other jobs of the run are still going"},
 		"still going and already failed":  {going(suite(tally{passed: 8, fresh: 1}, model.E2EGapRunning)), none, stateFailure, "1 of 9 tests failed: 1 new; other jobs of the run are still going"},
 		"still going without a report":    {going(), none, statePending, "Other jobs of the run are still going"},
-		"no report":                       {compared(), none, stateError, "No browser test report was found"},
-		"no report but other artifacts":   {others, none, stateError, "No browser test report was found; the artifacts of the run have names that tests.artifact_globs does not match"},
-		"no report left":                  {expired, none, stateError, "No browser test report was found; an artifact has expired"},
+		"no report":                       {compared(), none, stateError, "No test report was found"},
+		"no report but other artifacts":   {others, none, stateError, "No test report was found; the artifacts of the run have names that tests.artifact_globs does not match"},
+		"no report left":                  {expired, none, stateError, "No test report was found; an artifact has expired"},
 		"no test":                         {compared(suite(tally{})), none, stateError, "The report holds no test"},
 		"every test is flaky":             {compared(suite(tally{flaky: 2})), none, stateSuccess, "0 of 2 tests passed, 2 flaky"},
 		"every test failed as allowed":    {compared(suite(tally{known: 2})), config.TestLimits{NewFailed: n(0)}, stateSuccess, "0 of 2 tests passed, 2 failed as allowed"},
@@ -79,11 +79,11 @@ func TestJudge(t *testing.T) {
 			compared(suite(tally{passed: 5, known: 1, notRun: 2})), config.TestLimits{NewFailed: n(0)}, stateSuccess, "5 of 8 tests passed, 1 failed as allowed, 2 did not run",
 		},
 	} {
-		if got := judge(browserTests{c: tc.c}, tc.l); got.state != tc.state || got.text != tc.text {
+		if got := judge(testResults{E2EComparison: tc.c}, tc.l); got.state != tc.state || got.text != tc.text {
 			t.Errorf("%s: %q, %q, want %q, %q", name, got.state, got.text, tc.state, tc.text)
 		}
 	}
-	if got := judge(browserTests{c: compared(suite(tally{passed: 9})), err: errors.New("403")}, none); got.state != stateError || strings.Contains(got.text, "403") {
+	if got := judge(testResults{E2EComparison: compared(suite(tally{passed: 9})), err: errors.New("403")}, none); got.state != stateError || strings.Contains(got.text, "403") {
 		t.Errorf("a reading error: %+v", got)
 	}
 }
@@ -127,7 +127,7 @@ func TestTheStatusIsPostedOnTheHeadCommit(t *testing.T) {
 		"every test passed":    {greenRun(), "{}", "success", "2 of 2 tests passed"},
 		"a missing shard":      {cut, "{}", "error", "Shard 2 left no report"},
 		"an unread artifact":   {unread, "{}", "error", "An artifact could not be read"},
-		"no report whatsoever": {silent, "{}", "error", "No browser test report was found"},
+		"no report whatsoever": {silent, "{}", "error", "No test report was found"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := serveGitHub(t, baseRun(), tc.run).analyze(t, tc.config, "--status")
@@ -138,7 +138,7 @@ func TestTheStatusIsPostedOnTheHeadCommit(t *testing.T) {
 			if body["state"] != tc.state || body["description"] != tc.description {
 				t.Errorf("status = %q, %q, want %q, %q", body["state"], body["description"], tc.state, tc.description)
 			}
-			if body["context"] != "mitoshi / browser tests" || body["target_url"] != "https://github.com/o/r/actions/runs/71" {
+			if body["context"] != "mitoshi / tests" || body["target_url"] != "https://github.com/o/r/actions/runs/71" {
 				t.Errorf("status = %+v", body)
 			}
 		})
@@ -168,7 +168,7 @@ func TestAReadingErrorIsAnErrorStatusAndAnExitCode(t *testing.T) {
 	run.artifactsStatus = http.StatusForbidden
 	got := serveGitHub(t, run).analyze(t, "{}", "--status")
 	body, _ := got.to("/repos/o/r/statuses/" + headSHA)
-	if got.code != exitFailure || body["state"] != "error" || body["description"] != "The browser test reports of the run could not be read" {
+	if got.code != exitFailure || body["state"] != "error" || body["description"] != "The test reports of the run could not be read" {
 		t.Errorf("exit %d, status = %+v", got.code, body)
 	}
 }

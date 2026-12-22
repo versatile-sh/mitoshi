@@ -292,6 +292,24 @@ func (s *Service) Test(ctx context.Context, run model.Run, id string) (model.E2E
 	return d, true, nil
 }
 
+// Causes returns why the tests of a run failed, each cause with the text of one failure.
+func (s *Service) Causes(ctx context.Context, run model.Run) (model.E2ECauses, error) {
+	rep, rec, err := s.report(ctx, run)
+	if err != nil {
+		return model.E2ECauses{}, err
+	}
+	var details []model.E2ETestDetail
+	switch {
+	case rec != nil:
+		details = rec.Details()
+	case slices.ContainsFunc(rep.Runs, func(r model.E2ERun) bool { return len(r.FailureGroups) > 0 }):
+		if details, err = s.store.E2EAttempts(ctx, run.RunRef); err != nil {
+			return model.E2ECauses{}, err
+		}
+	}
+	return e2estats.Causes(rep, details), nil
+}
+
 func (s *Service) present(list []model.E2EMedia) []model.E2EMedia {
 	out := make([]model.E2EMedia, len(list))
 	for i, m := range list {

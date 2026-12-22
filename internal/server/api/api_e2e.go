@@ -105,6 +105,32 @@ func (s *Handlers) RunE2ETest(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// RunE2ECauses serves why the tests of one run attempt failed, each cause with the text of one failure.
+func (s *Handlers) RunE2ECauses(w http.ResponseWriter, r *http.Request) {
+	v, ok := s.view(w, r, rbac.ActionReadRuns, rbac.ActionExport)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), e2eWait)
+	defer cancel()
+	c, err := s.e2e.Causes(ctx, v.Run)
+	if err != nil {
+		s.e2eProblem(w, r, v.Run, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, c)
+}
+
+func (s *Handlers) causes(ctx context.Context, run model.Run) model.E2ECauses {
+	ctx, cancel := context.WithTimeout(ctx, e2eWait)
+	defer cancel()
+	c, err := s.e2e.Causes(ctx, run)
+	if err != nil {
+		s.log.WarnContext(ctx, "test results are not in the prompt", "repo", run.Repo, "run", run.ID, "err", err.Error())
+	}
+	return c
+}
+
 // RunE2ETimeline serves the lanes of one run attempt.
 func (s *Handlers) RunE2ETimeline(w http.ResponseWriter, r *http.Request) {
 	v, ok := s.view(w, r, rbac.ActionReadRuns)

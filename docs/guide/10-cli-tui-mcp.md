@@ -111,9 +111,10 @@ With `--server https://mitoshi.example.com` and no `--repo` it lists the reposit
 | `--fail-on` | | Exit 3 when a finding at or above `critical`, `high`, `medium`, `low` or `info` exists |
 | `--summary` | `false` | Append the Markdown to `$GITHUB_STEP_SUMMARY` |
 | `--comment` | `false` | Keep one pull request comment up to date (needs `pull-requests: write`) |
-| `--status` | `false` | Post the browser tests of the run as a commit status that a branch rule can require (needs `statuses: write`) |
-| `--status-name` | `mitoshi / browser tests` | Name of that status, at most 100 characters; give each workflow its own |
-| `--server` | | Read the run from the team server at this URL, with the session of `mitoshi login`. `--comment` and `--status` need GitHub and cannot be combined with it, and the text has no browser tests |
+| `--status` | `false` | Post the tests of the run as a commit status that a branch rule can require (needs `statuses: write`) |
+| `--status-name` | `mitoshi / tests` | Name of that status, at most 100 characters; give each workflow its own |
+| `--quarantine` | | A file with the tests in quarantine, or `-` for the standard input: what [`mitoshi tests quarantine list --format json`](#tests) prints. Their failures are shown and count for nothing. Not with `--server`, which has its own list |
+| `--server` | | Read the run from the team server at this URL, with the session of `mitoshi login`. `--comment` and `--status` need GitHub and cannot be combined with it |
 | `--api-url` | `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
 | `--config` | | Configuration file |
 
@@ -121,18 +122,23 @@ With `--server https://mitoshi.example.com` and no `--repo` it lists the reposit
 mitoshi analyze https://github.com/owner/name/actions/runs/123 --fail-on high --format md
 ```
 
-Exit status: `0` success (also `--help`), `1` runtime failure (no token, an API error, a comment or a status that could not be sent), `2` usage error, `3` a finding reached the `--fail-on` severity. Failed browser tests do not change it: the status carries them.
+Exit status: `0` success (also `--help`), `1` runtime failure (no token, an API error, a comment or a status that could not be sent), `2` usage error, `3` a finding reached the `--fail-on` severity. Failed tests do not change it: the status carries them.
 
-With `--format md`, `--summary`, `--comment` or `--status` the command also reads the Playwright, Cypress and browser JUnit reports of the run and of the run it is [compared with](27-end-to-end-tests.md#what-a-change-did), from their artifacts, and puts a section on them first. The JSON does not have it. The colour of the status follows [`tests.limits`](../CONFIG.md#tests).
+The command also reads the test reports of the run, [of any stack](27-end-to-end-tests.md#every-other-stack), and of the run it is [compared with](27-end-to-end-tests.md#what-a-change-did), from their artifacts:
+
+- `md`, the summary and the comment start with what the change did to the tests.
+- `json` has the same under `tests`: `runs`, one comparison per tool, as in [`GET /api/run/e2e/compare`](../CONTRACT.md#a-test-suite-and-its-base), and `causes`, why the tests failed. When the reports could not be read, `tests.error` says so.
+- `prompt` has the failed tests under their causes, each with the text of one failure.
+- The colour of the status follows [`tests.limits`](../CONFIG.md#tests).
 
 ### In the last job of a workflow
 
 One job after all others keeps the comment and the status of a pull request up to date:
 
 ```yaml
-  browser-tests:
+  test-report:
     if: ${{ always() }}
-    needs: [e2e]
+    needs: [unit, e2e]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -141,7 +147,7 @@ One job after all others keeps the comment and the status of a pull request up t
       statuses: write
 ```
 
-`needs` names every other job of the workflow. The steps, the rules of the status and a second workflow for pull requests from forks are in [Browser tests](27-end-to-end-tests.md#in-the-pull-request).
+`needs` names every other job of the workflow. The steps, the rules of the status and a second workflow for pull requests from forks are in [Test results](27-end-to-end-tests.md#in-the-pull-request).
 
 ## tests
 

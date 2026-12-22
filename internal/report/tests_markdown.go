@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/redact"
@@ -62,6 +63,8 @@ func knownFlaky(t model.E2EToolComparison) *model.E2EDelta      { return t.Flaky
 func unknownFlaky(t model.E2EToolComparison) *model.E2EDelta    { return t.Flaky.Unknown }
 func addedTests(t model.E2EToolComparison) *model.E2EDelta      { return t.Added }
 func removedTests(t model.E2EToolComparison) *model.E2EDelta    { return t.Removed }
+func asideFailures(t model.E2EToolComparison) *model.E2EDelta   { return t.Failed.Quarantined }
+func asideFlaky(t model.E2EToolComparison) *model.E2EDelta      { return t.Flaky.Quarantined }
 
 func code(s string, limit int) string {
 	s = strings.ReplaceAll(strings.Join(strings.Fields(line(s, limit)), " "), "`", "'")
@@ -91,6 +94,9 @@ func headline(c model.E2EComparison) string {
 	}
 	if unknown.count > 0 {
 		said = append(said, plural(unknown.count, "failure", "failures")+" with nothing to compare with")
+	}
+	if aside := pick(c, asideFailures); aside.count > 0 {
+		said = append(said, plural(aside.count, "failure", "failures")+" in quarantine")
 	}
 	if len(said) == 0 && slices.ContainsFunc(c.Runs, func(t model.E2EToolComparison) bool { return !lostReport(t) }) {
 		said = append(said, "no failed test")
@@ -173,10 +179,24 @@ func testName(t pickedTest) string {
 	if t.Added {
 		name += " (added)"
 	}
+	if q := t.Quarantine; q != nil && q.Expired {
+		name += " (its quarantine ended on " + q.Until.UTC().Format(time.DateOnly) + ")"
+	}
 	if t.tool != "" {
 		return t.tool + ": " + name
 	}
 	return name
+}
+
+func quarantineText(q *model.QuarantineEntry) string {
+	text := "in quarantine"
+	if q.Until != nil {
+		text += " until " + q.Until.UTC().Format(time.DateOnly)
+	}
+	if q.Reason != "" {
+		text += ": " + code(q.Reason, errorCap)
+	}
+	return text
 }
 
 func writeTests(b *strings.Builder, p picked, errors bool) {
@@ -185,6 +205,9 @@ func writeTests(b *strings.Builder, p picked, errors bool) {
 		b.WriteString("- " + testName(t))
 		if errors && t.Error != "" {
 			b.WriteString(lineBreak + "  " + code(redact.Redact(t.Error), errorCap))
+		}
+		if t.Quarantine.Holds() {
+			b.WriteString(lineBreak + "  " + quarantineText(t.Quarantine))
 		}
 		b.WriteString("\n")
 	}
@@ -218,7 +241,7 @@ func noBaseText(t model.E2EToolComparison, branch string) string {
 	case model.E2ENoBaseRun:
 		return on + " has no earlier run of this workflow"
 	case model.E2ENoBaseReport:
-		return "no browser test report in " + plural(t.Looked, "earlier run", "earlier runs") + " of this workflow on " + on
+		return "no test report in " + plural(t.Looked, "earlier run", "earlier runs") + " of this workflow on " + on
 	case model.E2ENoBaseUnread:
 		return "the reports of the earlier runs on " + on + " could not be read"
 	case model.E2ENoBaseFormat:
@@ -249,35 +272,39 @@ func writeRemarks(b *strings.Builder, c model.E2EComparison) {
 	}
 }
 
-func browserMarkdown(c model.E2EComparison, runURL string) string {
+func testsMarkdown(c model.E2EComparison, runURL string) string {
 	var b strings.Builder
 	if len(c.Runs) == 0 {
-		b.WriteString("### Browser tests: no report\n\n")
-		text := "No browser test report was found in " + runLink("this run", runURL, c.RunID, c.RunAttempt)
+		b.WriteString("### Tests: no report\n\n")
+		text := "No test report was found in " + runLink("this run", runURL, c.RunID, c.RunAttempt)
 		if parts := missingParts(c); len(parts) > 0 {
 			text += ": " + strings.Join(parts, "; ")
 		}
 		return b.String() + text + ".\n\n"
 	}
-	b.WriteString("### Browser tests: " + headline(c) + "\n\n")
+	b.WriteString("### Tests: " + headline(c) + "\n\n")
 	writeTools(&b, c, runURL)
 	writeOpen(&b, "New failures", pick(c, newFailures))
 	writeOpen(&b, "Failures with nothing to compare with", pick(c, unknownFailures))
 	writeFolded(&b, "Known failures", pick(c, knownFailures))
+	writeFolded(&b, "Failed in quarantine", pick(c, asideFailures))
 	writeFolded(&b, "Fixed", pick(c, fixedTests))
 	writeFolded(&b, "Newly flaky", pick(c, newFlaky))
 	writeFolded(&b, "Flaky before too", pick(c, knownFlaky))
 	writeFolded(&b, "Flaky, with nothing to compare with", pick(c, unknownFlaky))
+	writeFolded(&b, "Flaky in quarantine", pick(c, asideFlaky))
 	writeRemarks(&b, c)
 	return b.String()
 }
 
-func (t browserTests) section(runURL string, always bool) string {
+func (t *testResults) section(runURL string, always bool) string {
 	switch {
+	case t == nil:
+		return ""
 	case t.err != nil:
-		return "### Browser tests: not available\n\nThe browser test reports of this run could not be read.\n\n"
+		return "### Tests: not available\n\n" + sentence(unreadTests) + ".\n\n"
 	case !t.found() && !always:
 		return ""
 	}
-	return browserMarkdown(t.c, runURL)
+	return testsMarkdown(t.E2EComparison, runURL)
 }

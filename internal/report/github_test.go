@@ -204,7 +204,11 @@ func zipped(report string) []byte {
 	}
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
-	f, err := zw.Create("results.json")
+	name := "results.json"
+	if strings.HasPrefix(report, "<") {
+		name = "report.xml"
+	}
+	f, err := zw.Create(name)
 	if err == nil {
 		_, err = io.WriteString(f, report)
 	}

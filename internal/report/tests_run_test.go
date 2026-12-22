@@ -1,7 +1,6 @@
 package report
 
 import (
-	"context"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -49,8 +48,8 @@ func greenRun() fakeRun {
 	return r
 }
 
-func TestTheCommentSaysWhatAChangeDidToTheBrowserTests(t *testing.T) {
-	want, err := os.ReadFile("testdata/browser.golden.md")
+func TestTheCommentSaysWhatAChangeDidToTheTests(t *testing.T) {
+	want, err := os.ReadFile("testdata/tests.golden.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,23 +63,24 @@ func TestTheCommentSaysWhatAChangeDidToTheBrowserTests(t *testing.T) {
 	if got.code != 0 || !ok || len(got.sent) != 1 {
 		t.Fatalf("exit %d, requests %+v\n%s", got.code, got.sent, got.stderr)
 	}
-	if !strings.HasPrefix(body["body"], Marker+"\n"+string(want)+"### **E2E** · failure") {
+	mark := markerOf(model.Run{WorkflowPath: ".github/workflows/e2e.yml"})
+	if !strings.HasPrefix(body["body"], mark+"\n"+string(want)+"### **E2E** · failure") {
 		t.Errorf("--- got ---\n%s\n--- want ---\n%s", body["body"], want)
 	}
 	written, _ := os.ReadFile(summary)
-	if Marker+"\n"+got.out != body["body"] || string(written) != got.out+"\n" {
+	if mark+"\n"+got.out != body["body"] || string(written) != got.out+"\n" {
 		t.Error("the comment, the step summary and --format md differ")
 	}
 }
 
-func TestARunWithoutBrowserTestsKeepsItsComment(t *testing.T) {
+func TestARunWithoutTestsKeepsItsComment(t *testing.T) {
 	run := changedRun()
 	run.artifacts = map[string]string{"coverage": "{}"}
 	g := serveGitHub(t, run)
 	if got := g.analyze(t, "{}", "--format", "md"); got.code != 0 || !strings.HasPrefix(got.out, "### **E2E** · failure") {
 		t.Errorf("exit %d\n%s%s", got.code, got.out, got.stderr)
 	}
-	if got := g.analyze(t, "{}", "--format", "md", "--status"); !strings.HasPrefix(got.out, "### Browser tests: no report\n\nNo browser test report was found in [this run]") {
+	if got := g.analyze(t, "{}", "--format", "md", "--status"); !strings.HasPrefix(got.out, "### Tests: no report\n\nNo test report was found in [this run]") {
 		t.Errorf("with a status the missing report must be told:\n%s", got.out)
 	}
 }
@@ -90,10 +90,10 @@ func TestReportsThatCannotBeReadDoNotStopTheComment(t *testing.T) {
 	run.artifactsStatus = http.StatusForbidden
 	g := serveGitHub(t, run)
 	got := g.analyze(t, "{}", "--format", "md")
-	if got.code != 0 || !strings.HasPrefix(got.out, "### Browser tests: not available\n") || !strings.Contains(got.out, "### **E2E** · failure") {
+	if got.code != 0 || !strings.HasPrefix(got.out, "### Tests: not available\n") || !strings.Contains(got.out, "### **E2E** · failure") {
 		t.Errorf("exit %d\n%s", got.code, got.out)
 	}
-	if !strings.Contains(got.stderr, "the browser tests of the run are not available") {
+	if !strings.Contains(got.stderr, "the tests of the run are not available") {
 		t.Errorf("the reason is lost: %q", got.stderr)
 	}
 }
@@ -106,43 +106,12 @@ func TestTheCommentOfAForkGoesToItsPullRequest(t *testing.T) {
 	g.pages["/repos/o/r/pulls"] = `[{"number":9,"state":"open","created_at":"2026-12-20T08:00:00Z","head":{"ref":"feature","sha":"` + headSHA + `"},"base":{"ref":"main"}}]`
 	g.pages["/repos/o/r/issues/9/comments"] = `[]`
 	got := g.analyze(t, "{}", "--comment")
-	if body, ok := got.to("/repos/o/r/issues/9/comments"); !ok || !strings.Contains(body["body"], "### Browser tests: no failed test, 1 fixed") {
+	if body, ok := got.to("/repos/o/r/issues/9/comments"); !ok || !strings.Contains(body["body"], "### Tests: no failed test, 1 fixed") {
 		t.Errorf("exit %d, requests %+v\n%s", got.code, got.sent, got.stderr)
 	}
 	g.pages["/repos/o/r/pulls"], g.sent = `[]`, nil
 	if got = g.analyze(t, "{}", "--comment"); got.code != 0 || len(got.sent) != 0 {
 		t.Errorf("a run of no pull request: exit %d, requests %+v", got.code, got.sent)
-	}
-}
-
-type countingViewer struct{ reads *int }
-
-func (countingViewer) RunView(context.Context, string, int64, int) (model.RunView, error) {
-	return model.RunView{}, nil
-}
-
-func (v countingViewer) BrowserTests(context.Context, model.Run) (model.E2EComparison, error) {
-	*v.reads++
-	return model.E2EComparison{}, nil
-}
-
-func TestOnlyTheCommandsThatShowBrowserTestsReadThem(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		o     options
-		reads int
-	}{
-		{options{format: "json"}, 0},
-		{options{format: "prompt"}, 0},
-		{options{format: "md"}, 1},
-		{options{format: "json", summary: true}, 1},
-		{options{format: "json", comment: true}, 1},
-		{options{format: "json", status: true}, 1},
-	} {
-		reads := 0
-		if tc.o.browserTests(t.Context(), countingViewer{&reads}, model.Run{}); reads != tc.reads {
-			t.Errorf("%+v: %d reads, want %d", tc.o, reads, tc.reads)
-		}
 	}
 }
 

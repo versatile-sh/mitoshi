@@ -444,16 +444,16 @@ Open a downloaded trace with `npx playwright show-trace trace.zip`.
 - **What is not known is not a zero.** When a shard or an artifact is missing, or the run is still going, a list says "at least 3", and the removed tests are left out because they may only be late or lost. The page names what is missing.
 - A JUnit file does not tell retries, so flaky tests cannot be compared with one.
 
-Scripts read the same from `GET /api/run/e2e/compare` and `GET /api/pr/e2e` ([contract](../CONTRACT.md#a-browser-suite-and-its-base)), and agents from the tool `get_e2e_comparison` ([the way to a repair](17-agent-task-guides.md#repair-the-browser-tests-that-a-change-broke)).
+Scripts read the same from `GET /api/run/e2e/compare` and `GET /api/pr/e2e` ([contract](../CONTRACT.md#a-test-suite-and-its-base)), and agents from the tool `get_e2e_comparison` ([the way to a repair](17-agent-task-guides.md#repair-the-browser-tests-that-a-change-broke)).
 
 ## In the pull request
 
 [`mitoshi analyze`](10-cli-tui-mcp.md#analyze) brings the comparison to GitHub: `--comment` keeps one comment on the pull request up to date, and `--status` sets a commit status that a branch rule can require. It needs no server. Add one last job to the workflow that runs the suite:
 
 ```yaml
-  browser-tests:
+  test-report:
     if: ${{ always() }}
-    needs: [e2e]
+    needs: [unit, e2e]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -471,16 +471,17 @@ Scripts read the same from `GET /api/run/e2e/compare` and `GET /api/pr/e2e` ([co
           GH_TOKEN: ${{ github.token }}
 ```
 
-- **`needs` names every other job of the workflow**, also those without browser tests. The run counts as complete when only this job is open. With another one open, the status stays pending and the comment says that the run is still going.
+- **`needs` names every other job of the workflow**, also those without tests. The run counts as complete when only this job is open. With another one open, the status stays pending and the comment says that the run is still going.
 - **`if: ${{ always() }}`** starts the job after a failed or cancelled one too, which is when it matters.
 - **Permissions.** `actions: read` is for the runs and their artifacts, `contents: read` for the checkout, which brings your `mitoshi.yaml`, `pull-requests: write` for the comment and `statuses: write` for the status. Leave out the ones you do not use; without the comment, `pull-requests: read` is enough to find the base branch.
 - **The comment** has the figures of both runs, the new failures with the first line of each error, and the known, fixed and flaky tests, folded. After it come the findings of the run. Names and errors stand inside code, so a test cannot mention a person or load an image there.
 - Add `--summary` to have the same text in the summary of the run.
-- **Two workflows with browser tests** need two names for their statuses, such as `--status-name 'mitoshi / nightly'`. A pull request has one comment, so use `--comment` in one of them only.
+- **Two workflows with tests** need two names for their statuses, such as `--status-name 'mitoshi / nightly'`. Each workflow keeps a comment of its own on the pull request.
+- **Tests in quarantine.** With a [list of them](10-cli-tui-mcp.md#tests), `--quarantine quarantine.json` shows their failures apart and keeps them out of the status. The file can come from your server in a step before, or stand in the repository.
 
 ### A status that a branch rule can require
 
-Add `mitoshi / browser tests` to the required checks of the branch. Require the status, not the job: the job is green when it could send the status, also a red one.
+Add `mitoshi / tests` to the required checks of the branch. Require the status, not the job: the job is green when it could send the status, also a red one.
 
 | Status | When |
 | --- | --- |

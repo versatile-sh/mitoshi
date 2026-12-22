@@ -283,7 +283,7 @@ func TestBrowserDetailNeedsExport(t *testing.T) {
 	f.allow("carol", "o/web")
 	routes := []string{
 		"/api/run/e2e?repo=%s&id=1", "/api/run/e2e/timeline?repo=%s&id=1", "/api/e2e/history?repo=%s&test=" + payID, "/api/e2e?repo=%s", "/api/e2e/specs?repo=%s", "/api/e2e/tests?repo=%s",
-		"/api/run/e2e/test?repo=%s&id=1&test=" + payID, "/api/run/e2e/media?repo=%s&id=1&media=" + mediaID(3),
+		"/api/run/e2e/test?repo=%s&id=1&test=" + payID, "/api/run/e2e/causes?repo=%s&id=1", "/api/run/e2e/media?repo=%s&id=1&media=" + mediaID(3),
 	}
 	for i, p := range routes {
 		target := strings.Replace(p, "%s", "o/web", 1)
@@ -296,6 +296,12 @@ func TestBrowserDetailNeedsExport(t *testing.T) {
 		if code := f.get(target, carol).Code; i >= 6 && code != http.StatusNotFound {
 			t.Errorf("without export %s: %d", target, code)
 		}
+	}
+	if body := f.get("/api/run/e2e/causes?repo=o/web&id=1", alice).Body.String(); !strings.Contains(body, `"message":"secret text"`) || !strings.Contains(body, `"total":1`) {
+		t.Errorf("causes = %s", body)
+	}
+	if body := f.get("/api/run/analysis?repo=o/web&id=1&format=prompt", alice).Body.String(); !strings.Contains(body, "## Failed tests") || !strings.Contains(body, "e2e/pay.spec.ts › Pay › card") {
+		t.Errorf("the prompt has no failed test:\n%s", body)
 	}
 	if body := f.get("/api/run/e2e?repo=o/web&id=1", carol).Body.String(); strings.Contains(body, "secret text") || !strings.Contains(body, `"can_read_detail":false`) {
 		t.Errorf("error text leaked: %s", body)

@@ -28,7 +28,7 @@ var gapTexts = map[string]string{
 	model.SkipOnlyFailures:     "a report lists failures only",
 	model.SkipRanAgain:         "a job ran again and left no new report",
 	model.SkipMaybeRanAgain:    "it is not known if a job ran again, so a result may be old",
-	model.SkipNeverStarted:     "a shard stopped before it started every spec file",
+	model.SkipNeverStarted:     "a shard stopped before it started every file",
 	model.SkipOtherNames:       "the artifacts of the run have names that tests.artifact_globs does not match",
 }
 
@@ -58,15 +58,7 @@ func gapText(gap string, notes []model.CoverageNote, framework string) string {
 	return "a part of the report is missing"
 }
 
-func toolName(framework string) string {
-	switch framework {
-	case model.E2EPlaywright:
-		return "Playwright"
-	case model.E2ECypress:
-		return "Cypress"
-	}
-	return esc(framework, nameCap)
-}
+func toolName(framework string) string { return esc(model.StackOf(framework).Name, nameCap) }
 
 func missingParts(c model.E2EComparison) []string {
 	var out []string

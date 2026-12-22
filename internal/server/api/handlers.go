@@ -207,6 +207,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/run/tests", s.RunTests)
 	mux.HandleFunc("GET /api/run/e2e", s.RunE2E)
 	mux.HandleFunc("GET /api/run/e2e/test", s.RunE2ETest)
+	mux.HandleFunc("GET /api/run/e2e/causes", s.RunE2ECauses)
 	mux.HandleFunc("GET /api/run/e2e/timeline", s.RunE2ETimeline)
 	mux.HandleFunc("GET /api/run/e2e/compare", s.RunE2ECompare)
 	mux.HandleFunc("GET /api/run/e2e/media", s.RunE2EMedia)

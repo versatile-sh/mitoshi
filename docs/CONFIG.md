@@ -231,7 +231,7 @@ Each completed run costs one GitHub request for its artifact list, plus one per 
 
 `tests.media` is `on_demand` (default) or `off`. On demand, a screenshot, video or trace of an end-to-end test is fetched from its artifact when a person who has the `export` permission opens it, and kept in a private directory of at most 256 MiB (in the state directory of `mitoshi serve`, else in the temporary directory). `off` serves none.
 
-`tests.limits` says how many browser tests may fail before the [commit status](guide/27-end-to-end-tests.md#a-status-that-a-branch-rule-can-require) of `mitoshi analyze --status` turns red. Each key is optional and is a whole number of 0 or more; the status stays green up to that number.
+`tests.limits` says how many tests may fail before the [commit status](guide/27-end-to-end-tests.md#a-status-that-a-branch-rule-can-require) of `mitoshi analyze --status` turns red. Each key is optional and is a whole number of 0 or more; the status stays green up to that number.
 
 | Key | Counts |
 | --- | --- |
