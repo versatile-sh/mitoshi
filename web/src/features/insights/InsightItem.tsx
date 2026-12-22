@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { runHref } from '../../app/route'
 import { plural } from '../../lib/format'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import type { Finding } from '../../model/types'
 import { Badge, Collapse, CopyButton, Icon, RepoName, RouteLink, SeverityBadge, Tooltip } from '../../ui'
 import { ago } from '../fleet/ago'
@@ -62,7 +62,7 @@ export const OpenWorst = ({ i: { worst, occurrence: f } }: { i: Insight }) => (
 
 /** What happened, why it matters, a fix to copy and the numbers behind an insight; `children` stand under those. */
 export const InsightBody = ({ i, children }: { i: Insight; children?: ReactNode }) => {
-  const now = useNow()
+  const now = useNow(RELATIVE_TICK_MS)
   const f = i.occurrence
   const cost = f ? costOf(f) : null
   const fix = f ? fixOf(f, { repo: i.repo, workflow: i.workflows[0] }) : null

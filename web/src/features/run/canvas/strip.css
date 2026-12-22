@@ -45,7 +45,7 @@
 }
 .strip-piece.is-live {
   --piece: var(--running);
-  animation: strip-breathe var(--duration-pulse) ease-in-out infinite;
+  animation: breathe calc(10 * var(--duration-pulse)) ease-in-out infinite;
 }
 .strip-piece.is-left {
   --piece: var(--line);
@@ -78,11 +78,6 @@
 }
 .strip-miss:hover {
   background: color-mix(in srgb, var(--miss) 22%, transparent);
-}
-@keyframes strip-breathe {
-  50% {
-    opacity: 0.5;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .strip-piece.is-live {

@@ -145,9 +145,7 @@
   --brand-paper: #f5f5f2;
   --scrim: rgb(14 17 22 / 0.5);
   --tip-delay: 600ms;
-  --live-dot: #8b5cf6;
   --ring-accent: inset 0 0 0 1px var(--accent);
-  --duration-live: 2s;
   --accent-fill: #7044e0;
   --accent-hover: #5f35cf;
   --accent-on-fill: #ffffff;
@@ -196,8 +194,6 @@
   --accent-line: var(--accent);
   --focus: var(--accent);
   --accent-soft: rgb(20 20 28 / 0.08);
-  --live-accent: var(--accent);
-  --live-soft: rgb(98 52 206 / 0.16);
   --ok: #1a7642;
   --ok-soft: #e2f3e8;
   --warn: var(--queued);
@@ -211,7 +207,6 @@
   --tip-fg: #f4f4f6;
   --shadow-pop: 0 0 0 1px rgb(20 20 28 / 0.08), 0 8px 24px rgb(20 20 28 / 0.12);
   --shadow-key: none;
-  --shimmer: rgb(255 255 255 / 0.35);
   --viz-1: #2e78ad;
   --viz-2: #673cc3;
   --viz-3: #939400;
@@ -290,8 +285,6 @@
   --accent-line: #8b5cf6;
   --focus: #9b74ff;
   --accent-soft: rgb(255 255 255 / 0.1);
-  --live-accent: var(--accent);
-  --live-soft: rgb(139 92 246 / 0.24);
   --ok: var(--success);
   --ok-soft: rgb(69 179 107 / 0.15);
   --warn: var(--queued);
@@ -305,7 +298,6 @@
   --tip-fg: #f0f0f2;
   --shadow-pop: 0 0 0 1px #27272a, 0 12px 32px rgb(0 0 0 / 0.7);
   --shadow-key: none;
-  --shimmer: rgb(255 255 255 / 0.12);
   --viz-1: #639df6;
   --viz-2: #814bc0;
   --viz-3: #b69902;

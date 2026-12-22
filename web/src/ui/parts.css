@@ -1682,7 +1682,7 @@ a.row-link {
   block-size: var(--donut-size);
   border-radius: 50%;
   background: linear-gradient(90deg, var(--sunken), var(--mist), var(--sunken));
-  animation: shimmer var(--duration-loop) var(--ease-glide) infinite alternate;
+  animation: breathe calc(20 * var(--duration-loop)) var(--ease-glide) infinite;
   mask: radial-gradient(circle, transparent 58%, var(--fg) 59%);
 }
 .donut-lines {

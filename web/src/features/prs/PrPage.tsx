@@ -4,7 +4,7 @@ import { href, type Route } from '../../app/route'
 import type { RunSummary } from '../../model/types'
 import { relative, shortSha } from '../../lib/format'
 import { safeHref } from '../../lib/safeHref'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import {
   Cell,
   Chip,
@@ -268,7 +268,7 @@ const Overview = ({ data, silent, followed, context, tests, ui, now }: OverviewP
 
 /** A pull request: whether it can merge and why, its description, workflows, facts and findings, and the files it changes. */
 export const PrPage = ({ route }: { route: PrRoute }) => {
-  const now = useNow()
+  const now = useNow(RELATIVE_TICK_MS)
   const { data, isLoading, isError, error, refetch } = usePrQuery({ repo: route.repo, number: route.number })
   const ctx = usePrContextQuery({ repo: route.repo, number: route.number })
   const tests = usePullTests({ repo: route.repo, number: route.number })

@@ -336,7 +336,7 @@
   block-size: 100%;
 }
 .tl-ink.is-live {
-  animation: strip-breathe var(--duration-pulse) ease-in-out infinite;
+  animation: breathe calc(10 * var(--duration-pulse)) ease-in-out infinite;
 }
 .ink {
   fill: var(--work);

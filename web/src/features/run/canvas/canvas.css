@@ -60,18 +60,12 @@
 .cv-wire.is-live {
   stroke: var(--running);
   stroke-dasharray: 4 6;
-  animation: cv-flow 700ms linear infinite;
 }
 .cv-wire.is-lit {
   stroke: var(--fg);
 }
 .cv-wire.is-dim {
   opacity: 0.25;
-}
-@keyframes cv-flow {
-  to {
-    stroke-dashoffset: -10;
-  }
 }
 .cv-nodes,
 .cv-legs {
@@ -274,8 +268,5 @@
 @media (prefers-reduced-motion: reduce) {
   .cv-node {
     transition: none;
-  }
-  .cv-wire.is-live {
-    animation: none;
   }
 }

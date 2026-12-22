@@ -15,6 +15,7 @@ import { Boundary } from './ui/Boundary'
 import { CrashState } from './ui/CrashState'
 import './ui/styles.css'
 import './ui/sdk/sdk.css'
+import { registerOverlayProperties } from './ui/sdk/properties'
 import { setRemote } from './app/workspaceSlice'
 import { firstRepoOf, orgsOf, resolveOrg } from './lib/workspace'
 import { setupFallback } from './features/setup/fallback'
@@ -71,5 +72,6 @@ const start = (root: Root): Promise<void> =>
     root.render(<CrashState error={error} scope="app" />)
   })
 
+registerOverlayProperties()
 const root = mount()
 if (root) void start(root)

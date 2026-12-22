@@ -265,7 +265,7 @@
   white-space: normal;
 }
 .context-menu [data-slot='menu-item'][data-pending] > .icon {
-  animation: pulse-quiet var(--duration-pulse) ease-in-out var(--duration-out) infinite;
+  animation: breathe calc(10 * var(--duration-pulse)) ease-in-out var(--duration-out) infinite;
 }
 .context-menu-note {
   margin: 0;
