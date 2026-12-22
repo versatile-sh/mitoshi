@@ -373,14 +373,14 @@ export const globsText = (patterns: readonly string[], name: string): string =>
 const shardList = (shards: number[], total: number, what: string): string =>
   shards.length ? `${shards.length === 1 ? 'Shard' : 'Shards'} ${shards.join(', ')} of ${total} ${what}` : ''
 
-/** The shards the totals lack, or null when every one reported; in a matrix of browsers a shard can report from some machines and not from others. */
-export const missingText = (shards: Shards | null): string | null => {
+/** The shards the totals lack, or null when every one reported; in a matrix of browsers a shard can report from some machines and not from others. While the run is `going` a report may still come. */
+export const missingText = (shards: Shards | null, going = false): string | null => {
   if (!shards?.missing.length) return null
   const { total, missing, reported } = shards
   const none = missing.filter((n) => !reported.includes(n))
   const some = missing.filter((n) => reported.includes(n))
   const said = [
-    shardList(none, total, 'left no report'),
+    shardList(none, total, going ? 'sent no report yet' : 'left no report'),
     shardList(some, total, 'left a report on some machines only'),
   ]
   return `${said.filter(Boolean).join('. ')}, so the totals are partial.`

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { parseAnsi } from '../../lib/ansi'
+import { plural } from '../../lib/format'
 import { ClipText } from '../fleet/ClipText'
 import { docsAction } from '../onboarding/empty'
 import {
@@ -298,6 +299,15 @@ export const TestMarks = ({ test, max = Infinity }: { test: Marked; max?: number
     </>
   )
 }
+
+/** The mark of a test whose report has screenshots or videos of it. */
+export const PicturesMark = ({ count }: { count: number }) =>
+  count > 0 ? (
+    <Tip tip={plural(count, 'screenshot or video', 'screenshots and videos')}>
+      <Icon name="image" size={14} className="e2e-pictures" />
+      <span className="visually-hidden">Has pictures</span>
+    </Tip>
+  ) : null
 
 /** A fact the report does not carry, with how to get it; it stands where a number would and is never a zero. */
 export const Missing = ({ how }: { how: string }) => (

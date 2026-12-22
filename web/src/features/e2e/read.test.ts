@@ -63,6 +63,23 @@ describe('readReport', () => {
     ).toEqual([1, 0])
   })
 
+  it('tells a run that goes, with or without a machine that reported, from one that ended', () => {
+    expect(readReport({ machines: [] }).machines).toEqual([])
+    expect(readReport({}).machines).toBeUndefined()
+    const sent = {
+      framework: 'cypress',
+      machine: 'e2e (1)',
+      shard: 1,
+      specs: 4,
+      totals: { tests: 9, flaky: null },
+    }
+    const jobs = [{ job_id: 7, specs: 4, totals: { tests: 9 } }]
+    const trouble = [{ test: 'a', at: '2026-12-21T12:00:00Z' }, { test: 'b' }]
+    expect(readReport({ machines: [{ ...sent, jobs, trouble }] }).machines).toMatchObject([
+      { ...sent, projects: [], jobs, trouble: [trouble[0], { test: 'b', at: null }] },
+    ])
+  })
+
   it('does not open the detail unless the server says the reader may', () => {
     expect(readReport({}).can_read_detail).toBe(false)
     expect(readReport({ can_read_detail: 'yes' }).can_read_detail).toBe(false)

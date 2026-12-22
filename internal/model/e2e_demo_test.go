@@ -20,6 +20,7 @@ func TestE2EDemoFilesFollowTheContract(t *testing.T) {
 		"run/e2e/test.json":      func() any { return new(E2ETestDetail) },
 		"run/e2e/test/*.json":    func() any { return new(E2ETestDetail) },
 		"run/e2e/timeline*.json": func() any { return new(E2ETimeline) },
+		"run/tests-live.json":    func() any { return new(RunLiveTests) },
 		"e2e.json":               func() any { return new(E2EFleet) },
 		"e2e/specs.json":         func() any { return new(E2ESpecs) },
 		"e2e/tests*.json":        func() any { return new(E2ETests) },

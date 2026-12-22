@@ -1,14 +1,38 @@
 import { useState } from 'react'
 import { useRunTestsQuery, type RunKey } from '../../api/api'
-import { duration } from '../../lib/format'
+import { duration, plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { Badge, Button, Empty, Meter, Segmented, Skeleton } from '../../ui'
-import { isLive, liveElapsed, PAGE, shortPkg, sortFinished, summarize, type FinishedSort } from './derive'
+import {
+  isLive,
+  liveElapsed,
+  PAGE,
+  rowsOf,
+  shortPkg,
+  sortFinished,
+  summarize,
+  type FinishedSort,
+} from './derive'
 import { StackCommands } from '../onboarding/StackCommands'
 import type { JobTests, TestResult } from './types'
 import './live.css'
 
 const secs = (s: number): string => (s >= 10 ? duration(s) : `${s.toFixed(s < 1 ? 2 : 1)}s`)
+
+const nameOf = (r: TestResult): string => r.name || r.pkg
+
+const tookOf = (r: TestResult): string => {
+  if (r.from_attempt > 0) return `attempt ${r.from_attempt}`
+  return r.name === '' && r.duration_s === 0 ? '–' : secs(r.duration_s)
+}
+
+const quiet = ({ suite }: JobTests): string => {
+  if (!suite) return 'No test is running right now.'
+  if (suite.ended) return 'The suite ended.'
+  return suite.together
+    ? 'Its runner has not said which spec runs. The results may come together at the end.'
+    : 'No spec is running right now.'
+}
 
 const Running = ({ job, now }: { job: JobTests; now: number }) => (
   <section className="lt-section" aria-label="Running now">
@@ -16,7 +40,7 @@ const Running = ({ job, now }: { job: JobTests; now: number }) => (
       Running now <span className="mono muted">{job.running.length + job.running_more}</span>
     </h4>
     {job.running.length === 0 ? (
-      <p className="lt-none muted">No test is running right now.</p>
+      <p className="lt-none muted">{quiet(job)}</p>
     ) : (
       <ul className="lt-list lt-running">
         {job.running.map((t) => (
@@ -38,12 +62,14 @@ const Running = ({ job, now }: { job: JobTests; now: number }) => (
 const Row = ({ r }: { r: TestResult }) => {
   const head = (
     <>
-      <Badge tone={r.outcome === 'fail' ? 'danger' : r.outcome === 'skip' ? 'neutral' : 'ok'}>{r.outcome}</Badge>
+      <Badge tone={r.outcome === 'fail' ? 'danger' : r.outcome === 'skip' ? 'neutral' : 'ok'}>
+        {r.outcome}
+      </Badge>
       <span className="lt-name">
-        <span className="mono lt-test">{r.name}</span>
-        <span className="muted lt-pkg">{shortPkg(r.pkg)}</span>
+        <span className="mono lt-test">{nameOf(r)}</span>
+        {r.name ? <span className="muted lt-pkg">{shortPkg(r.pkg)}</span> : null}
       </span>
-      <span className="mono lt-time">{secs(r.duration_s)}</span>
+      <span className="mono lt-time">{tookOf(r)}</span>
     </>
   )
   if (r.outcome !== 'fail' || r.output.length === 0) return <li>{head}</li>
@@ -60,12 +86,14 @@ const Row = ({ r }: { r: TestResult }) => {
 const Finished = ({ job }: { job: JobTests }) => {
   const [by, setBy] = useState<FinishedSort>(job.failed > 0 ? 'failed' : 'slowest')
   const [shown, setShown] = useState(PAGE)
-  const rows = sortFinished(job.finished, by)
+  const finished = rowsOf(job)
+  const rows = sortFinished(finished, by)
+  const noun = finished.some((r) => r.name === '') ? 'spec' : 'test'
   return (
     <section className="lt-section" aria-label="Finished tests">
       <div className="lt-bar">
         <h4 className="lt-head">
-          Finished <span className="mono muted">{job.finished.filter((r) => r.name !== '').length}</span>
+          Finished <span className="mono muted">{finished.length}</span>
         </h4>
         <Segmented<FinishedSort>
           label="Order finished tests"
@@ -82,7 +110,9 @@ const Finished = ({ job }: { job: JobTests }) => {
         />
       </div>
       {rows.length === 0 ? (
-        <p className="lt-none muted">{by === 'failed' ? 'No test has failed.' : 'Nothing has finished yet.'}</p>
+        <p className="lt-none muted">
+          {by === 'failed' ? `No ${noun} has failed.` : 'Nothing has finished yet.'}
+        </p>
       ) : (
         <ul className="lt-list lt-finished">
           {rows.slice(0, shown).map((r) => (
@@ -111,17 +141,26 @@ const Panel = ({ job }: { job: JobTests }) => {
   return (
     <div className="lt">
       <div className="lt-summary">
-        <Meter value={s.pct} label={`${s.done} of ${s.total} tests done`} tone={s.failed > 0 ? 'danger' : 'accent'} />
+        <Meter
+          value={s.pct}
+          label={`${s.done} of ${s.total} ${job.suite ? 'specs' : 'tests'} done`}
+          tone={s.failed > 0 ? 'danger' : 'accent'}
+        />
         <span className="mono">
           {s.done}
-          {s.total > 0 ? `/${s.total}` : ''} done
+          {s.total > 0 ? `/${s.total}` : ''} {job.suite ? 'specs ' : ''}done
         </span>
-        {s.failed > 0 ? <Badge tone="danger">{s.failed} failed</Badge> : null}
+        {s.failed > 0 ? (
+          <Badge tone="danger">
+            {job.suite ? `${plural(s.failed, 'spec')} failed` : `${s.failed} failed`}
+          </Badge>
+        ) : null}
         {s.skipped > 0 ? <span className="muted">{s.skipped} skipped</span> : null}
       </div>
       {s.slowest ? (
         <p className="lt-slowest muted">
-          {live ? 'Slowest so far' : 'Slowest'} <span className="mono">{s.slowest.name}</span> {secs(s.slowest.duration_s)}
+          {live ? 'Slowest so far' : 'Slowest'} <span className="mono">{nameOf(s.slowest)}</span>{' '}
+          {tookOf(s.slowest)}
         </p>
       ) : null}
       {live ? <Running job={job} now={now} /> : null}

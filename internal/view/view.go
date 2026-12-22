@@ -184,6 +184,9 @@ func runningStep(s model.Step, elapsed float64, all []model.Sample, hist []float
 	if s.StartedAt != nil && len(all) > 0 {
 		last := all[len(all)-1]
 		if p := last.Progress; p != nil && p.Total > 0 && !last.T.Before(*s.StartedAt) {
+			if model.CountsSpecs(p.Runner) {
+				return specProgress(*p, elapsed, hist)
+			}
 			done := math.Min(float64(p.Done), float64(p.Total))
 			sp := &model.StepProgress{
 				Level: model.ProgressMeasured,
@@ -197,6 +200,24 @@ func runningStep(s model.Step, elapsed float64, all []model.Sample, hist []float
 		}
 	}
 	return estimate(elapsed, hist)
+}
+
+func specProgress(p model.TestProgress, elapsed float64, hist []float64) *model.StepProgress {
+	total := max(p.Total-p.Carried, 0)
+	done := min(max(p.Done-p.Carried, 0), total)
+	if done == 0 {
+		return estimate(elapsed, hist)
+	}
+	sp := &model.StepProgress{
+		Level: model.ProgressMeasured,
+		Pct:   float64(done) / float64(total) * 100,
+		ETAS:  elapsed * float64(total-done) / float64(done),
+		Basis: p.Runner + ": " + strconv.Itoa(done) + " of " + strconv.Itoa(total) + " specs",
+	}
+	if p.Carried > 0 {
+		sp.Basis += ", " + strconv.Itoa(p.Carried) + " more from an earlier attempt"
+	}
+	return sp
 }
 
 func estimate(elapsed float64, hist []float64) *model.StepProgress {

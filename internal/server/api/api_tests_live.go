@@ -31,6 +31,13 @@ func (s *Handlers) resultStore(repo string) model.TestResultStore {
 	return rs
 }
 
+func (s *Handlers) liveTests(ref model.RunRef) []model.JobTests {
+	if hub, ok := s.deps.Hub.(core.TestHub); ok {
+		return hub.RunTests(ref)
+	}
+	return nil
+}
+
 // RunTests serves the per-test state of every job of a run: the live state while a sampler pushes it, the stored results otherwise,
 // and for a job with neither the tests its sampler artifact recorded.
 func (s *Handlers) RunTests(w http.ResponseWriter, r *http.Request) {
@@ -38,13 +45,11 @@ func (s *Handlers) RunTests(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out := model.RunLiveTests{Jobs: []model.JobTests{}}
+	out := model.RunLiveTests{RunAttempt: v.Run.Attempt, Jobs: []model.JobTests{}}
 	have := map[int64]bool{}
-	if hub, ok := s.deps.Hub.(core.TestHub); ok {
-		for _, j := range hub.RunTests(v.Run.RunRef) {
-			have[j.JobID] = true
-			out.Jobs = append(out.Jobs, j)
-		}
+	for _, j := range s.liveTests(v.Run.RunRef) {
+		have[j.JobID] = true
+		out.Jobs = append(out.Jobs, j)
 	}
 	if rs := s.resultStore(v.Run.Repo); rs != nil {
 		if stored, err := rs.RunTestResults(r.Context(), v.Run.RunRef); err == nil {

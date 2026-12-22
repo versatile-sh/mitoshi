@@ -109,7 +109,7 @@ One job after all others keeps the comment and the status of a pull request up t
 | `--stop` | `false` | Stop the background sampler and flush |
 | `--summary` | `false` | With `--stop`, append the footprint to the step summary |
 | `--progress-file` | | File the test runner tees its output into |
-| `--progress-format` | `auto` | `gojson`, `vtc`, `junit`, `trx`, `jest`, `tap`, `libtest` or `auto` |
+| `--progress-format` | `auto` | `gojson`, `vtc`, `junit`, `trx`, `jest`, `tap`, `libtest`, `specs` or `auto` |
 | `--progress-plan` | | vtc `plan.json`, for the total of a shard |
 | `--progress-total` | `0` | Expected number of tests, 0 when unknown |
 | `--progress-shard` | `0` | vtc shard index |

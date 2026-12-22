@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Badge, Button, Icon, Table, Td, Th, Tip, Tooltip } from '../../ui'
+import { Badge, Button, Table, Td, Th, Tooltip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { plural } from '../../lib/format'
 import { causesInPage, firstRows } from './causesInPage'
@@ -9,6 +9,7 @@ import {
   AgeBadge,
   Missing,
   OutcomeIcon,
+  PicturesMark,
   ResultBar,
   RowName,
   TestMarks,
@@ -44,12 +45,7 @@ const TestRow = ({ test: t, cause, to, run }: RowProps) => {
               .map((m) => m.label)
               .join(', ')}
           />
-          {t.pictures > 0 ? (
-            <Tip tip={plural(t.pictures, 'screenshot or video', 'screenshots and videos')}>
-              <Icon name="image" size={14} className="e2e-pictures" />
-              <span className="visually-hidden">Has pictures</span>
-            </Tip>
-          ) : null}
+          <PicturesMark count={t.pictures} />
         </span>
       </Td>
       <Td label="Flags" className="e2e-opt-signs">

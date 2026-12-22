@@ -50,7 +50,17 @@ func (l *loop) tick() {
 		l.writeBad = true
 		warnf(l.warn, "cannot write samples: %v", err)
 	}
-	l.relay.Push(s)
+	l.relay.Push(l.withSuite(s))
+}
+
+func (l *loop) withSuite(s model.Sample) model.Sample {
+	if _, batches := l.relay.(TestsRelay); batches || s.Progress == nil {
+		return s
+	}
+	p := *s.Progress
+	p.Suite = l.tail.Suite()
+	s.Progress = &p
+	return s
 }
 
 func (l *loop) write(s model.Sample) error {

@@ -118,13 +118,16 @@ func TestTheFinalResultsReplaceTheOnesOfAnOpenPage(t *testing.T) {
 	now := time.Now()
 	src := &source{rec: oneTest()}
 	s, st := setup(t, src, func() time.Time { return now })
-	for _, status := range []model.Status{model.StatusInProgress, model.StatusCompleted} {
-		if _, err := s.Report(context.Background(), run(status, now)); err != nil {
-			t.Fatal(err)
-		}
+	open, err := s.LiveReport(context.Background(), run(model.StatusInProgress, now), nil)
+	if err != nil || open.Machines == nil {
+		t.Fatalf("%+v %v", open.Machines, err)
 	}
-	if runs, _, _ := st.E2ERuns(context.Background(), "o/r", model.E2EWindow{}); len(runs) != 1 || src.calls.Load() != 2 {
-		t.Errorf("%d stored, %d reads: what was read while the run was open must not stand for its final results", len(runs), src.calls.Load())
+	ended, err := s.LiveReport(context.Background(), run(model.StatusCompleted, now), nil)
+	if err != nil || ended.Machines != nil || src.calls.Load() != 2 {
+		t.Fatalf("%d reads: the last reports of the run are missing, %+v %v", src.calls.Load(), ended.Machines, err)
+	}
+	if runs, _, _ := st.E2ERuns(context.Background(), "o/r", model.E2EWindow{}); len(runs) != 1 {
+		t.Fatalf("%d stored", len(runs))
 	}
 }
 

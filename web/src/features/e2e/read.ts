@@ -1,6 +1,7 @@
 import { safeHref } from '../../lib/safeHref'
 import { asRecord, list, num, numOrNull, str, texts, type Json } from '../../model/read'
 import { readForecast } from './forecast'
+import { readMachines } from './machines'
 import {
   attemptStatuses,
   failureAges,
@@ -139,10 +140,12 @@ const run = (o: Json): E2ERun => ({
 /** Reads the browser tests of one run; anything malformed is dropped and an unknown number stays null. */
 export const readReport = (body: unknown): E2EReport => {
   const o = asRecord(body)
+  const machines = readMachines(o['machines'], totals)
   return {
     repo: str(o['repo']),
     run_id: num(o['run_id']),
     run_attempt: num(o['run_attempt']),
+    ...(machines ? { machines } : {}),
     runs: list(o['runs']).map(run),
     coverage: list(o['coverage']).map((c) => ({
       reason: str(c['reason']),

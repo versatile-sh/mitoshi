@@ -31,8 +31,11 @@ const note = (over: Partial<CoverageNote>): CoverageNote => ({
 
 const over: RunState = { repo: 'o/r', status: 'completed', conclusion: 'success' }
 
-const draw = (notes: CoverageNote[], run: Partial<RunState> = {}): string =>
-  renderToStaticMarkup(<NoReport run={{ ...over, ...run }} notes={notes} />).replaceAll('&quot;', '"')
+const draw = (notes: CoverageNote[], run: Partial<RunState> = {}, sent = false): string =>
+  renderToStaticMarkup(<NoReport run={{ ...over, ...run }} notes={notes} sent={sent} />).replaceAll(
+    '&quot;',
+    '"',
+  )
 
 describe('a run without a browser test', () => {
   it('says which reports are read and where the tests of other tools are', () => {
@@ -40,6 +43,15 @@ describe('a run without a browser test', () => {
     expect(out).toContain('No browser tests in this run')
     expect(out).toContain('Playwright blob report or the Cypress results')
     expect(out).toContain('href="#/r/o/r/insights"')
+  })
+
+  it('does not deny the browser tests whose results came while it ran', () => {
+    const going = draw([], { status: 'in_progress', conclusion: '' }, true)
+    expect(going).toContain('No report has arrived yet')
+    expect(going).toContain('have no errors, steps or screenshots')
+    expect(draw([], {}, true)).toContain('No report of these browser tests')
+    expect(draw([], { conclusion: 'cancelled' }, true)).toContain('may not have uploaded a report')
+    expect(draw([note({ count: 1, names: ['record'] })], {}, true)).toContain('No report of these')
   })
 
   it('says why its reports could not be read, never that it has none', () => {

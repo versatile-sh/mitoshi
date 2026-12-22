@@ -24,10 +24,10 @@ inputs:
     description: time between samples
     default: 2s
   progress-file:
-    description: file the test runner tees its output into
+    description: file the test runner tees its output into, or the progress file of a browser suite
     default: ""
   progress-format:
-    description: gojson, vtc, junit, trx, jest, tap, libtest or auto
+    description: gojson, vtc, junit, trx, jest, tap, libtest, specs (the progress file of a browser suite) or auto
     default: auto
   summary:
     description: append the footprint table to the job summary on stop

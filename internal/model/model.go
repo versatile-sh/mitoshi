@@ -141,14 +141,17 @@ type Proc struct {
 	PID        int     `json:"-"`
 }
 
-// TestProgress is what a test runner adapter reports about the step under way.
+// TestProgress is what a test runner adapter reports about the step under way; when CountsSpecs(Runner) the numbers are spec files.
+// Carried is how many of Done ran in an earlier attempt; Suite comes only with the newest sample of a relay that has no per-test batches.
 type TestProgress struct {
-	Runner  string `json:"runner"`
-	Done    int    `json:"done"`
-	Total   int    `json:"total"`
-	Failed  int    `json:"failed"`
-	Current string `json:"current,omitempty"`
-	Tasks   []Task `json:"tasks,omitempty"`
+	Runner  string      `json:"runner"`
+	Done    int         `json:"done"`
+	Total   int         `json:"total"`
+	Failed  int         `json:"failed"`
+	Carried int         `json:"carried,omitempty"`
+	Current string      `json:"current,omitempty"`
+	Tasks   []Task      `json:"tasks,omitempty"`
+	Suite   *SuiteState `json:"suite,omitempty"`
 }
 
 // Task kinds a test runner adapter reports.

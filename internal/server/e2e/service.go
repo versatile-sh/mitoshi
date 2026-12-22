@@ -27,6 +27,7 @@ const (
 	backlog     = 256
 	compareRuns = 50
 	compareIDs  = 500
+	openSuffix  = "#open"
 )
 
 // ErrReading means the reports of the run are still being read; the same request answers from the result a moment later.
@@ -116,7 +117,7 @@ func unread(notes []model.CoverageNote) bool {
 func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, error) {
 	key, done := keyOf(run.RunRef), run.Status == model.StatusCompleted
 	if !done {
-		key += "#open"
+		key += openSuffix
 	}
 	if rec, ok := s.recent.get(key); ok {
 		return rec, nil
@@ -194,17 +195,27 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 
 // Report returns the browser tests of a run with their failure states filled in from the history.
 func (s *Service) Report(ctx context.Context, run model.Run) (model.E2ERunReport, error) {
-	rep, err := s.raw(ctx, run)
+	rep, _, err := s.report(ctx, run)
+	return rep, err
+}
+
+func (s *Service) report(ctx context.Context, run model.Run) (model.E2ERunReport, *model.E2ERecord, error) {
+	rep, rec, err := s.recorded(ctx, run)
 	if err != nil {
-		return model.E2ERunReport{}, err
+		return model.E2ERunReport{}, nil, err
 	}
-	return rep, s.annotate(ctx, run, nil, e2ebase.TestsOf(rep))
+	return rep, rec, s.annotate(ctx, run, nil, e2ebase.TestsOf(rep))
 }
 
 func (s *Service) raw(ctx context.Context, run model.Run) (model.E2ERunReport, error) {
+	rep, _, err := s.recorded(ctx, run)
+	return rep, err
+}
+
+func (s *Service) recorded(ctx context.Context, run model.Run) (model.E2ERunReport, *model.E2ERecord, error) {
 	rec, err := s.load(ctx, run)
 	if err != nil {
-		return model.E2ERunReport{}, err
+		return model.E2ERunReport{}, nil, err
 	}
 	var rep model.E2ERunReport
 	if rec != nil {
@@ -214,7 +225,7 @@ func (s *Service) raw(ctx context.Context, run model.Run) (model.E2ERunReport, e
 			rep.Runs[i].FailureGroups = slices.Clone(rep.Runs[i].FailureGroups)
 		}
 	} else if rep, _, err = s.store.E2ERun(ctx, run.RunRef); err != nil {
-		return model.E2ERunReport{}, err
+		return model.E2ERunReport{}, nil, err
 	}
 	rep.Repo, rep.RunID, rep.RunAttempt = run.Repo, run.ID, run.Attempt
 	if rep.Runs == nil {
@@ -223,7 +234,7 @@ func (s *Service) raw(ctx context.Context, run model.Run) (model.E2ERunReport, e
 	if rep.Coverage == nil {
 		rep.Coverage = []model.CoverageNote{}
 	}
-	return rep, nil
+	return rep, rec, nil
 }
 
 func (s *Service) annotate(ctx context.Context, run model.Run, to *e2ebase.Target, tests []*model.E2ETest) error {

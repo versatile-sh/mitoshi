@@ -247,7 +247,7 @@ func New(opt Options) *Poller {
 			}
 		}
 		opt.Engine.OnReconfigure = p.Recompute
-		opt.Engine.Samples = &mergedSamples{pushed: p.samples, inner: opt.Engine.Samples}
+		opt.Engine.Samples = &mergedSamples{pushed: p.samples, inner: opt.Engine.Samples, read: p.readSuites}
 	}
 	p.fast.Store(int64(opt.Fast))
 	p.slow.Store(int64(opt.Slow))

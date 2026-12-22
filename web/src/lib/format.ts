@@ -138,19 +138,31 @@ export const dateTime = (ms: number): string => {
   })
 }
 
-const stamp = (iso: string, zone: string | undefined): string =>
-  new Date(iso).toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'medium',
-    hourCycle: 'h23',
-    ...(zone ? { timeZone: zone } : {}),
-  })
+const stamps = new Map<string, Intl.DateTimeFormat>()
+
+const stampIn = (zone: string): Intl.DateTimeFormat => {
+  const made =
+    stamps.get(zone) ??
+    new Intl.DateTimeFormat(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'medium',
+      hourCycle: 'h23',
+      ...(zone === 'local' ? {} : { timeZone: zone }),
+    })
+  stamps.set(zone, made)
+  return made
+}
+
+const stamp = (iso: string, zone: string): string => {
+  const at = new Date(iso)
+  return Number.isNaN(at.getTime()) ? String(at) : stampIn(zone).format(at)
+}
 
 /** An instant written out in full, in the timezone of the preferences and in UTC: the two lines behind a relative time. */
 export const absoluteTime = (iso: string): { local: string; utc: string } => {
   const zone = getPrefs().timezone
-  const name = zone === 'local' ? Intl.DateTimeFormat().resolvedOptions().timeZone : zone
-  return { local: `${stamp(iso, zone === 'local' ? undefined : zone)} ${name}`, utc: `${stamp(iso, 'UTC')} UTC` }
+  const name = zone === 'local' ? stampIn(zone).resolvedOptions().timeZone : zone
+  return { local: `${stamp(iso, zone)} ${name}`, utc: `${stamp(iso, 'UTC')} UTC` }
 }
 
 /** A time as HH:MM in the local time zone. */

@@ -4,11 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/e2ereport"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/redact"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/textx"
 )
 
 func cleanBatch(b model.TestBatch) (model.TestBatch, bool) {
@@ -16,6 +19,14 @@ func cleanBatch(b model.TestBatch) (model.TestBatch, bool) {
 		return b, false
 	}
 	b.Runner = truncate(b.Runner, 32)
+	if b.Suite != nil {
+		suite := e2ereport.CleanSuite(*b.Suite)
+		suite.Running, suite.Finished = nil, nil
+		b.Suite = &suite
+		if !model.CountsSpecs(b.Runner) {
+			b.Runner = model.SuiteSpec
+		}
+	}
 	for i := range b.Running {
 		b.Running[i].Pkg = truncate(b.Running[i].Pkg, model.MaxTestNameLen)
 		b.Running[i].Name = truncate(b.Running[i].Name, model.MaxTestNameLen)
@@ -39,13 +50,11 @@ func cleanBatch(b model.TestBatch) (model.TestBatch, bool) {
 }
 
 func truncate(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
-	}
-	return s
+	return textx.Clip(strings.ReplaceAll(s, "\x00", ""), n)
 }
 
 // IngestTests accepts the per-test batch of one job of a run, authenticated like Ingest: the live state goes to the run's subscribers and the finished tests to the store.
+// The results of a browser suite are not stored: its report has them.
 func (s *Handlers) IngestTests(w http.ResponseWriter, r *http.Request) {
 	if !s.limiter.Allow(httpx.ClientIP(r, s.opt.TrustedProxies)) {
 		w.Header().Set("Retry-After", "1")
@@ -90,7 +99,7 @@ func (s *Handlers) IngestTests(w http.ResponseWriter, r *http.Request) {
 		s.ingestRejected(w, r, err)
 		return
 	}
-	if rs, ok := st.(model.TestResultStore); ok && len(b.Finished) > 0 {
+	if rs, ok := st.(model.TestResultStore); ok && b.Suite == nil && len(b.Finished) > 0 {
 		if err := rs.PutTestResults(r.Context(), ref, b.JobID, b.Finished); err != nil {
 			s.log.Warn("store test results failed", "repo", ref.Repo, "run", ref.ID, "err", err.Error())
 		}

@@ -43,7 +43,7 @@ const draw = (over: Partial<E2EReport>): string => {
     <Provider store={createStore()}>
       <RunTests
         run={run}
-        state={{ status: 'completed', conclusion: 'success' }}
+        state={{ status: 'completed', conclusion: 'success', attempt: run.attempt }}
         route={{ name: 'run', ...run, tab: 'tests' }}
         jobs={[]}
       />

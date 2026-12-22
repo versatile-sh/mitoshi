@@ -1,0 +1,290 @@
+{
+ "run_attempt": 1,
+ "jobs": [
+  {
+   "job_id": 155260000002,
+   "seq": 214,
+   "t": "2026-12-18T15:09:01Z",
+   "runner": "go test",
+   "done": 214,
+   "total": 214,
+   "failed": 0,
+   "running": [],
+   "running_more": 0,
+   "finished": [
+    {
+     "seq": 1,
+     "pkg": "internal/cart",
+     "name": "TestTotalOfADiscount",
+     "outcome": "pass",
+     "duration_s": 0.12,
+     "at": "2026-12-18T15:08:58Z"
+    },
+    {
+     "seq": 2,
+     "pkg": "internal/cart",
+     "name": "TestGuestKeepsItsItems",
+     "outcome": "pass",
+     "duration_s": 0.31,
+     "at": "2026-12-18T15:08:59Z"
+    },
+    {
+     "seq": 3,
+     "pkg": "internal/orders",
+     "name": "TestExportOfAnEmptyMonth",
+     "outcome": "pass",
+     "duration_s": 1.84,
+     "at": "2026-12-18T15:09:00Z"
+    }
+   ],
+   "dropped": 211,
+   "silent_s": 209
+  },
+  {
+   "job_id": 155260000011,
+   "seq": 61,
+   "t": "2026-12-18T15:12:30Z",
+   "runner": "playwright",
+   "done": 3,
+   "total": 6,
+   "failed": 2,
+   "running": [
+    {
+     "pkg": "",
+     "name": "tests/search.spec.ts",
+     "elapsed_s": 52.4
+    },
+    {
+     "pkg": "",
+     "name": "tests/checkout-guest.spec.ts",
+     "elapsed_s": 11.8
+    }
+   ],
+   "running_more": 0,
+   "finished": [
+    {
+     "seq": 1,
+     "pkg": "tests/sign-in.spec.ts",
+     "outcome": "pass",
+     "duration_s": 41.2,
+     "at": "2026-12-18T15:08:43Z"
+    },
+    {
+     "seq": 2,
+     "pkg": "tests/cart.spec.ts",
+     "outcome": "fail",
+     "duration_s": 88.6,
+     "at": "2026-12-18T15:10:12Z"
+    },
+    {
+     "seq": 3,
+     "pkg": "tests/profile.spec.ts",
+     "outcome": "fail",
+     "duration_s": 3.1,
+     "at": "2026-12-18T15:11:26Z"
+    }
+   ],
+   "dropped": 0,
+   "suite": {
+    "shard": 1,
+    "shards": 5,
+    "specs": 2,
+    "specs_only": 1,
+    "tests": {
+     "tests": 12,
+     "passed": 10,
+     "failed": 1,
+     "flaky": 1,
+     "skipped": 0,
+     "not_run": 0
+    },
+    "trouble": [
+     {
+      "spec": "tests/cart.spec.ts",
+      "outcome": "flaky",
+      "at": "2026-12-18T15:09:58Z",
+      "project": "firefox",
+      "title": [
+       "Cart",
+       "keeps the items after sign in"
+      ],
+      "duration_ms": 9120,
+      "retries": 1
+     },
+     {
+      "spec": "tests/cart.spec.ts",
+      "outcome": "failed",
+      "at": "2026-12-18T15:10:12Z",
+      "project": "chromium",
+      "title": [
+       "Cart",
+       "applies a discount code"
+      ],
+      "duration_ms": 30214,
+      "retries": 2
+     },
+     {
+      "spec": "tests/profile.spec.ts",
+      "outcome": "failed",
+      "at": "2026-12-18T15:11:26Z",
+      "retries": 0
+     }
+    ]
+   }
+  },
+  {
+   "job_id": 155260000012,
+   "seq": 12,
+   "t": "2026-12-18T15:08:38Z",
+   "runner": "playwright",
+   "done": 3,
+   "total": 3,
+   "failed": 2,
+   "running": [],
+   "running_more": 0,
+   "finished": [
+    {
+     "seq": 1,
+     "pkg": "tests/home.visual.spec.ts",
+     "outcome": "fail",
+     "duration_s": 10.2,
+     "at": "2026-12-18T15:08:29Z"
+    },
+    {
+     "seq": 2,
+     "pkg": "tests/orders.spec.ts",
+     "outcome": "pass",
+     "duration_s": 14.7,
+     "at": "2026-12-18T15:08:30Z"
+    },
+    {
+     "seq": 3,
+     "pkg": "tests/checkout.spec.ts",
+     "outcome": "fail",
+     "duration_s": 35.9,
+     "at": "2026-12-18T15:08:36Z"
+    }
+   ],
+   "dropped": 0,
+   "suite": {
+    "shard": 2,
+    "shards": 5,
+    "ended": true,
+    "status": "failed",
+    "specs": 3,
+    "tests": {
+     "tests": 14,
+     "passed": 10,
+     "failed": 2,
+     "flaky": 0,
+     "skipped": 1,
+     "not_run": 1
+    },
+    "trouble": [
+     {
+      "spec": "tests/checkout.spec.ts",
+      "outcome": "failed",
+      "at": "2026-12-18T15:08:36Z",
+      "project": "chromium",
+      "title": [
+       "Checkout",
+       "pays with a saved card"
+      ],
+      "duration_ms": 22350,
+      "retries": 2
+     },
+     {
+      "spec": "tests/home.visual.spec.ts",
+      "outcome": "failed",
+      "at": "2026-12-18T15:08:29Z",
+      "project": "chromium",
+      "title": [
+       "Home page",
+       "matches the reference image"
+      ],
+      "duration_ms": 7020,
+      "retries": 2
+     }
+    ]
+   },
+   "silent_s": 232
+  },
+  {
+   "job_id": 155260000013,
+   "seq": 8,
+   "t": "2026-12-18T15:08:32Z",
+   "runner": "playwright",
+   "done": 2,
+   "total": 5,
+   "failed": 0,
+   "running": [
+    {
+     "pkg": "",
+     "name": "tests/newsletter.spec.ts",
+     "elapsed_s": 6.1
+    }
+   ],
+   "running_more": 0,
+   "finished": [
+    {
+     "seq": 1,
+     "pkg": "tests/address.spec.ts",
+     "outcome": "pass",
+     "duration_s": 12.4,
+     "at": "2026-12-18T15:08:15Z"
+    },
+    {
+     "seq": 2,
+     "pkg": "tests/orders-export.spec.ts",
+     "outcome": "pass",
+     "duration_s": 9.8,
+     "at": "2026-12-18T15:08:26Z"
+    }
+   ],
+   "dropped": 0,
+   "suite": {
+    "shard": 3,
+    "shards": 5,
+    "specs": 2,
+    "tests": {
+     "tests": 10,
+     "passed": 9,
+     "failed": 0,
+     "flaky": 0,
+     "skipped": 1,
+     "not_run": 0
+    },
+    "trouble": []
+   },
+   "silent_s": 238
+  },
+  {
+   "job_id": 155260000014,
+   "seq": 27,
+   "t": "2026-12-18T15:12:30Z",
+   "runner": "playwright",
+   "done": 0,
+   "total": 8,
+   "failed": 0,
+   "running": [],
+   "running_more": 0,
+   "finished": [],
+   "dropped": 0,
+   "suite": {
+    "shard": 4,
+    "shards": 5,
+    "together": true,
+    "specs": 0,
+    "tests": {
+     "tests": 0,
+     "passed": 0,
+     "failed": 0,
+     "flaky": 0,
+     "skipped": 0,
+     "not_run": 0
+    },
+    "trouble": []
+   }
+  }
+ ]
+}

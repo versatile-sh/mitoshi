@@ -140,6 +140,7 @@ func (s *sampleStore) get(ref model.RunRef) map[int64][]model.Sample {
 type mergedSamples struct {
 	pushed *sampleStore
 	inner  model.SampleSource
+	read   func(run model.Run, samples map[int64][]model.Sample)
 }
 
 func (m *mergedSamples) Samples(ctx context.Context, run model.Run) (map[int64][]model.Sample, error) {
@@ -148,6 +149,9 @@ func (m *mergedSamples) Samples(ctx context.Context, run model.Run) (map[int64][
 	pushed := m.pushed.get(run.RunRef)
 	if m.inner != nil && !(run.Status == model.StatusInProgress && len(pushed) > 0) {
 		out, innerErr = m.inner.Samples(ctx, run)
+		if m.read != nil {
+			m.read(run, out)
+		}
 	}
 	out = maps.Clone(out)
 	if out == nil {

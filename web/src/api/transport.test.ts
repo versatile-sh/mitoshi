@@ -42,6 +42,28 @@ describe('the demo transport', () => {
     expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e.json')
   })
 
+  it('serves a run whose browser suite still runs when the address asks, and nothing else of it', () => {
+    stubLocation('?demo&run=live')
+    const t = createTransport('demo')
+    const run = { repo: 'o/r', id: 1, attempt: 1 }
+    expect(
+      (
+        ['run', 'run/graph', 'run/diagnosis', 'run/tests', 'run/e2e', 'run/e2e/timeline', 'trends'] as const
+      ).map((path) => t.url({ path, params: run })),
+    ).toEqual([
+      'demo/run-live.json',
+      'demo/graph-live.json',
+      'demo/diagnosis-live.json',
+      'demo/run/tests-live.json',
+      'demo/run/e2e-live.json',
+      'demo/run/e2e/timeline-live.json',
+      'demo/trends.json',
+    ])
+    stubLocation('?demo&run=small')
+    expect(t.url({ path: 'run/tests', params: run })).toBe('demo/run/tests.json')
+    expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e.json')
+  })
+
   it('serves a fixture per ranking and per test history, and never leaves the sample folder', () => {
     stubLocation('?demo')
     const t = createTransport('demo')
@@ -87,6 +109,13 @@ describe('detectMode', () => {
     vi.stubGlobal('fetch', fetchSpy)
     expect((await detectMode()).mode).toBe('demo')
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('serves the sample as a server that waits to be asked when the address says so', async () => {
+    stubLocation('?demo&sync=on-demand')
+    expect(await detectMode()).toMatchObject({ mode: 'demo', sync: 'on-demand' })
+    stubLocation('?demo&sync=background')
+    expect(await detectMode()).not.toHaveProperty('sync')
   })
 
   it('reads the server config', async () => {
