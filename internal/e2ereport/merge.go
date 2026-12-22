@@ -600,8 +600,8 @@ func groups(records []model.E2ETestRecord) []model.E2EFailureGroup {
 				g = &model.E2EFailureGroup{ID: a.Fingerprint, Rule: FingerprintRule}
 				index[a.Fingerprint] = g
 			}
-			if g.Message == "" && len(a.Errors) > 0 {
-				g.Message = normalise(a.Errors[0].Message)
+			if g.Message == "" {
+				g.Message = causeOf(a.Errors, a.Media)
 			}
 			g.Count++
 			if n := len(g.Tests); n == 0 || g.Tests[n-1] != t.Test.ID {

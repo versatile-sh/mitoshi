@@ -741,27 +741,27 @@
    ],
    "failure_groups": [
     {
-     "id": "f2208db89b375681",
-     "rule": 1,
-     "message": "Error: expect(locator).toHaveText(expected) failed",
+     "id": "bb8253d5d158fe64",
+     "rule": 2,
+     "message": "Error: expect(locator).toHaveText(expected) failed\nLocator: getByRole('status')\nExpected: \"Payment accepted\"",
      "count": 3,
      "tests": [
       "ea9c3f6d3e0c34f917334f1b7ab7a895"
      ]
     },
     {
-     "id": "7d917b500a9e4bae",
-     "rule": 1,
-     "message": "Error: expect(page).toHaveScreenshot(expected) failed",
+     "id": "a01b22884831e283",
+     "rule": 2,
+     "message": "Error: expect(page).toHaveScreenshot(expected) failed\nSnapshot: home.png",
      "count": 3,
      "tests": [
       "3894cdafc802da9e7090e580471f10a5"
      ]
     },
     {
-     "id": "21c5430ac10b712e",
-     "rule": 1,
-     "message": "TimeoutError: locator.click: Timeout 5000ms exceeded.",
+     "id": "7eec9004b6671f83",
+     "rule": 2,
+     "message": "TimeoutError: locator.click: Timeout <duration> exceeded.\nwaiting for getByRole('button', { name: 'Apply' })",
      "count": 1,
      "tests": [
       "9dfa2ec86c9f9c35a6307b106fa2df0d"

@@ -142,7 +142,9 @@ A completed run is read once in the background and stored, so its results stay a
 | New, known, unknown | The newest earlier result of this test on the default branch passed, failed, or does not exist |
 | Broken | At least the last two runs on the default branch failed after one that passed |
 
-Failures with the same cause are grouped: the first error is compared without its numbers, times, addresses and generated ids.
+Failures with the same cause are grouped. The text that is compared is the first line of the error and what it was about: the locator, the expected value, the name of the image, or what the test was waiting for. It is compared without what changes from run to run: long numbers, times, addresses, generated ids, the value received and how many pixels differ. The error that only says that the test ran out of time gives way to the one after it, which says at what.
+
+Two limits to know. An assertion that names nothing, such as `expect(received).toBe(expected)`, is grouped by the file it is in, so two of them in one file with the same expected value are one group; a message of your own (`expect(total, 'cart total').toBe(3)`) sets them apart. And a short random word inside a locator or a message looks like a name, so each value makes a group of its own.
 
 A test is identified by its repository, tool, project, file and full title. Renaming a test, or moving it to another file, starts a new history; moving it to another line does not.
 

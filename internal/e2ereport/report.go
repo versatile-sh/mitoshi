@@ -159,7 +159,7 @@ func (r *Report) seal(rec *model.E2ETestRecord) {
 		a.Errors, a.Steps, a.Media = orEmpty(a.Errors), orEmpty(a.Steps), orEmpty(a.Media)
 		a.Shard, a.JobID = r.Shard, r.JobID
 		if unexpected(a.Status, t.Expected) {
-			a.Fingerprint = fingerprint(a.Errors)
+			a.Fingerprint = fingerprint(causeOf(a.Errors, a.Media))
 		}
 		retries = max(retries, a.Retry)
 		t.MediaCount += len(a.Media)
