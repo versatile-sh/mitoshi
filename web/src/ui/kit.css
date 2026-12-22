@@ -594,9 +594,27 @@ button.segmented-item {
   min-inline-size: 0;
   box-shadow: none;
 }
-.section-tabs > .segmented-host {
-  flex: 0 1 auto;
+.section-tabs > .segmented-host,
+.section-tabs-end {
+  flex: 0 1000 auto;
   margin-block-end: var(--space-2);
+}
+.section-tabs .segmented-host.is-compact {
+  min-inline-size: 8rem;
+}
+.section-tabs .segmented-host.is-compact > .segmented-select {
+  justify-self: end;
+  inline-size: min(100%, 14rem);
+}
+.section-tabs-end {
+  display: flex;
+  min-inline-size: 0;
+}
+.section-tabs-end:empty {
+  display: none;
+}
+.section-tabs:has(> .segmented-host, > .section-tabs-end:not(:empty)) {
+  padding-inline-end: var(--gutter-page);
 }
 @container page (max-width: 48rem) {
   .section-tabs {
@@ -606,12 +624,20 @@ button.segmented-item {
     box-shadow: none;
     grid-template-columns: minmax(0, 1fr);
   }
+  .section-tabs:has(> .segmented-host, > .section-tabs-end:not(:empty)) {
+    padding-inline-end: 0;
+  }
   .section-tabs > .tabs {
     box-shadow: inset 0 -1px 0 var(--line);
   }
-  .section-tabs > .segmented-host {
+  .section-tabs > .segmented-host,
+  .section-tabs-end {
     justify-self: start;
-    margin-block-end: 0;
+    margin: 0 var(--gutter-page) var(--space-3);
+  }
+  .section-tabs .segmented-host.is-compact > .segmented-select {
+    justify-self: stretch;
+    inline-size: auto;
   }
 }
 .tab {

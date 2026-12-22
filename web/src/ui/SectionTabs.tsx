@@ -1,3 +1,5 @@
+import { useCallback, useSyncExternalStore, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Segmented } from './Segmented'
 import { Tabs, type TabItem } from './Tabs'
 
@@ -10,6 +12,30 @@ const holds = <T extends string>(s: TabSection<T>, value: T): boolean =>
 /** The tab a view belongs to, whose ids tie the strip to the panel on screen. */
 export const sectionOf = <T extends string>(sections: readonly TabSection<T>[], value: T): T =>
   sections.find((s) => holds(s, value))?.value ?? value
+
+const ends = new Map<string, HTMLElement>()
+const watchers = new Set<() => void>()
+
+const watchEnds = (changed: () => void): (() => void) => {
+  watchers.add(changed)
+  return () => void watchers.delete(changed)
+}
+
+const keepEnd = (base: string, el: HTMLElement | null): void => {
+  if (el) ends.set(base, el)
+  else ends.delete(base)
+  for (const changed of watchers) changed()
+}
+
+/** Puts a control of the open tab at the end of the strip named `base`; without that strip it stays where it is. */
+export const AtTabsEnd = ({ base, children }: { base: string; children: ReactNode }) => {
+  const at = useSyncExternalStore(
+    watchEnds,
+    () => ends.get(base) ?? null,
+    () => null,
+  )
+  return at ? createPortal(children, at) : children
+}
 
 export type SectionTabsProps<T extends string> = {
   label: string
@@ -29,6 +55,7 @@ export const SectionTabs = <T extends string>({
 }: SectionTabsProps<T>) => {
   const open = sections.find((s) => holds(s, value))
   const views = open?.views ?? []
+  const end = useCallback((el: HTMLElement | null) => keepEnd(base, el), [base])
   return (
     <div className="section-tabs">
       <Tabs label={label} base={base} value={open?.value ?? value} tabs={sections} onChange={onChange} />
@@ -40,6 +67,7 @@ export const SectionTabs = <T extends string>({
           onChange={onChange}
         />
       ) : null}
+      <span className="section-tabs-end" ref={end} />
     </div>
   )
 }

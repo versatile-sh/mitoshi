@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
-import { SectionTabs, sectionOf, type TabSection } from './SectionTabs'
+import { AtTabsEnd, SectionTabs, sectionOf, type TabSection } from './SectionTabs'
 
 type View = 'summary' | 'jobs' | 'graph' | 'shards'
 
@@ -45,5 +45,11 @@ describe('sectionOf', () => {
   it('finds the tab that holds a view', () => {
     expect(sectionOf(sections, 'shards')).toBe('jobs')
     expect(sectionOf(sections, 'summary')).toBe('summary')
+  })
+})
+
+describe('AtTabsEnd', () => {
+  it('leaves a control where it is while no strip has a place for it', () => {
+    expect(renderToStaticMarkup(<AtTabsEnd base="run">Source</AtTabsEnd>)).toBe('Source')
   })
 })
