@@ -1,3 +1,5 @@
+import type { MachineReport } from './machines'
+
 export const outcomes = ['failed', 'flaky', 'not_run', 'skipped', 'passed'] as const
 /** The final result of one test after its retries, worst first. */
 export type Outcome = (typeof outcomes)[number]
@@ -89,6 +91,7 @@ export type E2EReport = {
   run_attempt: number
   runs: E2ERun[]
   coverage: CoverageNote[]
+  machines?: MachineReport[]
   can_read_detail: boolean
 }
 
