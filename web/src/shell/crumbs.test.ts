@@ -1,28 +1,24 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { href, type Route } from '../app/route'
-import { crumbsOf, pageTitle } from './crumbs'
+import { crumbsOf, pageName } from './crumbs'
 
 const ctx = { workspace: 'Demo workspace' }
 
 const linked = (route: Route): string[] =>
   crumbsOf(route, ctx).flatMap((c) => (c.href === undefined ? [] : [c.href]))
 
-describe('pageTitle', () => {
-  it('names the page first and the app last, without the workspace crumb', () => {
-    expect(pageTitle(crumbsOf({ name: 'repos' }, ctx))).toBe('Repositories · mitoshi')
+describe('pageName', () => {
+  it('names the page without the workspace crumb', () => {
+    expect(pageName(crumbsOf({ name: 'repos' }, ctx))).toBe('Repositories')
   })
 
   it('goes from the most specific crumb to the least', () => {
     const route: Route = { name: 'run', repo: 'o/r', id: 9, attempt: 0 }
-    expect(pageTitle(crumbsOf(route, { ...ctx, runName: 'Fix the cache key' }))).toBe(
-      'Fix the cache key · r · mitoshi',
-    )
+    expect(pageName(crumbsOf(route, { ...ctx, runName: 'Fix the cache key' }))).toBe('Fix the cache key · r')
   })
 
   it('names a settings section under Settings', () => {
-    expect(pageTitle(crumbsOf({ name: 'settings', tab: 'audit' }, ctx))).toBe(
-      'Audit log · Settings · mitoshi',
-    )
+    expect(pageName(crumbsOf({ name: 'settings', tab: 'audit' }, ctx))).toBe('Audit log · Settings')
   })
 })
 
