@@ -1,0 +1,9 @@
+/node_modules/
+/package-lock.json
+/mitoshi-interface/
+/mitoshi-interface.js
+/interface-fixture.js
+/cypress.guide.js
+/cypress/support/
+/cypress/screenshots/
+/test-results/

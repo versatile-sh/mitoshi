@@ -12,11 +12,13 @@ This page replaces the acceptance matrix of [VALIDATION.md](VALIDATION.md) for e
 | `.github/workflows/e2e-cancel.yml` | One 90 s job under `cancel-in-progress`; dispatched twice it produces a run cancelled by concurrency |
 | `.github/workflows/e2e-offline.yml` | One job that asks for a runner nobody has, so it stays queued |
 | `.github/workflows/e2e-overhead.yml` | Sampler overhead benchmark: job `bare`, job `sampled`, job `report` |
+| `.github/workflows/e2e-interface.yml` | The interface collectors of the guide in Playwright and in Cypress: two machines each, job `check`, job `cost` ([below](#the-interface-collectors)) |
 | `e2e/verify` | Go program, standard library only. Queries the API and checks every expectation below |
 | `e2e/sink-receiver` | Loopback endpoint for the three sinks; checks webhook signatures and lists what arrived |
 | `e2e/config/mitoshi.e2e.yaml` | Config with thresholds, a rule, an external detector and three sinks |
 | `e2e/webhook-replay`, `e2e/oidccheck` | Existing helpers: signed webhook deliveries, OIDC token validation |
 | `e2e/overhead-workload`, `e2e/overhead-report` | The fixed workload and the report of the overhead benchmark |
+| `e2e/interface` | A sample page, the same tests for Playwright and for Cypress, and the Go test that compares what the two collectors wrote |
 
 ## The matrix
 
@@ -204,6 +206,24 @@ go run ./e2e/verify -repo "$REPO" -run "$RUN" -attempt 1 -config -rerun \
 ```
 
 Add `-base`, `-bearer-env` (a variable holding a bearer token) when Mitoshi is not the local `serve`.
+
+## The interface collectors
+
+The collector of the [interface guide](guide/30-interface-and-accessibility.md) is one file for two tools. `e2e/interface` holds a small page (a table, a dialog, a shadow root, a frame) and the same four tests for Playwright and for Cypress. `node extract.js` takes the files out of the guide, so the workflow runs exactly what a reader copies.
+
+```sh
+gh workflow run e2e-interface -R "$REPO"
+```
+
+- `cypress` and `playwright` run one test file on each of two machines and upload `interface-<tool>-<shard>`.
+- `check` reads the four artifacts with the reader of Mitoshi. Both tools must have written the same controls, the same uses by the same tests, places at most 12 px apart, and one view that no test opened. Without the files of the second machine, that machine must be reported as missing.
+- `cost` runs one short Cypress test 40 times, three times without and three times with the collector, and writes the medians to its step summary.
+
+The run is also a run to look at: open it in Mitoshi and choose Tests, then Interface.
+
+The Playwright half also runs on a workstation, from `e2e/interface`: `npm install`, `node extract.js`, `npx playwright test --shard=1/2` and `2/2`. Move the files of each shard to `<folder>/interface-playwright-<shard>/` and run `MITOSHI_INTERFACE_PROOF=<folder> go test -v ./e2e/interface -run /playwright`.
+
+The sample has no accessibility check, because the licences of axe and pa11y do not fit this repository.
 
 ## Reading the result
 

@@ -20,6 +20,7 @@ export type NavViewId =
   | 'e2e'
   | 'flaky'
   | 'profile'
+  | 'interface'
   | 'trends'
   | 'queue'
   | 'cost'
@@ -126,6 +127,14 @@ export const navGroups: NavGroup[] = [
             description:
               'Slowest, most variable, regressed and failing tests, and the time each package takes.',
             icon: 'cpu',
+          },
+          {
+            id: 'interface',
+            label: 'Interface',
+            short: 'Interface',
+            description:
+              'Which controls of the interface the browser tests use, and the accessibility problems of the pages they open.',
+            icon: 'pointer',
           },
         ],
       },
@@ -275,7 +284,9 @@ export const navRoute = (id: NavId | NavViewId): Route => {
 }
 
 const scopedView = (id: NavViewId, repo: string | undefined): Route =>
-  repo && (id === 'e2e' || id === 'flaky' || id === 'profile') ? { name: id, repo } : navRoute(id)
+  repo && (id === 'e2e' || id === 'flaky' || id === 'profile' || id === 'interface')
+    ? { name: id, repo }
+    : navRoute(id)
 
 export type NavSwitch = {
   title: string

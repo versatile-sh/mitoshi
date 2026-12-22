@@ -33,6 +33,7 @@ Start with the guide. Each page is short and task oriented.
 | [27 Browser tests](guide/27-end-to-end-tests.md) | Playwright and Cypress results: retries, errors, media, shards and the history of each test |
 | [28 Tuning](guide/28-tuning.md) | Where the time of a pipeline goes, what a change would do, runner sizes, caches and waste |
 | [29 Delivery](guide/29-delivery.md) | Deploys, lead time, failure rate and time to restore, and what each was counted from |
+| [30 Interface and accessibility](guide/30-interface-and-accessibility.md) | Which controls the browser tests use, and which accessibility problems the tested pages have |
 
 ## Reference
 

@@ -75,6 +75,7 @@ export type IconName =
   | 'play'
   | 'image'
   | 'table'
+  | 'pointer'
 
 const paths: Record<IconName, ReactNode> = {
   check: <path d="M3.5 8.5l3 3 6-7" />,
@@ -257,6 +258,7 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M3 11l3-3 2.5 2.5L10.5 8.5 13 11M10.5 5.8h.01" />
     </>
   ),
+  pointer: <path d="M3 3l10 3.8-4.4 1.8L6.8 13z" />,
   stop: <rect x="4" y="4" width="8" height="8" rx="1.5" />,
   folder: (
     <path d="M2 4.5A1.5 1.5 0 013.5 3h2.75L8 4.75h4.5A1.5 1.5 0 0114 6.25v5.25a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 11.5z" />

@@ -52,6 +52,10 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/pr/runs` | The workflow runs of the branch of a pull request, commit by commit |
 | `GET /api/pr/files`, `GET /api/pr/context` | Changed files with patches; closing issues and review state |
 | `GET /api/run/e2e/compare`, `/api/pr/e2e` | What a run, or the runs of a pull request, did to the browser tests: new, known and fixed failures, flaky tests, tests that were added or are gone |
+| `GET /api/run/interface`, `/api/run/interface/view` | Which controls of the [interface](30-interface-and-accessibility.md) the tests of a run used, the views no test opened and what the run changed; one view with the places of its controls. The first takes `format=csv` |
+| `GET /api/run/a11y` | The accessibility problems of the pages that the tests of a run checked: new, known and fixed. Takes `format=csv` |
+| `GET /api/pr/interface` | What the runs of a pull request changed: new controls without a test, new accessibility problems |
+| `GET /api/interface` | The share of controls in use over time, the views that tests use least and the rules that come back; `format=csv` with `list=runs`, `views` or `rules` |
 | `GET /api/run/workflow` | Workflow file of a run at its commit |
 | `GET /api/run/artifacts` | Artifacts a run uploaded (metadata; downloads stay on GitHub) |
 | `GET /api/run/e2e` | The [browser tests](27-end-to-end-tests.md) of a run: totals, shards, specs, tests and failure groups; `format=csv` gives its tests |

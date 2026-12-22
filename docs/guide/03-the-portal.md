@@ -61,6 +61,7 @@ Ten entries, in three groups. Pages that answer the same question share one entr
 | **Tests**, Browser | Browser tests over the time range, for every followed repository or the one you pick: the runs, the spec files, the tests that fail most, the flaky ones and the slowest. A test opens its history: every past result, the commit where the present failures began and the same test under each browser project |
 | **Tests**, Flaky | The tests that failed and passed on the same commit across the organization, or for one repository: flip rate, last seen, the history of each test and, for an admin, quarantine. See [Flaky tests](14-concepts.md#flaky-tests-and-quarantine) |
 | **Tests**, Profile | From the per-test results the sampler stored ([per-test data](04-sampler-action.md#per-test-data)): the slowest tests (p50 and p95 over the latest 10, 30 or 100 runs), the most variable (coefficient of variation), regressions (latest run against the median of the earlier ones, from +50% and 50 ms), the most failing and the share of test time per package; open a row for its duration over the runs. For the organization or one repository |
+| **Tests**, Interface | Which controls of your interface the browser tests use, over the time range and by workflow, the views with the least coverage, and the accessibility rules that come back. See [Interface and accessibility](30-interface-and-accessibility.md#over-time) |
 | **Performance**, Trends | One repository over the time range: charts of runs, duration, failure rate, queue time and cost; the slowest workflows; default-branch health, flaky runs and waste; the slowest jobs and the runners behind them. See [Trends](#trends) |
 | **Performance**, Queue | How long jobs wait for a runner and how full each runner pool is, across every repository. See [Queue time](#queue-time) |
 | **Performance**, Cost | Billable minutes and money per repository, workflow and runner class. See [CI cost](25-ci-cost.md) |
@@ -82,7 +83,7 @@ Open a run from Runs. The header shows title, workflow, branch, elapsed time and
 | **Jobs**, Workflow file | The YAML of the workflow at the commit the run used |
 | **Failures** | Failures cut out of the job logs with a hint each, delivery problems, and the raw log of the failed job; selecting a failure jumps to its log line |
 | **Insights** | Findings grouped as Fix first (critical, high), Worth a look (medium) and Good to know (low, info) |
-| **Tests** | The browser tests of the run, from its Playwright or Cypress report, and the unit tests its jobs reported. See [Tests of a run](#tests-of-a-run) |
+| **Tests** | The browser tests of the run, from its Playwright or Cypress report, the unit tests its jobs reported, and what the browser tests used of the [interface and its accessibility](30-interface-and-accessibility.md#in-a-run). See [Tests of a run](#tests-of-a-run) |
 | **Artifacts** | The artifacts the run uploaded, with their size and when they expire |
 
 ### Insights: now versus ideal

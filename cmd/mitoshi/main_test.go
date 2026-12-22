@@ -88,7 +88,7 @@ func TestTheGuideHasTheSameCommandsAndFlags(t *testing.T) {
 	if _, list, _ := runWith(); !strings.Contains(guide, "```text\n"+list+"```\n") {
 		t.Errorf("the guide does not hold this list:\n%s", list)
 	}
-	flags := regexp.MustCompile(`(?m)^  (--[a-z-]+)`)
+	flags := regexp.MustCompile(`(?m)^  (--[a-z0-9-]+)`)
 	for _, name := range names() {
 		_, section, found := strings.Cut(guide, "\n## "+name+"\n")
 		if !found {

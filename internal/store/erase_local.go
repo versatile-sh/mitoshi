@@ -59,6 +59,14 @@ func (m *memory) eraseRefs(match func(model.RunRef) bool, dry bool) ErasureRepor
 			}
 		}
 	}
+	for ref := range m.ui {
+		if match(ref) {
+			rep.add("interface_runs", 1)
+			if !dry {
+				delete(m.ui, ref)
+			}
+		}
+	}
 	return rep
 }
 

@@ -82,6 +82,7 @@ const List = ({ label, options, value, onSelect, searchable, placeholder, emptyT
 export const Picker = ({
   trigger,
   triggerClassName,
+  triggerName,
   title,
   tip,
   tipPlacement,
@@ -94,6 +95,7 @@ export const Picker = ({
     label={list.label}
     trigger={trigger}
     {...(triggerClassName ? { triggerClassName } : {})}
+    {...(triggerName === undefined ? {} : { triggerName })}
     {...(title ? { title } : {})}
     {...(tip ? { tip } : {})}
     {...(tipPlacement ? { tipPlacement } : {})}

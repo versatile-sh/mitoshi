@@ -22,6 +22,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
+	"github.com/versatile-sh/mitoshi/internal/server/uireport"
 )
 
 // Discovery reports how repositories are discovered for a session and adds the discovered ones to a repository list.
@@ -138,6 +139,8 @@ type Handlers struct {
 	media       *httpx.Limiter
 	e2e         *e2e.Service
 	e2eCache    *memo.Cache[e2eOfRepo]
+	ui          *uireport.Service
+	uiCache     *memo.Cache[model.UIFleet]
 	badges      *badgeReads
 	tuning      *tuningReads
 	loader      *loader[model.RunView]
@@ -187,6 +190,8 @@ func New(cfg Config) *Handlers {
 		h.e2e = e2e.New(e2e.Config{Source: cfg.Source, Store: cfg.Store, Branches: cfg.Branches, Globs: cfg.Actions.TestArtifactGlobs, Media: cfg.Actions.TestMedia, Log: cfg.Log, Now: cfg.Now})
 	}
 	h.e2eCache = memo.NewCache[e2eOfRepo](memo.APICacheTTL, cfg.Now)
+	h.ui, h.uiCache = newUI(cfg, h.e2e), memo.NewCache[model.UIFleet](memo.APICacheTTL, cfg.Now)
+	h.e2e.Then(h.ui.Keep)
 	h.badges = newBadgeReads(cfg.Now)
 	h.tuning = h.newTuningReads()
 	h.runnerCache = memo.NewCache[runnerList](runnersTTL, cfg.Now)
@@ -217,6 +222,9 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/run/e2e/timeline", s.RunE2ETimeline)
 	mux.HandleFunc("GET /api/run/e2e/compare", s.RunE2ECompare)
 	mux.HandleFunc("GET /api/run/e2e/media", s.RunE2EMedia)
+	mux.HandleFunc("GET /api/run/interface", s.RunInterface)
+	mux.HandleFunc("GET /api/run/interface/view", s.RunInterfaceView)
+	mux.HandleFunc("GET /api/run/a11y", s.RunA11y)
 	mux.HandleFunc("GET /api/run/attempts", s.RunAttempts)
 	mux.HandleFunc("GET /api/run/analysis", s.Analysis)
 	mux.HandleFunc("GET /api/run/logs", s.Logs)
@@ -242,6 +250,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/e2e/history", s.E2EHistory)
 	mux.HandleFunc("GET /api/e2e/errors", s.E2EErrors)
 	mux.HandleFunc("GET /api/e2e/errors/tests", s.E2EErrorTests)
+	mux.HandleFunc("GET /api/interface", s.Interface)
 	mux.HandleFunc("GET /api/flaky", s.Flaky)
 	mux.HandleFunc("GET /api/flaky/history", s.FlakyHistory)
 	mux.HandleFunc("GET /api/flaky/quarantine", s.QuarantineList)
@@ -255,6 +264,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/pr/context", s.PRContext)
 	mux.HandleFunc("GET /api/pr/runs", s.PRRuns)
 	mux.HandleFunc("GET /api/pr/e2e", s.PRE2E)
+	mux.HandleFunc("GET /api/pr/interface", s.PRInterface)
 	mux.HandleFunc("GET /api/run/workflow", s.RunWorkflow)
 	mux.HandleFunc("GET /api/repo/workflows", s.RepoWorkflows)
 	mux.HandleFunc("GET /api/run/graph", s.Graph)

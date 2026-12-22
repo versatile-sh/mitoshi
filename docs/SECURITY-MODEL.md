@@ -73,6 +73,15 @@ Optional (`platform.blobs`, `platform.logs`, see [CONFIG.md](CONFIG.md#blob-stor
 - **CSV.** The name of a test or a branch can be a spreadsheet formula. A cell that starts like one has an apostrophe in front of it, in every CSV file of these results.
 - **At rest.** `e2e_runs`, `e2e_tests` and `e2e_media` force row-level security with the tenant policy and are part of the erasure of a repository and of an organisation, together with the cached reading of each artifact. `tests.media: off` serves no media.
 
+## The interface files
+
+The files about [the interface and its accessibility](guide/30-interface-and-accessibility.md) come from the same artifacts and are treated in the same way: caps on files, lines, elements, text and memory, text without control codes, a spreadsheet cell that never starts a formula.
+
+- **What a collector sends.** Names, places and addresses of controls, to a file on the machine that runs the tests. It opens no connection, and it never writes the value of a field, a query string that is not one of its rules, a cookie or a header.
+- **What is kept of a result.** The HTML that an accessibility tool quotes is read for the role and the accessible name and then dropped. Values, numbers and e-mail addresses are not part of a name. A help address is kept only on the documented domain of the rules.
+- **Permission.** Views, controls and rules need `read_runs`; the text of a tool about an element needs `export` too.
+- **At rest.** `interface_runs` forces row-level security with the tenant policy and is part of the erasure of a repository and of an organisation. It is kept as long as the browser test results.
+
 ## The badge
 
 `GET /badge/<owner>/<repo>.svg` is the one route that gives a result without a session, for the repositories the operator lists under [`badges`](CONFIG.md#badges).
@@ -125,6 +134,7 @@ What each table of the database holds, and what ends a row of it. The erasure of
 | `chunk_embeddings` | Vectors of those excerpts, when embeddings are on | With the excerpt |
 | `blob_refs` | Address, size and kind of each stored object | With the log it belongs to; the hourly sweep then deletes the object |
 | `e2e_runs`, `e2e_tests`, `e2e_media` | Results, error text, steps and the index of screenshots and videos | `e2e_days` |
+| `interface_runs` | Which controls the tests of a run used, and the accessibility problems of its pages | `e2e_days` |
 | `test_quarantine` | Muted tests: who, when, why | When a person lifts it |
 | `audit` | The audit log | `audit_days` |
 | `audit_actors` | The salt that ties a name to its rows in the audit log | With the last of those rows |

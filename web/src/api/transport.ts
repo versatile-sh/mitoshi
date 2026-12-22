@@ -60,6 +60,8 @@ const ofRepository = new Set([
   'run/e2e',
   'run/e2e/compare',
   'run/e2e/timeline',
+  'run/interface',
+  'run/a11y',
 ])
 
 const demoFolder = (path: string, params: Route['params']): string | undefined => {
@@ -67,9 +69,11 @@ const demoFolder = (path: string, params: Route['params']): string | undefined =
   return demoFolders.find((name) => params?.repo === `versatile-sh/${name}`)
 }
 
+const fileName = (text: string): string => text.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
 const demoPath = ({ path, params }: Route): string => {
   const asked = (name: string, or = ''): string => String(params?.[name] ?? or)
-  if (params?.format === 'csv') return `demo/${path}.csv`
+  if (params?.format === 'csv') return `demo/${path}${asked('list') && `/${asked('list')}`}.csv`
   const folder = demoFolder(path, params)
   if (folder) return `demo/fleet/${folder}/${path}.json`
   const performance = performanceFile(path, params)
@@ -93,6 +97,7 @@ const demoPath = ({ path, params }: Route): string => {
     case 'pr/context':
     case 'pr/runs':
     case 'pr/e2e':
+    case 'pr/interface':
       return `demo/${path}-${asked('number', '0')}.json`
     case 'run/tests':
       return `demo/run/tests${demoVariant('live')}.json`
@@ -102,6 +107,8 @@ const demoPath = ({ path, params }: Route): string => {
       return `demo/${path}${demoVariant('live') || e2eVariant()}.json`
     case 'run/e2e/test':
       return `demo/run/e2e/test/${encodeURIComponent(asked('test'))}.json`
+    case 'run/interface/view':
+      return `demo/${path}/${fileName(asked('view')) || 'home'}.json`
     case 'e2e/tests':
       return `demo/e2e/tests-${asked('sort', 'failing')}.json`
     case 'e2e/errors/tests':

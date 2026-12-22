@@ -47,6 +47,8 @@ type Artifact struct {
 
 	Attempt int  `json:"-"`
 	Earlier bool `json:"-"`
+
+	Guest Guest `json:"-"`
 }
 
 func (a *Artifact) note(reason string, n int) {
@@ -97,6 +99,9 @@ func (c *collector) read(f zipfetch.File) error {
 		return err
 	}
 	if !zipfetch.IsZip(head[:n]) {
+		if c.out.Guest != nil {
+			c.out.Guest.File(io.NewSectionReader(f, 0, f.Size()), c.out.Name, &c.left)
+		}
 		c.file(io.NewSectionReader(f, 0, f.Size()), "")
 		return nil
 	}
@@ -104,6 +109,7 @@ func (c *collector) read(f zipfetch.File) error {
 	if err != nil {
 		return err
 	}
+	c.archive(x)
 	if _, ok := x.Lookup(BlobEntry); ok {
 		c.blob(x, "")
 		return nil
@@ -183,6 +189,7 @@ func (c *collector) nested(x *zipfetch.Index, name string, size int64) {
 		c.out.note(Reason(err), 1)
 		return
 	}
+	c.archive(inner)
 	if _, ok := inner.Lookup(BlobEntry); ok {
 		c.blob(inner, name)
 	}

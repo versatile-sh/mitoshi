@@ -16,6 +16,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/e2ereport"
 	"github.com/versatile-sh/mitoshi/internal/junit"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/uicover"
 	"github.com/versatile-sh/mitoshi/internal/vtcrun"
 	"github.com/versatile-sh/mitoshi/internal/zipfetch"
 )
@@ -189,6 +190,8 @@ type artifactRead struct {
 
 	Notes []model.CoverageNote `json:"notes,omitempty"`
 	E2E   *e2ereport.Artifact  `json:"e2e,omitempty"`
+
+	UI *uicover.Artifact `json:"-"`
 }
 
 type turn struct {
@@ -266,19 +269,22 @@ func (d *DiagSource) artifactTests(ctx context.Context, repo, base string, a wir
 	if err := t.take(ctx); err != nil {
 		return artifactRead{}, err
 	}
-	got = artifactRead{Cases: []model.TestCase{}, E2E: &e2ereport.Artifact{ID: a.ID, Name: a.Name, Size: a.Size}}
+	ui := uicover.NewCollector()
+	got = artifactRead{Cases: []model.TestCase{}, E2E: &e2ereport.Artifact{ID: a.ID, Name: a.Name, Size: a.Size, Guest: ui}}
 	if a.Size > junit.MaxArtifactBytes {
 		err = d.largeArtifact(ctx, base, a, got.E2E)
 	} else {
 		err = d.smallArtifact(ctx, base, a.ID, &got)
 	}
 	if err != nil {
-		return artifactRead{}, err
+		return artifactRead{UI: ui.Artifact(a.Name)}, err
 	}
 	if len(got.E2E.Reports) == 0 && len(got.E2E.Files) == 0 && len(got.E2E.Notes) == 0 {
 		got.E2E = nil
 	}
 	d.saveTests(ctx, repo, a.ID, got)
+	got.UI = ui.Artifact(a.Name)
+	d.saveInterface(ctx, repo, a.ID, got.UI)
 	return got, nil
 }
 

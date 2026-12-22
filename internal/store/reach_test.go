@@ -31,7 +31,7 @@ func reachArgs(ctx context.Context) map[reflect.Type]any {
 	args := map[reflect.Type]any{}
 	for _, v := range []any{
 		"acme/api", run, run.RunRef, base, 1, int64(1), true, time.Hour, entry, []string{"acme/api"}, []int64{1}, []model.Sample{mkSample(1, 1, base)},
-		model.Analysis{Run: run.RunRef, At: base}, model.E2ERecord{Ref: run.RunRef, At: base}, logs.Put{Ref: run.RunRef, JobID: 1}, logs.Query{Tenant: "acme", Repos: []string{"acme/api"}},
+		model.Analysis{Run: run.RunRef, At: base}, model.E2ERecord{Ref: run.RunRef, At: base}, model.UIRecord{Ref: run.RunRef}, logs.Put{Ref: run.RunRef, JobID: 1}, logs.Query{Tenant: "acme", Repos: []string{"acme/api"}},
 		retrieval.Query{Tenant: "acme", Repos: []string{"acme/api"}, Text: "error"}, retrieval.ModelRef{Model: "m", Dim: 1}, []float32{1},
 		[]retrieval.Embedding{{ChunkRef: retrieval.ChunkRef{Repo: "acme/api"}, Vector: []float32{1}}}, model.ActorMatch{Exact: []string{"a"}},
 	} {

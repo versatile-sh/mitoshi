@@ -63,6 +63,7 @@ describe('the pages of the menu', () => {
       'Browser tests',
       'Flaky tests',
       'Test profile',
+      'Interface',
       'Queue time',
       'CI cost',
       'Delivery',
@@ -83,6 +84,7 @@ describe('the pages of the menu', () => {
       'flaky',
       'profile',
       'e2e',
+      'interface',
       'logs',
       'trends',
       'queue',
@@ -113,7 +115,12 @@ describe('navSwitchOf', () => {
 
   it('keeps the repository when the other page can show one', () => {
     const s = navSwitchOf({ name: 'flaky', repo: 'o/r' })
-    expect(s?.views.map((v) => href(v.route))).toEqual(['#/e2e/o/r', '#/flaky/o/r', '#/profile/o/r'])
+    expect(s?.views.map((v) => href(v.route))).toEqual([
+      '#/e2e/o/r',
+      '#/flaky/o/r',
+      '#/profile/o/r',
+      '#/interface/o/r',
+    ])
   })
 
   it('is absent where there is nothing to switch to', () => {

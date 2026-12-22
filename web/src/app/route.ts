@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import { own } from '../lib/own'
 import { performanceHref, performanceRoute, type PerformanceRoute } from './performance'
 import { LAST_REPO_KEY, readStored, writeStored } from './persist'
+import { readSurface, writeSurface, type SurfaceFocus } from './surfaceFocus'
 
 export type LogFocus = { job?: number; step?: number; line?: number }
 
@@ -36,7 +37,8 @@ export type TestFilter = {
 }
 
 /** What the Tests tab of a run is showing: its view, its filters and the open test with the attempt on screen. */
-export type TestsFocus = TestFilter & { tool?: string; view?: TestView; test?: string; retry?: number }
+export type TestsFocus = TestFilter &
+  SurfaceFocus & { tool?: string; view?: TestView; test?: string; retry?: number }
 
 /** Timeline selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
 export type RunFocus = LogFocus & {
@@ -131,6 +133,7 @@ export type Route =
   | { name: 'flaky'; repo?: string }
   | { name: 'profile'; repo?: string }
   | { name: 'e2e'; repo?: string; tab?: E2ETab; spec?: string; error?: string; test?: string }
+  | { name: 'interface'; repo?: string }
   | PerformanceRoute
   | { name: 'failures'; query?: string }
   | { name: 'pick'; tab: PickTab; query?: string }
@@ -238,6 +241,7 @@ const testsFocus = (query: URLSearchParams): TestsFocus | null => {
     ...(q ? { q } : {}),
     ...(test ? { test } : {}),
     ...(test && retry !== null ? { retry } : {}),
+    ...readSurface(query),
   }
   return Object.keys(focus).length ? focus : null
 }
@@ -249,6 +253,7 @@ const testsQuery = (f: TestsFocus, q: URLSearchParams): void => {
   if (f.q) q.set('q', f.q)
   if (f.test) q.set('test', f.test)
   if (f.test && f.retry !== undefined) q.set('retry', String(f.retry))
+  writeSurface(f, q)
 }
 
 const e2eRoute = (parts: string[], query: URLSearchParams): Route => {
@@ -349,6 +354,8 @@ const parseHash = (hash: string): Route => {
   if (head === 'flaky')
     return parts.length >= 3 ? { name: 'flaky', repo: `${parts[1]}/${parts[2]}` } : { name: 'flaky' }
   if (head === 'e2e') return e2eRoute(parts, query)
+  if (head === 'interface')
+    return parts.length >= 3 ? { name: 'interface', repo: `${parts[1]}/${parts[2]}` } : { name: 'interface' }
   if (head === 'profile')
     return parts.length >= 3 ? { name: 'profile', repo: `${parts[1]}/${parts[2]}` } : { name: 'profile' }
   if ((head === 'pipelines' || head === 'runs') && parts.length < 3)
@@ -481,6 +488,8 @@ export const href = (r: Route): string => {
       return r.repo ? `#/profile/${r.repo}` : '#/profile'
     case 'e2e':
       return e2eHref(r)
+    case 'interface':
+      return r.repo ? `#/interface/${r.repo}` : '#/interface'
     case 'trends':
     case 'queue':
     case 'cost':
@@ -551,6 +560,7 @@ const followedPages: ReadonlySet<Route['name']> = new Set([
   'flaky',
   'profile',
   'e2e',
+  'interface',
   'queue',
   'failures',
   'pick',

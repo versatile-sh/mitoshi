@@ -28,6 +28,12 @@ func TestE2EDemoFilesFollowTheContract(t *testing.T) {
 		"e2e/history/*.json":     func() any { return new(E2EHistory) },
 		"e2e/errors.json":        func() any { return new(E2EErrors) },
 		"e2e/errors/*.json":      func() any { return new(E2EErrorTests) },
+
+		"interface.json":            func() any { return new(UIFleet) },
+		"run/interface.json":        func() any { return new(UIRunCoverage) },
+		"run/interface/view/*.json": func() any { return new(UIViewMap) },
+		"run/a11y.json":             func() any { return new(A11yRun) },
+		"pr/interface-*.json":       func() any { return new(UIPull) },
 	}
 	for glob, value := range cases {
 		files, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(glob)))

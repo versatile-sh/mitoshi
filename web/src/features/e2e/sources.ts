@@ -14,12 +14,13 @@ type Facts = {
   watched: boolean
   hasLive: boolean
   hasUnit: boolean
+  more?: readonly Source[]
   focus: Pick<TestsFocus, 'tool' | 'test'>
 }
 
 type Source = { value: string; label: string }
 
-/** The sources of the Tests tab in an order that does not change while results arrive, and the one to show: what the address asks for, else live results while the run goes, else the report. A run that ended keeps its live results for the reader who watched it, for an address that names them, and for a run without a report. */
+/** The sources of the Tests tab in an order that does not change while results arrive, and the one to show: what the address asks for, else live results while the run goes, else the report. A run that ended keeps its live results for the reader who watched it, for an address that names them, and for a run without a report. `more` are the views that stand after them. */
 export const sourcesOf = ({
   report,
   unread,
@@ -27,6 +28,7 @@ export const sourcesOf = ({
   watched,
   hasLive,
   hasUnit,
+  more = [],
   focus,
 }: Facts): { sources: Source[]; source: string | undefined; live: boolean } => {
   const runs = report?.runs ?? []
@@ -37,6 +39,7 @@ export const sourcesOf = ({
     ...runs.map((r) => ({ value: r.framework as string, label: frameworkLabel[r.framework] })),
     ...(live && runs.length === 0 ? [{ value: REPORT, label: 'Report' }] : []),
     ...(hasUnit ? [{ value: UNIT, label: 'Unit' }] : []),
+    ...more,
   ]
   const { tool, test } = focus
   const loose = tool === LIVE || tool === REPORT

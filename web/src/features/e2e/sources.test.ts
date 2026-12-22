@@ -32,6 +32,19 @@ const pick = (over: Partial<Parameters<typeof sourcesOf>[0]> = {}) =>
 const values = (over: Parameters<typeof pick>[0]) => pick(over).sources.map((s) => s.value)
 
 describe('sourcesOf', () => {
+  it('puts the other views of the tests last, and opens one only when the address names it', () => {
+    const more = [{ value: 'interface', label: 'Interface' }]
+    expect(values({ over: true, hasLive: false, hasUnit: true, more })).toEqual([
+      'playwright',
+      'unit',
+      'interface',
+    ])
+    expect(pick({ over: true, hasLive: false, more }).source).toBe('playwright')
+    expect(pick({ more, focus: { tool: 'interface' } }).source).toBe('interface')
+    expect(pick({ over: true, hasLive: false, report: empty, more }).source).toBe('interface')
+    expect(pick({ over: true, hasLive: false, focus: { tool: 'interface' } }).source).toBe('playwright')
+  })
+
   describe('while the run goes', () => {
     it('opens on what comes live, beside each tool that reported', () => {
       expect(pick({ report: report({ machines }), hasUnit: true })).toEqual({

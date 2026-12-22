@@ -59,6 +59,7 @@ func (p *postgres) repoSpellings(ctx context.Context, tenant, repo string) ([]st
 		rows, err := tx.Query(ctx, `SELECT repo FROM runs WHERE tenant = $1 AND lower(repo) = lower($2)
 			UNION SELECT repo FROM job_logs WHERE tenant = $1 AND lower(repo) = lower($2)
 			UNION SELECT repo FROM e2e_runs WHERE tenant = $1 AND lower(repo) = lower($2)
+			UNION SELECT repo FROM interface_runs WHERE tenant = $1 AND lower(repo) = lower($2)
 			UNION SELECT repo FROM test_results WHERE tenant = $1 AND lower(repo) = lower($2)
 			UNION SELECT repo FROM test_quarantine WHERE tenant = $1 AND lower(repo) = lower($2)`, tenant, repo)
 		if err != nil {
@@ -123,7 +124,7 @@ func (p *postgres) EraseRepo(ctx context.Context, repo string, dry bool) (Erasur
 	byRepo := func(table string) eraseStep {
 		return eraseStep{table: table, where: "tenant = $1 AND repo = ANY($2)", args: []any{tenant, spellings}}
 	}
-	steps := []eraseStep{byRepo("log_chunks"), byRepo("sample_chunks"), byRepo("samples"), byRepo("analyses"), byRepo("run_completions"), byRepo("test_quarantine"), byRepo("test_results"), byRepo("e2e_media"), byRepo("e2e_tests"), byRepo("e2e_runs")}
+	steps := []eraseStep{byRepo("log_chunks"), byRepo("sample_chunks"), byRepo("samples"), byRepo("analyses"), byRepo("run_completions"), byRepo("test_quarantine"), byRepo("test_results"), byRepo("e2e_media"), byRepo("e2e_tests"), byRepo("e2e_runs"), byRepo("interface_runs")}
 	if vec, err := p.tableExists(ctx, "chunk_embeddings"); err != nil {
 		return rep, err
 	} else if vec {
@@ -154,7 +155,7 @@ func (p *postgres) EraseTenant(ctx context.Context, tenant string, dry bool) (Er
 	steps := []eraseStep{
 		byTenant("log_chunks"), byTenant("sample_chunks"), byTenant("samples"), byTenant("analyses"),
 		byTenant("run_completions"), byTenant("test_quarantine"), byTenant("test_results"),
-		byTenant("e2e_media"), byTenant("e2e_tests"), byTenant("e2e_runs"),
+		byTenant("e2e_media"), byTenant("e2e_tests"), byTenant("e2e_runs"), byTenant("interface_runs"),
 	}
 	if vec, err := p.tableExists(ctx, "chunk_embeddings"); err != nil {
 		return rep, err

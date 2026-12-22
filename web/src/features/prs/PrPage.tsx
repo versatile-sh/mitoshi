@@ -25,6 +25,7 @@ import { rollupParts, rollupSummary, rollupText, statCells, treeSummary, workflo
 import { PrActions } from '../actions/PrActions'
 import { usePullTests } from '../e2e/compareApi'
 import { type SilentHead, useHead } from './head'
+import { usePullInterface } from '../interface/interfaceApi'
 import { canParseHtml, HtmlBody } from './HtmlBody'
 import { PrBody } from './PrBody'
 import { PrFindings } from './PrAside'
@@ -205,15 +206,16 @@ type OverviewProps = {
   followed: RunSummary[] | undefined
   context: PrContext | undefined
   tests: PrTestsProps['answer']
+  ui: PrTestsProps['ui']
   now: number
 }
 
-const Overview = ({ data, silent, followed, context, tests, now }: OverviewProps) => {
+const Overview = ({ data, silent, followed, context, tests, ui, now }: OverviewProps) => {
   const { pr } = data
   const delta = followed ? baseDelta(data, followed) : null
   const deltas = new Map((delta?.workflows ?? []).map((w) => [w.workflow.toLowerCase(), w]))
   const nodes = workflowTree(data)
-  const placed = tests.currentData !== undefined || tests.isError
+  const placed = (tests.currentData !== undefined || tests.isError) && ui !== undefined
   return (
     <>
       <PrVerdict verdict={verdictOf(pr, context, silent !== null)} detail={data} />
@@ -231,7 +233,7 @@ const Overview = ({ data, silent, followed, context, tests, now }: OverviewProps
             >
               <PrWorkflows nodes={nodes} pr={pr} now={now} silent={silent} deltas={deltas} />
             </Cell>
-            <PrTests answer={tests} now={now} />
+            <PrTests answer={tests} ui={ui} now={now} />
             <Description key={String(placed)} pr={pr} context={placed ? context : undefined} />
           </>
         }
@@ -267,6 +269,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
   const { data, isLoading, isError, error, refetch } = usePrQuery({ repo: route.repo, number: route.number })
   const ctx = usePrContextQuery({ repo: route.repo, number: route.number })
   const tests = usePullTests({ repo: route.repo, number: route.number })
+  const ui = usePullInterface({ repo: route.repo, number: route.number })
   const context: PrContext | undefined = ctx.data ?? (ctx.isError ? UNAVAILABLE : undefined)
   const head = useHead({ repo: route.repo, number: route.number }, data, context)
   const view: PrView = route.tab ?? 'overview'
@@ -347,6 +350,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
             followed={head.followed}
             context={context}
             tests={tests}
+            ui={ui}
             now={now}
           />
         )}

@@ -64,7 +64,8 @@ type Retention struct {
 	E2E      time.Duration
 }
 
-// Swept counts the rows one sweep removed per kind; Runs includes the analyses and Logs the indexed log lines, E2E the browser test results.
+// Swept counts the rows one sweep removed per kind; Runs includes the analyses and Logs the indexed log lines, E2E the browser test results
+// with what they left about the interface.
 type Swept struct {
 	Samples int `json:"samples"`
 	Runs    int `json:"runs"`
@@ -120,6 +121,12 @@ func (r Retention) Sweep(ctx context.Context, s model.Store, now time.Time) (Swe
 	}
 	if tp, ok := s.(TokenPruner); ok && r.Audit > 0 {
 		if out.Tokens, err = tp.PruneTokens(ctx, now.Add(-r.Audit)); err != nil {
+			return out, err
+		}
+	}
+	if us, ok := s.(model.UIStore); ok && r.E2E > 0 {
+		n, err := us.PruneUI(ctx, now.Add(-r.E2E))
+		if out.E2E += n; err != nil {
 			return out, err
 		}
 	}

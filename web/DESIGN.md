@@ -306,7 +306,7 @@ Insights, Failures, Logs, Repositories and Pull requests answer for every follow
 
 A menu is read many times a day, so it is short, it names questions and it never moves.
 
-- **At most ten entries**, in three groups divided by a line with no headings and nothing to fold (`navGroups`, `src/shell/nav.ts`; a test fails on the eleventh). A new page is first a view of the entry that answers the same question: Runs (CI, Local), Tests (Browser, Flaky, Profile), Performance (Trends, Queue, Cost, Delivery, Tuning).
+- **At most ten entries**, in three groups divided by a line with no headings and nothing to fold (`navGroups`, `src/shell/nav.ts`; a test fails on the eleventh). A new page is first a view of the entry that answers the same question: Runs (CI, Local), Tests (Browser, Flaky, Profile, Interface), Performance (Trends, Queue, Cost, Delivery, Tuning).
 - **The views of an entry are a switch beside the title** (`PageViews`, fed by `navSwitchOf`). The title is the name of the entry and neither moves when the view changes (`e2e/menu.e2e.ts`). A repository picked on one view stays picked on the next one that can show it. A page with views of its own (Home) passes `views` to `Page`, so every head has the same shape: title, switch, filters, and the actions at the end.
 - **A view is still a page.** It keeps its address, its help and its breadcrumb, and the command palette lists it under its full name (`label`, "Queue time"). The switch uses the short one (`short`, "Queue").
 - **A count in the menu asks for attention now**: the runs in progress and the failures. A total that is only information (repositories, open pull requests, findings) belongs on its page.
@@ -404,6 +404,28 @@ The Tests tab of a run, the page `#/e2e` and the history of one test. The first 
 - **No repository opens by itself.** `#/e2e` shows every followed repository, whatever tab the address asks for; the `Picker` in the header narrows it. `route.test.ts` holds the bare address to that.
 - **Empty states.** A longer time range is offered first, then the setup guide. A server without a store gets the command that adds one.
 - **Results of the assistant** reuse the rows of these pages. They sit in a `page` container of their own (`.genui-e2e`), so a narrow chat gets the phone layout of the rows, not a squeezed table.
+
+## Interface and accessibility
+
+Two views of the Tests tab, the map of one view of the application, the page `#/interface` and a part of the pull request (`src/features/interface`). They answer two questions: which control needs a test, and which accessibility problem is new.
+
+| Panel | Size | What holds the height |
+| --- | --- | --- |
+| Run, Tests tab, Interface: Views, Controls | `fill`; `grow` on a window under 64rem by 48rem | the kit body scrolls; the figures, the note and the filters stay above it. Without room the page scrolls and the list is whole |
+| Run, Tests tab, Accessibility: Problems, Rules, Fixed, To review | as Interface | a problem opens under its row, so the list keeps its place |
+| One view: Map, Controls | two `fill` panels in a frame, 4 to 3 with at least 25.5rem for the list, which its four filters need; `grow` in a frame that `is-whole` on a window under 64rem by 44rem | each panel scrolls by itself, and both stand there while the answer is on its way. Without room the page scrolls, and the map and the list are whole |
+| `#/interface`: Controls in use, Newest runs | `m`, side by side from 52rem and at least 23rem tall, so a longer legend moves nothing; `flow` with a reason without room | the chart fills its panel and the table scrolls in the kit body. Without room the page scrolls and the table is whole |
+| `#/interface`: Least covered views, Recurring problems | `fill` in a frame, in the same two columns; `grow` without room | the kit body scrolls. Without room the page scrolls and both lists are whole |
+
+- **An address keeps its end.** A view that is too long for its row loses the middle of its address (`ViewName`), because the query or the last step tells it from its neighbours; the tooltip has all of it, and on a phone it takes two lines.
+- **The map reads without colour.** A used control is a filled box with a solid line, an unused one is empty with a dashed line, and a problem is a triangle in the corner. The same small box marks a control in every list, so one key explains both. A box has its name when there is room for it; its tooltip and its accessible name say what the control is and what is known about it.
+- **The boxes of a map fit together.** It draws the page as the one test with the most controls in front of it had it. What stood there at other times is a layer (`Other states of the page`), and so is each dialog, menu or popover; under such a layer the page stays as faint outlines. A control that is chosen in the list opens its own layer and window size.
+- **The map is one stop for the keyboard.** It is a `listbox`: left and right follow the reading order and reach every box, up and down go to the nearest one, Home and End to the ends, and Enter opens the control. The list scrolls to what the map chose and the map to what the list chose; the panel in use stays still.
+- **A small box lies over a large one**, so what is inside can be pointed at. The map draws at most 1000 boxes and says so; the list has every control.
+- **A control opens on its tests**: those that used it or, when none did, those that open the view and could use it. A test that the run lists is a link, and Back returns to the open control.
+- **No score.** The figures are counts and one share, and each says of what. Only what the base can tell is called new; without a base the figures read `Not available` with the reason. What the tool leaves for a person to judge is in no figure and has its own list.
+- **The fleet page opens no repository by itself.** The chart has one line for each workflow, at most eight, coloured in the order of their names, so a new number never changes a colour. The table beside it carries the swatch of each line and is its legend.
+- **In a pull request** the interface follows the comparison of the browser tests, in the same panel: one sentence with what needs a look, then how the whole stands, with the links to both views. A count of zero is left out, unless all are zero.
 
 ## Flaky, queue, cost and webhook panels
 

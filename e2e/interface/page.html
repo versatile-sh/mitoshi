@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orders</title>
+    <style>
+      body { font: 16px sans-serif; margin: 24px; }
+      button, input { font: inherit; }
+      iframe { border: 0; width: 320px; height: 60px; }
+    </style>
+  </head>
+  <body>
+    <nav><a href="/">Orders</a> <a href="/help">Help</a></nav>
+    <main></main>
+    <x-feedback></x-feedback>
+    <script>
+      customElements.define('x-feedback', class extends HTMLElement {
+        constructor() {
+          super()
+          this.attachShadow({ mode: 'open' }).innerHTML = '<button>Give feedback</button>'
+        }
+      })
+      const row = (id) =>
+        `<tr><td>Order ${id}</td><td><a href="/orders/${id}">Open</a></td><td><button>Archive order ${id}</button></td></tr>`
+      const list = `
+        <h1>Orders</h1>
+        <label>Search orders <input type="search" /></label>
+        <button onclick="edit.showModal()">New order</button>
+        <button disabled>Export</button>
+        <table>${[1042, 7, 318].map(row).join('')}</table>
+        <dialog id="edit" aria-label="New order">
+          <label>Customer <input /></label>
+          <button onclick="edit.close()">Cancel</button>
+          <button onclick="edit.close()">Create</button>
+        </dialog>`
+      const order = `
+        <h1>Order</h1>
+        <button onclick="this.textContent = 'Paid'">Pay</button>
+        <button>Refund</button>
+        <iframe title="Rating" src="/rating"></iframe>`
+      document.querySelector('main').innerHTML = location.pathname === '/' ? list : order
+    </script>
+  </body>
+</html>
