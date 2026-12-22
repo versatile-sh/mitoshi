@@ -267,6 +267,7 @@ button.segmented-item {
   inline-size: max-content;
   max-inline-size: 18rem;
   padding: var(--space-2) var(--space-3);
+  overflow-wrap: anywhere;
   border-radius: var(--radius-key);
   background: var(--tip-bg);
   color: var(--tip-fg);
