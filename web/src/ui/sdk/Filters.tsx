@@ -1,5 +1,12 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { filterHits, filterSummary, filtersTrigger, type FilterField, type FiltersProps } from '../Filters'
+import {
+  filterHint,
+  filterHits,
+  filterSummary,
+  filtersTrigger,
+  type FilterField,
+  type FiltersProps,
+} from '../Filters'
 import { Icon } from '../Icon'
 import type { OpenOnMount } from '../lazy'
 import { OptionList, PickPanel } from './MultiSelect'
@@ -48,7 +55,7 @@ const First = ({ fields, onChange, onClear, onOpen }: FirstProps) => {
           type="text"
           autoComplete="off"
           spellCheck={false}
-          placeholder="Branch, event, person…"
+          placeholder={filterHint(fields)}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
