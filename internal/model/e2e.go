@@ -272,13 +272,15 @@ type E2ETestDetail struct {
 }
 
 // E2EFailureGroup is one cause shared by failed attempts: ID hashes the normalised first error under rule version Rule.
-// Message is that normalised text, untrusted, and empty when the caller may not read errors; Count is failed attempts, Tests the affected test ids.
+// Message is that normalised text, untrusted, and empty when the caller may not read errors; Count is failed attempts, DurationMS their time, nil without times, Tests the affected test ids.
 type E2EFailureGroup struct {
 	ID      string   `json:"id"`
 	Rule    int      `json:"rule"`
 	Message string   `json:"message,omitempty"`
 	Count   int      `json:"count"`
 	Tests   []string `json:"tests"`
+
+	DurationMS *int64 `json:"duration_ms"`
 }
 
 // E2ERun is the merged report of one tool in one run attempt. Limited says the source cannot show attempts, steps or media; Unavailable names each missing fact.

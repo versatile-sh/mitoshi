@@ -44,11 +44,12 @@ func TestE2EStoreListsTheCausesOfEachRun(t *testing.T) {
 		if want := []int64{3, 2, 2, 1}; more || !reflect.DeepEqual(runIDs(list), want) {
 			t.Fatalf("runs = %v more %v, want %v", runIDs(list), more, want)
 		}
+		name := []model.E2ETestName{{ID: "t1", Spec: "a.spec.ts", Project: "chromium", TitlePath: []string{"adds"}}}
 		for i, want := range []model.E2ERunFailures{
-			{Run: clean.Summary(clean.Runs[0].Run), Groups: clean.Runs[0].Run.FailureGroups},
-			{Run: two.Summary(two.Runs[0].Run), Groups: two.Runs[0].Run.FailureGroups},
-			{Run: two.Summary(two.Runs[1].Run), Groups: two.Runs[1].Run.FailureGroups},
-			{Run: one.Summary(one.Runs[0].Run), Groups: one.Runs[0].Run.FailureGroups},
+			{Run: clean.Summary(clean.Runs[0].Run), Groups: clean.Runs[0].Run.FailureGroups, Tests: []model.E2ETestName{}},
+			{Run: two.Summary(two.Runs[0].Run), Groups: two.Runs[0].Run.FailureGroups, Tests: []model.E2ETestName{}},
+			{Run: two.Summary(two.Runs[1].Run), Groups: two.Runs[1].Run.FailureGroups, Tests: name},
+			{Run: one.Summary(one.Runs[0].Run), Groups: one.Runs[0].Run.FailureGroups, Tests: name},
 		} {
 			if !reflect.DeepEqual(list[i], want) {
 				t.Errorf("%d = %+v\nwant %+v", i, list[i], want)

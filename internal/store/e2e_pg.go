@@ -74,13 +74,13 @@ func (p *postgres) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 		if err != nil {
 			return err
 		}
-		n := len(r.Run.Tests)
-		r.Run.Tests = nil
-		report, err := json.Marshal(r.Run)
+		brief, err := json.Marshal(briefOf(rec, r))
 		if err != nil {
 			return err
 		}
-		brief, err := json.Marshal(briefOf(rec, r))
+		n := len(r.Run.Tests)
+		r.Run.Tests = nil
+		report, err := json.Marshal(r.Run)
 		if err != nil {
 			return err
 		}

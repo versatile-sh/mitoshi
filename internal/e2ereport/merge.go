@@ -604,6 +604,7 @@ func groups(records []model.E2ETestRecord) []model.E2EFailureGroup {
 				g.Message = causeOf(a.Errors, a.Media)
 			}
 			g.Count++
+			g.DurationMS = plus(g.DurationMS, a.DurationMS)
 			if n := len(g.Tests); n == 0 || g.Tests[n-1] != t.Test.ID {
 				g.Tests = append(g.Tests, t.Test.ID)
 			}

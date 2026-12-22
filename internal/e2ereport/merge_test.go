@@ -136,7 +136,7 @@ func TestPlaywrightJSONKeepsProjectsApartAndFindsItsMedia(t *testing.T) {
 	if m := a.Media[2]; m.Kind != model.E2EMediaTrace || m.Available || m.Reason != model.E2EMediaMissing {
 		t.Errorf("trace = %+v", m)
 	}
-	if g := r.Run.FailureGroups; len(g) != 1 || g[0].Message != "Error: boom <n>" || g[0].Count != 1 {
+	if g := r.Run.FailureGroups; len(g) != 1 || g[0].Message != "Error: boom <n>" || g[0].Count != 1 || *g[0].DurationMS != 1200 {
 		t.Errorf("groups = %+v", g)
 	}
 }

@@ -167,7 +167,8 @@
      "count": 1,
      "tests": [
       "d878d56625f0375c46785f8a2136db04"
-     ]
+     ],
+     "duration_ms": null
     }
    ]
   }

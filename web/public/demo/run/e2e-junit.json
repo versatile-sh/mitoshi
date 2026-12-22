@@ -552,7 +552,8 @@
      "count": 3,
      "tests": [
       "ea9c3f6d3e0c34f917334f1b7ab7a895"
-     ]
+     ],
+     "duration_ms": 22350
     },
     {
      "id": "a01b22884831e283",
@@ -561,7 +562,8 @@
      "count": 3,
      "tests": [
       "3894cdafc802da9e7090e580471f10a5"
-     ]
+     ],
+     "duration_ms": 7020
     },
     {
      "id": "7eec9004b6671f83",
@@ -570,7 +572,8 @@
      "count": 1,
      "tests": [
       "9dfa2ec86c9f9c35a6307b106fa2df0d"
-     ]
+     ],
+     "duration_ms": null
     }
    ]
   }

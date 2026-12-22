@@ -32,7 +32,7 @@ type e2eBrief struct {
 func briefOf(rec model.E2ERecord, runs ...model.E2ERunRecord) e2eBrief {
 	b := e2eBrief{Version: briefVersion, At: rec.At, Runs: []model.E2ERunFailures{}}
 	for _, r := range runs {
-		b.Runs = append(b.Runs, model.E2ERunFailures{Run: rec.Summary(r.Run), Groups: r.Run.FailureGroups})
+		b.Runs = append(b.Runs, rec.Failures(r.Run))
 	}
 	return b
 }
