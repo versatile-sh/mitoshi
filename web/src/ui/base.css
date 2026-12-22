@@ -100,13 +100,6 @@ textarea {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-}
-*:hover,
-*:focus-within {
-  scrollbar-color: var(--scroll-thumb) transparent;
-}
-:is(.cell-body, .dt-wrap, .excerpt, .inspect-json, .codeblock-pre, .genui-log-text) {
   scrollbar-color: var(--scroll-thumb) transparent;
 }
 .fade-end::after {
