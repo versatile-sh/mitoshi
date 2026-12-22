@@ -195,6 +195,9 @@ button.e2e-row-name {
 .e2e-row-test:is(:hover, .is-open) .e2e-row-go {
   color: var(--fg);
 }
+.e2e-row-test:has(.e2e-row-go) a.ln-name {
+  text-decoration: none;
+}
 .ln-table :is(.e2e-row-test, .e2e-row-spec) > td {
   block-size: auto;
   vertical-align: top;

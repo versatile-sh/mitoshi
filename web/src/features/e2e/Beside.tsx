@@ -24,7 +24,7 @@ type BesideProps = {
   className?: string
 }
 
-/** A list with what is open beside it, or over it when not `beside`: each side scrolls by itself, and the row `is-open` stays in sight. `asked` says that the address names what is open, which a narrow window waits for. */
+/** A list with what is open beside it, or over it when not `beside`; each side scrolls by itself. `asked` says that the address names what is open: only then a narrow window opens it, and only then the list moves to its row. */
 export const Beside = ({
   id,
   label,
@@ -42,12 +42,13 @@ export const Beside = ({
 }: BesideProps) => {
   const open = opened !== null && opened !== undefined
   const shown = beside && open
+  const sought = shown && asked ? openId : undefined
   useEffect(
-    function keepOpenRowInSight() {
-      if (!shown || openId === undefined) return
+    function bringAskedRowInSight() {
+      if (sought === undefined) return
       document.getElementById(id)?.querySelector('.is-open')?.scrollIntoView({ block: 'nearest' })
     },
-    [id, openId, shown],
+    [id, sought],
   )
   return (
     <>
