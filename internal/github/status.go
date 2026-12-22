@@ -35,7 +35,7 @@ func (c *Client) Status(ctx context.Context, source string) Status {
 	st := Status{Source: source}
 	resp, err := c.Get(ctx, "/rate_limit")
 	if err != nil {
-		st.Problem = problemOf(err)
+		st.Problem = ProblemOf(err)
 		return st
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -88,7 +88,11 @@ func splitScopes(raw string) []string {
 	return out
 }
 
-func problemOf(err error) string {
+// ProblemNotFound is what ProblemOf calls a repository GitHub does not show to the token.
+const ProblemNotFound = "http_404"
+
+// ProblemOf names a failed GitHub request: rate_limited, bad_credentials, http_<status> or unreachable.
+func ProblemOf(err error) string {
 	var rl *RateLimitError
 	var api *APIError
 	switch {

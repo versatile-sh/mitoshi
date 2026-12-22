@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
+	"sync"
 	"time"
 )
 
-const viewerReposPath = "/user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100"
-
-var errEnough = errors.New("github: enough repositories")
+const (
+	viewerReposPath = "/user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100"
+	firstPages      = 2
+)
 
 // ViewerRepo is one repository the token's user can see.
 type ViewerRepo struct {
@@ -20,27 +23,47 @@ type ViewerRepo struct {
 	PushedAt time.Time `json:"pushed_at"`
 }
 
+func (c *Client) viewerRepoPage(ctx context.Context, path string) (repos []ViewerRepo, next string, err error) {
+	body, next, err := c.getBody(ctx, path)
+	if err != nil {
+		return nil, "", err
+	}
+	if json.Unmarshal(body, &repos) != nil {
+		return nil, "", errors.New("github: decoding response failed")
+	}
+	return repos, next, nil
+}
+
 // ViewerRepos lists the repositories the token's user owns, collaborates on or reaches through an organization, most recently pushed first.
-// It stops after limit repositories (0 means no limit) and reports whether more were left.
+// It reads the first two pages at the same time, stops after limit repositories (0 means no limit) and reports whether more were left.
 func (c *Client) ViewerRepos(ctx context.Context, limit int) ([]ViewerRepo, bool, error) {
-	var out []ViewerRepo
-	more := false
-	err := c.GetPages(ctx, viewerReposPath, func(body []byte) error {
-		var page []ViewerRepo
-		if err := json.Unmarshal(body, &page); err != nil {
-			return errors.New("github: decoding response failed")
-		}
-		for _, r := range page {
-			if limit > 0 && len(out) >= limit {
-				more = true
-				return errEnough
+	ctx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	var first [firstPages][]ViewerRepo
+	var links [firstPages]string
+	var wg sync.WaitGroup
+	for i := range first {
+		wg.Go(func() {
+			var err error
+			if first[i], links[i], err = c.viewerRepoPage(ctx, viewerReposPath+"&page="+strconv.Itoa(i+1)); err != nil {
+				stop(err)
 			}
-			out = append(out, r)
-		}
-		return nil
-	})
-	if err != nil && !errors.Is(err, errEnough) {
+		})
+	}
+	wg.Wait()
+	if err := context.Cause(ctx); err != nil {
 		return nil, false, err
 	}
-	return out, more, nil
+	out, next := append(first[0], first[1]...), links[1]
+	for pages := firstPages; next != "" && pages < maxPages && (limit <= 0 || len(out) < limit); pages++ {
+		page, link, err := c.viewerRepoPage(ctx, next)
+		if err != nil {
+			return nil, false, err
+		}
+		out, next = append(out, page...), link
+	}
+	if limit > 0 && len(out) > limit {
+		return out[:limit], true, nil
+	}
+	return out, next != "", nil
 }
