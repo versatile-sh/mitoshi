@@ -177,7 +177,8 @@ func (s *Handlers) PR(w http.ResponseWriter, r *http.Request) {
 		}
 		pr.Checks = model.Rollup(checks)
 	}
-	httpx.WriteJSON(w, http.StatusOK, model.PRDetail{PR: pr, Runs: s.runsOfChecks(repo, checks), Checks: checks})
+	pr.Repo = repo
+	httpx.WriteJSON(w, http.StatusOK, model.PRDetail{PR: pr, Runs: s.runsOfHead(ctx, src, pr, checks), Checks: checks})
 }
 
 func (s *Handlers) runsOfChecks(repo string, checks []model.Check) []model.RunSummary {

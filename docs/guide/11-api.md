@@ -40,6 +40,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/overview` | Repository cards and a summary; `org=` keeps one organization |
 | `GET /api/me/preferences`, `PUT /api/me/preferences` | The signed-in person's workspace: organization and favourites |
 | `GET /api/prs`, `GET /api/pr` | Pull requests with check rollups |
+| `GET /api/pr/runs` | The workflow runs of the branch of a pull request, commit by commit |
 | `GET /api/pr/files`, `GET /api/pr/context` | Changed files with patches; closing issues and review state |
 | `GET /api/run/e2e/compare`, `/api/pr/e2e` | What a run, or the runs of a pull request, did to the browser tests: new, known and fixed failures, flaky tests, tests that were added or are gone |
 | `GET /api/run/workflow` | Workflow file of a run at its commit |

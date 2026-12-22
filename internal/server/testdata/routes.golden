@@ -45,6 +45,7 @@ GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
+GET /api/pr/runs
 GET /api/pr/e2e
 GET /api/run/workflow
 GET /api/repo/workflows
@@ -139,6 +140,7 @@ GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
+GET /api/pr/runs
 GET /api/pr/e2e
 GET /api/run/workflow
 GET /api/repo/workflows
@@ -254,6 +256,7 @@ GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
+GET /api/pr/runs
 GET /api/pr/e2e
 GET /api/run/workflow
 GET /api/repo/workflows
@@ -386,6 +389,7 @@ GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
+GET /api/pr/runs
 GET /api/pr/e2e
 GET /api/run/workflow
 GET /api/repo/workflows
@@ -503,6 +507,7 @@ GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
+GET /api/pr/runs
 GET /api/pr/e2e
 GET /api/run/workflow
 GET /api/repo/workflows

@@ -82,6 +82,36 @@ type PRContextSource interface {
 	PullRequestContext(ctx context.Context, repo string, number int) (PRContext, error)
 }
 
+// PRBranch is the branch of a pull request with its newest runs, newest first and without their jobs; Subjects holds the first line of the message of each commit, and More says that the provider has older runs.
+type PRBranch struct {
+	Name     string
+	HeadSHA  string
+	Runs     []Run
+	Subjects map[string]string
+	More     bool
+}
+
+// PRRunsSource reads the workflow runs of a pull request: those of its branch, whatever the commit, and those of one commit.
+type PRRunsSource interface {
+	PullRequestBranch(ctx context.Context, repo string, number int) (PRBranch, error)
+	CommitRuns(ctx context.Context, repo, sha string) ([]Run, error)
+}
+
+// PRCommit is one commit of the branch of a pull request with the runs it started, newest first; Head marks the latest commit.
+type PRCommit struct {
+	SHA     string       `json:"sha"`
+	Subject string       `json:"subject,omitempty"`
+	Head    bool         `json:"head"`
+	Runs    []RunSummary `json:"runs"`
+}
+
+// PRRuns is the body of GET /api/pr/runs: the latest commit first, even when nothing ran on it, then the others, newest run first.
+type PRRuns struct {
+	Branch  string     `json:"branch"`
+	Commits []PRCommit `json:"commits"`
+	More    bool       `json:"more"`
+}
+
 // RepoWorkflow is one workflow of a repository as the provider registers it; State is "active" or a disabled reason.
 type RepoWorkflow struct {
 	ID       int64  `json:"id"`
