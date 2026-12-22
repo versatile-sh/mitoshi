@@ -20,7 +20,9 @@ export const Chip = ({ icon, children, onRemove, removeLabel }: ChipProps) =>
   ) : (
     <span className="chip">
       {icon ? <Icon name={icon} size={12} /> : null}
-      {children}
+      <span className="chip-text truncate" title={typeof children === 'string' ? children : undefined}>
+        {children}
+      </span>
     </span>
   )
 
