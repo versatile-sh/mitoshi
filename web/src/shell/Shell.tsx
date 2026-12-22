@@ -12,6 +12,7 @@ import { usePreferencesSync } from '../features/workspace/sync'
 import { Drawer, OrgScope, PageHold, PageTools, PageTop, PageViews, Segmented, useFold } from '../ui'
 import { AssistantLayer } from '../features/assistant/AssistantLayer'
 import { openAssistant } from '../features/assistant/panel'
+import { ContextLayer } from '../features/context/ContextLayer'
 import { HelpLayer } from '../features/help/HelpLayer'
 import { SetupLayer } from '../features/onboarding/SetupLayer'
 import { CommandPalette } from './CommandPalette'
@@ -146,6 +147,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
           <PageScrollbar of={content} />
         </div>
         <CommandPalette />
+        <ContextLayer />
         <ShortcutsSheet open={help} onClose={() => dispatch(setHelp(false))} />
         <HelpLayer />
         <SetupLayer />
