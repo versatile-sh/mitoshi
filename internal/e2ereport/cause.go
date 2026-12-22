@@ -17,6 +17,8 @@ const maxGroup = 512
 
 var (
 	ownTimeout = regexp.MustCompile(`^(?:Error: )?(?:Test|"[^"]+" hook|Fixture "[^"]+"|Worker teardown) timeout of \S+ exceeded`)
+	named      = regexp.MustCompile(`^[A-Z]?\w*(?:Error|Exception): `)
+	placed     = regexp.MustCompile(`^\S+:\d+:\d+ `)
 	expected   = regexp.MustCompile(`^Expected(?: \w+)*:`)
 	idle       = regexp.MustCompile(`^waiting for (?:fonts|element|scheduled)\b`)
 	vague      = regexp.MustCompile(`expect\((?:received|response)\)|expected <value> |waiting on the predicate`)
@@ -97,6 +99,23 @@ func firstLine(s string) string {
 	return ""
 }
 
+func headline(e model.E2EError) (first, details string) {
+	first = firstLine(e.Message)
+	if first == "" {
+		return "", ""
+	}
+	vague := placed.MatchString(first) || ownTimeout.MatchString(first)
+	rest := e.Stack
+	for l := range strings.Lines(e.Stack) {
+		rest = rest[len(l):]
+		if l = squeeze(l); named.MatchString(l) && (vague || strings.HasSuffix(l, ": "+first)) {
+			rest, _, _ = strings.Cut(rest, "Retry #")
+			return l, rest
+		}
+	}
+	return first, e.Message
+}
+
 func subject(first, text string) (lines []string, named bool) {
 	waited, timeout := "", strings.Contains(first, "imeout")
 	for l := range strings.Lines(text) {
@@ -125,15 +144,15 @@ func causeOf(errs []model.E2EError, media []model.E2EMedia) string {
 	if len(errs) == 0 {
 		return ""
 	}
-	e := errs[max(0, slices.IndexFunc(errs, func(e model.E2EError) bool { return !ownTimeout.MatchString(firstLine(e.Message)) }))]
-	first := firstLine(e.Message)
+	e := errs[max(0, slices.IndexFunc(errs, func(e model.E2EError) bool {
+		first, _ := headline(e)
+		return !ownTimeout.MatchString(first)
+	}))]
+	first, details := headline(e)
 	if first == "" {
 		return ""
 	}
-	lines, named := subject(first, e.Message)
-	if len(lines) == 0 {
-		lines, named = subject(first, e.Stack)
-	}
+	lines, named := subject(first, details)
 	if i := slices.IndexFunc(media, func(m model.E2EMedia) bool { return m.Role == model.E2ERoleDiff }); i >= 0 && picture.MatchString(e.Message) &&
 		!slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "Snapshot:") }) {
 		lines, named = append(lines, "Snapshot: "+media[i].Group), true

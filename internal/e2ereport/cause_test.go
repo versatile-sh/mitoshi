@@ -77,6 +77,33 @@ func TestOneCauseHasOneGroup(t *testing.T) {
 			said("Error: no row for cm4t9k2fv000208l41x7bdy3z in user-cm4t9k2fv000208l41x7bdy3z"),
 			"Error: no row for <id> in user-<id>",
 		},
+		"a JUnit file, which leaves the kind of the error to its details": {
+			said("TimeoutError: locator.click: Timeout 5000ms exceeded.\nCall log:\n  - waiting for getByText('Pay')"),
+			failure{
+				errs:  []string{"locator.click: Timeout 5000ms exceeded."},
+				stack: "[chromium] › cart.spec.ts:3:1 › pays \n\n    TimeoutError: locator.click: Timeout 5000ms exceeded.\n    Call log:\n      - waiting for getByText('Pay')\n",
+			},
+			"TimeoutError: locator.click: Timeout <duration> exceeded.\nwaiting for getByText('Pay')",
+		},
+		"an older JUnit file, which gives the place and title of the test instead": {
+			failure{
+				errs:  []string{"cart.spec.ts:3:1 pays"},
+				stack: "[chromium] › cart.spec.ts:3:1 › pays \n\n    Error: expect(locator).toBeVisible() failed\n\n    Locator: getByText('a')\n    Expected: visible\n\n    Retry #1 ───\n\n    Error: other\n\n    Locator: getByText('b')\n",
+			},
+			failure{
+				errs:  []string{"home.spec.ts:9:1 opens"},
+				stack: "[chromium] › home.spec.ts:9:1 › opens \n\n    Error: expect(locator).toBeVisible() failed\n\n    Locator: getByText('a')\n    Expected: visible\n",
+			},
+			"Error: expect(locator).toBeVisible() failed\nLocator: getByText('a')\nExpected: visible",
+		},
+		"a JUnit file of a test that ran out of time": {
+			said(timedOut, "Error: page.waitForEvent: Test timeout of 30000ms exceeded.\n=== logs ===\nwaiting for event \"download\"\n==="),
+			failure{
+				errs:  []string{timedOut},
+				stack: "[chromium] › file.spec.ts:3:1 › saves \n\n    Test timeout of 30000ms exceeded.\n\n    Error: page.waitForEvent: Test timeout of 30000ms exceeded.\n    === logs ===\n    waiting for event \"download\"\n    ===\n",
+			},
+			"Error: page.waitForEvent: Test timeout of <duration> exceeded.\nwaiting for event \"download\"",
+		},
 		"the number of elements a strict locator found": {
 			said("Error: locator.click: Error: strict mode violation: getByRole('button') resolved to 2 elements:"),
 			said("Error: locator.click: Error: strict mode violation: getByRole('button') resolved to 5 elements:"),
@@ -107,15 +134,18 @@ func TestTwoCausesNeverShareAGroup(t *testing.T) {
 			said(timedOut, "Error: page.waitForEvent: Test timeout of 30000ms exceeded.\n=== logs ===\nwaiting for event \"download\"\n==="),
 			said(timedOut, "Error: page.waitForURL: Test timeout of 30000ms exceeded.\n=== logs ===\nwaiting for navigation until \"load\"\n==="),
 		},
-		"an action on another element":         {said("TimeoutError: locator.fill: Timeout 5000ms exceeded.\nCall log:\n  - waiting for getByLabel('Name')"), said("TimeoutError: locator.fill: Timeout 5000ms exceeded.\nCall log:\n  - waiting for getByLabel('City')")},
-		"a slow page":                          {said("Error: page.goto: Timeout 5000ms exceeded.\nCall log:\n  - navigating to \"http://localhost:1/a\", waiting until \"load\""), said("Error: page.goto: Timeout 5000ms exceeded.\nCall log:\n  - navigating to \"http://localhost:1/b\", waiting until \"load\"")},
-		"another answer of a server":           {said("Error: Upload failed (401): denied"), said("Error: Upload failed (500): denied")},
-		"another cell of a grid":               {said("Error: getByTestId('Dashboard-Row-2-Col-3-Cell') is empty"), said("Error: getByTestId('Dashboard-Row-3-Col-3-Cell') is empty")},
-		"another element of Cypress":           {said("AssertionError: expected '<span#total>' to be 'visible'"), said("AssertionError: expected '<span#tax>' to be 'visible'")},
-		"another image":                        {said(shot + "  Snapshot: cart.png"), said(shot + "  Snapshot: home.png")},
-		"another image without a name":         {failure{errs: []string{shot}, shot: "Cart-opens-1"}, failure{errs: []string{shot}, shot: "Home-opens-1"}},
-		"a bare assertion in another file":     {failure{errs: []string{equal}, file: "tests/a.spec.ts"}, failure{errs: []string{equal}, file: "tests/b.spec.ts"}},
-		"the details a JUnit file keeps apart": {failure{errs: []string{"expect(locator).toBeVisible() failed"}, stack: "Error: expect(locator).toBeVisible() failed\n\nLocator: getByText('a')\nExpected: visible"}, failure{errs: []string{"expect(locator).toBeVisible() failed"}, stack: "Error: expect(locator).toBeVisible() failed\n\nLocator: getByText('b')\nExpected: visible"}},
+		"an action on another element":     {said("TimeoutError: locator.fill: Timeout 5000ms exceeded.\nCall log:\n  - waiting for getByLabel('Name')"), said("TimeoutError: locator.fill: Timeout 5000ms exceeded.\nCall log:\n  - waiting for getByLabel('City')")},
+		"a slow page":                      {said("Error: page.goto: Timeout 5000ms exceeded.\nCall log:\n  - navigating to \"http://localhost:1/a\", waiting until \"load\""), said("Error: page.goto: Timeout 5000ms exceeded.\nCall log:\n  - navigating to \"http://localhost:1/b\", waiting until \"load\"")},
+		"another answer of a server":       {said("Error: Upload failed (401): denied"), said("Error: Upload failed (500): denied")},
+		"another cell of a grid":           {said("Error: getByTestId('Dashboard-Row-2-Col-3-Cell') is empty"), said("Error: getByTestId('Dashboard-Row-3-Col-3-Cell') is empty")},
+		"another element of Cypress":       {said("AssertionError: expected '<span#total>' to be 'visible'"), said("AssertionError: expected '<span#tax>' to be 'visible'")},
+		"another image":                    {said(shot + "  Snapshot: cart.png"), said(shot + "  Snapshot: home.png")},
+		"another image without a name":     {failure{errs: []string{shot}, shot: "Cart-opens-1"}, failure{errs: []string{shot}, shot: "Home-opens-1"}},
+		"a bare assertion in another file": {failure{errs: []string{equal}, file: "tests/a.spec.ts"}, failure{errs: []string{equal}, file: "tests/b.spec.ts"}},
+		"the details a JUnit file keeps apart": {
+			failure{errs: []string{"expect(locator).toBeVisible() failed"}, stack: "Error: expect(locator).toBeVisible() failed\n\nLocator: getByText('a')\nExpected: visible"},
+			failure{errs: []string{"expect(locator).toBeVisible() failed"}, stack: "Error: expect(locator).toBeVisible() failed\n\nLocator: getByText('b')\nExpected: visible"},
+		},
 	} {
 		a, b := c[0].cause(), c[1].cause()
 		if a == b || fingerprint(a) == fingerprint(b) {
