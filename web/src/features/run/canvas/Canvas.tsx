@@ -25,7 +25,7 @@ import { layoutOf, type Flow, type Gaps, type Layout, type Wire } from './layout
 import { marksOf } from './legend'
 import { Legend } from './Legend'
 import { isArrow, jobTowards, spotsOf } from './moves'
-import { hasNotes, isMoving, nodePieces, notesOf, sizeOf } from './node'
+import { isMoving, keepsNotes, longestOf, nodePieces, sizeOf } from './node'
 import { PieceTips } from './PieceTips'
 import { chainOf, planOf, type Box } from './plan'
 import { createStage } from './stage'
@@ -111,10 +111,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
   const layout = useMemo(
     () =>
       layoutOf(
-        plan.boxes.map((b) => {
-          const [only] = b.legs
-          return sizeOf(b, only !== undefined && hasNotes(only.job, notesOf(only.job, caches, 0)), flow)
-        }),
+        plan.boxes.map((b) => sizeOf(b, keepsNotes(b, caches), flow)),
         plan.links,
         GAPS[flow],
         flow,
@@ -142,13 +139,17 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
     )
   }, [plan])
   const marks = useMemo(() => {
-    const legs = plan.boxes.flatMap((b) => b.legs.map((l) => ({ box: b, job: l.job })))
     const path = layout.wires.some((w) => crit.has(w.to) && [...w.from].some((id) => crit.has(id)))
     return marksOf(
-      legs.flatMap((l) => nodePieces(l.box, l.job, caches, 0)),
+      plan.boxes.flatMap((b) => {
+        const longest = longestOf(b, 0)
+        return b.legs.flatMap((l) => nodePieces(b, l.job, caches, 0, longest))
+      }),
       [
         ...(path && layout.wires.length > 1 ? (['crit'] as const) : []),
-        ...(legs.some((l) => (l.job.progress?.eta_s ?? 0) > 0) ? (['left'] as const) : []),
+        ...(plan.boxes.some((b) => b.legs.some((l) => (l.job.progress?.eta_s ?? 0) > 0))
+          ? (['left'] as const)
+          : []),
       ],
     )
   }, [plan, layout, caches, crit])
@@ -191,7 +192,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
     e.preventDefault()
     const next = jobTowards(id, e.key, spots, plan.links)
     setAt(next)
-    ;[...e.currentTarget.querySelectorAll<HTMLElement>(`[data-job="${next}"]`)]
+    ;[...e.currentTarget.querySelectorAll<HTMLElement>(`button[data-job="${next}"]`)]
       .at(-1)
       ?.focus({ preventScroll: true })
   }

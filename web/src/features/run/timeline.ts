@@ -42,7 +42,7 @@ export type EntryOptions = {
   steps: ReadonlySet<number>
 }
 
-export const groupKey = (lane: Lane): string => `g:${lane.key}`
+export const groupKey = ({ key }: Pick<Lane, 'key'>): string => `g:${key}`
 
 export const jobKey = (id: number): string => `j:${id}`
 
