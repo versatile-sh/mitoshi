@@ -11,6 +11,7 @@ import {
 import { useHash } from '../../app/route'
 import { tickLabel } from '../../lib/chart/tickLabel'
 import { useExternalStore } from '../../lib/externalStore'
+import { focusedByKeyboard } from '../../lib/keyboardFocus'
 import type { RunView } from '../../model/types'
 import { Cell, Empty, Switch } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
@@ -202,7 +203,7 @@ export const Timeline = ({
     const row = e.target.dataset['tlKey']
     if (row === undefined) return
     setRemembered(row)
-    if (e.target.matches(':focus-visible')) bringIn(row)
+    if (focusedByKeyboard(e.target)) bringIn(row)
   }
 
   return (

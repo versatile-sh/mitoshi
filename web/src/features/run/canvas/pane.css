@@ -1,30 +1,47 @@
-:is(#run-canvas, .pane-graph > #timeline) > .cell-head {
-  flex-wrap: nowrap;
-}
-:is(#run-canvas, .pane-graph > #timeline) > .cell-head > .cell-title {
+:is(#run-canvas, #timeline) > .cell-head > .cell-title {
   flex: none;
   max-inline-size: none;
   white-space: nowrap;
 }
-:is(#run-canvas, .pane-graph > #timeline) > .cell-head > .cell-meta {
+:is(#run-canvas, #timeline) > .cell-head > .cell-meta {
+  container: headline / inline-size;
   flex: 1 1 0;
   order: 0;
-  overflow: hidden;
 }
-:is(#run-canvas, .pane-graph > #timeline) > .cell-head > .cell-actions {
+:is(#run-canvas, #timeline) > .cell-head > .cell-actions {
   flex: none;
   order: 0;
   margin-inline-start: auto;
+}
+@container headline (max-width: 7rem) {
+  :is(#run-canvas, #timeline) > .cell-head > .cell-meta > * {
+    visibility: hidden;
+  }
 }
 @container page (max-width: 36rem) {
   :is(#run-canvas, .pane-graph > #timeline) > .cell-head > :is(.cell-title, .cell-meta) {
     display: none;
   }
-  :is(#run-canvas, .pane-graph > #timeline) > .cell-head > .cell-actions {
-    flex: 1 1 0;
+  :is(#run-canvas, #timeline) > .cell-head > .cell-actions {
+    flex: 1 1 auto;
   }
-  :is(#run-canvas, .pane-graph > #timeline) > .cell-head .zoom-tools {
+  :is(#run-canvas, #timeline) > .cell-head .zoom-tools {
     margin-inline-start: auto;
+  }
+  .pane-pipeline > #timeline > .cell-head > .cell-title {
+    flex: 1 1 calc(100% - 9rem);
+  }
+  .pane-pipeline > #timeline > .cell-head > .cell-meta {
+    display: none;
+  }
+  .pane-pipeline > #timeline > .cell-head > .cell-actions {
+    display: contents;
+  }
+  .pane-pipeline > #timeline > .cell-head .switch {
+    order: 1;
+  }
+  .pane-pipeline > #timeline > .cell-head .zoom-tools {
+    order: 2;
   }
 }
 .pane-foot {
