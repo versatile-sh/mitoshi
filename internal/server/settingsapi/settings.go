@@ -61,6 +61,10 @@ type thresholdView struct {
 type detectorView struct {
 	ID         string          `json:"id"`
 	Name       string          `json:"name"`
+	Category   string          `json:"category"`
+	Summary    string          `json:"summary"`
+	Samples    bool            `json:"samples,omitempty"`
+	Describes  bool            `json:"describes,omitempty"`
 	Enabled    bool            `json:"enabled"`
 	Thresholds []thresholdView `json:"thresholds"`
 }

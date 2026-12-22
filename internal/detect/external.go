@@ -118,7 +118,7 @@ func (e *External) Failed(in model.Input, why string) []model.Finding {
 	f := newFinding(in, e.id, "detector", "External detector "+e.id+" failed: "+why, model.SeverityInfo, "high")
 	f.Source = "external"
 	f.Vs = "external detector"
-	f.Action = model.Action{Kind: "fix_external_detector", Text: "Run the program by hand with the JSON line it receives and fix its output."}
+	f.Action = model.Action{Kind: failedProgram, Text: "Run the program by hand with the JSON line it receives and fix its output."}
 	return []model.Finding{f}
 }
 

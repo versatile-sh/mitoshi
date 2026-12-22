@@ -3,6 +3,8 @@ POST /api/refresh
 GET /api/config
 GET /api/alerting
 GET /api/alerting/recent
+GET /api/alerting/effect
+POST /api/alerting/effect
 GET /api/panel
 GET /api/runs
 GET /api/sync
@@ -103,6 +105,8 @@ GET /
 GET /api/config
 GET /api/alerting
 GET /api/alerting/recent
+GET /api/alerting/effect
+POST /api/alerting/effect
 GET /api/panel
 GET /api/runs
 GET /api/sync
@@ -224,6 +228,8 @@ GET /
 GET /api/config
 GET /api/alerting
 GET /api/alerting/recent
+GET /api/alerting/effect
+POST /api/alerting/effect
 GET /api/panel
 GET /api/runs
 GET /api/sync
@@ -362,6 +368,8 @@ GET /
 GET /api/config
 GET /api/alerting
 GET /api/alerting/recent
+GET /api/alerting/effect
+POST /api/alerting/effect
 GET /api/panel
 GET /api/runs
 GET /api/sync
@@ -485,6 +493,8 @@ GET /
 GET /api/config
 GET /api/alerting
 GET /api/alerting/recent
+GET /api/alerting/effect
+POST /api/alerting/effect
 GET /api/panel
 GET /api/runs
 GET /api/sync

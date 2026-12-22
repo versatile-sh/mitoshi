@@ -24,6 +24,7 @@ type alertParam struct {
 	Default    float64 `json:"default"`
 	Overridden bool    `json:"overridden"`
 	Unit       string  `json:"unit"`
+	Label      string  `json:"label"`
 	Meaning    string  `json:"meaning"`
 }
 
@@ -190,7 +191,7 @@ func alertDetectors(ac *config.Config, sampler bool) []AlertDetector {
 	out := []AlertDetector{}
 	for _, d := range detect.Catalog() {
 		id := d.ID()
-		info := infoOf(id)
+		info := detect.DescribeOne(id)
 		enabled := !slices.Contains(ac.Disable, id)
 		needs := d.Needs()
 		if needs == nil {
@@ -204,20 +205,23 @@ func alertDetectors(ac *config.Config, sampler bool) []AlertDetector {
 			state = "needs_samples"
 		}
 		set := ac.Thresholds[id]
-		params := make([]alertParam, 0, len(info.Params))
-		for _, p := range info.Params {
-			v, over := set[p.Key]
-			if !over {
-				v = p.def
+		params := make([]alertParam, 0, len(info.Thresholds))
+		for _, t := range info.Thresholds {
+			if t.Key == detect.MinSavingKey {
+				continue
 			}
-			params = append(params, alertParam{Key: p.Key, Value: v, Default: p.def, Overridden: over, Unit: p.unit, Meaning: p.meaning})
+			v, over := set[t.Key]
+			if !over {
+				v = t.Default
+			}
+			params = append(params, alertParam{Key: t.Key, Value: v, Default: t.Default, Overridden: over, Unit: t.Unit, Label: t.Label, Meaning: t.Help})
 		}
 		var floor *float64
 		if v, ok := set[detect.MinSavingKey]; ok {
 			floor = &v
 		}
 		out = append(out, AlertDetector{
-			ID: id, Category: info.Category, Title: info.Title, Summary: info.Summary, Needs: needs,
+			ID: id, Category: info.Category, Title: info.Name, Summary: info.Summary, Needs: needs,
 			State: state, Enabled: enabled, Params: params, MinSavingS: floor,
 			YAML: detectorYAML(id, params, floor), DisableYAML: "disable: [" + id + "]",
 		})

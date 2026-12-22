@@ -143,6 +143,8 @@ type Handlers struct {
 	oidc        RunVerifier
 	timings     *httpx.Limiter
 	media       *httpx.Limiter
+	tries       *httpx.Limiter
+	effects     chan struct{}
 	e2e         *e2e.Service
 	e2eCache    *memo.Cache[e2eOfRepo]
 	badges      *badgeReads
@@ -190,6 +192,8 @@ func New(cfg Config) *Handlers {
 		oidc:      cfg.OIDC,
 		timings:   httpx.NewLimiter(1, 10, cfg.Now),
 		media:     httpx.NewLimiter(e2eMediaRate, e2eMediaBurst, cfg.Now),
+		tries:     httpx.NewLimiter(5, 20, cfg.Now),
+		effects:   make(chan struct{}, effectAtOnce),
 		e2e:       cfg.E2E,
 		lightWait: lightWait,
 		cardJobs:  map[string]*overviewJob{},
@@ -218,6 +222,8 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/config", s.Config)
 	mux.HandleFunc("GET /api/alerting", s.Alerting)
 	mux.HandleFunc("GET /api/alerting/recent", s.RecentAlerts)
+	mux.HandleFunc("GET /api/alerting/effect", s.AlertEffect)
+	mux.HandleFunc("POST /api/alerting/effect", s.TryAlert)
 	mux.HandleFunc("GET /api/panel", s.Panel)
 	mux.HandleFunc("GET /api/runs", s.Runs)
 	mux.HandleFunc("GET /api/sync", s.Sync)

@@ -22,6 +22,10 @@
         "PAR006": { "type": "object", "additionalProperties": false, "properties": {
           "min_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 86400, "default": 60 },
           "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
+        "QUE001": { "type": "object", "additionalProperties": false, "properties": {
+          "p95_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 86400, "default": 120 },
+          "min_jobs": { "type": "integer", "minimum": 1, "maximum": 10000, "default": 3 },
+          "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
         "REL003": { "type": "object", "additionalProperties": false, "properties": {
           "ratio": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.85 },
           "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
@@ -31,7 +35,7 @@
           "history_runs": { "type": "integer", "minimum": 1, "maximum": 100, "default": 10 },
           "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
         "CST001": { "type": "object", "additionalProperties": false, "properties": {
-          "budget_usd": { "type": "number", "minimum": 0, "default": 0 },
+          "budget_usd": { "type": "number", "minimum": 0, "maximum": 1000000000, "default": 0 },
           "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
         "CAC001": { "type": "object", "additionalProperties": false, "properties": {
           "step_min_s": { "type": "number", "minimum": 0, "maximum": 86400, "default": 30 },
@@ -48,7 +52,7 @@
           "min_saving_s": { "$ref": "#/$defs/minSaving" } } }
       },
       "patternProperties": {
-        "^(PAR002|PAR005|RES00[234]|FAIL00[1-7]|OPS00[12]|[a-z][a-z0-9-]{0,31}:[A-Za-z][A-Za-z0-9_-]{0,31})$": {
+        "^(PAR002|PAR005|RES00[234]|FAIL00[1-7]|OPS00[12]|VTC001|[a-z][a-z0-9-]{0,31}:[A-Za-z][A-Za-z0-9_-]{0,31})$": {
           "type": "object", "additionalProperties": false,
           "properties": { "min_saving_s": { "$ref": "#/$defs/minSaving" } }
         }
