@@ -30,6 +30,7 @@ import { openByDefault } from './openSections'
 import { failuresOf, indexOfLine } from './parse'
 import { StepHead } from './StepHead'
 import type { ParsedLog } from './types'
+import './logs.css'
 
 const GUTTER_MIN_DIGITS = 4
 const OVERSCAN = 400

@@ -13,10 +13,4 @@ export const rowAllowlist: RowAllow[] = [
     reason:
       'An inline list of repository chips: each item is exactly as wide as its link, so no click zone is lost.',
   },
-  {
-    file: 'src/features/run/JobDetail.tsx',
-    match: 'key={s.number}',
-    reason:
-      'The link is the whole step line: it wraps the status, name and duration, so the row is the link.',
-  },
 ]

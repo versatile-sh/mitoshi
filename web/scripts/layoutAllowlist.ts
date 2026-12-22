@@ -190,11 +190,25 @@ export const allowlist: Allow[] = [
       'The rows carry their own inset for the highlight; taking it back puts their text under the panel title.',
   },
   {
-    file: 'src/features/run/run.css',
-    rule: 'min-height-zero',
-    selector: '.job-steps th, .job-steps td',
+    file: 'src/features/run/detail.css',
+    rule: 'negative-margin',
+    selector: '.job-why ul',
     reason:
-      'A folded step row is a card sized by its content; the control height holds only for the table form.',
+      'The rows carry their own inset for the highlight; taking it back puts their text under the text around them.',
+  },
+  {
+    file: 'src/features/run/detail.css',
+    rule: 'negative-margin',
+    selector: '.job-steps > .jobs',
+    reason:
+      'The rows carry their own inset for the highlight; taking it back puts their text under the text around them.',
+  },
+  {
+    file: 'src/features/run/findings.css',
+    rule: 'negative-margin',
+    selector: '.finding-list',
+    reason:
+      'The rows carry their own inset for the highlight; taking it back puts their text under the text around them.',
   },
   {
     file: 'src/features/run/timeline.css',

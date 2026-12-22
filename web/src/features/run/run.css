@@ -259,8 +259,17 @@
 }
 .job-flag {
   flex: none;
-  color: var(--danger);
-  font-size: var(--text-micro);
+  color: var(--warn);
+  font-size: var(--text-meta);
+  font-weight: 400;
+}
+.job-critical {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-meta);
 }
 .jc-q,
 .jc-t {
@@ -286,6 +295,12 @@
     grid-template-columns: minmax(0, 1fr) 4.5rem 4.5rem;
   }
   .jc-s {
+    display: none;
+  }
+}
+@container jobs (max-width: 30rem) {
+  .job-critical > :last-child,
+  .job-flag {
     display: none;
   }
 }
@@ -463,125 +478,6 @@
   border-inline-start: 1px dashed var(--fg);
 }
 
-.job-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-}
-.job-section {
-  container: job / inline-size;
-}
-@container job (min-width: 64rem) {
-  .job-grid.has-chart {
-    grid-template-columns: minmax(0, 1fr) 26rem;
-    align-items: start;
-  }
-}
-.steps-box {
-  min-inline-size: 0;
-}
-.cell-body:has(> .job-grid) {
-  padding-block-start: 0;
-}
-.steps-box.has-prog {
-  --c-prog: minmax(8rem, 2fr);
-}
-.steps-box.has-hist {
-  --c-hist: 5.5rem;
-}
-.steps-box.has-press {
-  --c-press: 5.5rem;
-}
-.job-steps {
-  --dt-cols: minmax(10rem, 3fr) 4.5rem minmax(6rem, 1.5fr) var(--c-prog,) var(--c-hist,) var(--c-press,);
-  font-size: var(--text-label);
-}
-.job-steps th,
-.job-steps td {
-  min-block-size: var(--control-height);
-}
-.job-steps td.col-num {
-  white-space: nowrap;
-}
-.job-steps tr.is-running {
-  background: var(--info-soft);
-}
-.job-steps tr.is-skipped td {
-  color: var(--skipped);
-}
-.job-steps .col-share {
-  min-inline-size: 0;
-}
-.step-name {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-inline-size: 0;
-}
-.step-text {
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.kind-dot {
-  flex: none;
-  box-shadow: 0 0 0 1px var(--raised);
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  border-radius: var(--radius-bar);
-}
-.prog {
-  display: grid;
-  gap: var(--space-1);
-  grid-template-columns: minmax(0, 1fr);
-}
-.prog-basis {
-  color: var(--muted);
-  font-size: var(--text-micro);
-  white-space: nowrap;
-}
-@container dt (min-width: 30rem) and (max-width: 52rem) {
-  .dt.is-stack.job-steps thead {
-    position: static;
-    inline-size: auto;
-    block-size: auto;
-    overflow: visible;
-    clip-path: none;
-    opacity: 1;
-  }
-  .dt.is-stack.job-steps tr {
-    grid-template-columns: var(--dt-cols);
-    align-items: center;
-    gap: 0 var(--col-gap);
-    padding-block: 0;
-  }
-  .dt.is-stack.job-steps :is(.col-main, .col-prog) {
-    grid-column: auto;
-  }
-  .dt.is-stack.job-steps td[data-label] {
-    display: block;
-  }
-  .dt.is-stack.job-steps td[data-label].col-num {
-    text-align: end;
-  }
-  .dt.is-stack.job-steps td[data-label]::before {
-    content: none;
-  }
-}
-@container dt (max-width: 30rem) {
-  .job-steps tr {
-    padding-block: var(--space-2);
-  }
-  .job-steps th,
-  .job-steps td {
-    min-block-size: 0;
-  }
-  .job-steps .col-prog {
-    grid-column: 1 / -1;
-  }
-}
-
 .kind-setup {
   background: var(--kind-setup);
 }
@@ -608,24 +504,6 @@
 }
 .kind-other {
   background: repeating-linear-gradient(135deg, var(--kind-other) 0 1.5px, transparent 1.5px 4px);
-}
-.fp-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin: 0 0 var(--space-4);
-}
-.fp-stats dt {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--muted);
-  font-size: var(--text-micro);
-}
-.fp-stats dd {
-  margin: 0;
-  font-size: var(--text-title);
-  font-weight: 600;
 }
 .fp-chart {
   margin: 0;
@@ -821,23 +699,18 @@
   color: var(--muted);
 }
 .run-healthy-actions,
-.run-job-context,
 .run-graph-context {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
 }
-.run-job-context,
 .run-graph-context {
   margin: 0;
   padding: var(--space-3) var(--space-4);
   border-block-end: 1px solid var(--line);
   color: var(--muted);
   font-size: var(--text-meta);
-}
-.run-job-context {
-  padding-inline: 0;
 }
 .run-graph-context strong {
   color: var(--fg);
@@ -846,7 +719,7 @@
 .job-outcome {
   flex: none;
   color: var(--muted);
-  font-size: var(--text-micro);
+  font-size: var(--text-meta);
 }
 @container (max-width: 30rem) {
   .job-outcome {
@@ -883,20 +756,12 @@
   color: var(--muted);
   font-size: var(--text-micro);
 }
-.job-notes {
-  display: grid;
-  gap: var(--space-2);
-  margin-block-start: var(--space-4);
-}
 .job-notes-title {
   margin: 0;
-  color: var(--muted);
-  font-size: var(--text-meta);
+  font-size: var(--text-label);
   font-weight: 600;
 }
 .job-notes-list {
-  display: grid;
-  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -904,15 +769,27 @@
 .job-note {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: start;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-key);
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--line);
+  font-size: var(--text-label);
+}
+.job-note:last-child {
+  border-block-end: 0;
+}
+.job-note > .icon {
+  margin-block-start: var(--space-0);
+  color: var(--muted);
+}
+.job-note.is-failure > .icon {
+  color: var(--failure);
+}
+.job-note.is-warning > .icon {
+  color: var(--warn);
 }
 .job-note-body {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-0);
   min-inline-size: 0;
 }
 .note-where {
@@ -922,7 +799,7 @@
   white-space: nowrap;
 }
 .job-note-title {
-  font-size: var(--text-label);
+  font-weight: 600;
 }
 .job-note-msg {
   margin: 0;
