@@ -110,7 +110,7 @@ export const pickTabs = ['insights', 'logs', 'trends'] as const
 export type PickTab = (typeof pickTabs)[number]
 
 export const e2eTabs = ['runs', 'specs', 'tests', 'errors', 'flaky', 'slowest'] as const
-/** The sections of the end-to-end page; the runs are the default and are not written. */
+/** The lists of the browser tests page; the runs are the default and are not written. */
 export type E2ETab = (typeof e2eTabs)[number]
 
 export type Route =

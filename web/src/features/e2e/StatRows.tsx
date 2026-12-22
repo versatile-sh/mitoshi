@@ -10,7 +10,7 @@ import type { Framework, RunRow, SpecStat, TestStat } from './types'
 
 const When = ({ at, now }: { at: string; now: number }) => (at ? <RelativeTime at={at} now={now} /> : <>–</>)
 
-/** The repository of a fleet row, which opens its end-to-end tests. */
+/** The repository of a fleet row, which opens its browser tests. */
 export const RepoCell = ({ repo }: { repo: string }) => (
   <Td label="Repository" className="e2e-opt-signs">
     <ClipLink to={href({ name: 'e2e', repo })} tip={repo} className="ln-quiet">

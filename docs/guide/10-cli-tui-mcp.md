@@ -93,7 +93,7 @@ One job after all others keeps the comment and the status of a pull request up t
       statuses: write
 ```
 
-`needs` names every other job of the workflow. The steps, the rules of the status and a second workflow for pull requests from forks are in [End-to-end tests](27-end-to-end-tests.md#in-the-pull-request).
+`needs` names every other job of the workflow. The steps, the rules of the status and a second workflow for pull requests from forks are in [Browser tests](27-end-to-end-tests.md#in-the-pull-request).
 
 ## sample
 

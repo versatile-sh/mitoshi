@@ -44,10 +44,10 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/run/e2e/compare`, `/api/pr/e2e` | What a run, or the runs of a pull request, did to the browser tests: new, known and fixed failures, flaky tests, tests that were added or are gone |
 | `GET /api/run/workflow` | Workflow file of a run at its commit |
 | `GET /api/run/artifacts` | Artifacts a run uploaded (metadata; downloads stay on GitHub) |
-| `GET /api/run/e2e` | The [end-to-end tests](27-end-to-end-tests.md) of a run: totals, shards, specs, tests and failure groups; `format=csv` gives its tests |
+| `GET /api/run/e2e` | The [browser tests](27-end-to-end-tests.md) of a run: totals, shards, specs, tests and failure groups; `format=csv` gives its tests |
 | `GET /api/run/e2e/test`, `/api/run/e2e/media` | One test with its attempts, errors, steps and media; the bytes of one media item. Need `export` |
 | `GET /api/run/e2e/timeline` | One lane per machine and worker slot, and how long the run would take on another number of machines |
-| `GET /api/e2e` | Stored runs with end-to-end tests, pass and flaky rate, daily trend with the size of the suite. This and the next three rows take `format=csv` |
+| `GET /api/e2e` | Stored runs with browser tests, pass and flaky rate, daily trend with the size of the suite. This and the next three rows take `format=csv` |
 | `GET /api/e2e/specs`, `/api/e2e/tests` | Spec files and tests, slowest, most failing or flakiest first |
 | `GET /api/e2e/errors`, `/api/e2e/errors/tests` | The most common errors with their counts, first and last time and newest run; the tests that had one of them. The text needs `export` |
 | `GET /api/e2e/history` | Past results of one test, newest first, and the same test under each browser project |
@@ -58,7 +58,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET`, `PUT`, `DELETE /api/admin/service-accounts[/{name}]`, `POST .../{name}/tokens` | Admin only: service accounts and their tokens |
 | `POST /api/ingest` | Sampler push (NDJSON) |
 | `POST /api/webhook` | GitHub webhook, server mode only |
-| `GET /badge/{owner}/{repo}.svg` | The [badge](27-end-to-end-tests.md#a-badge-for-a-readme) of the end-to-end tests: public, for the repositories the configuration lists |
+| `GET /badge/{owner}/{repo}.svg` | The [badge](27-end-to-end-tests.md#a-badge-for-a-readme) of the browser tests: public, for the repositories the configuration lists |
 | `GET /healthz`, `GET /readyz`, `GET /metrics` | Liveness, readiness (database ping) and Prometheus text |
 
 ## Errors

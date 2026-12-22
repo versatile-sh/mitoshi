@@ -205,19 +205,23 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   e2e: {
     title: 'Browser tests',
     summary:
-      'End-to-end tests of the followed repositories over the time range, read from the Playwright and Cypress reports their runs upload.',
+      'Browser tests of the followed repositories over the time range, read from the Playwright and Cypress reports their runs upload.',
     panels: [
       {
         name: 'Runs',
         text: 'Each run with its results. Open one to see what broke, with the error, the steps and the screenshots. With one repository picked, Badge gives the Markdown that shows its newest result in a README.',
       },
       {
-        name: 'Specs, Tests and Slowest',
-        text: 'Spec files and tests ranked by the share of runs that failed or by their median time. A test opens its history.',
+        name: 'Specs',
+        text: 'Spec files by their median time.',
       },
       {
-        name: 'Flaky',
-        text: 'Two signs, counted apart: passed on a retry of the same run, and failed and passed in separate runs of one commit.',
+        name: 'Tests',
+        text: 'Those that fail most, the flaky ones and the slowest. A flaky test has one of two signs, counted apart: passed on a retry of the same run, or failed and passed in separate runs of one commit. A test opens its history.',
+      },
+      {
+        name: 'Errors',
+        text: 'The errors that cost the most, with how often and in how many tests and runs each one came. A row opens the tests that had it.',
       },
       {
         name: 'Test history',

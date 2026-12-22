@@ -201,7 +201,7 @@ describe('repository scope', () => {
   })
 })
 
-describe('the end-to-end tests page', () => {
+describe('the browser tests page', () => {
   it('opens the fleet for the bare address and never a repository, whatever tab it asks for', () => {
     expect(parseRoute('#/e2e')).toEqual({ name: 'e2e' })
     expect(href({ name: 'e2e' })).toBe('#/e2e')

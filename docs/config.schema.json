@@ -272,7 +272,7 @@
         "media": {
           "enum": ["on_demand", "off"],
           "default": "on_demand",
-          "description": "Whether the screenshots, videos and traces of end-to-end tests can be opened from their artifacts."
+          "description": "Whether the screenshots, videos and traces of browser tests can be opened from their artifacts."
         },
         "limits": {
           "type": "object",

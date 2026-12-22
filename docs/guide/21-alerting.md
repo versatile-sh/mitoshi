@@ -27,7 +27,7 @@ A run that ended while the server was off raises no `failure`, `regression` or `
 
 ### Browser tests that broke
 
-Two events look at the [end-to-end tests](27-end-to-end-tests.md) of the default branch, for all its workflows together:
+Two events look at the [browser tests](27-end-to-end-tests.md) of the default branch, for all its workflows together:
 
 - `broken_test`: a test broke, which is the word **Broken** of the test pages: its last two runs failed, after one that passed. You get one message when it becomes true and none for the runs that fail after that.
 - `flaky_rate:20`: more than 20% of the newest 50 runs had a flaky test. Take any number from 0 to 99.

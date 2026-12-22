@@ -1,6 +1,6 @@
-# End-to-end tests
+# Browser tests
 
-Mitoshi reads the results of Playwright and Cypress suites from the artifacts your workflow already uploads: every test with its retries, the error, the steps, screenshots, videos and traces, one lane per worker, and the history of each test across runs. Nothing is recorded by a third party and no key is needed. The bytes stay in GitHub artifacts; Mitoshi opens them when a person asks for one.
+Browser tests are the end-to-end and component tests that Playwright or Cypress runs in a real browser. Mitoshi reads their results from the artifacts your workflow already uploads: every test with its retries, the error, the steps, screenshots, videos and traces, one lane per worker, and the history of each test across runs. Nothing is recorded by a third party and no key is needed. The bytes stay in GitHub artifacts; Mitoshi opens them when a person asks for one.
 
 Mitoshi is an independent project. It is not affiliated with, endorsed by or sponsored by Cypress.io, Inc. or Microsoft; "Cypress" and "Playwright" name the tools the data comes from.
 
@@ -339,7 +339,7 @@ A test is identified by its repository, tool, project, file and full title. Rena
 
 ## Over time
 
-**End-to-end tests** in the sidebar shows every followed repository, or the one you pick, over the time range of the page.
+**Tests** in the sidebar, on its **Browser** view, shows every followed repository, or the one you pick, over the time range of the page: the runs, the spec files, the tests and the errors. The tests have three orders: those that fail most, the flaky ones and the slowest.
 
 - **Tests in a run** says if the suite grows: the tests and the spec files of the middle run of each day, with the change since the first day of the range. Two tools of one run count together. A run that misses a shard, or whose report lists failures only, does not count, so a lost shard never looks like deleted tests. With several repositories on the page the middle run mixes their suites; pick one to read its growth.
 - **Errors** says which error costs the most: how many attempts failed with it, retries included, in how many tests and runs, how much time those attempts took, and when it was first and last seen. A row opens the tests that had it, and each test opens in the newest run where it did. The errors of two repositories are never added up. The grouping, and what it cannot tell apart, is the one [above](#how-to-read-the-results).
@@ -367,7 +367,7 @@ Over the Timeline of a finished run stands what another number of machines would
 
 ## A badge for a README
 
-A badge shows how the end-to-end tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on **End-to-end tests** and press **Badge** over its runs: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
+A badge shows how the browser tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on the **Browser** view of **Tests** and press **Badge** over its runs: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
 
 ```md
 [![Browser tests](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/#/e2e/acme/shop)

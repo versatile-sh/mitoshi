@@ -24,7 +24,7 @@ export const badgePath = (repo: string, { branch, workflow }: BadgePick): string
   return `badge/${repo}.svg${asked ? `?${asked}` : ''}`
 }
 
-/** The Markdown that shows a badge and opens the end-to-end tests of its repository. */
+/** The Markdown that shows a badge and opens the browser tests of its repository. */
 export const badgeMarkdown = (
   repo: string,
   pick: BadgePick,

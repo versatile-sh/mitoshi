@@ -98,7 +98,7 @@ export const navGroups: NavGroup[] = [
             label: 'Browser tests',
             short: 'Browser',
             description:
-              'End-to-end tests of every followed repository, from Playwright and Cypress: runs, specs, flaky and slow tests, with their history.',
+              'Browser tests of every followed repository, from Playwright and Cypress: runs, specs, flaky and slow tests, with their history.',
             icon: 'browser',
           },
           {

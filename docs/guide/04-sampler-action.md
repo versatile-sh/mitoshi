@@ -99,7 +99,7 @@ Every stack below writes a format Mitoshi reads with no plugin, except where the
 | Elixir | ExUnit has no JUnit output of its own: add the `junit_formatter` package | `junit` |
 | Dart | `dart test --reporter json` is not read; convert with a JUnit converter such as `junitreport` | `junit` |
 | Shell (bats), Perl (prove), Deno | `bats --tap`, `prove -v`, `deno test --reporter=tap` | `tap` |
-| Browser suites: Playwright, Cypress, vtc | a progress file with a line per spec: [end-to-end tests](27-end-to-end-tests.md#while-the-suite-runs) | `specs` |
+| Browser suites: Playwright, Cypress, vtc | a progress file with a line per spec: [browser tests](27-end-to-end-tests.md#while-the-suite-runs) | `specs` |
 
 What each format gives the panel:
 

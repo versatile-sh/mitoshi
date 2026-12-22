@@ -44,7 +44,7 @@ The server reads the artifact once per run, like a JUnit report, and keeps what 
     progress-file: .vtc/spec/${{ matrix.shard }}/progress.ndjson
 ```
 
-[End-to-end tests](27-end-to-end-tests.md#while-the-suite-runs) has the whole workflow and what the tab shows. The results of the shard come from its record folder, uploaded as an artifact.
+[Browser tests](27-end-to-end-tests.md#while-the-suite-runs) has the whole workflow and what the tab shows. The results of the shard come from its record folder, uploaded as an artifact.
 
 ## Give the timings back to vtc
 

@@ -1,8 +1,20 @@
 import { useMemo } from 'react'
 import { go } from '../../app/navigate'
-import { e2eTabs, href, type E2ETab, type Route } from '../../app/route'
+import { href, type E2ETab, type Route } from '../../app/route'
 import { plural } from '../../lib/format'
-import { Button, Empty, Page, Picker, Stat, StatGrid, Tabs, tabIds, type PickerOption } from '../../ui'
+import {
+  Button,
+  Empty,
+  Page,
+  Picker,
+  SectionTabs,
+  sectionOf,
+  Stat,
+  StatGrid,
+  tabIds,
+  type PickerOption,
+  type TabSection,
+} from '../../ui'
 import '../bounded.css'
 import { NoFollowedRepos } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
@@ -26,14 +38,20 @@ import type { Coverage, E2EFleet, TrendDay } from './types'
 const ALL = ''
 const BASE = 'e2e'
 
-export const e2eTabLabel: Record<E2ETab, string> = {
-  runs: 'Runs',
-  specs: 'Specs',
-  tests: 'Tests',
-  errors: 'Errors',
-  flaky: 'Flaky',
-  slowest: 'Slowest',
-}
+const sections: TabSection<E2ETab>[] = [
+  { value: 'runs', label: 'Runs' },
+  { value: 'specs', label: 'Specs' },
+  {
+    value: 'tests',
+    label: 'Tests',
+    views: [
+      { value: 'tests', label: 'Failing' },
+      { value: 'flaky', label: 'Flaky' },
+      { value: 'slowest', label: 'Slowest' },
+    ],
+  },
+  { value: 'errors', label: 'Errors' },
+]
 
 const sortOf: Record<'tests' | 'flaky' | 'slowest', TestSort> = {
   tests: 'failing',
@@ -296,7 +314,7 @@ const Scope = ({ route }: { route: E2ERoute }) => {
     () => [{ value: ALL, text: 'All repositories' }, ...repos.map((r) => ({ value: r, text: r }))],
     [repos],
   )
-  const ids = tabIds(BASE, tab)
+  const ids = tabIds(BASE, sectionOf(sections, tab))
   const open = (next: { repo?: string; tab?: E2ETab }) =>
     go(
       href({
@@ -335,11 +353,11 @@ const Scope = ({ route }: { route: E2ERoute }) => {
     >
       <div className="page-body fill-host">
         <Overall key={repo} repo={repo} />
-        <Tabs
-          label="End-to-end sections"
+        <SectionTabs
+          label="Browser test sections"
           base={BASE}
           value={tab}
-          tabs={e2eTabs.map((t) => ({ value: t, label: e2eTabLabel[t] }))}
+          sections={sections}
           onChange={(t) => open({ tab: t })}
         />
         <div
