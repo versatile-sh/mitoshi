@@ -173,14 +173,16 @@ export const TestDetail = ({
             {broke && canRead ? (
               <CopyForAI run={run} report={report} test={test} detail={currentData} />
             ) : null}
-            <TestMenu
-              run={run}
-              test={test}
-              attempts={attempts}
-              jira={jira}
-              evidence={!canRead ? 'closed' : currentData ? 'read' : unread ? 'unread' : 'waiting'}
-            />
           </>
+        }
+        menu={
+          <TestMenu
+            run={run}
+            test={test}
+            attempts={attempts}
+            jira={jira}
+            evidence={!canRead ? 'closed' : currentData ? 'read' : unread ? 'unread' : 'waiting'}
+          />
         }
         closeLabel="Close the test"
         onClose={onClose}

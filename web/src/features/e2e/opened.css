@@ -392,6 +392,9 @@ button.e2e-row-name {
   flex: none;
   background: var(--canvas);
 }
+.e2e-one-tools:empty {
+  display: none;
+}
 @container page (max-width: 30rem) {
   .e2e-one-top {
     flex-wrap: wrap;

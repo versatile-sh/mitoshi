@@ -4,10 +4,9 @@ import { Icon, Menu, MenuItem, Popover, Skeleton } from '../../ui'
 import { fillLink, runValues } from '../extensions/read'
 import { useExtensionParts } from '../extensions/parts'
 import { isLocalRepo } from '../fleet/derive'
-import { useUnquarantineMutation } from '../flaky/api'
-import { QuarantineDialog, useQuarantining } from '../flaky/Quarantining'
+import { QuarantineDialog, useAside } from '../flaky/Quarantining'
 import { quarantineTarget } from '../flaky/quarantine'
-import { titleOf } from './derive'
+import { isAside, titleOf } from './derive'
 import { useE2eHistoryQuery } from './e2eApi'
 import { IssueChoices, type EvidenceState } from './IssueMenu'
 import { issueError, sharedPage } from './issueText'
@@ -34,20 +33,16 @@ const useTestLinks = ({ run, test }: Asked): { id: string; title: string; to: st
     })
 }
 
-const asideOf = (t: E2ETest) => (t.quarantine && !t.quarantine.expired ? t.quarantine : null)
-
 const broke = (t: E2ETest): boolean => t.outcome === 'failed' || t.outcome === 'flaky'
 
 type ActionsProps = TestMenuProps & { close: () => void; onQuarantine: () => void }
 
 /** What can be done with a test besides reading it: a quarantine, the links of extensions and a new issue, which a repository of this machine has no place for. */
 export const TestActions = ({ run, test, attempts, jira, evidence, close, onQuarantine }: ActionsProps) => {
-  const may = useQuarantining()
-  const [lift, { isLoading }] = useUnquarantineMutation()
+  const { aside, reason, off, act } = useAside(run.repo, test.quarantine)
   const known = useRunQuery(run).currentData?.run
   const past = useE2eHistoryQuery({ repo: run.repo, test: test.id })
   const extra = useTestLinks({ run, test })
-  const aside = asideOf(test)
   const settable = broke(test) || aside !== null
   return (
     <div className="e2e-issue">
@@ -55,11 +50,10 @@ export const TestActions = ({ run, test, attempts, jira, evidence, close, onQuar
         {settable ? (
           <MenuItem
             icon="flag"
-            disabled={!may.allowed || isLoading}
+            disabled={off}
             onSelect={() => {
               close()
-              if (aside) void lift({ repo: run.repo, suite: aside.suite, name: aside.name })
-              else onQuarantine()
+              act(onQuarantine)
             }}
           >
             {aside ? 'Lift quarantine' : 'Quarantine this test'}
@@ -71,7 +65,7 @@ export const TestActions = ({ run, test, attempts, jira, evidence, close, onQuar
           </MenuItem>
         ))}
       </Menu>
-      {settable && !may.allowed ? <p className="e2e-issue-note">{may.reason}</p> : null}
+      {settable && reason ? <p className="e2e-issue-note">{reason}</p> : null}
       {!broke(test) || isLocalRepo(run.repo) ? null : evidence === 'waiting' || past.isLoading ? (
         <Skeleton lines={3} />
       ) : (
@@ -96,7 +90,7 @@ export const TestActions = ({ run, test, attempts, jira, evidence, close, onQuar
 export const TestMenu = (props: TestMenuProps) => {
   const [asking, setAsking] = useState(false)
   const extra = useTestLinks(props)
-  if (!broke(props.test) && !asideOf(props.test) && extra.length === 0) return null
+  if (!broke(props.test) && !isAside(props.test) && extra.length === 0) return null
   return (
     <>
       <Popover

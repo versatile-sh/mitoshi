@@ -282,18 +282,14 @@ export const RowFlag = ({ icon, tone, word, children }: FlagProps) => (
 export const StatMarks = ({ test: t }: { test: Pick<TestStat, 'broken' | 'quarantine'> }) => (
   <>
     {t.broken ? (
-      <RowFlag icon="x-circle" tone="danger" word="Broken">
-        At least the last two runs on the default branch failed after a pass.
-      </RowFlag>
+      <Badge tone="danger" title="At least the last two runs on the default branch failed after a pass.">
+        Broken
+      </Badge>
     ) : null}
     {t.quarantine ? (
-      <RowFlag
-        icon="shield"
-        tone={isAside(t) ? 'neutral' : 'warn'}
-        word={isAside(t) ? 'Quarantined' : 'Quarantine ended'}
-      >
-        {quarantineText(t.quarantine)}
-      </RowFlag>
+      <Badge tone={isAside(t) ? 'neutral' : 'warn'} title={quarantineText(t.quarantine)}>
+        {isAside(t) ? 'Quarantined' : 'Quarantine ended'}
+      </Badge>
     ) : null}
   </>
 )
