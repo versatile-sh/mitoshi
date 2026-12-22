@@ -973,6 +973,10 @@ a.crumb:hover {
   .crumb-list > li:not(:nth-last-child(-n + 3)) {
     display: none;
   }
+  .topbar-page {
+    flex: 0 1 auto;
+    max-inline-size: none;
+  }
   .topbar-page:empty {
     display: none;
   }
@@ -1007,6 +1011,9 @@ a.crumb:hover {
   }
   .refresh .popover {
     display: none;
+  }
+  .refresh > .btn {
+    border-radius: var(--radius-key);
   }
   .shortcut-row {
     grid-template-columns: max-content 1fr;
