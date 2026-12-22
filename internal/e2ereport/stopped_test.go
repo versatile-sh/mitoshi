@@ -59,7 +59,7 @@ func TestSpecsAShardNeverStartedAreShownAsNotRun(t *testing.T) {
 	if !reflect.DeepEqual(got.Run, before.Run) {
 		t.Errorf("the rest of the run changed:\n%+v\n%+v", got.Run, before.Run)
 	}
-	if n := len(Cases(a)); n != 2 {
+	if n := len(Cases(a, false)); n != 2 {
 		t.Errorf("%d cases for the rankings, want the 2 tests that ran", n)
 	}
 }

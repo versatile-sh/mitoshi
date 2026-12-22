@@ -1,12 +1,13 @@
 package e2ereport
 
 import (
-	"encoding/json"
+	"io"
 	"path"
 	"regexp"
 	"slices"
 	"strconv"
 
+	"github.com/versatile-sh/mitoshi/internal/bounded"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -15,13 +16,10 @@ const recordFile = "record.json"
 var noSuites = regexp.MustCompile(`^\s*\{\s*"suites"\s*:\s*\[\s*\]\s*\}\s*$`)
 
 type splitRecord struct {
-	Schema  int    `json:"schema"`
-	Plan    string `json:"plan"`
-	Run     string `json:"run"`
-	Shard   *int   `json:"shard"`
-	Of      int    `json:"of"`
-	Empty   bool   `json:"empty"`
-	Attempt int    `json:"attempt"`
+	Schema, Of, Attempt int
+	Plan, Run           string
+	Shard               *int
+	Empty, packages     bool
 }
 
 func (s splitRecord) sign(r *Report) {
@@ -31,9 +29,32 @@ func (s splitRecord) sign(r *Report) {
 	}
 }
 
-func (c *collector) record(raw []byte, dir string) {
+func (c *collector) record(r io.Reader, dir string) {
 	var rec splitRecord
-	if json.Unmarshal(raw, &rec) == nil && rec.Schema == 1 && rec.Shard != nil {
+	d := bounded.NewJSON(r, false, nil)
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "schema":
+			rec.Schema = d.Integer()
+		case "plan":
+			rec.Plan = d.Text(maxTitle)
+		case "run":
+			rec.Run = d.Text(maxTitle)
+		case "shard":
+			if !d.Null() {
+				rec.Shard = ptr(d.Integer())
+			}
+		case "of":
+			rec.Of = d.Integer()
+		case "empty":
+			rec.Empty = d.Bool()
+		case "attempt":
+			rec.Attempt = d.Integer()
+		case "packages":
+			rec.packages = true
+		}
+	})
+	if d.Failure() == nil && rec.Schema == 1 && rec.Shard != nil {
 		c.records[dir] = rec
 	}
 }
@@ -41,11 +62,11 @@ func (c *collector) record(raw []byte, dir string) {
 func (c *collector) readRecords() {
 	for _, r := range c.out.Reports {
 		rec, ok := c.records[path.Dir(r.Part)]
-		if !ok {
+		if !ok || (rec.packages && !unitReport(r)) {
 			continue
 		}
 		rec.sign(r)
-		if r.Framework != model.E2EPlaywright || r.Source == model.E2ESourceJUnit || r.Shard > 0 {
+		if r.Framework == model.E2ECypress || (r.Framework == model.E2EPlaywright && r.Source == model.E2ESourceJUnit) || r.Shard > 0 {
 			continue
 		}
 		if r.setShard(*rec.Shard+1, rec.Of); r.Shard == 0 {

@@ -71,9 +71,28 @@ func LacksProject(here, base model.E2ERun) bool {
 	return slices.ContainsFunc(base.Tests, func(t model.E2ETest) bool { return !mine[t.Project] })
 }
 
-// Comparable reports whether the tests of two reports have the same identity. A JUnit file of Cypress joins the titles of a test into one text.
+// Comparable reports whether the tests of two reports have the same identity. A JUnit file of Cypress joins the titles of a test into one text,
+// and the reports of other tools in two formats have to share half of the tests of the smaller one.
 func Comparable(a, b model.E2ERun) bool {
-	return a.Framework != model.E2ECypress || (a.Source == model.E2ESourceJUnit) == (b.Source == model.E2ESourceJUnit)
+	if a.Framework == model.E2ECypress {
+		return (a.Source == model.E2ESourceJUnit) == (b.Source == model.E2ESourceJUnit)
+	}
+	if a.Source == b.Source || model.StackOf(a.Framework).Browser {
+		return true
+	}
+	if len(a.Tests) > len(b.Tests) {
+		a, b = b, a
+	}
+	names, same := make(map[string]bool, len(b.Tests)), 0
+	for _, t := range b.Tests {
+		names[t.ID] = true
+	}
+	for _, t := range a.Tests {
+		if names[t.ID] {
+			same++
+		}
+	}
+	return 2*same >= len(a.Tests)
 }
 
 func newDelta(partial bool) *model.E2EDelta {

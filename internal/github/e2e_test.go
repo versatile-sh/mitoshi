@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strconv"
 	"strings"
@@ -113,6 +114,63 @@ func TestE2EReportMergesShardsOfOneAttempt(t *testing.T) {
 	}
 	if !tests.Cases[0].Flaky || tests.Cases[0].Project != "chromium" {
 		t.Errorf("case = %+v", tests.Cases[0])
+	}
+}
+
+func TestE2EReportReadsTheTestsOfEveryStackOfARun(t *testing.T) {
+	t.Parallel()
+	fixture := func(name string) string {
+		data, err := os.ReadFile("../e2ereport/testdata/units/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	created := "2026-12-20T10:05:00Z"
+	list := fmt.Sprintf(`{"total_count":4,"artifacts":[
+		{"id":1,"name":"test-results-go","size_in_bytes":900,"created_at":%q},
+		{"id":2,"name":"junit-go","size_in_bytes":900,"created_at":%q},
+		{"id":3,"name":"junit-pytest","size_in_bytes":900,"created_at":%q},
+		{"id":4,"name":"test.jsonl","size_in_bytes":900,"created_at":%q}]}`, created, created, created, created)
+	srv := serveArtifacts(t, list, map[string][]byte{
+		"1": zipOf(t, map[string]string{"test.json": fixture("go/test.jsonl")}),
+		"2": zipOf(t, map[string]string{"junit.xml": fixture("go/junit.xml")}),
+		"3": zipOf(t, map[string]string{"junit.xml": fixture("pytest-failing/0/junit.xml")}),
+		"4": []byte(fixture("go/test.jsonl")),
+	}, true)
+	c := NewClient("tok", srv.URL)
+	c.SetCache(&memCache{m: map[string]model.CacheEntry{}})
+	d := NewDiagSource(nopSource{}, c, nil)
+	start, globs := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC), []string{"*junit*", "*test-results*", "test.jsonl"}
+	run := model.Run{RunRef: model.RunRef{Repo: "o/r", ID: 7, Attempt: 1}, StartedAt: &start}
+	var fresh model.E2ERecord
+	for pass := range 2 {
+		got, err := d.E2EReport(context.Background(), run, globs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if pass == 0 {
+			fresh = got
+		} else if !reflect.DeepEqual(got, fresh) {
+			t.Error("a cached artifact gives another record")
+		}
+	}
+	if len(fresh.Runs) != 2 || len(fresh.Coverage) != 0 {
+		t.Fatalf("%d tools, coverage %+v", len(fresh.Runs), fresh.Coverage)
+	}
+	golang, py := fresh.Runs[0].Run, fresh.Runs[1].Run
+	if golang.Framework != model.StackGo || golang.Source != model.E2ESourceGoJSON || golang.Totals.Tests != 14 || golang.Totals.Failed != 4 {
+		t.Errorf("Go = %s from %s, %+v", golang.Framework, golang.Source, golang.Totals)
+	}
+	if py.Framework != model.StackPytest || py.Totals.Failed == 0 || py.Totals.Flaky != nil {
+		t.Errorf("pytest = %s, %+v", py.Framework, py.Totals)
+	}
+	if n := srv.api.Load(); n != 4 {
+		t.Errorf("%d downloads of 4 artifacts", n)
+	}
+	tests, err := d.RunTests(context.Background(), "o/r", 7, globs)
+	if err != nil || len(tests.Cases) == 0 || srv.api.Load() != 4 {
+		t.Errorf("the rankings have %d tests, err %v, %d downloads", len(tests.Cases), err, srv.api.Load())
 	}
 }
 

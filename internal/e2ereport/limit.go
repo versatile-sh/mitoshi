@@ -9,6 +9,7 @@ import (
 const (
 	maxRunResults = 16 << 20
 	maxRunDetails = 24 << 20
+	maxRunLight   = 64 << 20
 )
 
 type budget struct{ left int }
@@ -32,23 +33,27 @@ func (b *budget) share(more bool) budget {
 type Run struct {
 	Artifacts []*Artifact
 
-	results, details budget
+	results, details, light budget
 }
 
 // NewRun returns an empty Run.
-func NewRun() *Run { return &Run{results: budget{maxRunResults}, details: budget{maxRunDetails}} }
+func NewRun() *Run {
+	return &Run{results: budget{maxRunResults}, details: budget{maxRunDetails}, light: budget{maxRunLight}}
+}
 
 // Weight estimates the bytes the artifacts take in memory.
-func (r *Run) Weight() int { return maxRunResults - r.results.left + maxRunDetails - r.details.left }
+func (r *Run) Weight() int {
+	return maxRunResults - r.results.left + maxRunDetails - r.details.left + maxRunLight - r.light.left
+}
 
 // Add keeps an artifact in the memory that is left, or in half of it when more artifacts may follow. What does not fit is cut and noted:
 // the errors, steps and media of passed attempts first, then those of failed ones, and at last whole tests.
 func (r *Run) Add(a *Artifact, more bool) {
-	results, details := r.results.share(more), r.details.share(more)
-	free, spare := results.left, details.left
+	results, details, light := r.results.share(more), r.details.share(more), r.light.share(more)
+	free, spare, room := results.left, details.left, light.left
 	cut := 0
 	for _, rep := range a.Reports {
-		cut += rep.fit(&results)
+		cut += rep.fitBoth(&results, &light)
 	}
 	if !details.take(filesSize(a.Files)) {
 		cut += len(a.Files)
@@ -66,6 +71,7 @@ func (r *Run) Add(a *Artifact, more bool) {
 	}
 	r.results.left -= free - results.left
 	r.details.left -= spare - details.left
+	r.light.left -= room - light.left
 	r.Artifacts = append(r.Artifacts, a)
 }
 
@@ -89,7 +95,7 @@ func Weight(rec model.E2ERecord) int {
 		}
 		for i := range run.Tests {
 			t := &run.Tests[i]
-			n += sizeTest + testSize(t)
+			n += sizeLight + testSize(t)
 			for j := range t.Attempts {
 				n += attemptSize(&t.Attempts[j])
 			}
@@ -99,6 +105,9 @@ func Weight(rec model.E2ERecord) int {
 }
 
 func testSize(t *model.E2ETestRecord) int {
+	if len(t.Attempts) == 0 {
+		return sizeLight + textSize(t.Test.TitlePath...) + textSize(t.Test.Tags...)
+	}
 	return sizeTest + len(t.Attempts)*sizeAttempt + textSize(t.Test.Spec, t.Test.Project) + textSize(t.Test.TitlePath...) + textSize(t.Test.Tags...)
 }
 
@@ -113,7 +122,9 @@ func specMediaSize(media map[string][]model.E2EMedia) int {
 	return n
 }
 
-func (r *Report) fit(left *budget) (cut int) {
+func (r *Report) fit(left *budget) (cut int) { return r.fitBoth(left, left) }
+
+func (r *Report) fitBoth(left, light *budget) (cut int) {
 	if !left.take(sizeSpec*(len(r.Browsers)+len(r.SpecTimes)) + specMediaSize(r.SpecMedia)) {
 		cut += len(r.Browsers) + len(r.SpecTimes) + len(r.SpecMedia)
 		r.Browsers, r.SpecTimes, r.SpecMedia = nil, nil, nil
@@ -126,13 +137,16 @@ func (r *Report) fit(left *budget) (cut int) {
 		cut += len(r.NotStarted.Specs)
 		r.NotStarted.Specs = nil
 	}
-	over := slices.IndexFunc(r.Tests, func(t model.E2ETestRecord) bool { return !left.take(testSize(&t)) })
-	if over >= 0 {
-		cut += len(r.Tests) - over
-		clear(r.Tests[over:])
-		r.Tests = r.Tests[:over]
-	}
-	return cut
+	noLight, noOther, tests := false, false, len(r.Tests)
+	r.Tests = slices.DeleteFunc(r.Tests, func(t model.E2ETestRecord) bool {
+		if len(t.Attempts) == 0 {
+			noLight = noLight || !light.take(testSize(&t))
+			return noLight
+		}
+		noOther = noOther || !left.take(testSize(&t))
+		return noOther
+	})
+	return cut + tests - len(r.Tests)
 }
 
 func mediaSize(m model.E2EMedia) int { return sizeMedia + textSize(m.Name, m.Loc.Entry, m.Loc.Inner) }

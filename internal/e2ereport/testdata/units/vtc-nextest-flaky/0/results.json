@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "runner": "spec",
+  "shard": 0,
+  "of": 2,
+  "specs": [
+    {
+      "path": "shop",
+      "ms": 7,
+      "tests": [
+        {
+          "name": "tests::inner::adds",
+          "result": "pass",
+          "ms": 3
+        },
+        {
+          "name": "tests::adds",
+          "result": "pass",
+          "ms": 4
+        }
+      ]
+    },
+    {
+      "path": "shop::cart_extra",
+      "ms": 4,
+      "tests": [
+        {
+          "name": "adds",
+          "result": "pass",
+          "ms": 4
+        }
+      ]
+    },
+    {
+      "path": "shop::price",
+      "ms": 4,
+      "tests": [
+        {
+          "name": "breaks",
+          "result": "pass",
+          "ms": 4
+        }
+      ]
+    }
+  ]
+}

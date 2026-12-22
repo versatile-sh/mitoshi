@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "plan": "00777394c3276a01",
+  "run": "3ZDJPMXJCHMJ2ETPSPVLSFVWN6",
+  "task": "strict",
+  "splitter": "spec",
+  "runner_version": "",
+  "shard": 0,
+  "of": 2,
+  "listing_digest": "04c975c3149948578a18da47eacf3104fe6cfe9501c9c8e4bf388ae73799344a",
+  "exit_code": 0,
+  "wall_ms": 0,
+  "empty": false,
+  "results_sha256": "549c4ea5ee8bd34832e9fe068c7da69849850cb41eefb3c33126d800cabbfeb5"
+}

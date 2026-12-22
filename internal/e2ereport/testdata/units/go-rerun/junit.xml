@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="16" failures="7" errors="0" time="4.071917">
+	<testsuite tests="13" failures="6" skipped="1" time="0.032000" name="example.com/shop/cart" timestamp="2026-12-22T13:35:27Z">
+		<properties>
+			<property name="go.version" value="go1.27.5 linux/amd64"></property>
+		</properties>
+		<testcase classname="example.com/shop/cart" name="TestTotal/two_prices" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotal/two_prices&#xA;    cart_test.go:16: got 15, want 16&#xA;    cart_test.go:17: the price list was [7 8]&#xA;--- FAIL: TestTotal/two_prices (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestTotal" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotal&#xA;--- FAIL: TestTotal (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestTotal/two_prices" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotal/two_prices&#xA;    cart_test.go:16: got 15, want 16&#xA;    cart_test.go:17: the price list was [7 8]&#xA;--- FAIL: TestTotal/two_prices (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestTotal" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotal&#xA;--- FAIL: TestTotal (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestTotal/two_prices" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotal/two_prices&#xA;    cart_test.go:16: got 15, want 16&#xA;    cart_test.go:17: the price list was [7 8]&#xA;--- FAIL: TestTotal/two_prices (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestTotal" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotal&#xA;--- FAIL: TestTotal (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestLater" time="0.000000">
+			<skipped message="=== RUN   TestLater&#xA;    cart_test.go:31: needs the network&#xA;--- SKIP: TestLater (0.00s)&#xA;"></skipped>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestTotal/empty" time="0.000000"></testcase>
+		<testcase classname="example.com/shop/cart" name="TestParallel/b" time="0.030000"></testcase>
+		<testcase classname="example.com/shop/cart" name="TestParallel/a" time="0.030000"></testcase>
+		<testcase classname="example.com/shop/cart" name="TestParallel/c" time="0.030000"></testcase>
+		<testcase classname="example.com/shop/cart" name="TestParallel" time="0.000000"></testcase>
+		<testcase classname="example.com/shop/cart" name="ExampleTotal" time="0.000000"></testcase>
+	</testsuite>
+	<testsuite tests="3" failures="1" time="0.022000" name="example.com/shop/price" timestamp="2026-12-22T13:35:27Z">
+		<properties>
+			<property name="go.version" value="go1.27.5 linux/amd64"></property>
+		</properties>
+		<testcase classname="example.com/shop/price" name="TestAgain" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestAgain&#xA;    price_test.go:13: the first attempt always fails&#xA;--- FAIL: TestAgain (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/price" name="TestRound" time="0.000000"></testcase>
+		<testcase classname="example.com/shop/price" name="TestAgain" time="0.000000"></testcase>
+	</testsuite>
+</testsuites>

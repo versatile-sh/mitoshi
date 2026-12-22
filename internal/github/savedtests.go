@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	cacheKindTests   = "artifact-tests-12"
+	cacheKindTests   = "artifact-tests-13"
 	maxSavedArtifact = 8 << 20
 )
 

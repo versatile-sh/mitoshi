@@ -212,6 +212,12 @@ func reported(run model.E2ERunRecord) []*machine {
 		return index[k]
 	}
 	var idle []model.E2ETest
+	ran := map[string][]laneKey{}
+	for _, s := range run.Run.Specs {
+		for _, r := range s.Runs {
+			ran[s.Path] = append(ran[s.Path], at(r.Shard, r.Machine).laneKey)
+		}
+	}
 	for _, t := range run.Tests {
 		by := map[*machine][]model.E2EAttempt{}
 		for _, a := range t.Attempts {
@@ -255,6 +261,9 @@ func reported(run model.E2ERunRecord) []*machine {
 			if len(t.Shards) == 0 || slices.Contains(t.Shards, m.shard) {
 				fit = append(fit, m)
 			}
+		}
+		if on := ran[t.Spec]; len(fit) > 1 && len(on) == 1 {
+			fit = []*machine{index[on[0]]}
 		}
 		if len(fit) == 1 {
 			fit[0].add(t, t.Outcome, time.Time{}, 0)

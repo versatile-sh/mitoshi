@@ -152,11 +152,13 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 			got.Cases[i].Artifact, got.Cases[i].ArtifactID, got.Cases[i].ArtifactAt = a.Name, a.ID, a.CreatedAt
 		}
 		if report && got.E2E != nil {
-			for _, c := range e2ereport.Cases(got.E2E) {
+			for _, c := range e2ereport.Cases(got.E2E, a.Size > junit.MaxArtifactBytes) {
 				c.Artifact, c.ArtifactID, c.ArtifactAt = a.Name, a.ID, a.CreatedAt
 				browser = append(browser, c)
 			}
-			got.Notes = append(got.Notes, got.E2E.Notes...)
+			if got.E2E.Browser() || len(got.Notes) == 0 {
+				got.Notes = append(got.Notes, got.E2E.Notes...)
+			}
 		}
 		if report {
 			for _, n := range got.Notes {
@@ -314,12 +316,15 @@ func (d *DiagSource) smallArtifact(ctx context.Context, base string, id int64, g
 	if err := e2ereport.Collect(zipfetch.Bytes(raw), got.E2E); err != nil {
 		return err
 	}
-	browser := len(got.E2E.Reports) > 0
+	browser := got.E2E.Browser()
 	if !zipfetch.IsZip(raw) {
 		if browser {
 			return nil
 		}
 		cases, err := junit.ParseReport(bytes.NewReader(raw))
+		if err != nil && len(got.E2E.Reports) > 0 {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -331,7 +336,7 @@ func (d *DiagSource) smallArtifact(ctx context.Context, base string, id int64, g
 		if browser {
 			return nil
 		}
-		if len(got.E2E.Files) > 0 {
+		if len(got.E2E.Files)+len(got.E2E.Reports) > 0 {
 			got.Notes = []model.CoverageNote{{Reason: skipReason(err), Count: 1}}
 			return nil
 		}

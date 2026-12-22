@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="strict" tests="5" failures="1" errors="0" skipped="1" time="0.000">
+  <testsuite name="tests/test_cart.py" file="tests/test_cart.py" tests="5" failures="1" errors="0" skipped="1" time="0.000">
+    <testcase name="TestCart.TestNested › test_total" classname="tests/test_cart.py" file="tests/test_cart.py" time="0.000"></testcase>
+    <testcase name="TestCart › test_breaks" classname="tests/test_cart.py" file="tests/test_cart.py" time="0.000">
+      <failure message="AssertionError: assert &#39;1&#39; is None">AssertionError: assert &#39;1&#39; is None&#xA;self = &lt;tests.test_cart.TestCart object at 0x7fac33f36f90&gt;&#xA;&#xA;    def test_breaks(self):&#xA;        broken = os.environ.get(&#34;BREAK&#34;)&#xA;&gt;       assert broken is None&#xA;E       AssertionError: assert &#39;1&#39; is None&#xA;&#xA;tests/test_cart.py:12: AssertionError</failure>
+    </testcase>
+    <testcase name="test_param[1]" classname="tests/test_cart.py" file="tests/test_cart.py" time="0.000"></testcase>
+    <testcase name="test_param[2]" classname="tests/test_cart.py" file="tests/test_cart.py" time="0.000"></testcase>
+    <testcase name="test_skipped" classname="tests/test_cart.py" file="tests/test_cart.py" time="0.000">
+      <skipped message="later">later</skipped>
+    </testcase>
+  </testsuite>
+</testsuites>

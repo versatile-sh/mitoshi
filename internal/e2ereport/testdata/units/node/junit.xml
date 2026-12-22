@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="cart" time="0.004417" disabled="0" errors="0" tests="3" failures="1" skipped="1" timestamp="2026-12-22T16:13:26.823Z" hostname="runner">
+		<testcase name="adds two prices" time="0.000896" classname="cart" file="/home/runner/work/shop/shop/test/cart.test.js"/>
+		<testsuite name="discount" time="0.001269" disabled="0" errors="0" tests="1" failures="1" skipped="0" timestamp="2026-12-22T16:13:26.824Z" hostname="runner">
+			<testcase name="never goes below zero" time="0.000966" classname="cart.discount" file="/home/runner/work/shop/shop/test/cart.test.js" failure="Expected values to be strictly equal:&#10;&#10;-1 !== 0&#10;">
+				<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;&#10;-1 !== 0">
+Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
+
+-1 !== 0
+
+    at new Promise (&lt;anonymous>)
+    at Array.map (&lt;anonymous>) {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  -1 !== 0
+  
+      at TestContext.&lt;anonymous> (/home/runner/work/shop/shop/test/cart.test.js:7:46)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at node:internal/test_runner/test:1903:71
+      at node:internal/per_context/primordials:505:82
+      at new Promise (&lt;anonymous>)
+      at new SafePromise (node:internal/per_context/primordials:479:3)
+      at node:internal/per_context/primordials:505:9
+      at Array.map (&lt;anonymous>) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: -1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+				</failure>
+			</testcase>
+		</testsuite>
+		<testcase name="sends a receipt" time="0.000948" classname="cart" file="/home/runner/work/shop/shop/test/cart.test.js">
+			<skipped type="skipped" message="true"/>
+		</testcase>
+	</testsuite>
+	<testcase name="a test outside of a suite" time="0.000147" classname="test" file="/home/runner/work/shop/shop/test/cart.test.js"/>
+	<testcase name="something to do" time="0.000246" classname="test" file="/home/runner/work/shop/shop/test/cart.test.js" failure="not yet">
+		<skipped type="todo" message="true"/>
+		<failure type="testCodeFailure" message="not yet">
+[Error [ERR_TEST_FAILURE]: not yet] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: not yet
+      at TestContext.&lt;anonymous> (/home/runner/work/shop/shop/test/cart.test.js:13:54)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'fail',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="rounds half up" time="0.013228" classname="test" file="/home/runner/work/shop/shop/test/unit/price.test.js"/>
+	<testcase name="reads the file" time="0.001416" classname="test" file="/home/runner/work/shop/shop/test/unit/price.test.js" failure="ENOENT: no such file or directory, open '/nowhere/at/all'">
+		<failure type="testCodeFailure" message="ENOENT: no such file or directory, open '/nowhere/at/all'">
+[Error [ERR_TEST_FAILURE]: ENOENT: no such file or directory, open '/nowhere/at/all'] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: Error: ENOENT: no such file or directory, open '/nowhere/at/all'
+      at Object.openSync (node:fs:782:18)
+      at Object.readFileSync (node:fs:628:35)
+      at TestContext.&lt;anonymous> (/home/runner/work/shop/shop/test/unit/price.test.js:4:51)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '/nowhere/at/all'
+  }
+}
+		</failure>
+	</testcase>
+	<!-- tests 7 -->
+	<!-- suites 2 -->
+	<!-- pass 3 -->
+	<!-- fail 2 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 1 -->
+	<!-- todo 1 -->
+	<!-- duration_ms 73.930724 -->
+</testsuites>

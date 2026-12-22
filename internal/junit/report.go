@@ -28,6 +28,7 @@ var ErrUnknownFormat = errors.New("junit: unknown report format")
 const (
 	sniffBytes = 16 << 10
 	maxLine    = 4 << 20
+	maxFailure = 40 << 10
 )
 
 var (
@@ -36,9 +37,12 @@ var (
 )
 
 // Result is one test case with the last lines of its failure message, when the format carries one.
+// A LineParser also gives the whole failure text, bounded, and Above, the subtests that a TAP test is in.
 type Result struct {
 	Case   model.TestCase
 	Output []string
+	Text   string
+	Above  []string
 }
 
 // Detect names the report format of the first bytes of a file from its content alone, or returns "" when it is none of them.

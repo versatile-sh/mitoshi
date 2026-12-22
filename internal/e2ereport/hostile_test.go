@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -99,8 +100,57 @@ func hostileReports() map[string]hostile {
 		"junit text":       {"a.xml", `<testsuites><testsuite file="a.cy.js"><testcase><failure>`, `text`, `</failure></testcase></testsuite></testsuites>`},
 		"junit deep":       {"a.xml", `<testsuites><testsuite file="a.cy.js">`, `<a>`, ``},
 		"junit attributes": {"a.xml", `<testsuites><testsuite `, `a="" `, `></testsuite></testsuites>`},
+
+		"unit cases":      inUnits(``, `<testcase name="a"/>`, ``),
+		"unit failures":   inUnits(`<testcase name="a">`, `<failure/>`, `</testcase>`),
+		"unit failed":     inUnits(``, `<testcase name="a"><failure message="b"/></testcase>`, ``),
+		"unit reruns":     inUnits(`<testcase name="a">`, `<rerunFailure message="b"/>`, `</testcase>`),
+		"unit text":       inUnits(`<testcase name="a"><failure>`, `text `, `</failure></testcase>`),
+		"unit properties": inUnits(`<properties>`, `<property name="java.a" value="b"/>`, `</properties><testcase name="a"/>`),
+		"unit suites":     inUnits(``, `<testsuite name="b" timestamp="2026-12-20T10:00:00Z" time="1"><testcase name="a"/></testsuite>`, ``),
+		"trx results":     {"a.trx", `<TestRun><Results>`, `<UnitTestResult testId="a" testName="b" outcome="Passed"/>`, `</Results></TestRun>`},
+		"trx failures":    {"a.trx", `<TestRun><Results>`, `<UnitTestResult testId="a" testName="b" outcome="Failed"><Output><ErrorInfo><Message>c</Message></ErrorInfo></Output></UnitTestResult>`, `</Results></TestRun>`},
+		"trx inner":       {"a.trx", `<TestRun><Results>`, `<UnitTestResult testId="a"><InnerResults>`, ``},
+		"trx definitions": {"a.trx", `<TestRun><TestDefinitions>`, `<UnitTest id="a"><TestCategory><TestCategoryItem TestCategory="c"/></TestCategory></UnitTest>`, `</TestDefinitions></TestRun>`},
+		"trx text":        {"a.trx", `<TestRun><Results><UnitTestResult outcome="Failed"><Output><ErrorInfo><Message>`, `text `, `</Message></ErrorInfo></Output></UnitTestResult></Results></TestRun>`},
+
+		"jest files":      inJest(``, `{"name":"/w/a.test.js"},`, `{}`),
+		"jest broken":     inJest(``, `{"name":"/w/a.test.js","status":"failed","message":"b"},`, `{}`),
+		"jest assertions": inJest(`{"name":"/w/a.test.js","assertionResults":[`, `{"title":"a","status":"passed"},`, `{}]}`),
+		"jest failures":   inJest(`{"name":"/w/a.test.js","assertionResults":[`, `{"title":"a","status":"failed","failureMessages":["b"]},`, `{}]}`),
+		"jest messages":   inJest(`{"name":"/w/a.test.js","assertionResults":[{"title":"a","status":"failed","failureMessages":[`, `"b",`, `""]}]}`),
+		"jest titles":     inJest(`{"name":"/w/a.test.js","assertionResults":[{"title":"a","status":"passed","ancestorTitles":[`, `"b",`, `""]}]}`),
+
+		"go output":   inGo(`{"Action":"run","Package":"a","Test":"T"}`+"\n", `{"Action":"output","Package":"a","Test":"T","Output":"text\n"}`),
+		"go failures": inGo(``, `{"Action":"fail","Package":"a","Test":"T"}`),
+		"go packages": inGo(``, `{"Action":"fail","Package":"a"}`),
+		"go builds":   inGo(``, `{"Action":"build-output","ImportPath":"a","Output":"text\n"}`),
+		"go subtests": inGo(``, `{"Action":"run","Package":"a","Test":"T/`+strings.Repeat("s/", 200)+`"}`),
+		"go long":     {"a.jsonl", `{"Action":"output","Package":"a","Test":"T","Output":"`, `text`, `"}` + "\n"},
+
+		"tap points":     inTAP(``, "ok 1 - a\n"),
+		"tap failures":   inTAP(``, "not ok 1 - a\n"),
+		"tap yaml":       inTAP("not ok 1 - a\n  ---\n", "  a: b\n"),
+		"tap comments":   inTAP("not ok 1 - a\n", "# text\n"),
+		"tap groups":     inTAP(``, "ok 1 - a {\n"),
+		"tap subtests":   inTAP(``, "# Subtest: a\n"),
+		"libtest events": {"a.jsonl", `{"type":"suite","event":"started","test_count":1}` + "\n", `{"type":"test","event":"failed","name":"a","stdout":"b"}` + "\n", ""},
+
+		"split record": {"record.json", `{"schema":1,"shard":0,"of":1,"packages":[`, `{},`, `{}]}`},
 	}
 }
+
+func inUnits(head, unit, tail string) hostile {
+	return hostile{"a.xml", `<testsuites><testsuite name="c">` + head, unit, tail + `</testsuite></testsuites>`}
+}
+
+func inJest(head, unit, tail string) hostile {
+	return hostile{"a.json", `{"numTotalTests":1,"testResults":[` + head, unit, tail + `]}`}
+}
+
+func inGo(head, unit string) hostile { return hostile{"a.jsonl", head, unit + "\n", ""} }
+
+func inTAP(head, unit string) hostile { return hostile{"a.tap", "TAP version 13\n" + head, unit, ""} }
 
 func (h hostile) write(w io.Writer, size int) error {
 	chunk := strings.Repeat(h.unit, 1+(64<<10)/len(h.unit))
@@ -147,10 +197,10 @@ func TestARepeatedArrayNeverGrowsPastTheBudget(t *testing.T) {
 		a := &Artifact{ID: 1, Name: "a"}
 		var err error
 		used := allocated(func() { err = Collect(zipfetch.Bytes(raw), a) })
-		if err != nil || (used > budget && !strings.HasSuffix(h.name, ".xml")) {
+		if err != nil || (used > budget && !strings.HasSuffix(h.name, ".xml") && !strings.HasSuffix(h.name, ".trx")) {
 			t.Errorf("%s: %d MB allocated for a document of %d MB in an archive of %d KB, err = %v", name, used>>20, size>>20, len(raw)>>10, err)
 		}
-		if n := weigh(a); n > maxKept*5/4 {
+		if n := weigh(a); n > maxUnitsKept*5/4 || n > maxKept*5/4 && !slices.ContainsFunc(a.Reports, unitReport) {
 			t.Errorf("%s: %d MB kept", name, n>>20)
 		}
 	}
@@ -181,7 +231,7 @@ func (m *meter) Read(p []byte) (int, error) {
 func TestARepeatedElementIsNotHeldWhileItIsRead(t *testing.T) {
 	const size, budget = 1 << 20, 24 << 20
 	for name, h := range hostileReports() {
-		if !strings.HasSuffix(h.name, ".xml") {
+		if !strings.HasSuffix(h.name, ".xml") && !strings.HasSuffix(h.name, ".trx") {
 			continue
 		}
 		var doc bytes.Buffer
@@ -190,7 +240,11 @@ func TestARepeatedElementIsNotHeldWhileItIsRead(t *testing.T) {
 		}
 		before := heap()
 		m := &meter{Reader: bytes.NewReader(doc.Bytes())}
-		_, _ = decodeJUnit(m, newRoom())
+		if strings.HasSuffix(h.name, ".trx") {
+			_, _ = decodeTRX(m, newRoom())
+		} else {
+			_, _ = decodeJUnit(m, newRoom())
+		}
 		if m.live > before+budget {
 			t.Errorf("%s: %d MB held for a document of %d MB", name, (m.live-before)>>20, size>>20)
 		}

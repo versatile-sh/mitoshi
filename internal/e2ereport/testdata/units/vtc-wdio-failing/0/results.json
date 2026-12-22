@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "runner": "spec",
+  "shard": 0,
+  "of": 2,
+  "specs": [
+    {
+      "path": "test/cart.js",
+      "ms": 12,
+      "tests": [
+        {
+          "name": "chrome.158_0_8127_88.linux.Cart › adds",
+          "result": "pass",
+          "ms": 2
+        },
+        {
+          "name": "chrome.158_0_8127_88.linux.Cart › breaks",
+          "result": "skip",
+          "ms": 9
+        },
+        {
+          "name": "chrome.158_0_8127_88.linux.Cart › breaks #2",
+          "result": "fail",
+          "ms": 1,
+          "message": "'1' == undefined      \n      actual expected\n      \n      '1'undefined"
+        },
+        {
+          "name": "chrome.158_0_8127_88.linux.Cart › later",
+          "result": "skip",
+          "ms": 0
+        },
+        {
+          "name": "chrome.158_0_8127_88.linux.Cart.nested › adds",
+          "result": "pass",
+          "ms": 0
+        }
+      ]
+    }
+  ]
+}

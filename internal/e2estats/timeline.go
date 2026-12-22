@@ -222,7 +222,9 @@ func pack(list []placed) [][]placed {
 	var lanes [][]placed
 	for _, p := range list {
 		i := slices.IndexFunc(lanes, func(lane []placed) bool { return !lane[len(lane)-1].end().After(p.start) })
-		if i < 0 {
+		if i < 0 && len(lanes) > maxLanes {
+			i = maxLanes
+		} else if i < 0 {
 			lanes, i = append(lanes, nil), len(lanes)
 		}
 		lanes[i] = append(lanes[i], p)

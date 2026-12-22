@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="strict" tests="4" failures="0" errors="0" skipped="0" time="0.015">
+  <testsuite name="shop" tests="2" failures="0" errors="0" skipped="0" time="0.007">
+    <testcase name="tests::inner::adds" classname="shop" time="0.003"></testcase>
+    <testcase name="tests::adds" classname="shop" time="0.004"></testcase>
+  </testsuite>
+  <testsuite name="shop::cart_extra" tests="1" failures="0" errors="0" skipped="0" time="0.004">
+    <testcase name="adds" classname="shop::cart_extra" time="0.004"></testcase>
+  </testsuite>
+  <testsuite name="shop::price" tests="1" failures="0" errors="0" skipped="0" time="0.004">
+    <testcase name="breaks" classname="shop::price" time="0.004"></testcase>
+  </testsuite>
+</testsuites>

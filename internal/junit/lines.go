@@ -18,7 +18,7 @@ type Event struct {
 }
 
 // LineParser reads a line oriented report one line at a time, so a tail can follow a file that is still written.
-// Flush returns the test still waiting for its diagnostic lines.
+// Flush returns the test still waiting for its diagnostic lines; what either returns is valid until the next call.
 type LineParser interface {
 	Feed(line []byte) []Event
 	Flush() []Event
@@ -45,7 +45,7 @@ func parseLines(r io.Reader, p LineParser) ([]Result, error) {
 			if e.Started || e.Container || e.Case.Name == "" {
 				continue
 			}
-			if err := col.add(e.Result); err != nil {
+			if err := col.add(Result{Case: e.Case, Output: e.Output}); err != nil {
 				return err
 			}
 		}

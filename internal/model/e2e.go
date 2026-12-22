@@ -8,17 +8,23 @@ import (
 	"time"
 )
 
-// The tools an end-to-end report comes from.
+// The tools whose reports have attempts, steps or media of a browser; the ones of other stacks are in stack.go.
 const (
 	E2EPlaywright = "playwright"
 	E2ECypress    = "cypress"
 )
 
-// The report formats an end-to-end result is read from, richest first; E2ESourceJUnit always has limited detail.
+// The report formats a result is read from; E2ESourceJUnit always has limited detail.
 const (
 	E2ESourcePlaywrightBlob = "playwright-blob"
 	E2ESourcePlaywrightJSON = "playwright-json"
 	E2ESourceCypress        = "cypress-results"
+	E2ESourceVTC            = "vtc-results"
+	E2ESourceGoJSON         = "go-test-json"
+	E2ESourceTRX            = "trx"
+	E2ESourceJest           = "jest-json"
+	E2ESourceLibtest        = "libtest-json"
+	E2ESourceTAP            = "tap"
 	E2ESourceJUnit          = "junit"
 )
 
@@ -570,10 +576,20 @@ type E2EHistory struct {
 	Truncated    bool          `json:"truncated"`
 }
 
-// E2ETestRecord is one test with everything the store keeps of it.
+// E2ETestRecord is one test with everything the store keeps of it. A test that passed or was skipped at once may have no Attempts, see Tries.
 type E2ETestRecord struct {
 	Test     E2ETest
 	Attempts []E2EAttempt
+}
+
+// Tries returns the attempts of the test, with the only one of a test that passed or was skipped at once made from its result.
+func (r E2ETestRecord) Tries() []E2EAttempt {
+	if len(r.Attempts) > 0 || (r.Test.Outcome != E2EPassed && r.Test.Outcome != E2ESkipped) {
+		return r.Attempts
+	}
+	a := E2EAttempt{Status: string(r.Test.Outcome), DurationMS: r.Test.DurationMS, FromAttempt: r.Test.FromAttempt}
+	a.Errors, a.Steps, a.Media = []E2EError{}, []E2EStep{}, []E2EMedia{}
+	return []E2EAttempt{a}
 }
 
 // E2ERunRecord is the report of one tool with its test details; SpecMedia is keyed by project, a zero byte and spec path.
@@ -589,7 +605,7 @@ func (r E2ERunRecord) Detail(t E2ETestRecord) E2ETestDetail {
 	if media == nil {
 		media = []E2EMedia{}
 	}
-	return E2ETestDetail{Framework: r.Run.Framework, Source: r.Run.Source, Unavailable: r.Run.Unavailable, Test: t.Test, Attempts: t.Attempts, SpecMedia: media}
+	return E2ETestDetail{Framework: r.Run.Framework, Source: r.Run.Source, Unavailable: r.Run.Unavailable, Test: t.Test, Attempts: t.Tries(), SpecMedia: media}
 }
 
 // E2ERecord is everything read for one run attempt, with the run facts the history pages need.

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="strict" tests="5" failures="1" errors="0" skipped="2" time="0.012">
+  <testsuite name="test/cart.js" file="test/cart.js" tests="5" failures="1" errors="0" skipped="2" time="0.012">
+    <testcase name="chrome.158_0_8127_88.linux.Cart › adds" classname="test/cart.js" file="test/cart.js" time="0.002"></testcase>
+    <testcase name="chrome.158_0_8127_88.linux.Cart › breaks" classname="test/cart.js" file="test/cart.js" time="0.009">
+      <skipped message=""></skipped>
+    </testcase>
+    <testcase name="chrome.158_0_8127_88.linux.Cart › breaks #2" classname="test/cart.js" file="test/cart.js" time="0.001">
+      <failure message="&#39;1&#39; == undefined">&#39;1&#39; == undefined      &#xA;      actual expected&#xA;      &#xA;      &#39;1&#39;undefined</failure>
+    </testcase>
+    <testcase name="chrome.158_0_8127_88.linux.Cart › later" classname="test/cart.js" file="test/cart.js" time="0.000">
+      <skipped message=""></skipped>
+    </testcase>
+    <testcase name="chrome.158_0_8127_88.linux.Cart.nested › adds" classname="test/cart.js" file="test/cart.js" time="0.000"></testcase>
+  </testsuite>
+</testsuites>

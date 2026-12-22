@@ -268,7 +268,9 @@ func (d *cypressDecoder) finish() {
 		d.project = line(d.project)
 	}
 	for i := range d.out.Tests {
-		d.out.Tests[i].Test.Project = d.project
+		if !unitReport(d.out) {
+			d.out.Tests[i].Test.Project = d.project
+		}
 	}
 	for _, s := range d.specs {
 		key := SpecKey(d.project, s.path)

@@ -155,11 +155,45 @@ module.exports = defineConfig({
 - A spec file that does not compile has no tests, so it is shown as one failed test named after the file, with the error of the compiler and without a duration.
 - What Cypress does not report stays "not available": the error and the duration of each single attempt, the steps, and the worker. The run keeps the state of each attempt, so flaky tests are exact.
 
+## Every other stack
+
+The unit and integration tests of any stack have the same pages. Write a report with what the tool already has, upload it, and give the artifact a name with `test-results` or `junit` in it:
+
+| Stack | Command | What the report tells |
+| --- | --- | --- |
+| Go | `go test -json ./... > test.json` | Packages with their times, subtests, reruns of gotestsum, builds that failed |
+| pytest | `pytest --junitxml=junit.xml` | Files, classes and parameters, the message of the assertion |
+| Jest | `jest --json --outputFile=test-results.json` | Files, titles in levels, files that could not be loaded |
+| Vitest | `vitest run --reporter=json --outputFile=test-results.json` | The same as Jest |
+| Node.js | `node --test --test-reporter=junit --test-reporter-destination=junit.xml` | Titles in levels, the place of the failure |
+| Java, Kotlin, Scala | Gradle and Maven write `TEST-*.xml` on their own | Classes, reruns of Surefire |
+| .NET | `dotnet test --logger trx` | Classes, categories as tags, start and end of each test |
+| Rust | `cargo nextest run --profile ci` with a JUnit report, or libtest JSON lines | Crates and binaries, reruns of nextest |
+| RSpec | `rspec --format RspecJunitFormatter --out junit.xml` | Files and full descriptions |
+| WebdriverIO | its `junit` reporter | Specs, with the browser as the project |
+| PHPUnit, Swift, ExUnit, GoogleTest | their JUnit file | Classes, modules or suites |
+| Bats, prove, Deno and others | TAP | Tests and groups |
+
+```yaml
+  - run: go test -json ./... > test.json
+  - uses: actions/upload-artifact@v4
+    if: ${{ !cancelled() }}
+    with:
+      name: test-results-${{ matrix.os }}
+      path: test.json
+```
+
+- **A shard of [vtc](26-vtc.md)** of any of these stacks is read from its record folder: upload `.vtc/spec/<i>` or `.vtc/shards/<i>` whole. The record in it names the shard, so one that left nothing is reported as missing. Its default artifact names, such as `test-shard-0`, need a pattern of their own in [`tests.artifact_globs`](../CONFIG.md#tests): `"*shard*"`.
+- **The same tests in two formats** count once, and the report that tells more wins. Upload both when you need both.
+- **What a format cannot tell** is said to be not available, never zero. A plain JUnit file has no attempts, so it cannot tell a flaky test from one that passed; run the failed tests again with the tool (`--rerun-fails` of gotestsum, `rerunFailingTestsCount` of Surefire, `retries` of nextest) and the report has both tries.
+- **The page uses the words of the tool**: packages for Go, classes for Java and .NET, files for pytest and Jest, specs only where the tool has specs.
+- **A run with several stacks** has them side by side: pick one, or see all of them together.
+
 ## Only JUnit
 
-A JUnit file of either tool works, with less in it. It has no retries, so Mitoshi says that flakiness is **not available** instead of showing zero, and there are no steps or attempts. Name the artifact with `junit` in it. The JUnit file of Cypress holds the full title as one text, so a test read from it is not the same row as the test read from the file above: change format once, not back and forth.
+A JUnit file of Playwright or Cypress works, with less in it. It has no retries, so Mitoshi says that flakiness is **not available** instead of showing zero, and there are no steps or attempts. Name the artifact with `junit` in it. The JUnit file of Cypress holds the full title as one text, so a test read from it is not the same row as the test read from the file above: change format once, not back and forth.
 
-If one run has several formats, each test is counted once and the richest one wins: Playwright blob, Playwright JSON, Cypress results, JUnit. A JUnit file next to a richer report takes nothing away from it. A test that only the JUnit file has is still counted, and Mitoshi says how many tests that is.
+If one run has several formats of a browser suite, each test is counted once and the richest one wins: Playwright blob, Playwright JSON, Cypress results, JUnit. A JUnit file next to a richer report takes nothing away from it. A test that only the JUnit file has is still counted, and Mitoshi says how many tests that is.
 
 ## While the suite runs
 

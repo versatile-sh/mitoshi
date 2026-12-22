@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="strict" tests="3" failures="1" errors="0" skipped="0" time="0.007">
+  <testsuite name="Shop.CartTest" tests="1" failures="0" errors="0" skipped="0" time="0.002">
+    <testcase name="Adds" classname="Shop.CartTest" time="0.002"></testcase>
+  </testsuite>
+  <testsuite name="Shop.CartTestExtra" tests="1" failures="0" errors="0" skipped="0" time="0.002">
+    <testcase name="Adds" classname="Shop.CartTestExtra" time="0.002"></testcase>
+  </testsuite>
+  <testsuite name="Shop.PriceTest" tests="1" failures="1" errors="0" skipped="0" time="0.003">
+    <testcase name="Breaks" classname="Shop.PriceTest" time="0.003">
+      <failure message="Assert.Null() Failure: Value is not null">Assert.Null() Failure: Value is not null&#xA;Expected: null&#xA;Actual:   &#34;1&#34;&#xA;at Shop.PriceTest.Breaks() in /home/runner/work/_temp/work/dotnet/Shop/Tests.cs:line 24&#xA;   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)&#xA;   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

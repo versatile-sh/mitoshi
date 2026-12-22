@@ -379,4 +379,25 @@ func TestOnlyReportsWithTheSameNamesAreCompared(t *testing.T) {
 	if !Comparable(run(model.E2ECypress, model.E2ESourceCypress), run(model.E2ECypress, model.E2ESourceCypress)) || !Comparable(run(model.E2EPlaywright, model.E2ESourceJUnit), run(model.E2EPlaywright, model.E2ESourcePlaywrightBlob)) {
 		t.Error("these reports name their tests in the same way")
 	}
+	units := func(source string, names ...string) model.E2ERun {
+		r := run(model.StackJava, source)
+		for _, n := range names {
+			r.Tests = append(r.Tests, model.E2ETest{ID: n})
+		}
+		return r
+	}
+	json := units(model.E2ESourceVTC, "a", "b", "c", "d")
+	for name, c := range map[string]struct {
+		other model.E2ERun
+		want  bool
+	}{
+		"half of the smaller one": {units(model.E2ESourceJUnit, "a", "z"), true},
+		"other names":             {units(model.E2ESourceJUnit, "a", "x", "y", "z"), false},
+		"the same format":         {units(model.E2ESourceVTC, "x", "y", "z"), true},
+		"no test at all":          {units(model.E2ESourceJUnit), true},
+	} {
+		if Comparable(json, c.other) != c.want || Comparable(c.other, json) != c.want {
+			t.Errorf("%s: comparable = %v", name, !c.want)
+		}
+	}
 }

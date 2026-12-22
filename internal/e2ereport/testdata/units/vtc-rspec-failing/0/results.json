@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "runner": "spec",
+  "shard": 0,
+  "of": 2,
+  "specs": [
+    {
+      "path": "spec/cart_spec.rb",
+      "ms": 8,
+      "tests": [
+        {
+          "name": "Cart adds",
+          "result": "pass",
+          "ms": 0
+        },
+        {
+          "name": "Cart breaks",
+          "result": "fail",
+          "ms": 8,
+          "message": "expected: nil\n     got: \"1\"\nFailure/Error: it(\"breaks\") { expect(ENV[\"BREAK\"]).to be_nil }\n\n  expected: nil\n       got: \"1\"\n./spec/cart_spec.rb:3:in `block (2 levels) in <top (required)>'"
+        },
+        {
+          "name": "Cart later",
+          "result": "skip",
+          "ms": 0
+        },
+        {
+          "name": "Cart nested adds",
+          "result": "pass",
+          "ms": 0
+        }
+      ]
+    }
+  ]
+}

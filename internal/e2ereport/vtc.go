@@ -52,11 +52,14 @@ func decodeVTC(r io.Reader, m *room, dir string) (*Report, error) {
 	if err := d.Failure(); err != nil {
 		return nil, err
 	}
-	if runner != model.E2ECypress {
+	if runner != model.E2ECypress && runner != model.SuiteSpec {
 		return nil, ErrNotAReport
 	}
 	if schema != vtcResultsVersion {
 		return unknownVersion(d.out), nil
+	}
+	if runner == model.SuiteSpec {
+		d.asUnits()
 	}
 	if d.out.setShard(shard, of); d.out.Shard == 0 {
 		d.out.Unavailable = append(d.out.Unavailable, model.E2ELacksShards)

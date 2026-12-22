@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "runner": "spec",
+  "shard": 1,
+  "of": 2,
+  "specs": [
+    {
+      "path": "tests/test_cart_extra.py",
+      "ms": 0,
+      "tests": [
+        {
+          "name": "test_adds",
+          "result": "pass",
+          "ms": 0
+        }
+      ]
+    },
+    {
+      "path": "tests/unit/test_login.py",
+      "ms": 0,
+      "tests": [
+        {
+          "name": "test_adds",
+          "result": "pass",
+          "ms": 0
+        }
+      ]
+    }
+  ]
+}
