@@ -1,64 +1,59 @@
 import { useMemo } from 'react'
-import { poll } from '../../api/api'
-import { useConfig } from '../../app/config'
-import { useLivePollMs } from '../../app/refresh'
-import { toProblem } from '../../lib/problem'
+import type { LogFocus } from '../../app/route'
 import type { JobView, RunView, StepView } from '../../model/types'
-import { Empty, ErrorState, Skeleton } from '../../ui'
-import { useJobLogQuery } from './api'
+import { Empty, Skeleton } from '../../ui'
+import type { Annotation } from '../diagnosis/types'
+import { neverRan, useJobLog } from './api'
 import { LogView } from './LogView'
-import { parseLog } from './parse'
-import { cutLog, stepRanges } from './stepLines'
+import { NoLog } from './NoLog'
+import { onlyStep, parseLog } from './parse'
 
 const LINK = { tab: 'jobs', pane: 'logs' } as const
-const NO_FOCUS = {}
+const NO_NOTES: Annotation[] = []
+const NO_LINES: number[] = []
+const NO_STEPS: StepView[] = []
 
-const why = (step: StepView): { title: string; children: string } =>
-  step.conclusion === 'skipped'
-    ? { title: 'This step was skipped', children: 'It wrote no log.' }
-    : { title: 'No output', children: 'The log has no lines for this step.' }
+const whyEmpty = (step: StepView): { title: string; children: string } => {
+  if (step.conclusion === 'skipped') return { title: 'This step was skipped', children: 'It wrote no log.' }
+  if (step.status === 'pending')
+    return { title: 'This step has not started', children: 'Its log appears here.' }
+  return { title: 'No output', children: 'This step wrote nothing to the log.' }
+}
 
-/** What one step wrote, in the place where the step was picked: the same viewer as the whole log, cut to its lines. */
-export const StepLog = ({ view, job, step }: { view: RunView; job: JobView; step: StepView }) => {
-  const { mode } = useConfig()
-  const waiting = job.status !== 'completed'
-  const pollMs = useLivePollMs(5000)
+export type StepLogProps = {
+  view: RunView
+  job: JobView
+  step: StepView
+  line?: number | undefined
+}
+
+/** What one step wrote, in the place where the step was picked: the same viewer as the whole log, cut to its lines. It opens at `line`, else at the first failure. */
+export const StepLog = ({ view, job, step, line }: StepLogProps) => {
   const runKey = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
-  const { data, error, isLoading } = useJobLogQuery(
-    { ...runKey, job: job.id },
-    { ...poll(waiting && mode !== 'demo' ? pollMs : 0) },
-  )
-  const steps = job.step_views
-  const part = useMemo(() => {
-    if (!data) return null
-    const range = stepRanges(data.text, steps ?? []).get(step.number)
-    return range ? cutLog(parseLog(data.text), range) : { lines: [], sections: [] }
-  }, [data, steps, step.number])
+  const { data, error, refetch } = useJobLog(runKey, job)
+  const steps = job.step_views ?? NO_STEPS
+  const parsed = useMemo(() => (data ? parseLog(data.text, steps, data.skipped) : null), [data, steps])
+  const part = useMemo(() => (parsed ? onlyStep(parsed, step.number) : null), [parsed, step.number])
+  const focus: LogFocus = useMemo(() => (line ? { line } : {}), [line])
 
-  if (isLoading) return <Skeleton lines={8} />
-  if (error) {
-    const { code, status } = toProblem(error)
-    return code === 'not_ready' || (waiting && status === 404) ? (
-      <Empty title="The log comes when the job ends">
-        GitHub hands out the log of a job after its last step. It appears here by itself.
-      </Empty>
+  if (step.conclusion === 'skipped') return <Empty {...whyEmpty(step)} />
+  if (!part)
+    return error || neverRan(job) ? (
+      <NoLog job={job} error={error} onRetry={() => void refetch()} />
     ) : (
-      <ErrorState error={error} />
+      <Skeleton lines={8} />
     )
-  }
-  if (!part) return <Skeleton lines={8} />
-  if (part.lines.length === 0) return <Empty {...why(step)} />
+  if (part.lines.length === 0) return <Empty {...whyEmpty(step)} />
   return (
     <LogView
       parsed={part}
-      steps={[]}
-      annotations={[]}
-      failureLines={[]}
+      annotations={NO_NOTES}
+      failureLines={NO_LINES}
       runKey={runKey}
       jobId={job.id}
-      focus={NO_FOCUS}
+      focus={focus}
       link={LINK}
-      running={false}
+      running={job.status === 'in_progress' && step.status === 'in_progress'}
       compact
     />
   )

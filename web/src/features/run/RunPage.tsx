@@ -288,8 +288,6 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                   key={`${logJob.id}:${route.step ?? ''}:${route.line ?? ''}`}
                   view={view}
                   job={logJob}
-                  drift={d}
-                  mode={mode}
                   focus={deep ? route : {}}
                   link={{ tab: 'failures' }}
                 />

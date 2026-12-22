@@ -29,6 +29,5 @@ describe('JobSection', () => {
       expect(html).toContain('>Steps<')
       expect(html).toContain('>Tests<')
     })
-
   })
 })

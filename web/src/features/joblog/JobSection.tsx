@@ -77,7 +77,13 @@ export const JobSection = ({
           meta={job.duration_s ? duration(job.duration_s) : undefined}
           actions={actions}
         >
-          <JobLogs view={view} job={job} drift={drift} mode={mode} focus={deep ? focus : {}} link={LINK} />
+          <JobLogs
+            view={view}
+            job={job}
+            focus={deep ? focus : {}}
+            link={LINK}
+            onSteps={() => onPane('steps')}
+          />
         </Cell>
       )}
     </div>
