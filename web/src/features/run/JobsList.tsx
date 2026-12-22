@@ -3,6 +3,7 @@ import { useRunAnnotationsQuery, notesOf, type RunAnnotations } from './runExtra
 import { duration, plural, ratio } from '../../lib/format'
 import type { JobView, RunView } from '../../model/types'
 import { Cell, Empty, Icon, ShareBar, StatusIcon, Tip, Tooltip, capped, statusLook } from '../../ui'
+import { inRun } from '../context/target'
 import { Caret } from './Caret'
 import './parts.css'
 import {
@@ -127,6 +128,7 @@ const JobRow = ({
         type="button"
         {...bind}
         className={`job-row${selected ? ' is-selected' : ''}${didRun(job) ? '' : ' is-idle'}`}
+        data-context={inRun({ job: job.id })}
         aria-pressed={selected}
         onClick={() => onSelect(job.id)}
       >

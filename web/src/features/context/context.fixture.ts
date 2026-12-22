@@ -1,4 +1,5 @@
 import type { JobView, Run, RunSummary, RunView, StepView } from '../../model/types'
+import type { Follow } from '../follow/types'
 import type { TestFacts } from './held'
 
 export const key = { repo: 'acme/web', id: 42, attempt: 1 }
@@ -86,6 +87,25 @@ export const aSummary = (more: Partial<RunSummary> = {}): RunSummary => ({
   jobs_done: 1,
   jobs_total: 1,
   findings: 0,
+  ...more,
+})
+
+export const aFollow = (more: Partial<Follow> = {}): Follow => ({
+  ...key,
+  number: 12,
+  workflow: 'ci',
+  title: 'fix: the cart',
+  branch: 'fix/cart',
+  status: 'in_progress',
+  conclusion: '',
+  startedAt: '2026-12-22T10:00:00Z',
+  endedAt: '',
+  jobsDone: 3,
+  jobsTotal: 12,
+  jobsFailed: 0,
+  expectedS: 600,
+  sinks: [],
+  note: '',
   ...more,
 })
 

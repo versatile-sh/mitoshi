@@ -1,9 +1,10 @@
-import { href, parseRoute, runHref } from '../../app/route'
+import { href } from '../../app/route'
 import { isFailedItem } from '../../model/conclusion'
 import type { IconName } from '../../ui'
 import type { Gate } from '../actions/derive'
 import type { RunAsk } from '../actions/RunConfirm'
-import { githubOf, logHref } from './addresses'
+import { isPipelineView, paneOf, resolveTab, type RunRoute } from '../run/tabs'
+import { githubOf, jobHref, logHref } from './addresses'
 import type { Held } from './held'
 import { mayHaveScript } from './stepCommand'
 import type { Thing } from './target'
@@ -11,13 +12,14 @@ import { testCommand } from './testCommand'
 
 export type CopyKind = 'link' | 'results' | 'failing' | 'command' | 'line' | 'branch' | 'name'
 
-/** What choosing an item does: go to an address of the app, open one in a new tab, copy something, ask before a change, or turn a favourite over. */
+/** What choosing an item does: go to an address of the app, open one in a new tab, copy something, ask before a change, or turn a favourite or a follow over. */
 export type Act =
   | { kind: 'go'; to: string }
   | { kind: 'out'; to: string }
   | { kind: 'copy'; what: CopyKind }
   | { kind: 'ask'; what: RunAsk | 'quarantine' | 'lift' }
   | { kind: 'favourite' }
+  | { kind: 'follow'; on: boolean }
 
 export type Entry = {
   id: string
@@ -30,9 +32,10 @@ export type Entry = {
 /** Items that belong together; `note` says why those of them that change something cannot be used. */
 export type Group = { entries: Entry[]; note: string | null }
 
-/** What decides over the items of a thing: what is known of it, the address on screen, whether its row shows a line of a log, and what this reader may do. */
+/** What decides over the items of a thing: what is known of it, the address on screen, the page of its run when that is on screen, whether its row shows a line of a log, and what this reader may do. */
 export type Facts = Held & {
   here: string
+  screen: RunRoute | null
   text: boolean
   gate: Gate | null
   favourite: boolean
@@ -81,6 +84,19 @@ const asks = (what: RunAsk | 'quarantine' | 'lift', label: string, icon: IconNam
 
 const group = (...entries: Entry[]): Group => ({ entries, note: null })
 
+const following = ({ run, follow }: Facts): Group => {
+  if (follow)
+    return group({
+      id: 'unfollow',
+      label: follow.status === 'completed' ? 'Remove from Following' : 'Stop following',
+      icon: 'x',
+      act: { kind: 'follow', on: false },
+    })
+  return follow === null && run && run.status !== 'completed'
+    ? group({ id: 'follow', label: 'Follow', icon: 'bell', act: { kind: 'follow', on: true } })
+    : group()
+}
+
 const relatedRuns = (thing: Of<'run'>, { run }: Facts): Group => {
   const { repo } = thing.run
   const toWorkflow = run
@@ -113,6 +129,7 @@ const runChanges = (thing: Of<'run'>, { run, origin, gate }: Facts): Group => {
 
 const runMenu = (thing: Of<'run'>, facts: Facts): Group[] => [
   group(opens('Open run', thing.href), newTab(thing.href), ...onGithub(thing, facts)),
+  following(facts),
   group(link, copies('results', 'Copy for AI', 'spark')),
   relatedRuns(thing, facts),
   runChanges(thing, facts),
@@ -120,8 +137,8 @@ const runMenu = (thing: Of<'run'>, facts: Facts): Group[] => [
 
 const jobMenu = (thing: Of<'job'>, facts: Facts): Group[] => [
   group(
-    opens('Open job', runHref(thing.run, { tab: 'jobs', job: thing.job })),
-    goes('log', 'Open job log', 'logs', logHref(thing.run, thing.job)),
+    opens('Open job', jobHref(thing.run, thing.job, facts.screen)),
+    goes('log', 'Open job log', 'logs', logHref(thing.run, thing.job, {}, facts.screen)),
     newTab(thing.href),
     ...onGithub(thing, facts),
   ),
@@ -129,11 +146,11 @@ const jobMenu = (thing: Of<'job'>, facts: Facts): Group[] => [
 ]
 
 const stepMenu = (thing: Of<'step'>, facts: Facts): Group[] => {
-  const { job, step } = facts
+  const { job, step, screen } = facts
   const noScript = job && step && !(job.status === 'completed' && mayHaveScript(step, job.step_views ?? []))
   return [
     group(
-      goes('open', 'Open step log', 'logs', logHref(thing.run, thing.job, { step: thing.step })),
+      goes('open', 'Open step log', 'logs', logHref(thing.run, thing.job, { step: thing.step }, screen)),
       newTab(thing.href),
       ...onGithub(thing, facts, 'Open step on GitHub'),
     ),
@@ -141,27 +158,24 @@ const stepMenu = (thing: Of<'step'>, facts: Facts): Group[] => {
   ]
 }
 
-const showsLog = (here: string, { run, job }: Of<'line'>): boolean => {
-  const at = parseRoute(here)
+const showsLog = (screen: RunRoute, job: number): boolean => {
+  const tab = resolveTab(screen, true)
   return (
-    at.name === 'run' &&
-    at.repo === run.repo &&
-    at.id === run.id &&
-    at.attempt === run.attempt &&
-    at.tab === 'jobs' &&
-    at.pane === 'logs' &&
-    (at.job ?? job) === job
+    (tab === 'jobs' || isPipelineView(tab)) &&
+    (screen.job ?? job) === job &&
+    paneOf(screen, screen.job) === 'logs'
   )
 }
 
 const lineMenu = (thing: Of<'line'>, facts: Facts): Group[] => {
   const { run, job, step, line } = thing
+  const { screen } = facts
   return [
     group(copies('line', 'Copy line'), copies('link', 'Copy link to line', 'link')),
     group(
-      ...(showsLog(facts.here, thing)
+      ...(screen && showsLog(screen, job)
         ? []
-        : [goes('open', 'Open in job log', 'logs', logHref(run, job, { step, line }))]),
+        : [goes('open', 'Open in job log', 'logs', logHref(run, job, { step, line }, screen))]),
       newTab(thing.href),
       ...onGithub(thing, facts, step ? 'Open step on GitHub' : 'Open job on GitHub'),
     ),

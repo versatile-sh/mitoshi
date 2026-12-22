@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { href, runHref } from '../../app/route'
+import { href, parseRoute, runHref } from '../../app/route'
 import { logHref } from './addresses'
-import { aJob, aStep, aSummary, aTest, aView, key } from './context.fixture'
+import { aFollow, aJob, aStep, aSummary, aTest, aView, key } from './context.fixture'
 import { menuOf, type Entry, type Facts, type Group } from './items'
 import { thingAt } from './target'
 
 const nobody: Facts = {
   here: '#/',
+  screen: null,
   text: false,
   gate: { mode: 'open' },
   favourite: false,
@@ -27,6 +28,11 @@ const entry = (groups: Group[], id: string): Entry | undefined =>
 const ofRun = (more: Partial<ReturnType<typeof aSummary>> = {}): Partial<Facts> => {
   const run = aSummary(more)
   return { run, origin: run }
+}
+
+const onScreen = (address: string): Partial<Facts> => {
+  const at = parseRoute(address)
+  return { here: address, screen: at.name === 'run' ? at : null }
 }
 
 const workflowAt = (workflow: string): string =>
@@ -89,6 +95,23 @@ describe('the menu of a run', () => {
     expect(entry(groups, 'rerun')).toBeUndefined()
   })
 
+  it('can be followed while it goes on', () => {
+    const going = ofRun({ status: 'in_progress' })
+    const groups = menu(runHref(key), { ...going, follow: null })
+    expect(labels(groups)[1]).toEqual(['Follow'])
+    expect(entry(groups, 'follow')?.act).toEqual({ kind: 'follow', on: true })
+    expect(entry(menu(runHref(key), { ...ofRun(), follow: null }), 'follow')).toBeUndefined()
+    expect(entry(menu(runHref(key), going), 'follow')).toBeUndefined()
+  })
+
+  it('is followed until somebody stops it, also once it is over', () => {
+    const over = aFollow({ status: 'completed', conclusion: 'success' })
+    const stop = (follow: Facts['follow']) => entry(menu(runHref(key), { ...ofRun(), follow }), 'unfollow')
+    expect(stop(aFollow())).toMatchObject({ label: 'Stop following', act: { kind: 'follow', on: false } })
+    expect(stop(over)?.label).toBe('Remove from Following')
+    expect(entry(menu(runHref(key), { ...ofRun(), follow: over }), 'follow')).toBeUndefined()
+  })
+
   it('leaves out the way to the address on screen', () => {
     expect(entry(menu(runHref(key), { ...ofRun(), here: runHref(key) }), 'open')).toBeUndefined()
   })
@@ -108,6 +131,18 @@ describe('the menu of a job', () => {
 
   it('opens its log in the app', () => {
     expect(entry(menu(address), 'log')?.act).toEqual({ kind: 'go', to: logHref(key, 7) })
+  })
+
+  it('opens beside the canvas or the timeline it was found on', () => {
+    const groups = menu(address, onScreen(runHref(key, { tab: 'graph' })))
+    expect(entry(groups, 'open')?.act).toEqual({
+      kind: 'go',
+      to: runHref(key, { tab: 'graph', job: 7 }),
+    })
+    expect(entry(groups, 'log')?.act).toEqual({
+      kind: 'go',
+      to: runHref(key, { tab: 'graph', job: 7, pane: 'logs' }),
+    })
   })
 
   it('starts with the text when the row shows a line of its log', () => {
@@ -146,22 +181,25 @@ describe('the menu of a step', () => {
   })
 })
 
-describe('the menu of a line', () => {
-  const address = logHref(key, 7, { step: 3, line: 120 })
+const lineAt = logHref(key, 7, { step: 3, line: 120 })
 
+const openFrom = (address: string) => entry(menu(lineAt, onScreen(address)), 'open')
+
+describe('the menu of a line', () => {
   it('copies first', () => {
-    expect(labels(menu(address))).toEqual([
+    expect(labels(menu(lineAt))).toEqual([
       ['Copy line', 'Copy link to line'],
       ['Open in job log', 'Open in new tab', 'Open step on GitHub'],
     ])
   })
 
   it('leaves out the way to the log it was found in', () => {
-    expect(entry(menu(address, { here: logHref(key, 7, { step: 3, line: 4 }) }), 'open')).toBeUndefined()
-    expect(
-      entry(menu(address, { here: runHref(key, { tab: 'jobs', pane: 'logs' }) }), 'open'),
-    ).toBeUndefined()
-    expect(entry(menu(address, { here: logHref(key, 8) }), 'open')).toBeDefined()
+    expect(openFrom(logHref(key, 7, { step: 3, line: 4 }))).toBeUndefined()
+    expect(openFrom(runHref(key, { tab: 'jobs', pane: 'logs' }))).toBeUndefined()
+    expect(openFrom(runHref(key, { tab: 'canvas', job: 7, step: 3 }))).toBeUndefined()
+    expect(openFrom(runHref(key, { tab: 'canvas', job: 7 }))).toBeDefined()
+    expect(openFrom(runHref(key, { tab: 'failures', job: 7, line: 4 }))).toBeDefined()
+    expect(openFrom(logHref(key, 8))).toBeDefined()
   })
 })
 

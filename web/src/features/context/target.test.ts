@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { href, runHref } from '../../app/route'
-import { byKeyboard, findThing, inRun, isOn, thingAt, type Spot } from './target'
+import { byKeyboard, findThing, inRun, isOn, ofAttempt, thingAt, type Spot } from './target'
 
 const run = { repo: 'acme/shop', id: 512, attempt: 2 }
 
@@ -66,6 +66,16 @@ describe('thingAt', () => {
     expect(thingAt(inRun({ job: 7, step: 3, line: 90 }), here)).toMatchObject({ kind: 'line', line: 90 })
   })
 
+  it('takes a job of a run that is not the one on screen when its address names the run', () => {
+    expect(thingAt(inRun({ job: 7, step: 3 }, run), '#/pr/acme/shop/41')).toMatchObject({
+      kind: 'step',
+      run,
+      job: 7,
+      step: 3,
+    })
+    expect(inRun({ job: 7 }, run)).toBe(runHref(run, { tab: 'jobs', job: 7 }))
+  })
+
   it('has nothing for the part of a run on another page', () => {
     expect(thingAt(inRun({ job: 7 }), '#/runs')).toBeNull()
     expect(thingAt(inRun({ job: 7 }))).toBeNull()
@@ -81,6 +91,26 @@ describe('thingAt', () => {
       '#/nowhere/at/all',
     ])
       expect(thingAt(address)).toBeNull()
+  })
+})
+
+describe('ofAttempt', () => {
+  const latest = { ...run, attempt: 0 }
+  const line = thingAt(inRun({ job: 7, step: 3, line: 90 }, latest))
+  const whole = thingAt(runHref(latest))
+
+  it('names the attempt a job, a step or a line belongs to, so that its link never leads to another one', () => {
+    expect(line && ofAttempt(line, 2)).toEqual(thingAt(inRun({ job: 7, step: 3, line: 90 }, run)))
+  })
+
+  it('keeps the address while nobody knows the attempt, and where it names one', () => {
+    const named = thingAt(inRun({ job: 7 }, run))
+    expect(line && ofAttempt(line)).toEqual(line)
+    expect(named && ofAttempt(named, 5)).toEqual(named)
+  })
+
+  it('leaves a run that is followed at its latest attempt', () => {
+    expect(whole && ofAttempt(whole, 2)).toEqual(whole)
   })
 })
 

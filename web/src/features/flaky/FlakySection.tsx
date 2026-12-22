@@ -219,6 +219,7 @@ const opensHistory = (target: EventTarget): boolean =>
 const Row = ({ test: t, showRepo, now, onHistory }: RowProps) => (
   <tr
     className={t.runs > 0 ? 'fk-row is-clickable' : 'fk-row'}
+    data-context={href({ name: 'repo', repo: t.repo, tab: 'overview' })}
     {...(t.runs > 0 ? { onClick: (e: MouseEvent) => opensHistory(e.target) && onHistory(t) } : {})}
   >
     <Td label="Test">

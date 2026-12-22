@@ -13,8 +13,8 @@ export const readsOf = (dispatch: AppDispatch): Reads => ({
   causes: (run) => dispatch(e2eApi.endpoints.e2eCauses.initiate(run, once)).unwrap(),
   failures: async (run) =>
     (await dispatch(diagnosisApi.endpoints.diagnosis.initiate(run, once)).unwrap()).failures ?? [],
-  log: async (run, job) =>
-    (await dispatch(jobLogApi.endpoints.jobLog.initiate({ ...run, job }, once)).unwrap()).text,
+  log: async (run, job, done) =>
+    (await dispatch(jobLogApi.endpoints.jobLog.initiate({ ...run, job, done }, once)).unwrap()).text,
   test: async ({ repo, test, run }) =>
     run
       ? (await dispatch(e2eApi.endpoints.e2eTest.initiate({ ...run, test }, once)).unwrap()).test

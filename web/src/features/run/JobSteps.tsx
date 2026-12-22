@@ -5,6 +5,7 @@ import { bytes, duration, pct, plural, signedDuration } from '../../lib/format'
 import { stepLabel } from '../../model/read'
 import type { JobView, Mode, RunView, Saturation, StepView } from '../../model/types'
 import { Empty, Icon, Meter, RouteLink, ShareBar, StatusIcon, Tip, Tooltip } from '../../ui'
+import { inRun } from '../context/target'
 import { useDiagnosisQuery } from '../diagnosis/api'
 import type { Annotation, Failure } from '../diagnosis/types'
 import { isWaiting, stepDuration } from './derive'
@@ -103,7 +104,11 @@ const Why = ({ failures, steps, toFailures, onOpen }: WhyProps) => {
     <section className="job-why" aria-label="Why it failed">
       <ul>
         {failures.slice(0, MOST_FAILURES).map((f) => (
-          <li key={f.id}>
+          <li
+            key={f.id}
+            data-context={inRun({ job: f.job_id, step: f.step_number, line: f.log_line })}
+            data-context-text={f.message || f.title}
+          >
             <button
               type="button"
               className="job-why-row"
@@ -312,7 +317,7 @@ export const JobSteps = ({ view, job, drift, mode, toFailures, onOpen }: JobStep
           </div>
           <ol className="jobs-list">
             {steps.map((s) => (
-              <li key={s.number}>
+              <li key={s.number} data-context={inRun({ job: job.id, step: s.number })}>
                 <StepRow
                   s={s}
                   drift={drift}
