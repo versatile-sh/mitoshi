@@ -9,18 +9,26 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Read the pins
+      id: tools
+      shell: bash
+      env:
+        NAMES: ${{ inputs.names }}
+      run: |
+        read -r -a names <<< "$NAMES"
+        echo "pins=$(tools/gate/tools.sh --pins "${names[@]}" | tr , +)" >> "$GITHUB_OUTPUT"
     - id: read-tools
       if: github.event_name == 'pull_request'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/mitoshi/tools
-        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.names }}-${{ hashFiles('tools/gate/tools.sh') }}
+        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.tools.outputs.pins }}-${{ hashFiles('tools/gate/tools.sh') }}
     - id: keep-tools
       if: github.event_name != 'pull_request'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/mitoshi/tools
-        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.names }}-${{ hashFiles('tools/gate/tools.sh') }}
+        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.tools.outputs.pins }}-${{ hashFiles('tools/gate/tools.sh') }}
     - name: Put ${{ inputs.names }} on the PATH
       shell: bash
       env:

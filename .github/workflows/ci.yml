@@ -89,13 +89,7 @@ jobs:
         with:
           build: cross
       - name: Build for every system
-        env:
-          CGO_ENABLED: "0"
-        run: |
-          for system in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
-            echo "$system"
-            GOOS=${system%/*} GOARCH=${system#*/} go build -o /dev/null ./cmd/mitoshi
-          done
+        run: tools/gate/cross.sh
 
   postgres:
     if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
@@ -128,16 +122,9 @@ jobs:
           keep: "false"
       - name: Test store against Postgres
         run: go test -race -count=1 ./internal/store/...
-      - name: The PostgreSQL 17 client tools
-        uses: ./.github/actions/packages
+      - uses: ./.github/actions/packages
         with:
-          name: postgresql-client-17
-          install: |
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends postgresql-common
-            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-            sudo apt-get install -y --no-install-recommends postgresql-client-17
-          needs: /usr/lib/postgresql/17/bin/pg_dump /usr/lib/postgresql/17/bin/pg_restore /usr/lib/postgresql/17/bin/psql
+          group: postgresql-client-17
       - name: Backup and restore round trip against Postgres
         run: |
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
@@ -204,7 +191,7 @@ jobs:
       - name: Plan the layout suite
         id: plan
         run: |
-          vtc playwright plan layout --shards "$(yq .gates.ci.steps[0].split.shards vtc.yml)"
+          vtc playwright plan layout --shards "$(sed -n 's/^ *shards: //p' vtc.yml)"
           cp .vtc/playwright-plan.json "$(command -v vtc)" built/
           echo "shards=$(jq -c '[range(.plan.shards | length)]' built/playwright-plan.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -332,14 +319,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/packages
         with:
-          name: brand-images
-          install: |
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends imagemagick librsvg2-bin
-          needs: convert rsvg-convert
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
+          group: brand-images
+      - uses: ./.github/actions/node
       - name: Install bun
         run: npm install --global bun@1.4.4
       - name: Build the site

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prints the folders of the tools it is asked for, each tool pinned below, built or downloaded once and then kept.
-# Usage: PATH="$(tools/gate/tools.sh shinsoku vtc):$PATH"
+# Usage: PATH="$(tools/gate/tools.sh shinsoku vtc):$PATH"; with --pins first it prints the names and versions, and builds nothing.
 set -euo pipefail
 
 shinsoku=c154c29873bf30738eef39a55e48b294f241631e
@@ -31,6 +31,8 @@ vxc_release() {
   rm "$into/$name.tar.gz"
 }
 
+pins=
+if [ "${1:-}" = --pins ]; then pins=only; shift; fi
 path=
 for tool in "$@"; do
   case "$tool" in
@@ -48,6 +50,10 @@ for tool in "$@"; do
       ;;
     *) echo "tools.sh: unknown tool $tool" >&2; exit 2 ;;
   esac
+  if [ -n "$pins" ]; then
+    path=${path:+$path,}$tool-$pin
+    continue
+  fi
   dir=$store/$tool-$pin
   if [ ! -d "$dir" ]; then
     mkdir -p "$store"

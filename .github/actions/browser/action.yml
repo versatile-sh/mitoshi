@@ -4,13 +4,12 @@ description: The browser of Playwright and the fonts it draws with, after web-se
 runs:
   using: composite
   steps:
-    - name: Name the content
-      id: content
+    - name: Name the system and the version of Playwright
+      id: names
       shell: bash
-      working-directory: web
       run: |
-        system=$(. /etc/os-release && echo "$ID-$VERSION_ID-$(uname -m)")
-        echo "key=browser-$system-$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+        (. /etc/os-release && echo "system=$ID-$VERSION_ID-$(uname -m)") >> "$GITHUB_OUTPUT"
+        echo "playwright=$(jq -r .version web/node_modules/@playwright/test/package.json)" >> "$GITHUB_OUTPUT"
     - id: read-browser
       if: github.event_name == 'pull_request'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -18,7 +17,7 @@ runs:
         path: |
           ~/.cache/ms-playwright
           ~/.cache/packages/browser.tar.zst
-        key: ${{ steps.content.outputs.key }}
+        key: browser-${{ steps.names.outputs.system }}-${{ steps.names.outputs.playwright }}-${{ hashFiles('.github/actions/packages/**') }}
     - id: keep-browser
       if: github.event_name != 'pull_request'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -26,16 +25,16 @@ runs:
         path: |
           ~/.cache/ms-playwright
           ~/.cache/packages/browser.tar.zst
-        key: ${{ steps.content.outputs.key }}
+        key: browser-${{ steps.names.outputs.system }}-${{ steps.names.outputs.playwright }}-${{ hashFiles('.github/actions/packages/**') }}
     - name: Install the browser
+      if: steps.read-browser.outputs.cache-hit != 'true' && steps.keep-browser.outputs.cache-hit != 'true'
       shell: bash
       working-directory: web
+      run: pnpm exec playwright install --only-shell chromium
+    - name: Install its packages
+      shell: bash
       env:
-        NAME: browser
-        HIT: ${{ steps.read-browser.outputs.cache-hit || steps.keep-browser.outputs.cache-hit }}
-        INSTALL: pnpm exec playwright install-deps chromium
-        NEEDS: ~/.cache/ms-playwright/chromium_headless_shell-*/*/*headless*shell /usr/share/fonts/truetype/wqy/wqy-zenhei.ttc
+        KEPT: ${{ steps.read-browser.outputs.cache-hit || steps.keep-browser.outputs.cache-hit }}
       run: |
-        pnpm exec playwright install --only-shell chromium
-        bash "$GITHUB_ACTION_PATH/../packages/packages.sh"
+        bash "$GITHUB_ACTION_PATH/../packages/packages.sh" browser "$KEPT"
         sudo fc-cache --system-only

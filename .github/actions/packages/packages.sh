@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
-# Installs system packages and keeps their files, or puts the kept files back.
+# Installs a group of system packages and keeps their files, or puts the kept files back.
+# Usage: packages.sh <group> <true when the kept files are there>. A group is a file here that says what it installs and what must work.
 set -euo pipefail
 
-file=$HOME/.cache/packages/$NAME.tar.zst
+group=$1
+kept=$2
+file=$HOME/.cache/packages/$group.tar.zst
+needs=
+# shellcheck source=/dev/null
+. "$(dirname "$0")/$group.sh"
 
-fits() {
+works() {
   local need found
-  for need in $NEEDS; do
+  for need in $needs; do
     case "$need" in
-      /* | "~"/*) found=$(compgen -G "${need/#\~/$HOME}" | head -n 1 || true) ;;
+      /*) found=$(compgen -G "$need" | head -n 1 || true) ;;
       *) found=$(command -v "$need" || true) ;;
     esac
     if [ -z "$found" ] || ldd "$found" 2>/dev/null | grep 'not found'; then
@@ -22,20 +28,20 @@ installed() {
   dpkg-query --show --showformat '${binary:Package} ${Version}\n' | sort
 }
 
-if [ "$HIT" = true ]; then
+if [ "$kept" = true ]; then
   sudo tar --zstd -xf "$file" -C /
   sudo ldconfig
-  if fits; then
-    echo "$NAME: put back from the cache, $(du -h "$file" | cut -f1)"
+  if works; then
+    echo "$group: put back from the cache, $(du -h "$file" | cut -f1)"
     exit 0
   fi
-  echo "::warning::the kept files of $NAME do not fit this machine, so the packages are installed again"
+  echo "::warning::the kept files of $group do not fit this machine, so the packages are installed again"
 fi
 
 start=$(mktemp)
 before=$(installed)
-bash -euo pipefail -c "$INSTALL"
-fits
+install
+works
 mkdir -p "$(dirname "$file")"
 {
   comm -13 <(echo "$before") <(installed) | cut -d ' ' -f 1 | xargs -r dpkg --listfiles
@@ -44,4 +50,4 @@ mkdir -p "$(dirname "$file")"
   sudo find -files0-from - -maxdepth 0 \( -type f -o -type l \) -print0 |
   sudo tar --zstd --null --no-recursion --files-from=- -cf "$file"
 sudo chown "$(id -u)" "$file"
-echo "$NAME: installed, $(du -h "$file" | cut -f1) kept for the next run"
+echo "$group: installed, $(du -h "$file" | cut -f1) kept for the next run"

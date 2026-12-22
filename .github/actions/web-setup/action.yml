@@ -4,9 +4,7 @@ description: Node, pnpm and the frozen install of web/
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-      with:
-        node-version: "24"
+    - uses: ./.github/actions/node
     - name: Enable pnpm
       shell: bash
       run: |
@@ -19,7 +17,7 @@ runs:
         path: |
           ~/.cache/corepack
           web/node_modules
-        key: web-packages-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/package.json') }}
+        key: web-packages-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/package.json', '.github/actions/web-setup/action.yml') }}
     - id: keep-packages
       if: github.event_name != 'pull_request'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -27,8 +25,9 @@ runs:
         path: |
           ~/.cache/corepack
           web/node_modules
-        key: web-packages-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/package.json') }}
+        key: web-packages-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/package.json', '.github/actions/web-setup/action.yml') }}
     - name: Install
+      if: steps.read-packages.outputs.cache-hit != 'true' && steps.keep-packages.outputs.cache-hit != 'true'
       shell: bash
       working-directory: web
       run: pnpm install --frozen-lockfile --node-linker=hoisted --ignore-scripts

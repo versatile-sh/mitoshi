@@ -8,6 +8,8 @@ part=$2
 parts=$3
 here=$(cd "$(dirname "$0")" && pwd)
 
+trial=$(mktemp --suffix .json)
+trap 'rm -f "$trial"' EXIT
 rm -rf .lighthouseci lighthouse-runs
 while read -r -a line; do
   preset=${line[0]}
@@ -16,7 +18,10 @@ while read -r -a line; do
   if [ "$preset" = desktop ]; then
     args+=(--settings.preset=desktop)
   else
-    "$here/lhci.sh" collect --config="$config" --numberOfRuns=1 --url="${pages[0]}"
+    jq --arg page "${pages[0]}" \
+      '.ci.collect |= (.numberOfRuns = 1 | .url = [$page] | .settings |= {chromeFlags, onlyAudits: ["doctype"]})' \
+      "$config" > "$trial"
+    "$here/lhci.sh" collect --config="$trial"
     multiplier=$(node "$here/cpu.mjs" .lighthouseci)
     args+=("--settings.throttling.cpuSlowdownMultiplier=$multiplier")
   fi

@@ -92,14 +92,8 @@ job_test() {
 }
 
 job_cross() {
-  local os arch
   still_web
-  for os in linux darwin windows; do
-    for arch in amd64 arm64; do
-      echo "build $os/$arch"
-      GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -o /dev/null ./cmd/mitoshi
-    done
-  done
+  tools/gate/cross.sh
 }
 
 job_postgres() {
@@ -132,7 +126,7 @@ job_web() {
 job_build() {
   web_build
   go build -ldflags '-s -w' -o "$logdir/mitoshi" ./cmd/mitoshi
-  PATH="$(tools/gate/tools.sh vtc):$PATH" vtc playwright plan layout
+  PATH="$(tools/gate/tools.sh vtc):$PATH" vtc playwright plan layout --shards "$(sed -n 's/^ *shards: //p' vtc.yml)"
 }
 
 job_layout_integrity() {
