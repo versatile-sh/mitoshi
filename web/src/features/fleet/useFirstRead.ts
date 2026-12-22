@@ -5,8 +5,10 @@ import { useAppDispatch } from '../../app/hooks'
 import { useOverviewProgress } from '../overview/api'
 import { useFleetReposQuery } from '../workspace/api'
 import { useActiveOrg } from '../workspace/org'
+import { useFleetProgress } from './api'
 import { isLocalRepo } from './derive'
 import {
+  answersOf,
   firstReadOf,
   pageRead,
   refusalsOf,
@@ -43,6 +45,8 @@ export const useFirstRead = (scope: string | null): Reading => {
   const fleet = useFleetReposQuery(undefined, listing ? poll(QUICK_MS) : {})
   const sync = useSyncQuery({ org }, { skip: demo, ...(every > 0 ? poll(every) : {}) })
   const overview = useOverviewProgress()
+  const lists = useFleetProgress()
+  const page = answersOf(lists ? [overview, lists] : [overview])
   const rows = useMemo(() => sync.currentData?.filter((r) => !isLocalRepo(r.repo)), [sync.currentData])
   const inView = scope === null ? rows : rows?.filter((r) => r.repo.toLowerCase() === scope.toLowerCase())
   const facts = { listing, unread, known: config.repos.length }
@@ -54,7 +58,7 @@ export const useFirstRead = (scope: string | null): Reading => {
     ? 0
     : paceOf(firstReadOf({ syncs: rows, ...facts }), rows?.some((r) => r.syncing) ?? false)
   if (pace !== every) setEvery(pace)
-  const next = rows === undefined ? told : toldNext(told, org, rows, overview)
+  const next = rows === undefined ? told : toldNext(told, org, rows, page)
   if (next !== told) setTold(next)
 
   useEffect(
@@ -64,5 +68,5 @@ export const useFirstRead = (scope: string | null): Reading => {
     [told, dispatch],
   )
   if (demo) return { read: null, pages: null, refusals: [] }
-  return { read, pages: pageRead(read, told, inView ?? [], overview), refusals: refusalsOf(inView) }
+  return { read, pages: pageRead(read, told, inView ?? [], page), refusals: refusalsOf(inView) }
 }

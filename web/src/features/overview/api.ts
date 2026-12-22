@@ -3,6 +3,7 @@ import { api, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
 import { sameOrg } from '../../lib/workspace'
 import { ownerOf } from '../../lib/repo'
+import type { Answer } from '../fleet/firstRead'
 import { useActiveOrg } from '../workspace/org'
 import { readPanels } from './panelConfig'
 import type { Overview, PanelSpec } from './types'
@@ -45,7 +46,7 @@ export const useOverview = () => {
 }
 
 /** When the overview on screen was asked for and whether a newer one is on its way. */
-export const useOverviewProgress = (): { started: number; fetching: boolean } => {
+export const useOverviewProgress = (): Answer => {
   const org = useActiveOrg()
   return useOverviewQuery(
     { ...timeQuery(useTimeRange()), org },

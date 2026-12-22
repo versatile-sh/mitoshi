@@ -40,10 +40,22 @@ export const stepsOf = (syncs: readonly RepoSync[]): number =>
 const lostOf = (syncs: readonly RepoSync[]): number =>
   syncs.filter((s) => s.problem !== undefined && neverRead(s)).length
 
-/** The overview a page shows: when it was asked for, and whether a newer one is on its way. */
-export type OverviewProgress = { started: number; fetching: boolean }
+/** When an answer on screen was asked for, and whether a newer one is on its way. */
+export type Answer = { started: number; fetching: boolean }
 
-/** How far the reading was when the pages were last told of it, with `shown` repositories to show. `again` says that they have to ask again; `after` is when the overview on screen was asked for if repositories were read since, null when it lacks none; `blank` says that it lacks every one. */
+/** All the answers a page shows: when the oldest and the newest of them were asked for, and whether a newer one is on its way. */
+export type Answers = { oldest: number; newest: number; fetching: boolean }
+
+export const answersOf = (answers: readonly Answer[]): Answers => {
+  const starts = answers.map((a) => a.started)
+  return {
+    oldest: Math.min(...starts),
+    newest: Math.max(...starts),
+    fetching: answers.some((a) => a.fetching),
+  }
+}
+
+/** How far the reading was when the pages were last told of it, with `shown` repositories to show. `again` says that they have to ask again; `after` is when the newest answer on screen was asked for if repositories were read since, null when the answers lack none; `blank` says that they lack every one. */
 export type Told = {
   org: string
   answered: number
@@ -65,22 +77,17 @@ export const toldNothing = (org: string): Told => ({
   blank: false,
 })
 
-/** Whether the overview on screen was asked for before the last repository was read. */
-const isBehind = (told: Told, overview: OverviewProgress): boolean =>
-  told.after !== null && (told.after === overview.started || overview.fetching)
+/** Whether an answer on screen was asked for before the last repository was read. */
+const isBehind = (told: Told, page: Answers): boolean =>
+  told.after !== null && (page.oldest <= told.after || page.fetching)
 
-/** What to tell the pages after the server's newest answer: the same object while neither it nor the overview moved on, and nothing to ask again on the first answer for an organization. */
-export const toldNext = (
-  told: Told | null,
-  org: string,
-  syncs: readonly RepoSync[],
-  overview: OverviewProgress,
-): Told => {
+/** What to tell the pages after the server's newest answer: the same object while neither it nor the answers on screen moved on, and nothing to ask again on the first answer for an organization. */
+export const toldNext = (told: Told | null, org: string, syncs: readonly RepoSync[], page: Answers): Told => {
   const answered = answeredOf(syncs)
   const shown = answered - lostOf(syncs)
   const steps = stepsOf(syncs)
   if (told === null || told.org !== org) return { ...toldNothing(org), answered, shown, steps }
-  const behind = isBehind(told, overview)
+  const behind = isBehind(told, page)
   if (told.steps === steps)
     return behind || told.after === null ? told : { ...told, again: false, after: null, blank: false }
   return {
@@ -89,19 +96,19 @@ export const toldNext = (
     shown,
     steps,
     again: true,
-    after: told.answered !== answered ? overview.started : behind ? told.after : null,
+    after: told.answered !== answered ? page.newest : behind ? told.after : null,
     blank: behind ? told.blank : told.shown === 0 && shown > 0,
   }
 }
 
-/** What an empty page may say: the reading itself, and past its end for as long as the overview on screen lacks what it read. */
+/** What an empty page may say: the reading itself, and past its end for as long as an answer on screen lacks what it read. */
 export const pageRead = (
   read: FirstRead | null,
   told: Told | null,
   syncs: readonly RepoSync[],
-  overview: OverviewProgress,
+  page: Answers,
 ): FirstRead | null => {
-  if (told === null || syncs.length === 0 || !isBehind(told, overview)) return read
+  if (told === null || syncs.length === 0 || !isBehind(told, page)) return read
   if (read) return { ...read, blank: read.blank || told.blank }
   return {
     state: 'reading',

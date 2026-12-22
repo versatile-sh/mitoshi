@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { RepoSync } from '../../model/types'
 import {
+  answersOf,
   firstReadOf,
   firstReadShort,
   firstReadText,
@@ -103,7 +104,8 @@ describe('stepsOf', () => {
   })
 })
 
-const settled = (started: number) => ({ started, fetching: false })
+const settled = (...started: number[]) => answersOf(started.map((ms) => ({ started: ms, fetching: false })))
+const asking = (started: number) => answersOf([{ started, fetching: true }])
 
 describe('toldNext', () => {
   const listed: RepoSync = { ...read('o/a'), syncing: true }
@@ -114,11 +116,11 @@ describe('toldNext', () => {
     expect(toldNext(toldNothing('other'), 'o', [read('o/a')], settled(7)).again).toBe(false)
   })
 
-  it('has the pages ask again when the runs of a repository arrive, and remembers the overview that lacks them', () => {
+  it('has the pages ask again when the runs of a repository arrive, and remembers the answers that lack them', () => {
     expect(toldNext(nothing, 'o', [listed], settled(7))).toMatchObject({ again: true, after: 7, blank: true })
   })
 
-  it('has them ask again for its jobs, with the overview on screen still true', () => {
+  it('has them ask again for its jobs, with the answers on screen still true', () => {
     const told = toldNext(nothing, 'o', [listed], settled(7))
     expect(toldNext(told, 'o', [read('o/a')], settled(9))).toMatchObject({
       again: true,
@@ -142,14 +144,22 @@ describe('toldNext', () => {
   it('stays the same object while nothing moved on', () => {
     const told = toldNext(nothing, 'o', [listed], settled(7))
     expect(toldNext(told, 'o', [{ ...listed }], settled(7))).toBe(told)
-    expect(toldNext(told, 'o', [listed], { started: 9, fetching: true })).toBe(told)
+    expect(toldNext(told, 'o', [listed], asking(9))).toBe(told)
   })
 
-  it('has nothing left to wait for, nor to ask, once a newer overview is on screen', () => {
+  it('waits for every answer on screen, also when a newer one of them is there', () => {
+    const told = toldNext(nothing, 'o', [listed], settled(5, 7))
+    expect(told).toMatchObject({ after: 7, blank: true })
+    expect(toldNext(told, 'o', [listed], settled(9, 7))).toBe(told)
+    expect(toldNext(told, 'o', [listed], settled(5, 9))).toBe(told)
+    expect(toldNext(told, 'o', [listed], settled(9, 10))).toMatchObject({ after: null, blank: false })
+  })
+
+  it('has nothing left to wait for, nor to ask, once newer answers are on screen', () => {
     const told = toldNext(nothing, 'o', [listed], settled(7))
     const caught = toldNext(told, 'o', [listed], settled(9))
     expect(caught).toMatchObject({ again: false, after: null, blank: false })
-    expect(toldNext(caught, 'o', [listed], { started: 11, fetching: true })).toBe(caught)
+    expect(toldNext(caught, 'o', [listed], asking(11))).toBe(caught)
   })
 })
 
@@ -157,9 +167,9 @@ describe('pageRead', () => {
   const syncs = [read('o/a')]
   const told = toldNext(toldNothing('o'), 'o', syncs, settled(7))
 
-  it('stays on the reading, and blank, until an overview asked for after it is on screen', () => {
+  it('stays on the reading, and blank, until the answers asked for after it are on screen', () => {
     expect(pageRead(null, told, syncs, settled(7))).toMatchObject({ state: 'reading', blank: true })
-    expect(pageRead(null, told, syncs, { started: 9, fetching: true })).toMatchObject({ blank: true })
+    expect(pageRead(null, told, syncs, asking(9))).toMatchObject({ blank: true })
     expect(pageRead(null, told, syncs, settled(9))).toBeNull()
   })
 
@@ -172,8 +182,8 @@ describe('pageRead', () => {
 
   it('never hides a page again when it is refreshed later', () => {
     const caught = toldNext(told, 'o', syncs, settled(9))
-    expect(pageRead(null, caught, syncs, { started: 11, fetching: true })).toBeNull()
-    expect(pageRead(null, null, syncs, { started: 0, fetching: true })).toBeNull()
+    expect(pageRead(null, caught, syncs, asking(11))).toBeNull()
+    expect(pageRead(null, null, syncs, asking(0))).toBeNull()
   })
 })
 

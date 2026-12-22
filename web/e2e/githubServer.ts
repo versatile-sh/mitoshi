@@ -2,13 +2,13 @@ import type { Page, Route } from '@playwright/test'
 
 export type Reading = 'waiting' | 'listed' | 'read' | 'refused'
 
-/** A local server with a scripted GitHub behind it, for what no sample data shows: a repository answers when the test says so, and runs and overviews take `slowMs`. */
+/** A local server with a scripted GitHub behind it, for what no sample data shows: a repository answers when the test says so, and `slowMs` is how long the overview and each list of runs take. */
 export type GithubServer = {
   repos: Map<string, Reading>
   refreshed: string[][]
   added: string[]
   connected: boolean
-  slowMs: number
+  slowMs: { overview: number; runs: number }
 }
 
 const AT = new Date().toISOString()
@@ -165,12 +165,14 @@ export const startGithubServer = async (
     refreshed: [],
     added: [],
     connected,
-    slowMs: 0,
+    slowMs: { overview: 0, runs: 0 },
   }
   await page.route('**/api/**', async (route) => {
     const json = answer(server, route)
-    if (server.slowMs > 0 && /\/api\/(overview|runs)\?/.test(route.request().url()))
-      await new Promise((done) => setTimeout(done, server.slowMs))
+    const { overview, runs } = server.slowMs
+    const { pathname } = new URL(route.request().url())
+    const wait = pathname === '/api/overview' ? overview : pathname === '/api/runs' ? runs : 0
+    if (wait > 0) await new Promise((done) => setTimeout(done, wait))
     return json === undefined
       ? route.fulfill({ status: 404, json: { title: 'Not Found', status: 404 } })
       : route.fulfill({ json })
