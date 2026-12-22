@@ -1,0 +1,44 @@
+{
+ "framework": "pytest",
+ "source": "junit",
+ "unavailable": [
+  "attempts",
+  "media",
+  "not_run",
+  "projects",
+  "run_status",
+  "shards",
+  "start_times",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "17c32983fddfc2cd7b3b22c2fa977e1c",
+  "spec": "tests/test_import.py",
+  "project": "",
+  "title_path": [
+   "test_imports_every_format"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 9927,
+  "retries": null,
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": 9927,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

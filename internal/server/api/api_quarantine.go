@@ -176,6 +176,7 @@ func (s *Handlers) QuarantinePut(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the quarantine could not be saved")
 		return
 	}
+	s.forgetE2ERuns(body.Repo)
 	for _, have := range s.quarantineOf(r.Context(), body.Repo) {
 		if have.Key() == e.Key() {
 			e.At = have.At
@@ -216,6 +217,7 @@ func (s *Handlers) QuarantineDelete(w http.ResponseWriter, r *http.Request) {
 	case !removed:
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 	default:
+		s.forgetE2ERuns(body.Repo)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

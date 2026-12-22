@@ -1,0 +1,43 @@
+{
+ "framework": "vitest",
+ "source": "jest-json",
+ "unavailable": [
+  "attempts",
+  "media",
+  "not_run",
+  "projects",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "c17d3a407bbb95446b735e18cef38685",
+  "spec": "web/src/report/totals.test.ts",
+  "project": "",
+  "title_path": [
+   "totals",
+   "leaves out skipped tests"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 4,
+  "retries": null,
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": 4,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

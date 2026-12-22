@@ -1,10 +1,12 @@
 package model
 
 import (
+	"cmp"
 	"context"
 	"io"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -334,6 +336,7 @@ type E2EFailureGroup struct {
 
 // E2ERun is the merged report of one tool in one run attempt: the whole suite, of which StartedAt, DurationMS and Ran tell only what this attempt ran.
 // Limited says the source cannot show attempts, steps or media; Status is passed, failed, timed_out or interrupted, empty when the tool reported none.
+// TestsCut and SpecsCut count what an answer left out of the two lists, which Totals has.
 type E2ERun struct {
 	Framework   string       `json:"framework"`
 	Version     string       `json:"version,omitempty"`
@@ -354,6 +357,22 @@ type E2ERun struct {
 
 	Ran     *E2ETotals   `json:"ran,omitempty"`
 	Carried []E2ECarried `json:"carried,omitempty"`
+
+	TestsCut int `json:"tests_cut,omitempty"`
+	SpecsCut int `json:"specs_cut,omitempty"`
+}
+
+// E2ERunTest is one test of a run with the tool that ran it.
+type E2ERunTest struct {
+	Framework string `json:"framework"`
+	E2ETest
+}
+
+// E2ERunTests is the answer of GET /api/run/e2e/tests: a page of the tests that the filter takes, from the place From, and how many it takes in all.
+type E2ERunTests struct {
+	Tests []E2ERunTest `json:"tests"`
+	Total int          `json:"total"`
+	From  int          `json:"from"`
 }
 
 // E2ERunReport is the answer of GET /api/run/e2e: one entry per tool, empty when the run has no browser test report.
@@ -423,11 +442,15 @@ type E2ETimeline struct {
 	Earlier []E2EEarlierAttempt `json:"earlier,omitempty"`
 }
 
-// MaxListedProjects is how many project names a list page shows for one run.
-const MaxListedProjects = 100
+// The most project names and tags that a list page has of one run.
+const (
+	MaxListedProjects = 100
+	MaxListedTags     = 100
+)
 
 // E2ERunSummary is one tool's result in one run attempt, with at most MaxListedProjects names in Projects. Totals counts the tests the attempt ran,
 // Carried those it only kept, and Specs the files of the report; Partial says tests are missing from it: a lost shard, files never started, failures only.
+// OS has the systems of the jobs of the whole run, for a report does not say on which of them a test ran.
 type E2ERunSummary struct {
 	Repo       string     `json:"repo"`
 	RunID      int64      `json:"run_id"`
@@ -449,6 +472,9 @@ type E2ERunSummary struct {
 	Specs      int        `json:"specs"`
 	Partial    bool       `json:"partial,omitempty"`
 	Carried    int        `json:"carried,omitempty"`
+	Actor      string     `json:"actor,omitempty"`
+	OS         []string   `json:"os,omitempty"`
+	Tags       []string   `json:"tags,omitempty"`
 }
 
 // OnlyKept reports whether the attempt ran none of the tests of the tool, so that it has no result of its own.
@@ -465,16 +491,31 @@ type E2ECoverage struct {
 	StoredHistory bool `json:"stored_history"`
 }
 
-// E2ETrendPoint totals the runs of one UTC day; rates are nil when nothing could be measured.
+// E2ETrendPoint totals the runs of one UTC day, or of one hour from At; rates are nil when nothing could be measured. Totals adds the tests of every run.
 // Tests and Specs are the median size of a run attempt with all its tools, nil when every run of the day was partial.
 type E2ETrendPoint struct {
-	Day       string   `json:"day"`
-	Runs      int      `json:"runs"`
-	PassRate  *float64 `json:"pass_rate"`
-	FlakyRate *float64 `json:"flaky_rate"`
-	P50MS     *int64   `json:"p50_ms"`
-	Tests     *int     `json:"tests"`
-	Specs     *int     `json:"specs"`
+	Day        string    `json:"day"`
+	At         time.Time `json:"at"`
+	Runs       int       `json:"runs"`
+	FailedRuns int       `json:"failed_runs"`
+	PassRate   *float64  `json:"pass_rate"`
+	FlakyRate  *float64  `json:"flaky_rate"`
+	P50MS      *int64    `json:"p50_ms"`
+	P95MS      *int64    `json:"p95_ms"`
+	Tests      *int      `json:"tests"`
+	Specs      *int      `json:"specs"`
+	Totals     E2ETotals `json:"totals"`
+}
+
+// E2EFacets has what the runs of a window can be filtered by, each list sorted and never nil.
+type E2EFacets struct {
+	Frameworks []string `json:"frameworks"`
+	Workflows  []string `json:"workflows"`
+	Branches   []string `json:"branches"`
+	Projects   []string `json:"projects"`
+	Tags       []string `json:"tags"`
+	OS         []string `json:"os"`
+	Actors     []string `json:"actors"`
 }
 
 // E2EFleet is the answer of GET /api/e2e: the runs newest first, their totals and the daily trend.
@@ -485,8 +526,10 @@ type E2EFleet struct {
 	PassRate  *float64        `json:"pass_rate"`
 	FlakyRate *float64        `json:"flaky_rate"`
 	P50MS     *int64          `json:"p50_ms"`
+	P95MS     *int64          `json:"p95_ms"`
 	Totals    E2ETotals       `json:"totals"`
 	Trend     []E2ETrendPoint `json:"trend"`
+	Facets    E2EFacets       `json:"facets"`
 	Coverage  E2ECoverage     `json:"coverage"`
 	Next      string          `json:"next,omitempty"`
 }
@@ -517,8 +560,22 @@ type E2ESpecs struct {
 	Next     string        `json:"next,omitempty"`
 }
 
+// The three bands of a flaky test, by the share of its runs in which it had one of the two signs.
+const (
+	E2EFlakyOften     = "often"
+	E2EFlakySometimes = "sometimes"
+	E2EFlakyRarely    = "rarely"
+)
+
+// E2ESeverity counts the flaky tests of a window in each band.
+type E2ESeverity struct {
+	Often     int `json:"often"`
+	Sometimes int `json:"sometimes"`
+	Rarely    int `json:"rarely"`
+}
+
 // E2ETestStat ranks one test of one project over the window; skipped and not executed runs count in Runs only.
-// Flaky counts runs where a retry passed, MixedCommits commits where separate runs both failed and passed; they are different signs.
+// Flaky counts runs where a retry passed, MixedCommits commits where separate runs both failed and passed; Severity is empty for a test with neither.
 type E2ETestStat struct {
 	Repo        string     `json:"repo"`
 	Framework   string     `json:"framework"`
@@ -540,17 +597,19 @@ type E2ETestStat struct {
 	LastAttempt int        `json:"last_run_attempt"`
 	Quarantined bool       `json:"quarantined,omitempty"`
 
-	MixedCommits int  `json:"mixed_commits"`
-	Broken       bool `json:"broken,omitempty"`
+	MixedCommits int    `json:"mixed_commits"`
+	Severity     string `json:"severity,omitempty"`
+	Broken       bool   `json:"broken,omitempty"`
 
 	Quarantine *QuarantineEntry `json:"quarantine,omitempty"`
 }
 
-// E2ETests is the answer of GET /api/e2e/tests.
+// E2ETests is the answer of GET /api/e2e/tests; Severity counts the flaky tests before a filter by band, and is there with the order flaky only.
 type E2ETests struct {
 	Tests    []E2ETestStat `json:"tests"`
 	Total    int           `json:"total"`
 	Sort     string        `json:"sort"`
+	Severity *E2ESeverity  `json:"severity,omitempty"`
 	Coverage E2ECoverage   `json:"coverage"`
 	Next     string        `json:"next,omitempty"`
 }
@@ -620,6 +679,8 @@ type E2ERecord struct {
 	Branch    string
 	SHA       string
 	RefClass  string
+	Actor     string
+	OS        []string
 	At        time.Time
 	Runs      []E2ERunRecord
 	Coverage  []CoverageNote
@@ -695,7 +756,7 @@ func (r E2ERecord) Summary(run E2ERun) E2ERunSummary {
 	s := E2ERunSummary{
 		Repo: r.Ref.Repo, RunID: r.Ref.ID, RunAttempt: r.Ref.Attempt, RunNumber: r.RunNumber, Workflow: r.Workflow, Branch: r.Branch, SHA: r.SHA,
 		RefClass: r.RefClass, At: r.At, Framework: run.Framework, Version: run.Version, Source: run.Source, Limited: run.Limited,
-		DurationMS: run.DurationMS, Projects: []string{}, Shards: run.Shards, Totals: run.Totals,
+		DurationMS: run.DurationMS, Projects: []string{}, Shards: run.Shards, Totals: run.Totals, Actor: r.Actor, OS: r.OS, Tags: tagsOf(run.Tests),
 	}
 	if run.Ran != nil {
 		s.Totals, s.Carried = *run.Ran, run.Totals.Tests-run.Ran.Tests
@@ -715,6 +776,19 @@ func (r E2ERecord) Summary(run E2ERun) E2ERunSummary {
 	return s
 }
 
+func tagsOf(tests []E2ETest) []string {
+	count := map[string]int{}
+	for _, t := range tests {
+		for _, tag := range t.Tags {
+			count[tag]++
+		}
+	}
+	tags := slices.SortedFunc(maps.Keys(count), func(a, b string) int { return cmp.Or(cmp.Compare(count[b], count[a]), cmp.Compare(a, b)) })
+	tags = tags[:min(len(tags), MaxListedTags)]
+	slices.Sort(tags)
+	return tags
+}
+
 // Result returns one test as a point of its history.
 func (r E2ERecord) Result(t E2ETest) E2EResult {
 	return E2EResult{
@@ -723,12 +797,13 @@ func (r E2ERecord) Result(t E2ETest) E2EResult {
 	}
 }
 
-// E2ETestName is what tells one test from another; ID is computed from the rest, which is untrusted text.
+// E2ETestName is what tells one test from another, with its tags; ID is computed from all but them, and everything else is untrusted text.
 type E2ETestName struct {
 	ID        string   `json:"id"`
 	Spec      string   `json:"spec"`
 	Project   string   `json:"project"`
 	TitlePath []string `json:"title_path"`
+	Tags      []string `json:"tags,omitempty"`
 }
 
 // E2ETestFact is one stored test result joined with its run, the row every ranking is computed from; the facts of one test share Test.
@@ -743,16 +818,40 @@ type E2ETestFact struct {
 
 // E2EWindow selects stored runs of one repository, newest first; zero times and empty strings or lists do not filter.
 // Runs caps the run attempts, Tests keeps only these test ids in E2EFacts, and Whole gives there the result of the whole suite, also what an attempt kept.
+// Framework keeps one tool; Project and Tag keep the runs of a tool that have it, and in E2EFacts only the tests with it.
 type E2EWindow struct {
-	Since    time.Time
-	Until    time.Time
-	Workflow string
-	RefClass string
-	Branch   string
-	SHA      string
-	Tests    []string
-	Runs     int
-	Whole    bool
+	Since     time.Time
+	Until     time.Time
+	Workflow  string
+	RefClass  string
+	Branch    string
+	SHA       string
+	Actor     string
+	OS        string
+	Framework string
+	Project   string
+	Tag       string
+	Tests     []string
+	Runs      int
+	Whole     bool
+}
+
+// OfRun reports whether the window has the run attempt of the row, whatever its tool is.
+func (w E2EWindow) OfRun(r E2ERunSummary) bool {
+	return (w.Since.IsZero() || !r.At.Before(w.Since)) && (w.Until.IsZero() || r.At.Before(w.Until)) &&
+		(w.Workflow == "" || strings.EqualFold(w.Workflow, r.Workflow)) && (w.RefClass == "" || w.RefClass == r.RefClass) &&
+		(w.Branch == "" || w.Branch == r.Branch) && (w.SHA == "" || w.SHA == r.SHA) &&
+		(w.Actor == "" || strings.EqualFold(w.Actor, r.Actor)) && (w.OS == "" || slices.Contains(r.OS, w.OS))
+}
+
+// OfTool reports whether the window has the tool of the row, with the project and the tag it asks for.
+func (w E2EWindow) OfTool(r E2ERunSummary) bool {
+	return (w.Framework == "" || w.Framework == r.Framework) && (w.Project == "" || slices.Contains(r.Projects, w.Project)) && (w.Tag == "" || slices.Contains(r.Tags, w.Tag))
+}
+
+// OfTest reports whether the window has a test with this project and these tags.
+func (w E2EWindow) OfTest(project string, tags []string) bool {
+	return (w.Project == "" || w.Project == project) && (w.Tag == "" || slices.Contains(tags, w.Tag))
 }
 
 // E2EStore keeps end-to-end results; PutE2E replaces everything stored for the run attempt, so a repeated read is idempotent.

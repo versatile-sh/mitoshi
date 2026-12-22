@@ -137,6 +137,7 @@ type Handlers struct {
 	media       *httpx.Limiter
 	e2e         *e2e.Service
 	e2eCache    *memo.Cache[e2eOfRepo]
+	e2eRuns     *memo.Cache[model.E2ERunReport]
 	badges      *badgeReads
 	loader      *loader[model.RunView]
 	viewLoader  *loader[model.RunView]
@@ -182,6 +183,7 @@ func New(cfg Config) *Handlers {
 		h.e2e = e2e.New(e2e.Config{Source: cfg.Source, Store: cfg.Store, Branches: cfg.Branches, Globs: cfg.Actions.TestArtifactGlobs, Media: cfg.Actions.TestMedia, Log: cfg.Log, Now: cfg.Now})
 	}
 	h.e2eCache = memo.NewCache[e2eOfRepo](memo.APICacheTTL, cfg.Now).Within(keptBytes, sizeOfRepoE2E)
+	h.e2eRuns = memo.NewCache[model.E2ERunReport](memo.APICacheTTL, cfg.Now).Within(keptBytes, sizeOfRunE2E)
 	h.badges = newBadgeReads(cfg.Now)
 	h.runnerCache = memo.NewCache[runnerList](runnersTTL, cfg.Now)
 	h.testCache = memo.NewCache[model.RunTests](testsTTL, cfg.Now).Within(keptBytes, sizeOfRunTests)
@@ -207,6 +209,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/run/tests", s.RunTests)
 	mux.HandleFunc("GET /api/run/e2e", s.RunE2E)
 	mux.HandleFunc("GET /api/run/e2e/test", s.RunE2ETest)
+	mux.HandleFunc("GET /api/run/e2e/tests", s.RunE2ETests)
 	mux.HandleFunc("GET /api/run/e2e/causes", s.RunE2ECauses)
 	mux.HandleFunc("GET /api/run/e2e/timeline", s.RunE2ETimeline)
 	mux.HandleFunc("GET /api/run/e2e/compare", s.RunE2ECompare)

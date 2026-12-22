@@ -1,6 +1,8 @@
 package model
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"time"
 )
@@ -55,6 +57,17 @@ func JobOS(j Job) string {
 		}
 	}
 	return "linux"
+}
+
+// SystemsOf returns the runner families of the jobs that ran, sorted.
+func SystemsOf(jobs []Job) []string {
+	seen := map[string]bool{}
+	for _, j := range jobs {
+		if !NeverRan(j.Conclusion) {
+			seen[JobOS(j)] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(seen))
 }
 
 // JobKey names the job of the workflow file behind j: matrix and shard expansions share the part of the name before " (".

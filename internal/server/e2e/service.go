@@ -173,7 +173,7 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 			return
 		}
 	}
-	rec.RefClass = model.RefClassOf(run, s.cfg.Branches.Get(run.Repo))
+	rec.RefClass, rec.Actor, rec.OS = model.RefClassOf(run, s.cfg.Branches.Get(run.Repo)), run.Actor, model.SystemsOf(run.Jobs)
 	if run.Status != model.StatusCompleted {
 		s.recent.put(key, &rec, liveTTL)
 		r.rec = &rec

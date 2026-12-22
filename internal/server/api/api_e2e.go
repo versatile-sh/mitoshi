@@ -74,6 +74,9 @@ func (s *Handlers) RunE2E(w http.ResponseWriter, r *http.Request) {
 		writeCSV(w, "e2e-run-"+csvID(v.Run.ID), e2eRunTestCSV(v.Run.RunRef), e2eRunTests(rep))
 		return
 	}
+	if r.URL.Query().Get("tests") != "all" {
+		e2estats.Shorten(rep.Runs, e2eRunRows)
+	}
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
 
@@ -232,6 +235,18 @@ func (s *Handlers) e2eScan(w http.ResponseWriter, r *http.Request, perRepo int) 
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
 		return e2eScan{}, false
 	}
+	win := model.E2EWindow{
+		Since: since.Truncate(time.Minute), Until: until.Truncate(time.Minute), Workflow: q.Get("workflow"), RefClass: ref, Branch: q.Get("branch"),
+		Actor: q.Get("actor"), OS: q.Get("os"), Framework: q.Get("framework"), Project: q.Get("project"), Tag: q.Get("tag"),
+	}
+	if win.OS != "" && model.OSFamily(win.OS) != win.OS {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "os must be linux, windows or macos")
+		return e2eScan{}, false
+	}
+	if win.Project+win.Tag != "" {
+		perRepo = min(perRepo, e2eRunsPerRepo)
+	}
+	win.Runs = perRepo
 	page, ok := httpx.IntParam(r, "limit", e2ePage, 1, e2eMaxPage)
 	if !ok {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid limit")
@@ -246,9 +261,7 @@ func (s *Handlers) e2eScan(w http.ResponseWriter, r *http.Request, perRepo int) 
 	if !ok {
 		return e2eScan{}, false
 	}
-	out := e2eScan{repos: repos, page: page, cursor: string(raw), window: model.E2EWindow{
-		Since: since.Truncate(time.Minute), Until: until.Truncate(time.Minute), Workflow: q.Get("workflow"), RefClass: ref, Runs: perRepo,
-	}}
+	out := e2eScan{repos: repos, page: page, cursor: string(raw), window: win}
 	out.coverage = func(runs []model.E2ERunSummary, more bool) model.E2ECoverage {
 		return e2estats.Cover(len(repos), runs, more, perRepo, s.e2e.Stored())
 	}
@@ -273,7 +286,8 @@ const (
 
 func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, read e2eRead) (e2eOfRepo, error) {
 	key := strings.Join([]string{
-		strings.ToLower(repo), strconv.FormatInt(win.Since.Unix(), 10), strconv.FormatInt(win.Until.Unix(), 10), win.Workflow, win.RefClass, string(read),
+		strings.ToLower(repo), strconv.FormatInt(win.Since.Unix(), 10), strconv.FormatInt(win.Until.Unix(), 10), win.Workflow, win.RefClass, win.Branch, win.Actor, win.OS,
+		win.Framework, win.Project, win.Tag, string(read),
 	}, "\x00")
 	if got, ok := s.e2eCache.Get(key); ok {
 		return got, nil
@@ -288,7 +302,7 @@ func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, 
 	if err != nil {
 		return e2eOfRepo{}, err
 	}
-	if read == e2eReadRanks && len(out.runs) > 0 {
+	if part := win.Project+win.Tag != ""; (read == e2eReadRanks || part && read == e2eReadRuns) && len(out.runs) > 0 {
 		facts, more, err := s.e2e.Facts(ctx, repo, win)
 		if err != nil {
 			return e2eOfRepo{}, err
@@ -296,7 +310,12 @@ func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, 
 		if more {
 			out.more, out.runs = true, e2estats.Read(out.runs, facts)
 		}
-		out.specs, out.tests = e2estats.Specs(repo, facts), e2estats.Tests(repo, facts, model.Quarantine{})
+		if part {
+			out.runs = e2estats.Narrow(out.runs, facts)
+		}
+		if read == e2eReadRanks {
+			out.specs, out.tests = e2estats.Specs(repo, facts), e2estats.Tests(repo, facts, model.Quarantine{})
+		}
 	}
 	s.e2eCache.Put(key, out)
 	return out, nil
@@ -340,9 +359,30 @@ func parseRunCursor(raw string) (model.E2ERunSummary, bool) {
 	return model.E2ERunSummary{At: time.Unix(0, at), Repo: p[1], RunID: id, RunAttempt: attempt, Framework: p[4]}, errors.Join(err1, err2, err3) == nil
 }
 
-// E2E serves the stored runs with browser tests, their totals and the daily trend.
+func (s *Handlers) e2eFacets(w http.ResponseWriter, r *http.Request, scan e2eScan) (model.E2EFacets, bool) {
+	scan.window = model.E2EWindow{Since: scan.window.Since, Until: scan.window.Until, Runs: e2eRangeRuns}
+	all, ok := s.e2eAll(w, r, scan, e2eReadRuns)
+	return e2estats.Facets(all.runs), ok
+}
+
+func e2eStep(w http.ResponseWriter, r *http.Request) (time.Duration, bool) {
+	switch r.URL.Query().Get("step") {
+	case "", "day":
+		return e2estats.Daily, true
+	case "hour":
+		return e2estats.Hourly, true
+	}
+	httpx.WriteProblem(w, r, http.StatusBadRequest, "step must be day or hour")
+	return 0, false
+}
+
+// E2E serves the stored runs with tests, their totals, the trend and what they can be filtered by.
 func (s *Handlers) E2E(w http.ResponseWriter, r *http.Request) {
 	asCSV, ok := csvFormat(w, r)
+	if !ok {
+		return
+	}
+	step, ok := e2eStep(w, r)
 	if !ok {
 		return
 	}
@@ -366,8 +406,11 @@ func (s *Handlers) E2E(w http.ResponseWriter, r *http.Request) {
 		writeCSV(w, "e2e-runs", e2eRunCSV, all.runs)
 		return
 	}
-	rep := e2estats.Fleet(all.runs)
+	rep := e2estats.Fleet(all.runs, step)
 	rep.Coverage = scan.coverage(all.runs, all.more)
+	if rep.Facets, ok = s.e2eFacets(w, r, scan); !ok {
+		return
+	}
 	if scan.cursor != "" {
 		i, _ := slices.BinarySearchFunc(rep.Runs, after, func(row, target model.E2ERunSummary) int {
 			if compareE2ERuns(row, target) <= 0 {
@@ -440,7 +483,11 @@ func (s *Handlers) E2ESpecs(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, model.E2ESpecs{Specs: page, Total: len(all.specs), Coverage: scan.coverage(all.runs, all.more), Next: next})
 }
 
-// E2ETests serves the tests ranked over the window, optionally of one spec file; the flaky ranking holds only tests with a flaky sign.
+func e2eNamed(t model.E2ETestStat, q string) bool {
+	return q == "" || strings.Contains(strings.ToLower(t.Spec+" "+strings.Join(t.TitlePath, " ")), q)
+}
+
+// E2ETests serves the tests ranked over the window, optionally of one spec file, with a text in their name or of one band; the flaky ranking holds only tests with a flaky sign.
 func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
 	asCSV, ok := csvFormat(w, r)
 	if !ok {
@@ -458,10 +505,22 @@ func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	spec := r.URL.Query().Get("spec")
+	q := r.URL.Query()
+	spec, text, band := q.Get("spec"), strings.ToLower(q.Get("q")), q.Get("severity")
+	if band != "" && !e2estats.ValidSeverity(band) {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "severity must be often, sometimes or rarely")
+		return
+	}
 	tests := slices.DeleteFunc(all.tests, func(t model.E2ETestStat) bool {
-		return spec != "" && t.Spec != spec || sort == e2estats.SortFlaky && !e2estats.IsFlaky(t)
+		return spec != "" && t.Spec != spec || sort == e2estats.SortFlaky && !e2estats.IsFlaky(t) || !e2eNamed(t, text)
 	})
+	var bands *model.E2ESeverity
+	if sort == e2estats.SortFlaky {
+		bands = e2estats.Severity(tests)
+	}
+	if band != "" {
+		tests = slices.DeleteFunc(tests, func(t model.E2ETestStat) bool { return t.Severity != band })
+	}
 	s.markE2EQuarantined(r.Context(), scan.repos, tests)
 	e2estats.SortTests(tests, sort)
 	if asCSV {
@@ -473,7 +532,7 @@ func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid cursor")
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, model.E2ETests{Tests: page, Total: len(tests), Sort: sort, Coverage: scan.coverage(all.runs, all.more), Next: next})
+	httpx.WriteJSON(w, http.StatusOK, model.E2ETests{Tests: page, Total: len(tests), Sort: sort, Severity: bands, Coverage: scan.coverage(all.runs, all.more), Next: next})
 }
 
 func (s *Handlers) markE2EQuarantined(ctx context.Context, repos []string, tests []model.E2ETestStat) {

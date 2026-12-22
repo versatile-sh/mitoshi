@@ -1,0 +1,41 @@
+{
+ "framework": "go",
+ "source": "go-test-json",
+ "unavailable": [
+  "media",
+  "not_run",
+  "projects",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "13b6d7dd6368749d43010bd6cad4a177",
+  "spec": "github.com/versatile-sh/vtc/internal/sched",
+  "project": "",
+  "title_path": [
+   "TestWorkerPanicIsReported"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 37,
+  "retries": 0,
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": 37,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

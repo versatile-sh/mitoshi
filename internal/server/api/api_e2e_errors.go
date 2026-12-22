@@ -26,7 +26,7 @@ func summariesOf(list []model.E2ERunFailures) []model.E2ERunSummary {
 
 func (s *Handlers) e2eErrors(ctx context.Context, repo string, win model.E2EWindow) ([]model.E2ERunSummary, []model.E2EErrorStat, bool, error) {
 	list, more, err := s.e2e.Failures(ctx, repo, win)
-	return summariesOf(list), e2estats.Errors(repo, list), more, err
+	return summariesOf(list), e2estats.Errors(repo, e2estats.NarrowFailures(list, win)), more, err
 }
 
 func (s *Handlers) hideE2EErrorText(r *http.Request, repos []string, list []model.E2EErrorStat) (readable bool) {
@@ -95,12 +95,14 @@ func (s *Handlers) E2EErrorTests(w http.ResponseWriter, r *http.Request) {
 		s.e2eHistoryProblem(w, r, repo, err)
 		return
 	}
+	runs := summariesOf(list)
+	list = e2estats.NarrowFailures(list, scan.window)
 	tests := e2estats.ErrorTests(list, id)
 	if asCSV {
 		writeCSV(w, "e2e-error-tests", e2eErrorTestCSV(repo, id), tests)
 		return
 	}
-	out := model.E2EErrorTests{Total: len(tests), Coverage: scan.coverage(summariesOf(list), more)}
+	out := model.E2EErrorTests{Total: len(tests), Coverage: scan.coverage(runs, more)}
 	stats := e2estats.Errors(repo, list)
 	if i := slices.IndexFunc(stats, func(e model.E2EErrorStat) bool { return e.ID == id }); i >= 0 {
 		s.hideE2EErrorText(r, scan.repos, stats[i:i+1])

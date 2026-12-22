@@ -1,0 +1,59 @@
+{
+ "error": {
+  "repo": "versatile-sh/vtc",
+  "id": "b9ce8449c82e8390",
+  "rule": 2,
+  "frameworks": [
+   "vitest"
+  ],
+  "message": "Error: Test timed out in \u003cduration\u003e.",
+  "count": 2,
+  "tests": 1,
+  "runs": 2,
+  "duration_ms": 1059,
+  "first_at": "2026-12-10T02:10:00Z",
+  "last_at": "2026-12-15T15:10:00Z",
+  "last_run": {
+   "run_id": 50322544471,
+   "run_attempt": 1,
+   "run_number": 1107,
+   "workflow": "ci",
+   "branch": "main",
+   "sha": "3501839642017bbc4063d35a00d975a1fb0b325b"
+  }
+ },
+ "tests": [
+  {
+   "id": "3e51fdd7d02687d85d00b02757f5fb82",
+   "spec": "web/src/graph/layout.test.ts",
+   "project": "",
+   "title_path": [
+    "layout",
+    "with 500 nodes",
+    "ends within a frame"
+   ],
+   "framework": "vitest",
+   "runs": 2,
+   "first_at": "2026-12-10T02:10:00Z",
+   "last_at": "2026-12-15T15:10:00Z",
+   "last_run": {
+    "run_id": 50322544471,
+    "run_attempt": 1,
+    "run_number": 1107,
+    "workflow": "ci",
+    "branch": "main",
+    "sha": "3501839642017bbc4063d35a00d975a1fb0b325b"
+   }
+  }
+ ],
+ "total": 1,
+ "coverage": {
+  "repos": 1,
+  "runs": 53,
+  "runs_limited": 34,
+  "runs_missing_shards": 2,
+  "truncated": false,
+  "runs_per_repo": 5000,
+  "stored_history": true
+ }
+}
