@@ -7,7 +7,7 @@ import { causeParts } from './causeText'
 import type { ErrorRun, ErrorStat, ErrorTest } from './errorStats'
 import { RowName, TestName, Took } from './parts'
 import { RepoCell, RepoHead } from './StatRows'
-import { runName } from './TestHistory'
+import { runName } from './PastStrip'
 import type { Framework } from './types'
 import { stackName } from './stacks'
 

@@ -49,7 +49,7 @@ Choose a workflow. Its jobs, what each one waits for and the median time of each
 - a dependency it no longer waits for;
 - a step taken out, or moved to a job of its own.
 
-The four figures show the new wall time, cost, runner time and machines at once beside those of today. **What this assumes** lists what the forecast takes for granted, such as new shards being as uneven as the ones of today.
+The four figures show the new wall time, cost, runner time and machines at once beside those of today. **What this assumes** lists what the forecast takes for granted, such as new shards being as unbalanced as the ones of today.
 
 **How close the model is.** The model is checked against history before it says anything. Each measured run is replayed through the graph, and the result is compared with the wall time that run had; the planned run is compared with the median one. The page shows the larger of the two as the error of the model. Above 10% there is no model, and the page says so.
 

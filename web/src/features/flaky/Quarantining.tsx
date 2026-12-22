@@ -22,6 +22,22 @@ export const useQuarantining = (): Quarantining => {
   }
 }
 
+/** What this reader may do with the quarantine of a test: lift the one it has at once, or be asked about a new one. */
+export const useAside = (repo: string, held: Quarantine | null | undefined) => {
+  const may = useQuarantining()
+  const [lift, { isLoading }] = useUnquarantineMutation()
+  const aside = held && !held.expired ? held : null
+  return {
+    aside,
+    reason: may.allowed ? null : may.reason,
+    off: !may.allowed || isLoading,
+    act: (ask: () => void): void => {
+      if (aside) void lift({ repo, suite: aside.suite, name: aside.name })
+      else ask()
+    },
+  }
+}
+
 /** A test as its reports name it. */
 export type QuarantineTarget = Omit<QuarantineArg, 'reason' | 'until'>
 
@@ -90,25 +106,16 @@ export const QuarantineButton = ({
   target: QuarantineTarget
   held: Quarantine | null | undefined
 }) => {
-  const may = useQuarantining()
+  const { aside, reason, off, act } = useAside(target.repo, held)
   const [open, setOpen] = useState(false)
-  const [lift, { isLoading }] = useUnquarantineMutation()
-  const aside = held && !held.expired ? held : null
   const button = (
-    <Button
-      variant="ghost"
-      disabled={!may.allowed || isLoading}
-      onClick={() => {
-        if (aside) void lift({ repo: target.repo, suite: aside.suite, name: aside.name })
-        else setOpen(true)
-      }}
-    >
+    <Button variant="ghost" disabled={off} onClick={() => act(() => setOpen(true))}>
       {aside ? 'Lift quarantine' : 'Quarantine'}
     </Button>
   )
   return (
     <>
-      {may.allowed ? button : <Tip tip={may.reason}>{button}</Tip>}
+      {reason ? <Tip tip={reason}>{button}</Tip> : button}
       {open ? <QuarantineDialog target={target} onClose={() => setOpen(false)} /> : null}
     </>
   )

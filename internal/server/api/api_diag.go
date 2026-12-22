@@ -237,7 +237,7 @@ func (s *Handlers) Diagnosis(w http.ResponseWriter, r *http.Request) {
 			if len(failures) > 0 {
 				in := s.flakyContext(r.Context(), repo, run)
 				in.Failures = diag.Refine(diag.RefineInput{Run: run, History: in.History, Failures: failures})
-				failures = diag.MarkFlaky(in)
+				failures = diag.Order(run, diag.MarkFlaky(in))
 			}
 			if failures != nil {
 				res.Failures = failures

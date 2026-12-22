@@ -1,3 +1,5 @@
+import { isFailedConclusion } from '../../model/conclusion'
+import { stepLabel } from '../../model/read'
 import type { JobView } from '../../model/types'
 import type { DeliveryKind, Failure, FailureKind } from './types'
 
@@ -35,8 +37,14 @@ export const deliveryLabel: Record<DeliveryKind, string> = {
   rate_limited: 'GitHub rate limit',
 }
 
-export const impact = (f: Failure, critical: ReadonlySet<number>): number =>
-  (f.flaky ? 100 : 0) + (critical.has(f.job_id) ? 0 : 20) + kindRank[f.kind]
+const tierOf = (f: Failure): number => {
+  if (f.kind === 'gate') return 3
+  if (f.kind === 'cancelled') return 2
+  return f.flaky ? 1 : 0
+}
+
+const impact = (f: Failure, critical: ReadonlySet<number>): number =>
+  tierOf(f) * 100 + (critical.has(f.job_id) ? 0 : 20) + kindRank[f.kind]
 
 /** Splits the failures into the ones that count and the ones of a quarantined test, which are shown apart. */
 export const splitQuarantined = (
@@ -46,23 +54,83 @@ export const splitQuarantined = (
   quarantined: failures.filter((f) => f.quarantined === true),
 })
 
-export type FailureGroup = { jobId: number; jobName: string; failures: Failure[] }
+/** The jobs a failure was seen in, the one its log line belongs to first. */
+export const jobsOf = (f: Failure): number[] => [...new Set([f.job_id, ...(f.job_ids ?? [])])]
 
-export const groupFailures = (failures: readonly Failure[], jobs: readonly JobView[]): FailureGroup[] => {
-  const critical = new Set(jobs.filter((j) => j.critical).map((j) => j.id))
-  const names = new Map(jobs.map((j) => [j.id, j.name]))
-  const sorted = failures.toSorted((a, b) => impact(a, critical) - impact(b, critical))
-  const groups = new Map<number, FailureGroup>()
-  for (const f of sorted) {
-    const g = groups.get(f.job_id) ?? {
-      jobId: f.job_id,
-      jobName: names.get(f.job_id) ?? `job ${f.job_id}`,
-      failures: [],
-    }
-    g.failures.push(f)
-    groups.set(f.job_id, g)
+const unexplained = (job: JobView): Failure => {
+  const step = job.step_views?.find((s) => isFailedConclusion(s.conclusion))
+  return {
+    id: `job-${job.id}`,
+    job_id: job.id,
+    ...(step ? { step_number: step.number } : {}),
+    kind: 'unknown',
+    title: step ? `Step "${stepLabel(step.name).text}" failed` : 'Job failed',
+    message: 'No cause was read from its log.',
+    excerpt: null,
+    hint: '',
   }
-  return [...groups.values()]
+}
+
+/** All that failed in a run, the best place to start first: what broke by itself, then flaky tests, cancelled jobs and gates; a failed job that no failure explains stands for itself. */
+export const problemsOf = (failures: readonly Failure[], jobs: readonly JobView[]): Failure[] => {
+  const told = new Set(failures.flatMap(jobsOf))
+  const critical = new Set(jobs.filter((j) => j.critical).map((j) => j.id))
+  const bare = jobs.filter((j) => isFailedConclusion(j.conclusion) && !told.has(j.id)).map(unexplained)
+  return [...failures, ...bare].toSorted(
+    (a, b) =>
+      impact(a, critical) - impact(b, critical) ||
+      a.job_id - b.job_id ||
+      (a.log_line ?? 0) - (b.log_line ?? 0),
+  )
+}
+
+type Place = {
+  job?: number | undefined
+  step?: number | undefined
+  line?: number | undefined
+  open?: string[] | undefined
+}
+
+/** The failure an address points at: the one it names, else the one at its place in the log of a job, else the first of that job. */
+export const failureAt = (
+  list: readonly Failure[],
+  { open, job, step, line }: Place,
+): Failure | undefined => {
+  const named = list.find((f) => f.id === open?.[0])
+  if (named || job === undefined) return named
+  const own = list.filter((f) => jobsOf(f).includes(job))
+  return (
+    own.find((f) => line !== undefined && f.log_line === line) ??
+    own.find((f) => step !== undefined && f.step_number === step) ??
+    own[0]
+  )
+}
+
+const SAID_BY_TITLE: ReadonlySet<FailureKind> = new Set(['unknown', 'cancelled', 'gate'])
+const OUR_READERS: ReadonlySet<string> = new Set(['runner', 'shell', 'gate'])
+
+/** What kind of failure it is and the tool that reported it, or nothing when the title says it. */
+export const kindOfFailure = (f: Failure): string => {
+  const kind = SAID_BY_TITLE.has(f.kind) ? '' : kindLabel[f.kind]
+  const tool = f.tool && !OUR_READERS.has(f.tool) ? f.tool : ''
+  return [kind, tool].filter(Boolean).join(', ')
+}
+
+const nameOf = (id: number, jobs: readonly JobView[]): string =>
+  jobs.find((j) => j.id === id)?.name ?? `job ${id}`
+
+/** The names of the jobs a failure was seen in: up to two of them, then how many more. */
+export const jobNames = (f: Failure, jobs: readonly JobView[]): string => {
+  const [first = 0, ...rest] = jobsOf(f)
+  if (rest.length > 1) return `${nameOf(first, jobs)} and ${rest.length} more jobs`
+  return [first, ...rest].map((id) => nameOf(id, jobs)).join(', ')
+}
+
+/** The step a failure happened in, or nothing when it is not known or the title names it. */
+export const stepOf = (f: Failure, jobs: readonly JobView[]): string => {
+  const step = jobs.find((j) => j.id === f.job_id)?.step_views?.find((s) => s.number === f.step_number)
+  const name = step ? stepLabel(step.name).text : ''
+  return f.title.includes(name) ? '' : name
 }
 
 const signal = /(--- FAIL|panic:|\bFAIL\b|\berror\b|\bError\b|✗|×)/
@@ -74,6 +142,29 @@ export const focusIndex = (f: Pick<Failure, 'file' | 'line'>, excerpt: readonly 
     if (at >= 0) return at
   }
   return excerpt.findIndex((l) => signal.test(l))
+}
+
+const MARKER = /^(?:##\[[a-z-]+\]|\[command\])/
+
+export type Excerpt = { lines: string[]; focus: number }
+
+const LEAD_IN = 3
+
+/** At most `most` lines of the log around a failure without the marks of the runner, from just before the first one that says it failed. */
+export const excerptOf = (f: Failure, most: number): Excerpt => {
+  const all = f.excerpt ?? []
+  const said = all.findIndex((l) => signal.test(l))
+  const marked = said >= 0 ? said : focusIndex(f, all)
+  const kept = all
+    .map((l, i) => ({ text: l.replace(MARKER, ''), failed: i === marked }))
+    .filter((l) => l.failed || l.text.trim() !== '')
+  const at = Math.max(
+    0,
+    kept.findIndex((l) => l.failed),
+  )
+  const from = Math.max(0, Math.min(at - LEAD_IN, kept.length - most))
+  const shown = kept.slice(from, from + most)
+  return { lines: shown.map((l) => l.text), focus: shown.findIndex((l) => l.failed) }
 }
 
 export const locator = (f: Failure): string =>

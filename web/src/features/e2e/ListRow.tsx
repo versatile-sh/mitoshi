@@ -8,6 +8,7 @@ export type ListRowProps = {
   name: ReactNode
   to: string | null
   tip: ReactNode
+  tipSaysMore?: boolean
   current?: boolean
   marks?: ReactNode
   place?: ReactNode
@@ -15,13 +16,14 @@ export type ListRowProps = {
   endLabel?: string
 }
 
-/** One row of a list whose rows open beside it: its name with its marks, on a second line what belongs to it, and one figure at the end. */
+/** One row of a list whose rows open beside it: its name with its marks, on a second line what belongs to it, and one figure at the end. Its tooltip speaks when the row is cut, or always when `tipSaysMore` than the row. */
 export const ListRow = ({
   label,
   icon,
   name,
   to,
   tip,
+  tipSaysMore = false,
   current = false,
   marks,
   place,
@@ -34,7 +36,7 @@ export const ListRow = ({
         {icon}
         <span className="e2e-line">
           <span className="e2e-line-top">
-            <RowTip tip={tip}>
+            <RowTip tip={tip} always={tipSaysMore}>
               {(bind) =>
                 to === null ? (
                   <span className="clip ln-name" tabIndex={0} {...bind}>

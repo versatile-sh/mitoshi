@@ -214,6 +214,21 @@ func TestAnnotationsExplainJobsWithoutLogs(t *testing.T) {
 	}
 }
 
+func TestJobCutAtItsTimeLimitIsATimeoutAtTheStepThatRan(t *testing.T) {
+	t.Parallel()
+	started := t0
+	cut, late := step(2, "Run test shard 1", model.ConclusionCancelled), step(3, "Upload", model.ConclusionCancelled)
+	cut.StartedAt = &started
+	job := model.Job{ID: 10, Status: model.StatusCompleted, Conclusion: model.ConclusionCancelled, Steps: []model.Step{step(1, "Set up job", model.ConclusionSuccess), cut, late}}
+	got := Diagnose(Input{Job: job, Annotations: []model.Annotation{
+		{JobID: 10, Level: "failure", Message: "The job has exceeded the maximum execution time of 20m0s"},
+		{JobID: 10, Level: "failure", Message: "The operation was canceled."},
+	}})
+	if len(got) != 1 || got[0].Kind != model.FailTimeout || got[0].StepNumber != 2 || got[0].Title != "Job exceeded its time limit" {
+		t.Fatalf("failures = %+v", got)
+	}
+}
+
 func TestAnnotationDoesNotDuplicateLogFinding(t *testing.T) {
 	t.Parallel()
 	job := model.Job{ID: 5, Status: model.StatusCompleted, Conclusion: model.ConclusionFailure, Steps: []model.Step{step(1, "Run build", model.ConclusionFailure)}}

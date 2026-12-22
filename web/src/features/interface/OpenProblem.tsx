@@ -1,7 +1,7 @@
 import { plural } from '../../lib/format'
 import { Icon, RouteLink } from '../../ui'
 import { OpenHead } from '../e2e/OpenHead'
-import { criterionText, elementText, type RuleTexts } from './derive'
+import { criterionText, elementText, viewTitle, type RuleTexts } from './derive'
 import { SeverityMark, StateMark } from './parts'
 import type { AccessProblem } from './types'
 
@@ -28,11 +28,12 @@ const Views = ({ problem: p, mapOf }: Pick<OpenProblemProps, 'problem' | 'mapOf'
             <li key={at.view} className="is-line">
               {to ? (
                 <RouteLink className="row-link" to={to}>
-                  {at.view}
+                  {viewTitle(at.view)}
                 </RouteLink>
               ) : (
-                <span>{at.view}</span>
+                <span>{viewTitle(at.view)}</span>
               )}
+              <span className="clip mono ln-quiet">{at.view}</span>
               {p.places.length > 1 && at.state !== p.state ? <StateMark state={at.state} /> : null}
             </li>
           )

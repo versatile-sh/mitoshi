@@ -58,6 +58,18 @@ test('a phone keeps one row of filters and counts the ones it folds', async ({ p
   await expect(bar.getByRole('button', { name: 'Filters', exact: true })).toBeVisible()
 })
 
+test('the filters stand at the same place on every page of a phone', async ({ page }, info) => {
+  test.skip(info.project.name !== phone, 'only a phone gives the filters a row')
+  const places: Record<string, string> = {}
+  for (const hash of ['#/', '#/repos', '#/failures', '#/insights']) {
+    await page.goto('about:blank')
+    await open(page, hash)
+    const first = await box(filters(page).getByRole('button').first())
+    places[hash] = `${Math.round(first.x)} ${Math.round(first.y)}`
+  }
+  expect(new Set(Object.values(places)).size, JSON.stringify(places)).toBe(1)
+})
+
 for (const [hash, panel] of [
   ['#/logs', '#logs-lines'],
   ['#/insights', '#fleet-insights'],

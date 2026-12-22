@@ -7,8 +7,18 @@ import { isNotFound } from '../../lib/problem'
 import { Empty, Icon, Picker, Popover, RouteLink, Segmented, Tip } from '../../ui'
 import { OpenHead } from '../e2e/OpenHead'
 import { usePaged } from '../e2e/parts'
-import { byNeed, layerText, markOf, placeText, roleText, ruleTexts, shareOf, shareText } from './derive'
-import { ControlName, ControlSigns, NewView } from './InterfaceLists'
+import {
+  byNeed,
+  layerText,
+  markOf,
+  placeText,
+  roleText,
+  ruleTexts,
+  shareOf,
+  shareText,
+  viewTitle,
+} from './derive'
+import { controlName, ControlSigns, NewView } from './InterfaceLists'
 import { useRunAccess, useViewMap } from './interfaceApi'
 import { MOST_BOXES, OTHER, sceneOf, sizeText, type Scene } from './mapMath'
 import { Fold, MarkKey, SeverityMark, StateMark, Unread, type SurfaceProps } from './parts'
@@ -162,9 +172,7 @@ const RowHead = ({ control: c }: { control: MapControl }) => (
   <>
     <MarkKey mark={markOf(c)} />
     <span className="ui-fold-name">
-      <span className="clip">
-        <ControlName control={c} />
-      </span>
+      <span className="clip">{controlName(c)}</span>
       <span className="clip ln-quiet">{roleText(c.role)}</span>
     </span>
     <ControlSigns control={c} />
@@ -415,9 +423,14 @@ export const OpenView = ({ view, row, picked, onPick, onClose, run, report, link
   return (
     <div className="e2e-one">
       <OpenHead
-        name={<h2 className="e2e-title">{view}</h2>}
+        name={<h2 className="e2e-title">{viewTitle(view)}</h2>}
         marks={known?.state === 'new' ? <NewView view={known} /> : undefined}
-        place={factsOfView(known, map?.controls.filter((c) => c.shared).length ?? 0) || '\u00a0'}
+        place={
+          <span className="ui-place">
+            <span className="mono">{view}</span>
+            <span>{factsOfView(known, map?.controls.filter((c) => c.shared).length ?? 0) || '\u00a0'}</span>
+          </span>
+        }
         tools={
           opened.length > 0 ? (
             <Popover

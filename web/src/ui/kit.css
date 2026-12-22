@@ -57,9 +57,12 @@
   background: var(--control-hover);
   color: var(--fg);
 }
-.btn:disabled {
+.btn:is(:disabled, [aria-disabled='true']) {
   opacity: 0.45;
   cursor: not-allowed;
+}
+.btn[aria-disabled='true'] {
+  pointer-events: none;
 }
 .badge {
   display: inline-flex;
@@ -174,18 +177,12 @@
 .segmented-host > * {
   grid-area: 1 / 1;
 }
-.segmented-host > .segmented-select {
-  visibility: hidden;
+.segmented-host > .segmented-picker {
+  display: flex;
   min-inline-size: 0;
-}
-.segmented-host > .segmented-select > .field-input {
-  inline-size: 100%;
 }
 .segmented-host.is-compact > .segmented {
   visibility: hidden;
-}
-.segmented-host.is-compact > .segmented-select {
-  visibility: visible;
 }
 .segmented {
   --seg-w: max(var(--segment-width), calc(var(--seg-fit, 0ch) + var(--space-4)));
@@ -649,9 +646,8 @@ button.segmented-item {
 .section-tools .segmented-host.is-compact {
   min-inline-size: 8rem;
 }
-.section-tools .segmented-host.is-compact > .segmented-select {
+.section-tools .segmented-host.is-compact > .segmented-picker {
   justify-self: end;
-  inline-size: min(100%, 14rem);
 }
 .section-tabs-end {
   display: flex;
@@ -668,9 +664,8 @@ button.segmented-item {
     flex: 1 1 100%;
     justify-content: flex-start;
   }
-  .section-tools .segmented-host.is-compact > .segmented-select {
-    justify-self: stretch;
-    inline-size: auto;
+  .section-tools .segmented-host.is-compact > .segmented-picker {
+    justify-self: start;
   }
 }
 .tab {
