@@ -127,7 +127,7 @@ Mitoshi joins the reports of every machine of the run.
 
 ## A run with several attempts
 
-After "Re-run failed jobs", GitHub shows the jobs that did not run again as part of the new attempt, and the Tests tab of that attempt shows their results too: it holds the whole suite, not only the shards that ran again. When the job of a shard ran again and left no report, the old report does not take its place, and the page says so. "Re-run all jobs" deletes the artifacts of the earlier attempts, so their pages keep only what Mitoshi has stored.
+After "Re-run failed jobs", GitHub shows the jobs that did not run again as part of the new attempt, and the Tests tab of that attempt shows their results too: it holds the whole suite, not only the shards that ran again. A line above the results tells how many tests are from an earlier attempt and which shards have no newer report, and each of these tests and spec files names its attempt. When the job of a shard ran again and left no report, the old report does not take its place, and the page says so. "Re-run all jobs" deletes the artifacts of the earlier attempts, so their pages keep only what Mitoshi has stored.
 
 When vtc runs a shard again with `--earlier`, it runs only the specs that failed and keeps the results of the others. The page of that attempt shows the whole shard, and says of each kept result which attempt it is from. The start and the duration of the run are those of what ran again, and the timeline draws the work of an earlier attempt on lanes of its own, from the start of that attempt.
 

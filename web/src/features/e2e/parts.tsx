@@ -224,9 +224,12 @@ const signMark: Record<FlakySign, Mark> = {
   },
 }
 
-type Marked = Pick<E2ETest, 'broken' | 'failure' | 'flaky_reasons' | 'duplicate' | 'expected' | 'outcome'>
+type Marked = Pick<
+  E2ETest,
+  'broken' | 'failure' | 'flaky_reasons' | 'duplicate' | 'expected' | 'outcome' | 'from_attempt'
+>
 
-/** The marks of a test beside its result, most urgent first: the age of a failure, broken, each flaky sign on its own, a run on several machines and an expected failure. */
+/** The marks of a test beside its result, most urgent first: the age of a failure, broken, each flaky sign on its own, a run on several machines, an expected failure and a result from an earlier attempt of the run. */
 export const marksOf = (t: Marked): Mark[] => [
   ...(t.failure ? [ageMark[t.failure]] : []),
   ...(t.broken
@@ -254,6 +257,15 @@ export const marksOf = (t: Marked): Mark[] => [
           label: 'Expected failure',
           tone: 'neutral' as const,
           tip: 'The test is marked to fail, and it did.',
+        },
+      ]
+    : []),
+  ...(t.from_attempt
+    ? [
+        {
+          label: `From attempt ${t.from_attempt}`,
+          tone: 'neutral' as const,
+          tip: `Its result is from attempt ${t.from_attempt} of this run; this attempt has no newer one.`,
         },
       ]
     : []),

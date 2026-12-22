@@ -12,6 +12,7 @@ const row = (over: Partial<SpecRow>): SpecRow => ({
   duration_ms: 1200,
   totals: totals({ tests: 2, passed: 2 }),
   not_run: [],
+  kept: [],
   ...over,
 })
 
@@ -32,6 +33,13 @@ describe('the rows of spec files', () => {
     expect(out).not.toContain('href')
     expect(out).not.toContain('0ms')
     expect(out).not.toContain('no test')
+  })
+
+  it('say that the results of a file are from an earlier attempt of the run', () => {
+    const out = draw([row({ kept: [{ project: 'electron', from_attempt: 1 }] })])
+    expect(out).toMatch(/e2e-name-trail[^>]*> From attempt 1</)
+    expect(out).toMatch(/e2e-name-rest[^>]*>2 passed\. From attempt 1</)
+    expect(draw([row({})])).not.toContain('From attempt')
   })
 
   it('keep the result of a file that only one project never started', () => {

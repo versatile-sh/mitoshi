@@ -44,6 +44,25 @@ describe('readReport', () => {
     for (const body of [null, 'x', [], { runs: 'none' }]) expect(readReport(body).runs).toEqual([])
   })
 
+  it('reads what the attempt kept of earlier ones, and nothing when the server names none', () => {
+    const carried = [{ from_attempt: 1, shards: [2], specs: 1, tests: 3 }]
+    const [kept, own] = readReport({
+      runs: [
+        { carried, specs: [{ from_attempt: 1 }], tests: [{ from_attempt: 1 }] },
+        { specs: [{}], tests: [{}] },
+      ],
+    }).runs
+    expect(kept?.carried).toEqual(carried)
+    expect([kept, own].map((r) => [r?.specs[0]?.from_attempt, r?.tests[0]?.from_attempt])).toEqual([
+      [1, 1],
+      [0, 0],
+    ])
+    expect(own?.carried).toEqual([])
+    expect(
+      readTestDetail({ attempts: [{ from_attempt: 1 }, {}] }).attempts.map((a) => a.from_attempt),
+    ).toEqual([1, 0])
+  })
+
   it('does not open the detail unless the server says the reader may', () => {
     expect(readReport({}).can_read_detail).toBe(false)
     expect(readReport({ can_read_detail: 'yes' }).can_read_detail).toBe(false)

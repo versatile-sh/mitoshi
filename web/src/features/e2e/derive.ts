@@ -7,6 +7,7 @@ import { errorParts, plain } from './errorText'
 import { failedPath } from './stepPath'
 import {
   outcomes,
+  type Carried,
   type CoverageNote,
   type E2EAttempt,
   type E2EError,
@@ -177,22 +178,34 @@ export const causesOf = (groups: readonly FailureGroup[], tests: readonly E2ETes
   return rest.length ? [...causes, { id: '', message: '', age: ageOf(rest), tests: rest }] : causes
 }
 
-/** A spec file over its projects; `not_run` has the projects no machine started it for, with the reason of the report. */
+/** A spec file over its projects; `not_run` has the projects no machine started it for, with the reason of the report, and `kept` those whose results are from an earlier attempt of the run. */
 export type SpecRow = {
   path: string
   projects: string[]
   duration_ms: number
   totals: Totals
   not_run: { project: string; reason: string }[]
+  kept: { project: string; from_attempt: number }[]
+}
+
+const onlyIn = (some: readonly { project: string }[], projects: readonly string[]): string => {
+  const names = some.map((s) => s.project).filter(Boolean)
+  return some.length < projects.length && names.length ? ` in ${names.join(', ')}` : ''
 }
 
 /** Why a spec file has no result, in the words of the report, or null when it ran; the projects are named when it ran for others. */
 export const notRunText = ({ not_run, projects }: SpecRow): string | null => {
   const [first] = not_run
-  if (!first) return null
-  const names = not_run.map((n) => n.project).filter(Boolean)
-  const where = not_run.length < projects.length && names.length ? ` in ${names.join(', ')}` : ''
-  return `Not run${where}: ${first.reason}`
+  return first ? `Not run${onlyIn(not_run, projects)}: ${first.reason}` : null
+}
+
+const attemptList = (attempts: readonly number[]): string =>
+  `${attempts.length === 1 ? 'attempt' : 'attempts'} ${attempts.join(', ')}`
+
+/** The earlier attempts of the run that the results of a spec file are from, or null when they are all of this one; the projects are named when others have a result of this attempt. */
+export const keptText = ({ kept, projects }: SpecRow): string | null => {
+  const from = [...new Set(kept.map((k) => k.from_attempt))].toSorted((a, b) => a - b)
+  return from.length ? `From ${attemptList(from)}${onlyIn(kept, projects)}` : null
 }
 
 /** The result of a spec file: that of its tests, or not run when no machine started it. */
@@ -224,6 +237,10 @@ export const specRows = (specs: readonly E2ESpec[], f: TestFilter): SpecRow[] =>
       not_run: [
         ...(row?.not_run ?? []),
         ...(s.not_run_reason ? [{ project: s.project, reason: s.not_run_reason }] : []),
+      ],
+      kept: [
+        ...(row?.kept ?? []),
+        ...(s.from_attempt ? [{ project: s.project, from_attempt: s.from_attempt }] : []),
       ],
     })
   }
@@ -365,6 +382,24 @@ export const missingText = (shards: Shards | null): string | null => {
     shardList(some, total, 'left a report on some machines only'),
   ]
   return `${said.filter(Boolean).join('. ')}, so the totals are partial.`
+}
+
+const wholeShards = ({ shards }: Carried): string =>
+  shards.length ? `, with all of ${shards.length === 1 ? 'shard' : 'shards'} ${shards.join(', ')}` : ''
+
+/** How much of a report is from earlier attempts of the run, or null when nothing is. It does not say that a job did not run again, because that is not always known. */
+export const carriedText = ({ carried, totals }: Pick<E2ERun, 'carried' | 'totals'>): string | null => {
+  if (carried.length === 0) return null
+  const kept = carried.filter((c) => c.tests > 0)
+  const tests = kept.reduce((sum, c) => sum + c.tests, 0)
+  const from = attemptList((kept.length ? kept : carried).map((c) => c.from_attempt))
+  if (tests === 0) return `The results of some machines are from ${from} of this run.`
+  if (tests >= totals.tests)
+    return `Every result is from ${from} of this run; this attempt has none of its own.`
+  const part = `${tests} of ${totals.tests} tests ${tests === 1 ? 'is' : 'are'} from`
+  if (kept.length === 1) return `${part} ${from} of this run${kept.map(wholeShards).join('')}.`
+  const each = kept.map((c) => `${c.tests} from attempt ${c.from_attempt}${wholeShards(c)}`)
+  return `${part} earlier attempts of this run: ${each.join('; ')}.`
 }
 
 /** The part of a run a timeline draws: where it starts, in milliseconds from the first attempt of any tool, and how long it is. */
@@ -526,7 +561,11 @@ const whyFlaky: Record<FlakySign, string> = {
 }
 
 const resultText = (t: E2ETest): string => {
-  const why = [t.failure ? whyFailed[t.failure] : '', ...t.flaky_reasons.map((r) => whyFlaky[r])]
+  const why = [
+    t.failure ? whyFailed[t.failure] : '',
+    ...t.flaky_reasons.map((r) => whyFlaky[r]),
+    t.from_attempt ? `from attempt ${t.from_attempt} of the run, which has no newer result` : '',
+  ]
   const said = why.filter(Boolean).join('; ')
   return `${outcomeLabel[t.outcome].toLowerCase()}${said ? ` (${said})` : ''}`
 }
@@ -534,8 +573,12 @@ const resultText = (t: E2ETest): string => {
 const nameOnMachine = (a: E2EAttempt, attempts: readonly E2EAttempt[]): string =>
   [attemptName(a), oneLine(ranOn(a, attempts))].filter(Boolean).join(' on ')
 
-const attemptText = (a: E2EAttempt, _: number, attempts: readonly E2EAttempt[]): string =>
-  `${nameOnMachine(a, attempts)} ${attemptLabel[a.status].toLowerCase()}${a.duration_ms === null ? '' : ` in ${ms(a.duration_ms)}`}`
+const attemptText = (a: E2EAttempt, _: number, attempts: readonly E2EAttempt[]): string => {
+  const took = a.duration_ms === null ? '' : ` in ${ms(a.duration_ms)}`
+  const apart = a.from_attempt > 0 && attempts.some((x) => x.from_attempt !== a.from_attempt)
+  const from = apart ? `, in attempt ${a.from_attempt} of the run` : ''
+  return `${nameOnMachine(a, attempts)} ${attemptLabel[a.status].toLowerCase()}${took}${from}`
+}
 
 const sinceText = (r: PastResult): string =>
   `${r.sha} on ${r.branch}, ${r.workflow} #${r.run_number} of ${r.at.slice(0, 10)}`

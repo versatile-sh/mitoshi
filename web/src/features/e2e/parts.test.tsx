@@ -38,6 +38,13 @@ describe('marksOf', () => {
     expect(labels({ duplicate: true })).toEqual(['2+ machines'])
   })
 
+  it('says last that a result is from an earlier attempt of the run', () => {
+    expect(labels({ outcome: 'failed', failure: 'new', from_attempt: 1 })).toEqual(['New', 'From attempt 1'])
+    expect(marksOf(e2eTest({ from_attempt: 2 }))[0]?.tip).toBe(
+      'Its result is from attempt 2 of this run; this attempt has no newer one.',
+    )
+  })
+
   it('marks a pass that was expected to fail, and nothing on a plain pass', () => {
     expect(labels({ expected: 'failed', outcome: 'passed' })).toEqual(['Expected failure'])
     expect(labels({})).toEqual([])

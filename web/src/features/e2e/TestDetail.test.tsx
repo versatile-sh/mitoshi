@@ -103,6 +103,13 @@ describe('the head of an open test', () => {
   })
 })
 
+describe('the details of an attempt', () => {
+  it('say which attempt of the run it was in when that is an earlier one', () => {
+    expect(evidence([attempt({ from_attempt: 1 })])).toMatch(/Ran in<.*>Attempt 1 of this run</s)
+    expect(evidence([attempt()])).not.toContain('Ran in')
+  })
+})
+
 describe('the panels of an attempt', () => {
   it('put the error over the steps, beside what the browser showed over the details', () => {
     expect(panels([attempt({ status: 'failed', errors, steps, media: [media()] })])).toEqual([

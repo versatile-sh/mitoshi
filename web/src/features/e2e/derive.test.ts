@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import contract from '../../../../docs/CONTRACT.md?raw'
 import {
   balanceText,
+  carriedText,
   causesOf,
   count,
   coverageText,
@@ -11,6 +12,7 @@ import {
   globsText,
   idleMs,
   isFiltered,
+  keptText,
   laneName,
   lanesOf,
   machinesOf,
@@ -38,7 +40,7 @@ import {
   worstTests,
 } from './derive'
 import { e2eRun, e2eTest, media, totals } from './testData'
-import type { CoverageNote, E2ESpec, FailureGroup, Lane, Span } from './types'
+import type { Carried, CoverageNote, E2ESpec, FailureGroup, Lane, Span } from './types'
 
 const group = (id: string, tests: string[]): FailureGroup => ({ id, message: `cause ${id}`, count: 1, tests })
 
@@ -230,6 +232,7 @@ const spec = (over: Partial<E2ESpec>): E2ESpec => ({
   duration_ms: 10,
   totals: totals({ tests: 2, passed: 2 }),
   not_run_reason: '',
+  from_attempt: 0,
   ...over,
 })
 const stopped = 'stopped after 2 failed specs, as max-failures says'
@@ -280,6 +283,21 @@ describe('specRows', () => {
     const [row] = specRows([spec({}), idle({ project: 'firefox' })], {})
     expect(row && specVerdict(row)).toBe('passed')
     expect(row && notRunText(row)).toBe(`Not run in firefox: ${stopped}`)
+  })
+})
+
+const keptOf = (...specs: Partial<E2ESpec>[]): string | null | undefined =>
+  specRows(specs.map(spec), {}).map(keptText)[0]
+
+describe('keptText', () => {
+  it('names the earlier attempt of the run that the results of a file are from', () => {
+    expect(keptOf({ from_attempt: 1 }, { project: 'firefox', from_attempt: 1 })).toBe('From attempt 1')
+    expect(keptOf({ from_attempt: 2 }, { project: 'firefox', from_attempt: 1 })).toBe('From attempts 1, 2')
+    expect(keptOf({}, { project: 'firefox' })).toBeNull()
+  })
+
+  it('names the projects when others have a result of this attempt', () => {
+    expect(keptOf({}, { project: 'firefox', from_attempt: 1 })).toBe('From attempt 1 in firefox')
   })
 })
 
@@ -444,6 +462,56 @@ describe('what was left out of a report', () => {
     expect(whyUnavailable(media({ available: false, reason: '__proto__' }))).toBe(
       'This file cannot be shown.',
     )
+  })
+})
+
+const keeps = (over: Partial<Carried>): Carried => ({
+  from_attempt: 1,
+  shards: [],
+  specs: 1,
+  tests: 3,
+  ...over,
+})
+const carriedOf = (tests: number, ...carried: Carried[]): string | null =>
+  carriedText({ totals: totals({ tests }), carried })
+
+describe('what a report keeps of earlier attempts of the run', () => {
+  it('counts the tests and names the shards without a newer report', () => {
+    expect(carriedOf(4, keeps({ shards: [1] }))).toBe(
+      '3 of 4 tests are from attempt 1 of this run, with all of shard 1.',
+    )
+    expect(carriedOf(9, keeps({ shards: [1, 3] }))).toMatch(/, with all of shards 1, 3\.$/)
+    expect(carriedOf(4, keeps({ tests: 1 }))).toBe('1 of 4 tests is from attempt 1 of this run.')
+  })
+
+  it('tells several attempts apart', () => {
+    expect(
+      carriedOf(400, keeps({ tests: 200, shards: [1, 2] }), keeps({ from_attempt: 2, tests: 100 })),
+    ).toBe(
+      '300 of 400 tests are from earlier attempts of this run: 200 from attempt 1, with all of shards 1, 2; 100 from attempt 2.',
+    )
+  })
+
+  it('says that the attempt has no result of its own', () => {
+    expect(carriedOf(3, keeps({ shards: [1] }))).toBe(
+      'Every result is from attempt 1 of this run; this attempt has none of its own.',
+    )
+    expect(carriedOf(5, keeps({}), keeps({ from_attempt: 2, tests: 2 }))).toMatch(
+      /^Every result is from attempts 1, 2 of/,
+    )
+  })
+
+  it('does not count a test that only some machines kept', () => {
+    expect(carriedOf(4, keeps({ tests: 0, specs: 0 }))).toBe(
+      'The results of some machines are from attempt 1 of this run.',
+    )
+    expect(carriedOf(4, keeps({}), keeps({ from_attempt: 2, tests: 0 }))).toMatch(
+      /^3 of 4 tests are from attempt 1 of/,
+    )
+  })
+
+  it('is nothing when the attempt ran every test', () => {
+    expect(carriedOf(4)).toBeNull()
   })
 })
 

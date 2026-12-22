@@ -131,8 +131,8 @@ type E2EShards struct {
 	Missing  []int `json:"missing"`
 }
 
-// E2ECarried counts what an earlier attempt of the run left in the report: the Shards whose job did not run again, and all Specs and Tests.
-// A part of a report with FromAttempt keeps its result from that attempt and did not run in this one; a part without it did.
+// E2ECarried counts what an earlier attempt of the run left in the report: the Shards without a newer report, and all Specs and Tests.
+// A part of a report with FromAttempt is from that attempt, and this one has no newer result for it; a part without it ran in this one.
 type E2ECarried struct {
 	FromAttempt int   `json:"from_attempt"`
 	Shards      []int `json:"shards"`

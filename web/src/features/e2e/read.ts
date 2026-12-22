@@ -4,6 +4,7 @@ import {
   failureAges,
   flakySigns,
   outcomes,
+  type Carried,
   type Coverage,
   type E2EAttempt,
   type E2EError,
@@ -67,6 +68,7 @@ const spec = (o: Json): E2ESpec => ({
   duration_ms: num(o['duration_ms']),
   totals: totals(o['totals']),
   not_run_reason: str(o['not_run_reason']),
+  from_attempt: num(o['from_attempt']),
 })
 
 /** Reads one test row; a missing fact gets its empty value and an unknown number stays null. */
@@ -88,7 +90,17 @@ export const readTestRow = (o: Json): E2ETest => ({
   flaky_reasons: flakySigns.filter((s) => texts(o['flaky_reasons']).includes(s)),
   failure: known(failureAges, o['failure']),
   broken: o['broken'] === true,
+  from_attempt: num(o['from_attempt']),
 })
+
+/** Reads what a report keeps of each earlier attempt of the run. */
+export const readCarried = (v: unknown): Carried[] =>
+  list(v).map((o) => ({
+    from_attempt: num(o['from_attempt']),
+    shards: nums(o['shards']),
+    specs: num(o['specs']),
+    tests: num(o['tests']),
+  }))
 
 const run = (o: Json): E2ERun => ({
   framework: framework(o['framework']),
@@ -109,6 +121,7 @@ const run = (o: Json): E2ERun => ({
     count: num(g['count']),
     tests: texts(g['tests']),
   })),
+  carried: readCarried(o['carried']),
 })
 
 /** Reads the browser tests of one run; anything malformed is dropped and an unknown number stays null. */
@@ -179,6 +192,7 @@ const attempt = (o: Json): E2EAttempt => ({
   steps_cut: num(o['steps_cut']),
   fingerprint: str(o['fingerprint']),
   media: list(o['media']).map(media),
+  from_attempt: num(o['from_attempt']),
 })
 
 /** Reads one test with its attempts. */

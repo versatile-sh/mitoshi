@@ -1,7 +1,7 @@
 import { Badge, Icon, Table, Td, Th, Tip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { plural } from '../../lib/format'
-import { ms, notRunText, specVerdict, totalsText, type Cause, type SpecRow } from './derive'
+import { keptText, ms, notRunText, specVerdict, totalsText, type Cause, type SpecRow } from './derive'
 import {
   AgeBadge,
   Missing,
@@ -146,8 +146,9 @@ type SpecRowProps = { spec: SpecRow; to: (path: string) => string }
 
 const SpecFile = ({ spec: s, to }: SpecRowProps) => {
   const why = notRunText(s)
+  const kept = keptText(s)
   const empty = why !== null && s.totals.tests === 0
-  const said = [empty ? '' : totalsText(s.totals), why].filter(Boolean).join('. ')
+  const said = [empty ? '' : totalsText(s.totals), why, kept].filter(Boolean).join('. ')
   return (
     <tr>
       <Td label="Spec">
@@ -155,6 +156,7 @@ const SpecFile = ({ spec: s, to }: SpecRowProps) => {
           <OutcomeIcon outcome={specVerdict(s)} />
           <RowName
             to={empty ? null : to(s.path)}
+            {...(kept ? { trail: kept } : {})}
             sub={said}
             tip={
               <span className="ln-tip">

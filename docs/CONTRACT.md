@@ -227,7 +227,7 @@ A matrix can run each shard, or the whole suite, on several machines. For each t
 
 The report of an attempt holds the whole suite, so also results that this attempt did not make: "Re-run failed jobs" of GitHub runs some jobs again and keeps the others with their artifacts, and a splitter such as vtc runs the failed specs of a shard again and keeps the results of the others. A test, a spec, an entry of its `runs` and an attempt of a test have `from_attempt`, the number of the earlier attempt of the run they are from. What has no `from_attempt` ran in this attempt.
 
-A tool that holds something of an earlier attempt has two more fields. `ran` has the totals of what this attempt ran. `carried` has one entry per earlier attempt: `from_attempt`, `shards` (the numbers whose job did not run again), `specs` and `tests` (how many come from it). `totals`, `projects`, `shards`, `status` and `failure_groups` are those of the whole suite. `started_at` and `duration_ms` of the tool are of what this attempt ran, and `null` when that is nothing.
+A tool that holds something of an earlier attempt has two more fields. `ran` has the totals of what this attempt ran. `carried` has one entry per earlier attempt: `from_attempt`, `shards` (the numbers without a newer report), `specs` and `tests` (how many come from it). `totals`, `projects`, `shards`, `status` and `failure_groups` are those of the whole suite. `started_at` and `duration_ms` of the tool are of what this attempt ran, and `null` when that is nothing.
 
 A test that ran again on only some of its machines has no `from_attempt`. Its `outcome` is the worst of all machines, and its `ran` has the `outcome`, `duration_ms` and `retries` of this attempt alone.
 

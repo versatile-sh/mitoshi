@@ -38,7 +38,10 @@ export type CoverageNote = {
 
 export type Shards = { total: number; reported: number[]; missing: number[] }
 
-/** One spec file under one project; `not_run_reason` is why no machine started it, empty for one that ran. */
+/** What a tool keeps of one earlier attempt of the run: the shards without a newer report, and how many spec files and tests in all. */
+export type Carried = { from_attempt: number; shards: number[]; specs: number; tests: number }
+
+/** One spec file under one project; `not_run_reason` is why no machine started it, empty for one that ran. `from_attempt`, here and below, is the earlier attempt of the run a result is from, 0 for one of this attempt. */
 export type E2ESpec = {
   path: string
   project: string
@@ -46,6 +49,7 @@ export type E2ESpec = {
   duration_ms: number
   totals: Totals
   not_run_reason: string
+  from_attempt: number
 }
 
 export type E2ETest = {
@@ -66,6 +70,7 @@ export type E2ETest = {
   flaky_reasons: FlakySign[]
   failure: FailureAge | null
   broken: boolean
+  from_attempt: number
 }
 
 export type FailureGroup = { id: string; message: string; count: number; tests: string[] }
@@ -84,6 +89,7 @@ export type E2ERun = {
   tests: E2ETest[]
   global_errors: number
   failure_groups: FailureGroup[]
+  carried: Carried[]
 }
 
 export type E2EReport = {
@@ -139,6 +145,7 @@ export type E2EAttempt = {
   steps_cut: number
   fingerprint: string
   media: E2EMedia[]
+  from_attempt: number
 }
 
 export type E2ETestDetail = {

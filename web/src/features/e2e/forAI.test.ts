@@ -129,6 +129,25 @@ describe('testForAI', () => {
     clean(text)
   })
 
+  it('says that a result is from an earlier attempt of the run', () => {
+    const kept = testForAI(e2eTest({ outcome: 'failed', failure: 'unknown', from_attempt: 1 }), {
+      attempts: [attempt({ status: 'failed', from_attempt: 1 })],
+    })
+    expect(kept).toContain('- Result: failed (from attempt 1 of the run, which has no newer result)\n')
+    expect(kept).toMatch(/- Attempts: Attempt 1 failed in 100ms$/)
+    const partly = testForAI(e2eTest({ outcome: 'failed', duplicate: true }), {
+      attempts: [
+        attempt({ machine: 'chrome', status: 'failed', from_attempt: 1 }),
+        attempt({ machine: 'firefox' }),
+      ],
+    })
+    expect(partly).toContain('- Result: failed\n')
+    expect(partly).toContain(
+      '- Attempts: Attempt 1 on chrome failed in 100ms, in attempt 1 of the run; Attempt 1 on firefox passed in 100ms',
+    )
+    clean(partly)
+  })
+
   it('is the facts of the row alone without the evidence', () => {
     expect(testForAI(e2eTest({ outcome: 'failed', failure: 'new' }))).toBe(
       [
