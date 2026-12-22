@@ -1,7 +1,6 @@
 import { test } from '@playwright/test'
 import { shotFiles } from '../../docs/site/app/lib/shot-files'
-import { open, seed, settle, themes } from './open'
-import { pages } from './pages'
+import { open, seed, themes } from './open'
 
 const FOLDER = process.env['CAPTURES'] ?? 'captures'
 
@@ -13,19 +12,12 @@ const REMEMBERED = { 'mitoshi-setup': JSON.stringify({ dismissed: true, confirme
 for (const theme of themes)
   test.describe(theme, () => {
     test.use({ colorScheme: theme, timezoneId: 'UTC', locale: 'en-US' })
-    for (const source of new Set(Object.values(shotFiles).map((f) => f.source)))
-      test(source, async ({ page }) => {
-        const c = pages.find((p) => p.id === source)
-        if (!c) throw new Error(`the layout suite has no page called ${source}`)
+    for (const [id, file] of Object.entries(shotFiles))
+      test(id, async ({ page }) => {
+        await page.setViewportSize(file.window)
         await page.clock.setFixedTime(NOW)
         await seed(page, theme, REMEMBERED)
-        await page.route('https://github.com/versatile-sh.png*', (route) => route.continue())
-        if (c.mock) await c.mock(page)
-        await open(page, c.hash, c.query)
-        if (c.prepare) {
-          await c.prepare(page)
-          await settle(page)
-        }
-        await page.screenshot({ path: `${FOLDER}/pages-${theme}-${source}.png` })
+        await open(page, file.hash)
+        await page.screenshot({ path: `${FOLDER}/${id}-${theme}.png`, clip: file.part })
       })
   })

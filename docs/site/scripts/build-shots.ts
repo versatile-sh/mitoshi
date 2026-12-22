@@ -1,16 +1,22 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { shotFiles, shotPath, shotWidths, webpWidths, type Format, type ShotId, type Theme } from '../app/lib/shot-files';
+import { shotFiles, shotPath, webpWidth, type ShotId } from '../app/lib/shot-files';
 
 const source = process.argv[2];
 if (!source) {
-  console.error('usage: bun scripts/build-shots.ts <folder of portal captures>');
+  console.error('usage: bun scripts/build-shots.ts <folder of captures>');
   process.exit(2);
 }
 
+const ids = Object.keys(shotFiles) as ShotId[];
+const themes = ['dark', 'light'] as const;
+const missing = ids.flatMap((id) => themes.map((theme) => `${id}-${theme}.png`)).filter((file) => !existsSync(join(source, file)));
+if (missing.length) throw new Error(`no capture called ${missing.join(', ')} in ${source}`);
+
 const out = join(import.meta.dir, '../public');
 const scratch = mkdtempSync(join(tmpdir(), 'mitoshi-shots-'));
+rmSync(join(out, 'shots'), { recursive: true, force: true });
 mkdirSync(join(out, 'shots'), { recursive: true });
 
 function run(command: string[]) {
@@ -21,23 +27,16 @@ function run(command: string[]) {
   }
 }
 
-function encode(id: ShotId, theme: Theme, width: number, format: Format) {
-  const file = shotFiles[id];
-  const capture = join(source!, `pages-${theme}-${file.source}.png`);
-  const png = join(scratch, `${id}-${theme}-${width}.png`);
-  const crop = file.crop ? ['-crop', `${file.crop.width}x${file.crop.height}+${file.crop.x}+${file.crop.y}`, '+repage'] : [];
-  run(['magick', capture, ...crop, '-resize', `${width}x`, '-strip', png]);
-  const target = join(out, shotPath(id, theme, width, format));
-  if (format === 'avif') run(['avifenc', '-q', '60', '-s', '4', '-j', '2', '--yuv', '444', png, target]);
-  else run(['magick', png, '-quality', '78', '-define', 'webp:method=6', target]);
-}
-
-for (const id of Object.keys(shotFiles) as ShotId[]) {
-  for (const theme of ['dark', 'light'] as const) {
-    for (const width of shotWidths(id)) encode(id, theme, width, 'avif');
-    for (const width of webpWidths(id)) encode(id, theme, width, 'webp');
+for (const id of ids) {
+  for (const theme of themes) {
+    for (const width of shotFiles[id].widths) {
+      const png = join(scratch, `${id}-${theme}-${width}.png`);
+      run(['magick', join(source, `${id}-${theme}.png`), '-resize', `${width}x`, '-strip', png]);
+      run(['avifenc', '-q', '60', '-s', '4', '-j', '2', '--yuv', '444', png, join(out, shotPath(id, theme, width, 'avif'))]);
+      if (width === webpWidth(id)) run(['magick', png, '-quality', '78', '-define', 'webp:method=6', join(out, shotPath(id, theme, width, 'webp'))]);
+    }
   }
 }
 
 rmSync(scratch, { recursive: true, force: true });
-console.log(`shots: ${Object.keys(shotFiles).length} images in both themes written to public/shots`);
+console.log(`shots: ${ids.length} pictures in both themes written to public/shots`);
