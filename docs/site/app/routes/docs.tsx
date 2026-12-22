@@ -66,7 +66,7 @@ function Content({ path, neighbours }: { path: string; neighbours: Neighbours })
   const { toc } = use(page.load());
   const Mdx = page.body;
   return (
-    <DocsPage toc={toc} full={page.full} footer={{ items: neighbours }}>
+    <DocsPage toc={toc} full={page.full} breadcrumb={{ enabled: false }} footer={{ items: neighbours }}>
       <DocsTitle id="main">{page.title}</DocsTitle>
       <DocsDescription>{page.description}</DocsDescription>
       <DocsBody>

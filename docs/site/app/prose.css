@@ -1,81 +1,202 @@
 article:has(> .prose) {
+  --text: 46rem;
+  --pane: var(--gutter);
+  --edge: max(var(--pane), (100cqw - var(--text)) / 2);
+  container: page / inline-size;
+  display: grid;
+  grid-template-columns:
+    [full-start] minmax(var(--pane), 1fr)
+    [text-start] min(var(--text), 100% - 2 * var(--pane)) [text-end]
+    minmax(var(--pane), 1fr) [full-end];
+  align-content: start;
+  gap: 0;
   min-width: 0;
+  padding: clamp(2.5rem, 5vw, 4rem) 0 0;
   overflow-wrap: break-word;
 }
+article:has(> .prose) > * {
+  grid-column: text;
+  min-width: 0;
+  max-width: none;
+}
+article:has(> .prose) h1 {
+  font: 500 clamp(2.125rem, 1.5rem + 2vw, 3.25rem) / 1.05 var(--font-serif);
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+}
+article:has(> .prose) h1 + p {
+  max-width: 38rem;
+  margin: var(--space-4) 0 0;
+  color: var(--muted);
+  font-size: var(--text-lead);
+  line-height: 1.5;
+}
 article > .prose {
+  grid-column: full;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-content: start;
+  margin-top: var(--space-7);
+  padding-block: var(--space-6) var(--space-8);
+  border-top: var(--hairline) solid var(--line);
   color: var(--fg-soft);
-  line-height: 1.75;
+  line-height: 1.7;
+}
+.prose > * {
+  grid-column: text;
+  min-width: 0;
+  margin-block: 0;
+}
+.prose > * + * {
+  margin-top: var(--space-4);
+}
+.prose > h2:not(:first-child) {
+  margin-top: clamp(3rem, 2rem + 4vw, 4.5rem);
+}
+.prose > h3:not(:first-child) {
+  margin-top: var(--space-7);
+}
+.prose > h4:not(:first-child) {
+  margin-top: var(--space-6);
+}
+.prose > :is(h2, h3, h4) + * {
+  margin-top: var(--space-3);
 }
 .prose :is(h2, h3, h4) {
-  font-family: var(--font-serif);
-  font-weight: 700;
-  letter-spacing: var(--tracking-tight);
-  line-height: 1.25;
   color: var(--fg);
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.2;
   text-wrap: pretty;
+}
+.prose h2 {
+  font-size: clamp(1.5rem, 1.3rem + 0.8vw, 2rem);
+}
+.prose h3 {
+  font-size: var(--text-h3);
+}
+.prose h4 {
+  font-size: var(--text-body);
 }
 .prose :is(h2, h3, h4) > a {
   min-width: 0;
 }
-.prose a:not([data-card], .start-card) {
-  color: var(--brand);
+.prose a:not([data-card], .start-row) {
+  color: var(--fg);
+  font-weight: inherit;
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--brand) 45%, transparent);
+  text-decoration-color: var(--line-strong);
   text-underline-offset: var(--underline-offset);
 }
-.prose a:hover {
+.prose a:not([data-card], .start-row):hover {
   text-decoration-color: currentColor;
 }
+.prose :is(h2, h3, h4) > a[data-card] {
+  text-decoration: none;
+}
 .prose :not(pre) > code {
-  background: var(--brand-soft);
+  padding: 0.125em 0.3em;
   color: var(--fg);
-  border: none;
-  border-radius: var(--radius-key);
-  padding: var(--inset-xs) var(--space-1);
+  background: var(--wash);
+  border: 0;
+  border-radius: 0.25rem;
+  font-size: 0.875em;
+  font-weight: 400;
   overflow-wrap: break-word;
   word-break: normal;
 }
-.prose figure.shiki,
-.prose div:has(> table) {
-  background: var(--raised);
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius-panel);
+
+.prose figure.shiki {
+  grid-column: full;
+  display: grid;
+  grid-template-columns: subgrid;
+  margin-block: var(--space-5) var(--space-2);
+  background: none;
+  border: 0;
+  border-block: var(--hairline) solid var(--line);
+  border-radius: 0;
 }
-.prose figure.shiki .fd-scroll-container {
-  line-height: 1.7;
-  padding-block: var(--space-4);
+.prose figure.shiki > * {
+  grid-column: text-start / full-end;
+  min-width: 0;
+}
+.prose figure.shiki > :has(> button) {
+  grid-column: text-end / full-end;
+  inset-inline: var(--space-1) auto;
+}
+@container page (max-width: 51rem) {
+  .prose > figure.shiki > :has(> button) {
+    inset-inline: auto var(--pane);
+  }
+  .prose > figure.shiki > .fd-scroll-container {
+    margin-inline-end: calc(var(--pane) + 2.25rem);
+  }
 }
 .prose figure.shiki figcaption {
-  background: var(--sunken);
-  font: 500 var(--text-meta) / 1.5 var(--font-mono);
+  padding: 0;
+  color: var(--muted);
+  font: 400 var(--text-label) / 1.5 var(--font-mono);
 }
-.prose :is(blockquote, [style*='--callout-color']) {
-  background: color-mix(in srgb, var(--callout-color, var(--brand)) 6%, var(--raised));
-  border: var(--hairline) solid color-mix(in srgb, var(--callout-color, var(--brand)) 28%, transparent);
-  border-radius: var(--radius-panel);
-  color: var(--fg-soft);
-  font-style: normal;
+.prose .fd-scroll-container {
+  max-height: 40rem;
+  padding-block: var(--space-4);
+  line-height: 1.7;
 }
-.prose blockquote {
-  padding: var(--space-4) var(--space-5);
+.prose .fd-scroll-container:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.prose :is(figure:has(> .fd-scroll-container:focus-visible), div:has(> table):focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+.prose .fd-scroll-container .line {
+  padding-inline: 0 var(--space-7);
+}
+.prose :not(.prose) > figure.shiki {
+  display: block;
+}
+
+.prose div:has(> table) {
+  margin-block: var(--space-5) var(--space-2);
+  background: none;
+  border: 0;
+  border-block: var(--hairline) solid var(--line);
+  border-radius: 0;
 }
 .prose table {
   margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.6;
+  background: none;
+  border: 0;
+  border-collapse: collapse;
+  border-radius: 0;
+  font-size: var(--text-small);
+  line-height: 1.55;
+}
+.prose table :is(thead, tbody, tr) {
+  background: none;
+  border: 0;
+}
+.prose table tbody tr {
+  border-top: var(--hairline) solid var(--line);
 }
 .prose table :is(th, td) {
-  padding: var(--space-3) var(--space-4);
+  padding: 0.6875rem var(--space-5) 0.6875rem 0;
+  background: none;
   border: 0;
   text-align: start;
+  vertical-align: top;
+}
+.prose table :is(th, td):last-child {
+  padding-inline-end: 0;
 }
 .prose table th {
-  background: var(--sunken);
-  color: var(--fg);
-  font-weight: 600;
+  color: var(--muted);
+  font-weight: 400;
 }
-.prose table tr {
-  border-color: var(--line);
+.prose table td:first-child {
+  color: var(--fg);
 }
 .prose table td:first-child:has(> code) {
   width: 1%;
@@ -86,4 +207,40 @@ article > .prose {
 .prose table code {
   white-space: nowrap;
   overflow-wrap: normal;
+}
+.prose > div:has(> table) {
+  grid-column: full;
+}
+.prose > div > table :is(th, td):first-child {
+  padding-inline-start: var(--edge);
+}
+.prose > div > table :is(th, td):last-child {
+  padding-inline-end: var(--edge);
+}
+.prose > div:has(th:nth-child(4)) > table :is(th, td):last-child {
+  padding-inline-end: var(--pane);
+}
+@container page (max-width: 40rem) {
+  .prose > div:has(th:nth-child(3)) > table :is(th, td):not(:first-child) {
+    min-width: 10rem;
+  }
+}
+
+.prose blockquote {
+  padding: 0;
+  color: var(--fg);
+  border: 0;
+  font-size: var(--text-lead);
+  font-style: normal;
+  font-weight: 400;
+}
+.prose > hr {
+  grid-column: full;
+  margin-block: var(--space-6) var(--space-2);
+  border-color: var(--line);
+}
+.prose > p:has(> .shot) {
+  grid-column: full;
+  margin-block: var(--space-5) var(--space-2);
+  border-block: var(--hairline) solid var(--line);
 }

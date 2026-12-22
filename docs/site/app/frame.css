@@ -82,19 +82,21 @@
   max-height: calc(100dvh - var(--header-h));
   overflow: auto;
   display: grid;
-  padding: var(--space-2) var(--gutter) var(--space-4);
   background: var(--canvas);
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--line-strong);
 }
 .site-menu[hidden] {
   display: none;
 }
 .site-menu .site-nav-link {
-  height: 3rem;
-  padding-inline: 0;
+  height: 3.25rem;
+  padding-inline: var(--gutter);
   color: var(--fg);
   font-size: var(--text-body);
   border-radius: 0;
+}
+.site-menu .site-nav-link:focus-visible {
+  outline-offset: -3px;
 }
 .site-menu .site-nav-link + .site-nav-link {
   border-top: var(--hairline) solid var(--line);
@@ -294,6 +296,7 @@
 }
 
 .site-footer {
+  margin-top: calc(var(--hairline) * -1);
   border-top: var(--hairline) solid var(--line);
   padding: var(--space-7) var(--gutter) var(--space-6);
   font-size: var(--text-small);
