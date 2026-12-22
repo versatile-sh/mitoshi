@@ -80,9 +80,16 @@ export class ConfigUnavailableError extends Error {
 
 const CONFIG_TIMEOUT_MS = 5000
 
-/** Resolves the deployment config; sample data is served only for an explicit `?demo`, any failure throws `ConfigUnavailableError`. */
+const demoConfig = (asked: URLSearchParams): AppConfig => ({
+  mode: 'demo',
+  repos: ['versatile-sh/vtc'],
+  ...(asked.get('sync') === 'on-demand' ? { sync: 'on-demand' } : {}),
+})
+
+/** Resolves the deployment config; sample data is served only for an explicit `?demo` (with `sync=on-demand` as a local server that waits to be asked), any failure throws `ConfigUnavailableError`. */
 export const detectMode = async (): Promise<AppConfig> => {
-  if (new URLSearchParams(location.search).has('demo')) return { mode: 'demo', repos: ['versatile-sh/vtc'] }
+  const asked = new URLSearchParams(location.search)
+  if (asked.has('demo')) return demoConfig(asked)
   let res: Response
   try {
     res = await fetch('api/config', {

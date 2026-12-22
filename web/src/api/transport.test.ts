@@ -93,6 +93,13 @@ describe('detectMode', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
+  it('serves the sample as a server that waits to be asked when the address says so', async () => {
+    stubLocation('?demo&sync=on-demand')
+    expect(await detectMode()).toMatchObject({ mode: 'demo', sync: 'on-demand' })
+    stubLocation('?demo&sync=background')
+    expect(await detectMode()).not.toHaveProperty('sync')
+  })
+
   it('reads the server config', async () => {
     stubLocation('')
     vi.stubGlobal('fetch', async () => Response.json({ mode: 'server', repos: ['o/r'] }))

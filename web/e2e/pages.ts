@@ -209,6 +209,7 @@ const runTests: PageCase[] = [
   { id: 'run-tests-live-no-report', hash: `${RUN_TESTS}&tool=report`, query: 'run=live', mock: noReportYet },
   { id: 'run-tests-live-reported', hash: `${RUN_TESTS}&tool=playwright`, query: 'run=live' },
   { id: 'run-tests-live-ended', hash: RUN_TESTS, query: 'run=live', mock: endedWithoutReport },
+  { id: 'run-tests-live-on-demand', hash: RUN_TESTS, query: 'run=live&sync=on-demand' },
   {
     id: 'run-job-live-suite',
     hash: `#/run/${RUN}?tab=jobs&job=155260000011&pane=tests`,
