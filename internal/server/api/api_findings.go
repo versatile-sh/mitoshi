@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"maps"
 	"math"
 	"net/http"
 	"slices"
@@ -46,7 +47,8 @@ func savedS(f model.Finding) float64 {
 
 // FindingTargets picks the runs to scan for findings and reports whether the cap truncated them.
 func (s *Handlers) FindingTargets(repos []string, since, until time.Time) (refs []scanRef, truncated bool, starts map[string]time.Time) {
-	cut := map[string]bool{}
+	scan := s.scan.or(Scan{PerRepo: FindingsRunsPerRepo, Total: findingsRunsTotal})
+	capped := map[string]bool{}
 	for _, repo := range repos {
 		var picked []model.RunSummary
 		for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
@@ -54,19 +56,16 @@ func (s *Handlers) FindingTargets(repos []string, since, until time.Time) (refs 
 				picked = append(picked, rs)
 			}
 		}
-		if len(picked) > FindingsRunsPerRepo {
-			picked, truncated, cut[repo] = picked[:FindingsRunsPerRepo], true, true
+		if len(picked) > scan.PerRepo {
+			picked, capped[repo] = picked[:scan.PerRepo], true
 		}
 		for _, rs := range picked {
 			refs = append(refs, scanRef{repo: repo, rs: rs})
 		}
 	}
-	if len(refs) > findingsRunsTotal {
-		for _, r := range refs[findingsRunsTotal:] {
-			cut[r.repo] = true
-		}
-		refs, truncated = refs[:findingsRunsTotal], true
-	}
+	refs, cut := shareRefs(refs, scan.Total)
+	maps.Copy(cut, capped)
+	truncated = len(cut) > 0
 	oldest := map[string]time.Time{}
 	for _, r := range refs {
 		if t, ok := oldest[r.repo]; !ok || r.rs.CreatedAt.Before(t) {

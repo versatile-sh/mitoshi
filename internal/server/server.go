@@ -111,6 +111,7 @@ type Options struct {
 	GitHubWrite     bool
 	GitHubApprove   bool
 	GitHubApp       bool
+	Scan            api.Scan
 }
 
 // Server is the HTTP surface of mitoshi.
@@ -445,6 +446,7 @@ func (s *Server) newAPI() *api.Handlers {
 		Org:           s.opt.Org,
 		GitHubActions: s.ghActionsH.Enabled(),
 		GitHubReason:  s.ghActionsH.Reason(),
+		Scan:          s.opt.Scan,
 		Prices:        s.settingsH.CostPrices,
 		Rediscover:    s.deps.Rediscover,
 		Listing:       s.deps.Listing,

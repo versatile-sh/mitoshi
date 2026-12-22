@@ -118,6 +118,7 @@ type Config struct {
 	Org           string
 	GitHubActions bool
 	GitHubReason  string
+	Scan          Scan
 }
 
 // Handlers are the dashboard endpoints: reads, and the audited quarantine of flaky tests.
@@ -144,6 +145,7 @@ type Handlers struct {
 	runnerCache *memo.Cache[runnerList]
 	testCache   *memo.Cache[model.RunTests]
 	lightWait   time.Duration
+	scan        Scan
 	cardMu      sync.Mutex
 	cardJobs    map[string]*overviewJob
 	cardSem     chan struct{}
@@ -175,6 +177,7 @@ func New(cfg Config) *Handlers {
 		media:     httpx.NewLimiter(e2eMediaRate, e2eMediaBurst, cfg.Now),
 		e2e:       cfg.E2E,
 		lightWait: lightWait,
+		scan:      cfg.Scan,
 		cardJobs:  map[string]*overviewJob{},
 		cardSem:   make(chan struct{}, overviewWorkers),
 	}
