@@ -68,7 +68,7 @@ const written = (text: string, breaks: readonly number[], needle: string): React
   })
 }
 
-export type LogLink = Pick<RunFocus, 'tab' | 'pane'>
+export type LogLink = Pick<RunFocus, 'tab' | 'pane' | 'open'>
 
 export type LogViewProps = {
   parsed: ParsedLog

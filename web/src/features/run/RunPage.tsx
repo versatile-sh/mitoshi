@@ -5,31 +5,27 @@ import { poll, useRunAttemptsQuery, useRunQuery } from '../../api/api'
 import { go as navigate } from '../../app/navigate'
 import { useLivePollMs } from '../../app/refresh'
 import { href, replaceHash, type JobPane, type LogFocus } from '../../app/route'
-import { duration, plural } from '../../lib/format'
 import { useMedia } from '../../lib/media'
-import { isFailedConclusion, isFailedItem } from '../../model/conclusion'
+import { isFailedItem } from '../../model/conclusion'
 import { useNow } from '../../lib/now'
 import {
-  Badge,
   Cell,
   isModalOpen,
-  LinkButton,
   Note,
   Page,
   PageBars,
   PanelSkeleton,
-  RouteLink,
   Skeleton,
   SectionTabs,
   sectionOf,
   tabIds,
   type TabSection,
 } from '../../ui'
-import { DiagnosisCell } from '../diagnosis/DiagnosisCell'
 import { useDiagnosisQuery } from '../diagnosis/api'
-import { JobLogs } from '../joblog/JobLogs'
-import { drift, isFailed, jobs, pickJob } from './derive'
+import { problemsOf, splitQuarantined } from '../diagnosis/derive'
+import { drift, jobs, pickJob } from './derive'
 import { STACKED } from './Detail'
+import { Failures } from './Failures'
 import { Insights } from './Insights'
 import { JobDetail } from './JobDetail'
 import { JobsList } from './JobsList'
@@ -44,7 +40,6 @@ import { RunStale } from './RunStale'
 import { RunSummary } from './RunSummary'
 import { Shards, worstFirst } from './Shards'
 import {
-  failureLogJob,
   isPipelineView,
   paneOf,
   pipelineLabel,
@@ -66,9 +61,6 @@ import { GuidedEmpty, routeAction } from '../onboarding/empty'
 const go = (next: RunRoute): void => navigate(href(next))
 
 const RunTests = lazy(() => import('../e2e/RunTests').then((m) => ({ default: m.RunTests })))
-const BrowserFailures = lazy(() =>
-  import('../e2e/BrowserFailures').then((m) => ({ default: m.BrowserFailures })),
-)
 
 const BASE = 'run'
 
@@ -85,9 +77,10 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const [withQueue, setWithQueue] = useState(false)
   const stacked = useMedia(STACKED)
   const diagnosisMs = useLivePollMs(15000)
-  const diagnosis = useDiagnosisQuery(key, {
-    ...poll(!view || view.run.status === 'completed' || mode === 'demo' ? 0 : diagnosisMs),
-  })
+  const diagnosis = useDiagnosisQuery(
+    { ...key, attempt: view?.run.attempt ?? key.attempt },
+    { skip: !view, ...poll(view?.run.status === 'completed' || mode === 'demo' ? 0 : diagnosisMs) },
+  )
 
   if (!view)
     return isError ? (
@@ -114,9 +107,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const sets = view.shards ?? []
   const unbalanced = worstFirst(sets).filter((s) => !s.balanced).length
   const findings = view.analysis.findings ?? []
-  const failures = diagnosis.currentData?.failures ?? []
-  const delivery = diagnosis.currentData?.delivery ?? []
-  const failedRun = isFailedConclusion(view.run.conclusion) || all.some(isFailed)
+  const failures = splitQuarantined(problemsOf(diagnosis.currentData?.failures ?? [], all)).active
   const opensOnFailures = isFailedItem(view.run)
   const tab = resolveTab(route, sets.length > 0, opensOnFailures)
   const job = pickJob(view, route.job)
@@ -182,13 +173,6 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
       ? [{ value: 'artifacts' as const, label: runTabLabel.artifacts }]
       : []),
   ]
-
-  const logJob = failureLogJob(
-    all,
-    route,
-    failures.map((f) => f.job_id),
-  )
-  const deep = logJob !== undefined && route.job === logJob.id && Boolean(route.step || route.line)
 
   const pane = (() => {
     switch (tab) {
@@ -263,60 +247,8 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
         )
       case 'insights':
         return <Insights view={view} route={route} />
-      case 'failures': {
-        const clean =
-          diagnosis.currentData !== undefined && !failedRun && failures.length === 0 && delivery.length === 0
-        return (
-          <div className="panel-frame pane-failures">
-            {clean ? (
-              <Cell id="run-healthy" title="No failed jobs" size="fill">
-                <div className="run-healthy">
-                  {view.run.status !== 'completed' || !all.length ? (
-                    <Badge tone="neutral">{all.length ? 'In progress' : 'No jobs reported'}</Badge>
-                  ) : (
-                    <Badge tone="ok">Jobs passed</Badge>
-                  )}
-                  <p>{plural(all.length, 'job')} reported. No delivery problems detected.</p>
-                  {view.run.status !== 'completed' ? (
-                    <p className="muted">This run is still active. Diagnosis updates as jobs finish.</p>
-                  ) : null}
-                  <div className="run-healthy-actions">
-                    <RouteLink to={href(withTab(route, 'jobs'))}>Inspect jobs</RouteLink>
-                    <RouteLink to={href(withTab(route, 'insights'))}>Review insights</RouteLink>
-                  </div>
-                  <Suspense>
-                    <BrowserFailures run={key} />
-                  </Suspense>
-                </div>
-              </Cell>
-            ) : (
-              <DiagnosisCell view={view} mode={mode} />
-            )}
-            {logJob ? (
-              <Cell
-                id="failure-log"
-                size="fill"
-                title={`${logJob.name} log`}
-                meta={logJob.duration_s ? duration(logJob.duration_s) : undefined}
-                info="The raw log of the failed job. Pick a failure on the left to jump to its line."
-                actions={
-                  logJob.url ? (
-                    <LinkButton href={logJob.url} icon="external" external label="Open job on GitHub" />
-                  ) : undefined
-                }
-              >
-                <JobLogs
-                  key={`${logJob.id}:${route.step ?? ''}:${route.line ?? ''}`}
-                  view={view}
-                  job={logJob}
-                  focus={deep ? route : {}}
-                  link={{ tab: 'failures' }}
-                />
-              </Cell>
-            ) : null}
-          </div>
-        )
-      }
+      case 'failures':
+        return <Failures view={view} route={route} diagnosis={diagnosis} />
       case 'tests':
         return (
           <Suspense

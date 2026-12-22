@@ -1,133 +1,43 @@
-#why-title {
-  scroll-margin-block-start: var(--header-height);
-}
-.delivery-strip {
-  container: delivery / inline-size;
-  display: grid;
-  gap: var(--space-1);
-  margin: 0 0 var(--space-4);
-  padding: 0;
-  list-style: none;
-  grid-template-columns: minmax(0, 1fr);
-}
-.delivery-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-key);
-  background: var(--warn-soft);
-  font-size: var(--text-label);
-}
-.delivery-icon {
-  color: var(--warn);
-}
-.delivery-label {
-  color: var(--warn);
-  font-weight: 600;
-}
-.delivery-detail {
-  flex: 1 1 18rem;
-  min-inline-size: 0;
-  color: var(--fg-soft);
-}
-.delivery-at {
-  margin-inline-start: auto;
-  font-size: var(--text-meta);
-}
-@container delivery (max-width: 44rem) {
-  .delivery-detail {
-    order: 1;
-    flex-basis: 100%;
-  }
-}
-.fail-groups {
-  display: grid;
-  gap: var(--space-5);
-  grid-template-columns: minmax(0, 1fr);
-}
-.fail-group-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin-block-end: var(--space-1);
-  font-size: var(--text-title);
-  font-weight: 600;
-}
-.fail-group-head :is(a, .route-link) {
-  text-decoration-color: transparent;
-}
-.fail-group-head :is(a, .route-link):hover {
-  color: var(--fg);
-  text-decoration-color: var(--accent-line);
-}
-.fail-list {
-  --fill-min: 26rem;
-  gap: 0 var(--gutter-card);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 .fail-card {
   display: grid;
   gap: var(--space-2);
   min-inline-size: 0;
-  padding-block: var(--space-4);
-  border-block-start: 1px solid var(--line);
+  font-size: var(--text-label);
   grid-template-columns: minmax(0, 1fr);
 }
-.fail-card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  font-size: var(--text-meta);
-}
-.fail-kind {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  block-size: 1.25rem;
-  padding-inline: var(--space-2);
-  border-radius: var(--radius-key);
-  font-weight: 600;
-}
-.fail-kind.tone-danger {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-.fail-kind.tone-warn {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-.fail-kind.tone-info {
-  background: var(--info-soft);
-  color: var(--info);
-}
-.fail-kind.tone-neutral {
-  background: var(--neutral-soft);
-  color: var(--muted);
-}
-.fail-seen {
-  margin-inline-start: auto;
-  color: var(--muted);
-}
-.fail-seen:hover {
-  color: var(--fg);
+.fail-card + .fail-card {
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--line);
 }
 .fail-title {
   font-weight: 600;
   line-height: 1.35;
-}
-.fail-where {
-  color: var(--muted);
-  font-size: var(--text-meta);
   overflow-wrap: anywhere;
 }
-.fail-message {
+.fail-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  color: var(--muted);
+}
+.fail-facts > * {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.fail-message,
+.fail-hint {
   max-inline-size: var(--measure);
-  color: var(--fg-soft);
+  overflow-wrap: anywhere;
+}
+.fail-hint > b {
+  margin-inline-end: var(--space-1);
+  font-weight: 600;
+}
+.fail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 .excerpt {
   display: grid;
@@ -143,42 +53,22 @@
   line-height: 1.25rem;
   grid-template-columns: minmax(0, 1fr);
 }
+.excerpt.is-whole {
+  max-block-size: none;
+  overflow: visible;
+}
 .ex-line {
   display: block;
   padding-inline: var(--space-3);
   font: inherit;
   white-space: pre;
 }
+.excerpt.is-whole > .ex-line {
+  tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .ex-line.is-focus {
   background: var(--danger-soft);
   font-weight: 700;
-}
-.fail-hint {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-key);
-  background: var(--accent-soft);
-  font-size: var(--text-label);
-}
-.fail-hint-label {
-  margin-inline-end: var(--space-1);
-  color: var(--accent);
-  font-weight: 700;
-}
-.fail-jobs,
-.fail-upstream {
-  font-size: var(--text-label);
-  overflow-wrap: anywhere;
-}
-.fail-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.fail-quarantined {
-  display: grid;
-  gap: var(--space-2);
-  margin-block-start: var(--gutter-card);
-}
-.fail-quarantined-note {
-  margin: 0;
 }

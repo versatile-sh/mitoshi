@@ -60,6 +60,11 @@ export const jobLogApi = api.injectEndpoints({
   }),
 })
 
+const LOG_PROVIDERS: ReadonlySet<string> = new Set(['github', 'local'])
+
+/** True for a provider that hands out the logs of its jobs. */
+export const hasLogs = (provider: string): boolean => LOG_PROVIDERS.has(provider)
+
 /** True for a job that never ran, so that no log of it can exist. */
 export const neverRan = (job: JobView): boolean =>
   job.conclusion === 'skipped' || (job.status === 'completed' && !job.started_at)

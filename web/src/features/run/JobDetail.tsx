@@ -4,16 +4,15 @@ import type { JobView, Mode, RunView } from '../../model/types'
 import { LinkButton, Segmented } from '../../ui'
 import { ExtensionLinks } from '../extensions/ExtensionLinks'
 import { runValues } from '../extensions/read'
+import { hasLogs } from '../joblog/api'
 import { JobLogs } from '../joblog/JobLogs'
 import { LiveTests, useRunningCount } from '../livetests/LiveTests'
 import { Detail } from './Detail'
 import { JobFindings } from './JobFindings'
 import { findingsOfJob } from './jobFacts'
 import { JobSteps } from './JobSteps'
-import { isPipelineView, paneOf, withTab, type RunRoute } from './tabs'
+import { isPipelineView, paneOf, withFailure, type RunRoute } from './tabs'
 import './detail.css'
-
-const LOG_PROVIDERS = new Set(['github', 'local'])
 
 const counted = (name: string, n: number): string => (n > 0 ? `${name} ${n}` : name)
 
@@ -45,7 +44,7 @@ export const JobDetail = ({
   const views = useRef<HTMLDivElement>(null)
   const left = useRef(0)
   const read = useRef(false)
-  const logs = LOG_PROVIDERS.has(view.run.provider)
+  const logs = hasLogs(view.run.provider)
   const asked = paneOf(route, job.id)
   const pane = asked === 'logs' && !logs ? 'steps' : asked
   const here = route.job === job.id
@@ -127,7 +126,7 @@ export const JobDetail = ({
             job={job}
             drift={drift}
             mode={mode}
-            toFailures={href(withTab({ ...route, job: job.id }, 'failures'))}
+            toFailure={(id) => href(withFailure(route, id, job.id))}
             onOpen={(place) => show('logs', place)}
           />
         )}
