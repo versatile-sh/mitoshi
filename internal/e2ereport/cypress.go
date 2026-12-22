@@ -2,7 +2,6 @@ package e2ereport
 
 import (
 	"io"
-	"strconv"
 	"strings"
 	"time"
 
@@ -252,7 +251,7 @@ func (d *cypressDecoder) add(first int, s cypressSpec) {
 		}
 		id := digestOf(append([]string{s.path}, t.TitlePath...)...)
 		if d.seen[id]++; d.seen[id] > 1 && len(t.TitlePath) > 0 {
-			t.TitlePath[len(t.TitlePath)-1] += " #" + strconv.Itoa(d.seen[id])
+			t.TitlePath[len(t.TitlePath)-1] += Nth(d.seen[id])
 		}
 	}
 	if s.video != "" {

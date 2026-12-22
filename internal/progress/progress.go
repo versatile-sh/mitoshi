@@ -27,17 +27,21 @@ const (
 
 const (
 	maxChunk     = 4 << 20
+	maxLine      = 1 << 20
 	maxJUnitFile = 32 << 20
 	sniffWait    = 64 << 10
+	headBytes    = 256
 )
 
 // Options configures a Tailer; Total is the expected number of tests (0 when unknown), PlanPath and Shard feed the vtc adapter.
+// Since is when the job was first watched: a browser suite whose last line is older belongs to an earlier job.
 type Options struct {
 	Path     string
 	Format   string
 	Total    int
 	PlanPath string
 	Shard    int
+	Since    time.Time
 	Now      func() time.Time
 }
 
@@ -53,6 +57,9 @@ type Tailer struct {
 	parser  lineParser
 	offset  int64
 	partial []byte
+	skip    bool
+	head    []byte
+	file    os.FileInfo
 	modTime time.Time
 	size    int64
 	last    model.TestProgress
@@ -85,7 +92,23 @@ func (t *Tailer) Tests() *model.TestBatch {
 	if runner == "" {
 		runner = "go test"
 	}
-	return t.live.batch(runner, p.Done, p.Total, p.Failed)
+	b := t.live.batch(runner, p.Done, p.Total, p.Failed)
+	if s, ok := t.parser.(suiteSource); ok && b != nil {
+		b.Suite = s.state()
+	}
+	return b
+}
+
+// Suite returns where the browser suite stands and the specs that run now, or nil when the file is not the progress file of one.
+func (t *Tailer) Suite() *model.SuiteState {
+	s, ok := t.parser.(suiteSource)
+	if !ok || !t.have {
+		return nil
+	}
+	out := s.state()
+	running := t.live.list(t.live.now())
+	out.Running = running[:min(len(running), model.MaxLiveRunning)]
+	return out
 }
 
 // Poll reads what was appended since the last call and returns the latest progress, or nil before any test output was seen.
@@ -116,9 +139,10 @@ func (t *Tailer) poll() *model.TestProgress {
 		t.pollDoc(st)
 		return t.current()
 	}
-	if st.Size() < t.offset {
+	if st.Size() < t.offset || (t.file != nil && !os.SameFile(t.file, st)) {
 		t.reset()
 	}
+	t.file = st
 	if st.Size() == t.offset {
 		t.flushParser()
 		return t.current()
@@ -139,8 +163,10 @@ func (t *Tailer) current() *model.TestProgress {
 }
 
 func (t *Tailer) reset() {
-	t.offset = 0
-	t.partial = t.partial[:0]
+	t.offset, t.partial, t.skip, t.head = 0, nil, false, nil
+	if _, ok := t.parser.(suiteSource); ok {
+		return
+	}
 	t.parser = nil
 	t.live = newTracker(t.opts.Now)
 	t.have = false
@@ -156,6 +182,9 @@ func (t *Tailer) pollLines(size int64) {
 		return
 	}
 	defer f.Close()
+	if t.replaced(f) {
+		t.reset()
+	}
 	n := size - t.offset
 	if n > maxChunk {
 		n = maxChunk
@@ -166,6 +195,9 @@ func (t *Tailer) pollLines(size int64) {
 		return
 	}
 	buf = buf[:got]
+	if t.offset == 0 {
+		t.head = bytes.Clone(buf[:min(got, headBytes)])
+	}
 	t.offset += int64(got)
 	data := buf
 	if len(t.partial) > 0 {
@@ -187,16 +219,33 @@ func (t *Tailer) pollLines(size int64) {
 	for len(data) > 0 {
 		i := bytes.IndexByte(data, '\n')
 		if i < 0 {
-			t.partial = append([]byte(nil), data...)
+			if t.skip = t.skip || len(data) > maxLine; !t.skip {
+				t.partial = append([]byte(nil), data...)
+			}
 			break
 		}
-		t.consume(data[:i])
+		if !t.skip && i <= maxLine {
+			t.consume(data[:i])
+		}
+		t.skip = false
 		data = data[i+1:]
 	}
-	if t.parser != nil {
-		t.last = t.parser.snapshot()
-		t.have = true
+	if t.parser == nil {
+		return
 	}
+	if s, ok := t.parser.(suiteSource); ok && s.idle() {
+		return
+	}
+	t.last, t.have = t.parser.snapshot(), true
+}
+
+func (t *Tailer) replaced(f *os.File) bool {
+	if t.offset == 0 {
+		return false
+	}
+	now := make([]byte, len(t.head))
+	n, err := f.ReadAt(now, 0)
+	return (err == nil || errors.Is(err, io.EOF)) && !bytes.Equal(now[:n], t.head)
 }
 
 func (t *Tailer) consume(line []byte) {
@@ -226,6 +275,11 @@ func (t *Tailer) consume(line []byte) {
 
 type liveOwner interface{ ownsLive() }
 
+type suiteSource interface {
+	idle() bool
+	state() *model.SuiteState
+}
+
 type flusher interface{ flush() }
 
 func (t *Tailer) flushParser() {
@@ -241,7 +295,7 @@ func (t *Tailer) isDoc() bool {
 
 func knownFormat(f string) bool {
 	switch f {
-	case FormatGoJSON, FormatVTC, FormatJUnit, FormatTRX, FormatJest, FormatTAP, FormatLibtest:
+	case FormatGoJSON, FormatVTC, FormatJUnit, FormatTRX, FormatJest, FormatTAP, FormatLibtest, FormatSpecs:
 		return true
 	}
 	return false
@@ -256,10 +310,16 @@ func (t *Tailer) newParser() lineParser {
 	if t.format == FormatTAP || t.format == FormatLibtest {
 		return newEventParser(t.format, t.opts.Total, t.live)
 	}
+	if t.format == FormatSpecs {
+		return newSpecs(t.opts.Since, t.live)
+	}
 	return newGoJSON(t.opts.Total)
 }
 
 func detect(head []byte, complete bool) string {
+	if isSpecs(head) {
+		return FormatSpecs
+	}
 	if f := junit.Detect(head); f != "" {
 		return f
 	}
