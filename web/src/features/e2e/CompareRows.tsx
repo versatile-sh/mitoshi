@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { plural } from '../../lib/format'
-import { Badge, Icon, Table, Td, Th, Tip, Tooltip, type Tone } from '../../ui'
+import { Badge, Button, Icon, Table, Td, Th, Tip, Tooltip, type Tone } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { Caret } from '../run/Caret'
 import { amount, groupInfo, groupTitle, type GroupId, type TestGroup } from './compareDerive'
@@ -10,6 +10,8 @@ import { marksOf, OutcomeIcon, RowName, TestMarks, Took } from './parts'
 import type { Outcome } from './types'
 
 const SMALL = 10
+const STEP = 25
+const MOST = 300
 
 const groupTone: Record<GroupId, Tone> = {
   new: 'danger',
@@ -156,8 +158,15 @@ const ComparedRow = ({ test: t, group, to, pictures }: RowProps) => {
 /** A list of a comparison with the rows that pass the filters; `kept` is null when no filter is set. */
 export type ShownGroup = { list: TestGroup; kept: ComparedTest[] | null }
 
+const rowsOf = ({ list, kept }: ShownGroup): readonly ComparedTest[] => kept ?? list.tests
+
+const sizeAtFirst = (g: ShownGroup): number => (g.list.id === 'new' || rowsOf(g).length <= SMALL ? STEP : 0)
+
 type GroupProps = {
   group: ShownGroup
+  size: number
+  room: number
+  onSize: (size: number) => void
   branch: Pick<RunComparison, 'base_branch'>
   to: (t: ComparedTest) => string
   pictures: (id: string) => number
@@ -174,11 +183,46 @@ const OtherColumns = () => (
   </>
 )
 
-const Group = ({ group: { list, kept }, branch, to, pictures }: GroupProps) => {
-  const [chosen, setChosen] = useState<boolean | null>(null)
+const Rest = ({
+  group: { list, kept },
+  size,
+  room,
+  onSize,
+}: Omit<GroupProps, 'branch' | 'to' | 'pictures'>) => {
+  const left = (kept ?? list.tests).length - size
+  const next = Math.min(STEP, left)
+  if (left <= 0 && !isCut(list)) return null
+  return (
+    <tr className="e2e-vs-cut">
+      <td colSpan={2}>
+        <div className="e2e-vs-rest">
+          {left <= 0 ? null : next <= room ? (
+            <Button variant="ghost" onClick={() => onSize(size + STEP)}>
+              Show {next} more of {left}
+            </Button>
+          ) : (
+            <span>Fold another list to see {left} more.</span>
+          )}
+          {isCut(list) ? (
+            <span>
+              {kept
+                ? `The filters look at the first ${list.tests.length} of ${list.count}.`
+                : `Only the first ${list.tests.length} of ${list.count} can be listed.`}
+            </span>
+          ) : null}
+        </div>
+      </td>
+      <OtherColumns />
+    </tr>
+  )
+}
+
+const Group = ({ branch, to, pictures, ...paged }: GroupProps) => {
+  const { group, size, onSize } = paged
+  const { list, kept } = group
   const id = useId()
-  const rows = kept ?? list.tests
-  const open = chosen ?? (list.id === 'new' || rows.length <= SMALL)
+  const rows = rowsOf(group)
+  const open = size > 0
   return (
     <>
       <tbody>
@@ -189,7 +233,7 @@ const Group = ({ group: { list, kept }, branch, to, pictures }: GroupProps) => {
               className="e2e-vs-fold row-link"
               aria-expanded={open}
               aria-controls={id}
-              onClick={() => setChosen(!open)}
+              onClick={() => onSize(open ? 0 : STEP)}
             >
               <Caret open={open} />
               <span className="e2e-vs-head">
@@ -207,19 +251,10 @@ const Group = ({ group: { list, kept }, branch, to, pictures }: GroupProps) => {
       <tbody id={id} hidden={!open}>
         {open ? (
           <>
-            {rows.map((t) => (
+            {rows.slice(0, size).map((t) => (
               <ComparedRow key={t.id} test={t} group={list.id} to={to(t)} pictures={pictures(t.id)} />
             ))}
-            {isCut(list) ? (
-              <tr className="e2e-vs-cut">
-                <td colSpan={2}>
-                  {kept
-                    ? `The filters look at the first ${list.tests.length} of ${list.count}.`
-                    : `The first ${list.tests.length} of ${list.count} are listed.`}
-                </td>
-                <OtherColumns />
-              </tr>
-            ) : null}
+            <Rest {...paged} />
           </>
         ) : null}
       </tbody>
@@ -227,31 +262,43 @@ const Group = ({ group: { list, kept }, branch, to, pictures }: GroupProps) => {
   )
 }
 
-/** The lists of a comparison one under the other, each folded behind its title and count; the whole row of a test opens it, and `pictures` counts the screenshots and videos it has in this run. */
+/** The lists of a comparison one under the other, each folded behind its title and count and shown a step at a time; the whole row of a test opens it, and `pictures` counts the screenshots and videos it has in this run. */
 export const CompareRows = ({
   groups,
   ...rest
-}: { groups: readonly ShownGroup[] } & Omit<GroupProps, 'group'>) => (
-  <Table className="ln-table e2e-table" label="Tests of this run against the base" sticky>
-    <thead>
-      <tr>
-        <Th>Test</Th>
-        <Th className="e2e-w-signs e2e-opt-signs">Flags</Th>
-        <Th className="e2e-w-project e2e-opt-project">Project</Th>
-        <Th
-          num
-          className="e2e-w-num e2e-opt-attempts"
-          tip="The result and the time of the test in the base run."
-        >
-          Before
-        </Th>
-        <Th num className="e2e-w-num">
-          Duration
-        </Th>
-      </tr>
-    </thead>
-    {groups.map((g) => (
-      <Group key={g.list.id} group={g} {...rest} />
-    ))}
-  </Table>
-)
+}: { groups: readonly ShownGroup[] } & Pick<GroupProps, 'branch' | 'to' | 'pictures'>) => {
+  const [asked, setAsked] = useState<Partial<Record<GroupId, number>>>({})
+  const sizeOf = (g: ShownGroup): number => asked[g.list.id] ?? sizeAtFirst(g)
+  const drawn = groups.reduce((n, g) => n + Math.min(rowsOf(g).length, sizeOf(g)), 0)
+  return (
+    <Table className="ln-table e2e-table" label="Tests of this run against the base" sticky>
+      <thead>
+        <tr>
+          <Th>Test</Th>
+          <Th className="e2e-w-signs e2e-opt-signs">Flags</Th>
+          <Th className="e2e-w-project e2e-opt-project">Project</Th>
+          <Th
+            num
+            className="e2e-w-num e2e-opt-attempts"
+            tip="The result and the time of the test in the base run."
+          >
+            Before
+          </Th>
+          <Th num className="e2e-w-num">
+            Duration
+          </Th>
+        </tr>
+      </thead>
+      {groups.map((g) => (
+        <Group
+          key={g.list.id}
+          group={g}
+          size={sizeOf(g)}
+          room={MOST - drawn}
+          onSize={(size) => setAsked((was) => ({ ...was, [g.list.id]: size }))}
+          {...rest}
+        />
+      ))}
+    </Table>
+  )
+}

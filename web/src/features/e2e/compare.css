@@ -81,3 +81,13 @@
   color: var(--muted);
   font-size: var(--text-meta);
 }
+.e2e-vs-rest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-block: var(--space-1);
+  padding-inline-start: var(--space-3);
+}
+.e2e-vs-rest > span {
+  padding-inline-start: var(--space-3);
+}

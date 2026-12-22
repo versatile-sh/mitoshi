@@ -106,6 +106,20 @@ describe('the browser tests of a pull request', () => {
     expect(html).toContain('21 more tests are not listed.')
   })
 
+  it('count the tests past fifty as not listed, for the comparison of the run has them', () => {
+    const many = Array.from({ length: 60 }, (_, i) => failure(`n${i}`, 'new'))
+    const html = draw(
+      one(
+        changed({
+          failed: { new: delta(many), known: null, unknown: null, fixed: null },
+          flaky: { new: null, known: null, unknown: null, gone: null },
+        }),
+      ),
+    )
+    expect(html).toContain('Show 44 more tests')
+    expect(words(html)).toContain('10 more tests are not listed. Open the comparison')
+  })
+
   it('say why there is nothing to compare with', () => {
     const alone = changed({ base: null, no_base: 'no_run' })
     const text = words(draw(one(alone)))

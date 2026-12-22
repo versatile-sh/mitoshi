@@ -63,6 +63,23 @@ const long = (c: RunComparison): RunComparison => ({
   })),
 })
 
+const full = (c: RunComparison): RunComparison => ({
+  ...c,
+  runs: c.runs.map((t) => {
+    const test = t.failed.new?.tests[0]
+    if (!test) return t
+    const list = (name: string): TestDelta => copies({ ...test, id: name.padEnd(32, '0') }, 240)
+    return {
+      ...t,
+      failed: { new: list('a1'), known: list('a2'), unknown: list('a3'), fixed: list('a4') },
+      flaky: { new: list('b1'), known: list('b2'), unknown: list('b3'), gone: list('b4') },
+      added: list('c1'),
+      removed: list('c2'),
+      changed: list('c3'),
+    }
+  }),
+})
+
 const named = (test: ComparedTest): ComparedTest => ({ ...test, error: '' })
 const withoutErrors = (list: TestDelta | null): TestDelta | null =>
   list && { ...list, tests: list.tests.map(named) }
@@ -139,6 +156,7 @@ export const comparePages = (runTests: string, pull: string): PageCase[] => [
     hash: `${runTests}&view=compare`,
     mock: edited<RunComparison>(RUN_COMPARISON, (c) => withLostTool(closed(long(c)))),
   },
+  { id: 'run-tests-compare-full', hash: `${runTests}&view=compare`, mock: edited(RUN_COMPARISON, full) },
   { id: 'pr-tests-same', hash: pull, mock: edited(PULL_TESTS, eachRun(same)) },
   {
     id: 'pr-tests-long',

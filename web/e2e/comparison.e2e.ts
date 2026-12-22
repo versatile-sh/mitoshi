@@ -43,11 +43,11 @@ test.describe('the comparison of browser tests', () => {
     await open(page, PULL)
     const rows = page.locator('#pr-tests li')
     await expect(rows).toHaveCount(6)
-    const more = page.getByRole('button', { name: 'Show 112 more tests' })
+    const more = page.getByRole('button', { name: 'Show 44 more tests' })
     await more.scrollIntoViewIfNeeded()
     const before = await topOf(page, '#pr-tests li')
     await more.click()
-    await expect(rows).toHaveCount(118)
+    await expect(rows).toHaveCount(50)
     expect(await topOf(page, '#pr-tests li')).toBe(before)
     const fewer = page.getByRole('button', { name: 'Show fewer tests' })
     await expect(fewer).toHaveAttribute('aria-expanded', 'true')
@@ -69,6 +69,28 @@ test.describe('the comparison of browser tests', () => {
     await expect(list).toBeFocused()
     await page.keyboard.press('Space')
     await expect(row).toBeVisible()
+  })
+
+  test('keep the page small when every list is long and as much as possible is open', async ({ page }) => {
+    await comparePages(TESTS, PULL)
+      .find((c) => c.id === 'run-tests-compare-full')
+      ?.mock?.(page)
+    await open(page, `${TESTS}&view=compare`)
+    const rows = page.locator('#e2e-view tbody[id] tr:not(.e2e-vs-cut)')
+    await expect(rows).toHaveCount(25)
+    const elements = await page.evaluate(async () => {
+      const next = () =>
+        document.querySelector<HTMLElement>('.e2e-vs-cut button') ??
+        document.querySelector<HTMLElement>('.e2e-vs-fold[aria-expanded="false"]')
+      for (let button = next(); button; button = next()) {
+        button.click()
+        await new Promise(requestAnimationFrame)
+      }
+      return document.querySelectorAll('*').length
+    })
+    expect(elements).toBeLessThan(20_000)
+    await expect(rows).toHaveCount(500)
+    await expect(page.getByText('Fold another list to see 75 more.')).toHaveCount(8)
   })
 
   test('open a test that only the base has in the run of the base', async ({ page }) => {

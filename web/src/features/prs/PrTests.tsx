@@ -39,6 +39,7 @@ import type { Outcome } from '../e2e/types'
 import './prTests.css'
 
 const SHOWN = 6
+const MOST = 50
 
 const REASON =
   'What the change did to the browser tests is read whole beside the workflows: new failures come first and long lists fold behind one row.'
@@ -183,7 +184,7 @@ const Against = ({ c, tool, now }: { c: RunComparison; tool: ToolComparison; now
 const Tests = ({ c, tool }: { c: RunComparison; tool: ToolComparison }) => {
   const [open, setOpen] = useState(false)
   const groups = groupsOf(tool)
-  const rows = listed(groups)
+  const rows = listed(groups).slice(0, MOST)
   const cut = groups.reduce((n, g) => n + (mark[g.id] ? g.count : 0), 0) - rows.length
   const at = { repo: c.repo, id: c.run_id, attempt: c.run_attempt }
   const compare = { tool: tool.framework, view: 'compare' as const }

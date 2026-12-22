@@ -54,6 +54,9 @@ const changed = (over: Partial<ToolComparison> = {}): ToolComparison =>
     ...over,
   })
 
+const many = (name: string) =>
+  Array.from({ length: 60 }, (_, i) => comparedTest({ id: `${name}${i}`, title_path: [`${name} ${i}.`] }))
+
 const order = (html: string, ...texts: string[]): number[] => texts.map((t) => html.indexOf(t))
 
 describe('the comparison of a run', () => {
@@ -110,10 +113,31 @@ describe('the comparison of a run', () => {
     const long = changed({
       failed: { new: delta([broken], { count: 240 }), known: null, unknown: null, fixed: null },
     })
-    expect(draw(runComparison([long]))).toContain('The first 1 of 240 are listed.')
+    expect(draw(runComparison([long]))).toContain('Only the first 1 of 240 can be listed.')
     const filtered = draw(runComparison([long]), { focus: { q: 'zzz' } })
     expect(filtered).toContain('The filters look at the first 1 of 240.')
     expect(filtered).not.toContain('none matches')
+  })
+
+  it('shows a long list a step at a time, and starts with the other long lists folded', () => {
+    const html = draw(
+      runComparison([
+        changed({
+          failed: {
+            new: delta(many('broke')),
+            known: delta(many('knew').slice(0, 10)),
+            unknown: delta(),
+            fixed: delta(many('mended').slice(0, 11)),
+          },
+        }),
+      ]),
+    )
+    expect(html).toContain('broke 24.')
+    expect(html).not.toContain('broke 25.')
+    expect(html).toContain('Show 25 more of 35')
+    expect(html).not.toContain('can be listed')
+    expect(html).toContain('knew 9.')
+    expect(html).not.toContain('mended')
   })
 
   it('waits while the reports are read, and tells a failure from a wait', () => {
