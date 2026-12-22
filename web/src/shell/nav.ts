@@ -1,4 +1,4 @@
-import type { RepoTab, Route } from '../app/route'
+import type { Route } from '../app/route'
 import type { IconName } from '../ui'
 
 export type NavId =
@@ -234,17 +234,6 @@ export const navPages: (NavPage & { id: NavId | NavViewId })[] = navItems.flatMa
 export const navPage = (id: NavId | NavViewId): NavPage | undefined =>
   navPages.find((p) => p.id === id) ?? navItems.find((i) => i.id === id)
 
-const tabNav: Record<RepoTab, NavId> = {
-  overview: 'repos',
-  runs: 'runs',
-  workflows: 'runs',
-  prs: 'prs',
-  insights: 'insights',
-  failures: 'failures',
-  logs: 'logs',
-  trends: 'performance',
-}
-
 /** The page a route opens, by the name it has in the menu or on a switch. */
 const pageIdOf = (r: Route): NavId | NavViewId => {
   switch (r.name) {
@@ -261,7 +250,7 @@ const pageIdOf = (r: Route): NavId | NavViewId => {
     case 'notfound':
       return 'overview'
     case 'repo':
-      return tabNav[r.tab]
+      return 'repos'
     case 'pick':
       return r.tab
     default:

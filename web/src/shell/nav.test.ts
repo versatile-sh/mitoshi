@@ -46,7 +46,8 @@ describe('the menu', () => {
       [{ name: 'trends' }, 'performance'],
       [{ name: 'delivery', only: 'o/r' }, 'performance'],
       [{ name: 'tuning', tab: 'what-if' }, 'performance'],
-      [{ name: 'repo', repo: 'o/r', tab: 'trends' }, 'performance'],
+      [{ name: 'repo', repo: 'o/r', tab: 'trends' }, 'repos'],
+      [{ name: 'repo', repo: 'o/r', tab: 'runs' }, 'repos'],
       [{ name: 'queue', only: 'o/r' }, 'performance'],
       [{ name: 'cost' }, 'performance'],
     ]
