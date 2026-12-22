@@ -9,11 +9,11 @@ import { Button, CodeBlock, Empty, LinkButton, Skeleton } from '../../ui'
 import { firstReadText, useFirstReadScope } from '../fleet/firstRead'
 import { useSignOut } from '../login/useSignOut'
 import { FollowHere } from '../settings/FollowForm'
-import { useGithubStatusQuery } from './api'
 import { StackCommands } from './StackCommands'
 import { emptyReasonOf, type EmptyReason } from './emptyReason'
-import { LOGIN_COMMAND, SAMPLER_STEPS } from './snippets'
-import { missingLead } from './read'
+import { SAMPLER_STEPS } from './snippets'
+import { useGithubLink } from './useGithubLink'
+import { missingFix, missingLead } from './read'
 import './empty.css'
 
 export type EmptyAction =
@@ -185,16 +185,18 @@ const ReasonEmpty = ({ config, reason }: { config: AppConfig; reason: EmptyReaso
 }
 
 const NothingFollowedHere = () => {
-  const { data: github, isLoading } = useGithubStatusQuery()
+  const { data: github, isLoading } = useGithubLink()
   if (isLoading) return <Skeleton lines={4} />
-  if (github && !github.connected)
+  if (github && !github.connected) {
+    const fix = missingFix(github)
     return (
       <GuidedEmpty
         title="GitHub is not connected"
-        why={`${missingLead(github)} Sign in, then start mitoshi again.`}
-        action={{ kind: 'command', code: LOGIN_COMMAND, label: 'GitHub CLI sign-in command' }}
+        why={`${missingLead(github)} ${fix.text}`}
+        action={fix.command ? { kind: 'command', ...fix.command } : null}
       />
     )
+  }
   return (
     <GuidedEmpty
       title="No repository followed yet"

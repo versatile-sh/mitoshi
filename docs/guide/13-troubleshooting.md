@@ -2,7 +2,7 @@
 
 | Symptom | Cause and fix |
 |---|---|
-| `no GitHub token found` | None of `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` is set and `gh auth token` fails. Run `gh auth login`, or export one, and start Mitoshi again. `serve` without a token and without `--repo` shows only the runs of this machine |
+| `no GitHub token found` | None of `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` is set and `gh auth token` fails. Run `gh auth login`: a `serve` that is running notices it and starts anew. After you export one, start Mitoshi again. `serve` without a token and without `--repo` shows only the runs of this machine |
 | `it is already running on http://127.0.0.1:7788` | Open that address. For a second one, `mitoshi serve --addr 127.0.0.1:0` takes a free port |
 | `another program uses 127.0.0.1:7788` | Choose another port with `--addr`; port 0 takes a free one |
 | `a non-loopback --addr needs --allow-remote` | `serve` and `watch` bind to loopback by default. Add `--allow-remote` and use the one-time URL it prints, or use the [team server](06-team-server.md) |

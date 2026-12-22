@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -15,7 +17,27 @@ const NoTokenHelp = `Sign in with the GitHub CLI:
 or set a token:
   export MITOSHI_TOKEN=<token>`
 
+// SourceGH is the source of a token that came from the gh CLI.
+const SourceGH = "gh"
+
 var tokenEnvNames = []string{"MITOSHI_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"}
+
+// AccountsFile is the file that the gh CLI rewrites each time a person signs in or out, or "" when the home folder is unknown.
+func AccountsFile(getenv func(string) string) string {
+	dir := getenv("GH_CONFIG_DIR")
+	switch home, err := os.UserHomeDir(); {
+	case dir != "":
+	case getenv("XDG_CONFIG_HOME") != "":
+		dir = filepath.Join(getenv("XDG_CONFIG_HOME"), "gh")
+	case runtime.GOOS == "windows" && getenv("AppData") != "":
+		dir = filepath.Join(getenv("AppData"), "GitHub CLI")
+	case err != nil:
+		return ""
+	default:
+		dir = filepath.Join(home, ".config", "gh")
+	}
+	return filepath.Join(dir, "hosts.yml")
+}
 
 // Token finds a token in MITOSHI_TOKEN, GH_TOKEN, GITHUB_TOKEN or `gh auth token`.
 func Token(ctx context.Context) (string, error) {
@@ -35,7 +57,7 @@ func TokenSource(ctx context.Context) (token, source string, err error) {
 	out, err := exec.CommandContext(cctx, "gh", "auth", "token").Output()
 	if err == nil {
 		if v := strings.TrimSpace(string(out)); v != "" {
-			return v, "gh", nil
+			return v, SourceGH, nil
 		}
 	}
 	return "", "", errors.New("github: no token found in MITOSHI_TOKEN, GH_TOKEN, GITHUB_TOKEN or gh auth token; set MITOSHI_TOKEN or run gh auth login")

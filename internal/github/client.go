@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/flight"
@@ -89,6 +90,7 @@ type Client struct {
 	blocked   map[string]time.Time
 	strict    bool
 	governor  *Governor
+	refused   atomic.Bool
 	reads     flight.Group[readResult]
 
 	sem    chan struct{}
@@ -311,12 +313,18 @@ func (c *Client) failure(resp *http.Response) error {
 			return &RateLimitError{Reset: reset}
 		}
 	}
+	if resp.StatusCode == http.StatusUnauthorized && c.token != "" && requestTokenID(resp) == tokenID(c.token) {
+		c.refused.Store(true)
+	}
 	msg := m.Message
 	if msg == "" {
 		msg = http.StatusText(resp.StatusCode)
 	}
 	return &APIError{Status: resp.StatusCode, Message: msg}
 }
+
+// TokenRefused reports whether GitHub said that the token of the client is not valid, or no longer.
+func (c *Client) TokenRefused() bool { return c.refused.Load() }
 
 func (c *Client) limitReset(resp *http.Response, message string) (time.Time, bool) {
 	if v := resp.Header.Get("Retry-After"); v != "" {

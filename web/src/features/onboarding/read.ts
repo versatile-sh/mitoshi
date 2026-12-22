@@ -1,5 +1,6 @@
 import { isPlainRecord } from '../../lib/record'
 import { num, str } from '../../model/read'
+import { LOGIN_COMMAND } from './snippets'
 
 export type RateLimit = { limit: number; remaining: number; reset: string }
 
@@ -48,6 +49,23 @@ export const missingLead = (status: Pick<GithubStatus, 'source' | 'problem'>): s
   status.source === 'none'
     ? 'Mitoshi found no token in MITOSHI_TOKEN, GH_TOKEN, GITHUB_TOKEN or gh auth token.'
     : (leads[status.problem] ?? 'The token does not work.')
+
+export type Fix = { text: string; command: { code: string; label: string } | null }
+
+/** What to do about a GitHub that is not connected: sign in, set the variable anew, or wait. */
+export const missingFix = ({ source, problem }: Pick<GithubStatus, 'source' | 'problem'>): Fix => {
+  if (problem === 'unreachable' || problem === 'rate_limited')
+    return { text: 'This page tries again by itself.', command: null }
+  if (source === 'gh' || source === 'none' || source === '')
+    return {
+      text: 'Sign in with this command, and the page goes on by itself.',
+      command: { code: LOGIN_COMMAND, label: 'GitHub CLI sign-in command' },
+    }
+  return {
+    text: `Set ${source} to a new token, then start Mitoshi again.`,
+    command: { code: `export ${source}=<your token>`, label: 'token export command' },
+  }
+}
 
 export const repoScopeMissing = (scopes: string[] | null): boolean =>
   scopes !== null && !scopes.includes('repo') && !scopes.includes('public_repo')

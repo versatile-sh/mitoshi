@@ -148,8 +148,18 @@ describe('NoFollowedRepos', () => {
       expect(out).not.toContain('placeholder="owner/repo"')
     })
 
-    it('says that the network failed and not that the token is wrong', () => {
-      expect(local({ connected: false, problem: 'unreachable' })).toContain('could not reach GitHub')
+    it('says that the network failed, and does not ask to sign in', () => {
+      const out = local({ connected: false, problem: 'unreachable' })
+      expect(out).toContain('could not reach GitHub')
+      expect(out).toContain('tries again by itself')
+      expect(out).not.toContain('gh auth login')
+    })
+
+    it('asks for a new value when the refused token came from a variable, which gh cannot replace', () => {
+      const out = local({ source: 'MITOSHI_TOKEN', connected: false, problem: 'bad_credentials' })
+      expect(out).toContain('Set MITOSHI_TOKEN to a new token, then start Mitoshi again')
+      expect(out).toContain('export MITOSHI_TOKEN=')
+      expect(out).not.toContain('gh auth login')
     })
   })
 })

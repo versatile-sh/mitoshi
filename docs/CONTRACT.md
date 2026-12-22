@@ -110,6 +110,8 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mito
 
 `github.Token(ctx)` returns, in order: `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then the output of `gh auth token`. The token never reaches the browser: the local server calls GitHub itself.
 
+`serve` and `watch` without a token, or with one of `gh` that GitHub refused, look at the file of accounts of the `gh` CLI (`hosts.yml`) every 2 seconds. When it changes they ask `gh auth token` again, at most five times for one change, and start anew on the same address with a token that differs. A token of an environment variable needs a new start.
+
 ## GitHub client
 
 ```go

@@ -2,9 +2,9 @@ import { useRunQuery } from '../../api/api'
 import { useConfig } from '../../app/config'
 import { useFleetRuns, useRepoList } from '../fleet/api'
 import { isLocalRepo } from '../fleet/derive'
-import { useGithubStatusQuery } from './api'
 import { useSetupState } from './setupState'
 import { deriveSteps, type GithubFacts, type SampledFacts, type SetupFacts, type Step } from './steps'
+import { useGithubLink } from './useGithubLink'
 
 export type Setup = { facts: SetupFacts; steps: Step[]; settled: boolean; recheck: () => void }
 
@@ -12,7 +12,7 @@ export type Setup = { facts: SetupFacts; steps: Step[]; settled: boolean; rechec
 export const useSetup = (): Setup => {
   const config = useConfig()
   const saved = useSetupState()
-  const status = useGithubStatusQuery(undefined, { skip: config.mode !== 'local' })
+  const status = useGithubLink({ skip: config.mode !== 'local' })
   const repos = useRepoList()
   const { all, isLoading: runsLoading } = useFleetRuns()
   const newest = all.find((r) => !isLocalRepo(r.repo) && r.status === 'completed')

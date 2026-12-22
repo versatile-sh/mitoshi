@@ -65,6 +65,8 @@ type localFlags struct {
 	syncMode    string
 	verbose     bool
 	set         map[string]bool
+	ingest      string
+	access      string
 }
 
 func (f *localFlags) markSet(c *cli.Command) {
@@ -179,7 +181,23 @@ func openStore(dsn string) (string, error) {
 	return "file:" + filepath.Clean(dir), nil
 }
 
+// runLocal serves until ctx ends, and starts anew on the same address each time a person signs in to a GitHub that was not there.
 func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stderr io.Writer) int {
+	f.ingest, f.access = httpx.RandomToken(24), httpx.RandomToken(24)
+	for {
+		round, stop := context.WithCancelCause(ctx)
+		code := serveLocal(round, func() { stop(errSignedIn) }, f, fragment, stdout, stderr)
+		again := context.Cause(round) == errSignedIn && ctx.Err() == nil
+		stop(nil)
+		if !again {
+			return code
+		}
+		f.open = false
+		say(stdout, "\nmitoshi: signed in to GitHub, so it starts again.")
+	}
+}
+
+func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment string, stdout, stderr io.Writer) int {
 	loopback := isLoopbackAddr(f.addr)
 	if !loopback && !f.allowRemote {
 		say(stderr, "mitoshi: a non-loopback --addr needs --allow-remote")
@@ -211,7 +229,8 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		return 1
 	}
 	defer func() { _ = ln.Close() }()
-	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	f.addr = ln.Addr().String()
+	_, port, _ := net.SplitHostPort(f.addr)
 	f.repos = settingsapi.MergeRepos(f.repos, act.cfg.Repos)
 	stateDir := local.StateDir(os.Getenv, os.UserHomeDir)
 	orgs, err := fleet.LoadOrgTokens(stateDir, f.apiURL)
@@ -229,7 +248,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 			return 1
 		}
 		token = ""
-		say(stderr, "mitoshi: no GitHub token found, so only the runs of this machine are here.", github.NoTokenHelp)
+		say(stderr, "mitoshi: no GitHub token found, so only the runs of this machine are here until you sign in.", github.NoTokenHelp)
 	}
 	dsn, err := openStore(resolveStoreDSN(f.storeDSN, os.Getenv, stateDir))
 	if err != nil {
@@ -315,12 +334,12 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		_ = act.configure(e)
 		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: fast, Slow: slow, Settler: act.settler, OnSettled: act.settled(e)})
 	})
-	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: httpx.RandomToken(24), LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv), GitHubWrite: act.cfg.GitHub.Actions.Write, GitHubApprove: act.cfg.GitHub.Actions.Approve}
+	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: f.ingest, LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv), GitHubWrite: act.cfg.GitHub.Actions.Write, GitHubApprove: act.cfg.GitHub.Actions.Approve}
 	if loopback {
 		opt.HostPort = port
 	}
 	if localNeedsAccessToken(loopback, opt.GitHubWrite) {
-		opt.AccessToken = httpx.RandomToken(24)
+		opt.AccessToken = f.access
 	}
 	tokenFile := sources.NewTokenFile(os.Getenv, os.Getuid(), port)
 	defer tokenFile.Remove()
@@ -423,6 +442,10 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	go browser.Work(ctx)
 	go act.settler.Run(ctx)
 	go srv.LearnDefaultBranches(ctx)
+	if orgs == nil && (token == "" || source == github.SourceGH) {
+		watch := &signInWatch{held: token, missing: func() bool { return client == nil || client.TokenRefused() }, file: github.AccountsFile(os.Getenv)}
+		go watch.wait(ctx, signedIn)
+	}
 	if err := serveHTTP(ctx, srv.Handler(), ln, "", "", nil); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1

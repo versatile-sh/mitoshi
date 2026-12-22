@@ -14,7 +14,7 @@ import {
   SERVE_COMMAND,
   TOKEN_COMMAND,
 } from './snippets'
-import { missingLead, repoScopeMissing, sourceLabel, type GithubStatus } from './read'
+import { missingFix, missingLead, repoScopeMissing, sourceLabel, type GithubStatus } from './read'
 import { FollowHere } from '../settings/FollowForm'
 import type { SetupFacts, StepId } from './steps'
 
@@ -27,20 +27,30 @@ const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
   </div>
 )
 
-const FixToken = ({ recheck, lead }: { recheck: () => void; lead: string }) => (
-  <div className="su-fix">
-    <p className="su-text">{lead}</p>
-    <CodeBlock code={LOGIN_COMMAND} label="GitHub CLI sign-in command" />
-    <p className="su-text muted">Or export a token that can read Actions and pull requests:</p>
-    <CodeBlock code={TOKEN_COMMAND} label="token export command" />
-    <p className="su-text muted">Restart mitoshi so it reads the token, then check again.</p>
-    <div>
-      <Button icon="refresh" onClick={recheck}>
-        Check again
-      </Button>
+const FixToken = ({ recheck, status }: { recheck: () => void; status: GithubStatus }) => {
+  const { text, command } = missingFix(status)
+  return (
+    <div className="su-fix">
+      <p className="su-text">
+        {missingLead(status)} {text}
+      </p>
+      {command ? <CodeBlock {...command} /> : null}
+      {command?.code === LOGIN_COMMAND ? (
+        <>
+          <p className="su-text muted">
+            Or export a token that can read Actions and pull requests, then start Mitoshi again:
+          </p>
+          <CodeBlock code={TOKEN_COMMAND} label="token export command" />
+        </>
+      ) : null}
+      <div>
+        <Button icon="refresh" onClick={recheck}>
+          Check again
+        </Button>
+      </div>
     </div>
-  </div>
-)
+  )
+}
 
 const RateFact = ({ status }: { status: GithubStatus }) => {
   const rate = status.rate
@@ -135,7 +145,7 @@ const GithubBody = ({ facts, recheck }: BodyProps) => {
       </p>
     )
   if (g.status.connected) return <ConnectedGithub status={g.status} />
-  return <FixToken recheck={recheck} lead={missingLead(g.status)} />
+  return <FixToken recheck={recheck} status={g.status} />
 }
 
 const FollowBody = ({ facts }: BodyProps) => (
