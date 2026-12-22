@@ -246,7 +246,7 @@
   inline-size: 12px;
   block-size: 12px;
 }
-.tl-name[data-say='line'] .miss-note {
+.tl-name[data-say='line'] .strip-miss {
   inline-size: 6px;
   block-size: 6px;
   padding: 0;
@@ -255,14 +255,14 @@
   background: var(--miss);
   pointer-events: none;
 }
-.tl-name[data-say='line'] .miss-note > * {
+.tl-name[data-say='line'] .strip-miss > * {
   display: none;
 }
 .tl-name:is([data-say='name'], [data-say='mark'], [data-say='block']) {
   & .tl-cell {
     border-block-end-color: transparent;
   }
-  & :is(.tl-fold, em, .tl-count, .tl-notes, .miss-note) {
+  & :is(.tl-fold, em, .tl-count, .tl-notes, .strip-miss) {
     visibility: hidden;
   }
   & .status-icon {
@@ -336,7 +336,7 @@
   block-size: 100%;
 }
 .tl-ink.is-live {
-  animation: piece-breathe var(--duration-pulse) ease-in-out infinite;
+  animation: strip-breathe var(--duration-pulse) ease-in-out infinite;
 }
 .ink {
   fill: var(--work);
@@ -429,7 +429,7 @@
   }
 }
 @container tl (width < 64rem) {
-  .tl-name .note-word {
+  .tl-name .strip-word {
     display: none;
   }
 }
