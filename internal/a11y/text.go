@@ -18,6 +18,7 @@ var (
 	generated  = regexp.MustCompile(`_r_[0-9a-z]+_|\\?:r[0-9a-z]+\\?:|«r[0-9a-z]+»`)
 	spaced     = regexp.MustCompile(` +([,.;:!?])`)
 	number     = regexp.MustCompile(`\d+(?:[.,:/-]\d+)*`)
+	inSelector = regexp.MustCompile(`\bh[1-6]\b|\d+\pL|\d+(?:[.,:/-]\d+)*`)
 	mail       = regexp.MustCompile(`\S+@\S+`)
 	hexWord    = regexp.MustCompile(`^[0-9a-fA-F-]{7,}$`)
 	htmlCode   = regexp.MustCompile(`^WCAG2A{1,3}\.Principle\d\.Guideline\d_\d+\.(\d)_(\d+)_(\d+)\.([A-Za-z0-9,]+)`)
@@ -36,7 +37,12 @@ func text(s string, limit int) string { return textx.Clip(e2ereport.Line(s), lim
 
 func selector(parts []string) string {
 	stable := generated.ReplaceAllString(place.ReplaceAllString(strings.Join(parts, " >>> "), ""), "#")
-	return text(number.ReplaceAllString(stable, "#"), 300)
+	return text(inSelector.ReplaceAllStringFunc(stable, func(found string) string {
+		if strings.Trim(found, "0123456789.,:/-") != "" {
+			return found
+		}
+		return "#"
+	}), 300)
 }
 
 func summary(s string) string {

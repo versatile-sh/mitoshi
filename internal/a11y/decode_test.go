@@ -244,6 +244,8 @@ func TestSelectorsForgetWhatAFrameworkMadeUp(t *testing.T) {
 		`.col-3 > .order_row`:                  ".col-# > .order_row",
 		`a:root > .user:read-only`:             "a:root > .user:read-only",
 		`#order-1042 > .icon:nth-child(3) > b`: "#order-# > .icon > b",
+		`#e2e-list > h2.title-2`:               "#e2e-list > h2.title-#",
+		`[data-build="1.24.3"] > th`:           `[data-build="#"] > th`,
 	} {
 		if got := selector([]string{raw}); got != want {
 			t.Errorf("%s: %q, want %q", raw, got, want)
