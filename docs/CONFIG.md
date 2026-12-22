@@ -259,6 +259,26 @@ issues:
 - The address is the one of an [Atlassian article](https://confluence.atlassian.com/jirakb/how-to-create-issues-using-direct-html-links-in-jira-159474.html), and Atlassian does not support it: the article is for Jira Data Center before 9.0, later versions turned it off, and Jira Cloud makes no promise about it. Try it once with your site. Where the form opens empty, **Copy the text** in the same menu has the whole text.
 - Like `exports`, `issues` is refused in a file found by name in the working directory; pass the file with `--config`.
 
+## badges
+
+`badges` opens one picture per repository to anybody who has its address, **without a login**: how the end-to-end tests of its newest completed run ended, at `/badge/<owner>/<repo>.svg`, for a README. There is none until a repository is listed here.
+
+| Key | Meaning |
+| --- | --- |
+| `repo` | One repository, as `owner/name`, that this server follows. There is no `owner/*`: each repository is opened by its own entry |
+| `workflows` | Optional. The workflows the address may name with `?workflow=`. Without a name, the newest run of any workflow with end-to-end tests counts |
+| `branches` | Optional. The branches the address may name with `?branch=`. Without a name, the default branch counts |
+
+```yaml
+badges:
+  - { repo: acme/shop, workflows: [e2e], branches: [release] }
+```
+
+- A private repository in this list shows its result to everybody who can reach the server, which is what a badge is for. It says `passed`, `unknown` or how many tests failed, and nothing else: no name, error, commit or date.
+- A name that is not in `workflows` or `branches` answers `unknown`, whether or not it exists, so that nobody finds out the names of a private repository by trying them.
+- Up to 200 repositories, with up to 20 workflows and 20 branches each.
+- Like `exports`, `badges` is refused in a file found by name in the working directory; pass the file with `--config`.
+
 ## github actions
 
 `github.actions.write` (default `false`) switches the portal actions that write to GitHub: rerun a run, rerun its failed jobs, cancel it, dispatch a workflow, approve a pull request and merge it. While it is false the buttons are hidden and the routes answer 404. The local file reads it under `github`; the team server reads `github.actions.write` in its JSON configuration. A change needs a restart.

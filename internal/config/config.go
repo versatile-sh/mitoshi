@@ -181,6 +181,7 @@ type Config struct {
 	CostPrices map[string]float64
 	Tests      Tests
 	Jira       []Jira
+	Badges     []Badge
 
 	extra []model.Detector
 }
@@ -252,8 +253,8 @@ func Open(path, dir string, env Env) (*Config, error) {
 	if len(c.Detectors) > 0 {
 		return nil, fmt.Errorf("config: %s declares external detectors; pass it with --config to allow running programs from it", p)
 	}
-	if fromRepo && c.sendsData() {
-		return nil, fmt.Errorf("config: %s declares exports, incident sinks or issue trackers; pass it with --config to allow sending data out from it", p)
+	if fromRepo && c.letsDataOut() {
+		return nil, fmt.Errorf("config: %s declares badges, exports, incident sinks or issue trackers; pass it with --config to let data out because of it", p)
 	}
 	return c, nil
 }
@@ -399,7 +400,7 @@ func (d *decoder) texts(p pair, ctx string) []string {
 }
 
 func (d *decoder) top(root *node, c *Config) {
-	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling", "tests", "github", "issues")
+	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling", "tests", "github", "issues", "badges")
 	if p, ok := f["cost"]; ok {
 		d.cost(p, c)
 	}
@@ -441,6 +442,9 @@ func (d *decoder) top(root *node, c *Config) {
 	}
 	if p, ok := f["issues"]; ok {
 		d.issues(p, c)
+	}
+	if p, ok := f["badges"]; ok {
+		d.badges(p, c)
 	}
 }
 
@@ -957,8 +961,8 @@ func (c *Config) Notifier(ctx context.Context, o notify.Options) (*notify.Notifi
 	return notify.New(ctx, c.Sinks, o)
 }
 
-func (c *Config) sendsData() bool {
-	if c.Exports.Prometheus || c.Exports.OTLP != nil || len(c.Jira) > 0 {
+func (c *Config) letsDataOut() bool {
+	if c.Exports.Prometheus || c.Exports.OTLP != nil || len(c.Jira) > 0 || len(c.Badges) > 0 {
 		return true
 	}
 	for _, s := range c.Sinks {

@@ -228,6 +228,35 @@
         }
       }
     },
+    "badges": {
+      "description": "Repositories whose newest browser test result anybody may read without a login, as the picture at /badge/<owner>/<repo>.svg. Without an entry there is none.",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["repo"],
+        "properties": {
+          "repo": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+            "description": "One repository, as owner/name. There is no owner/*: each repository is opened by its own entry."
+          },
+          "branches": {
+            "type": "array",
+            "maxItems": 20,
+            "items": { "type": "string", "minLength": 1, "maxLength": 255 },
+            "description": "The branches the address may name with ?branch=. Any other name answers unknown."
+          },
+          "workflows": {
+            "type": "array",
+            "maxItems": 20,
+            "items": { "type": "string", "minLength": 1, "maxLength": 255 },
+            "description": "The workflows the address may name with ?workflow=. Any other name answers unknown."
+          }
+        }
+      }
+    },
     "tests": {
       "description": "Per-test reports read from run artifacts.",
       "type": "object",
