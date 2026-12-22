@@ -1,0 +1,58 @@
+{
+ "error": {
+  "repo": "versatile-sh/vtc",
+  "id": "f640b8becaaf511a",
+  "rule": 2,
+  "frameworks": [
+   "playwright"
+  ],
+  "message": "Error: page.goto: Test timeout of <duration> exceeded.\nnavigating to \"http://<host>/account\", waiting until \"load\"",
+  "count": 10,
+  "tests": 1,
+  "runs": 6,
+  "duration_ms": 300000,
+  "first_at": "2026-12-13T02:08:00.000Z",
+  "last_at": "2026-12-17T18:08:00.000Z",
+  "last_run": {
+   "run_id": 50322551217,
+   "run_attempt": 1,
+   "run_number": 1115,
+   "workflow": "e2e",
+   "branch": "fix/checkout",
+   "sha": "77de68daecd823babbb58edb1c8e14d7106e83bb"
+  }
+ },
+ "tests": [
+  {
+   "id": "03c9f2358c7d915b1c5d5a2d7a96eb50",
+   "spec": "tests/sign-in.spec.ts",
+   "project": "chromium",
+   "title_path": [
+    "Sign in",
+    "keeps the session after a reload"
+   ],
+   "framework": "playwright",
+   "runs": 6,
+   "first_at": "2026-12-13T02:08:00.000Z",
+   "last_at": "2026-12-17T18:08:00.000Z",
+   "last_run": {
+    "run_id": 50322551217,
+    "run_attempt": 1,
+    "run_number": 1115,
+    "workflow": "e2e",
+    "branch": "fix/checkout",
+    "sha": "77de68daecd823babbb58edb1c8e14d7106e83bb"
+   }
+  }
+ ],
+ "total": 1,
+ "coverage": {
+  "repos": 2,
+  "runs": 21,
+  "runs_limited": 1,
+  "runs_missing_shards": 1,
+  "truncated": false,
+  "runs_per_repo": 5000,
+  "stored_history": true
+ }
+}

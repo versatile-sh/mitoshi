@@ -222,25 +222,39 @@ func (s *Handlers) e2eScan(w http.ResponseWriter, r *http.Request, perRepo int) 
 }
 
 type e2eOfRepo struct {
-	runs  []model.E2ERunSummary
-	specs []model.E2ESpecStat
-	tests []model.E2ETestStat
-	more  bool
+	runs   []model.E2ERunSummary
+	specs  []model.E2ESpecStat
+	tests  []model.E2ETestStat
+	errors []model.E2EErrorStat
+	more   bool
 }
 
-func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, ranked bool) (e2eOfRepo, error) {
+type e2eRead string
+
+const (
+	e2eReadRuns   e2eRead = "runs"
+	e2eReadRanks  e2eRead = "ranks"
+	e2eReadErrors e2eRead = "errors"
+)
+
+func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, read e2eRead) (e2eOfRepo, error) {
 	key := strings.Join([]string{
-		strings.ToLower(repo), strconv.FormatInt(win.Since.Unix(), 10), strconv.FormatInt(win.Until.Unix(), 10), win.Workflow, win.RefClass, strconv.FormatBool(ranked),
+		strings.ToLower(repo), strconv.FormatInt(win.Since.Unix(), 10), strconv.FormatInt(win.Until.Unix(), 10), win.Workflow, win.RefClass, string(read),
 	}, "\x00")
 	if got, ok := s.e2eCache.Get(key); ok {
 		return got, nil
 	}
 	var out e2eOfRepo
 	var err error
-	if out.runs, out.more, err = s.e2e.Runs(ctx, repo, win); err != nil {
+	if read == e2eReadErrors {
+		out.runs, out.errors, out.more, err = s.e2eErrors(ctx, repo, win)
+	} else {
+		out.runs, out.more, err = s.e2e.Runs(ctx, repo, win)
+	}
+	if err != nil {
 		return e2eOfRepo{}, err
 	}
-	if ranked && len(out.runs) > 0 {
+	if read == e2eReadRanks && len(out.runs) > 0 {
 		facts, more, err := s.e2e.Facts(ctx, repo, win)
 		if err != nil {
 			return e2eOfRepo{}, err
@@ -252,18 +266,18 @@ func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, 
 	return out, nil
 }
 
-func (s *Handlers) e2eAll(w http.ResponseWriter, r *http.Request, scan e2eScan, ranked bool) (e2eOfRepo, bool) {
+func (s *Handlers) e2eAll(w http.ResponseWriter, r *http.Request, scan e2eScan, read e2eRead) (e2eOfRepo, bool) {
 	var all e2eOfRepo
 	for _, repo := range scan.repos {
-		one, err := s.e2eOf(r.Context(), repo, scan.window, ranked)
+		one, err := s.e2eOf(r.Context(), repo, scan.window, read)
 		if err != nil {
-			s.log.WarnContext(r.Context(), "browser test history failed", "repo", repo, "err", err.Error())
-			httpx.WriteProblem(w, r, http.StatusInternalServerError, "the stored results could not be read")
+			s.e2eHistoryProblem(w, r, repo, err)
 			return e2eOfRepo{}, false
 		}
 		all.runs = append(all.runs, one.runs...)
 		all.specs = append(all.specs, one.specs...)
 		all.tests = append(all.tests, one.tests...)
+		all.errors = append(all.errors, one.errors...)
 		all.more = all.more || one.more
 	}
 	return all, true
@@ -303,7 +317,7 @@ func (s *Handlers) E2E(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	all, ok := s.e2eAll(w, r, scan, false)
+	all, ok := s.e2eAll(w, r, scan, e2eReadRuns)
 	if !ok {
 		return
 	}
@@ -361,7 +375,7 @@ func (s *Handlers) E2ESpecs(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	all, ok := s.e2eAll(w, r, scan, true)
+	all, ok := s.e2eAll(w, r, scan, e2eReadRanks)
 	if !ok {
 		return
 	}
@@ -384,7 +398,7 @@ func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	all, ok := s.e2eAll(w, r, scan, true)
+	all, ok := s.e2eAll(w, r, scan, e2eReadRanks)
 	if !ok {
 		return
 	}
@@ -426,8 +440,7 @@ func (s *Handlers) E2EHistory(w http.ResponseWriter, r *http.Request) {
 	h, found, err := s.e2eHistory(r.Context(), repo, id)
 	switch {
 	case err != nil:
-		s.log.WarnContext(r.Context(), "browser test history failed", "repo", repo, "err", err.Error())
-		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the stored results could not be read")
+		s.e2eHistoryProblem(w, r, repo, err)
 	case !found:
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 	default:

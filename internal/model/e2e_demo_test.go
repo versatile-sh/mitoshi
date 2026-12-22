@@ -22,6 +22,8 @@ func TestE2EDemoFilesFollowTheContract(t *testing.T) {
 		"e2e/tests*.json":        func() any { return new(E2ETests) },
 		"e2e/history.json":       func() any { return new(E2EHistory) },
 		"e2e/history/*.json":     func() any { return new(E2EHistory) },
+		"e2e/errors.json":        func() any { return new(E2EErrors) },
+		"e2e/errors/*.json":      func() any { return new(E2EErrorTests) },
 	}
 	for glob, value := range cases {
 		files, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(glob)))

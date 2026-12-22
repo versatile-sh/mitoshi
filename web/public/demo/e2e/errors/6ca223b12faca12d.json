@@ -1,0 +1,58 @@
+{
+ "error": {
+  "repo": "versatile-sh/shinsoku",
+  "id": "6ca223b12faca12d",
+  "rule": 2,
+  "frameworks": [
+   "cypress"
+  ],
+  "message": "AssertionError: Timed out retrying after <duration>: expected '<img.avatar>' to have attribute 'src'",
+  "count": 21,
+  "tests": 1,
+  "runs": 7,
+  "duration_ms": null,
+  "first_at": "2026-12-16T07:08:00.000Z",
+  "last_at": "2026-12-18T15:08:00.000Z",
+  "last_run": {
+   "run_id": 50322554217,
+   "run_attempt": 1,
+   "run_number": 1117,
+   "workflow": "e2e",
+   "branch": "main",
+   "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
+  }
+ },
+ "tests": [
+  {
+   "id": "d878d56625f0375c46785f8a2136db04",
+   "spec": "cypress/e2e/profile.cy.ts",
+   "project": "chrome",
+   "title_path": [
+    "Profile",
+    "uploads a picture"
+   ],
+   "framework": "cypress",
+   "runs": 7,
+   "first_at": "2026-12-16T07:08:00.000Z",
+   "last_at": "2026-12-18T15:08:00.000Z",
+   "last_run": {
+    "run_id": 50322554217,
+    "run_attempt": 1,
+    "run_number": 1117,
+    "workflow": "e2e",
+    "branch": "main",
+    "sha": "b6589fc6ab0dc82cf12099d1c2d40ab994e8410c"
+   }
+  }
+ ],
+ "total": 1,
+ "coverage": {
+  "repos": 2,
+  "runs": 21,
+  "runs_limited": 1,
+  "runs_missing_shards": 1,
+  "truncated": false,
+  "runs_per_repo": 5000,
+  "stored_history": true
+ }
+}
