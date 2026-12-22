@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { cellStep, hottest, peakOf, shade, strideOf } from './grid'
+import { cellStep, hottest, labelLeft, namedEdges, peakOf, shade, strideOf } from './grid'
 import { nearest, type PlacedPoint } from './Scatter'
 import { squarify } from './squarify'
 import { isRest, tileAt, TREEMAP_MAX, tilesOf } from './treemapLayout'
@@ -35,6 +35,22 @@ describe('a heat grid', () => {
   it('names every column that fits and keeps one step when they do not', () => {
     expect(strideOf(['00:00'], 60)).toBe(1)
     expect(strideOf(['00:00'], 15)).toBe(3)
+  })
+
+  it('names the edges of a row of spans at one step, and always the open end', () => {
+    const edges = ['0', '2m', '4m', '6m', '8m', '10m', '12m', '14m']
+    expect(namedEdges(edges, 60, false)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+    expect(namedEdges(edges, 13, false)).toEqual([0, 3, 6])
+    expect(namedEdges([...edges.slice(0, 7), 'more'], 13, true)).toEqual([0, 3, 7])
+    expect(namedEdges([], 13, false)).toEqual([])
+  })
+
+  it('centres a name under its cell, or starts it at the edge of the cell where it is too long', () => {
+    const width = 5 * 6.6
+    expect(labelLeft(1, '00:00', 60, 600)).toBeCloseTo(90 - width / 2)
+    expect(labelLeft(4, '04:00', 12, 288)).toBe(48)
+    expect(labelLeft(0, '00:00', 12, 288)).toBe(0)
+    expect(labelLeft(23, '23:00', 12, 288)).toBeCloseTo(288 - width)
   })
 
   it('walks with the arrows and stops at its edges', () => {

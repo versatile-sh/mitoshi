@@ -59,10 +59,10 @@ A page never draws a chart of its own. It picks the form that answers the questi
 | How many, or what share, in each interval? | `TimeSeries form="bars"` | more than three series side by side |
 | What was a total made of, over time? | `TimeSeries form="stack"`, the part that needs attention on the baseline, where heights compare | more than five parts |
 | When does it happen? | `HeatGrid`: weekday by hour, job by day | reading an exact value: the readout and the table say it |
-| How is one measure spread? | `Histogram` | fewer than about 20 values: a table says more |
+| How is one measure spread? | `Histogram`, its edges named at one even step | fewer than about 20 values: a table says more |
 | Which ones stand out in two measures at once? | `Scatter` | a ranking |
 | Where does it all go, over many parts in two levels? | `Treemap`, for values that are sizes: money, minutes, bytes | rates and medians, which do not add up |
-| Which are the worst? | `RankBars`: whole names, one bar each | an order that has no meaning |
+| Which are the worst? | `RankBars`: whole names, one bar each, a short `note` beside the value | an order that has no meaning |
 | What share of one whole? | `Donut` for up to five parts, `ShareStack` and `Meter` in a row or a card | change over time |
 | Which way does a figure go? | `Trendline` or `Sparkline` beside the figure, without an axis | a value that must be read |
 
