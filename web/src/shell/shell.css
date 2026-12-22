@@ -967,14 +967,17 @@ a.crumb:hover {
     display: none;
   }
   .topbar-page {
-    flex: 0 1 auto;
+    flex: 0 0 auto;
     max-inline-size: none;
   }
   .topbar-page:empty {
     display: none;
   }
-  .crumbs {
-    flex: 1 1 0;
+  .topbar > .btn {
+    flex: none;
+  }
+  .topbar-tools {
+    margin-inline-start: auto;
   }
   .crumb[aria-current] .crumb-text {
     display: -webkit-box;

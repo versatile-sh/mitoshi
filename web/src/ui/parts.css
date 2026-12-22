@@ -322,9 +322,18 @@
   }
 }
 @container page (max-width: 51.99rem) {
-  .page .cell[data-panel-size='fill'],
+  .page .cell[data-panel-size='fill'] {
+    flex: 1 0 auto;
+    max-block-size: none;
+  }
+  .page .cell > .cell-body {
+    max-block-size: none;
+    overflow-y: visible;
+    scrollbar-gutter: auto;
+    --pad-end: var(--pad-card);
+  }
   .page .cell[data-panel-size='fill'] > .cell-body {
-    flex-basis: auto;
+    flex: 1 0 auto;
   }
 }
 .page:has(
