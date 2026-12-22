@@ -186,7 +186,7 @@ func testStat(repo string, facts []*model.E2ETestFact) model.E2ETestStat {
 	s := model.E2ETestStat{
 		Repo: repo, Framework: last.Framework, ID: last.Test.ID, Spec: last.Test.Spec, Project: last.Test.Project, TitlePath: last.Test.TitlePath,
 		Runs: len(facts), LastOutcome: last.Result.Outcome, LastAt: last.Result.At, LastRunID: last.Result.RunID, LastAttempt: last.Result.RunAttempt,
-		Broken: broken(facts),
+		Broken: broken(facts, model.RefDefault),
 	}
 	counted, telling, flakyRuns := 0, 0, 0
 	var durations []int64
@@ -230,11 +230,11 @@ func testStat(repo string, facts []*model.E2ETestFact) model.E2ETestStat {
 	return s
 }
 
-func broken(facts []*model.E2ETestFact) bool {
+func broken(facts []*model.E2ETestFact, class string) bool {
 	streak := 0
 	for _, f := range facts {
 		switch {
-		case f.RefClass != model.RefDefault || !ran(f.Result.Outcome):
+		case (class != "" && f.RefClass != class) || !ran(f.Result.Outcome):
 		case f.Result.Outcome == model.E2EFailed:
 			streak++
 		default:
@@ -471,6 +471,6 @@ func Annotate(ref model.RunRef, tests []*model.E2ETest, base, commit []model.E2E
 			}
 			break
 		}
-		t.Broken = broken(earlier[t.ID])
+		t.Broken = broken(earlier[t.ID], "")
 	}
 }

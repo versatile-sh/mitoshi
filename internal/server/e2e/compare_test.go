@@ -213,6 +213,31 @@ func TestTheComparisonAndTheFailureStatesAgree(t *testing.T) {
 	}
 }
 
+func TestATestIsBrokenOnTheBranchThePullRequestGoesInto(t *testing.T) {
+	t.Parallel()
+	for base, want := range map[string]bool{"release": true, "main": false} {
+		src := &hub{pull: model.RunPull{Number: 7, Base: base}}
+		of := map[int64]map[string]model.E2EOutcome{9: {"a": model.E2EFailed}}
+		for i, o := range []model.E2EOutcome{model.E2EPassed, model.E2EFailed, model.E2EFailed} {
+			id := int64(i + 1)
+			src.runs = append(src.runs, runOn(id, "e2e", "push", "release", i), runOn(id+3, "e2e", "push", "main", i))
+			of[id], of[id+3] = map[string]model.E2EOutcome{"a": o}, map[string]model.E2EOutcome{"a": model.E2EPassed}
+		}
+		src.rec = outcomes(of)
+		s, _ := setup(t, &src.source, nil)
+		s.cfg.Source = src
+		for _, past := range src.runs {
+			if _, err := s.Report(t.Context(), past); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rep, err := s.Report(t.Context(), runOn(9, "e2e", "pull_request", "topic", 5))
+		if err != nil || rep.Runs[0].Tests[0].Broken != want {
+			t.Errorf("into %s: report = %+v, %v, want broken %v", base, rep, err, want)
+		}
+	}
+}
+
 func TestAPullRequestNobodyCouldLookUpIsAskedForAgain(t *testing.T) {
 	t.Parallel()
 	src := &hub{pullErr: errors.New("offline"), files: []string{"e2e/a.spec.ts"}, runs: []model.Run{runOn(1, "e2e", "push", "release", 1), runOn(2, "e2e", "push", "main", 2)}}

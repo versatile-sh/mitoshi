@@ -233,6 +233,19 @@ func TestTheListsAreTheFailureStates(t *testing.T) {
 	}
 }
 
+func TestATestThatBrokeOnTheBaseBranchIsBroken(t *testing.T) {
+	t.Parallel()
+	for _, class := range []string{model.RefDefault, model.RefOther} {
+		test := made("a", model.E2EFailed)
+		earlier := []model.E2ETestFact{
+			fact(8, "h", class, "a", "", model.E2EFailed, nil), fact(7, "g", class, "a", "", model.E2EFailed, nil), fact(6, "f", class, "a", "", model.E2EPassed, nil),
+		}
+		if Annotate(model.RunRef{ID: 9, Attempt: 1}, []*model.E2ETest{&test}, earlier, nil); !test.Broken || test.Failure != model.E2EFailureKnown {
+			t.Errorf("%s branch: broken %v, failure %q", class, test.Broken, test.Failure)
+		}
+	}
+}
+
 func TestAListKeepsItsWholeCountAndAHundredRows(t *testing.T) {
 	t.Parallel()
 	var tests []model.E2ETest
