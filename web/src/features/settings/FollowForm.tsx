@@ -6,32 +6,51 @@ import { Feedback } from './Feedback'
 import { useSave, type Saver } from './useSave'
 import './follow.css'
 
-type FollowFormProps = { saver: Saver; editable: boolean }
+/** What the name of a repository looks like, shown where one is typed. */
+export const REPO_EXAMPLE = 'owner/repo'
 
-/** Follows one more repository on the running server, with no restart: the server checks that the token can read it and keeps it in its configuration. */
-export const FollowForm = ({ saver, editable }: FollowFormProps) => {
+export type Follow = {
+  name: string
+  setName: (name: string) => void
+  submit: () => void
+  error: string | undefined
+}
+
+/** The name being typed, the request that follows it, and what the server says is wrong with it. */
+export const useFollow = (saver: Saver): Follow => {
   const [name, setName] = useState('')
   const follow = async () => {
     if (await saver.save({ general: { repos: { add: [name.trim()] } } })) setName('')
   }
+  return {
+    name,
+    setName,
+    submit: () => {
+      if (name.trim()) void follow()
+    },
+    error: saver.errors['general.repos.add[0]'] ?? saver.errors['general.repos'],
+  }
+}
+
+type FollowFormProps = { saver: Saver; editable: boolean }
+
+/** Follows one more repository on the running server, with no restart: the server checks that the token can read it and keeps it in its configuration. */
+export const FollowForm = ({ saver, editable }: FollowFormProps) => {
+  const { name, setName, submit, error } = useFollow(saver)
   return (
     <form
       className="follow-form"
       onSubmit={(e) => {
         e.preventDefault()
-        if (name.trim()) void follow()
+        submit()
       }}
     >
-      <Field
-        label="Add by owner/repo"
-        error={saver.errors['general.repos.add[0]'] ?? saver.errors['general.repos']}
-      >
+      <Field label="Repository" error={error}>
         <Input
           mono
           value={name}
-          placeholder="owner/repo"
+          placeholder={REPO_EXAMPLE}
           disabled={!editable || saver.saving}
-          spellCheck={false}
           autoCapitalize="none"
           onChange={(e) => setName(e.target.value)}
         />

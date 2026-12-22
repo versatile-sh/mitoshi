@@ -1,93 +1,161 @@
-import { toProblem } from '../../lib/problem'
-import { Avatar, Banner, Cell, ErrorState, Empty, Skeleton, Switch } from '../../ui'
-import { countLabel, everyOwner, isTicked, toggled, type OrgsDoc } from './orgsModel'
+import { useState } from 'react'
+import { isNotFound, toProblem } from '../../lib/problem'
+import { Avatar, SearchField, Segmented } from '../../ui'
+import { draftStore } from './drafts'
+import { Notice } from './Notice'
+import {
+  changedOwners,
+  countLabel,
+  everyOwner,
+  isTicked,
+  toggled,
+  type OrgsDoc,
+  type OrgsPut,
+} from './orgsModel'
 import { useOrgsQuery, useSaveOrgsMutation } from './orgsApi'
+import { SaveBar } from './SaveBar'
+import { Setting } from './Setting'
+import { Group, Sheet } from './Sheet'
 
-/** The organization choice form for one loaded document. */
-export const OrgsBody = ({ doc }: { doc: OrgsDoc }) => {
-  const [save, state] = useSaveOrgsMutation()
-  const problem = state.error ? toProblem(state.error) : null
-  const everything = doc.selected.length === 0
+const SEARCH_FROM = 8
+
+const drafts = draftStore<string[] | null>(null)
+
+type Saver = { saving: boolean; saved: boolean; error: unknown; save: (put: OrgsPut) => void }
+
+/** The choice of organizations for one loaded document: all of them, or the ticked ones; it waits for Save. */
+export const OrgsBody = ({ doc, saver }: { doc: OrgsDoc; saver: Saver }) => {
+  const [query, setQuery] = useState('')
+  const chosen = drafts.use() ?? doc.selected
+  const all = chosen.length === 0
+  const changes = changedOwners(doc.selected, chosen)
+  const problem = saver.error ? toProblem(saver.error) : null
   const locked = doc.pinned
-  const put = (owners: string[]) => {
-    if (state.isLoading || locked) return
-    void save({ version: doc.version, owners })
-  }
+    ? `Fixed by ${doc.pinnedReason || 'the configuration of the server'}. Change it there.`
+    : ''
+  const shown = doc.owners.filter((o) => o.login.toLowerCase().includes(query.trim().toLowerCase()))
+  const put = (owners: string[]) => drafts.edit(() => owners)
   return (
-    <div className="st-stack">
-      {doc.pinned ? (
-        <Banner tone="info" icon="info">
-          The organizations are fixed by {doc.pinnedReason || 'the server configuration'}. Change it there to
-          edit them here.
-        </Banner>
-      ) : null}
-      {doc.persisted || doc.pinned ? null : (
-        <Banner tone="info" icon="info">
-          This server has no settings database, so the choice is kept in memory and is lost when it restarts.
-        </Banner>
-      )}
-      {doc.ownersError ? <Banner tone="warn">{doc.ownersError}</Banner> : null}
-      {problem ? (
-        <Banner tone="danger">
-          {problem.title}
-          {problem.detail ? `: ${problem.detail}` : ''}
-        </Banner>
-      ) : null}
-      <Switch
-        label="Show every organization"
-        checked={everything && !locked}
-        onChange={(on) => put(on ? [] : everyOwner(doc.owners))}
-      />
-      <ul className="st-orgs" aria-label="Organizations">
-        {doc.owners.map((o) => (
-          <li key={o.login}>
-            <label className="st-org">
-              <input
-                type="checkbox"
-                checked={isTicked(doc.selected, o.login)}
-                disabled={locked}
-                onChange={(e) => put(toggled(doc.selected, o.login, e.target.checked))}
+    <Sheet
+      tab="orgs"
+      locked={locked}
+      onSave={() => {
+        if (changes > 0) saver.save({ version: doc.version, owners: chosen })
+      }}
+      {...(locked
+        ? {}
+        : {
+            foot: (
+              <SaveBar
+                changes={changes}
+                saving={saver.saving}
+                {...(saver.saved ? { saved: 'Saved. The server reads these organizations now.' } : {})}
+                {...(problem ? { problem: problem.detail || problem.title } : {})}
+                {...(doc.persisted ? {} : { rest: 'Kept in memory: lost when the server restarts' })}
+                onDiscard={drafts.clear}
               />
-              <Avatar name={o.login} github />
-              <span className="st-org-name truncate">{o.login}</span>
-              <span className="mono muted st-org-count">{countLabel(o.repos, doc.partial)} repos</span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      <p className="st-hint">
-        {everything
-          ? 'Every organization your token can see is followed. Tick some to follow only those.'
-          : 'Unticked organizations are hidden and no longer polled. Repositories you follow by hand always stay.'}
-        {doc.partial
-          ? ' GitHub returned only the most recently pushed repositories, so counts are a minimum.'
-          : ''}
-      </p>
-    </div>
+            ),
+          })}
+    >
+      <Group title="Follow">
+        <Setting
+          id="orgs"
+          label="Organizations to follow"
+          help={
+            all
+              ? 'Every organization that the token of the server sees, the ones that come later too.'
+              : 'The others are hidden and no longer read. Repositories followed by name always stay.'
+          }
+          aside={doc.ownersError ? <span className="field-error">{doc.ownersError}</span> : null}
+        >
+          <Segmented<'all' | 'some'>
+            label="Organizations to follow"
+            value={all ? 'all' : 'some'}
+            options={[
+              { value: 'all', label: 'Every one' },
+              { value: 'some', label: 'Only some' },
+            ]}
+            onChange={(v) => {
+              if (!locked) put(v === 'all' ? [] : everyOwner(doc.owners))
+            }}
+          />
+        </Setting>
+      </Group>
+      <Group
+        title="Organizations"
+        note={
+          doc.partial
+            ? `${doc.owners.length} seen. GitHub lists only the repositories pushed last, so the counts are a minimum.`
+            : `${doc.owners.length} seen by the token`
+        }
+        {...(doc.owners.length >= SEARCH_FROM
+          ? {
+              tools: (
+                <SearchField
+                  label="Search the organizations"
+                  placeholder="Search by name"
+                  value={query}
+                  onChange={setQuery}
+                />
+              ),
+            }
+          : {})}
+      >
+        <ul className="st-list" aria-label="Organizations">
+          {shown.map((o) => (
+            <li key={o.login}>
+              <label className="st-row st-org">
+                <span className="st-check">
+                  <input
+                    type="checkbox"
+                    checked={all || isTicked(chosen, o.login)}
+                    disabled={locked !== '' || all || (chosen.length === 1 && isTicked(chosen, o.login))}
+                    onChange={(e) => put(toggled(chosen, o.login, e.target.checked))}
+                  />
+                  <Avatar name={o.login} github />
+                  <span className="truncate">{o.login}</span>
+                </span>
+                <span className="muted">
+                  {countLabel(o.repos, doc.partial)}{' '}
+                  {o.repos === 1 && !doc.partial ? 'repository' : 'repositories'}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        {shown.length === 0 ? <p className="st-row muted">No organization has that name.</p> : null}
+      </Group>
+    </Sheet>
   )
 }
 
-/** Settings tab that chooses which GitHub organizations the server shows and polls. */
+/** Settings section that chooses which GitHub organizations the server shows and reads. */
 export const OrgsTab = () => {
   const { data, isLoading, isError, error, refetch } = useOrgsQuery()
+  const [save, state] = useSaveOrgsMutation()
+  if (isLoading) return <Notice tab="orgs" loading />
+  if ((isError && isNotFound(error)) || (!isError && !data))
+    return (
+      <Notice
+        tab="orgs"
+        title="This server follows repositories one by one"
+        why="It does not look for the repositories of an organization by itself, so there is no list to choose from. Start it with --discover to follow whole organizations."
+      />
+    )
+  if (isError || !data) return <Notice tab="orgs" error={error} onRetry={() => void refetch()} />
   return (
-    <Cell
-      size="fill"
-      title="Organizations"
-      info="Which owners of repositories this server shows and polls. A server started with --org, or with discover.orgs in its config, fixes this."
-      meta={data ? <span className="mono muted">{data.owners.length}</span> : undefined}
-    >
-      {isLoading ? (
-        <Skeleton lines={5} />
-      ) : isError ? (
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : data ? (
-        <OrgsBody doc={data} />
-      ) : (
-        <Empty title="No organization list">
-          This server does not discover repositories, so there is nothing to choose from.
-        </Empty>
-      )}
-    </Cell>
+    <OrgsBody
+      doc={data}
+      saver={{
+        saving: state.isLoading,
+        saved: state.isSuccess,
+        error: state.error,
+        save: (put) => {
+          void save(put).then((res) => {
+            if (!('error' in res)) drafts.clear()
+          })
+        },
+      }}
+    />
   )
 }

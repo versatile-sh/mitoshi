@@ -1,191 +1,185 @@
 import { useState } from 'react'
 import { useConfig } from '../../app/config'
-import { useClipboard } from '../../lib/clipboard'
-import { relative } from '../../lib/format'
-import { useNow } from '../../lib/now'
+import { absoluteTime } from '../../lib/format'
 import { toProblem } from '../../lib/problem'
-import type { AppConfig } from '../../model/types'
-import { Badge, Banner, Button, Cell, ChipList, KeyValueList, Meter, Note, type KeyValueItem } from '../../ui'
-import { useIntegrationsQuery } from '../integrations/api'
-import { ApiTokensCell } from '../tokens/ApiTokensCell'
-import { RunSourcesPanel } from '../integrations/Sources'
+import { Button, ChipList, CopyButton, Meter } from '../../ui'
+import { ApiTokens } from '../tokens/ApiTokens'
 import { useRotateIngestTokenMutation } from './api'
 import type { SettingsDoc } from './model'
+import { Fact, Setting } from './Setting'
+import { Group, Sheet } from './Sheet'
 
-const sourceLabel: Record<string, string> = {
-  MITOSHI_TOKEN: 'MITOSHI_TOKEN environment variable',
-  GH_TOKEN: 'GH_TOKEN environment variable',
-  GITHUB_TOKEN: 'GITHUB_TOKEN environment variable',
-  gh: 'gh auth token (GitHub CLI)',
-  app: 'GitHub App installation',
-  none: 'No token',
+const LOW_REQUESTS = 100
+const HIGH_SHARE = 80
+
+const sourceText: Record<string, string> = {
+  MITOSHI_TOKEN: 'The MITOSHI_TOKEN variable of the server',
+  GH_TOKEN: 'The GH_TOKEN variable of the server',
+  GITHUB_TOKEN: 'The GITHUB_TOKEN variable of the server',
+  gh: 'The GitHub CLI (gh auth token)',
+  app: 'The GitHub App of this server',
+  none: 'None. Set MITOSHI_TOKEN, or run gh auth login on the machine of the server.',
 }
 
-const modeLabel: Record<AppConfig['mode'], string> = { local: 'Local', server: 'Team', demo: 'Demo' }
-
-const sessionItems = (c: AppConfig): KeyValueItem[] => [
-  { key: 'mode', value: <Badge tone={c.mode === 'demo' ? 'accent' : 'info'}>{modeLabel[c.mode]}</Badge> },
-  { key: 'user', value: c.user ? c.user : <span className="muted">Not signed in</span> },
-  { key: 'sampler', value: <Badge tone={c.sampler ? 'ok' : 'neutral'}>{c.sampler ? 'On' : 'Off'}</Badge> },
-  ...(c.version ? [{ key: 'version', value: c.version }] : []),
-]
-
-const GitHubToken = ({ doc }: { doc: SettingsDoc }) => {
-  const now = useNow()
-  const gh = doc.tokens.github
-  const used = gh.rateLimit && gh.rateRemaining !== null ? 100 - (gh.rateRemaining / gh.rateLimit) * 100 : 0
-  const tone =
-    gh.rateRemaining === null ? 'neutral' : gh.rateRemaining < 100 ? 'danger' : used > 80 ? 'warn' : 'ok'
+const Requests = ({ left, limit }: { left: number; limit: number | null }) => {
+  const used = limit ? 100 - (left / limit) * 100 : 0
   return (
-    <Cell
-      size="grow"
-      title="GitHub token"
-      info="Where the token comes from and what GitHub says about it. The value is never shown."
-    >
-      <div className="st-stack">
-        {gh.configured ? null : (
-          <Banner tone="warn">
-            No GitHub token found. Set <span className="mono">MITOSHI_TOKEN</span> or run{' '}
-            <span className="mono">gh auth login</span>.
-          </Banner>
-        )}
-        {gh.error ? <Banner tone="warn">{gh.error}</Banner> : null}
-        <KeyValueList
-          items={[
-            {
-              key: 'source',
-              value: (
-                <Badge tone={gh.configured ? 'ok' : 'warn'}>{sourceLabel[gh.source] ?? gh.source}</Badge>
-              ),
-            },
-            {
-              key: 'scopes',
-              value: !gh.scopesKnown ? (
-                <span className="muted">Not reported</span>
-              ) : gh.scopes.length === 0 ? (
-                <span className="muted">None</span>
-              ) : (
-                <ChipList values={gh.scopes} />
-              ),
-              hint: gh.scopesKnown ? '' : 'Fine-grained tokens and Apps report no scopes.',
-            },
-            {
-              key: 'rate limit',
-              value:
-                gh.rateRemaining === null ? (
-                  <span className="muted">Unknown</span>
-                ) : (
-                  <span className="st-rate">
-                    <span className="mono">
-                      {gh.rateRemaining} / {gh.rateLimit ?? '–'}
-                    </span>
-                    <Meter value={used} label="Rate limit used" tone={tone} />
-                  </span>
-                ),
-              hint:
-                gh.rateResetAt && gh.rateRemaining !== null
-                  ? `Resets ${relative(gh.rateResetAt, now).replace(' ago', '') === 'just now' ? 'now' : `at ${new Date(gh.rateResetAt).toLocaleTimeString()}`}`
-                  : '',
-            },
-          ]}
+    <span className="st-meter">
+      <span>
+        <span className="mono">{left.toLocaleString('en-US')}</span>
+        {limit ? ` of ${limit.toLocaleString('en-US')} left this hour` : ' left this hour'}
+      </span>
+      {limit ? (
+        <Meter
+          value={used}
+          label="Part of the limit already used"
+          tone={left < LOW_REQUESTS ? 'danger' : used > HIGH_SHARE ? 'warn' : 'ok'}
         />
-      </div>
-    </Cell>
+      ) : null}
+    </span>
   )
 }
 
-const IngestToken = ({ doc }: { doc: SettingsDoc }) => {
-  const [copied, copy] = useClipboard()
+const GitHub = ({ doc }: { doc: SettingsDoc }) => {
+  const gh = doc.tokens.github
+  return (
+    <Group title="GitHub">
+      <Fact
+        id="github-token"
+        label="Token this server reads GitHub with"
+        help="Its value is never shown."
+        note={
+          gh.error ? (
+            <span className="st-bad">{gh.error}</span>
+          ) : gh.configured ? null : (
+            'Without one, GitHub allows 60 requests an hour and no private repository.'
+          )
+        }
+      >
+        {sourceText[gh.source] ?? gh.source}
+      </Fact>
+      {gh.configured ? (
+        <>
+          <Fact label="What it may do" help="The scopes that GitHub reports for it.">
+            {!gh.scopesKnown ? (
+              'Not reported. Fine-grained tokens and GitHub Apps have permissions, not scopes.'
+            ) : gh.scopes.length === 0 ? (
+              'Public data only'
+            ) : (
+              <ChipList values={gh.scopes} />
+            )}
+          </Fact>
+          <Fact
+            label="Requests left"
+            help="GitHub counts them by the hour."
+            note={
+              gh.rateResetAt && gh.rateRemaining !== null
+                ? `Full again at ${absoluteTime(gh.rateResetAt).local}`
+                : ''
+            }
+          >
+            {gh.rateRemaining === null ? (
+              'Not known yet'
+            ) : (
+              <Requests left={gh.rateRemaining} limit={gh.rateLimit} />
+            )}
+          </Fact>
+        </>
+      ) : null}
+    </Group>
+  )
+}
+
+const Sampler = ({ doc }: { doc: SettingsDoc }) => {
   const [rotate, state] = useRotateIngestTokenMutation()
-  const [confirm, setConfirm] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [done, setDone] = useState(false)
-  const ingest = doc.tokens.ingest
+  const { configured, path, canRotate } = doc.tokens.ingest
   const go = async () => {
-    setConfirm(false)
-    const res = await rotate()
-    setDone(!('error' in res))
+    setAsking(false)
+    setDone(!('error' in (await rotate())))
   }
   return (
-    <Cell
-      size="grow"
-      title="Sampler ingest token"
-      info="Lets a sampler or an MCP session send data to this server. Read from a private file; never shown."
-    >
-      <div className="st-stack">
-        {state.error ? (
-          <Banner tone="danger">{toProblem(state.error).detail || 'The token could not be rotated.'}</Banner>
-        ) : null}
-        {done ? (
-          <Note icon="check">A new token is in the file. Samplers read it again on their next call.</Note>
-        ) : null}
-        <KeyValueList
-          items={[
-            {
-              key: 'state',
-              value: (
-                <Badge tone={ingest.configured ? 'ok' : 'neutral'}>
-                  {ingest.configured ? 'Configured' : 'Not configured'}
-                </Badge>
-              ),
-            },
-            { key: 'token file', value: ingest.path || <span className="muted">Not written</span> },
-          ]}
-        />
-        <div className="st-actions">
-          <Button
-            variant="secondary"
-            icon="copy"
-            disabled={!ingest.path}
-            onClick={() => void copy(ingest.path)}
-          >
-            {copied ? 'Copied' : 'Copy path'}
-          </Button>
-          {confirm ? (
+    <Group title="Sampler">
+      <Fact
+        id="ingest-token"
+        label="Token that samplers send with"
+        help="Lets a sampler, or an MCP client, send measurements to this server."
+        note={configured ? '' : 'It is written when the server starts with a sampler.'}
+      >
+        {path ? (
+          <span className="st-copy">
+            <span className="mono">{path}</span>
+            <CopyButton text={path} subject="path" label={null} />
+          </span>
+        ) : configured ? (
+          'Set in the configuration of the server'
+        ) : (
+          'None'
+        )}
+      </Fact>
+      {configured ? (
+        <Setting
+          id="ingest-rotate"
+          label="Replace the token"
+          help="Writes a new one to the same file. A sampler reads the file again on its next call."
+          {...(canRotate
+            ? {}
+            : { off: 'It comes from the configuration of the server, so it is replaced there.' })}
+          aside={
+            state.error ? (
+              <span className="field-error" role="alert">
+                {toProblem(state.error).detail || 'The token was not replaced.'}
+              </span>
+            ) : done ? (
+              <span role="status">Replaced. The old one no longer works.</span>
+            ) : asking ? (
+              'The old one stops at once.'
+            ) : null
+          }
+        >
+          {asking ? (
             <>
-              <span className="muted">Samplers using the old token stop until they re-read the file.</span>
-              <Button variant="primary" disabled={state.isLoading} onClick={() => void go()}>
-                Rotate now
+              <Button variant="primary" onClick={() => void go()}>
+                Replace now
               </Button>
-              <Button variant="ghost" onClick={() => setConfirm(false)}>
-                Cancel
+              <Button variant="ghost" onClick={() => setAsking(false)}>
+                Keep it
               </Button>
             </>
           ) : (
             <Button
-              variant="secondary"
-              icon="refresh"
-              disabled={!doc.writable || !ingest.canRotate}
-              onClick={() => setConfirm(true)}
+              disabled={!doc.writable || !canRotate || state.isLoading}
+              onClick={() => {
+                setDone(false)
+                setAsking(true)
+              }}
             >
-              Rotate
+              {state.isLoading ? 'Replacing' : 'Replace'}
             </Button>
           )}
-        </div>
-      </div>
-    </Cell>
+        </Setting>
+      ) : null}
+    </Group>
   )
 }
 
+/** The token that reads GitHub, the one that samplers use, and on a team server the tokens of the person. */
 export const TokensTab = ({ doc }: { doc: SettingsDoc }) => {
-  const config = useConfig()
-  const sources = useIntegrationsQuery().data?.sources
+  const { mode } = useConfig()
   return (
-    <div className="st-cols fill-grid">
-      <GitHubToken doc={doc} />
-      <Cell size="grow" title="Session" info="Who you are and how this dashboard is served.">
-        <KeyValueList items={sessionItems(config)} />
-      </Cell>
-      <IngestToken doc={doc} />
-      {config.mode === 'server' ? <ApiTokensCell /> : null}
-      {sources ? (
-        <Cell
-          span="full"
-          title="Run data source"
-          info="Webhook or polling per repository, and the API calls it costs."
-        >
-          <RunSourcesPanel sources={sources} />
-        </Cell>
-      ) : null}
-    </div>
+    <Sheet tab="tokens" locked={doc.writable ? '' : doc.readOnlyReason || 'This server is read only.'}>
+      <GitHub doc={doc} />
+      <Sampler doc={doc} />
+      {mode === 'server' ? (
+        <ApiTokens />
+      ) : (
+        <Group title="Your API tokens">
+          <Fact id="api-tokens" label="API tokens" help="They let a script read this server as you.">
+            None. Your own machine has no accounts; a server for a team gives them out.
+          </Fact>
+        </Group>
+      )}
+    </Sheet>
   )
 }

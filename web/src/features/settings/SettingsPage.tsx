@@ -2,27 +2,19 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { useConfig } from '../../app/config'
 import { go } from '../../app/navigate'
 import { AccessPage, AuditPage, CompliancePage, IntegrationsPage, PolicyPage } from '../../app/pages'
-import { href, isSettingsSection, type SettingsSection, type SettingsTab } from '../../app/route'
+import { href, type SettingsTab } from '../../app/route'
 import { sessionOf } from '../../shell/session'
-import { Cell, ErrorState, NestedPages, Page, SectionTabs, sectionOf, Skeleton, tabIds } from '../../ui'
+import { Cell, NestedPages, Page, SectionTabs, sectionOf, Skeleton, tabIds } from '../../ui'
 import { useSettingsQuery } from './api'
-import { DataTab } from './DataTab'
 import { DetectorsTab } from './DetectorsTab'
 import { DisplayTab } from './DisplayTab'
-import { GeneralTab } from './GeneralTab'
 import type { SettingsDoc } from './model'
+import { Notice } from './Notice'
+import { RepositoriesTab } from './RepositoriesTab'
+import { ServerTab } from './ServerTab'
 import { TokensTab } from './TokensTab'
-import { settingsSectionsFor } from './tabs'
+import { maySeeTab, settingsSectionsFor, settingsTabInfo, type SettingsReader } from './tabs'
 import './settings.css'
-import { GuidedEmpty, docsAction } from '../onboarding/empty'
-
-const sections: Record<SettingsSection, (props: object) => ReactNode> = {
-  integrations: IntegrationsPage,
-  access: AccessPage,
-  audit: AuditPage,
-  policy: PolicyPage,
-  compliance: CompliancePage,
-}
 
 const AiTab = lazy(() => import('./AiTab').then((m) => ({ default: m.AiTab })))
 
@@ -34,75 +26,82 @@ const ExtensionsTab = lazy(() =>
   import('../extensions/ExtensionsTab').then((m) => ({ default: m.ExtensionsTab })),
 )
 
-const panel = (tab: Exclude<SettingsTab, 'ai' | 'cost' | 'orgs' | SettingsSection>, doc: SettingsDoc) => {
-  switch (tab) {
-    case 'general':
-      return <GeneralTab doc={doc} />
-    case 'detectors':
-      return <DetectorsTab doc={doc} />
-    case 'display':
-      return <DisplayTab />
-    case 'data':
-      return <DataTab doc={doc} />
-    default:
-      return <TokensTab doc={doc} />
-  }
+type DocTab = 'general' | 'data' | 'detectors' | 'tokens'
+
+const docTabs: Record<DocTab, (props: { doc: SettingsDoc }) => ReactNode> = {
+  general: RepositoriesTab,
+  data: ServerTab,
+  detectors: DetectorsTab,
+  tokens: TokensTab,
 }
 
-const Settings = ({ tab }: { tab: Exclude<SettingsTab, 'ai' | 'cost' | 'orgs' | SettingsSection> }) => {
+const ownTabs: Partial<Record<SettingsTab, (props: object) => ReactNode>> = {
+  display: DisplayTab,
+  cost: CostTab,
+  orgs: OrgsTab,
+  ai: AiTab,
+}
+
+const oldTabs: Partial<Record<SettingsTab, (props: object) => ReactNode>> = {
+  extensions: ExtensionsTab,
+  integrations: IntegrationsPage,
+  access: AccessPage,
+  policy: PolicyPage,
+  audit: AuditPage,
+  compliance: CompliancePage,
+}
+
+const isDocTab = (tab: SettingsTab): tab is DocTab => tab in docTabs
+
+const FromServer = ({ tab }: { tab: DocTab }) => {
   const { data, isLoading, isError, error, refetch } = useSettingsQuery()
-  if (isLoading)
-    return (
-      <Cell title="Loading">
-        <Skeleton lines={6} />
-      </Cell>
-    )
-  if (isError)
-    return (
-      <Cell title="Settings">
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      </Cell>
-    )
-  if (!data)
-    return (
-      <GuidedEmpty
-        title="Settings unavailable"
-        why="This server version does not expose its settings."
-        action={docsAction('CONFIG.md', 'Read the configuration reference')}
-      />
-    )
-  return panel(tab, data)
-}
-
-const Section = ({ page }: { page: SettingsSection }) => {
-  const Body = sections[page]
+  const Body = docTabs[tab]
+  if (data) return <Body doc={data} />
+  if (isLoading) return <Notice tab={tab} loading />
+  if (isError) return <Notice tab={tab} error={error} onRetry={() => void refetch()} />
   return (
-    <NestedPages value>
-      <Suspense
-        fallback={
-          <Cell title="Loading">
-            <Skeleton lines={6} />
-          </Cell>
-        }
-      >
-        <Body />
-      </Suspense>
-    </NestedPages>
+    <Notice
+      tab={tab}
+      title="Settings are not available"
+      why="This version of the server does not say what it is set to. Update it to read and change its settings here."
+    />
   )
 }
 
-/** Settings of this server and this browser, one tab per concern with its pages behind a switch; the page flows at its natural height. */
+const Closed = ({ tab, who }: { tab: SettingsTab; who: SettingsReader }) => (
+  <Notice
+    tab={tab}
+    title={
+      tab === 'ai' ? 'The assistant is not set up on this server' : 'Only an administrator can open this'
+    }
+    why={
+      tab === 'ai'
+        ? 'The person who runs the server turns it on in its configuration file, under ai. Then an administrator of the organization finds its settings here.'
+        : who.isLocal
+          ? 'It belongs to a server with accounts. This one runs for the person who started it.'
+          : 'Ask an administrator of this server for the admin role, or for the change you need.'
+    }
+  />
+)
+
+const Body = ({ tab, who }: { tab: SettingsTab; who: SettingsReader }) => {
+  if (!maySeeTab(settingsTabInfo(tab), who)) return <Closed tab={tab} who={who} />
+  if (isDocTab(tab)) return <FromServer tab={tab} />
+  const Own = ownTabs[tab]
+  return Own ? (
+    <Suspense fallback={<Notice tab={tab} loading />}>
+      <Own />
+    </Suspense>
+  ) : null
+}
+
+/** Settings of this server and this browser, one section per concern: each opens in the same layout and says why when the person may not use it. */
 export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
   const { isAdmin, adminAi, mode } = sessionOf(useConfig())
-  const isLocal = mode === 'local'
-  const shown: SettingsTab =
-    (tab === 'ai' && !adminAi) ||
-    ((tab === 'cost' || tab === 'orgs') && !isAdmin) ||
-    (tab === 'extensions' && !isAdmin && !isLocal)
-      ? 'general'
-      : tab
-  const groups = settingsSectionsFor(isAdmin, adminAi, shown, isLocal)
-  const ids = tabIds('settings', sectionOf(groups, shown))
+  const who = { isAdmin, adminAi, isLocal: mode === 'local' }
+  const sections = settingsSectionsFor(who, tab)
+  const ids = tabIds('settings', sectionOf(sections, tab))
+  const Old = maySeeTab(settingsTabInfo(tab), who) ? oldTabs[tab] : undefined
   return (
     <Page
       title="Settings"
@@ -112,37 +111,31 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
       <SectionTabs
         label="Settings sections"
         base="settings"
-        value={shown}
-        sections={groups}
+        value={tab}
+        sections={sections}
         onChange={(t) => {
           go(href({ name: 'settings', tab: t }))
         }}
       />
-      <div className="st-panel fill-host" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
-        {shown === 'ai' || shown === 'cost' || shown === 'orgs' || shown === 'extensions' ? (
-          <Suspense
-            fallback={
-              <Cell title="Loading">
-                <Skeleton lines={6} />
-              </Cell>
-            }
-          >
-            {shown === 'ai' ? (
-              <AiTab />
-            ) : shown === 'orgs' ? (
-              <OrgsTab />
-            ) : shown === 'extensions' ? (
-              <ExtensionsTab />
-            ) : (
-              <CostTab />
-            )}
-          </Suspense>
-        ) : isSettingsSection(shown) ? (
-          <Section page={shown} />
-        ) : (
-          <Settings tab={shown} />
-        )}
-      </div>
+      {Old ? (
+        <div className="st-panel fill-host" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
+          <NestedPages value>
+            <Suspense
+              fallback={
+                <Cell title="Loading">
+                  <Skeleton lines={6} />
+                </Cell>
+              }
+            >
+              <Old />
+            </Suspense>
+          </NestedPages>
+        </div>
+      ) : (
+        <div className="st-body" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
+          <Body tab={tab} who={who} />
+        </div>
+      )}
     </Page>
   )
 }

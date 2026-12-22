@@ -1,237 +1,306 @@
-import { useState } from 'react'
-import { isNotFound, toProblem } from '../../lib/problem'
 import { dateTime } from '../../lib/format'
-import {
-  Banner,
-  Button,
-  Cell,
-  ErrorState,
-  Field,
-  Input,
-  KeyValueList,
-  NoAccess,
-  Note,
-  Skeleton,
-  Table,
-  Th,
-  capped,
-} from '../../ui'
+import { isNotFound, toProblem } from '../../lib/problem'
+import { Button, Input } from '../../ui'
 import { useCostPricesQuery, useSaveCostPricesMutation } from './costApi'
-import { draftOf, isDirty, isStale, toPut, type CostDoc, type CostDraft } from './costModel'
+import { changedPrices, dollarsOf, draftOf, isStale, toPut, type CostDoc, type CostDraft } from './costModel'
+import { draftStore } from './drafts'
 import { fieldErrors } from './model'
-
-type Saver = {
-  save: (put: NonNullable<ReturnType<typeof toPut>['put']>) => void
-  saving: boolean
-  saved: boolean
-  error: unknown
-  reload: () => void
-}
-
-const Form = ({ doc, saver }: { doc: CostDoc; saver: Saver }) => {
-  const [draft, setDraft] = useState<CostDraft>(() => draftOf(doc.prices))
-  const built = toPut(doc.version, doc.prices.currency, draft)
-  const dirty = isDirty(doc.prices, draft)
-  const server = saver.error ? fieldErrors(saver.error) : {}
-  const problem = saver.error && Object.keys(server).length === 0 ? toProblem(saver.error) : null
-  const stale = problem !== null && isStale(problem.status, problem.detail)
-  const shown = built.errors
-  const classes = Object.keys(draft.classes).toSorted()
-  const setClass = (k: string, patch: Partial<{ multiplier: string; rate: string }>) =>
-    setDraft((d) => ({ ...d, classes: { ...d.classes, [k]: { ...d.classes[k]!, ...patch } } }))
-  const submit = () => {
-    if (built.put !== null) saver.save(built.put)
-  }
-  return (
-    <Cell
-      title="Price table"
-      span="full"
-      size="flow"
-      reason="An editable form of every runner class: all its fields must be reachable on the page, with one scroller."
-      scroll
-      info="Billable minutes are whole minutes times the multiplier; cost is whole minutes times the rate in dollars per minute. Larger runners are billed per minute at their own rate."
-      meta={<span className="mono muted">v{doc.version}</span>}
-    >
-      <form
-        className="st-stack"
-        onSubmit={(e) => {
-          e.preventDefault()
-          submit()
-        }}
-      >
-        {stale ? (
-          <div className="ai-stale">
-            <Banner tone="warn">{problem.detail}</Banner>
-            <Button icon="refresh" onClick={saver.reload}>
-              Reload the saved table
-            </Button>
-          </div>
-        ) : problem ? (
-          <Banner tone="danger">
-            {problem.title}
-            {problem.detail ? `: ${problem.detail}` : ''}
-          </Banner>
-        ) : null}
-        {server['prices'] ? <Banner tone="danger">{server['prices']}</Banner> : null}
-        {doc.persisted ? null : (
-          <Banner tone="info" icon="info">
-            This server has no settings database, so the table is kept in memory and returns to the list
-            prices when it restarts.
-          </Banner>
-        )}
-        <Table className="st-prices" label="Runner class prices" density="tight">
-          <thead>
-            <tr>
-              <th scope="col">Runner class</th>
-              <Th num tip="Billable minutes per whole minute of the class.">
-                Multiplier
-              </Th>
-              <Th num tip="US dollars per whole minute, up to six decimals.">
-                USD per minute
-              </Th>
-            </tr>
-          </thead>
-          <tbody>
-            {classes.map((k) => {
-              const r = draft.classes[k]!
-              return (
-                <tr key={k}>
-                  <td className="mono">{k}</td>
-                  <td className="col-num">
-                    <Field hideLabel label={`${k} multiplier`} error={shown[`${k}.multiplier`]}>
-                      <Input
-                        mono
-                        inputMode="numeric"
-                        value={r.multiplier}
-                        disabled={saver.saving}
-                        onChange={(e) => setClass(k, { multiplier: e.target.value })}
-                      />
-                    </Field>
-                  </td>
-                  <td className="col-num">
-                    <Field hideLabel label={`${k} dollars per minute`} error={shown[`${k}.rate`]}>
-                      <Input
-                        mono
-                        inputMode="decimal"
-                        value={r.rate}
-                        disabled={saver.saving}
-                        onChange={(e) => setClass(k, { rate: e.target.value })}
-                      />
-                    </Field>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </Table>
-        <Field
-          label="Self-hosted, dollars per minute"
-          hint="Self-hosted minutes are counted apart from the hosted ones. The default is 0."
-          error={shown['self']}
-        >
-          <Input
-            mono
-            inputMode="decimal"
-            value={draft.self}
-            disabled={saver.saving}
-            onChange={(e) => setDraft((d) => ({ ...d, self: e.target.value }))}
-          />
-        </Field>
-        <div className="st-actions">
-          <Button variant="primary" type="submit" disabled={saver.saving || !dirty || built.put === null}>
-            {saver.saving ? 'Saving' : 'Save'}
-          </Button>
-          <Button disabled={saver.saving || !dirty} onClick={() => setDraft(draftOf(doc.prices))}>
-            Discard changes
-          </Button>
-          <Button disabled={saver.saving} onClick={() => setDraft(draftOf(doc.defaults))}>
-            Use the list prices
-          </Button>
-          {saver.saved && !dirty ? (
-            <Note icon="check">Saved. The cost page uses it from the next load.</Note>
-          ) : null}
-        </div>
-      </form>
-    </Cell>
-  )
-}
+import { Notice } from './Notice'
+import { SaveBar } from './SaveBar'
+import { Fact, NumberBox, Setting, Standing } from './Setting'
+import { Group, Sheet } from './Sheet'
 
 const SAVED_ROWS = 5
 
-const About = ({ doc }: { doc: CostDoc }) => {
-  const saved = capped(doc.versions, SAVED_ROWS)
+const byCores = new Intl.Collator('en', { numeric: true })
+
+const drafts = draftStore<CostDraft | null>(null)
+
+const className: Record<string, string> = {
+  linux: 'Linux',
+  windows: 'Windows',
+  macos: 'macOS',
+  'linux-arm': 'Linux on Arm',
+  'macos-large': 'macOS, large',
+  'macos-xl': 'macOS, extra large',
+}
+
+/** The name of a runner class as a person says it; a larger runner says its cores. */
+export const runnerClassName = (key: string): string => {
+  const cores = /^(linux|windows)(-arm)?-(\d+)-cores$/.exec(key)
+  if (cores) return `${className[`${cores[1]}${cores[2] ?? ''}`] ?? cores[1]}, ${cores[3]} cores`
+  return className[key] ?? key
+}
+
+type Saver = { saving: boolean; saved: boolean; error: unknown; reload: () => void }
+
+const Prices = ({
+  doc,
+  draft,
+  errors,
+  disabled,
+}: {
+  doc: CostDoc
+  draft: CostDraft
+  errors: Record<string, string>
+  disabled: boolean
+}) => {
+  const saved = draftOf(doc.prices)
+  const listed = draftOf(doc.defaults)
+  const keys = Object.keys(draft.classes).toSorted(byCores.compare)
+  const set = (k: string, patch: Partial<{ multiplier: string; rate: string }>) =>
+    drafts.edit((d) => {
+      const from = d ?? draft
+      return { ...from, classes: { ...from.classes, [k]: { ...from.classes[k]!, ...patch } } }
+    })
   return (
-    <Cell
-      title="Defaults and history"
-      span="full"
-      size="s"
-      info="The list prices the table starts from, and who changed it."
+    <Group
+      title="GitHub runners"
+      note="The multiplier counts minutes against the free ones of your plan; the price is what a minute costs after them."
     >
-      <KeyValueList
-        items={[
-          {
-            key: 'List prices taken',
-            value: doc.defaultsAsOf,
-            hint: 'GitHub hosted runner list prices, public repository discounts not applied.',
-          },
-          { key: 'Source', value: doc.defaultsSource },
-          { key: 'Unit', value: `${doc.microsPerUnit.toLocaleString('en-US')} micro-dollars to the dollar` },
-          {
-            key: 'Saved versions',
-            value:
-              doc.versions.length === 0
-                ? 'none yet'
-                : saved.rows
-                    .map((v) => `v${v.version} by ${v.actor} on ${dateTime(Date.parse(v.createdAt))}`)
-                    .join('; ') + (saved.hidden > 0 ? `; ${saved.hidden} older` : ''),
-          },
-        ]}
-      />
-    </Cell>
+      <div className="st-row st-heads" id="set-prices" aria-hidden>
+        <span>Runner</span>
+        <span className="st-price">
+          <span>Multiplier</span>
+          <span>USD per minute</span>
+        </span>
+        <span className="st-aside">GitHub list price</span>
+      </div>
+      {keys.map((k) => {
+        const row = draft.classes[k]!
+        const was = saved.classes[k]
+        const list = listed.classes[k]
+        const moved =
+          was !== undefined && (was.multiplier !== row.multiplier.trim() || was.rate !== row.rate.trim())
+        const error = errors[`${k}.multiplier`] ?? errors[`${k}.rate`]
+        const name = runnerClassName(k)
+        return (
+          <Setting
+            key={k}
+            id={`price-${k}`}
+            label={name}
+            aside={
+              <Standing
+                error={error}
+                was={moved ? `${was.multiplier} × $${was.rate}` : undefined}
+                {...(list ? { facts: `${list.multiplier} × $${list.rate}` } : {})}
+                backLabel="Use the list price"
+                custom={list !== undefined && (list.multiplier !== row.multiplier || list.rate !== row.rate)}
+                disabled={disabled}
+                onReset={() => {
+                  const back = moved ? was : list
+                  if (back) set(k, back)
+                }}
+              />
+            }
+          >
+            <span className="st-price">
+              <Input
+                mono
+                aria-label={`${name}, multiplier`}
+                inputMode="numeric"
+                value={row.multiplier}
+                disabled={disabled}
+                aria-invalid={errors[`${k}.multiplier`] ? true : undefined}
+                onChange={(e) => set(k, { multiplier: e.target.value })}
+              />
+              <Input
+                mono
+                aria-label={`${name}, dollars per minute`}
+                inputMode="decimal"
+                value={row.rate}
+                disabled={disabled}
+                aria-invalid={errors[`${k}.rate`] ? true : undefined}
+                onChange={(e) => set(k, { rate: e.target.value })}
+              />
+            </span>
+          </Setting>
+        )
+      })}
+    </Group>
   )
 }
 
-/** Admin tab for the CI price table: multipliers and dollars per minute per runner class, the self-hosted rate, the date the list prices were taken and the saved versions. */
+const Own = ({
+  doc,
+  draft,
+  error,
+  disabled,
+}: {
+  doc: CostDoc
+  draft: CostDraft
+  error: string | undefined
+  disabled: boolean
+}) => {
+  const was = dollarsOf(doc.prices.selfHostedRateMicros)
+  const usual = dollarsOf(doc.defaults.selfHostedRateMicros)
+  const moved = draft.self.trim() !== was
+  const set = (self: string) => drafts.edit((d) => ({ ...(d ?? draft), self }))
+  return (
+    <Group title="Your own runners">
+      <Setting
+        id="self-hosted"
+        label="Self-hosted runner"
+        help="GitHub charges nothing for them; put here what a minute costs you."
+        htmlFor="price-self"
+        aside={
+          <Standing
+            error={error}
+            was={moved ? `$${was}` : undefined}
+            facts={`Default $${usual}`}
+            custom={draft.self.trim() !== usual}
+            disabled={disabled}
+            onReset={() => set(moved ? was : usual)}
+          />
+        }
+      >
+        <NumberBox
+          id="price-self"
+          value={draft.self}
+          unit="USD per minute"
+          step="any"
+          invalid={error !== undefined}
+          disabled={disabled}
+          onChange={set}
+        />
+      </Setting>
+    </Group>
+  )
+}
+
+const Source = ({ doc }: { doc: CostDoc }) => (
+  <Group title="Where they come from">
+    <Fact
+      id="price-source"
+      label="GitHub list prices"
+      help="The discount for public repositories is not applied."
+      note={`Taken on ${doc.defaultsAsOf}`}
+    >
+      {doc.defaultsSource}
+    </Fact>
+    <Fact
+      label="Saved tables"
+      help={
+        doc.persisted
+          ? 'Who changed the prices, the latest first.'
+          : 'This server keeps the table in memory only.'
+      }
+      note={doc.persisted ? '' : 'It goes back to the list prices when the server restarts.'}
+    >
+      {doc.versions.length === 0 ? (
+        'None yet. The list prices are in use.'
+      ) : (
+        <ul className="st-lines">
+          {doc.versions.slice(0, SAVED_ROWS).map((v) => (
+            <li key={v.version}>
+              {v.actor}, {dateTime(Date.parse(v.createdAt))}
+            </li>
+          ))}
+          {doc.versions.length > SAVED_ROWS ? (
+            <li className="muted">{doc.versions.length - SAVED_ROWS} older</li>
+          ) : null}
+        </ul>
+      )}
+    </Fact>
+  </Group>
+)
+
+/** The price table of one loaded document; what is typed waits for Save. */
+export const CostTable = ({
+  doc,
+  saver,
+  onSave,
+}: {
+  doc: CostDoc
+  saver: Saver
+  onSave: (put: NonNullable<ReturnType<typeof toPut>['put']>) => void
+}) => {
+  const draft = drafts.use() ?? draftOf(doc.prices)
+  const built = toPut(doc.version, doc.prices.currency, draft)
+  const server = saver.error ? fieldErrors(saver.error) : {}
+  const problem = saver.error && Object.keys(server).length === 0 ? toProblem(saver.error) : null
+  const stale = problem !== null && isStale(problem.status, problem.detail)
+  const wrong = Object.keys(built.errors).length
+  const changes = changedPrices(doc.prices, draft)
+  const said = problem ? problem.detail || problem.title : (server['prices'] ?? '')
+  return (
+    <Sheet
+      tab="cost"
+      onSave={() => {
+        if (built.put !== null && changes > 0) onSave(built.put)
+      }}
+      foot={
+        <SaveBar
+          changes={changes}
+          wrong={wrong}
+          saving={saver.saving}
+          {...(saver.saved ? { saved: 'Saved. The cost pages use it from now on.' } : {})}
+          {...(said ? { problem: said } : {})}
+          onDiscard={drafts.clear}
+          more={
+            stale ? (
+              <Button onClick={saver.reload}>Load the saved table</Button>
+            ) : (
+              <Button
+                variant="ghost"
+                disabled={saver.saving || changedPrices(doc.defaults, draft) === 0}
+                onClick={() => drafts.edit(() => draftOf(doc.defaults))}
+              >
+                Use the GitHub list prices
+              </Button>
+            )
+          }
+        />
+      }
+    >
+      <Prices doc={doc} draft={draft} errors={built.errors} disabled={saver.saving} />
+      <Own doc={doc} draft={draft} error={built.errors['self']} disabled={saver.saving} />
+      <Source doc={doc} />
+    </Sheet>
+  )
+}
+
+/** The price of a runner minute: multiplier and dollars of every GitHub runner, the price of a self-hosted one, and where the numbers come from. */
 export const CostTab = () => {
   const { data, isLoading, isError, error, refetch } = useCostPricesQuery()
   const [save, state] = useSaveCostPricesMutation()
-  if (isLoading)
-    return (
-      <Cell title="Loading" size="s">
-        <Skeleton lines={6} />
-      </Cell>
-    )
+  if (isLoading) return <Notice tab="cost" loading />
   if (isError)
     return isNotFound(error) ? (
-      <NoAccess cell="CI prices" what="the CI price table" need="Changing settings" roles="admin" />
+      <Notice
+        tab="cost"
+        title="Only an administrator sees the prices"
+        why="Ask an administrator of this server for the admin role, or for the change you need."
+      />
     ) : (
-      <Cell title="CI prices" size="s">
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      </Cell>
+      <Notice tab="cost" error={error} onRetry={() => void refetch()} />
     )
   if (!data)
     return (
-      <Cell title="CI prices" size="s">
-        <Note icon="info">This server version does not expose the CI price table.</Note>
-      </Cell>
+      <Notice
+        tab="cost"
+        title="No price table"
+        why="This version of the server has none. Update it to change the prices here."
+      />
     )
   return (
-    <div className="st-stack">
-      <Form
-        key={`${data.version}:${data.digest}`}
-        doc={data}
-        saver={{
-          save: (put) => void save(put),
-          saving: state.isLoading,
-          saved: state.isSuccess,
-          error: state.error,
-          reload: () => {
-            state.reset()
-            void refetch()
-          },
-        }}
-      />
-      <About doc={data} />
-    </div>
+    <CostTable
+      doc={data}
+      saver={{
+        saving: state.isLoading,
+        saved: state.isSuccess,
+        error: state.error,
+        reload: () => {
+          state.reset()
+          drafts.clear()
+          void refetch()
+        },
+      }}
+      onSave={(put) => {
+        void save(put).then((res) => {
+          if (!('error' in res)) drafts.clear()
+        })
+      }}
+    />
   )
 }

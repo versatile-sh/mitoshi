@@ -1,119 +1,48 @@
-import { useState } from 'react'
-import { microUsd } from '../../lib/format'
+import { microUsd, plural } from '../../lib/format'
 import { isNotFound, toProblem } from '../../lib/problem'
 import { LOCAL_ORG } from '../../lib/workspace'
-import {
-  Badge,
-  Banner,
-  Button,
-  Cell,
-  ErrorState,
-  KeyValueList,
-  NoAccess,
-  Note,
-  SelectField,
-  Segmented,
-  Skeleton,
-  Switch,
-  TextField,
-  Tip,
-} from '../../ui'
+import { Button, Input, Segmented } from '../../ui'
 import { useActiveOrg } from '../workspace/org'
 import { useAdminAiQuery, useSaveAdminAiMutation } from './aiApi'
 import {
+  changedFields,
   classCopy,
   dataClasses,
+  draftErrors,
   draftOf,
-  isDirty,
   isStale,
-  modelAfterSwitch,
-  modelsOf,
+  localityText,
+  modelChoice,
+  modelChoices,
   reachesAll,
   tenantParam,
   toPut,
   type AiAudit,
-  type AiPut,
   type AiDoc,
   type AiDraft,
-  type DataClass,
+  type AiPut,
 } from './aiModel'
+import { Choice } from './Choice'
+import { draftStore } from './drafts'
 import { fieldErrors } from './model'
+import { Notice } from './Notice'
+import { SaveBar } from './SaveBar'
+import { Fact, NumberBox, Setting, Standing } from './Setting'
+import { Group, Sheet } from './Sheet'
+import { Ticks } from './Ticks'
 
-const localityLook = (locality: string): { tone: 'warn' | 'ok' | 'neutral'; label: string } =>
-  locality === 'private'
-    ? { tone: 'ok', label: 'Private: prompts stay in the operator network' }
-    : locality === 'external'
-      ? { tone: 'warn', label: 'External: prompts leave the operator network' }
-      : { tone: 'neutral', label: locality || 'Unknown locality' }
-
-const OperatorCell = ({ doc }: { doc: AiDoc }) => {
-  const { operator } = doc
-  return (
-    <Cell
-      title="Operator"
-      info="Set in the server configuration and read only here. It is the ceiling every organization stays under."
-      meta={
-        <Badge tone={operator.enabled ? 'ok' : 'neutral'}>
-          {operator.enabled ? 'Assistant on' : 'Assistant off'}
-        </Badge>
-      }
-    >
-      <div className="st-stack">
-        {operator.enabled ? null : (
-          <Banner tone="info" icon="info">
-            The operator has not turned the assistant on in the server configuration, so no organization can
-            use it yet.
-          </Banner>
-        )}
-        <ul className="ai-providers">
-          {operator.providers.length === 0 ? (
-            <li className="muted">No provider is configured.</li>
-          ) : (
-            operator.providers.map((p) => {
-              const look = localityLook(p.locality)
-              return (
-                <li key={p.id} className="ai-provider">
-                  <span className="ai-provider-name mono">{p.id}</span>
-                  <Tip tip={look.label}>
-                    <Badge tone={look.tone}>{p.locality || 'unknown'}</Badge>
-                  </Tip>
-                  <span className="ai-provider-models muted">{p.models.join(', ')}</span>
-                </li>
-              )
-            })
-          )}
-        </ul>
-        <KeyValueList
-          items={[
-            {
-              key: 'Default model',
-              value:
-                operator.defaultModel === ''
-                  ? 'none'
-                  : `${operator.defaultProvider} / ${operator.defaultModel}`,
-            },
-            { key: 'Budget per user, per day', value: microUsd(operator.userDayMicroUsd) },
-            { key: 'Budget per organization, per day', value: microUsd(operator.tenantDayMicroUsd) },
-            {
-              key: 'Tool calls per answer',
-              value: String(operator.maxToolCalls),
-              hint: 'After this many the answer stops with a note.',
-            },
-            { key: 'Seconds per answer', value: String(operator.turnSeconds) },
-            { key: 'Tokens per answer', value: String(operator.maxTurnTokens) },
-            { key: 'Questions per minute', value: String(operator.requestsPerMinute) },
-            { key: 'Answers at once', value: String(operator.activeTurns) },
-          ]}
-        />
-      </div>
-    </Cell>
-  )
-}
+const OPERATOR_OFF =
+  'The server has no assistant yet. Its operator turns it on under ai in the configuration file.'
 
 const auditOptions: { value: AiAudit; label: string }[] = [
-  { value: 'digest', label: 'Digest only' },
+  { value: 'digest', label: 'A fingerprint' },
   { value: 'full', label: 'Redacted text' },
 ]
+
+const drafts = draftStore<Record<string, AiDraft>>({})
+
+const dropDraft = (tenant: string): void =>
+  drafts.edit((all) => Object.fromEntries(Object.entries(all).filter(([t]) => t !== tenant)))
 
 type Saver = {
   save: (put: AiPut) => void
@@ -123,208 +52,331 @@ type Saver = {
   reload: () => void
 }
 
-const OrgForm = ({ doc, saver }: { doc: AiDoc; saver: Saver }) => {
-  const [draft, setDraft] = useState<AiDraft>(() => draftOf(doc.setting))
-  const { operator } = doc
-  const put = toPut(doc.version, draft)
-  const dirty = isDirty(doc, draft)
-  const errors = saver.error ? fieldErrors(saver.error) : {}
-  const problem = saver.error && Object.keys(errors).length === 0 ? toProblem(saver.error) : null
-  const stale = problem !== null && isStale(problem.status, problem.detail)
-  const locked = !operator.enabled || saver.saving
-  const placeError = errors['provider'] ?? errors['model']
-  const all = reachesAll(operator, draft.provider)
-  const set = (patch: Partial<AiDraft>) => setDraft((d) => ({ ...d, ...patch }))
-  const providerOptions = [
-    { value: '', label: 'Choose a provider' },
-    ...operator.providers.map((p) => ({ value: p.id, label: p.id })),
-  ]
-  const modelOptions = [
-    { value: '', label: 'Choose a model' },
-    ...modelsOf(operator, draft.provider).map((m) => ({ value: m, label: m })),
-  ]
-  const toggleClass = (c: DataClass, on: boolean) =>
-    set({ classes: on ? [...draft.classes, c] : draft.classes.filter((x) => x !== c) })
-  const submit = () => {
-    if (put !== null) saver.save(put)
-  }
+type PartProps = {
+  doc: AiDoc
+  draft: AiDraft
+  moved: readonly string[]
+  errors: Partial<Record<string, string>>
+  busy: boolean
+  set: (patch: Partial<AiDraft>) => void
+}
+
+const Errors = ({ text }: { text: string | undefined }) =>
+  text ? (
+    <span className="field-error" role="alert">
+      {text}
+    </span>
+  ) : null
+
+const Use = ({ doc, draft, errors, busy, set }: PartProps) => {
+  const provider = doc.operator.providers.find((p) => p.id === draft.provider)
   return (
-    <Cell
-      title={doc.tenant === '' ? 'This organization' : doc.tenant}
-      info="Whether this organization may use the assistant, with which model, what data it may see and how long conversations are kept."
-      meta={<span className="mono muted">v{doc.version}</span>}
-    >
-      <form
-        className="st-stack"
-        onSubmit={(e) => {
-          e.preventDefault()
-          submit()
-        }}
+    <Group title={doc.tenant ? `Use in ${doc.tenant}` : 'Use'}>
+      <Setting
+        id="ai-allow"
+        label="People may ask the assistant"
+        help="It answers from the runs that each person may already see."
       >
-        {stale ? (
-          <div className="ai-stale">
-            <Banner tone="warn">{problem.detail}</Banner>
-            <Button icon="refresh" onClick={saver.reload}>
-              Reload the saved setting
-            </Button>
-          </div>
-        ) : problem ? (
-          <Banner tone="danger">
-            {problem.title}
-            {problem.detail ? `: ${problem.detail}` : ''}
-          </Banner>
-        ) : null}
-        <fieldset className="ai-fields" disabled={locked}>
-          <Switch
-            label="Allow the assistant for this organization"
+        <label className="st-tick">
+          <input
+            type="checkbox"
             checked={draft.enabled}
-            onChange={(enabled) => set({ enabled })}
+            disabled={busy}
+            onChange={(e) => set({ enabled: e.target.checked })}
           />
-          <div className="st-grid2">
-            <SelectField
-              label="Provider"
-              value={draft.provider}
-              options={providerOptions}
-              onChange={(provider) =>
-                set({ provider, model: modelAfterSwitch(operator, provider, draft.model) })
-              }
-            />
-            <SelectField
-              label="Model"
-              value={draft.model}
-              options={modelOptions}
-              onChange={(model) => set({ model })}
-            />
-          </div>
-          {placeError ? (
-            <p className="field-error" role="alert">
-              {placeError}
-            </p>
-          ) : null}
-          <fieldset className="ai-classes">
-            <legend className="field-label">Data the assistant may send to an external provider</legend>
-            {dataClasses.map((c) => (
-              <div key={c} className="ai-class">
-                <Switch
-                  label={classCopy[c].label}
-                  checked={all || draft.classes.includes(c)}
-                  onChange={(on) => !all && toggleClass(c, on)}
-                />
-                <span className="ai-class-hint muted">{classCopy[c].hint}</span>
-              </div>
-            ))}
-            {all ? (
-              <Note icon="info">
-                A private provider keeps prompts in the operator network, so it receives every class.
-              </Note>
-            ) : null}
-            {errors['classes'] ? (
-              <p className="field-error" role="alert">
-                {errors['classes']}
-              </p>
-            ) : null}
-          </fieldset>
-          <div className="st-grid2">
-            <TextField
-              mono
-              label="Budget per user, per day (USD)"
-              hint={`Empty uses the operator budget of ${microUsd(operator.userDayMicroUsd)}. It can only be lower.`}
-              error={errors['budgets.user_day_micro_usd']}
-              inputMode="decimal"
-              value={draft.userUsd}
-              disabled={locked}
-              onChange={(v) => set({ userUsd: v })}
-            />
-            <TextField
-              mono
-              label="Budget for the organization, per day (USD)"
-              hint={`Empty uses the operator budget of ${microUsd(operator.tenantDayMicroUsd)}.`}
-              error={errors['budgets.tenant_day_micro_usd']}
-              inputMode="decimal"
-              value={draft.tenantUsd}
-              disabled={locked}
-              onChange={(v) => set({ tenantUsd: v })}
-            />
-            <TextField
-              mono
-              label="Keep conversations, days"
-              hint={`1 to ${doc.retentionMax}, default ${doc.retentionDefault}.`}
-              error={errors['retention_days']}
-              inputMode="numeric"
-              value={draft.retention}
-              disabled={locked}
-              onChange={(v) => set({ retention: v })}
-            />
-          </div>
-          <Segmented
-            label="What the audit log keeps of a conversation"
-            value={draft.audit}
-            options={auditOptions}
-            onChange={(audit) => set({ audit })}
-          />
-          {errors['audit_content'] ? (
-            <p className="field-error" role="alert">
-              {errors['audit_content']}
-            </p>
-          ) : null}
-        </fieldset>
-        <div className="st-actions">
-          <Button variant="primary" type="submit" disabled={locked || !dirty || put === null}>
-            {saver.saving ? 'Saving' : 'Save'}
-          </Button>
-          <Button disabled={locked || !dirty} onClick={() => setDraft(draftOf(doc.setting))}>
-            Discard changes
-          </Button>
-          {saver.saved && !dirty ? <Note icon="check">Saved. It applies to the next question.</Note> : null}
-        </div>
-      </form>
-    </Cell>
+          <span>Allow it in this organization</span>
+        </label>
+      </Setting>
+      <Setting
+        id="ai-model"
+        label="Model"
+        help="The one that answers. The operator of the server chooses the list."
+        opens
+        aside={
+          errors['model'] ? (
+            <Errors text={errors['model']} />
+          ) : provider ? (
+            localityText(provider.locality)
+          ) : null
+        }
+      >
+        <Choice
+          label="Model"
+          placeholder="Choose a model"
+          value={modelChoice(draft.provider, draft.model)}
+          options={modelChoices(doc.operator)}
+          onSelect={(v) => {
+            const option = modelChoices(doc.operator).find((o) => o.value === v)
+            if (option) set({ provider: option.provider, model: option.model })
+          }}
+        />
+      </Setting>
+    </Group>
   )
 }
 
-/** Settings of the AI assistant: the operator's ceiling, read only, and this organization's own opt-in, model, data classes, budgets and retention. */
+const Sees = ({ doc, draft, errors, busy, set }: PartProps) => {
+  const all = reachesAll(doc.operator, draft.provider)
+  return (
+    <Group title="What it may see">
+      <Setting
+        id="ai-data"
+        label="Data sent with a question"
+        help={
+          all
+            ? 'The model runs in the network of this server, so it receives everything.'
+            : 'The model runs outside your network. Leave out what may not go there.'
+        }
+        aside={<Errors text={errors['classes']} />}
+      >
+        <Ticks
+          label="Data sent with a question"
+          options={dataClasses.map((c) => ({ value: c, ...classCopy[c] }))}
+          values={all ? dataClasses : draft.classes}
+          disabled={all || busy}
+          onToggle={(c, on) =>
+            set({ classes: on ? [...draft.classes, c] : draft.classes.filter((x) => x !== c) })
+          }
+        />
+      </Setting>
+    </Group>
+  )
+}
+
+const Limits = ({ doc, draft, moved, errors, busy, set }: PartProps) => {
+  const saved = draftOf(doc.setting)
+  const money = (id: string, key: 'userUsd' | 'tenantUsd', label: string, ceiling: number, help: string) => (
+    <Setting
+      id={id}
+      label={label}
+      help={help}
+      htmlFor={`${id}-box`}
+      aside={
+        <Standing
+          error={errors[key]}
+          was={moved.includes(key) ? (saved[key] ? `$${saved[key]}` : 'the budget of the server') : undefined}
+          facts={`At most ${microUsd(ceiling)}, the budget of the server`}
+          backLabel="Use the budget of the server"
+          custom={saved[key] !== ''}
+          disabled={busy}
+          onReset={() => set({ [key]: moved.includes(key) ? saved[key] : '' })}
+        />
+      }
+    >
+      <span className="st-num">
+        <Input
+          mono
+          id={`${id}-box`}
+          inputMode="decimal"
+          value={draft[key]}
+          placeholder={String(ceiling / 1_000_000)}
+          disabled={busy}
+          aria-invalid={errors[key] ? true : undefined}
+          onChange={(e) => set({ [key]: e.target.value })}
+        />
+        <span className="st-unit">USD a day</span>
+      </span>
+    </Setting>
+  )
+  return (
+    <Group title="Limits">
+      {money(
+        'ai-budget',
+        'userUsd',
+        'Budget of each person',
+        doc.operator.userDayMicroUsd,
+        'After it, the assistant waits until the next day.',
+      )}
+      {money(
+        'ai-budget-org',
+        'tenantUsd',
+        'Budget of the organization',
+        doc.operator.tenantDayMicroUsd,
+        'For all its people together.',
+      )}
+      <Setting
+        id="ai-keep"
+        label="Keep conversations for"
+        help="Then they are deleted."
+        htmlFor="ai-keep-box"
+        aside={
+          <Standing
+            error={errors['retention']}
+            was={moved.includes('retention') ? saved.retention : undefined}
+            facts={`Default ${doc.retentionDefault}, at most ${doc.retentionMax}`}
+            custom={saved.retention !== String(doc.retentionDefault)}
+            disabled={busy}
+            onReset={() =>
+              set({ retention: moved.includes('retention') ? saved.retention : String(doc.retentionDefault) })
+            }
+          />
+        }
+      >
+        <NumberBox
+          id="ai-keep-box"
+          value={draft.retention}
+          unit="days"
+          invalid={Boolean(errors['retention'])}
+          disabled={busy}
+          onChange={(retention) => set({ retention })}
+        />
+      </Setting>
+      <Setting
+        id="ai-audit"
+        label="What the audit log keeps"
+        help="A fingerprint proves that a conversation took place without its words."
+        aside={<Errors text={errors['audit']} />}
+      >
+        <Segmented<AiAudit>
+          label="What the audit log keeps"
+          value={draft.audit}
+          options={auditOptions}
+          onChange={(audit) => set({ audit })}
+        />
+      </Setting>
+    </Group>
+  )
+}
+
+const Operator = ({ doc }: { doc: AiDoc }) => {
+  const { operator } = doc
+  return (
+    <Group
+      title="Set by the operator"
+      note="In the configuration file of the server, for every organization."
+    >
+      <Fact label="Models offered">
+        {operator.providers.length === 0 ? (
+          'None'
+        ) : (
+          <ul className="st-lines">
+            {operator.providers.map((p) => (
+              <li key={p.id}>
+                <span className="mono">{p.id}</span>: <span className="mono">{p.models.join(', ')}</span>{' '}
+                <span className="muted">{localityText(p.locality)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Fact>
+      <Fact label="One answer may use" help="Past any of them the answer stops and says so.">
+        {plural(operator.maxToolCalls, 'look-up')}, {plural(operator.turnSeconds, 'second')} and{' '}
+        {operator.maxTurnTokens.toLocaleString('en-US')} tokens
+      </Fact>
+      <Fact label="One person may ask">
+        {plural(operator.requestsPerMinute, 'question')} a minute, {operator.activeTurns} at once
+      </Fact>
+    </Group>
+  )
+}
+
+const serverErrors: Record<string, keyof AiDraft> = {
+  provider: 'model',
+  model: 'model',
+  classes: 'classes',
+  'budgets.user_day_micro_usd': 'userUsd',
+  'budgets.tenant_day_micro_usd': 'tenantUsd',
+  retention_days: 'retention',
+  audit_content: 'audit',
+}
+
+/** The setting of one organization; what is chosen waits for Save. */
+export const AiForm = ({ doc, saver }: { doc: AiDoc; saver: Saver }) => {
+  const draft = drafts.use()[doc.tenant] ?? draftOf(doc.setting)
+  const moved = changedFields(doc, draft)
+  const wrong = draftErrors(doc, draft)
+  const refused = saver.error ? fieldErrors(saver.error) : {}
+  const problem = saver.error && Object.keys(refused).length === 0 ? toProblem(saver.error) : null
+  const stale = problem !== null && isStale(problem.status, problem.detail)
+  const locked = doc.operator.enabled ? '' : OPERATOR_OFF
+  const part: PartProps = {
+    doc,
+    draft,
+    moved,
+    busy: saver.saving,
+    errors: {
+      ...Object.fromEntries(
+        Object.entries(refused).map(([field, text]) => [serverErrors[field] ?? field, text]),
+      ),
+      ...wrong,
+    },
+    set: (patch) => drafts.edit((all) => ({ ...all, [doc.tenant]: { ...draft, ...patch } })),
+  }
+  return (
+    <Sheet
+      tab="ai"
+      locked={locked}
+      onSave={() => {
+        const put = toPut(doc.version, draft)
+        if (put && moved.length > 0 && Object.keys(wrong).length === 0) saver.save(put)
+      }}
+      {...(locked
+        ? {}
+        : {
+            foot: (
+              <SaveBar
+                changes={moved.length}
+                wrong={moved.length > 0 ? Object.keys(wrong).length : 0}
+                saving={saver.saving}
+                {...(saver.saved ? { saved: 'Saved. The next question uses it.' } : {})}
+                {...(problem ? { problem: problem.detail || problem.title } : {})}
+                onDiscard={() => dropDraft(doc.tenant)}
+                {...(stale ? { more: <Button onClick={saver.reload}>Load the saved setting</Button> } : {})}
+              />
+            ),
+          })}
+    >
+      <Use {...part} />
+      <Sees {...part} />
+      <Limits {...part} />
+      <Operator doc={doc} />
+    </Sheet>
+  )
+}
+
+/** Settings of the assistant: whether this organization uses it, with which model, what it may see and what it may cost; the operator's own limits are read only. */
 export const AiTab = () => {
   const org = useActiveOrg()
   const tenant = tenantParam(org, LOCAL_ORG)
   const { data, isLoading, isError, error, refetch } = useAdminAiQuery({ tenant })
   const [save, state] = useSaveAdminAiMutation()
-  if (isLoading)
+  if (isLoading) return <Notice tab="ai" loading />
+  if (isError && isNotFound(error))
     return (
-      <Cell title="Loading">
-        <Skeleton lines={6} />
-      </Cell>
+      <Notice
+        tab="ai"
+        title="Only an administrator of the organization can open this"
+        why="Ask an administrator for the admin role, or for the change you need."
+      />
     )
-  if (isError)
-    return isNotFound(error) ? (
-      <NoAccess cell="Assistant" what="the assistant settings" need="Managing the assistant" roles="admin" />
-    ) : (
-      <Cell title="Assistant">
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      </Cell>
-    )
+  if (isError) return <Notice tab="ai" error={error} onRetry={() => void refetch()} />
   if (!data)
     return (
-      <Cell title="Assistant">
-        <Note icon="info">This server version does not expose the assistant settings.</Note>
-      </Cell>
-    )
-  return (
-    <div className="st-cols fill-grid">
-      <OperatorCell doc={data} />
-      <OrgForm
-        key={`${data.tenant}:${data.version}`}
-        doc={data}
-        saver={{
-          save: (put) => void save({ tenant, put }),
-          saving: state.isLoading,
-          saved: state.isSuccess,
-          error: state.error,
-          reload: () => {
-            state.reset()
-            void refetch()
-          },
-        }}
+      <Notice
+        tab="ai"
+        title="The assistant is not available"
+        why="This version of the server has none. Update it to use the assistant."
       />
-    </div>
+    )
+  const drop = () => dropDraft(data.tenant)
+  return (
+    <AiForm
+      doc={data}
+      saver={{
+        save: (put) => {
+          void save({ tenant, put }).then((res) => {
+            if (!('error' in res)) drop()
+          })
+        },
+        saving: state.isLoading,
+        saved: state.isSuccess,
+        error: state.error,
+        reload: () => {
+          state.reset()
+          drop()
+          void refetch()
+        },
+      }}
+    />
   )
 }
