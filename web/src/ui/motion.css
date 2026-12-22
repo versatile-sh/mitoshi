@@ -16,12 +16,6 @@
     transform: translateY(-2px);
   }
 }
-@keyframes page-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-}
 @keyframes fade-up {
   from {
     opacity: 0;
@@ -35,13 +29,7 @@
 @keyframes view-in {
   from {
     opacity: 0;
-    transform: translate(var(--vt-x, 0px), var(--vt-y, 8px));
-  }
-}
-@keyframes view-out {
-  to {
-    opacity: 0;
-    transform: translate(calc(var(--vt-x, 0px) * -1), calc(var(--vt-y, 8px) * -1));
+    transform: translateY(8px);
   }
 }
 .tip[data-closing][data-placement] {
@@ -49,13 +37,6 @@
 }
 .shell-content > .page,
 .shell-content > main {
-  animation: page-in var(--duration-page) var(--ease-settle) backwards;
-}
-.cell-body > *,
-.section-tools > .segmented-host,
-.stat-sub,
-.stat > .spark,
-.stat-gauge {
   animation: fade-up var(--duration-in) var(--ease-settle) backwards;
 }
 [data-ghost],
@@ -65,37 +46,6 @@
 }
 [data-ghost] {
   pointer-events: none;
-}
-html[data-vt] {
-  view-transition-name: none;
-}
-html[data-vt='in'] {
-  --vt-x: 10px;
-  --vt-y: 0px;
-}
-html[data-vt='out'] {
-  --vt-x: -10px;
-  --vt-y: 0px;
-}
-html[data-vt] .shell-content {
-  view-transition-name: content;
-}
-html[data-vt] .shell-content > .page,
-html[data-vt] .shell-content > main,
-html[data-vt] [role='tabpanel'] {
-  animation-duration: 0s;
-}
-::view-transition-group(content) {
-  animation-duration: 0s;
-}
-::view-transition {
-  pointer-events: none;
-}
-::view-transition-old(content) {
-  animation: view-out var(--duration-leave) var(--ease-settle) both;
-}
-::view-transition-new(content) {
-  animation: view-in var(--duration-settle) var(--ease-settle) both;
 }
 .collapse {
   position: relative;
@@ -135,12 +85,7 @@ html[data-vt] [role='tabpanel'] {
     animation: pulse-quiet var(--duration-pulse) ease-in-out infinite !important;
   }
   .shell-content > .page,
-  .shell-content > main,
-  .cell-body > *,
-  .section-tools > .segmented-host,
-  .stat-sub,
-  .stat > .spark,
-  .stat-gauge {
+  .shell-content > main {
     animation: none;
   }
   .shell-top[data-fetching]::after {
@@ -179,21 +124,6 @@ html[data-vt] [role='tabpanel'] {
   to {
     transform: scaleX(1);
   }
-}
-.swap {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-inline-size: 0;
-}
-.swap-now {
-  min-inline-size: 0;
-}
-.swap-ghost {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: 0;
-  pointer-events: none;
 }
 .stat-figure {
   display: inline-block;

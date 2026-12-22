@@ -1,10 +1,10 @@
 import { isValidElement, type ReactElement } from 'react'
 import { describe, expect, it } from 'vite-plus/test'
-import { Page } from './App'
+import { RoutePage } from './App'
 import { parseRoute, repoTabs } from './route'
 
 const open = (hash: string): ReactElement => {
-  const node = Page({ route: parseRoute(hash), mode: 'server' })
+  const node = RoutePage({ route: parseRoute(hash), mode: 'server' })
   if (!isValidElement(node)) throw new Error(`no page for ${hash}`)
   return node
 }

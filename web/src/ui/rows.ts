@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { prefersReducedMotion } from '../lib/motion'
-import { cutTo, enter, haunt, isGhost, paneOf, vanish } from './ghost'
+import { fadeIn } from './fade'
+import { cutTo, haunt, isGhost, paneOf, vanish } from './ghost'
 import { glide, midway } from './glide'
 
 type Spot = { top: number; left: number; width: number; height: number; cells: number[] }
@@ -84,7 +85,7 @@ const fadeAway = (row: HTMLElement, spot: Spot, list: HTMLElement): void => {
   })
   ;(table?.parentElement ?? list).append(ghost)
   const from = ghost.getBoundingClientRect()
-  vanish(ghost, { x: left - from.left, y: top - from.top, opacity: 1 })
+  vanish(ghost, { x: left - from.left, y: top - from.top })
 }
 
 /** How many rows may leave on their own; past it the list is another list, and only the new one fades in. */
@@ -98,7 +99,7 @@ const play = (list: HTMLElement, was: Layout, now: Layout): void => {
     const to = now.spots.get(row)!
     const from = was.spots.get(row)
     if (!from) {
-      if (seen(to.top, to.height, w)) moves.push(() => void enter(row, 0))
+      if (seen(to.top, to.height, w)) moves.push(() => fadeIn(row))
       continue
     }
     if (!seen(to.top, to.height, w) && !seen(from.top, from.height, w)) continue
