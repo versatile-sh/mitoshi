@@ -25,6 +25,17 @@ func (s *Handlers) syncOf(repo string) (model.RepoSync, bool) {
 	return reader.Sync(repo)
 }
 
+type syncTeller interface {
+	SyncFor(ctx context.Context, repo string) (model.RepoSync, bool)
+}
+
+func (s *Handlers) syncFor(ctx context.Context, repo string) (model.RepoSync, bool) {
+	if hub, ok := s.deps.Hub.(syncTeller); ok {
+		return hub.SyncFor(ctx, repo)
+	}
+	return s.syncOf(repo)
+}
+
 // Sync serves, per visible repository, when its stored runs were last refreshed from GitHub and whether the first refresh is still pending; it never calls GitHub.
 func (s *Handlers) Sync(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
@@ -36,7 +47,7 @@ func (s *Handlers) Sync(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []model.RepoSync{}
 	for _, repo := range s.visibleRepos(r, false, org) {
-		if st, found := s.syncOf(repo); found {
+		if st, found := s.syncFor(r.Context(), repo); found {
 			st.Repo = repo
 			out = append(out, st)
 		}

@@ -768,6 +768,42 @@ func TestTheRunsAreLookedAtBehindTheListOnDemand(t *testing.T) {
 	}
 }
 
+func TestThePageThatSaysHowOldTheRunsAreHearsOfEveryLook(t *testing.T) {
+	t.Parallel()
+	clock := newFakeClock()
+	run := withoutJobs(attemptOf(1, 1, model.StatusCompleted, clock.Now()))
+	src := newAttemptSource(run)
+	src.lists(run)
+	board := trail.New(clock.Now)
+	b := newBehindPoller(t, src, clock, nil, func(o *Options) { o.OnChecked = board.Checked })
+	b.Refresh(context.Background(), repo)
+	sub := board.Subscribe("")
+	defer sub.Close()
+	age := func() time.Time {
+		ctx, tr := board.Open(github.WithStale(context.Background()), "", "sync")
+		defer tr.Close()
+		st, ok := b.SyncFor(ctx, repo)
+		if !ok || st.SyncedAt == nil {
+			t.Fatalf("no age of the runs: %+v", st)
+		}
+		return *st.SyncedAt
+	}
+	before := age()
+	clock.Advance(time.Hour)
+	b.List(context.Background(), repo)
+	select {
+	case <-sub.Ready():
+	case <-time.After(10 * time.Second):
+		t.Fatal("the page was not told that the runs were looked at")
+	}
+	if got := sub.Take(); len(got) != 1 || !got[0].Changed {
+		t.Fatalf("told %+v, want to read again though no run is new", got)
+	}
+	if after := age(); after.Sub(before) != time.Hour {
+		t.Fatalf("the runs are %v newer, want an hour", after.Sub(before))
+	}
+}
+
 func TestARefreshDuringALookAsksForThePerson(t *testing.T) {
 	t.Parallel()
 	clock := newFakeClock()

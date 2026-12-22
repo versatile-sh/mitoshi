@@ -88,6 +88,33 @@ func TestAChangeReachesEveryAnswerMadeFromThePieceAndNoOther(t *testing.T) {
 	}
 }
 
+func TestAnAnswerThatSaysWhenItsPieceWasReadIsReadAgainAfterEveryCheck(t *testing.T) {
+	t.Parallel()
+	c := newClock()
+	b := New(c.now)
+	sub := b.Subscribe("")
+	defer sub.Close()
+	open := func(path string, record func(ctx context.Context)) {
+		ctx, tr := b.Open(context.Background(), "", path)
+		defer tr.Close()
+		record(ctx)
+	}
+	open("/rows", func(ctx context.Context) { Used(ctx, "runs", c.now()) })
+	open("/ages", func(ctx context.Context) { Dated(ctx, "runs", c.now()) })
+	open("/never", func(ctx context.Context) { Dated(ctx, "runs", time.Time{}) })
+	Dated(context.Background(), "runs", c.now())
+
+	for found, want := range map[Outcome][]Event{
+		Same: {{Path: "/ages", At: c.now(), Changed: true}}, Failed: nil,
+		Changed: {{Path: "/ages", At: c.now(), Changed: true}, {Path: "/rows", At: c.now(), Changed: true}},
+	} {
+		b.Checked(context.Background(), "o/r", "runs", found)
+		if got := sub.Take(); !slices.Equal(got, want) {
+			t.Errorf("a check that found %v told %+v, want %+v", found, got, want)
+		}
+	}
+}
+
 func TestAnAnswerThatIsStillBeingMadeIsToldAfterItEnds(t *testing.T) {
 	t.Parallel()
 	b := New(newClock().now)

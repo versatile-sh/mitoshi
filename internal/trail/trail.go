@@ -52,6 +52,7 @@ type answer struct {
 	open    int
 	pieces  map[uint64]time.Time
 	waiting map[uint64]struct{}
+	dated   map[uint64]struct{}
 	swept   time.Time
 	checked bool
 	changed bool
@@ -167,6 +168,25 @@ func Used(ctx context.Context, piece string, at time.Time) {
 	t.a.use(h, now)
 }
 
+// Dated is Used for an answer that itself says when piece was last confirmed: its reader has to read again after every check of it.
+func Dated(ctx context.Context, piece string, at time.Time) {
+	Used(ctx, piece, at)
+	t := from(ctx)
+	if t == nil || at.IsZero() {
+		return
+	}
+	h := maphash.String(seed, piece)
+	t.b.mu.Lock()
+	defer t.b.mu.Unlock()
+	if _, used := t.a.pieces[h]; !used {
+		return
+	}
+	if t.a.dated == nil {
+		t.a.dated = map[uint64]struct{}{}
+	}
+	t.a.dated[h] = struct{}{}
+}
+
 func older(a, b time.Time) time.Time {
 	if a.IsZero() || !b.IsZero() && b.Before(a) {
 		return b
@@ -181,6 +201,7 @@ func (a *answer) use(piece uint64, now time.Time) bool {
 		}
 		a.swept = now
 		maps.DeleteFunc(a.pieces, func(_ uint64, last time.Time) bool { return now.Sub(last) > forgetAfter })
+		maps.DeleteFunc(a.dated, func(piece uint64, _ struct{}) bool { _, used := a.pieces[piece]; return !used })
 		if len(a.pieces) >= maxPieces {
 			return false
 		}
@@ -236,8 +257,9 @@ func (b *Board) Checked(ctx context.Context, _, piece string, found Outcome) {
 			continue
 		}
 		_, waited := a.waiting[h]
+		_, dated := a.dated[h]
 		delete(a.waiting, h)
-		if found == Changed {
+		if found == Changed || found == Same && dated {
 			a.changed, a.checked = true, true
 		}
 		if waited && found == Failed {

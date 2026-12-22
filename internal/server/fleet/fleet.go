@@ -232,6 +232,16 @@ func (f *Fleet) Sync(repo string) (model.RepoSync, bool) {
 	return model.RepoSync{}, false
 }
 
+// SyncFor forwards the freshness of the stored runs of repo for the answer under ctx, whose reader is told when they were looked at again.
+func (f *Fleet) SyncFor(ctx context.Context, repo string) (model.RepoSync, bool) {
+	if h, ok := f.hubFor(repo).(interface {
+		SyncFor(ctx context.Context, repo string) (model.RepoSync, bool)
+	}); ok {
+		return h.SyncFor(ctx, repo)
+	}
+	return f.Sync(repo)
+}
+
 // Refresh syncs repo once from the poller that follows it and returns its freshness.
 func (f *Fleet) Refresh(ctx context.Context, repo string) (model.RepoSync, bool) {
 	if h, ok := f.hubFor(repo).(interface {
