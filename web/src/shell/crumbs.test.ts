@@ -27,7 +27,18 @@ describe('pageTitle', () => {
 })
 
 describe('crumbsOf', () => {
-  it('links the Fleet crumb of a page below Home to Home', () => {
+  it('names the workspace the same way on every page', () => {
+    const routes: Route[] = [
+      { name: 'overview' },
+      { name: 'repos' },
+      { name: 'prs' },
+      { name: 'local' },
+      { name: 'run', repo: 'o/r', id: 9, attempt: 0 },
+    ]
+    for (const route of routes) expect(crumbsOf(route, ctx)[0]?.label).toBe('Demo workspace')
+  })
+
+  it('links the workspace crumb of a page below Home to Home', () => {
     expect(linked({ name: 'repos' })).toEqual(['#/'])
   })
 
@@ -39,9 +50,9 @@ describe('crumbsOf', () => {
     expect(label({})).toBe('Run')
   })
 
-  it('leaves the Fleet crumb of Home without a link, because it would open the page already open', () => {
+  it('leaves the workspace crumb of Home without a link, because it would open the page already open', () => {
     const crumbs = crumbsOf({ name: 'overview' }, ctx)
-    expect(crumbs.map((c) => c.label)).toEqual(['Fleet', 'Home'])
+    expect(crumbs.map((c) => c.label)).toEqual(['Demo workspace', 'Home'])
     expect(crumbs.every((c) => c.href === undefined)).toBe(true)
   })
 
@@ -66,10 +77,7 @@ describe('crumbsOf', () => {
 
   it('leads from the history of a test back to the tests of its repository', () => {
     expect(linked({ name: 'e2e', repo: 'o/r', test: 'ab12' })).toContain('#/e2e/o/r?tab=tests')
-    expect(crumbsOf({ name: 'e2e' }, ctx).map((c) => c.label)).toEqual([
-      'Demo workspace',
-      'End-to-end tests',
-    ])
+    expect(crumbsOf({ name: 'e2e' }, ctx).map((c) => c.label)).toEqual(['Demo workspace', 'Browser tests'])
   })
 
   it('keeps the repository crumb a link on its own overview tab when the repository page is not the current one', () => {

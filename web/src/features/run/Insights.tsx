@@ -2,10 +2,25 @@ import { useState } from 'react'
 import { runHref } from '../../app/route'
 import { plural, usd } from '../../lib/format'
 import type { Finding, RunRef, RunView, Severity } from '../../model/types'
-import { Badge, Button, CopyButton, capped, Note, RouteLink, Row, SeverityBadge, ShareStack, Tip, Tooltip, type ShareDatum, type Tone } from '../../ui'
+import {
+  Badge,
+  Button,
+  CopyButton,
+  capped,
+  Note,
+  RouteLink,
+  Row,
+  SeverityBadge,
+  ShareStack,
+  Tip,
+  Tooltip,
+  type ShareDatum,
+  type Tone,
+} from '../../ui'
 import { costOf, fixOf, happenedOf, matterOf } from '../insights/explain'
 import { findingMarkdown, findingsMarkdown, pageBase } from '../insights/copy'
 import { ConfidenceBadge, FixBlock } from '../insights/parts'
+import { DataSources } from './DataSources'
 import {
   approx,
   byImpact,
@@ -271,27 +286,29 @@ export const Insights = ({ view, onOpenJob }: { view: RunView; onOpenJob: (id: n
   const t = view.analysis.totals
   if (list.length === 0)
     return (
-      <Note icon="check">
-        Nothing to fix in this run. Every check that had its data passed; the Data marker in the header shows
-        what was missing.
-      </Note>
+      <>
+        <Note icon="check">Nothing to fix in this run. Every check that had its data passed.</Note>
+        <DataSources view={view} />
+      </>
     )
   return (
     <>
       <div className="insights-head">
         <p className="insights-sum">
-        {plural(list.length, 'insight')}
-        {t.saved_s ? (
-          <>
-            . Fixing them could save <b>~{approx(t.saved_s)}</b> per run
-            {t.saved_usd ? ` (${usd(t.saved_usd)})` : ''}.
-          </>
-        ) : null}
+          {plural(list.length, 'insight')}
+          {t.saved_s ? (
+            <>
+              . Fixing them could save <b>~{approx(t.saved_s)}</b> per run
+              {t.saved_usd ? ` (${usd(t.saved_usd)})` : ''}.
+            </>
+          ) : null}
         </p>
+        <DataSources view={view} />
         <CopyButton
           text={() => findingsMarkdown(list, view.run, { base: pageBase(), runs: 1 }, t.saved_s ?? 0)}
           subject="all insights for AI"
           label="Copy all for AI"
+          className="insights-copy"
         />
       </div>
       <ShareStack data={severityShares(list)} label="Insights by severity" />

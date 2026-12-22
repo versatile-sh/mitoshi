@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { runTabs } from '../../app/route'
-import { allNavItems, navItem } from '../../shell/nav'
+import { navGroups, navPage, navPages } from '../../shell/nav'
 import { repoTabLabel } from '../scope/tabs'
 import { runTabLabel } from './tabs'
 
-const listsRuns = [navItem('runs')?.label, repoTabLabel.runs, 'Pipeline', 'Pipelines', 'Workflow runs']
+const listsRuns = [navPage('runs')?.label, repoTabLabel.runs, 'Pipeline', 'Pipelines', 'Workflow runs']
 
 describe('the tab names of a run page', () => {
   it('name every tab', () => {
@@ -18,7 +18,8 @@ describe('the tab names of a run page', () => {
 
   it('never say pipeline, a word the sidebar and the repository tabs do not use for a run either', () => {
     for (const name of Object.values(runTabLabel)) expect(name).not.toMatch(/pipeline/i)
-    for (const item of allNavItems) expect(item.label).not.toMatch(/pipeline/i)
+    for (const item of [...navPages, ...navGroups.flatMap((g) => g.items)])
+      expect(item.label).not.toMatch(/pipeline/i)
     for (const name of Object.values(repoTabLabel)) expect(name).not.toMatch(/pipeline/i)
   })
 

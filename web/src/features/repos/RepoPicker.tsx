@@ -19,7 +19,7 @@ import {
   Th,
   RelativeTime,
 } from '../../ui'
-import { navItem } from '../../shell/nav'
+import { navPage } from '../../shell/nav'
 import { RepoMark } from '../fleet/RepoMark'
 import { GuidedEmpty, NoFollowedRepos } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
@@ -70,7 +70,7 @@ export const RepoPicker = ({ tab }: { tab: PickTab }) => {
   const remembered = useAppSelector((s) => s.ui.repo)
   const now = useNow(60_000)
   const [search, setSearch] = useState('')
-  const item = navItem(tab)
+  const item = navPage(tab)
   const label = item?.label ?? tab
   const scoped = useMemo(() => (data?.repos ?? []).filter((r) => matchesRepo(r.repo, vars)), [data, vars])
   const rows = useMemo(() => filterRepos(scoped, 'all', search), [scoped, search])

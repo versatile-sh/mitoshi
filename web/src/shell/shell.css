@@ -238,19 +238,10 @@
 .nav-title:focus-visible {
   outline-offset: -2px;
 }
-.nav-title:hover:not(:disabled) {
-  background: var(--wash);
-  color: var(--brand);
-}
-.nav-title:disabled,
-.nav-title.is-static {
-  cursor: default;
-}
-.nav-title > .icon {
-  transition: transform var(--duration-fast) var(--ease-settle);
-}
-.nav-title[aria-expanded='false'] > .icon {
-  transform: rotate(-90deg);
+.nav-block + .nav-block {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--rail);
 }
 .nav-list {
   display: grid;

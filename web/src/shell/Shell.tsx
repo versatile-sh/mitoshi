@@ -1,13 +1,13 @@
-import { useCallback, type ReactNode } from 'react'
+import { useCallback, useMemo, type ReactNode } from 'react'
 import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector, useCurrentRoute } from '../app/hooks'
 import { go } from '../app/navigate'
 import { useRefreshTimer } from '../app/refresh'
-import { href, scopeRepoOf } from '../app/route'
+import { href, scopeRepoOf, type Route } from '../app/route'
 import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
-import { Drawer, OrgScope, PageTools } from '../ui'
+import { Drawer, OrgScope, PageTools, PageViews, Segmented } from '../ui'
 import { AssistantLayer } from '../features/assistant/AssistantLayer'
 import { openAssistant } from '../features/assistant/panel'
 import { HelpLayer } from '../features/help/HelpLayer'
@@ -15,7 +15,7 @@ import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
 import { HaltNotice } from './HaltNotice'
 import { frameOf, navModeOf } from './layout'
-import { navRoute } from './nav'
+import { navRoute, navSwitchOf } from './nav'
 import { sessionOf } from './session'
 import { ShellTop } from './ShellTop'
 import { ShortcutsSheet } from './ShortcutsSheet'
@@ -30,6 +30,25 @@ import { VariablesBar, variablesFor } from './VariablesBar'
 import './shell.css'
 import './workspace.css'
 
+const switchBeside = (route: Route) => {
+  const s = navSwitchOf(route)
+  if (!s) return null
+  return {
+    title: s.title,
+    switcher: (
+      <Segmented
+        label={`${s.title}: view`}
+        value={s.value}
+        options={s.views}
+        onChange={(v) => {
+          const next = s.views.find((o) => o.value === v)
+          if (next) go(href(next.route))
+        }}
+      />
+    ),
+  }
+}
+
 export const Shell = ({ children }: { children: ReactNode }) => {
   const dispatch = useAppDispatch()
   const config = useConfig()
@@ -42,6 +61,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const scopedRepo = scopeRepoOf(route) ?? ''
   const variables = variablesFor(route)
   const nav = navModeOf(viewport, collapsed)
+  const views = useMemo(() => switchBeside(route), [route])
   const org = useActiveOrg()
 
   useRefreshTimer()
@@ -98,7 +118,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
                 ) : null
               }
             >
-              {children}
+              <PageViews value={views}>{children}</PageViews>
             </PageTools>
             <span id="content-floor" className="shell-floor" aria-hidden="true" />
           </div>

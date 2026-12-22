@@ -90,12 +90,6 @@
 .state.tone-neutral {
   color: var(--skipped);
 }
-.run-data {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
 .run-actions {
   display: flex;
   flex-wrap: wrap;
@@ -292,9 +286,12 @@
 
 .insights-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-4);
+}
+.insights-copy {
+  margin-inline-start: auto;
 }
 .insights-sum {
   color: var(--muted);

@@ -361,13 +361,13 @@ const Scope = ({ route }: { route: E2ERoute }) => {
     )
   if (overview !== undefined && repos.length === 0)
     return (
-      <Page title="End-to-end tests" width="wide">
+      <Page title="Browser tests" width="wide">
         <NoFollowedRepos />
       </Page>
     )
   return (
     <Page
-      title="End-to-end tests"
+      title="Browser tests"
       subtitle="Browser tests of the followed repositories: what failed, what is flaky and what is slow, read from their Playwright and Cypress reports."
       width="wide"
       actions={

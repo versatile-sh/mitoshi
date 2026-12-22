@@ -16,9 +16,10 @@ import {
   Note,
   RouteLink,
   Skeleton,
-  Tabs,
+  SectionTabs,
+  sectionOf,
   tabIds,
-  type TabItem,
+  type TabSection,
 } from '../../ui'
 import { DiagnosisCell } from '../diagnosis/DiagnosisCell'
 import { useDiagnosisQuery } from '../diagnosis/api'
@@ -149,16 +150,25 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     pick(undefined)
   }
 
-  const tabs: TabItem<RunTab>[] = [
+  const sections: TabSection<RunTab>[] = [
     { value: 'summary', label: runTabLabel.summary },
-    { value: 'graph', label: runTabLabel.graph },
-    { value: 'jobs', label: runTabLabel.jobs, count: all.length },
-    { value: 'insights', label: runTabLabel.insights, count: findings.length },
+    {
+      value: 'jobs',
+      label: runTabLabel.jobs,
+      count: all.length,
+      views: [
+        { value: 'jobs', label: 'List' },
+        { value: 'graph', label: runTabLabel.graph },
+        ...(sets.length > 0
+          ? [{ value: 'shards' as const, label: runTabLabel.shards, count: unbalanced }]
+          : []),
+        ...(view.run.workflow_path ? [{ value: 'workflow' as const, label: runTabLabel.workflow }] : []),
+      ],
+    },
     { value: 'failures', label: runTabLabel.failures, count: failures.length },
+    { value: 'insights', label: runTabLabel.insights, count: findings.length },
     { value: 'tests', label: runTabLabel.tests },
     ...(tab === 'compare' ? [{ value: 'compare' as const, label: runTabLabel.compare }] : []),
-    ...(sets.length > 0 ? [{ value: 'shards' as const, label: runTabLabel.shards, count: unbalanced }] : []),
-    ...(view.run.workflow_path ? [{ value: 'workflow' as const, label: runTabLabel.workflow }] : []),
     ...(view.run.provider === 'github'
       ? [{ value: 'artifacts' as const, label: runTabLabel.artifacts }]
       : []),
@@ -318,7 +328,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     }
   })()
 
-  const ids = tabIds(BASE, tab)
+  const ids = tabIds(BASE, sectionOf(sections, tab))
 
   return (
     <>
@@ -331,7 +341,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
           onAttempt={onAttempt}
         />
         <RunStale running={view.run.status !== 'completed' && !baseline} />
-        <Tabs label="Run sections" base={BASE} value={tab} tabs={tabs} onChange={onTab} />
+        <SectionTabs label="Run sections" base={BASE} value={tab} sections={sections} onChange={onTab} />
         <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="run-panel" key={tab}>
           {pane}
         </div>

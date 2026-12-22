@@ -210,7 +210,7 @@ const Overview = ({
               meta={
                 nodes.length > 0 ? `${plural(nodes.length, 'run')} · ${plural(jobCount, 'job')}` : undefined
               }
-              info="The workflow runs on the latest commit, failing and running jobs first. A job opens on its run's Job graph, selected."
+              info="The workflow runs on the latest commit, failing and running jobs first. A job opens on its run's Timeline, selected."
             >
               <PrWorkflows nodes={nodes} repo={pr.repo} base={pr.base} deltas={deltas} />
             </Cell>

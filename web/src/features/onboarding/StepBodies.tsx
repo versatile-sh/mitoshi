@@ -242,7 +242,7 @@ const LocalBody = ({ facts }: BodyProps) => (
   <>
     <p className="su-text">
       Run any command through mitoshi. It is recorded as a run with step timings and runner samples, and shows
-      under Local runs. Nothing leaves 127.0.0.1.
+      under Runs, Local. Nothing leaves 127.0.0.1.
     </p>
     <CodeBlock code={LOCAL_RUN_COMMAND} label="local run command" />
     <div>

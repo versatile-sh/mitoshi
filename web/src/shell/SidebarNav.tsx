@@ -1,14 +1,12 @@
-import type { ReactNode } from 'react'
 import { useAppDispatch } from '../app/hooks'
 import { href, useRoute } from '../app/route'
 import { openRepoPalette } from '../app/uiSlice'
 import { toggleFavourite } from '../app/workspaceSlice'
 import { useFavouriteRepos } from '../features/workspace/org'
 import type { RepoCardData } from '../features/overview/types'
-import { Badge, Button, Collapse, Icon, RepoName, RouteLink, Tooltip } from '../ui'
+import { Badge, Button, Icon, RepoName, RouteLink, Tooltip } from '../ui'
 import { navCounts, type NavCount } from './counts'
-import { navIdOf, navRoute, navSections, sectionOf, type NavItem } from './nav'
-import { isSectionOpen, setSectionOpen, useSectionChoices } from './sections'
+import { navGroups, navIdOf, navRoute, type NavItem } from './nav'
 
 const FAVOURITE_ROWS = 8
 
@@ -16,46 +14,6 @@ type Props = {
   expanded: boolean
   repos: RepoCardData[]
   onNavigate: () => void
-}
-
-type SectionProps = {
-  id: string
-  title: string | null
-  open: boolean
-  locked: boolean
-  expanded: boolean
-  children: ReactNode
-}
-
-const Section = ({ id, title, open, locked, expanded, children }: SectionProps) => {
-  if (!title) {
-    return (
-      <section className="nav-group">
-        <ul className="nav-list">{children}</ul>
-      </section>
-    )
-  }
-  const bodyId = `nav-${id}`
-  return (
-    <section className="nav-group">
-      <h3 className="nav-heading" inert={!expanded}>
-        <button
-          type="button"
-          className="nav-title"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          disabled={locked}
-          onClick={() => setSectionOpen(id, !open)}
-        >
-          <Icon name="chevron-down" size={12} />
-          <span>{title}</span>
-        </button>
-      </h3>
-      <Collapse open={open || !expanded} id={bodyId}>
-        <ul className="nav-list">{children}</ul>
-      </Collapse>
-    </section>
-  )
 }
 
 const NavLink = ({
@@ -122,12 +80,7 @@ const FavouriteRepo = ({
     <li className="nav-pin">
       <Tooltip title={repo} placement="right" disabled={expanded}>
         {(bind) => (
-          <RouteLink
-            className="nav-item"
-            to={href({ name: 'runs', repo })}
-            onNavigate={onNavigate}
-            {...bind}
-          >
+          <RouteLink className="nav-item" to={href({ name: 'runs', repo })} onNavigate={onNavigate} {...bind}>
             <span className="nav-glyph" aria-hidden>
               <span className={`health-dot is-${card?.health ?? 'unknown'}`} />
             </span>
@@ -194,12 +147,10 @@ const targetOf = (item: NavItem) => href(navRoute(item.id))
 
 export const SidebarNav = ({ expanded, repos, onNavigate }: Props) => {
   const route = useRoute()
-  const choices = useSectionChoices()
   const favourites = useFavouriteRepos()
   const rows = favourites.slice(0, FAVOURITE_ROWS)
   const counts = navCounts(repos)
   const active = navIdOf(route)
-  const activeSection = sectionOf(active)
   const cards = new Map(repos.map((r) => [r.repo, r]))
 
   return (
@@ -213,16 +164,9 @@ export const SidebarNav = ({ expanded, repos, onNavigate }: Props) => {
           onNavigate={onNavigate}
         />
       ) : null}
-      {navSections.map((s) => (
-        <Section
-          key={s.id}
-          id={s.id}
-          title={s.title}
-          open={isSectionOpen(choices, s.id, activeSection)}
-          locked={s.id === activeSection}
-          expanded={expanded}
-        >
-          {s.items.map((item) => (
+      {navGroups.map((g) => (
+        <ul key={g.id} className="nav-list nav-block">
+          {g.items.map((item) => (
             <NavLink
               key={item.id}
               item={item}
@@ -233,7 +177,7 @@ export const SidebarNav = ({ expanded, repos, onNavigate }: Props) => {
               onNavigate={onNavigate}
             />
           ))}
-        </Section>
+        </ul>
       ))}
     </nav>
   )

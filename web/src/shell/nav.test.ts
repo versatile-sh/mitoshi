@@ -1,28 +1,29 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { allNavItems, navIdOf, navRoute, navSections, sectionOf } from './nav'
-import { isSectionOpen } from './sections'
+import { href, parseRoute, type Route } from '../app/route'
+import { navGroups, navIdOf, navPageOf, navPages, navRoute, navSwitchOf, settingsItem } from './nav'
 
-describe('nav', () => {
+const entries = navGroups.flatMap((g) => g.items)
+
+describe('the menu', () => {
+  it('stays short enough to read at a glance', () => {
+    expect(entries.length).toBeLessThanOrEqual(10)
+  })
+
   it('gives every entry an icon of its own, so the collapsed rail can be read by shape', () => {
-    const icons = allNavItems.map((i) => i.icon)
+    const icons = [...entries, settingsItem].map((i) => i.icon)
     expect(new Set(icons).size).toBe(icons.length)
+  })
+
+  it('keeps Settings out of the groups', () => {
+    expect(entries.some((i) => i.id === 'settings')).toBe(false)
+    expect(navIdOf({ name: 'settings', tab: 'audit' })).toBe('settings')
+    expect(navIdOf({ name: 'settings', tab: 'integrations' })).toBe('settings')
   })
 
   it('maps the alerting routes to one entry', () => {
     expect(navIdOf({ name: 'rules' })).toBe('alerting')
     expect(navIdOf({ name: 'sinks' })).toBe('alerting')
     expect(navRoute('alerting')).toEqual({ name: 'alerting' })
-  })
-
-  it('keeps Settings out of the navigation groups', () => {
-    expect(sectionOf('settings')).toBeUndefined()
-    expect(allNavItems.some((i) => i.id === 'settings')).toBe(true)
-  })
-
-  it('has no Administration group: its pages are tabs of Settings', () => {
-    expect(navSections.some((s) => s.id === 'admin')).toBe(false)
-    expect(navIdOf({ name: 'settings', tab: 'audit' })).toBe('settings')
-    expect(navIdOf({ name: 'settings', tab: 'integrations' })).toBe('settings')
   })
 
   it('opens the fleet failures list, not a repository, for Failures', () => {
@@ -35,48 +36,88 @@ describe('nav', () => {
     expect(navIdOf({ name: 'pick', tab: 'logs' })).toBe('logs')
   })
 
-  it('lists the test profile under Analyze', () => {
-    expect(sectionOf('profile')).toBe('analyze')
-    expect(navRoute('profile')).toEqual({ name: 'profile' })
-    expect(navIdOf({ name: 'profile', repo: 'o/r' })).toBe('profile')
-  })
-
-  it('lists the flaky tests under Analyze and opens the organization-wide page', () => {
-    expect(sectionOf('flaky')).toBe('analyze')
-    expect(navRoute('flaky')).toEqual({ name: 'flaky' })
-    expect(navIdOf({ name: 'flaky', repo: 'o/r' })).toBe('flaky')
-  })
-
-  it('lists the end-to-end tests under Analyze and opens every repository', () => {
-    expect(sectionOf('e2e')).toBe('analyze')
-    expect(navRoute('e2e')).toEqual({ name: 'e2e' })
-    expect(navIdOf({ name: 'e2e', repo: 'o/r', test: 'ab12' })).toBe('e2e')
-  })
-
-  it('puts queue time in the fleet views, not behind the repository picker', () => {
-    expect(navRoute('queue')).toEqual({ name: 'queue' })
-    expect(navIdOf({ name: 'queue', only: 'o/r' })).toBe('queue')
-    expect(sectionOf('queue')).toBe('analyze')
-  })
-
-  it('finds the section of an item', () => {
-    expect(sectionOf('runs')).toBe('observe')
-    expect(sectionOf('alerting')).toBe('analyze')
+  it('marks the entry of a page that is one of its views', () => {
+    const under: [Route, string][] = [
+      [{ name: 'local' }, 'runs'],
+      [{ name: 'run', repo: 'o/r', id: 1, attempt: 0 }, 'runs'],
+      [{ name: 'e2e', repo: 'o/r', test: 'ab12' }, 'tests'],
+      [{ name: 'flaky', repo: 'o/r' }, 'tests'],
+      [{ name: 'profile' }, 'tests'],
+      [{ name: 'pick', tab: 'trends' }, 'performance'],
+      [{ name: 'repo', repo: 'o/r', tab: 'trends' }, 'performance'],
+      [{ name: 'queue', only: 'o/r' }, 'performance'],
+      [{ name: 'cost' }, 'performance'],
+    ]
+    for (const [route, id] of under) expect(navIdOf(route)).toBe(id)
   })
 })
 
-describe('isSectionOpen', () => {
-  it('opens every section by default', () => {
-    expect(isSectionOpen({}, 'observe', undefined)).toBe(true)
-    expect(isSectionOpen({}, 'analyze', undefined)).toBe(true)
+describe('the pages of the menu', () => {
+  it('are all found by the search, each under its own name', () => {
+    const names = navPages.map((p) => p.label)
+    expect(new Set(names).size).toBe(names.length)
+    for (const name of [
+      'Local runs',
+      'Browser tests',
+      'Flaky tests',
+      'Test profile',
+      'Queue time',
+      'CI cost',
+    ])
+      expect(names).toContain(name)
   })
 
-  it('follows the saved choice', () => {
-    expect(isSectionOpen({ observe: false }, 'observe', undefined)).toBe(false)
-    expect(isSectionOpen({ observe: true }, 'observe', undefined)).toBe(true)
+  it('keep the addresses they had', () => {
+    const old = [
+      '',
+      'repos',
+      'prs',
+      'runs',
+      'local',
+      'insights',
+      'failures',
+      'flaky',
+      'profile',
+      'e2e',
+      'logs',
+      'trends',
+      'queue',
+      'cost',
+      'alerting/rules',
+      'settings',
+    ]
+    const now = navPages.map((p) => href(navRoute(p.id)))
+    expect(now.toSorted()).toEqual(old.map((path) => `#/${path}`).toSorted())
+    for (const hash of now) expect(parseRoute(hash).name).not.toBe('notfound')
   })
 
-  it('always opens the section of the active page', () => {
-    expect(isSectionOpen({ observe: false }, 'observe', 'observe')).toBe(true)
+  it('name the page on screen, not the entry it is behind', () => {
+    expect(navPageOf({ name: 'flaky' })?.label).toBe('Flaky tests')
+    expect(navPageOf({ name: 'cost' })?.label).toBe('CI cost')
+  })
+})
+
+describe('navSwitchOf', () => {
+  it('offers the pages that share the entry, with the open one picked', () => {
+    const s = navSwitchOf({ name: 'queue' })
+    expect(s?.title).toBe('Performance')
+    expect(s?.value).toBe('queue')
+    expect(s?.views.map((v) => v.label)).toEqual(['Trends', 'Queue', 'Cost'])
+  })
+
+  it('keeps the repository when the other page can show one', () => {
+    const s = navSwitchOf({ name: 'flaky', repo: 'o/r' })
+    expect(s?.views.map((v) => href(v.route))).toEqual(['#/e2e/o/r', '#/flaky/o/r', '#/profile/o/r'])
+  })
+
+  it('is absent where there is nothing to switch to', () => {
+    const alone: Route[] = [
+      { name: 'overview' },
+      { name: 'failures' },
+      { name: 'run', repo: 'o/r', id: 1, attempt: 0 },
+      { name: 'repo', repo: 'o/r', tab: 'trends' },
+      { name: 'e2e', repo: 'o/r', test: 'ab12' },
+    ]
+    for (const route of alone) expect(navSwitchOf(route)).toBeNull()
   })
 })

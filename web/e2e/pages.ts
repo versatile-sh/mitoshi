@@ -14,10 +14,6 @@ export type PageCase = {
   prepare?: (page: Page) => Promise<void>
 }
 
-const clickTab = (name: string) => async (page: Page) => {
-  await page.getByRole('tab', { name, exact: true }).click()
-}
-
 type DemoPr = { summary?: Record<string, unknown> }
 
 const patchPr = (number: string, edit: (detail: DemoPr) => void) => async (page: Page) => {
@@ -39,9 +35,19 @@ const withoutSummary = patchPr('712', (detail) => {
   delete detail.summary
 })
 
-const settingsTabs = ['General', 'Detectors', 'Display', 'Data', 'Tokens & connection']
+const settingsTabs = ['general', 'display', 'data', 'detectors', 'cost', 'tokens', 'orgs']
 
-const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'tests', 'shards', 'artifacts']
+const runTabs = [
+  'summary',
+  'jobs',
+  'graph',
+  'shards',
+  'workflow',
+  'failures',
+  'insights',
+  'tests',
+  'artifacts',
+]
 
 const RUN_TESTS = `#/run/${RUN}?tab=tests`
 
@@ -87,11 +93,14 @@ const unitJob = {
   finished: unitTests,
 }
 
-const choose = (label: string, option: string) => async (page: Page) => {
+/** Picks an option of a switch by its label, also where a narrow screen shows it as a select. */
+export const choose = (label: string, option: string) => async (page: Page) => {
   const host = page.locator('.segmented-host').filter({ has: page.locator(`[aria-label="${label}"]`) })
   await host.waitFor()
   if (await host.evaluate((el) => el.classList.contains('is-compact')))
-    await host.locator('select').selectOption({ label: option })
+    await host.locator('select').selectOption({
+      label: (await host.locator('option', { hasText: option }).first().textContent()) ?? option,
+    })
   else await host.locator('.segmented-item', { hasText: option }).click()
 }
 
@@ -250,9 +259,8 @@ export const pages: PageCase[] = [
   { id: 'insights', hash: `#/insights/${REPO}` },
   { id: 'local-runs', hash: '#/local' },
   ...settingsTabs.map((t) => ({
-    id: `settings-${t.split(' ')[0]?.toLowerCase()}`,
-    hash: '#/settings',
-    prepare: clickTab(t),
+    id: `settings-${t}`,
+    hash: `#/settings/${t}`,
   })),
   { id: 'integrations', hash: '#/settings/integrations' },
   { id: 'access', hash: '#/settings/access' },

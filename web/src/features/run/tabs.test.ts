@@ -178,7 +178,7 @@ describe('run routes in the url', () => {
 })
 
 describe('withGraphJob', () => {
-  it('picks a job and stays on the job graph tab', () => {
+  it('picks a job and stays on the timeline', () => {
     expect(withGraphJob(run({ tab: 'graph' }), 7)).toEqual(run({ tab: 'graph', job: 7 }))
     expect(resolveTab(withGraphJob(run(), 7), false)).toBe('graph')
   })

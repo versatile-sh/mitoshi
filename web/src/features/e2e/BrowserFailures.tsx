@@ -18,7 +18,7 @@ export const BrowserFailures = ({ run }: { run: RunKey }) => {
       <ul>
         {tools.map((t) => (
           <li key={t.framework}>
-            <RouteLink to={runHref(run, { tab: 'tests', tests: { tool: t.framework } })}>
+            <RouteLink className="row-link" to={runHref(run, { tab: 'tests', tests: { tool: t.framework } })}>
               {frameworkLabel[t.framework]}
             </RouteLink>
             <span>

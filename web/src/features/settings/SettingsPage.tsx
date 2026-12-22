@@ -4,7 +4,7 @@ import { go } from '../../app/navigate'
 import { AccessPage, AuditPage, CompliancePage, IntegrationsPage, PolicyPage } from '../../app/pages'
 import { href, isSettingsSection, type SettingsSection, type SettingsTab } from '../../app/route'
 import { sessionOf } from '../../shell/session'
-import { Cell, ErrorState, NestedPages, Page, Skeleton, Tabs, tabIds } from '../../ui'
+import { Cell, ErrorState, NestedPages, Page, SectionTabs, sectionOf, Skeleton, tabIds } from '../../ui'
 import { useSettingsQuery } from './api'
 import { DataTab } from './DataTab'
 import { DetectorsTab } from './DetectorsTab'
@@ -12,7 +12,7 @@ import { DisplayTab } from './DisplayTab'
 import { GeneralTab } from './GeneralTab'
 import type { SettingsDoc } from './model'
 import { TokensTab } from './TokensTab'
-import { visibleSettingsTabs } from './tabs'
+import { settingsSectionsFor } from './tabs'
 import './settings.css'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
@@ -87,22 +87,26 @@ const Section = ({ page }: { page: SettingsSection }) => {
   )
 }
 
-/** Settings of this server and this browser, one tab per concern, with the integrations and the administration pages as tabs of their own; the page flows at its natural height. */
+/** Settings of this server and this browser, one tab per concern with its pages behind a switch; the page flows at its natural height. */
 export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
   const { isAdmin, adminAi } = sessionOf(useConfig())
-  const shown: SettingsTab = (tab === 'ai' && !adminAi) || (tab === 'cost' && !isAdmin) || (tab === 'orgs' && !isAdmin) ? 'general' : tab
-  const ids = tabIds('settings', shown)
+  const shown: SettingsTab =
+    (tab === 'ai' && !adminAi) || (tab === 'cost' && !isAdmin) || (tab === 'orgs' && !isAdmin)
+      ? 'general'
+      : tab
+  const groups = settingsSectionsFor(isAdmin, adminAi, shown)
+  const ids = tabIds('settings', sectionOf(groups, shown))
   return (
     <Page
       title="Settings"
       subtitle="What this server follows, how it detects, who may use it, and how this browser shows it."
       width="wide"
     >
-      <Tabs
+      <SectionTabs
         label="Settings sections"
         base="settings"
         value={shown}
-        tabs={visibleSettingsTabs(isAdmin, adminAi, shown).map(({ value, label }) => ({ value, label }))}
+        sections={groups}
         onChange={(t) => {
           go(href({ name: 'settings', tab: t }))
         }}

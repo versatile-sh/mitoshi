@@ -14,7 +14,7 @@ const saving = (f: PrFinding): string | null => {
   return parts.length > 0 ? parts.join(' · ') : null
 }
 
-/** Severity-ordered findings across the runs on the head commit; a finding on a job opens the run's Job graph with that job selected, the rest open its Insights. */
+/** Severity-ordered findings across the runs on the head commit; a finding on a job opens the run's Timeline with that job selected, the rest open its Insights. */
 export const PrFindings = ({ detail }: { detail: PrDetail }) => {
   const list = topFindings(detail, FINDINGS_SHOWN)
   if (list.length === 0)

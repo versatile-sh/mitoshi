@@ -37,7 +37,7 @@ export type TestFilter = {
 /** What the Tests tab of a run is showing: its view, its filters and the open test with the attempt on screen. */
 export type TestsFocus = TestFilter & { tool?: string; view?: TestView; test?: string; retry?: number }
 
-/** Job graph selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
+/** Timeline selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
 export type RunFocus = LogFocus & {
   tab?: RunTab
   vs?: number

@@ -71,6 +71,7 @@ export type IconName =
   | 'dollar'
   | 'stop'
   | 'browser'
+  | 'flask'
   | 'play'
   | 'image'
 
@@ -246,6 +247,7 @@ const paths: Record<IconName, ReactNode> = {
     <path d="M7 2.5l1.2 3.3 3.3 1.2-3.3 1.2L7 11.5 5.8 8.2 2.5 7l3.3-1.2zM12.5 10.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z" />
   ),
   browser: <path d="M2.5 3h11v10h-11zM2.5 6h11M4.5 4.5h.01M6.5 4.5h.01M6 9.5l1.4 1.4 2.6-2.8" />,
+  flask: <path d="M6.5 2.5v4L3.2 12a1.3 1.3 0 001.1 2h7.4a1.3 1.3 0 001.1-2L9.5 6.5v-4M5.5 2.5h5M5 10h6" />,
   play: <path d="M5 3.5l7 4.5-7 4.5z" />,
   image: (
     <>

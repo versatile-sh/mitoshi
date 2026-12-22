@@ -358,7 +358,8 @@
 .page-title-row > .page-title {
   flex: 0 1 auto;
 }
-.page-tools {
+.page-tools,
+.page-views {
   display: flex;
   min-inline-size: 0;
 }
@@ -532,7 +533,7 @@
   .cell-head .cell-actions {
     gap: var(--space-1);
   }
-  .cell-head .cell-actions:has(> :not(.btn-icon, .cell-menu)) {
+  .cell-head .cell-actions:has(> :not(.btn-icon, .cell-menu, .panel-menu)) {
     order: 2;
     inline-size: 100%;
     margin-inline-start: 0;

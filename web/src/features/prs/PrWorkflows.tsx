@@ -138,7 +138,7 @@ export type PrWorkflowsProps = {
   deltas?: ReadonlyMap<string, WorkflowDelta>
 }
 
-/** Workflow runs on the head commit, each with its jobs, failing and running ones first; a job opens on the run's Job graph with it selected. */
+/** Workflow runs on the head commit, each with its jobs, failing and running ones first; a job opens on the run's Timeline with it selected. */
 export const PrWorkflows = ({ nodes, repo, base, deltas }: PrWorkflowsProps) => {
   if (nodes.length === 0)
     return (

@@ -594,6 +594,39 @@ button.segmented-item {
 .tabs::-webkit-scrollbar {
   display: none;
 }
+.section-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+  min-block-size: calc(var(--control-height) + var(--space-2));
+  min-inline-size: 0;
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+.section-tabs > .tabs {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  box-shadow: none;
+}
+.section-tabs > .segmented-host {
+  flex: 0 1 auto;
+  margin-block-end: var(--space-2);
+}
+@container page (max-width: 48rem) {
+  .section-tabs {
+    display: grid;
+    gap: var(--space-3);
+    min-block-size: auto;
+    box-shadow: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .section-tabs > .tabs {
+    box-shadow: inset 0 -1px 0 var(--line);
+  }
+  .section-tabs > .segmented-host {
+    justify-self: start;
+    margin-block-end: 0;
+  }
+}
 .tab {
   display: inline-flex;
   flex: none;

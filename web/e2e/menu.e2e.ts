@@ -1,0 +1,78 @@
+import { expect, test, type Page } from '@playwright/test'
+import { choose, REPO, RUN } from './pages'
+
+const open = async (page: Page, hash: string) => {
+  await page.goto(`/?demo${hash}`)
+  await page.waitForLoadState('networkidle')
+}
+
+const title = (page: Page) => page.getByRole('heading', { level: 1 })
+
+const hashOf = (page: Page) => page.evaluate(() => location.hash)
+
+const boxOf = async (page: Page, selector: string) => {
+  const box = await page.locator(selector).first().boundingBox()
+  return box ? [box.x, box.y, box.height].map(Math.round) : null
+}
+
+test.beforeEach(({}, info) => {
+  test.skip(
+    !['1280x720', '390x844'].includes(info.project.name),
+    'one desktop and one phone size are enough for a behaviour check',
+  )
+})
+
+test.describe('the pages behind one menu entry', () => {
+  test('share a title and a switch that stay where they are', async ({ page }) => {
+    await open(page, '#/e2e')
+    await expect(title(page)).toHaveText('Tests')
+    const before = [await boxOf(page, '.page-title'), await boxOf(page, '.page-views')]
+    for (const [view, hash] of [
+      ['Flaky', '#/flaky'],
+      ['Profile', '#/profile'],
+      ['Browser', '#/e2e'],
+    ] as const) {
+      await choose('Tests: view', view)(page)
+      await expect.poll(() => hashOf(page)).toBe(hash)
+      await expect(title(page)).toHaveText('Tests')
+      expect([await boxOf(page, '.page-title'), await boxOf(page, '.page-views')]).toEqual(before)
+    }
+  })
+
+  test('keep the repository on screen and answer to the back button', async ({ page }) => {
+    await open(page, `#/flaky/${REPO}`)
+    await choose('Tests: view', 'Browser')(page)
+    await expect.poll(() => hashOf(page)).toBe(`#/e2e/${REPO}`)
+    await page.goBack()
+    await expect.poll(() => hashOf(page)).toBe(`#/flaky/${REPO}`)
+  })
+})
+
+test.describe('the tabs of a run', () => {
+  test('hold their place when a tab has views and when it has none', async ({ page }) => {
+    await open(page, `#/run/${RUN}`)
+    const strip = '.section-tabs [role="tablist"]'
+    const before = await boxOf(page, strip)
+    for (const name of [/^Jobs/, /^Failures/, /^Insights/]) {
+      const tab = page.getByRole('tab', { name })
+      await tab.click()
+      await expect(tab).toHaveAttribute('aria-selected', 'true')
+      expect(await boxOf(page, strip)).toEqual(before)
+    }
+  })
+
+  test('open every view of the jobs, each with an address', async ({ page }) => {
+    await open(page, `#/run/${RUN}?tab=jobs`)
+    for (const [view, tab] of [
+      ['Timeline', 'graph'],
+      ['Shards', 'shards'],
+      ['Workflow file', 'workflow'],
+      ['List', 'jobs'],
+    ] as const) {
+      await choose('Jobs: view', view)(page)
+      await expect.poll(() => hashOf(page)).toContain(`#/run/${RUN}?tab=${tab}`)
+      await expect(page.getByRole('tab', { name: /^Jobs/ })).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByRole('tabpanel')).toBeVisible()
+    }
+  })
+})

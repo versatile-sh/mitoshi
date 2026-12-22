@@ -3,7 +3,7 @@ import { nameOf, ownerOf } from '../lib/repo'
 import type { IconName } from '../ui'
 import { repoTabIcon, repoTabLabel } from '../features/scope/tabs'
 import { settingsSectionInfos } from '../features/settings/tabs'
-import { navItem, navIdOf } from './nav'
+import { navPage, navPageOf } from './nav'
 
 export type Crumb = { key: string; label: string; icon: IconName; href?: string; owner?: string }
 
@@ -23,12 +23,15 @@ const repoCrumb = (repo: string): Crumb => {
   return repo.includes('/') ? { ...crumb, owner: `${ownerOf(repo)}/` } : crumb
 }
 
-const FLEET_ROUTES: ReadonlySet<Route['name']> = new Set(['overview', 'repos', 'repo', 'run', 'pr', 'local'])
+const pageCrumb = (route: Route): Crumb => {
+  const item = navPageOf(route)
+  return { key: 'page', label: item?.label ?? 'Home', icon: item?.icon ?? 'home' }
+}
 
 const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
   const ws: Crumb = {
     key: 'ws',
-    label: FLEET_ROUTES.has(route.name) ? 'Fleet' : ctx.workspace,
+    label: ctx.workspace,
     icon: 'org',
     href: href({ name: 'overview' }),
   }
@@ -61,24 +64,14 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
         { key: 'pr', label: `#${route.number}`, icon: 'pr' },
       ]
     case 'queue':
-      return [
-        ws,
-        ...(route.only ? [repoCrumb(route.only)] : []),
-        { key: 'page', label: 'Queue time', icon: 'clock' },
-      ]
+      return [ws, ...(route.only ? [repoCrumb(route.only)] : []), pageCrumb(route)]
     case 'runs':
     case 'flaky':
     case 'profile':
-    case 'prs': {
-      const item = navItem(navIdOf(route))
-      return [
-        ws,
-        ...(route.repo ? [repoCrumb(route.repo)] : []),
-        { key: 'page', label: item?.label ?? route.name, icon: item?.icon ?? 'list' },
-      ]
-    }
+    case 'prs':
+      return [ws, ...(route.repo ? [repoCrumb(route.repo)] : []), pageCrumb(route)]
     case 'e2e': {
-      const page: Crumb = { key: 'page', label: 'End-to-end tests', icon: 'browser' }
+      const page = pageCrumb(route)
       const scope = route.repo ? [repoCrumb(route.repo)] : []
       return route.repo && route.test
         ? [
@@ -90,7 +83,7 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
         : [ws, ...scope, page]
     }
     case 'settings': {
-      const item = navItem('settings')
+      const item = navPage('settings')
       const section = settingsSectionInfos.find((p) => p.value === route.tab)
       const page: Crumb = { key: 'page', label: item?.label ?? 'Settings', icon: item?.icon ?? 'sliders' }
       return section
@@ -103,23 +96,30 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
     }
     case 'notfound':
       return [ws, { key: 'page', label: 'Page not found', icon: 'alert' }]
-    default: {
-      const item = navItem(navIdOf(route))
-      return [ws, { key: 'page', label: item?.label ?? 'Home', icon: item?.icon ?? 'home' }]
-    }
+    default:
+      return [ws, pageCrumb(route)]
   }
 }
 
 const withoutSelfLink = (crumbs: Crumb[], route: Route): Crumb[] => {
   const here = href(route)
-  return crumbs.map(({ href: to, ...rest }) => (to === undefined || to === here ? rest : { ...rest, href: to }))
+  return crumbs.map(({ href: to, ...rest }) =>
+    to === undefined || to === here ? rest : { ...rest, href: to },
+  )
 }
 
 const APP_NAME = 'mitoshi'
 
 /** The document title of a page: its most specific crumb first, then the ones above it, then the app name. */
 export const pageTitle = (crumbs: readonly Crumb[]): string =>
-  [...crumbs.filter((c) => c.key !== 'ws').map((c) => c.label).toReversed(), APP_NAME].join(' · ')
+  [
+    ...crumbs
+      .filter((c) => c.key !== 'ws')
+      .map((c) => c.label)
+      .toReversed(),
+    APP_NAME,
+  ].join(' · ')
 
 /** The breadcrumbs of a route; a crumb that would link to the page already open carries no link. */
-export const crumbsOf = (route: Route, ctx: CrumbContext): Crumb[] => withoutSelfLink(buildCrumbs(route, ctx), route)
+export const crumbsOf = (route: Route, ctx: CrumbContext): Crumb[] =>
+  withoutSelfLink(buildCrumbs(route, ctx), route)

@@ -1,5 +1,5 @@
 import type { SettingsSection, SettingsTab } from '../../app/route'
-import type { IconName } from '../../ui'
+import type { IconName, TabSection } from '../../ui'
 
 export type SettingsTabInfo = { value: SettingsTab; label: string; admin?: boolean }
 
@@ -48,27 +48,51 @@ export const settingsSectionInfos: SettingsSectionInfo[] = [
   },
 ]
 
-const coreTabInfos: SettingsTabInfo[] = [
-  { value: 'general', label: 'General' },
-  { value: 'detectors', label: 'Detectors' },
-  { value: 'display', label: 'Display' },
-  { value: 'data', label: 'Data' },
-  { value: 'tokens', label: 'Tokens & connection' },
-  { value: 'orgs', label: 'Organizations', admin: true },
-  { value: 'cost', label: 'CI prices', admin: true },
+const groups: { label: string; tabs: SettingsTabInfo[] }[] = [
+  {
+    label: 'General',
+    tabs: [
+      { value: 'general', label: 'Repositories' },
+      { value: 'display', label: 'Display' },
+      { value: 'data', label: 'Data' },
+    ],
+  },
+  {
+    label: 'Detection',
+    tabs: [
+      { value: 'detectors', label: 'Detectors' },
+      { value: 'cost', label: 'CI prices', admin: true },
+    ],
+  },
+  {
+    label: 'Connections',
+    tabs: [
+      { value: 'tokens', label: 'Tokens' },
+      { value: 'orgs', label: 'Organizations', admin: true },
+      { value: 'integrations', label: 'Integrations' },
+    ],
+  },
+  {
+    label: 'Security',
+    tabs: [
+      { value: 'access', label: 'Access', admin: true },
+      { value: 'policy', label: 'Policy', admin: true },
+      { value: 'audit', label: 'Audit log', admin: true },
+      { value: 'compliance', label: 'Compliance', admin: true },
+    ],
+  },
 ]
 
-const sectionTabInfos = (p: SettingsSectionInfo): SettingsTabInfo =>
-  p.admin ? { value: p.value, label: p.label, admin: true } : { value: p.value, label: p.label }
-
-const settingsTabInfos: SettingsTabInfo[] = [...coreTabInfos, ...settingsSectionInfos.map(sectionTabInfos)]
-
-/** The tabs a person sees: the administrator ones only for administrators, and always the tab that is open. */
-export const visibleSettingsTabs = (
+/** The tabs of Settings with the pages each one holds: the administrator pages only for administrators, and always the page that is open. */
+export const settingsSectionsFor = (
   isAdmin: boolean,
   adminAi: boolean,
   open: SettingsTab,
-): SettingsTabInfo[] => [
-  ...settingsTabInfos.filter((t) => !t.admin || isAdmin || t.value === open),
-  ...(adminAi ? [{ value: 'ai' as const, label: 'Assistant', admin: true }] : []),
+): TabSection<SettingsTab>[] => [
+  ...groups.flatMap(({ label, tabs }) => {
+    const views = tabs.filter((t) => !t.admin || isAdmin || t.value === open)
+    const first = views[0]
+    return first ? [{ value: first.value, label, views }] : []
+  }),
+  ...(adminAi ? [{ value: 'ai' as const, label: 'Assistant' }] : []),
 ]
