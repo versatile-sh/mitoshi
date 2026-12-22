@@ -1,4 +1,3 @@
-import { useNeedsRefresh } from '../../app/refresh'
 import { duration, plural, relative } from '../../lib/format'
 import { Icon, StatusIcon, Tooltip, type IconName, type Tone } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
@@ -83,19 +82,18 @@ const said: Record<
 > = {
   together: { icon: 'clock', tone: 'neutral', text: 'No result yet, they may come all at once' },
   between: { icon: 'clock', tone: 'neutral', text: 'Waiting for the next spec' },
-  ended: { icon: 'clock', tone: 'neutral', text: 'Suite ended, waiting for its report' },
+  ended: { icon: 'clock', tone: 'neutral', text: 'Suite ended, no report yet' },
   closed: { icon: 'check', tone: 'neutral', text: 'Suite ended' },
   reported: { icon: 'check', tone: 'ok', text: 'Its report is here' },
-  unreported: { icon: 'alert', tone: 'warn', text: 'Suite ended and left no report' },
-  lost: { icon: 'alert', tone: 'warn', text: 'The job ended before its suite did' },
+  unreported: { icon: 'alert', tone: 'warn', text: 'Suite ended, left no report' },
+  lost: { icon: 'alert', tone: 'warn', text: 'Job ended before its suite' },
   unheard: { icon: 'clock', tone: 'neutral', text: 'Not heard from yet' },
 }
 
-type Clock = { now: number; over: boolean; asks: boolean }
+type Clock = { now: number; over: boolean }
 
-const wordsOf = (m: LiveMachine, state: keyof typeof said, { over, asks }: Clock): string => {
+const wordsOf = (m: LiveMachine, state: keyof typeof said, { over }: Clock): string => {
   if (state === 'unheard' && over) return 'Never heard from'
-  if (state === 'ended' && asks) return 'Suite ended, refresh to read its report'
   if (state === 'between' && m.planned !== null && m.specs.left === 0) return 'Every spec of it ended'
   return said[state].text
 }
@@ -172,7 +170,7 @@ const Row = ({ machine: m, clock }: { machine: LiveMachine; clock: Clock }) => {
 
 /** The machines of a browser suite, one row of a constant height each and at most `MAX_MACHINES` of them: its specs done of those it was given, the spec that runs and since when, or why none does. */
 export const LiveMachines = ({ machines, over }: { machines: readonly LiveMachine[]; over: boolean }) => {
-  const clock = { now: useLiveClock(over), over, asks: useNeedsRefresh() }
+  const clock = { now: useLiveClock(over), over }
   const more = machines.length - MAX_MACHINES
   return (
     <>

@@ -102,11 +102,11 @@ const totals = (over: Partial<LiveTotals> = {}): LiveTotals => ({
   ...over,
 })
 
-type Drawn = Partial<LiveView> & { over?: boolean; focus?: TestsFocus; sync?: 'on-demand' }
+type Drawn = Partial<LiveView> & { over?: boolean; focus?: TestsFocus }
 
-const draw = ({ over = false, focus = {}, sync, ...view }: Drawn = {}): string =>
+const draw = ({ over = false, focus = {}, ...view }: Drawn = {}): string =>
   renderToStaticMarkup(
-    <ConfigProvider value={{ mode: 'server', repos: ['o/r'], ...(sync ? { sync } : {}) }}>
+    <ConfigProvider value={{ mode: 'server', repos: ['o/r'] }}>
       <LiveSuite
         view={{
           final: false,
@@ -330,10 +330,10 @@ describe('LiveSuite', () => {
 
     it('waits for the report of a suite that ended, and says when none came', () => {
       const ended = { ended: true, specs: counts({ passed: 4 }) }
-      expect(doing(ended)).toContain('Suite ended, waiting for its report')
+      expect(doing(ended)).toContain('Suite ended, no report yet')
       expect(doing({ ...ended, reported: true })).toContain('Its report is here')
       expect(doing({ ...ended, over: true, heard_at: NOW - 600_000 }, true)).toContain(
-        'Suite ended and left no report',
+        'Suite ended, left no report',
       )
     })
 
@@ -341,15 +341,8 @@ describe('LiveSuite', () => {
       const ended = { ended: true, over: true, specs: counts({ passed: 4 }), heard_at: NOW - 600_000 }
       const text = doing({ ...ended, missing: false }, true)
       expect(text).toContain('4 of 4 specs Suite ended')
-      expect(text).not.toMatch(/Suite ended(,| and) /)
-      expect(doing({ ...ended, missing: true }, true)).toContain('Suite ended and left no report')
-    })
-
-    it('asks for a refresh when nothing else reads the report of a suite that ended', () => {
-      const machines = [machine({ ended: true, specs: counts({ passed: 4 }) })]
-      expect(panel('live-machines', { machines, sync: 'on-demand' })).toContain(
-        'Suite ended, refresh to read its report',
-      )
+      expect(text).not.toContain('Suite ended,')
+      expect(doing({ ...ended, missing: true }, true)).toContain('Suite ended, left no report')
     })
 
     it('lists a bounded number of machines and counts the rest', () => {
@@ -361,7 +354,7 @@ describe('LiveSuite', () => {
 
     it('says that a job ended before its suite', () => {
       expect(doing({ over: true, specs: counts({ passed: 1, left: 3 }) }, true)).toContain(
-        'The job ended before its suite did',
+        'Job ended before its suite',
       )
     })
 

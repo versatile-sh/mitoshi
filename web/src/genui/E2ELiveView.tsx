@@ -14,13 +14,12 @@ const doing: Record<E2ELiveState, string> = {
   no_result_yet: 'No result yet, they may come all at once',
   between_specs: 'Waiting for the next spec',
   silent: 'Its sampler went silent',
-  ended: 'Suite ended, waiting for its report',
+  ended: 'Suite ended, no report yet',
   reported: 'Its report is here',
 }
 
 const doingText = (s: E2ELiveSuite, going: boolean): string => {
-  if (!going)
-    return s.state === 'ended' ? 'Suite ended and left no report' : 'The job ended before its suite did'
+  if (!going) return s.state === 'ended' ? 'Suite ended, left no report' : 'Job ended before its suite'
   if (s.state === 'running' && s.running) return `Runs ${s.running}`
   if (s.state === 'between_specs' && s.specs.done === s.specs.total) return 'Every spec of it ended'
   return doing[s.state]

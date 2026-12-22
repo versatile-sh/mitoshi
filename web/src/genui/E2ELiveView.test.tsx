@@ -76,7 +76,7 @@ describe('E2ERunView of a run that still goes', () => {
     ['no_result_yet', 'No result yet, they may come all at once'],
     ['between_specs', 'Waiting for the next spec'],
     ['silent', 'Its sampler went silent'],
-    ['ended', 'Suite ended, waiting for its report'],
+    ['ended', 'Suite ended, no report yet'],
     ['reported', 'Its report is here'],
   ])('says why a machine in the state %s shows no spec', (state, text) => {
     expect(machine({ state, untrusted: {} })).toContain(text)
@@ -137,10 +137,10 @@ describe('E2ERunView of a run without a report', () => {
   it('keeps what came live as the past of a run that ended', () => {
     const over = { ...run, in_progress: false }
     expect(html(over)).toContain('Browser tests while it ran')
-    expect(html(over)).toContain('The job ended before its suite did')
+    expect(html(over)).toContain('Job ended before its suite')
     expect(html(over)).not.toContain('so far')
     const ended = { ...over, live: { ...live, suites: [{ ...suite, state: 'ended' }] } }
-    expect(html(ended)).toContain('Suite ended and left no report')
+    expect(html(ended)).toContain('Suite ended, left no report')
   })
 })
 
