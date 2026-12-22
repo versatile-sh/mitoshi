@@ -873,14 +873,21 @@ button.segmented-item {
 .stat.tone-danger .stat-value {
   color: var(--danger);
 }
-.stat-value .row-link {
+.stat-value a.row-link {
+  border-radius: 0;
+  box-shadow: 0 1px 0 var(--line-strong);
   color: inherit;
   text-decoration: none;
 }
-.stat:hover .stat-value .row-link,
-.stat-value .row-link:focus-visible {
-  text-decoration: underline;
-  text-decoration-color: var(--accent-line);
+.stat:hover .stat-value a.row-link {
+  box-shadow: 0 1px 0 currentcolor;
+}
+.stat-sub a {
+  text-decoration: underline 1px var(--line-strong);
+  text-underline-offset: 0.2em;
+}
+.stat-sub a:hover {
+  text-decoration-color: currentcolor;
 }
 .stat-unit {
   margin-inline: 1px;
