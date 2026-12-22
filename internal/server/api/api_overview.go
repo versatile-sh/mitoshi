@@ -72,8 +72,27 @@ func (s *Handlers) visibleReposOf(r *http.Request, audit bool, org string) (visi
 	return out, valid
 }
 
-// RepoMeta returns the cached default branch and open pull request count of a repository.
+func (s *Handlers) unreadCard(card model.RepoCard) string {
+	if card.LastRun != nil {
+		return ""
+	}
+	st, ok := s.syncOf(card.Repo)
+	switch {
+	case !ok || st.SyncedAt != nil || st.Stored > 0:
+		return ""
+	case st.Problem != "":
+		return model.UnreadRefused
+	case st.Syncing:
+		return model.UnreadPending
+	}
+	return ""
+}
+
+// RepoMeta returns the cached default branch and open pull request count of a repository, and asks nothing about one GitHub said it cannot find.
 func (s *Handlers) RepoMeta(ctx context.Context, repo string) memo.RepoMeta {
+	if st, ok := s.syncOf(repo); ok && st.Problem == github.ProblemNotFound {
+		return memo.RepoMeta{}
+	}
 	ctx = github.WithStale(ctx)
 	src := s.prSource(repo)
 	if src == nil {
@@ -149,6 +168,7 @@ func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 			cards[i] = s.localCard(repos[i], runsOf[i], now)
 			pending++
 		}
+		cards[i].Unread = s.unreadCard(cards[i])
 	}
 	if cards == nil {
 		cards = []model.RepoCard{}
@@ -374,7 +394,8 @@ func summarize(runsOf [][]model.RunSummary) model.OverviewSummary {
 	}
 	var sum model.OverviewSummary
 	if len(queues) > 0 {
-		sum.QueueP50S = median(queues)
+		mid := median(queues)
+		sum.QueueP50S = &mid
 	}
 	var usd float64
 	for _, runs := range runsOf {

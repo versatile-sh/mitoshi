@@ -93,6 +93,13 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Mode == core.ModeLocal {
 		doc["sync"] = ac.Polling.SyncMode()
 	}
+	listing := s.deps.Listing != nil && s.deps.Listing()
+	if listing {
+		doc["listing"] = true
+	}
+	if s.unread(repos, listing) {
+		doc["unread"] = true
+	}
 	if len(repos) == 0 && emptyReason != "" {
 		doc["empty_reason"] = emptyReason
 		if s.opt.Org != "" {
@@ -115,6 +122,24 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, doc)
+}
+
+func (s *Handlers) unread(repos []string, listing bool) bool {
+	waiting := listing
+	for _, repo := range repos {
+		if sources.IsLocalRepo(repo) {
+			continue
+		}
+		st, found := s.syncOf(repo)
+		switch {
+		case !found:
+		case st.Stored > 0 || st.SyncedAt != nil || st.Problem != "":
+			return false
+		case st.Syncing:
+			waiting = true
+		}
+	}
+	return waiting
 }
 
 // ConfigReposIn lists the configured repositories of one owner.

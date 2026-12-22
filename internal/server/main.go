@@ -390,6 +390,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 				localDisc.Kick()
 			}
 		},
+		Listing: func() bool { return localDisc != nil && localDisc.Listing() },
 	}, opt)
 	fleet.Follow(ctx, min(f.slow, localDiscoverEvery), sources.LocalRepoLister(stateDir), hub.Add, log)
 	if discovering {

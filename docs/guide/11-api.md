@@ -19,7 +19,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/config` | Mode, followed repositories, signed-in user, features, dashboard panels, sinks, exports |
 | `GET /api/setup` | Where the GitHub token came from, its scopes and rate limit (never the token) |
 | `POST /api/refresh` | Local server: sync the named repositories from GitHub once (`?repo=o/a,o/b`), deduplicated and rate-limited to one sync per repository every 5 seconds |
-| `GET /api/sync` | How fresh the stored runs of each repository are (`synced_at`, `syncing`, `stored`); never calls GitHub |
+| `GET /api/sync` | How fresh the stored runs of each repository are (`synced_at`, `syncing`, `stored`) and why the last reading of one failed (`problem`); never calls GitHub |
 | `GET /api/runs` | Run summaries of a repository, newest first; `ref=default\|pr\|other` keeps one class of ref |
 | `GET /api/cost` | Billable minutes and cost of the recent runs of a window, per repository, workflow and runner class, with a daily trend, the top cost drivers and `format=csv` |
 | `GET /api/stats` | Jobs (p50, p95, failures) and runners (time, billed minutes, cost) of the recent runs of a window |

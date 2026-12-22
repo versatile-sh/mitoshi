@@ -56,6 +56,7 @@ type deps struct {
 	StoreLater    func(run model.Run, job model.Job, jl model.JobLog)
 	Prices        func(ctx context.Context) (cost.Prices, int, error)
 	Rediscover    func()
+	Listing       func() bool
 }
 
 type opt struct {
@@ -101,6 +102,7 @@ type Config struct {
 	StoreLater    func(run model.Run, job model.Job, jl model.JobLog)
 	Prices        func(ctx context.Context) (cost.Prices, int, error)
 	Rediscover    func()
+	Listing       func() bool
 	E2E           *e2e.Service
 	Mode          string
 	OptRepos      []string
@@ -154,7 +156,7 @@ func New(cfg Config) *Handlers {
 			Hub: cfg.Hub, Store: cfg.Store, LocalStore: cfg.LocalStore, Source: cfg.Source, Samples: cfg.Samples, Branches: cfg.Branches,
 			ExtraRepos: cfg.ExtraRepos, PRs: cfg.PRs, Workflows: cfg.Workflows, RateRemaining: cfg.RateRemaining,
 			Export: cfg.Export, GitHub: cfg.GitHub, Identity: cfg.Identity, Logs: cfg.Logs, StoreLater: cfg.StoreLater,
-			Prices: cfg.Prices, Rediscover: cfg.Rediscover,
+			Prices: cfg.Prices, Rediscover: cfg.Rediscover, Listing: cfg.Listing,
 		},
 		opt: opt{
 			Mode: cfg.Mode, Repos: cfg.OptRepos, Actions: cfg.Actions, Auth: cfg.Auth, Retention: cfg.Retention,

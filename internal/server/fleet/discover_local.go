@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/discover"
@@ -52,12 +53,16 @@ type LocalDiscovery struct {
 	capped bool
 	wake   chan struct{}
 	once   sync.Once
+	listed atomic.Bool
 }
 
 func (d *LocalDiscovery) wakeCh() chan struct{} {
 	d.once.Do(func() { d.wake = make(chan struct{}, 1) })
 	return d.wake
 }
+
+// Listing reports whether the first discovery pass has not ended yet.
+func (d *LocalDiscovery) Listing() bool { return !d.listed.Load() }
 
 // Kick asks Run for a discovery pass now, so a changed organization scope narrows the followed list without waiting for the next tick.
 func (d *LocalDiscovery) Kick() {
@@ -138,6 +143,7 @@ func (d *LocalDiscovery) pass(ctx context.Context) {
 // Run discovers once and then every minute until ctx ends; when OnDemand it passes again only on Kick.
 func (d *LocalDiscovery) Run(ctx context.Context) {
 	d.pass(ctx)
+	d.listed.Store(true)
 	var tick <-chan time.Time
 	if !d.OnDemand {
 		t := time.NewTicker(discoverEvery)
