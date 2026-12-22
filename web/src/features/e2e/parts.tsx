@@ -110,15 +110,6 @@ export const RowName = ({ to, tip, lead, trail, repo, sub, children }: RowNamePr
   )
 }
 
-/** The mark of a test whose report has screenshots or videos of it. */
-export const PicturesMark = ({ count }: { count: number }) =>
-  count > 0 ? (
-    <Tip tip={plural(count, 'screenshot or video', 'screenshots and videos')}>
-      <Icon name="image" size={14} className="e2e-pictures" />
-      <span className="visually-hidden">Has pictures</span>
-    </Tip>
-  ) : null
-
 /** The skeleton of a panel; while the server still reads the reports of the run it says so, and that the page asks again. */
 export const Waiting = ({
   reading,
@@ -291,6 +282,15 @@ export const TestMarks = ({ test, max = Infinity }: { test: Marked; max?: number
     </>
   )
 }
+
+/** The mark of a test whose report has screenshots or videos of it. */
+export const PicturesMark = ({ count }: { count: number }) =>
+  count > 0 ? (
+    <Tip tip={plural(count, 'screenshot or video', 'screenshots and videos')}>
+      <Icon name="image" size={14} className="e2e-pictures" />
+      <span className="visually-hidden">Has pictures</span>
+    </Tip>
+  ) : null
 
 /** A fact the report does not carry, with how to get it; it stands where a number would and is never a zero. */
 export const Missing = ({ how }: { how: string }) => (
