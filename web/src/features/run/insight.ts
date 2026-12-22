@@ -59,10 +59,10 @@ const LABELS: Record<string, string> = {
   write: 'Data written',
 }
 
-const humanize = (key: string): string => {
-  const words = key.replace(/_s$/, '').replace(/_/g, ' ')
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
+/** The text with a capital at its start. */
+export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
+const humanize = (key: string): string => sentence(key.replace(/_s$/, '').replace(/_/g, ' '))
 
 export const labelOf = (key: string): string => {
   if (key.startsWith('billed_min_')) return `Billed minutes, ${key.slice('billed_min_'.length)}`

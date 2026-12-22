@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { TimeBucket } from '../buckets'
 import type { Axis, AxisKind } from '../chartKit'
 
@@ -71,6 +72,7 @@ export type ScatterProps = {
   y: ScatterAxis
   points: ScatterPoint[]
   named?: boolean | undefined
+  legend?: ReactNode
 }
 
 export type TreemapNode = {

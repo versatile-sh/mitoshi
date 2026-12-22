@@ -325,8 +325,12 @@
 }
 .ch-axis-name.is-x {
   display: flex;
-  justify-content: flex-end;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+}
+.ch-axis-end {
+  margin-inline-start: auto;
 }
 .ch-point {
   fill-opacity: 0.86;
@@ -399,12 +403,12 @@
 }
 .ch-rank-name {
   font-size: var(--text-label);
-  overflow-wrap: anywhere;
 }
 button.ch-rank-name {
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
+  min-inline-size: 0;
   padding: 0;
   border: 0;
   background: none;

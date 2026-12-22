@@ -69,6 +69,18 @@ test.describe('layoutChecks', () => {
     expect(unbounded(result.violations)).toEqual([])
   })
 
+  test('a panel of a narrow page is as tall as its content', async ({ page }) => {
+    const inPage = (width: string) =>
+      panel('data-panel-size="fill"', 'max-block-size:none;overflow-y:visible').replace(
+        /<section.*<\/section>/,
+        (section) => `<main class="page" style="inline-size:${width}">${section}</main>`,
+      )
+    const phone = await run(page, inPage('24rem'))
+    expect(unbounded(phone.violations)).toEqual([])
+    const desktop = await run(page, inPage('60rem'))
+    expect(unbounded(desktop.violations)).toHaveLength(1)
+  })
+
   test('a flow panel needs a reason', async ({ page }) => {
     const bare = await run(page, panel('data-panel-size="flow"', 'max-block-size:none'))
     expect(unbounded(bare.violations)).toHaveLength(1)
@@ -164,6 +176,21 @@ test.describe('layoutChecks', () => {
     expect(heights(result.violations)).toHaveLength(1)
     const even = await run(page, grid('1fr 1fr', `${cell('block-size:80px')}${cell()}`))
     expect(heights(even.violations)).toEqual([])
+  })
+
+  test('a tall panel beside two stacked ones ends with them', async ({ page }) => {
+    const beside = (last: string) =>
+      grid('1fr 1fr', `${cell('grid-row:span 2')}${cell('block-size:80px')}${cell(last)}`)
+    const together = await run(page, beside('block-size:120px'))
+    expect(heights(together.violations)).toEqual([])
+    const apart = await run(
+      page,
+      grid(
+        '1fr 1fr',
+        `${cell('grid-row:span 2;block-size:300px')}${cell('align-self:start;block-size:80px')}${cell('align-self:start;block-size:40px')}`,
+      ),
+    )
+    expect(heights(apart.violations)).toHaveLength(1)
   })
 
   const head = (menu: string, line = '') =>

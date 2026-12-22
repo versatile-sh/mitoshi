@@ -5,8 +5,12 @@ import {
   parseNumber,
   readSettings,
   shownThresholds,
+  shownValue,
+  thresholdError,
   thresholdText,
+  typedValue,
   type SettingsDoc,
+  type Threshold,
 } from './model'
 
 const threshold = {
@@ -155,6 +159,41 @@ describe('the state of the configuration file', () => {
     expect(row && shownThresholds(row).map((t) => [t.label, thresholdText(t)])).toEqual([
       ['Slowest against median', { unit: 'times', range: '1.1 to 3' }],
     ])
+  })
+})
+
+describe('a threshold that is a share', () => {
+  const share: Threshold = {
+    key: 'share',
+    label: 'Share',
+    help: '',
+    unit: 'share',
+    low: 0.1,
+    high: 0.9,
+    idle: false,
+    value: 0.29,
+    default: 0.35,
+    min: 0,
+    max: 1,
+    minOpen: true,
+    integer: false,
+    custom: true,
+  }
+
+  it('reads and is typed as a percentage, and is sent as the share it was', () => {
+    expect(thresholdText(share)).toEqual({ unit: '%', range: '10 to 90' })
+    expect(shownValue(share, share.value)).toBe('29')
+    expect(typedValue(share, '29')).toBe(0.29)
+  })
+
+  it.each([
+    ['0', 'More than 0, at most 100.'],
+    ['101', 'More than 0, at most 100.'],
+    ['a', 'Type a number.'],
+    ['35', ''],
+    ['', ''],
+  ])('says what is wrong with %j before it is sent', (text, want) => {
+    expect(thresholdError(share, text)).toBe(want)
   })
 })
 

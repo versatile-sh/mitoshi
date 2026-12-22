@@ -9,6 +9,7 @@ import {
   withJob,
   withPane,
   withPipelineJob,
+  withoutJob,
   withTab,
   type RunRoute,
 } from './tabs'
@@ -110,6 +111,22 @@ describe('withJob', () => {
       run({ tab: 'jobs', job: 7 }),
     )
   })
+  it('keeps the matrix groups the reader opened, so that no other group moves', () => {
+    expect(withJob(run({ tab: 'jobs', open: ['a', 'b'], shut: ['c'] }), 7)).toEqual(
+      run({ tab: 'jobs', job: 7, open: ['a', 'b'], shut: ['c'] }),
+    )
+  })
+  it('does not take the open finding of the Insights tab for a group', () => {
+    expect(withJob(run({ tab: 'insights', open: ['finding-1'] }), 7)).toEqual(run({ tab: 'jobs', job: 7 }))
+  })
+})
+
+describe('withoutJob', () => {
+  it('leaves the list of jobs alone with its groups', () => {
+    expect(withoutJob(run({ tab: 'jobs', job: 7, pane: 'logs', step: 2, open: ['a'] }))).toEqual(
+      run({ tab: 'jobs', open: ['a'] }),
+    )
+  })
 })
 
 describe('withPane', () => {
@@ -124,6 +141,17 @@ describe('withPane', () => {
     expect(withPane(run({ tab: 'jobs', job: 7, pane: 'logs' }), 7, 'steps')).toEqual(
       run({ tab: 'jobs', job: 7 }),
     )
+  })
+  it('opens the log at a step or a line, and forgets the place when the reader leaves the log', () => {
+    const reading = run({ tab: 'jobs', job: 7, pane: 'logs', step: 3, line: 40 })
+    expect(withPane(run({ tab: 'jobs', job: 7 }), 7, 'logs', { step: 3, line: 40 })).toEqual(reading)
+    expect(withPane(reading, 7, 'steps')).toEqual(run({ tab: 'jobs', job: 7 }))
+  })
+  it('stays on the canvas or the timeline the panel is open beside', () => {
+    expect(withPane(run({ tab: 'graph', job: 7, open: ['a'] }), 7, 'logs', { step: 3 })).toEqual(
+      run({ tab: 'graph', job: 7, pane: 'logs', step: 3, open: ['a'] }),
+    )
+    expect(withPane(run({ tab: 'tests' }), 7, 'logs')).toEqual(run({ tab: 'jobs', job: 7, pane: 'logs' }))
   })
 })
 
@@ -200,6 +228,11 @@ describe('withPipelineJob', () => {
     expect(withPipelineJob(run({ tab: 'canvas', job: 7, step: 2 }), 7, 4)).toEqual(
       run({ tab: 'canvas', job: 7, step: 4 }),
     )
+  })
+  it('keeps the view of the panel from one job to the next', () => {
+    expect(
+      withPipelineJob(run({ tab: 'canvas', job: 7, pane: 'logs', step: 2 }), 8, undefined, 'logs'),
+    ).toEqual(run({ tab: 'canvas', job: 8, pane: 'logs' }))
   })
   it('clears the pick with no job, and its step with it', () => {
     expect(withPipelineJob(run({ tab: 'graph', job: 7, step: 3 }), undefined)).toEqual(run({ tab: 'graph' }))

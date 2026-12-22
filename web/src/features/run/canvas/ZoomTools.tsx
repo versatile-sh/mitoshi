@@ -1,6 +1,7 @@
 import type { ExternalStore } from '../../../lib/externalStore'
 import { useExternalStore } from '../../../lib/externalStore'
 import { Button, Kbd, Tooltip } from '../../../ui'
+import './pane.css'
 
 export type ZoomToolsProps = {
   percent: ExternalStore<number>

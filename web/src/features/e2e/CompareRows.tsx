@@ -4,7 +4,7 @@ import { Caret } from '../run/Caret'
 import { amount, groupInfo, groupTitle, type GroupId, type TestGroup } from './compareDerive'
 import type { ComparedTest, RunComparison } from './compareTypes'
 import { outcomeLabel, suiteOf } from './derive'
-import { marksOf, OutcomeIcon, PicturesMark, TestLine, TestMarks, Took } from './parts'
+import { marksOf, OutcomeIcon, PicturesMark, RowGo, TestLine, TestMarks, Took } from './parts'
 import { placesOf, type Places } from './places'
 import type { Framework, Outcome } from './types'
 
@@ -118,6 +118,7 @@ const ComparedRow = ({ test: t, group, to, open, pictures, places }: RowProps) =
             </span>
             <PicturesMark count={pictures} />
           </TestLine>
+          <RowGo />
         </span>
       </Td>
       <Td label="Duration" className="col-num mono">

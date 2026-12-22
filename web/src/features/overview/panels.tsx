@@ -102,7 +102,7 @@ const ReposPanel = () => {
       ) : (
         <div className="repo-grid fill-grid">
           {repos.map((r) => (
-            <RepoSummary key={r.repo} card={r} layout="card" />
+            <RepoSummary key={r.repo} card={r} />
           ))}
         </div>
       )}

@@ -51,13 +51,6 @@ export const allowlist: Allow[] = [
       'The log viewer is the body of its panel: it shrinks to what the panel was given so its rows scroll and the toolbar stays in view.',
   },
   {
-    file: 'src/features/run/timeline.css',
-    rule: 'min-height-zero',
-    selector: '.tl-frame',
-    reason:
-      'The timeline is the body of its panel: its rows scroll and the ruler, the legend and the keys stay in view.',
-  },
-  {
     file: 'src/features/run/workflow.css',
     rule: 'min-height-zero',
     selector: '.wf-scroll',
@@ -190,25 +183,25 @@ export const allowlist: Allow[] = [
       'The rows carry their own inset for the highlight; taking it back puts their text under the panel title.',
   },
   {
-    file: 'src/features/run/run.css',
-    rule: 'min-height-zero',
-    selector: '.job-steps th, .job-steps td',
+    file: 'src/features/run/detail.css',
+    rule: 'negative-margin',
+    selector: '.job-why ul',
     reason:
-      'A folded step row is a card sized by its content; the control height holds only for the table form.',
+      'The rows carry their own inset for the highlight; taking it back puts their text under the text around them.',
   },
   {
-    file: 'src/features/run/timeline.css',
-    rule: 'clip-fixed-size',
-    selector: '.bar-read',
+    file: 'src/features/run/detail.css',
+    rule: 'negative-margin',
+    selector: '.job-steps > .jobs',
     reason:
-      'A one-line readout pill over a timeline bar; its text ends in an ellipsis instead of growing the row.',
+      'The rows carry their own inset for the highlight; taking it back puts their text under the text around them.',
   },
   {
-    file: 'src/features/run/timeline.css',
-    rule: 'min-height-zero',
-    selector: '.tl-pick',
+    file: 'src/features/run/findings.css',
+    rule: 'negative-margin',
+    selector: '.finding-list',
     reason:
-      'In the stacked timeline row the label sits above its bar and takes the height of its text, not a control height.',
+      'The rows carry their own inset for the highlight; taking it back puts their text under the text around them.',
   },
   {
     file: 'src/shell/shell.css',
