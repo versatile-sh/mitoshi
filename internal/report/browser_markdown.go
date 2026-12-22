@@ -272,11 +272,11 @@ func browserMarkdown(c model.E2EComparison, runURL string) string {
 	return b.String()
 }
 
-func (t browserTests) section(runURL string) string {
+func (t browserTests) section(runURL string, always bool) string {
 	switch {
 	case t.err != nil:
 		return "### Browser tests: not available\n\nThe browser test reports of this run could not be read.\n\n"
-	case !t.found():
+	case !t.found() && !always:
 		return ""
 	}
 	return browserMarkdown(t.c, runURL)

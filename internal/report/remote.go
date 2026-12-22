@@ -11,8 +11,8 @@ import (
 )
 
 func remoteAnalyze(ctx context.Context, o options, server, repo string, id int64, attempt int, stdout, stderr io.Writer) int {
-	if o.comment {
-		_, _ = fmt.Fprintln(stderr, "mitoshi: analyze: --comment needs GitHub access and cannot be combined with --server")
+	if o.comment || o.status {
+		_, _ = fmt.Fprintln(stderr, "mitoshi: analyze: --comment and --status need GitHub access and cannot be combined with --server")
 		return 2
 	}
 	c, err := remote.Open(server, os.Getenv, os.UserHomeDir, time.Now())

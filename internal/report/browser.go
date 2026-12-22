@@ -101,7 +101,7 @@ func (b browserReader) compare(ctx context.Context, run model.Run) (model.E2ECom
 
 func (o options) browserTests(ctx context.Context, v viewer, run model.Run) browserTests {
 	bv, ok := v.(browserViewer)
-	if !ok || (o.format != "md" && !o.summary && !o.comment) {
+	if !ok || (o.format != "md" && !o.summary && !o.comment && !o.status) {
 		return browserTests{}
 	}
 	c, err := bv.BrowserTests(ctx, run)

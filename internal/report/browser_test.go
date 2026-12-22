@@ -80,6 +80,9 @@ func TestARunWithoutBrowserTestsKeepsItsComment(t *testing.T) {
 	if got := g.analyze(t, "{}", "--format", "md"); got.code != 0 || !strings.HasPrefix(got.out, "### **E2E** · failure") {
 		t.Errorf("exit %d\n%s%s", got.code, got.out, got.stderr)
 	}
+	if got := g.analyze(t, "{}", "--format", "md", "--status"); !strings.HasPrefix(got.out, "### Browser tests: no report\n\nNo browser test report was found in [this run]") {
+		t.Errorf("with a status the missing report must be told:\n%s", got.out)
+	}
 }
 
 func TestReportsThatCannotBeReadDoNotStopTheComment(t *testing.T) {
@@ -134,6 +137,7 @@ func TestOnlyTheCommandsThatShowBrowserTestsReadThem(t *testing.T) {
 		{options{format: "md"}, 1},
 		{options{format: "json", summary: true}, 1},
 		{options{format: "json", comment: true}, 1},
+		{options{format: "json", status: true}, 1},
 	} {
 		reads := 0
 		if tc.o.browserTests(t.Context(), countingViewer{&reads}, model.Run{}); reads != tc.reads {
