@@ -80,9 +80,13 @@ func (p *postgres) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 		if err != nil {
 			return err
 		}
+		brief, err := json.Marshal(briefOf(rec, r))
+		if err != nil {
+			return err
+		}
 		runs = append(runs, []any{
 			tenant, ref.Provider, ref.Repo, ref.ID, ref.Attempt, r.Run.Framework, rec.At, rec.RunNumber, rec.Workflow, rec.Branch, rec.SHA, rec.RefClass,
-			n, report, specRaw, coverage,
+			n, report, specRaw, coverage, brief,
 		})
 	}
 	key := []string{"tenant", "provider", "repo", "run_id", "attempt"}
@@ -100,7 +104,7 @@ func (p *postgres) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 			cols  []string
 			rows  [][]any
 		}{
-			{"e2e_runs", append(key[:5:5], "framework", "at", "run_number", "workflow", "branch", "sha", "ref_class", "tests", "report", "spec_media", "coverage"), runs},
+			{"e2e_runs", append(key[:5:5], "framework", "at", "run_number", "workflow", "branch", "sha", "ref_class", "tests", "report", "spec_media", "coverage", "brief"), runs},
 			{"e2e_tests", append(key[:5:5], "test_id", "framework", "at", "test", "attempts"), tests},
 			{"e2e_media", append(key[:5:5], "media_id", "at", "media", "location"), media},
 		} {
@@ -329,24 +333,6 @@ func e2eWindowRuns(ctx context.Context, tx pgx.Tx, repo string, w model.E2EWindo
 		out = append(out, e2eRunRow{rec, run, tests})
 	}
 	return out, false, rows.Err()
-}
-
-func (p *postgres) E2ERuns(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ERunSummary, bool, error) {
-	tenant, err := tenantForRepo(ctx, repo)
-	if err != nil {
-		return nil, false, err
-	}
-	var out []model.E2ERunSummary
-	more := false
-	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
-		runs, cut, err := e2eWindowRuns(ctx, tx, repo, w)
-		more = cut
-		for _, r := range runs {
-			out = append(out, r.rec.Summary(r.run.Run))
-		}
-		return err
-	})
-	return out, more, err
 }
 
 func (p *postgres) E2EFacts(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ETestFact, bool, error) {

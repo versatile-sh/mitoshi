@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bufio"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -56,7 +57,7 @@ func (f *fileStore) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 	if err := writeAtomic(detail, [][]byte{b.detail}); err != nil {
 		return err
 	}
-	return writeAtomic(head, [][]byte{b.head})
+	return writeAtomic(head, [][]byte{b.brief, b.head})
 }
 
 func (f *fileStore) e2eBlob(ref model.RunRef) (e2eBlob, bool, error) {
@@ -70,6 +71,7 @@ func (f *fileStore) e2eBlob(ref model.RunRef) (e2eBlob, bool, error) {
 	if b.head, err = os.ReadFile(head); errors.Is(err, os.ErrNotExist) {
 		return e2eBlob{}, false, nil
 	}
+	b.head = headOf(b.head)
 	if err == nil {
 		b.detail, err = os.ReadFile(strings.TrimSuffix(head, e2eHead) + e2eRest)
 	}
@@ -129,7 +131,7 @@ func (f *fileStore) e2eHeads(repo string, visit func(model.E2ERecord) bool) erro
 			return err
 		}
 		var rec model.E2ERecord
-		if json.Unmarshal(raw, &rec) == nil && !visit(rec) {
+		if json.Unmarshal(headOf(raw), &rec) == nil && !visit(rec) {
 			break
 		}
 	}
@@ -140,18 +142,18 @@ func (f *fileStore) PruneE2E(_ context.Context, before time.Time) (int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	n := 0
+	buf := bufio.NewReaderSize(nil, briefBuffer)
 	err := f.eachRepo(func(_, dir string) error {
 		files, err := e2eFiles(dir)
 		if err != nil {
 			return err
 		}
 		for _, file := range files {
-			raw, err := os.ReadFile(file.path)
-			if err != nil {
+			b, err := readBrief(file.path, buf)
+			if err != nil && !errors.Is(err, errE2EDamaged) {
 				return err
 			}
-			var head struct{ At time.Time }
-			if json.Unmarshal(raw, &head) == nil && !head.At.Before(before) {
+			if err == nil && !b.At.Before(before) {
 				continue
 			}
 			if err := os.Remove(strings.TrimSuffix(file.path, e2eHead) + e2eRest); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -184,7 +186,7 @@ func (f *fileStore) E2EMedia(ctx context.Context, ref model.RunRef, mediaID stri
 }
 
 func (f *fileStore) E2ERuns(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ERunSummary, bool, error) {
-	return localE2ERuns(ctx, f, repo, w)
+	return summariesOf(localE2EBriefs(ctx, f, repo, w, false))
 }
 
 func (f *fileStore) E2EFacts(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ETestFact, bool, error) {

@@ -25,7 +25,7 @@ var (
 )
 
 type e2eBlob struct {
-	head, detail []byte
+	brief, head, detail []byte
 }
 
 type e2eDetail struct {
@@ -44,6 +44,9 @@ func encodeE2E(rec model.E2ERecord) (e2eBlob, error) {
 	rec.EachMedia(func(m *model.E2EMedia) { detail.Locs = append(detail.Locs, m.Loc) })
 	var out e2eBlob
 	var err error
+	if out.brief, err = json.Marshal(briefOf(rec, rec.Runs...)); err != nil {
+		return e2eBlob{}, err
+	}
 	if out.head, err = json.Marshal(head); err != nil {
 		return e2eBlob{}, err
 	}
@@ -71,6 +74,7 @@ func decodeE2EDetail(raw []byte) (model.E2ERecord, error) {
 
 type e2eLocal interface {
 	e2eHeads(repo string, visit func(model.E2ERecord) bool) error
+	e2eBriefs(repo string, visit func(e2eBrief) bool) error
 	e2eBlob(ref model.RunRef) (e2eBlob, bool, error)
 }
 
@@ -143,28 +147,6 @@ func localE2EMedia(ctx context.Context, l e2eLocal, ref model.RunRef, mediaID st
 	rec, _, err := localE2EDetail(ctx, l, ref)
 	m, found := rec.FindMedia(mediaID)
 	return m, found, err
-}
-
-func localE2ERuns(ctx context.Context, l e2eLocal, repo string, w model.E2EWindow) ([]model.E2ERunSummary, bool, error) {
-	if _, err := tenantForRepo(ctx, repo); err != nil {
-		return nil, false, err
-	}
-	var out []model.E2ERunSummary
-	runs, more := 0, false
-	err := l.e2eHeads(repo, func(rec model.E2ERecord) bool {
-		if !inE2EWindow(rec, w) {
-			return true
-		}
-		if runs++; runs > e2eLimit(w) {
-			more = true
-			return false
-		}
-		for _, r := range rec.Runs {
-			out = append(out, rec.Summary(r.Run))
-		}
-		return true
-	})
-	return out, more, err
 }
 
 func localE2EFacts(ctx context.Context, l e2eLocal, repo string, w model.E2EWindow) ([]model.E2ETestFact, bool, error) {
@@ -243,15 +225,19 @@ func (m *memory) e2eBlob(ref model.RunRef) (e2eBlob, bool, error) {
 	return e.e2eBlob, ok, nil
 }
 
-func (m *memory) e2eHeads(repo string, visit func(model.E2ERecord) bool) error {
+func (m *memory) e2eOf(repo string, pick func(e2eBlob) []byte) (raws [][]byte) {
 	m.mu.RLock()
-	var raws [][]byte
+	defer m.mu.RUnlock()
 	for ref, e := range m.e2e {
 		if strings.EqualFold(ref.Repo, repo) {
-			raws = append(raws, e.head)
+			raws = append(raws, pick(e.e2eBlob))
 		}
 	}
-	m.mu.RUnlock()
+	return raws
+}
+
+func (m *memory) e2eHeads(repo string, visit func(model.E2ERecord) bool) error {
+	raws := m.e2eOf(repo, func(b e2eBlob) []byte { return b.head })
 	list := make([]model.E2ERecord, len(raws))
 	for i, raw := range raws {
 		if err := json.Unmarshal(raw, &list[i]); err != nil {
@@ -297,7 +283,7 @@ func (m *memory) E2EMedia(ctx context.Context, ref model.RunRef, mediaID string)
 }
 
 func (m *memory) E2ERuns(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ERunSummary, bool, error) {
-	return localE2ERuns(ctx, m, repo, w)
+	return summariesOf(localE2EBriefs(ctx, m, repo, w, false))
 }
 
 func (m *memory) E2EFacts(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ETestFact, bool, error) {

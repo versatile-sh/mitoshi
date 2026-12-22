@@ -657,6 +657,7 @@ type E2EStore interface {
 	E2EAttempts(ctx context.Context, ref RunRef) ([]E2ETestDetail, error)
 	E2EMedia(ctx context.Context, ref RunRef, mediaID string) (E2EMedia, bool, error)
 	E2ERuns(ctx context.Context, repo string, w E2EWindow) ([]E2ERunSummary, bool, error)
+	E2EFailures(ctx context.Context, repo string, w E2EWindow) ([]E2ERunFailures, bool, error)
 	E2EFacts(ctx context.Context, repo string, w E2EWindow) ([]E2ETestFact, bool, error)
 	PruneE2E(ctx context.Context, before time.Time) (int, error)
 }
