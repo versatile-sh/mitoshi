@@ -84,10 +84,20 @@ describe('the strip of a job', () => {
     expect(last && pieceText(last).title).toBe('2 short steps')
   })
 
-  it('never folds a step that failed', () => {
-    const failed = [...steps, step({ number: 6, duration_s: 0, conclusion: 'failure' })]
-    const { pieces } = stripOf(job({ id: 1, step_views: failed }), undefined, 0)
-    expect(pieces.some((p) => p.tone === 'fail' && p.key === 6)).toBe(true)
+  it('never folds a step that failed or a cache that missed', () => {
+    const quick = [
+      ...steps,
+      step({ number: 6, duration_s: 0, conclusion: 'failure' }),
+      step({ number: 7, kind: 'cache', duration_s: 0 }),
+    ]
+    const { pieces } = stripOf(job({ id: 1, step_views: quick }), caches(1, [use(7, 'missed')]), 0)
+    expect(pieces.map((p) => [p.key, p.tone])).toEqual([
+      [1, 'idle'],
+      [3, 'work'],
+      [6, 'fail'],
+      [7, 'miss'],
+      [2, 'idle'],
+    ])
   })
 
   it('leaves room for what is still expected of a job that runs', () => {
@@ -148,11 +158,21 @@ describe('the pieces that are drawn', () => {
 })
 
 describe('the count of caches', () => {
-  it('counts restores and leaves saves out', () => {
-    const facts = caches(1, [use(1, 'exact'), use(2, 'partial'), use(3, 'missed'), use(4, 'saved')])
-    expect(cacheCount(facts, 1)).toEqual({ hit: 2, miss: 1 })
-    expect(cacheCount(facts, 2)).toEqual({ hit: 0, miss: 0 })
-    expect(cacheCount(undefined, 1)).toEqual({ hit: 0, miss: 0 })
+  const facts = caches(1, [use(1, 'exact'), use(2, 'partial'), use(3, 'missed'), use(4, 'saved')])
+
+  it('counts restores, leaves saves out and knows which step missed', () => {
+    expect(cacheCount(facts, [1])).toEqual({ hit: 2, miss: 1, first: { job: 1, step: 3 } })
+  })
+
+  it('counts the jobs of a matrix together', () => {
+    const [first] = facts.jobs
+    const both = { ...facts, jobs: first ? [first, { ...first, jobId: 2 }] : [] }
+    expect(cacheCount(both, [2, 1])).toEqual({ hit: 4, miss: 2, first: { job: 2, step: 3 } })
+  })
+
+  it('is empty without facts', () => {
+    expect(cacheCount(facts, [2])).toEqual({ hit: 0, miss: 0, first: null })
+    expect(cacheCount(undefined, [1])).toEqual({ hit: 0, miss: 0, first: null })
   })
 })
 

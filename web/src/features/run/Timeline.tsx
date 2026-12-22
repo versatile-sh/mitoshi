@@ -25,7 +25,7 @@ import { PieceTips } from './canvas/PieceTips'
 import { planOf } from './canvas/plan'
 import { lightRow, rowUnder } from './canvas/rowLight'
 import { ticksIn } from './canvas/sight'
-import { cacheCount, stepOfPiece, stripOf, timedPieces, type Piece } from './canvas/strip'
+import { cacheCount, stepOfPiece, stripOf, timedPieces, type CacheCount, type Piece } from './canvas/strip'
 import { at, TimeLane, waitShows } from './canvas/TimeLane'
 import { TimeName } from './canvas/TimeNames'
 import { useRunCaches } from './canvas/useRunCaches'
@@ -36,13 +36,13 @@ import { flipGroup, groupOpen, groupsOf, writeGroups, type Groups } from './grou
 import {
   entriesOf,
   foldedLines,
+  groupKey,
   jobKey,
   rowHeight,
   rowTowards,
   stretchOf,
   tabStopOf,
   tracesOf,
-  type Entry,
 } from './timeline'
 import './parts.css'
 import './timeline.css'
@@ -51,10 +51,9 @@ const NO_STEPS: ReadonlySet<number> = new Set()
 
 const AT_FIRST = { groups: { open: [], shut: [] }, selected: null, steps: NO_STEPS }
 
-const TICK_LABEL_PX = 52
+const NO_CACHES: CacheCount = { hit: 0, miss: 0, first: null }
 
-const jobsOf = (entry: Entry): number[] =>
-  entry.type === 'group' ? entry.lane.jobs.map((j) => j.id) : [entry.job.id]
+const TICK_LABEL_PX = 52
 
 const moveOn = (e: KeyboardEvent<HTMLElement>): void => {
   const target = e.target
@@ -127,9 +126,18 @@ export const Timeline = ({
       ),
     [chart, caches, drift, px],
   )
-  const misses = useMemo(
-    () => new Map([...chart.rows.keys()].map((id) => [id, cacheCount(caches, id).miss])),
-    [chart, caches],
+  const counts = useMemo(
+    () =>
+      new Map(
+        boxes.flatMap((b) => {
+          const ids = b.legs.map((l) => l.job.id)
+          return [
+            [groupKey({ key: b.id }), cacheCount(caches, ids)] as const,
+            ...ids.map((id) => [jobKey(id), cacheCount(caches, [id])] as const),
+          ]
+        }),
+      ),
+    [boxes, caches],
   )
   const rows = [...chart.rows.values()]
   const marks = marksOf([...drawn.values()].flat(), [
@@ -196,7 +204,10 @@ export const Timeline = ({
       onSelect(Number(pick), step === undefined ? undefined : Number(step))
     } else {
       const job = Number(el.closest<HTMLElement>('[data-job]')?.dataset.job)
-      onSelect(job, stepOfPiece(pieceOf(job, Number(piece))))
+      const found = pieceOf(job, Number(piece))
+      const start = chart.rows.get(job)?.runFrom ?? 0
+      if (found) axis.show({ from: start + found.from, to: start + found.from + found.seconds })
+      onSelect(job, stepOfPiece(found))
     }
   }
   const land = (e: FocusEvent<HTMLElement>) => {
@@ -254,6 +265,7 @@ export const Timeline = ({
                   lightRow(e.currentTarget, null)
                   tips.onPointerLeave()
                 }}
+                onPointerDown={tips.onPointerDown}
               >
                 <div className="tl-axis" aria-hidden>
                   <div className="tl-plot" data-plot>
@@ -277,7 +289,7 @@ export const Timeline = ({
                       <TimeName
                         key={entry.key}
                         entry={entry}
-                        misses={jobsOf(entry).reduce((n, id) => n + (misses.get(id) ?? 0), 0)}
+                        caches={counts.get(entry.key) ?? NO_CACHES}
                         picked={entry.type === 'job' && entry.job.id === selected}
                         drift={drift}
                         wall={wall}
