@@ -155,7 +155,8 @@ func (e *Engine) diagnoseJob(ctx context.Context, src diagSource, repo string, j
 	var anns []model.Annotation
 	var annErr error
 	var wg sync.WaitGroup
-	wg.Go(func() { anns, annErr = src.Annotations(model.WithEnded(ctx, job.CompletedAt), repo, job.ID) })
+	ctx = model.WithEnded(ctx, job.CompletedAt)
+	wg.Go(func() { anns, annErr = src.Annotations(ctx, repo, job.ID) })
 	jl, logErr := src.JobLog(ctx, repo, job.ID, true)
 	wg.Wait()
 	in := diag.Input{Job: job, Annotations: anns}
@@ -256,10 +257,11 @@ func (e *Engine) withQuarantine(ctx context.Context, repo string, d *model.Diagn
 }
 
 type failedJobs struct {
-	key   diagKey
-	known *model.Diagnosis
-	jobs  []jobDiag
-	later []model.Run
+	key    diagKey
+	known  *model.Diagnosis
+	jobs   []jobDiag
+	unread int
+	later  []model.Run
 }
 
 func (e *Engine) readFailed(ctx context.Context, run model.Run) failedJobs {
@@ -283,7 +285,7 @@ func (e *Engine) readFailed(ctx context.Context, run model.Run) failedJobs {
 	read := e.diagnoseJobs(ctx, src, run.Repo, jobs)
 	wg.Wait()
 	if ctx.Err() == nil {
-		got.jobs = read
+		got.jobs, got.unread = read, len(jobs)-len(read)
 	}
 	return got
 }
@@ -292,7 +294,7 @@ func (e *Engine) diagnosis(run model.Run, history []model.Run, got failedJobs) *
 	if got.known != nil || len(got.jobs) == 0 {
 		return got.known
 	}
-	res := &model.Diagnosis{Failures: []model.Failure{}, Annotations: []model.Annotation{}, Delivery: []model.DeliveryIssue{}}
+	res := &model.Diagnosis{Failures: []model.Failure{}, Annotations: []model.Annotation{}, Delivery: []model.DeliveryIssue{}, Partial: got.unread > 0}
 	var failures []model.Failure
 	for _, r := range got.jobs {
 		failures = append(failures, r.failures...)

@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -48,12 +47,13 @@ func (s *Handlers) PRFiles(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid head")
 		return
 	}
-	out, err := src.PullRequestFiles(github.WithStale(r.Context()), repo, number, head)
+	out, err := src.PullRequestFiles(r.Context(), repo, number, head)
 	if err != nil {
 		s.log.Warn("pull request files failed", "repo", repo, "number", number, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "pull request files unavailable")
 		return
 	}
+	out.Freshness = freshness(r.Context())
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
@@ -74,6 +74,7 @@ func (s *Handlers) PRContext(w http.ResponseWriter, r *http.Request) {
 		httpx.UpstreamProblem(s.now, w, r, err, "pull request context unavailable")
 		return
 	}
+	out.Freshness = freshness(r.Context())
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
@@ -110,7 +111,7 @@ func (s *Handlers) RunWorkflow(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
-	text, err := wt.WorkflowText(github.WithStale(r.Context()), v.Run)
+	text, err := wt.WorkflowText(r.Context(), v.Run)
 	if err != nil {
 		s.log.Warn("workflow text failed", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "workflow file unavailable")

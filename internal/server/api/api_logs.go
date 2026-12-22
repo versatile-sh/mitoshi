@@ -205,18 +205,13 @@ func (s *Handlers) CanDo(r *http.Request, repo string, actions ...rbac.Action) b
 
 func (s *Handlers) repoRun(ctx context.Context, repo string, rs model.RunSummary) (model.Run, bool) {
 	key := repo + "#" + strconv.FormatInt(rs.ID, 10) + "#" + strconv.Itoa(rs.Attempt)
-	if run, ok := s.cache.Run.Get(key); ok {
-		return run, true
-	}
 	if s.deps.Source == nil {
 		return model.Run{}, false
 	}
-	run, err := s.deps.Source.GetRun(ctx, repo, rs.ID, rs.Attempt)
-	if err != nil {
-		return model.Run{}, false
-	}
-	s.cache.Run.Put(key, run)
-	return run, true
+	run, err := s.cache.Run.Of(ctx, key, func(ctx context.Context) (model.Run, error) {
+		return s.deps.Source.GetRun(ctx, repo, rs.ID, rs.Attempt)
+	})
+	return run, err == nil
 }
 
 type scanRef struct {
@@ -240,7 +235,7 @@ func (s *Handlers) logTargets(r *http.Request, terms []LogTerm, since, until tim
 			continue
 		}
 		var failed, other []model.RunSummary
-		for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
+		for _, rs := range inRange(s.runs(r.Context(), repo), since, until) {
 			if rs.Status != model.StatusCompleted || !anyContains(wfTerms, rs.Workflow) {
 				continue
 			}

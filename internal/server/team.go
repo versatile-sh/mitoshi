@@ -43,6 +43,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/srvconfig"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 	"github.com/versatile-sh/mitoshi/internal/store"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 	"github.com/versatile-sh/mitoshi/web"
 )
 
@@ -57,6 +58,7 @@ type rotating struct {
 	apiURL string
 	app    *github.AppTokens
 	gov    *github.Governor
+	bind   func(c *github.Client)
 
 	mu      sync.Mutex
 	cur     string
@@ -74,9 +76,16 @@ func (r *rotating) get(ctx context.Context) (*github.DiagSource, model.SampleSou
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if t != r.cur || r.client == nil {
+		old := r.client
 		r.cur = t
 		r.client = github.NewClient(t, r.apiURL)
 		r.client.SetGovernor(r.gov)
+		if r.bind != nil {
+			r.bind(r.client)
+		}
+		if old != nil {
+			r.client.Inherit(old)
+		}
 		r.source = github.NewDiagSource(github.NewSource(r.client), r.client, r.app)
 		r.samples = sampler.GitHubSamples(r.client)
 		r.prs = github.NewPRSource(r.client)
@@ -197,6 +206,15 @@ func (r *rotating) apiClient(ctx context.Context) (*github.Client, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.client, nil
+}
+
+func (r *rotating) outdated(repo string) {
+	r.mu.Lock()
+	c := r.client
+	r.mu.Unlock()
+	if c != nil {
+		c.Outdated(repo)
+	}
 }
 
 func (r *rotating) Provider() string { return "github" }
@@ -496,6 +514,11 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		say(stderr, "mitoshi:", err)
 		return 1
 	}
+	board, looks := trail.New(time.Now), live.NewLooks()
+	src.bind = func(c *github.Client) {
+		c.Bind(ctx)
+		c.OnChecked(board.Checked)
+	}
 	client, err := src.apiClient(ctx)
 	if err != nil {
 		say(stderr, "mitoshi: github:", err)
@@ -560,12 +583,12 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	browser := act.browserTests(e2e.Config{Source: runSrc, Store: st, Log: log, PublicURL: cfg.PublicURL}, cfg.Store)
 	defer browser.Close()
-	poller := live.New(intake.WithTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, Budget: src.gov, Settler: act.settler, OnSettled: act.settled(eng), OnCompleted: platform.Completed(browser.Completed(nil)), Shared: shared}, act.cfg.Polling))
+	poller := live.New(intake.WithTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, Budget: src.gov, Settler: act.settler, OnSettled: act.settled(eng), OnCompleted: platform.Completed(browser.Completed(nil)), Shared: shared, OnChecked: board.Checked, Looks: looks}, act.cfg.Polling))
 	hub := fleet.New(poller, repos, func(repo string) fleet.PollerHub {
 		e := engine.New(runSrc, src)
 		e.Store = st
 		_ = act.configure(e)
-		return live.New(live.Options{Repos: []string{repo}, Source: runSrc, Engine: e, Budget: src.gov, Settler: act.settler, OnSettled: act.settled(e), OnCompleted: platform.Completed(browser.Completed(nil)), Shared: shared})
+		return live.New(live.Options{Repos: []string{repo}, Source: runSrc, Engine: e, Budget: src.gov, Settler: act.settler, OnSettled: act.settled(e), OnCompleted: platform.Completed(browser.Completed(nil)), Shared: shared, OnChecked: board.Checked, Looks: looks})
 	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	authn := &auth.Auth{
@@ -677,6 +700,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		Hub: hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos, E2E: browser,
 		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: rt.WriteMetrics, Discover: teamFind, HookClient: src.apiClient,
 		UserClient: func(token string) *github.Client { return github.NewClient(token, cfg.GitHub.APIURL) },
+		Answers:    board, Outdated: src.outdated,
 	}, opt)
 	if retr != nil {
 		retr.SetPolicy(srv.aiH.AIStore())

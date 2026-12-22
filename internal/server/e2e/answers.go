@@ -30,7 +30,7 @@ func newAnswer[T any](ttl, limit time.Duration, now func() time.Time) *answer[T]
 }
 
 func (a *answer[T]) get(ctx context.Context, key string, ask func(context.Context) (T, error)) (T, error) {
-	v, ok := a.kept.Get(key)
+	v, ok := a.kept.Held(ctx, key)
 	if ok || ctx.Err() != nil {
 		return v, ctx.Err()
 	}
@@ -42,20 +42,14 @@ func (a *answer[T]) get(ctx context.Context, key string, ask func(context.Contex
 	go func() {
 		own, cancel := context.WithTimeout(context.WithoutCancel(ctx), a.limit)
 		defer cancel()
-		v, err := a.calls.Do(own, key, func() (T, error) {
-			if v, ok := a.kept.Get(key); ok {
-				return v, nil
-			}
-			v, err := ask(own)
-			if err == nil {
-				a.kept.Put(key, v)
-			}
-			return v, err
-		})
+		v, err := a.calls.Do(own, key, func() (T, error) { return a.kept.Of(own, key, ask) })
 		got <- result{v, err}
 	}()
 	select {
 	case r := <-got:
+		if r.err == nil {
+			a.kept.Note(ctx, key)
+		}
 		return r.v, r.err
 	case <-ctx.Done():
 		return v, ctx.Err()

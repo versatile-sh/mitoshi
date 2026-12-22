@@ -45,13 +45,13 @@ func factsTTL(f runFacts) time.Duration {
 	return loaderFailTTL
 }
 
-func (s *Handlers) readFacts(_ context.Context, ref scanRef) (runFacts, error) {
+func (s *Handlers) readFacts(ctx context.Context, ref scanRef) (runFacts, error) {
 	if hub, ok := s.deps.Hub.(heldReader); ok {
 		if v, held := hub.Held(ref.repo, ref.rs.ID, ref.rs.Attempt); held && !v.Analysis.Unread() {
 			return factsOf(v), nil
 		}
 	}
-	if e, ok := s.loader.result(refKey(ref)); ok && e.err == nil {
+	if e, ok := s.loader.result(ctx, refKey(ref)); ok && e.err == nil {
 		return runFacts{run: e.val.Run, jobs: failedJobsOf(e.val.Run)}, nil
 	}
 	return runFacts{}, errNotHeld
@@ -60,11 +60,11 @@ func (s *Handlers) readFacts(_ context.Context, ref scanRef) (runFacts, error) {
 func (s *Handlers) heldFacts(ctx context.Context, refs []scanRef) []outcome[runFacts] {
 	for _, ref := range refs {
 		key := refKey(ref)
-		if known, ok := s.facts.result(key); ok && known.val.analysed {
+		if known, ok := s.facts.result(ctx, key); ok && known.val.analysed {
 			continue
 		}
-		if e, ok := s.viewLoader.result(key); ok && e.err == nil && !e.val.Analysis.Unread() {
-			s.facts.keep(key, factsOf(e.val))
+		if e, ok := s.viewLoader.result(ctx, key); ok && e.err == nil && !e.val.Analysis.Unread() {
+			s.facts.keep(key, factsOf(e.val), e.made)
 		}
 	}
 	return s.facts.each(ctx, refs, s.lightWait)

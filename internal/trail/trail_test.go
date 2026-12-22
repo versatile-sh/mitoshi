@@ -41,8 +41,7 @@ func answerWith(b *Board, reader, path string, checking ...string) {
 func TestAReaderIsToldOnceWhenAllTheChecksOfAnAnswerAreDone(t *testing.T) {
 	t.Parallel()
 	c := newClock()
-	var dropped []string
-	b := New(c.now, func(repo string) { dropped = append(dropped, repo) })
+	b := New(c.now)
 	sub := b.Subscribe("ana")
 	defer sub.Close()
 	answerWith(b, "ana", "/api/pr?number=1", "pull", "checks")
@@ -57,9 +56,6 @@ func TestAReaderIsToldOnceWhenAllTheChecksOfAnAnswerAreDone(t *testing.T) {
 	if got := sub.Take(); !slices.Equal(got, want) {
 		t.Fatalf("told %+v, want %+v", got, want)
 	}
-	if !slices.Equal(dropped, []string{"o/r"}) {
-		t.Fatalf("dropped %v, want the repository of the changed piece once", dropped)
-	}
 	b.Checked(context.Background(), "o/r", "checks", Same)
 	if got := sub.Take(); len(got) != 0 {
 		t.Fatalf("told %+v about a check that nobody waited for", got)
@@ -68,7 +64,7 @@ func TestAReaderIsToldOnceWhenAllTheChecksOfAnAnswerAreDone(t *testing.T) {
 
 func TestAChangeReachesEveryAnswerMadeFromThePieceAndNoOther(t *testing.T) {
 	t.Parallel()
-	b := New(newClock().now, nil)
+	b := New(newClock().now)
 	sub := b.Subscribe("")
 	defer sub.Close()
 	answerWith(b, "", "/checking", "pull")
@@ -94,7 +90,7 @@ func TestAChangeReachesEveryAnswerMadeFromThePieceAndNoOther(t *testing.T) {
 
 func TestAnAnswerThatIsStillBeingMadeIsToldAfterItEnds(t *testing.T) {
 	t.Parallel()
-	b := New(newClock().now, nil)
+	b := New(newClock().now)
 	sub := b.Subscribe("")
 	defer sub.Close()
 	ctx, open := b.Open(context.Background(), "", "/slow")
@@ -112,7 +108,7 @@ func TestAnAnswerThatIsStillBeingMadeIsToldAfterItEnds(t *testing.T) {
 
 func TestNobodyIsToldAboutTheAnswersOfAnotherReader(t *testing.T) {
 	t.Parallel()
-	b := New(newClock().now, nil)
+	b := New(newClock().now)
 	ana, bia := b.Subscribe("ana"), b.Subscribe("bia")
 	defer ana.Close()
 	defer bia.Close()
@@ -129,7 +125,7 @@ func TestNobodyIsToldAboutTheAnswersOfAnotherReader(t *testing.T) {
 func TestAPageThatConnectsLateGetsTheEventsItMissed(t *testing.T) {
 	t.Parallel()
 	c := newClock()
-	b := New(c.now, nil)
+	b := New(c.now)
 	answerWith(b, "", "/missed", "a")
 	answerWith(b, "", "/read-again", "b")
 	b.Checked(context.Background(), "o/r", "a", Changed)
@@ -157,7 +153,7 @@ func TestAPageThatConnectsLateGetsTheEventsItMissed(t *testing.T) {
 
 func TestEventsThatWaitAreJoinedByPath(t *testing.T) {
 	t.Parallel()
-	b := New(newClock().now, nil)
+	b := New(newClock().now)
 	sub := b.Subscribe("")
 	defer sub.Close()
 	answerWith(b, "", "/a", "x")
@@ -171,7 +167,7 @@ func TestEventsThatWaitAreJoinedByPath(t *testing.T) {
 
 func TestAFailedCheckEndsTheWaitWithoutANewAge(t *testing.T) {
 	t.Parallel()
-	b := New(newClock().now, nil)
+	b := New(newClock().now)
 	sub := b.Subscribe("")
 	defer sub.Close()
 	answerWith(b, "", "/a", "x", "y")
@@ -184,7 +180,7 @@ func TestAFailedCheckEndsTheWaitWithoutANewAge(t *testing.T) {
 
 func TestTheReaderThatFoundTheChangeItselfIsNotTold(t *testing.T) {
 	t.Parallel()
-	b := New(newClock().now, nil)
+	b := New(newClock().now)
 	sub := b.Subscribe("")
 	defer sub.Close()
 	answerWith(b, "", "/other", "x")
@@ -200,33 +196,35 @@ func TestTheReaderThatFoundTheChangeItselfIsNotTold(t *testing.T) {
 func TestTheAgeIsThatOfTheOldestPieceThatCanChange(t *testing.T) {
 	t.Parallel()
 	c := newClock()
-	b := New(c.now, nil)
+	b := New(c.now)
 	ctx, open := b.Open(context.Background(), "", "/a")
 	defer open.Close()
 	Used(ctx, "commit", time.Time{})
-	if at, checking := Age(ctx); !at.IsZero() || checking {
-		t.Fatalf("age = %v, %v for an answer that cannot change", at, checking)
+	if at, checks := Age(ctx); !at.IsZero() || checks != 0 {
+		t.Fatalf("age = %v, %d checks for an answer that cannot change", at, checks)
 	}
 	old := c.now().Add(-time.Hour)
 	Used(ctx, "new", c.now())
 	Used(ctx, "old", old)
 	Checking(ctx, "old")
-	if at, checking := Age(ctx); !at.Equal(old) || !checking {
-		t.Fatalf("age = %v, %v, want %v and a check", at, checking, old)
+	Checking(ctx, "old")
+	Checking(ctx, "new")
+	if at, checks := Age(ctx); !at.Equal(old) || checks != 2 {
+		t.Fatalf("age = %v, %d checks, want %v and one for each piece that is checked", at, checks, old)
 	}
 	quiet := Without(ctx)
 	Used(quiet, "hidden", old.Add(-time.Hour))
 	if at, _ := Age(ctx); !at.Equal(old) {
 		t.Fatalf("age = %v, a read without record counted", at)
 	}
-	if at, checking := Age(quiet); !at.IsZero() || checking {
-		t.Fatalf("age = %v, %v without a record", at, checking)
+	if at, checks := Age(quiet); !at.IsZero() || checks != 0 {
+		t.Fatalf("age = %v, %d checks without a record", at, checks)
 	}
 }
 
 func TestThePiecesOfEarlierAnswersStayForAMemoThatRecordsNothing(t *testing.T) {
 	t.Parallel()
-	b := New(newClock().now, nil)
+	b := New(newClock().now)
 	sub := b.Subscribe("")
 	defer sub.Close()
 	answerWith(b, "", "/a", "x")
@@ -242,7 +240,7 @@ func TestThePiecesOfEarlierAnswersStayForAMemoThatRecordsNothing(t *testing.T) {
 func TestTheBoardKeepsABoundedNumberOfAnswersAndPieces(t *testing.T) {
 	t.Parallel()
 	c := newClock()
-	b := New(c.now, nil)
+	b := New(c.now)
 	for i := range maxAnswers + 50 {
 		answerWith(b, "", fmt.Sprintf("/%d", i), "x")
 	}
@@ -254,8 +252,9 @@ func TestTheBoardKeepsABoundedNumberOfAnswersAndPieces(t *testing.T) {
 	}
 	long := "/" + strings.Repeat("x", maxPath)
 	answerWith(b, "", long, "x")
-	if b.answers[answerKey{"", long}] != nil {
-		t.Fatal("an address over the limit was kept")
+	answerWith(b, "", "", "x")
+	if b.answers[answerKey{"", long}] != nil || b.answers[answerKey{}] != nil {
+		t.Fatal("an address over the limit, or an answer without one, was kept")
 	}
 
 	ctx, open := b.Open(context.Background(), "", "/many")
@@ -267,6 +266,7 @@ func TestTheBoardKeepsABoundedNumberOfAnswersAndPieces(t *testing.T) {
 	if len(many.pieces) != maxPieces {
 		t.Fatalf("%d pieces", len(many.pieces))
 	}
+	Used(ctx, "one more", c.now())
 	c.add(forgetAfter + time.Second)
 	Used(ctx, "later", c.now())
 	if len(many.pieces) != 1 {
@@ -276,7 +276,7 @@ func TestTheBoardKeepsABoundedNumberOfAnswersAndPieces(t *testing.T) {
 
 func TestReadsAndChecksAtTheSameTimeLoseNoEnd(t *testing.T) {
 	t.Parallel()
-	b := New(time.Now, nil)
+	b := New(time.Now)
 	sub := b.Subscribe("")
 	defer sub.Close()
 	var checks sync.Mutex

@@ -3,6 +3,7 @@ package github
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -264,5 +265,79 @@ func TestAConnectionThatFailedIsAskedForAgainBeforeAPageIsAnswered(t *testing.T)
 	clock.add(time.Minute)
 	if st := status(WithStale(t.Context())); !st.Connected || st.Rate == nil || st.Rate.Remaining != 4000 {
 		t.Fatalf("status = %+v, want the new connection", st)
+	}
+}
+
+func TestALogThatIsGoneIsRememberedOnceItCannotArriveAnyMore(t *testing.T) {
+	t.Parallel()
+	const log = "/repos/o/r/actions/jobs/9/logs"
+	gh, clock, cache := newTellingGitHub(t), newTestClock(), &memCache{}
+	gh.set(log, page{status: http.StatusNotFound})
+	end := clock.now()
+	read := func(c heldClient, mode func(context.Context) context.Context) error {
+		_, err := NewDiagSource(NewSource(c.Client), c.Client, nil).JobLog(ended(mode(t.Context()), end), "o/r", 9, true)
+		return err
+	}
+	c := gh.client(cache, clock)
+	for _, step := range []struct {
+		name  string
+		after time.Duration
+		mode  func(context.Context) context.Context
+		asks  int
+	}{
+		{"just ended", 0, WithStale, 1},
+		{"may still arrive", logSettle - time.Second, WithStale, 1},
+		{"cannot arrive any more", time.Second, WithStale, 1},
+		{"remembered", time.Minute, WithStale, 0},
+		{"remembered for a poller", time.Minute, Waiting, 0},
+		{"a person refreshes", 0, WithAsk, 1},
+		{"remembered again", time.Minute, WithStale, 0},
+		{"an hour later", missingFor, WithStale, 1},
+	} {
+		clock.add(step.after)
+		if err := read(c, step.mode); !errors.Is(err, model.ErrLogGone) {
+			t.Fatalf("%s: err = %v", step.name, err)
+		}
+		if got := gh.take(); len(got) != step.asks {
+			t.Fatalf("%s: asked %v, want %d requests", step.name, got, step.asks)
+		}
+	}
+	if err := read(gh.client(cache, clock), WithStale); !errors.Is(err, model.ErrLogGone) || len(gh.take()) != 0 {
+		t.Fatalf("after a restart: err = %v, want the remembered one", err)
+	}
+
+	gh.set(log, page{status: http.StatusForbidden})
+	end = clock.now()
+	other := gh.client(nil, clock)
+	for _, asks := range []int{1, 0} {
+		var api *APIError
+		if err := read(other, WithStale); !errors.As(err, &api) || api.Status != http.StatusForbidden || len(gh.take()) != asks {
+			t.Fatalf("no permission: err = %v, want 403 and %d requests", err, asks)
+		}
+	}
+}
+
+func TestAClientTakesOverWhatTheOneBeforeItHeldButNoRefusal(t *testing.T) {
+	t.Parallel()
+	const secret = "/repos/o/secret"
+	gh, clock := newTellingGitHub(t), newTestClock()
+	gh.set(branches, page{body: `{"v":"one"}`})
+	gh.set(secret, page{status: http.StatusNotFound})
+	old := gh.client(nil, clock)
+	old.text(t.Context(), branches)
+	old.text(t.Context(), secret)
+	gh.take()
+	clock.add(time.Minute)
+
+	fresh := gh.client(nil, clock)
+	fresh.Inherit(old.Client)
+	gh.hold()
+	if got := fresh.text(WithStale(t.Context()), branches); got != "one" {
+		t.Fatalf("read = %s, want what the client before held", got)
+	}
+	gh.set(secret, page{body: `{"v":"seen"}`})
+	gh.release()
+	if got := fresh.text(WithStale(t.Context()), secret); got != "seen" {
+		t.Fatalf("read = %s, want the answer to the new credential", got)
 	}
 }

@@ -78,7 +78,7 @@ func (s *Handlers) Logs(w http.ResponseWriter, r *http.Request) {
 			httpx.DiagProblem(w, r, http.StatusNotFound, "not_found", "Logs unavailable", "this source does not serve job logs", 0)
 			return
 		}
-		jl, err = src.JobLog(r.Context(), repo, job.ID, job.Status == model.StatusCompleted)
+		jl, err = src.JobLog(model.WithEnded(r.Context(), job.CompletedAt), repo, job.ID, job.Status == model.StatusCompleted)
 		switch {
 		case errors.Is(err, model.ErrLogNotReady):
 			httpx.DiagProblem(w, r, http.StatusConflict, "not_ready", "Log not ready", "GitHub serves the log after the job completes; use the step status while it runs", 0)
@@ -133,6 +133,7 @@ type jobDiag struct {
 func (s *Handlers) diagnoseJob(ctx context.Context, src diagSource, repo string, job model.Job) jobDiag {
 	var out jobDiag
 	in := diag.Input{Job: job}
+	ctx = model.WithEnded(ctx, job.CompletedAt)
 	jl, err := src.JobLog(ctx, repo, job.ID, true)
 	switch {
 	case err == nil:
@@ -142,7 +143,7 @@ func (s *Handlers) diagnoseJob(ctx context.Context, src diagSource, repo string,
 		s.log.WarnContext(ctx, "diagnosis log failed", "repo", repo, "job", job.ID, "err", err.Error())
 		out.limited = out.limited || s.retryAfter(err) > 0
 	}
-	anns, err := src.Annotations(model.WithEnded(ctx, job.CompletedAt), repo, job.ID)
+	anns, err := src.Annotations(ctx, repo, job.ID)
 	if err != nil {
 		s.log.WarnContext(ctx, "diagnosis annotations failed", "repo", repo, "job", job.ID, "err", err.Error())
 		out.limited = out.limited || s.retryAfter(err) > 0
@@ -246,6 +247,7 @@ func (s *Handlers) Diagnosis(w http.ResponseWriter, r *http.Request) {
 	}
 	res.Delivery = append(res.Delivery, diag.Inferred(run, s.suites(r.Context(), src, hasSrc, repo, run), s.now(), limited)...)
 	res.Failures = s.markQuarantined(r.Context(), repo, res.Failures)
+	res.Freshness = freshness(r.Context())
 	httpx.WriteJSON(w, http.StatusOK, res)
 }
 

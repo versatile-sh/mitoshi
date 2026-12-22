@@ -10,6 +10,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
 type loaderHub struct {
@@ -17,6 +18,7 @@ type loaderHub struct {
 	release chan struct{}
 	err     error
 	status  model.Status
+	piece   string
 }
 
 func (h *loaderHub) Runs(string) []model.RunSummary { return nil }
@@ -29,6 +31,9 @@ func (h *loaderHub) Touch(string, int64)                                  {}
 
 func (h *loaderHub) RunJobs(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
 	h.calls.Add(1)
+	if h.piece != "" {
+		trail.Used(ctx, h.piece, time.Unix(1_700_000_000, 0))
+	}
 	if h.release != nil {
 		select {
 		case <-h.release:
@@ -87,6 +92,33 @@ func TestLightRunsReadsAFinishedRunOnceAcrossRequests(t *testing.T) {
 	if got := h.calls.Load(); got != 5 {
 		t.Fatalf("source reads = %d, want 5 (one per finished run)", got)
 	}
+}
+
+func TestALoadedRunIsReadAgainOnceSomethingItWasMadeFromChanged(t *testing.T) {
+	t.Parallel()
+	h := &loaderHub{status: model.StatusCompleted, piece: "run"}
+	s, board := lightHandlers(h, time.Second), trail.New(time.Now)
+	read := func(path string, calls int32) {
+		t.Helper()
+		ctx, open := board.Open(context.Background(), "", path)
+		defer open.Close()
+		if views, _, _ := s.lightRuns(ctx, lightRefs(1)); len(views) != 1 || h.calls.Load() != calls {
+			t.Fatalf("%s: %d views after %d reads, want 1 after %d", path, len(views), h.calls.Load(), calls)
+		}
+		if at, _ := trail.Age(ctx); at.IsZero() {
+			t.Fatalf("%s: the answer does not know what the run was made from", path)
+		}
+	}
+	read("stats", 1)
+	read("queue", 1)
+	sub := board.Subscribe("")
+	defer sub.Close()
+	board.Checked(context.Background(), "o/r", "run", trail.Changed)
+	if got := sub.Take(); len(got) != 2 || !got[0].Changed || !got[1].Changed {
+		t.Fatalf("told %+v, want both pages to be read again", got)
+	}
+	read("stats", 2)
+	read("queue", 2)
 }
 
 func TestLightRunsRereadsARunStillInProgressAfterItsTTL(t *testing.T) {

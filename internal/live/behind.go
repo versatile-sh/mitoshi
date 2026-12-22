@@ -150,6 +150,11 @@ func (p *Poller) lookAtView(l look) trail.Outcome {
 // readView reads the view of w while the caller waits; everybody who waits for the same view shares one read.
 func (p *Poller) readView(ctx context.Context, r *repoState, w *watch) error {
 	mode, read := modeFirst, github.Waiting(ctx)
+	r.mu.Lock()
+	if w.unsureLocked(w.key.attempt) {
+		mode = modeLook
+	}
+	r.mu.Unlock()
 	if github.Asked(ctx) {
 		mode, read = modeAsk, trail.Without(ctx)
 	}
@@ -297,7 +302,7 @@ func (p *Poller) viewWatch(r *repoState, id int64, attempt int) *watch {
 				return best
 			}
 			w.run, w.view, w.has, w.rev = best.run, best.view, true, best.rev
-			w.done, w.completed, w.lastFetch = true, true, best.lastFetch
+			w.done, w.completed, w.lastFetch, w.stored = true, true, best.lastFetch, best.stored
 		}
 		r.watches[key] = w
 	}

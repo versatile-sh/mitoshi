@@ -183,7 +183,7 @@ func (b behindPoller) next(t *testing.T) finding {
 
 func (b behindPoller) view(t *testing.T, id int64, attempt int) model.Run {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(github.WithStale(context.Background()), 10*time.Second)
 	defer cancel()
 	v, err := b.View(ctx, repo, id, attempt)
 	if err != nil {
@@ -248,6 +248,27 @@ func TestAFinishedAttemptIsReadOnceForever(t *testing.T) {
 	b.view(t, 7, 1)
 	if asked := src.take(); len(asked) != 0 || len(b.told) != 0 {
 		t.Fatalf("a finished attempt was asked for again: %v", asked)
+	}
+}
+
+func TestADiagnosisComesBackFromTheStoreUnlessItMissesAJob(t *testing.T) {
+	t.Parallel()
+	for _, partial := range []bool{false, true} {
+		clock, cache := newFakeClock(), &memCache{}
+		v := model.RunView{Run: attemptOf(7, 1, model.StatusCompleted, clock.Now().Add(-time.Hour))}
+		v.Diagnosis = &model.Diagnosis{Failures: []model.Failure{{JobID: 1, Test: "TestCheckout"}}, Partial: partial}
+		New(Options{Repos: []string{repo}, Cache: cache}).storeView(repo, v)
+		b := newBehindPoller(t, newAttemptSource(), clock, cache)
+		held, _ := b.Held(repo, 7, 1)
+		shown, err := b.View(github.WithStale(t.Context()), repo, 7, 1)
+		if err != nil || held.Run.ID != 7 || shown.Run.ID != 7 {
+			t.Fatalf("partial %v: held %+v, shown %+v, %v", partial, held.Run, shown.Run, err)
+		}
+		for _, d := range []*model.Diagnosis{held.Diagnosis, shown.Diagnosis} {
+			if partial && d != nil || !partial && (d == nil || len(d.Failures) != 1 || d.Failures[0].Test != "TestCheckout") {
+				t.Errorf("partial %v: the view came back with %+v", partial, d)
+			}
+		}
 	}
 }
 
@@ -449,15 +470,15 @@ func TestTheReaderOfAnAnswerIsToldWhatItsLooksFound(t *testing.T) {
 	run := attemptOf(7, 1, model.StatusInProgress, clock.Now())
 	src := newAttemptSource(run)
 	src.lists(run)
-	board := trail.New(clock.Now, nil)
+	board := trail.New(clock.Now)
 	b := newBehindPoller(t, src, clock, nil, func(o *Options) { o.OnChecked = board.Checked })
 	b.Refresh(context.Background(), repo)
 	b.view(t, 7, 1)
 	read := clock.Now()
 	clock.Advance(time.Hour)
 	src.hold()
-	answer := func(path string, read func(ctx context.Context)) (time.Time, bool) {
-		ctx, tr := board.Open(context.Background(), "", path)
+	answer := func(path string, read func(ctx context.Context)) (time.Time, int) {
+		ctx, tr := board.Open(github.WithStale(context.Background()), "", path)
 		defer tr.Close()
 		read(ctx)
 		return trail.Age(ctx)
@@ -465,8 +486,8 @@ func TestTheReaderOfAnAnswerIsToldWhatItsLooksFound(t *testing.T) {
 	view := func(ctx context.Context) { _, _ = b.View(ctx, repo, 7, 1) }
 	list := func(ctx context.Context) { b.List(ctx, repo) }
 	for path, from := range map[string]func(context.Context){"view": view, "list": list} {
-		if at, checking := answer(path, from); !at.Equal(read) || !checking {
-			t.Errorf("%s: at %v, checking %v; want %v and a check", path, at, checking, read)
+		if at, checks := answer(path, from); !at.Equal(read) || checks != 1 {
+			t.Errorf("%s: at %v, %d checks; want %v and one check", path, at, checks, read)
 		}
 	}
 	sub := board.Subscribe("")
@@ -487,8 +508,8 @@ func TestTheReaderOfAnAnswerIsToldWhatItsLooksFound(t *testing.T) {
 	if !got["view"] || got["list"] {
 		t.Fatalf("changed = %v, want the view and not the list", got)
 	}
-	if at, checking := answer("view", view); !at.IsZero() || checking {
-		t.Fatalf("a finished attempt: at %v, checking %v; want neither", at, checking)
+	if at, checks := answer("view", view); !at.IsZero() || checks != 0 {
+		t.Fatalf("a finished attempt: at %v, %d checks; want neither", at, checks)
 	}
 }
 
@@ -582,12 +603,69 @@ func TestAViewThatGoesOnIsTakenFromTheStoreOnlyWhenItCanBeLookedAt(t *testing.T)
 	src.set(attemptOf(7, 1, model.StatusCompleted, clock.Now()))
 	idle := New(Options{Repos: []string{repo}, Source: src, Cache: cache})
 	idle.v, idle.now = fakeViewer{}, clock.Now
-	v, err := idle.View(context.Background(), repo, 7, 1)
+	v, err := idle.View(github.WithStale(context.Background()), repo, 7, 1)
 	if err != nil || v.Run.Status != model.StatusCompleted {
 		t.Fatalf("view of a poller that does not run = %+v, %v; want what GitHub says", v.Run, err)
 	}
 	if _, held := idle.Held(repo, 7, 1); !held {
 		t.Fatal("the finished view is not held")
+	}
+}
+
+func TestAReaderWhoTakesNoOldAnswerIsNotGivenAStoredViewThatMayHaveChanged(t *testing.T) {
+	t.Parallel()
+	for _, pageFirst := range []bool{false, true} {
+		clock, cache := newFakeClock(), &memCache{}
+		long := clock.Now().Add(-time.Hour)
+		src := newAttemptSource(attemptOf(7, 1, model.StatusInProgress, clock.Now()), attemptOf(8, 1, model.StatusCompleted, long))
+		b := newBehindPoller(t, src, clock, cache)
+		b.view(t, 7, 1)
+		b.view(t, 8, 0)
+		b.stop()
+		src.set(attemptOf(7, 1, model.StatusCompleted, clock.Now()))
+		src.set(attemptOf(8, 2, model.StatusInProgress, clock.Now()))
+		clock.Advance(time.Minute)
+
+		b = newBehindPoller(t, src, clock, cache)
+		if pageFirst {
+			src.hold()
+			if run, latest := b.view(t, 7, 1), b.view(t, 8, 0); run.Status != model.StatusInProgress || latest.Attempt != 1 {
+				t.Fatalf("a page got %+v and %+v, want what the store has", run, latest)
+			}
+		}
+		r := b.repo(repo)
+		for _, k := range []watchKey{{7, 1}, {8, 0}} {
+			if v, held := b.heldView(r, b.viewWatch(r, k.id, k.attempt), k.attempt, false); held {
+				t.Errorf("page first %v: %+v answers without a question", pageFirst, v.Run)
+			}
+		}
+		if _, held := b.heldView(r, b.viewWatch(r, 8, 1), 1, false); !held {
+			t.Errorf("page first %v: a finished attempt has to be answered from the store", pageFirst)
+		}
+		src.release()
+		for k, status := range map[watchKey]model.Status{{7, 1}: model.StatusCompleted, {8, 0}: model.StatusInProgress} {
+			v, err := b.View(context.Background(), repo, k.id, k.attempt)
+			if err != nil || v.Run.Status != status {
+				t.Errorf("page first %v: run %d = %+v, %v; want it %s", pageFirst, k.id, v.Run, err, status)
+			}
+		}
+	}
+}
+
+func TestARefreshOfAnAttemptNeverAnswersWithANewerOne(t *testing.T) {
+	t.Parallel()
+	clock := newFakeClock()
+	src := newAttemptSource(attemptOf(7, 1, model.StatusInProgress, clock.Now()))
+	b := newBehindPoller(t, src, clock, nil)
+	b.view(t, 7, 0)
+	src.set(attemptOf(7, 1, model.StatusCompleted, clock.Now().Add(-time.Hour)))
+	src.set(attemptOf(7, 2, model.StatusInProgress, clock.Now()))
+	v, err := b.RefreshRun(context.Background(), repo, 7, 1)
+	if err != nil || v.Run.Attempt != 1 || v.Run.Status != model.StatusCompleted {
+		t.Fatalf("refresh of attempt 1 = %+v, %v", v.Run, err)
+	}
+	if got := b.view(t, 7, 0); got.Attempt != 2 {
+		t.Fatalf("latest attempt = %+v", got)
 	}
 }
 

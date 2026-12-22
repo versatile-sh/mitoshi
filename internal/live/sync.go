@@ -80,6 +80,9 @@ func (p *Poller) Sync(repo string) (model.RepoSync, bool) {
 		out.Syncing = false
 	}
 	out.Problem = r.problem
+	if r.looking {
+		out.Reading = 1
+	}
 	if !r.syncedAt.IsZero() {
 		at := r.syncedAt
 		out.SyncedAt = &at
@@ -105,8 +108,7 @@ func (p *Poller) RunJobs(ctx context.Context, repo string, id int64, attempt int
 	}
 	r.mu.Unlock()
 	if attempt > 0 {
-		var v model.RunView
-		if p.load(kindView, viewKey(r.name, watchKey{id, attempt}), &v) && v.Run.Status == model.StatusCompleted {
+		if v, ok := p.finishedView(r.name, watchKey{id, attempt}); ok {
 			return v.Run, nil
 		}
 	}

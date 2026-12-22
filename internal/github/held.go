@@ -20,6 +20,7 @@ const (
 	refusedCheckGap   = 10 * time.Minute
 	annotationsSettle = 2 * time.Minute
 	artifactsSettle   = 10 * time.Minute
+	logSettle         = 10 * time.Minute
 	quietGap          = time.Hour
 )
 
@@ -60,6 +61,12 @@ func Asked(ctx context.Context) bool { return ctx.Value(modeKey{}) == modeAsk }
 
 // HeldOnly reports whether ctx was made with WithHeld.
 func HeldOnly(ctx context.Context) bool { return ctx.Value(modeKey{}) == modeHeld }
+
+// HeldFirst reports whether ctx was made with WithStale or WithHeld, so that what is held may answer though it can be old.
+func HeldFirst(ctx context.Context) bool {
+	mode, _ := ctx.Value(modeKey{}).(readMode)
+	return mode == modeStale || mode == modeHeld
+}
 
 // Waiting returns ctx without the modes above and without a record: every read asks GitHub and waits, as a poller wants.
 func Waiting(ctx context.Context) context.Context {
@@ -185,6 +192,28 @@ func (c *Client) refusedEntry(got model.CacheEntry) (cacheEntry, bool) {
 
 func (c *Client) stillRefused(ctx context.Context, u string, e cacheEntry, mode readMode) bool {
 	return e.refused != nil && mode != modeAsk && c.now().Sub(e.at) < e.refused.lasts() && !c.behind.outdated(repoOf(ctx, u), e.at)
+}
+
+// refusedLog returns the remembered refusal of the log at u, nil when GitHub has to be asked.
+func (c *Client) refusedLog(ctx context.Context, u string) error {
+	e, hit := c.lookup(ctx, u)
+	if !hit || !c.stillRefused(ctx, u, e, c.modeOf(ctx)) {
+		return nil
+	}
+	c.read(u, ReadCached)
+	return e.refused.err()
+}
+
+// refuseLog remembers that GitHub refused the log at u. A missing one counts only once ctx tells that its job ended 10 minutes ago: until then the log may still arrive.
+func (c *Client) refuseLog(ctx context.Context, u string, err error) {
+	var api *APIError
+	if !errors.As(err, &api) {
+		return
+	}
+	ended := model.EndedAt(ctx)
+	if api.Status == http.StatusForbidden || !ended.IsZero() && c.now().Sub(ended) >= logSettle {
+		c.refuse(ctx, u, cacheEntry{}, err)
+	}
 }
 
 // fromHeld answers u with what is held, and queues the question behind it when the mode asks for one; ok is false when the reader has to wait for GitHub.

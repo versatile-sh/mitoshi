@@ -18,7 +18,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 |---|---|
 | `GET /api/config` | Mode, followed repositories, signed-in user, features, dashboard panels, sinks, exports |
 | `GET /api/setup` | Where the GitHub token came from, its scopes and rate limit (never the token) |
-| `POST /api/refresh` | Local server: sync the named repositories from GitHub once (`?repo=o/a,o/b`), deduplicated and rate-limited to one sync per repository every 5 seconds |
+| `POST /api/refresh` | Local server: sync the named repositories from GitHub once (`?repo=o/a,o/b`), deduplicated and rate-limited to one sync per repository every 5 seconds; with one repository, `id` and `attempt` it asks for that run alone |
 | `POST /api/runs/read` | Local server: read a few finished runs of a window that nobody opened yet, at most 10 at a time, newest first; `failed=true` keeps to the failed ones. Answers how many it started and how many are left |
 | `GET /api/findings` | Findings grouped by detector, repository, workflow and target, with savings per week, trend and `new`; `coverage` says how many runs were analysed |
 | `GET /api/failures` | Why the runs of a window failed: the causes, grouped across repositories, and which runs, jobs and steps each hit; never calls GitHub, and `coverage` says how many failed runs were read |
@@ -56,7 +56,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/e2e/errors`, `/api/e2e/errors/tests` | The most common errors with their counts, first and last time and newest run; the tests that had one of them. The text needs `export` |
 | `GET /api/e2e/history` | Past results of one test, newest first, and the same test under each browser project |
 | `GET /api/run/annotations` | Check-run annotations of the jobs of a run |
-| `GET /api/stream` | Server-Sent Events: run lists and run views as they change |
+| `GET /api/stream` | Server-Sent Events: run lists and run views as they change, and an `answer` event when GitHub was asked behind an answer you got and it has changed |
 | `GET`, `POST /api/tokens`, `DELETE /api/tokens/{id}` | Your own API tokens: list, create (the secret is shown once), revoke ([AUTH.md](../AUTH.md#api-tokens)) |
 | `GET /api/admin/tokens`, `DELETE /api/admin/tokens/{id}` | Admin only: every token, and revoke any |
 | `GET`, `PUT`, `DELETE /api/admin/service-accounts[/{name}]`, `POST .../{name}/tokens` | Admin only: service accounts and their tokens |
@@ -64,6 +64,14 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `POST /api/webhook` | GitHub webhook, server mode only |
 | `GET /badge/{owner}/{repo}.svg` | The [badge](27-end-to-end-tests.md#a-badge-for-a-readme) of the browser tests: public, for the repositories the configuration lists |
 | `GET /healthz`, `GET /readyz`, `GET /metrics` | Liveness, readiness (database ping) and Prometheus text |
+
+## How fresh an answer is
+
+A `GET` is answered at once from what the server has, also after a restart, and GitHub is asked behind the answer. Only what was never read is waited for. An answer about a run or a pull request says in `at` when GitHub last confirmed it, and in `reading` how many checks go on. A script that needs what GitHub says now sends the header `Mitoshi-Read: fresh`: the answer then comes after GitHub was asked.
+
+```sh
+curl -s -H 'Mitoshi-Read: fresh' "http://127.0.0.1:7788/api/pr?repo=owner/name&number=42"
+```
 
 ## Errors
 

@@ -1,10 +1,10 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 
-	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -46,27 +46,24 @@ func (s *Handlers) loadPRPage(w http.ResponseWriter, r *http.Request) (model.PRP
 		return model.PRPage{PRs: []model.PRSummary{}}, true
 	}
 	key := repo + "\x00" + state + "\x00" + strconv.Itoa(limit) + "\x00" + cursor
-	if v, ok := s.cache.PRList.Get(key); ok {
-		return v, true
-	}
-	ctx := github.WithStale(r.Context())
-	var page model.PRPage
-	var err error
-	if ps, ok := src.(model.PRPageSource); ok {
-		page, err = ps.PullRequestsPage(ctx, repo, state, limit, cursor)
-	} else {
-		page.PRs, err = src.PullRequests(ctx, repo, state, limit)
-	}
+	page, err := s.cache.PRList.Of(r.Context(), key, func(ctx context.Context) (page model.PRPage, err error) {
+		if ps, ok := src.(model.PRPageSource); ok {
+			page, err = ps.PullRequestsPage(ctx, repo, state, limit, cursor)
+		} else {
+			page.PRs, err = src.PullRequests(ctx, repo, state, limit)
+		}
+		if page.PRs == nil {
+			page.PRs = []model.PRSummary{}
+		}
+		rollupFromRuns(page.PRs, s.runs(ctx, repo))
+		return page, err
+	})
 	if err != nil {
 		s.log.Warn("pull requests failed", "repo", repo, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "pull requests unavailable")
 		return model.PRPage{}, false
 	}
-	if page.PRs == nil {
-		page.PRs = []model.PRSummary{}
-	}
-	rollupFromRuns(page.PRs, s.deps.Hub.Runs(repo))
-	s.cache.PRList.Put(key, page)
+	page.Freshness = freshness(r.Context())
 	return page, true
 }
 
@@ -95,17 +92,13 @@ func (s *Handlers) PRCounts(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
-	if v, ok := s.cache.PRCounts.Get(repo); ok {
-		httpx.WriteJSON(w, http.StatusOK, v)
-		return
-	}
-	counts, err := src.PRCounts(github.WithStale(r.Context()), repo)
+	counts, err := s.cache.PRCounts.Of(r.Context(), repo, func(ctx context.Context) (model.PRCounts, error) { return src.PRCounts(ctx, repo) })
 	if err != nil {
 		s.log.Warn("pull request counts failed", "repo", repo, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "pull request counts unavailable")
 		return
 	}
-	s.cache.PRCounts.Put(repo, counts)
+	counts.Freshness = freshness(r.Context())
 	httpx.WriteJSON(w, http.StatusOK, counts)
 }
 
@@ -154,7 +147,7 @@ func (s *Handlers) PR(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
-	ctx := github.WithStale(r.Context())
+	ctx := r.Context()
 	var pr model.PRSummary
 	var checks []model.Check
 	if d, ok := src.(model.PRDetailSource); ok {
@@ -178,10 +171,12 @@ func (s *Handlers) PR(w http.ResponseWriter, r *http.Request) {
 		pr.Checks = model.Rollup(checks)
 	}
 	pr.Repo = repo
-	httpx.WriteJSON(w, http.StatusOK, model.PRDetail{PR: pr, Runs: s.runsOfHead(ctx, src, pr, checks), Checks: checks})
+	out := model.PRDetail{PR: pr, Runs: s.runsOfHead(ctx, src, pr, checks), Checks: checks}
+	out.Freshness = freshness(ctx)
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
-func (s *Handlers) runsOfChecks(repo string, checks []model.Check) []model.RunSummary {
+func (s *Handlers) runsOfChecks(ctx context.Context, repo string, checks []model.Check) []model.RunSummary {
 	ids := map[int64]struct{}{}
 	for _, c := range checks {
 		if c.RunID != 0 {
@@ -189,7 +184,7 @@ func (s *Handlers) runsOfChecks(repo string, checks []model.Check) []model.RunSu
 		}
 	}
 	out := []model.RunSummary{}
-	for _, rs := range s.deps.Hub.Runs(repo) {
+	for _, rs := range s.runs(ctx, repo) {
 		if _, ok := ids[rs.ID]; ok {
 			out = append(out, rs)
 		}

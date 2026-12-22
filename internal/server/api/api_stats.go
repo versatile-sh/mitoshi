@@ -89,19 +89,24 @@ func (s *Handlers) Stats(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
 
+// readableRepos returns the repositories a page over many of them is about, and looks behind the answer for newer runs of each.
 func (s *Handlers) readableRepos(w http.ResponseWriter, r *http.Request, org string, actions ...rbac.Action) ([]string, bool) {
+	var repos []string
 	if one := r.URL.Query().Get("repo"); one != "" {
 		if !s.CanDo(r, one, actions...) {
 			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 			return nil, false
 		}
-		return []string{one}, true
-	}
-	var repos []string
-	for _, repo := range s.ConfigReposIn(org) {
-		if s.CanDo(r, repo, actions...) {
-			repos = append(repos, repo)
+		repos = []string{one}
+	} else {
+		for _, repo := range s.ConfigReposIn(org) {
+			if s.CanDo(r, repo, actions...) {
+				repos = append(repos, repo)
+			}
 		}
+	}
+	for _, repo := range repos {
+		s.runs(r.Context(), repo)
 	}
 	return repos, true
 }

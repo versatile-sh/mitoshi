@@ -74,10 +74,13 @@ type DeliveryIssue struct {
 }
 
 // Diagnosis is the answer of GET /api/run/diagnosis; every slice is non-nil when encoded.
+// Partial is true when the log or the annotations of a failed job could not be read, for callers that keep the diagnosis.
 type Diagnosis struct {
 	Failures    []Failure       `json:"failures"`
 	Annotations []Annotation    `json:"annotations"`
 	Delivery    []DeliveryIssue `json:"delivery"`
+	Partial     bool            `json:"-"`
+	Freshness
 }
 
 // CheckSuite is the part of a GitHub check suite the delivery heuristics read.

@@ -3,8 +3,10 @@ package github
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -103,6 +105,18 @@ func (c *Client) lookup(ctx context.Context, key string) (cacheEntry, bool) {
 		c.remember(key, e)
 	}
 	return e, ok
+}
+
+// Inherit takes over what old holds, for a client whose credential replaced that of old. The refusals stay behind: they were said to the other one.
+func (c *Client) Inherit(old *Client) {
+	old.mu.Lock()
+	order, held := slices.Clone(old.order), maps.Clone(old.cache)
+	old.mu.Unlock()
+	for _, key := range order {
+		if e := held[key]; e.refused == nil {
+			c.remember(key, e)
+		}
+	}
 }
 
 func (c *Client) store() model.Cache {

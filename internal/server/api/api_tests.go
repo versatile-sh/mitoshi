@@ -300,12 +300,7 @@ func (s *Handlers) runTestsOf(ctx context.Context, src sources.TestReportSource,
 	if model.EveryJobTests(ctx) {
 		key += "#every#" + strconv.Itoa(ref.rs.Attempt)
 	}
-	if t, ok := s.testCache.Get(key); ok {
-		return t, nil
-	}
-	t, err := src.RunTests(ctx, ref.repo, ref.rs.ID, globs)
-	if err == nil {
-		s.testCache.Put(key, t)
-	}
-	return t, err
+	return s.testCache.Of(ctx, key, func(ctx context.Context) (model.RunTests, error) {
+		return src.RunTests(ctx, ref.repo, ref.rs.ID, globs)
+	})
 }

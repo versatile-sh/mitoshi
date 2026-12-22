@@ -36,6 +36,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 	"github.com/versatile-sh/mitoshi/internal/store"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 	"github.com/versatile-sh/mitoshi/web"
 )
 
@@ -285,16 +286,21 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 	var gov *github.Governor
 	var probe func(context.Context) (settingsapi.TokenProbe, error)
 	var identity func(ctx context.Context, repo string) fleet.IdentityView
+	board, looks := trail.New(time.Now), live.NewLooks()
+	var outdated func(repo string)
 	if token != "" || orgs != nil {
 		client = github.NewClient(token, f.apiURL)
 		client.SetCache(cache)
+		client.Bind(ctx)
+		client.OnChecked(board.Checked)
+		outdated = client.Outdated
 		gov = github.NewGovernor(budgetPercent(f.budgetPct, act.cfg.GitHub.BudgetPercent), nil)
 		client.SetGovernor(gov)
 		if orgs != nil {
 			client.UseApp(orgs)
 		}
 		if token != "" {
-			localLogin = sources.LocalUser(ctx, client)
+			localLogin, _ = client.Login(github.WithStale(ctx))
 			ghStatus = client.StatusFunc(source, 30*time.Second)
 			probe = settingsapi.ProbeFromStatus(ghStatus)
 		}
@@ -317,7 +323,7 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 	browser := act.browserTests(e2e.Config{Source: src, Store: st, MediaDir: filepath.Join(stateDir, "media"), Log: log}, dsn)
 	defer browser.Close()
 	remoteOnDemand := func(repo string) bool { return onDemand && !sources.IsLocalRepo(repo) }
-	poller := live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, Budget: pacer(gov), Settler: act.settler, OnSettled: act.settled(eng), OnCompleted: browser.Completed(nil), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
+	poller := live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, Budget: pacer(gov), Settler: act.settler, OnSettled: act.settled(eng), OnCompleted: browser.Completed(nil), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil, OnChecked: board.Checked, Looks: looks}, act.cfg.Polling))
 	if client != nil {
 		client.OnRead(poller.Read)
 	}
@@ -327,12 +333,12 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 			e := engine.New(src, samples)
 			e.Store = st
 			_ = act.configure(e)
-			return live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: []string{repo}, Source: src, Engine: e, Fast: fast, Slow: slow, Remaining: rate, Budget: pacer(gov), Settler: act.settler, OnSettled: act.settled(e), OnCompleted: browser.Completed(nil), Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
+			return live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: []string{repo}, Source: src, Engine: e, Fast: fast, Slow: slow, Remaining: rate, Budget: pacer(gov), Settler: act.settler, OnSettled: act.settled(e), OnCompleted: browser.Completed(nil), Cache: cache, ClientCounted: client != nil, OnChecked: board.Checked, Looks: looks}, act.cfg.Polling))
 		}
 		e := engine.New(localSrc, localSamples)
 		e.Store = st
 		_ = act.configure(e)
-		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: fast, Slow: slow, Settler: act.settler, OnSettled: act.settled(e)})
+		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: fast, Slow: slow, Settler: act.settler, OnSettled: act.settled(e), OnChecked: board.Checked, Looks: looks})
 	})
 	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: f.ingest, LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv), GitHubWrite: act.cfg.GitHub.Actions.Write, GitHubApprove: act.cfg.GitHub.Actions.Approve}
 	if loopback {
@@ -388,7 +394,7 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 	}
 	if prs != nil {
 		hooks.CheckRepo = func(ctx context.Context, repo string) error {
-			_, err := prs.DefaultBranch(ctx, repo)
+			_, err := prs.DefaultBranch(github.WithAsk(ctx), repo)
 			return err
 		}
 	}
@@ -396,7 +402,7 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate, Export: act.x, Branches: act.branches,
 		Logger: log, LocalStore: lst, ExtraRepos: hub.Repos, E2E: browser,
 		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks, GitHub: ghStatus, Identity: identity,
-		HookClient: localHookClient(client),
+		HookClient: localHookClient(client), Answers: board, Outdated: outdated,
 		Rediscover: func() {
 			if localDisc != nil {
 				localDisc.Kick()

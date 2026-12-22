@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -15,8 +16,15 @@ const (
 	maxAnswers  = 1024
 	maxPieces   = 512
 	maxPath     = 2048
+	maxChanges  = 4096
 	forgetAfter = 15 * time.Minute
+	sweepGap    = time.Minute
 	replayFor   = time.Minute
+)
+
+var (
+	seed    = maphash.MakeSeed()
+	moments atomic.Uint64
 )
 
 // Outcome is what a check of one piece found.
@@ -44,6 +52,7 @@ type answer struct {
 	open    int
 	pieces  map[uint64]time.Time
 	waiting map[uint64]struct{}
+	swept   time.Time
 	checked bool
 	changed bool
 	failed  bool
@@ -51,37 +60,36 @@ type answer struct {
 	toldAt  time.Time
 }
 
-// Board holds the answers given lately, at most 1024, with the pieces each was made from.
+// Board holds the answers given lately, at most 1024, with the pieces each was made from, and the pieces that changed lately.
 type Board struct {
-	now     func() time.Time
-	changed func(repo string)
-	seed    maphash.Seed
+	now func() time.Time
 
 	mu      sync.Mutex
 	seq     uint64
 	answers map[answerKey]*answer
 	subs    map[*Sub]struct{}
+	changes map[uint64]uint64
+	floor   uint64
+	last    uint64
 }
 
-// New returns an empty Board on the given clock; changed is called with owner/name before the readers of a changed piece are told.
-func New(now func() time.Time, changed func(repo string)) *Board {
-	if changed == nil {
-		changed = func(string) {}
-	}
-	return &Board{now: now, changed: changed, seed: maphash.MakeSeed(), answers: map[answerKey]*answer{}, subs: map[*Sub]struct{}{}}
+// New returns an empty Board on the given clock.
+func New(now func() time.Time) *Board {
+	return &Board{now: now, answers: map[answerKey]*answer{}, subs: map[*Sub]struct{}{}, changes: map[uint64]uint64{}}
 }
 
 // Trail records one answer while it is made.
 type Trail struct {
-	b        *Board
-	a        *answer
-	at       time.Time
-	checking bool
+	b      *Board
+	a      *answer
+	at     time.Time
+	checks map[uint64]struct{}
 }
 
 type ctxKey struct{}
 
 // Open starts the record of the answer to path for reader; what is read under the returned context belongs to it until Close.
+// With an empty path nobody waits for the answer: it is recorded and forgotten.
 func (b *Board) Open(ctx context.Context, reader, path string) (context.Context, *Trail) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -89,7 +97,7 @@ func (b *Board) Open(ctx context.Context, reader, path string) (context.Context,
 	a := b.answers[key]
 	if a == nil {
 		a = &answer{key: key, pieces: map[uint64]time.Time{}, waiting: map[uint64]struct{}{}}
-		if len(path) <= maxPath {
+		if path != "" && len(path) <= maxPath {
 			b.makeRoom()
 			b.answers[key] = a
 		}
@@ -98,7 +106,7 @@ func (b *Board) Open(ctx context.Context, reader, path string) (context.Context,
 	a.seq = b.seq
 	a.open++
 	a.toldAt = time.Time{}
-	t := &Trail{b: b, a: a}
+	t := &Trail{b: b, a: a, checks: map[uint64]struct{}{}}
 	return context.WithValue(ctx, ctxKey{}, t), t
 }
 
@@ -125,10 +133,13 @@ func (t *Trail) Close() {
 
 // Without returns ctx with no record, for the reads that stand behind a piece which is recorded itself.
 func Without(ctx context.Context) context.Context {
-	if from(ctx) == nil {
-		return ctx
+	if from(ctx) != nil {
+		ctx = context.WithValue(ctx, ctxKey{}, (*Trail)(nil))
 	}
-	return context.WithValue(ctx, ctxKey{}, (*Trail)(nil))
+	if makingOf(ctx) != nil {
+		ctx = context.WithValue(ctx, makingKey{}, (*making)(nil))
+	}
+	return ctx
 }
 
 func from(ctx context.Context) *Trail {
@@ -136,8 +147,15 @@ func from(ctx context.Context) *Trail {
 	return t
 }
 
-// Used records that the answer under ctx was made from piece, last confirmed at the given time; the zero time is a piece that cannot change.
+// Used records that the answer under ctx was made from piece, last confirmed at the given time. The zero time is a piece that cannot change, which needs no record.
 func Used(ctx context.Context, piece string, at time.Time) {
+	if at.IsZero() {
+		return
+	}
+	h := maphash.String(seed, piece)
+	for m := makingOf(ctx); m != nil; m = m.outer {
+		m.use(at, h)
+	}
 	t := from(ctx)
 	if t == nil {
 		return
@@ -145,14 +163,23 @@ func Used(ctx context.Context, piece string, at time.Time) {
 	now := t.b.now()
 	t.b.mu.Lock()
 	defer t.b.mu.Unlock()
-	if !at.IsZero() && (t.at.IsZero() || at.Before(t.at)) {
-		t.at = at
+	t.at = older(t.at, at)
+	t.a.use(h, now)
+}
+
+func older(a, b time.Time) time.Time {
+	if a.IsZero() || !b.IsZero() && b.Before(a) {
+		return b
 	}
-	t.a.use(maphash.String(t.b.seed, piece), now)
+	return a
 }
 
 func (a *answer) use(piece uint64, now time.Time) bool {
 	if _, known := a.pieces[piece]; !known && len(a.pieces) >= maxPieces {
+		if now.Sub(a.swept) < sweepGap {
+			return false
+		}
+		a.swept = now
 		maps.DeleteFunc(a.pieces, func(_ uint64, last time.Time) bool { return now.Sub(last) > forgetAfter })
 		if len(a.pieces) >= maxPieces {
 			return false
@@ -171,38 +198,39 @@ func Checking(ctx context.Context, piece string) {
 	now := t.b.now()
 	t.b.mu.Lock()
 	defer t.b.mu.Unlock()
-	h := maphash.String(t.b.seed, piece)
+	h := maphash.String(seed, piece)
 	if !t.a.use(h, now) {
 		return
 	}
 	t.a.waiting[h] = struct{}{}
-	t.a.checked, t.checking = true, true
+	t.a.checked = true
+	t.checks[h] = struct{}{}
 }
 
-// Age returns when the oldest piece of the answer under ctx was last confirmed, zero when none can change, and whether a check is going on.
-func Age(ctx context.Context) (at time.Time, checking bool) {
+// Age returns when the oldest piece of the answer under ctx was last confirmed, zero when none can change, and how many checks go on behind it.
+func Age(ctx context.Context) (at time.Time, checks int) {
 	t := from(ctx)
 	if t == nil {
-		return time.Time{}, false
+		return time.Time{}, 0
 	}
 	t.b.mu.Lock()
 	defer t.b.mu.Unlock()
-	return t.at, t.checking
+	return t.at, len(t.checks)
 }
 
-// Checked ends the check of piece, which belongs to repo, and tells every reader whose answer waited for it or has to be read again.
+// Checked ends the check of piece, and tells every reader whose answer waited for it or has to be read again.
 // The answer under ctx is not told: it has the piece as it is now.
-func (b *Board) Checked(ctx context.Context, repo, piece string, found Outcome) {
-	if found == Changed {
-		b.changed(repo)
-	}
-	now, h := b.now(), maphash.String(b.seed, piece)
+func (b *Board) Checked(ctx context.Context, _, piece string, found Outcome) {
+	now, h := b.now(), maphash.String(seed, piece)
 	var own *answer
 	if t := from(ctx); t != nil {
 		own = t.a
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if found == Changed {
+		b.noteChange(h)
+	}
 	for _, a := range b.answers {
 		if _, used := a.pieces[h]; !used || a == own {
 			continue
@@ -217,6 +245,15 @@ func (b *Board) Checked(ctx context.Context, repo, piece string, found Outcome) 
 		}
 		b.settle(a, now)
 	}
+}
+
+func (b *Board) noteChange(piece uint64) {
+	if len(b.changes) >= maxChanges {
+		clear(b.changes)
+		b.floor = moments.Load()
+	}
+	b.last = moments.Add(1)
+	b.changes[piece] = b.last
 }
 
 func (b *Board) settle(a *answer, now time.Time) {

@@ -123,6 +123,7 @@ type watch struct {
 	dirty        bool
 	pushed       bool
 	stale        bool
+	stored       bool
 	lastWant     time.Time
 	looking      bool
 	readers      int
@@ -959,7 +960,7 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 		}
 		if look && ended && sameRun(got, run) {
 			r.mu.Lock()
-			w.lastFetch = p.now()
+			w.lastFetch, w.stored = p.now(), false
 			r.mu.Unlock()
 			return nil
 		}
@@ -995,7 +996,7 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 		w.completed = false
 	}
 	if fetched {
-		w.stale = false
+		w.stale, w.stored = false, false
 		w.lastFetch = p.now()
 	}
 	if asked {
@@ -1130,7 +1131,7 @@ func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (
 		return model.RunView{}, errors.New("live: no source")
 	}
 	w := p.viewWatch(r, id, attempt)
-	v, held := p.heldView(r, w)
+	v, held := p.heldView(r, w, attempt, github.HeldFirst(ctx) || github.Asked(ctx))
 	if held && !github.Asked(ctx) {
 		p.lookBehind(ctx, r, w, attempt)
 		return v, nil
@@ -1139,9 +1140,14 @@ func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (
 		return model.RunView{}, err
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	trail.Used(ctx, viewPiece(r.name, w.key), w.lastFetch)
-	return w.view, nil
+	overtaken := attempt > 0 && w.key.attempt == 0 && w.run.Attempt != attempt
+	view, at := w.view, w.lastFetch
+	r.mu.Unlock()
+	if overtaken {
+		return p.View(ctx, repo, id, attempt)
+	}
+	trail.Used(ctx, viewPiece(r.name, w.key), at)
+	return view, nil
 }
 
 // Subscribe streams events for repo, or for one run when id is not zero; call the func to stop.
@@ -1164,7 +1170,7 @@ func (p *Poller) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
 	r.mu.Unlock()
 	if id != 0 {
 		w := p.viewWatch(r, id, 0)
-		p.heldView(r, w)
+		p.heldView(r, w, 0, true)
 		r.mu.Lock()
 		if w.has {
 			ref := w.view.Run.RunRef

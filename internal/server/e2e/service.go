@@ -15,6 +15,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
 const (
@@ -68,6 +69,7 @@ type reading struct {
 	done chan struct{}
 	rec  *model.E2ERecord
 	err  error
+	made trail.Made
 }
 
 // New builds a Service from cfg.
@@ -119,7 +121,7 @@ func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, er
 	if !done {
 		key += openSuffix
 	}
-	if rec, ok := s.recent.get(key); ok {
+	if rec, ok := s.recent.get(ctx, key); ok {
 		return rec, nil
 	}
 	if s.store != nil && done {
@@ -141,6 +143,7 @@ func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, er
 	s.mu.Unlock()
 	select {
 	case <-r.done:
+		r.made.Note(ctx)
 		return r.rec, r.err
 	case <-ctx.Done():
 		return nil, ErrReading
@@ -148,11 +151,13 @@ func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, er
 }
 
 func (s *Service) read(ctx context.Context, key string, run model.Run, r *reading) {
+	ctx, made := trail.Making(ctx)
 	defer func() {
 		if p := recover(); p != nil {
 			r.rec, r.err = nil, errors.New("e2e: reading the reports failed")
 			s.cfg.Log.Error("browser test reports panicked", "repo", run.Repo, "run", run.ID)
 		}
+		r.made = made()
 		s.mu.Lock()
 		delete(s.reading, key)
 		s.mu.Unlock()
@@ -175,7 +180,7 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 	}
 	rec.RefClass = model.RefClassOf(run, s.cfg.Branches.Get(run.Repo))
 	if run.Status != model.StatusCompleted {
-		s.recent.put(key, &rec, liveTTL)
+		s.recent.put(key, &rec, liveTTL, made())
 		r.rec = &rec
 		return
 	}
@@ -183,13 +188,13 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 		err := s.keep(ctx, run, rec)
 		if err == nil {
 			if unread(rec.Coverage) {
-				s.recent.put(key, nil, settledTTL)
+				s.recent.put(key, nil, settledTTL, made())
 			}
 			return
 		}
 		s.cfg.Log.Warn("browser test results not stored", "repo", run.Repo, "run", run.ID, "err", err.Error())
 	}
-	s.recent.put(key, &rec, settledTTL)
+	s.recent.put(key, &rec, settledTTL, made())
 	r.rec = &rec
 }
 

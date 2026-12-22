@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -778,7 +777,7 @@ func TestTheAskBehindAKeptValueWaitsForGitHubAndRecordsNothing(t *testing.T) {
 	gh, clock := newTellingGitHub(t), newTestClock()
 	gh.set(branches, page{body: `{"v":"one"}`})
 	c := gh.client(nil, clock)
-	board := trail.New(clock.now, nil)
+	board := trail.New(clock.now)
 	ctx, open := board.Open(WithStale(t.Context()), "", "/a")
 	defer open.Close()
 	k := kept[string]{key: "v", repo: "o/r", every: time.Minute, ask: func(ctx context.Context) (string, error) {
@@ -788,8 +787,8 @@ func TestTheAskBehindAKeptValueWaitsForGitHubAndRecordsNothing(t *testing.T) {
 	if v, err := keep(ctx, c.Client, k); v != "one" || err != nil {
 		t.Fatalf("first read = %s, %v", v, err)
 	}
-	if at, checking := trail.Age(ctx); !at.Equal(clock.now()) || checking {
-		t.Fatalf("age = %v, %v, want only the kept value recorded", at, checking)
+	if at, checks := trail.Age(ctx); !at.Equal(clock.now()) || checks != 0 {
+		t.Fatalf("age = %v, %d checks, want only the kept value recorded", at, checks)
 	}
 	gh.set(branches, page{body: `{"v":"two"}`})
 	clock.add(time.Hour)
@@ -808,11 +807,10 @@ func TestAnAnswerIsToldOfTheChecksBehindIt(t *testing.T) {
 	gh, clock := newTellingGitHub(t), newTestClock()
 	c := NewClient("tok", gh.URL)
 	c.now = clock.now
-	var dropped []string
-	board := trail.New(clock.now, func(repo string) { dropped = append(dropped, repo) })
+	board := trail.New(clock.now)
 	c.OnChecked(board.Checked)
 	gh.set("/repos/o/r/actions/runs", page{body: `{"v":"one"}`})
-	read := func(mode func(context.Context) context.Context) (time.Time, bool) {
+	read := func(mode func(context.Context) context.Context) (time.Time, int) {
 		ctx, open := board.Open(mode(t.Context()), "", "/api/x")
 		defer open.Close()
 		var out struct{ V string }
@@ -827,8 +825,8 @@ func TestAnAnswerIsToldOfTheChecksBehindIt(t *testing.T) {
 	defer sub.Close()
 	clock.add(time.Hour)
 	gh.set("/repos/o/r/actions/runs", page{body: `{"v":"two"}`})
-	if at, checking := read(WithStale); !at.Equal(start) || !checking {
-		t.Fatalf("age = %v, %v, want an hour and a check", at, checking)
+	if at, checks := read(WithStale); !at.Equal(start) || checks != 1 {
+		t.Fatalf("age = %v, %d checks, want an hour and one check", at, checks)
 	}
 	select {
 	case <-sub.Ready():
@@ -838,10 +836,7 @@ func TestAnAnswerIsToldOfTheChecksBehindIt(t *testing.T) {
 	if got := sub.Take(); len(got) != 1 || !got[0].Changed || !got[0].At.Equal(clock.now()) {
 		t.Fatalf("told %+v", got)
 	}
-	if !slices.Equal(dropped, []string{"o/r"}) {
-		t.Fatalf("dropped %v", dropped)
-	}
-	if at, checking := read(WithHeld); !at.Equal(clock.now()) || checking {
-		t.Fatalf("age = %v, %v after the check", at, checking)
+	if at, checks := read(WithHeld); !at.Equal(clock.now()) || checks != 0 {
+		t.Fatalf("age = %v, %d checks after the check", at, checks)
 	}
 }
