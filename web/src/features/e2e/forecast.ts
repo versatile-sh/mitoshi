@@ -17,9 +17,10 @@ export type MachineLimit = {
   tests: number
 }
 
-/** What a run took on its present number of machines, and each choice with the files divided by their measured times. */
+/** What a run took on its present number of machines, `idle` of them with nothing to run, and each choice with the files divided by their measured times. */
 export type Forecast = {
   machines: number
+  idle: number
   workers: number
   others: number
   duration_ms: number
@@ -63,6 +64,7 @@ export const readForecast = (framework: Framework, o: Json): ForecastAnswer => {
   const forecast = choices.length
     ? {
         ...choice(f),
+        idle: num(f['idle']),
         workers: num(f['workers']),
         others: num(f['others']),
         overhead_ms: num(f['overhead_ms']),
@@ -114,14 +116,17 @@ const limitText = ({ limit: l, machines }: Forecast, name = fileName): string =>
 
 const about = (part: number, whole: number): boolean => Math.abs(part) < whole / 10
 
+const idleText = ({ idle, machines }: Forecast): string =>
+  idle ? `${idle} of the ${machines} machines had nothing to run. ` : ''
+
 /** The best number of machines beside the present one, in plain words, and what keeps more of them from helping. */
 export const forecastText = (f: Forecast): string => {
   const at = (n: number): MachineChoice => f.choices.find((c) => c.machines === n) ?? f
   const best = at(f.best)
   const took = `files divided by time: ${ms(best.duration_ms)}, ${change(best.duration_ms - f.duration_ms)}`
   if (f.best !== f.machines)
-    return `${plural(f.best, 'machine')} instead of ${f.machines}, ${took}, ${paid(best.machine_ms - f.machine_ms)}.${limitText(f)}`
-  const enough = `${plural(f.machines, 'machine')} ${f.machines === 1 ? 'is' : 'are'} enough`
+    return `${idleText(f)}${plural(f.best, 'machine')} instead of ${f.machines}, ${took}, ${paid(best.machine_ms - f.machine_ms)}.${limitText(f)}`
+  const enough = `${idleText(f)}${plural(f.machines, 'machine')} ${f.machines === 1 ? 'is' : 'are'} enough`
   if (!about(best.duration_ms - f.duration_ms, f.duration_ms)) return `${enough}, ${took}.${limitText(f)}`
   const fastest = f.choices.reduce((a, b) => (b.duration_ms < a.duration_ms ? b : a), best)
   const saved = f.duration_ms - fastest.duration_ms
@@ -132,7 +137,7 @@ export const forecastText = (f: Forecast): string => {
 /** How the numbers come about, one fact a line; the last says how far the same arithmetic is from the time the run really took. */
 export const howText = (f: Forecast): string[] => {
   const off = Math.round((1000 * (f.model_ms - f.duration_ms)) / f.duration_ms) / 10
-  const beside = f.others === 1 ? '1 machine runs other tests' : `${f.others} machines run other tests`
+  const beside = f.others === 1 ? '1 machine runs tests' : `${f.others} machines run tests`
   return [
     limitText(f, (path) => path).trim(),
     `The files are divided by their times: the longest first, each to the machine with the least work${f.workers > 1 ? `, with ${f.workers} workers on a machine` : ''}.`,

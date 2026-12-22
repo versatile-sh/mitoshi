@@ -13,6 +13,7 @@ const forecastOf = (body: unknown): Forecast => {
 
 const forecast = (over: Partial<Forecast>): Forecast => ({
   machines: 4,
+  idle: 0,
   workers: 1,
   others: 0,
   duration_ms: 600_000,
@@ -62,6 +63,15 @@ describe('what another number of machines would change', () => {
     )
   })
 
+  it('says first how many machines had nothing to run', () => {
+    expect(forecastText(forecast({ idle: 1 }))).toBe(
+      '1 of the 4 machines had nothing to run. 4 machines are enough: 5 would save 40s.',
+    )
+    expect(forecastText(forecast({ idle: 2, best: 3, duration_ms: 690_000 }))).toBe(
+      '2 of the 4 machines had nothing to run. 3 machines instead of 4, files divided by time: 11m 40s, 10s more, 1 fewer machine minute.',
+    )
+  })
+
   it('says what the same machines gain when only the division of the files changes', () => {
     expect(forecastText(forecast({ duration_ms: 800_000 }))).toBe(
       '4 machines are enough, files divided by time: 9m 50s, 3m 30s less.',
@@ -92,14 +102,14 @@ describe('how the numbers come about', () => {
     )
     expect(howText(forecast({ workers: 4, others: 1 }))).toEqual([
       'The files are divided by their times: the longest first, each to the machine with the least work, with 4 workers on a machine.',
-      'A machine also costs 1m 00s outside its tests, the mean of this run. 1 machine runs other tests beside them and stays the same.',
+      'A machine also costs 1m 00s outside its tests, the mean of this run. 1 machine runs tests beside them and stays the same.',
       'For the files as this run divided them, the same arithmetic gives 10m 00s, the time it took.',
     ])
   })
 
   it('says how far the arithmetic is from the time the run took', () => {
     expect(howText(forecast({ model_ms: 583_800, others: 2 })).slice(1)).toEqual([
-      'A machine also costs 1m 00s outside its tests, the mean of this run. 2 machines run other tests beside them and stay the same.',
+      'A machine also costs 1m 00s outside its tests, the mean of this run. 2 machines run tests beside them and stay the same.',
       'For the files as this run divided them, the same arithmetic gives 9m 44s, 2.7% less than it took.',
     ])
   })

@@ -353,6 +353,7 @@ Over the Timeline of a finished run stands what another number of machines would
 - **Files divided by time.** The `--shard` option of Playwright divides by the number of tests or files, not by their time, so a run can also gain without another machine: the sentence then says that the present number is enough and how much time the division would save. To get these times, whatever divides the suite must know how long each file takes.
 - **The best number** is the smallest one whose time is within 10% of the shortest. More machines cost their start-up time and win little.
 - **What sets the limit.** When one file is longer than the share of a machine, more machines do not help, and the sentence names the file. Divide it, or let its tests run in parallel. The limit can also be one test, tests that wait for each other, or a job that runs beside the shards.
+- **A machine with nothing to run** counts among the present ones, and the sentence says so first. It is common when the suite is divided by time and has few files.
 - **How far to trust it.** The last line of the comparison gives the same arithmetic for the run as it was, next to the time it really took. Past 10% of difference there is no forecast.
 - **When it is not available.** The report has no start times (Cypress without its result file, JUnit), a shard left no report or stopped early, the attempt kept results of an earlier one, the machines ran different lists of tests, or the job of a machine was not found in the run. The page says which.
 

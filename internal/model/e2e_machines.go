@@ -18,9 +18,10 @@ type E2EMachines struct {
 }
 
 // E2EMachineForecast holds what the run took on Machines machines, start-up included, and each Choice with the files divided by their times.
-// OverheadMS is the mean time of a machine outside its tests, and ModelMS what the same arithmetic gives for the division the run had.
+// Idle of them had nothing to run. OverheadMS is the mean time of the others outside their tests; ModelMS is the same arithmetic for the run as it was.
 type E2EMachineForecast struct {
 	Machines   int                `json:"machines"`
+	Idle       int                `json:"idle,omitempty"`
 	Workers    int                `json:"workers"`
 	Others     int                `json:"others,omitempty"`
 	DurationMS int64              `json:"duration_ms"`

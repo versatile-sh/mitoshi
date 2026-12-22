@@ -202,6 +202,12 @@ func TestMachinesSayWhyThereIsNoForecast(t *testing.T) {
 	missing.run.Shards.Missing = []int{2}
 	silent := twoMachines()
 	silent.run.Shards.Total = 3
+	untimed := twoMachines().reported(1, 2, 3).in("no-times", model.E2EPassed, 3)
+	untimed.run.Shards.Total = 3
+	unknown := twoMachines().reported(1, 2, 3).job("deploy", 0, 20)
+	unknown.run.Shards.Total = 3
+	idle := newRig(1).reported(1)
+	idle.details = twoMachines().on("beside", 0, 0, "chromium", "z", "z1", 10, 10).details[5:]
 	for name, c := range map[string]struct {
 		rig  *rig
 		want string
@@ -209,6 +215,9 @@ func TestMachinesSayWhyThereIsNoForecast(t *testing.T) {
 		"no times":                 {newRig(2), model.E2EMachinesNoTimes},
 		"a missing shard":          {missing, model.E2EMachinesPartial},
 		"a shard without times":    {silent, model.E2EMachinesPartial},
+		"a report without times":   {untimed, model.E2EMachinesPartial},
+		"an idle one with no job":  {unknown, model.E2EMachinesNoJobs},
+		"nothing but idle ones":    {idle, model.E2EMachinesPartial},
 		"only machines beside":     {newRig(1).on("blob", 0, 0, "chromium", "a", "a1", 10, 10).job("browser", 0, 30), model.E2EMachinesPartial},
 		"a shard on two machines":  {twoMachines().on("blob-1-mac", 1, 0, "chromium", "f", "f1", 60, 10), model.E2EMachinesUnclear},
 		"another list on each":     {newRig(0).on("x", 0, 0, "chromium", "a", "a1", 10, 10).on("y", 0, 0, "firefox", "a", "a1", 10, 10).job("x", 0, 30).job("y", 0, 30), model.E2EMachinesUnclear},
@@ -251,6 +260,62 @@ func TestEachMachineFindsItsJob(t *testing.T) {
 		if !findJobs([]*host{m}, r.jobs, "playwright", 8) || m.job.Name != c.right {
 			t.Errorf("%s: %+v", name, m.job)
 		}
+	}
+}
+
+func TestAMatrixThatCountsFromZeroIsReadFromTheTimesOfItsJobs(t *testing.T) {
+	t.Parallel()
+	for name, jobs := range map[string][3]string{
+		"the number alone":      {"browser (0)", "browser (1)", "browser (2)"},
+		"the number, the total": {"browser (0, 3)", "browser (1, 3)", "browser (2, 3)"},
+	} {
+		r := newRig(3)
+		for i, job := range jobs {
+			r.on("out", i+1, 0, "chromium", "a", fmt.Sprintf("a%d", i), 100-10*i, 30).job(job, 60-10*i, 140-10*i)
+		}
+		machines := machinesOf("playwright", lanesOf(model.E2ERunReport{Runs: []model.E2ERun{r.run}}, r.details))
+		if !findJobs(machines, r.jobs, "playwright", 3) {
+			t.Fatalf("%s: no jobs", name)
+		}
+		for i, m := range machines {
+			if m.job.Name != jobs[i] {
+				t.Errorf("%s: shard %d ran in %s", name, m.shard, m.job.Name)
+			}
+		}
+	}
+}
+
+func (r *rig) reported(shards ...int) *rig {
+	r.run.Shards.Reported = shards
+	return r
+}
+
+func (r *rig) in(test string, o model.E2EOutcome, shard int) *rig {
+	r.details = append(r.details, model.E2ETestDetail{Framework: "playwright", Test: model.E2ETest{ID: test, Spec: "z", Outcome: o, Shards: []int{shard}}})
+	return r
+}
+
+func TestAMachineWithNothingToRunIsCounted(t *testing.T) {
+	t.Parallel()
+	without := twoMachines().forecast(t)
+	idle := twoMachines().job("browser (3/3)", 0, 20).reported(1, 2, 3)
+	idle.run.Shards.Total = 3
+	got := idle.in("skipped", model.E2ESkipped, 3).forecast(t)
+	if got.Machines != 3 || got.Idle != 1 || got.DurationMS != without.DurationMS || got.ModelMS != without.ModelMS || got.OverheadMS != without.OverheadMS {
+		t.Errorf("%+v, without the idle one %+v", got, without)
+	}
+	if got.MachineMS != without.MachineMS+20_000 {
+		t.Errorf("paid %d ms", got.MachineMS)
+	}
+	for i := range without.Choices {
+		if got.Choices[i] != without.Choices[i] {
+			t.Errorf("%d machines: %+v, want %+v", i+1, got.Choices[i], without.Choices[i])
+		}
+	}
+	late := twoMachines().job("browser (3/3)", 240, 260).reported(1, 2, 3)
+	late.run.Shards.Total = 3
+	if f := late.forecast(t); f.DurationMS != 260_000 || f.Choices[1].DurationMS != without.Choices[1].DurationMS {
+		t.Errorf("an idle machine that ends last: %+v", f)
 	}
 }
 

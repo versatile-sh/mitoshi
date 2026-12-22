@@ -45,6 +45,7 @@ type piece struct {
 type host struct {
 	shard       int
 	name        string
+	idle        bool
 	slots       int
 	work        []placed
 	first, last time.Time
@@ -79,13 +80,13 @@ func Forecasts(report model.E2ERunReport, details []model.E2ETestDetail, jobs []
 	lanes := lanesOf(report, details)
 	for _, r := range report.Runs {
 		m := model.E2EMachines{Framework: r.Framework}
-		m.Forecast, m.Reason = forecast(r, lanes, jobs)
+		m.Forecast, m.Reason = forecast(r, details, lanes, jobs)
 		out = append(out, m)
 	}
 	return out
 }
 
-func forecast(r model.E2ERun, lanes map[laneKey][]placed, jobs []model.Job) (*model.E2EMachineForecast, string) {
+func forecast(r model.E2ERun, details []model.E2ETestDetail, lanes map[laneKey][]placed, jobs []model.Job) (*model.E2EMachineForecast, string) {
 	all := machinesOf(r.Framework, lanes)
 	if len(all) == 0 {
 		return nil, model.E2EMachinesNoTimes
@@ -101,18 +102,48 @@ func forecast(r model.E2ERun, lanes map[laneKey][]placed, jobs []model.Job) (*mo
 		if i := slices.IndexFunc(all, func(m *host) bool { return m.shard == 0 }); i >= 0 {
 			fleet, others = all[:i], all[i:]
 		}
-		if shards = r.Shards.Total; len(r.Shards.Missing) > 0 || len(fleet) < max(1, shards) {
+		spare := nothingToRun(r, details, fleet)
+		if len(fleet) == 0 || len(r.Shards.Missing) > 0 || len(fleet)+len(spare) < r.Shards.Total {
 			return nil, model.E2EMachinesPartial
 		}
+		fleet, shards = slices.Concat(fleet, spare), r.Shards.Total
 	}
 	if slices.ContainsFunc(fleet, (*host).mixed) || !oneList(fleet) || !dropRepeated(fleet) {
 		return nil, model.E2EMachinesUnclear
 	}
-	if !findJobs(all, jobs, r.Framework, shards) {
+	if !findJobs(slices.Concat(fleet, others), jobs, r.Framework, shards) {
 		return nil, model.E2EMachinesNoJobs
 	}
 	cut(fleet)
 	return weigh(fleet, others)
+}
+
+func nothingToRun(r model.E2ERun, details []model.E2ETestDetail, fleet []*host) []*host {
+	busy := map[int]bool{}
+	for _, m := range fleet {
+		busy[m.shard] = true
+	}
+	for _, d := range details {
+		if d.Framework == r.Framework && d.Test.Outcome != model.E2ESkipped {
+			for _, n := range d.Test.Shards {
+				busy[n] = true
+			}
+		}
+	}
+	for _, s := range r.Specs {
+		if s.Totals.Tests > s.Totals.Skipped {
+			for _, n := range s.Shards {
+				busy[n] = true
+			}
+		}
+	}
+	var out []*host
+	for _, n := range r.Shards.Reported {
+		if !busy[n] {
+			out = append(out, &host{shard: n, idle: true})
+		}
+	}
+	return out
 }
 
 func machinesOf(framework string, lanes map[laneKey][]placed) []*host {
@@ -198,6 +229,9 @@ func dropRepeated(fleet []*host) bool {
 		}
 	}
 	for _, m := range fleet {
+		if m.idle {
+			continue
+		}
 		m.work = slices.DeleteFunc(m.work, func(p placed) bool { return repeated[p.unit()] })
 		if len(m.work) == 0 {
 			return false
@@ -278,27 +312,51 @@ func (m *host) chains() map[unit]unit {
 	return head
 }
 
-func findJobs(machines []*host, jobs []model.Job, framework string, shards int) bool {
-	type pair struct {
-		machine       *host
-		job           int
-		number, words int
-		slack         time.Duration
+type jobPair struct {
+	machine       *host
+	job           int
+	number, words int
+	slack         time.Duration
+}
+
+func (m *host) within(j model.Job) bool {
+	if j.StartedAt == nil || j.CompletedAt == nil {
+		return false
 	}
+	return m.idle || !m.first.Before(j.StartedAt.Add(-clockSkew)) && !m.last.After(j.CompletedAt.Add(clockSkew))
+}
+
+func pairJobs(machines []*host, jobs []model.Job, framework string, shards, first int) (pairs []jobPair, sure int) {
+	names := make([][]string, len(jobs))
+	for i, j := range jobs {
+		names[i] = tokens(j.Name)
+	}
+	for _, m := range machines {
+		own, best := append(tokens(m.name), framework), 0
+		for i, j := range jobs {
+			if !m.within(j) {
+				continue
+			}
+			number, words := m.likeness(names[i], own, shards, first)
+			if best = max(best, number); m.idle && number == 0 {
+				continue
+			}
+			pairs = append(pairs, jobPair{machine: m, job: i, number: number, words: words, slack: j.CompletedAt.Sub(*j.StartedAt)})
+		}
+		sure += best
+	}
+	return pairs, sure
+}
+
+func findJobs(machines []*host, jobs []model.Job, framework string, shards int) bool {
 	if len(machines)*len(jobs) > maxJobPairs {
 		return false
 	}
-	var pairs []pair
-	for _, m := range machines {
-		for i, j := range jobs {
-			if j.StartedAt == nil || j.CompletedAt == nil || m.first.Before(j.StartedAt.Add(-clockSkew)) || m.last.After(j.CompletedAt.Add(clockSkew)) {
-				continue
-			}
-			number, words := m.likeness(j.Name, framework, shards)
-			pairs = append(pairs, pair{machine: m, job: i, number: number, words: words, slack: j.CompletedAt.Sub(*j.StartedAt)})
-		}
+	pairs, sure := pairJobs(machines, jobs, framework, shards, 1)
+	if fromZero, more := pairJobs(machines, jobs, framework, shards, 0); more > sure {
+		pairs = fromZero
 	}
-	slices.SortStableFunc(pairs, func(a, b pair) int {
+	slices.SortStableFunc(pairs, func(a, b jobPair) int {
 		return cmp.Or(cmp.Compare(b.number, a.number), cmp.Compare(b.words, a.words), cmp.Compare(a.slack, b.slack))
 	})
 	taken := make([]bool, len(jobs))
@@ -325,8 +383,11 @@ func findJobs(machines []*host, jobs []model.Job, framework string, shards int) 
 	return true
 }
 
-func (m *host) likeness(job, framework string, shards int) (number, words int) {
-	name, own, nth := tokens(job), append(tokens(m.name), framework), m.shard
+func (m *host) likeness(name, own []string, shards, first int) (number, words int) {
+	nth := -1
+	if m.shard > 0 {
+		nth = m.shard - 1 + first
+	}
 	for i, t := range own {
 		if v, err := strconv.Atoi(t); err == nil {
 			if m.shard == 0 {
@@ -337,7 +398,7 @@ func (m *host) likeness(job, framework string, shards int) (number, words int) {
 		}
 	}
 	for i, t := range name {
-		if v, err := strconv.Atoi(t); err != nil || v != nth || nth == 0 {
+		if v, err := strconv.Atoi(t); err != nil || v != nth {
 			continue
 		}
 		number = max(number, 1)
@@ -353,11 +414,11 @@ func tokens(s string) []string {
 }
 
 type facts struct {
-	slots              int
-	took, paid         time.Duration
+	slots, idle        int
+	took, paid, spare  time.Duration
 	overhead, modelled time.Duration
 	longest, tested    time.Duration
-	beside             time.Duration
+	beside, last       time.Duration
 	lastJob            string
 }
 
@@ -371,20 +432,30 @@ func measure(fleet, others []*host) facts {
 	}
 	for _, m := range fleet {
 		f.slots = max(f.slots, m.slots)
+		if m.idle {
+			f.idle++
+			f.spare -= m.alive()
+			f.last = max(f.last, m.job.CompletedAt.Sub(start))
+		}
 	}
-	n, waited := time.Duration(len(fleet)), time.Duration(0)
+	n, waited := time.Duration(len(fleet)-f.idle), time.Duration(0)
 	for _, m := range fleet {
+		if m.idle {
+			continue
+		}
 		up, _ := newPacking(m.pieces).spread(1, f.slots)
 		f.took, f.longest, f.tested = max(f.took, m.job.CompletedAt.Sub(start)), max(f.longest, up), f.tested+up
 		waited, f.overhead = waited+m.job.StartedAt.Sub(start), f.overhead+m.alive()-m.to.Sub(m.from)
 	}
 	f.overhead /= n
+	f.spare += time.Duration(f.idle) * f.overhead
 	f.modelled = waited/n + f.overhead + f.longest
 	for _, m := range others {
 		if end := m.job.CompletedAt.Sub(start); end > f.beside {
 			f.beside, f.lastJob = end, m.job.Name
 		}
 	}
+	f.last = max(f.last, f.beside)
 	return f
 }
 
@@ -397,8 +468,8 @@ func weigh(fleet, others []*host) (*model.E2EMachineForecast, string) {
 		pieces = append(pieces, m.pieces...)
 	}
 	out := &model.E2EMachineForecast{
-		Machines: n, Workers: f.slots, Others: len(others), DurationMS: max(f.took, f.beside).Milliseconds(), MachineMS: f.paid.Milliseconds(),
-		OverheadMS: f.overhead.Milliseconds(), ModelMS: max(f.modelled, f.beside).Milliseconds(),
+		Machines: n, Idle: f.idle, Workers: f.slots, Others: len(others), DurationMS: max(f.took, f.last).Milliseconds(), MachineMS: f.paid.Milliseconds(),
+		OverheadMS: f.overhead.Milliseconds(), ModelMS: max(f.modelled, f.last).Milliseconds(),
 	}
 	pack, ends := newPacking(pieces), []time.Duration(nil)
 	step := 1 + 2*n*f.slots*(len(pieces)+2*n)/maxPackSteps
@@ -410,7 +481,7 @@ func weigh(fleet, others []*host) (*model.E2EMachineForecast, string) {
 		end := f.took - f.longest + up
 		ends = append(ends, end)
 		out.Choices = append(out.Choices, model.E2EMachineChoice{
-			Machines: c, DurationMS: max(end, f.beside).Milliseconds(), MachineMS: (f.paid - f.tested + sum + time.Duration(c-n)*f.overhead).Milliseconds(),
+			Machines: c, DurationMS: max(end, f.beside).Milliseconds(), MachineMS: (f.paid + f.spare - f.tested + sum + time.Duration(c-n)*f.overhead).Milliseconds(),
 		})
 	}
 	out.Best, out.Limit = best(out.Choices), f.limit(pack.pieces[0], out.Choices, ends)
