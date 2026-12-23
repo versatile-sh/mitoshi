@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react'
-import { place } from '../../app/address'
+import { onPlace, place } from '../../app/address'
 import { useConfig } from '../../app/config'
 import { useAppDispatch, useAppSelector, useAppStore } from '../../app/hooks'
 import { go } from '../../app/navigate'
@@ -81,7 +81,7 @@ export const Search = ({ typed }: { typed: () => string }) => {
   const open = useAppSelector((s) => s.ui.paletteOpen)
   const onlyRepos = useAppSelector((s) => s.ui.paletteScope) === 'repos'
   const remembered = useAppSelector((s) => s.ui.repo)
-  const [here] = useState(() => place())
+  const [here] = useState(place)
   const [places] = useState(readPlaces)
   const repos = useRepoList()
   const favourites = useFavouriteRepos()
@@ -139,12 +139,8 @@ export const Search = ({ typed }: { typed: () => string }) => {
   const close = useCallback(() => dispatch(setPalette(false)), [dispatch])
   useEffect(
     function makeWay() {
-      const stop = asked.subscribe(close)
-      addEventListener('hashchange', close)
-      return () => {
-        stop()
-        removeEventListener('hashchange', close)
-      }
+      const stops = [asked.subscribe(close), onPlace(close)]
+      return () => stops.forEach((stop) => stop())
     },
     [close],
   )

@@ -202,7 +202,7 @@ const endless = (letter: string): IssueFacts => {
       first_failing: { ...first, branch: text, workflow: text },
       test: stat({ runs: 1000, failed: 999, flaky: 999 }),
     },
-    page: `https://ci.example.com/mitoshi/run/${'o'.repeat(39)}/${'r'.repeat(100)}/12345678901?tab=tests&test=${'a'.repeat(32)}`,
+    page: `https://ci.example.com/run/${'o'.repeat(39)}/${'r'.repeat(100)}/12345678901?tab=tests&test=${'a'.repeat(32)}`,
   })
 }
 
@@ -300,12 +300,9 @@ describe('what surrounds the text', () => {
 
   it('links the test only where others can open it', () => {
     const run = { repo: 'acme/shop', id: 128, attempt: 1 }
-    const at = (origin: string) => {
-      const u = new URL(origin)
-      return sharedPage(run, 'ab12', { origin: u.origin, pathname: '/ci/', hostname: u.hostname })
-    }
+    const at = (origin: string) => sharedPage(run, 'ab12', new URL(origin))
     expect(at('https://ci.example.com')).toBe(
-      'https://ci.example.com/ci/run/acme/shop/128/1?tab=tests&test=ab12',
+      'https://ci.example.com/run/acme/shop/128/1?tab=tests&test=ab12',
     )
     for (const local of ['http://localhost:7788', 'http://127.0.0.1:7788', 'http://[::1]:7788'])
       expect(at(local)).toBe('')

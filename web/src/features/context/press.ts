@@ -1,3 +1,4 @@
+import { onPlace, place } from '../../app/address'
 import type { ContextMenuPlace } from '../../ui'
 import { byKeyboard, findThing, isOn, type Found } from './target'
 
@@ -7,7 +8,7 @@ const MENU = '[role="menu"]'
 const SUMMON = 'mitoshi:menu'
 
 type Hands = {
-  open: (found: Found<Element>, place: ContextMenuPlace) => void
+  open: (found: Found<Element>, spot: ContextMenuPlace) => void
   leave: () => void
 }
 
@@ -48,7 +49,7 @@ export const listenForMenus = ({ open, leave }: Hands): (() => void) => {
 
   const hold = (target: Element, x: number, y: number) => (): void => {
     release()
-    const found = selected ? null : findThing(target, location.hash)
+    const found = selected ? null : findThing(target, place())
     if (!found) return
     held = true
     open(found, { at: { x, y, touch: true }, from: found.at, ...fieldOf(found.at) })
@@ -79,7 +80,7 @@ export const listenForMenus = ({ open, leave }: Hands): (() => void) => {
     const keyboard = byKeyboard({ button: e.button, ctrlKey: e.ctrlKey, pointerType: type })
     const target = keyboard ? document.activeElement : e.target
     const browsers = !keyboard && (e.shiftKey || selected)
-    const found = !browsers && target instanceof Element ? findThing(target, location.hash) : null
+    const found = !browsers && target instanceof Element ? findThing(target, place()) : null
     if (!found) {
       leave()
       return
@@ -90,7 +91,7 @@ export const listenForMenus = ({ open, leave }: Hands): (() => void) => {
   }
 
   const onSummon = (e: Event): void => {
-    const found = e.target instanceof Element ? findThing(e.target, location.hash) : null
+    const found = e.target instanceof Element ? findThing(e.target, place()) : null
     if (!found) return
     const back = e instanceof CustomEvent && e.detail instanceof Element ? { back: e.detail } : {}
     open(found, { at: null, from: found.at, ...back })
@@ -138,15 +139,15 @@ export const listenForLeaving = (leave: () => void): (() => void) => {
   const onPress = (e: PointerEvent): void => {
     if (e.pointerType !== 'touch') outside(e)
   }
+  const unhear = onPlace(leave)
   addEventListener('resize', leave)
-  addEventListener('hashchange', leave)
   addEventListener('wheel', outside, { passive: true })
   addEventListener('touchstart', onTouch, { passive: true })
   addEventListener('touchmove', onDrag, { passive: true })
   addEventListener('pointerdown', onPress)
   return () => {
+    unhear()
     removeEventListener('resize', leave)
-    removeEventListener('hashchange', leave)
     removeEventListener('wheel', outside)
     removeEventListener('touchstart', onTouch)
     removeEventListener('touchmove', onDrag)

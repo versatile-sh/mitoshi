@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useRunQuery } from '../../api/api'
+import { addressOf, place } from '../../app/address'
 import { useAppSelector, useAppStore } from '../../app/hooks'
+import { isPage } from '../../app/route'
 import type { RootState } from '../../app/store'
 import { selectFavourite } from '../../app/workspaceSlice'
 import { useExternalStore } from '../../lib/externalStore'
@@ -51,15 +53,15 @@ const partsOf = (mark: Element): Element[] => {
 const openedAt = (
   { api: { queries } }: RootState,
   { thing: named, at, mark }: Found<Element>,
-  place: ContextMenuPlace,
+  spot: ContextMenuPlace,
 ): Opened => {
   const held = heldFor(queries, named)
   const thing = ofAttempt(named, held.view?.run.attempt)
-  const here = location.hash
+  const here = place()
   return {
     thing,
     mark,
-    place,
+    place: spot,
     line: lineIn(at, thing),
     here,
     screen: screenOf(queries, here, thing),
@@ -78,7 +80,7 @@ const shownAs = ({ entries, note }: Group): ContextMenuGroup => ({
     const done = doneOf(act)
     return {
       ...item,
-      ...(act.kind === 'out' ? { to: act.to } : {}),
+      ...(act.kind === 'out' ? { to: isPage(act.to) ? addressOf(act.to) : act.to } : {}),
       ...(done === null ? {} : { done }),
     }
   }),
@@ -124,9 +126,9 @@ export const ContextHost = () => {
   useEffect(
     function answerTheRightButton() {
       return listenForMenus({
-        open: (found, place) => {
+        open: (found, spot) => {
           closeNow()
-          setOpened(openedAt(store.getState(), found, place))
+          setOpened(openedAt(store.getState(), found, spot))
           setOpen(true)
         },
         leave: () => setOpen(false),

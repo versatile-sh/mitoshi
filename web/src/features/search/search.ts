@@ -17,7 +17,7 @@ import {
   screenTabEntries,
   settingEntriesOf,
 } from './places'
-import { placeOf, type Place } from './recent'
+import { rootOf, type Place } from './recent'
 import { jobEntries, prEntry, repoEntry, runEntry, workflowEntries } from './things'
 
 /** Everything one opening of the search is made from. */
@@ -67,7 +67,7 @@ const recentOf = (source: Source, entries: ReadonlyMap<string, Entry>): Entry[] 
   for (const entry of entries.values())
     if (entry.item.to !== undefined && !at.has(entry.item.to)) at.set(entry.item.to, entry)
   const mine = new Set(source.repos)
-  const here = placeOf(source.here)
+  const here = rootOf(source.here)
   const entryFor = (place: Place): Entry | null => {
     const route = parseRoute(place.to)
     const repo = repoOf(route)

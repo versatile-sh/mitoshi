@@ -1,5 +1,6 @@
+import { addressOf } from '../../app/address'
 import { ranges, rangeLabel, type Range } from '../../app/range'
-import { href, parseRoute, repoOf, runHref } from '../../app/route'
+import { href, isPage, parseRoute, repoOf, runHref } from '../../app/route'
 import { own } from '../../lib/own'
 import { shortRepo } from '../../lib/repo'
 import { runIdLabel, runName, runWorkflowLine } from '../../lib/runName'
@@ -85,6 +86,10 @@ const factsOf = (thing: Thing, held: Held, reach: Reach): Facts => {
   }
 }
 
+const openApart = (to: string): void => {
+  window.open(isPage(to) ? addressOf(to) : to, '_blank', 'noopener')
+}
+
 const actEntries = (
   thing: Thing,
   held: Held,
@@ -109,7 +114,7 @@ const actEntries = (
           ...(disabled ? { disabled } : {}),
           ...(done === null ? {} : { done }),
           ...(what.kind === 'go' ? { to: what.to } : {}),
-          ...(what.kind === 'out' ? { onSelect: () => void window.open(what.to, '_blank', 'noopener') } : {}),
+          ...(what.kind === 'out' ? { onSelect: () => openApart(what.to) } : {}),
           ...(what.kind === 'go' || what.kind === 'out'
             ? {}
             : { work: () => act({ act: what, thing, held }) }),
@@ -127,7 +132,7 @@ const only = (groups: readonly Group[], keep: (id: string) => boolean): Group[] 
 export const thingsAt = (here: string): Thing[] => {
   const route = parseRoute(here)
   const repo = repoOf(route)
-  const inner = thingAt(here === '' ? '/' : here)
+  const inner = thingAt(here)
   const run = route.name === 'run' && inner?.kind !== 'run' ? thingAt(runHref(route)) : null
   const whole = repo && inner?.kind !== 'repo' ? thingAt(href({ name: 'repo', repo, tab: 'overview' })) : null
   return [inner, run, whole].filter((thing) => thing !== null)

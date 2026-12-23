@@ -1,3 +1,4 @@
+import { onPlace, place } from '../../app/address'
 import { readStored, writeStored } from '../../app/persist'
 import { href, parseRoute, runHref } from '../../app/route'
 import type { AppStore } from '../../app/store'
@@ -16,8 +17,8 @@ export type Place = Name & { to: string }
 type Name = { label?: string; detail?: string; own?: number }
 
 /** The address of what an address shows, without its tab, its filters and what is open in it; null where nobody goes back to. */
-export const placeOf = (hash: string): string | null => {
-  const route = parseRoute(hash)
+export const rootOf = (to: string): string | null => {
+  const route = parseRoute(to)
   switch (route.name) {
     case 'login':
     case 'setup':
@@ -40,7 +41,7 @@ const text = (v: unknown): string | null => (typeof v === 'string' && v !== '' ?
 
 const placeIn = (v: unknown): Place[] => {
   const to = isPlainRecord(v) ? text(v['to']) : null
-  if (to === null || !isPlainRecord(v) || placeOf(to) !== to) return []
+  if (to === null || !isPlainRecord(v) || rootOf(to) !== to) return []
   const label = text(v['label'])
   const detail = text(v['detail'])
   const own = v['own']
@@ -69,15 +70,15 @@ export const parsePlaces = (stored: string | null): Place[] => {
 export const readPlaces = (): Place[] => parsePlaces(readStored(KEY))
 
 /** The list with a place in front, once, under the name it has now or the one it had before. */
-export const withPlace = (places: readonly Place[], place: Place): Place[] =>
-  [{ ...places.find((p) => p.to === place.to), ...place }, ...places.filter((p) => p.to !== place.to)].slice(
+export const withPlace = (places: readonly Place[], left: Place): Place[] =>
+  [{ ...places.find((p) => p.to === left.to), ...left }, ...places.filter((p) => p.to !== left.to)].slice(
     0,
     MOST,
   )
 
 /** The list with a name for one of its places; the order stays. */
 export const withName = (places: readonly Place[], to: string, name: Name): Place[] =>
-  places.map((place) => (place.to === to ? { ...place, ...name } : place))
+  places.map((p) => (p.to === to ? { ...p, ...name } : p))
 
 const called = (to: string, { runs, prs }: Known): Name => {
   const route = parseRoute(to)
@@ -104,11 +105,11 @@ const name = (to: string, queries: Queries): void => {
 
 /** Remembers from now on every place that is left, in this browser only. */
 export const keepPlaces = (store: AppStore): (() => void) => {
-  let at = placeOf(location.hash)
+  let at = rootOf(place())
   const queries = () => store.getState().api.queries
   const onMove = (): void => {
     const left = at
-    at = placeOf(location.hash)
+    at = rootOf(place())
     if (left === null || left === at) return
     write(withPlace(readPlaces(), { to: left }))
     whenIdle(() => name(left, queries()))
@@ -118,10 +119,10 @@ export const keepPlaces = (store: AppStore): (() => void) => {
     write(withPlace(readPlaces(), { to: at }))
     name(at, queries())
   }
-  addEventListener('hashchange', onMove)
+  const unhear = onPlace(onMove)
   addEventListener('pagehide', onLeave)
   return () => {
-    removeEventListener('hashchange', onMove)
+    unhear()
     removeEventListener('pagehide', onLeave)
   }
 }

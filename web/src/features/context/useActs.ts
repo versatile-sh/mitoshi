@@ -55,7 +55,7 @@ export const useActs = (): ((doing: Doing) => Promise<void> | undefined) => {
       const { run, view } = held
       switch (act.kind) {
         case 'copy':
-          return copy(copyOf(act.what, { thing, held, line, page: location.href }, reads))
+          return copy(copyOf(act.what, { thing, held, line }, reads))
         case 'ask': {
           const { what } = act
           if (thing.kind === 'test')

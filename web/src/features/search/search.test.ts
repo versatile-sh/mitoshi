@@ -168,6 +168,7 @@ describe('a text that names nothing', () => {
     const items = searchOf(source({ repos: [] }))('zzqx')
     expect(items.map((i) => i.id)).toEqual(['further:runs', 'further:logs'])
     expect(items[0]).toMatchObject({ to: '/runs?q=zzqx', group: 'Nothing here has that name' })
+    expect(items[1]?.to).toBe('/logs?q=zzqx')
   })
 
   it('has the same two ways after its results, without the line', () => {

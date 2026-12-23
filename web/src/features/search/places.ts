@@ -1,6 +1,4 @@
-import { go } from '../../app/navigate'
 import { href, type Route } from '../../app/route'
-import { replaceSearch } from '../../app/urlState'
 import { shortRepo } from '../../lib/repo'
 import type { RunView } from '../../model/types'
 import { navPages, navRoute } from '../../shell/nav'
@@ -144,8 +142,6 @@ export const settingEntriesOf = (who: SettingsReader, doc: SettingsDoc | null | 
     })
   })
 
-const LOGS = href({ name: 'pick', tab: 'logs' })
-
 /** The pages that look further for a text than the names the search knows; `alone` says that nothing else was found. */
 export const furtherItems = (text: string, alone: boolean): PaletteItem[] => {
   const group = alone ? { group: 'Nothing here has that name' } : {}
@@ -161,11 +157,7 @@ export const furtherItems = (text: string, alone: boolean): PaletteItem[] => {
       id: 'further:logs',
       label: `Look for “${text}” in the logs`,
       icon: 'search',
-      to: `?${new URLSearchParams({ q: text }).toString()}${LOGS}`,
-      onSelect: () => {
-        replaceSearch((q) => q.set('q', text))
-        go(LOGS)
-      },
+      to: href({ name: 'pick', tab: 'logs', query: new URLSearchParams({ q: text }).toString() }),
       ...group,
     },
   ]

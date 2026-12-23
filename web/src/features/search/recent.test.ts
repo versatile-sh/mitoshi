@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { parsePlaces, placeOf, withName, withPlace } from './recent'
+import { parsePlaces, rootOf, withName, withPlace } from './recent'
 
 describe('a place to go back to', () => {
   it('is the thing on screen, whatever tab, job or filter is open in it', () => {
-    expect(placeOf('/run/acme/web/7/2?tab=jobs&job=3&step=1')).toBe('/run/acme/web/7/2')
-    expect(placeOf('/pr/acme/web/7?tab=files')).toBe('/pr/acme/web/7')
-    expect(placeOf('/r/acme/web/logs')).toBe('/r/acme/web')
-    expect(placeOf('/r/acme/web/workflows?wf=ci.yml&view=file')).toBe('/r/acme/web/workflows?wf=ci.yml')
-    expect(placeOf('/runs?status=failed&q=x')).toBe('/runs')
-    expect(placeOf('/?tab=trends')).toBe('/')
-    expect(placeOf('/settings/display?at=theme')).toBe('/settings/display')
+    expect(rootOf('/run/acme/web/7/2?tab=jobs&job=3&step=1')).toBe('/run/acme/web/7/2')
+    expect(rootOf('/pr/acme/web/7?tab=files')).toBe('/pr/acme/web/7')
+    expect(rootOf('/r/acme/web/logs')).toBe('/r/acme/web')
+    expect(rootOf('/r/acme/web/workflows?wf=ci.yml&view=file')).toBe('/r/acme/web/workflows?wf=ci.yml')
+    expect(rootOf('/runs?status=failed&q=x')).toBe('/runs')
+    expect(rootOf('/?tab=trends')).toBe('/')
+    expect(rootOf('/settings/display?at=theme')).toBe('/settings/display')
   })
 
   it('is none on the way in and where nothing was found', () => {
-    for (const hash of ['/login', '/setup?token=x', '/no/such/page']) expect(placeOf(hash)).toBeNull()
+    for (const to of ['/login', '/setup?token=x', '/no/such/page']) expect(rootOf(to)).toBeNull()
   })
 })
 

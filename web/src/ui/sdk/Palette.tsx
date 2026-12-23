@@ -6,8 +6,10 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type KeyboardEvent,
   type ReactNode,
+  type SyntheticEvent,
 } from 'react'
 import {
   Command,
@@ -19,6 +21,7 @@ import {
 } from '@ui-sdk/react/command'
 import { Dialog as Root, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/react/dialog'
 import { Popover as FloatingRoot, PopoverContent } from '@ui-sdk/react/popover'
+import { addressOf } from '../../app/address'
 import { marksOf, readQuery, type Query, type Range } from '../../lib/match'
 import { DONE_MS, pause, why } from '../answer'
 import { Icon } from '../Icon'
@@ -78,6 +81,22 @@ const Face = ({ item, told }: { item: PaletteItem; told: Told | undefined }) => 
   )
 }
 
+const RowLink = ({ to, className = '', ...rest }: ComponentProps<'a'> & { to: string }) => {
+  const complete = (e: SyntheticEvent<HTMLAnchorElement>): void =>
+    e.currentTarget.setAttribute('href', addressOf(to))
+  return (
+    <a
+      {...rest}
+      href={to}
+      className={`route-link ${className}`.trim()}
+      tabIndex={-1}
+      draggable={false}
+      onPointerDownCapture={complete}
+      onContextMenuCapture={complete}
+    />
+  )
+}
+
 type RowProps = Place & { item: PaletteItem; told: Told | undefined }
 
 const Row = memo(({ item, index, heads, told }: RowProps) => (
@@ -87,7 +106,7 @@ const Row = memo(({ item, index, heads, told }: RowProps) => (
     index={index}
     style={inPlace({ index, heads })}
     {...(item.disabled ? { disabled: true } : {})}
-    {...(item.to === undefined ? {} : { render: <a href={item.to} tabIndex={-1} draggable={false} /> })}
+    {...(item.to === undefined ? {} : { render: <RowLink to={item.to} /> })}
   >
     <Face item={item} told={told} />
   </CommandItem>
@@ -206,7 +225,7 @@ const Body = ({
       return
     }
     onClose()
-    if (apart && item.to !== undefined) window.open(item.to, '_blank', 'noopener')
+    if (apart && item.to !== undefined) window.open(addressOf(item.to), '_blank', 'noopener')
     else if (item.onSelect) item.onSelect()
     else if (item.to !== undefined) onGo(item.to)
   }
