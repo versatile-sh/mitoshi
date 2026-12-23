@@ -275,10 +275,18 @@
 }
 .al-fired-last {
   align-self: start;
-  min-inline-size: 0;
   color: var(--muted);
   font-size: var(--text-meta);
-  overflow-wrap: anywhere;
+}
+.al-fired-last,
+.al-sent-run {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+  min-inline-size: 0;
+}
+:is(.al-fired-last, .al-sent-run) > :first-child {
+  flex: none;
 }
 @container al-list (min-width: 44rem) {
   .al-fired {

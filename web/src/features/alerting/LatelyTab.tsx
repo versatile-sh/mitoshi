@@ -3,7 +3,7 @@ import { poll } from '../../api/api'
 import { plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { runName } from '../../lib/runName'
-import { Badge, Cell, ErrorState, RelativeTime, RouteLink, Skeleton, useFirstLoad } from '../../ui'
+import { Badge, Cell, ClipLink, ErrorState, RelativeTime, RouteLink, Skeleton, useFirstLoad } from '../../ui'
 import { GuidedEmpty, routeAction } from '../onboarding/empty'
 import { useAlertEffectQuery, useRecentAlertsQuery } from './api'
 import { EffectStrip } from './EffectStrip'
@@ -31,11 +31,12 @@ const FiredRow = ({ r, effect, now }: { r: FiredRule; effect: Effect; now: numbe
       {r.sum.flagged} of {plural(r.sum.judged, 'run')}
     </span>
     <span className="al-fired-last">
-      Last in{' '}
-      <RouteLink className="goes" to={runHref(r.last)}>
+      <span>
+        Last <RelativeTime at={r.last.created_at} now={now} /> in
+      </span>
+      <ClipLink className="goes" to={runHref(r.last)} tip={runName(r.last)}>
         {runName(r.last)}
-      </RouteLink>
-      , <RelativeTime at={r.last.created_at} now={now} />
+      </ClipLink>
     </span>
     <EffectStrip runs={effect.runs} counts={r.counts} label={effectText(r.counts)} />
   </li>
@@ -86,15 +87,19 @@ const SentRow = ({ d, run, now }: SentRowProps) => (
   <li className="al-run">
     <ToldIcon d={d} />
     <span className="al-run-name">
-      <span>
-        {messageTitle(d)}
+      <span className="al-sent-run">
+        <span>
+          {messageTitle(d)}
+          {run ? ':' : null}
+        </span>
         {run ? (
-          <>
-            :{' '}
-            <RouteLink className="goes" to={runHref({ repo: d.repo, id: d.run_id, attempt: d.attempt })}>
-              {run}
-            </RouteLink>
-          </>
+          <ClipLink
+            className="goes"
+            to={runHref({ repo: d.repo, id: d.run_id, attempt: d.attempt })}
+            tip={run}
+          >
+            {run}
+          </ClipLink>
         ) : null}
       </span>
       <span className="al-sub">
