@@ -7,9 +7,6 @@
   --dt-cols: minmax(0, 3.2fr) minmax(5.5rem, 1fr) minmax(5.5rem, 0.5fr) minmax(8rem, 0.6fr)
     minmax(4rem, 0.4fr) minmax(6.5rem, 0.5fr);
 }
-.dt.is-stack.runs-table tbody tr {
-  contain-intrinsic-block-size: auto var(--row);
-}
 .col-run {
   display: flex;
   align-items: flex-start;
@@ -200,30 +197,9 @@
     --row: 5.75rem;
   }
   .dt.is-stack.runs-table tbody tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-3);
     padding-inline-start: calc(var(--pad-card) + var(--icon-status) + var(--space-3));
-    contain-intrinsic-block-size: auto var(--row);
-  }
-  .dt.is-stack.runs-table td {
-    padding-block: 0;
-  }
-  .dt.is-stack.runs-table td[data-label] {
-    display: inline-flex;
-    align-items: baseline;
-    gap: var(--space-1);
-    font-size: var(--text-meta);
-  }
-  .dt.is-stack.runs-table td[data-label]::before {
-    content: none;
-  }
-  .dt.is-stack.runs-table td.is-none {
-    display: none;
   }
   .dt.is-stack.runs-table td.col-main {
-    flex: 1 0 100%;
     margin-inline-start: calc((var(--icon-status) + var(--space-3)) * -1);
   }
   .runs-table .col-jobs::after {

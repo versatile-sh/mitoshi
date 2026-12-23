@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useFirstRows } from '../../lib/firstRows'
+import { roomFor, useFirstRows } from '../../lib/firstRows'
 import { relative } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { isFailedItem } from '../../model/conclusion'
@@ -70,7 +70,7 @@ export const RunsTable = ({
     <Table
       className={['runs-table', showRepo ? 'has-repo' : '', className ?? ''].filter(Boolean).join(' ')}
       sticky
-      stack
+      stack="lines"
     >
       <thead>
         <tr>
@@ -96,7 +96,7 @@ export const RunsTable = ({
           </Th>
         </tr>
       </thead>
-      <tbody style={waiting > 0 ? { paddingBlockEnd: `calc(${waiting} * var(--row))` } : undefined}>
+      <tbody style={roomFor(waiting)}>
         {rows.map((line) => (
           <Line
             key={line.key}
