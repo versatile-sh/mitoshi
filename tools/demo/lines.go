@@ -64,7 +64,7 @@ func linesOf(s *simRun) []model.LogLine {
 						continue
 					}
 					out = append(out, model.LogLine{
-						T: logs.LineTime(raw, *j.StartedAt), Repo: s.run.Repo, Workflow: s.run.Workflow, RunID: s.run.ID, Attempt: 1, Job: j.Name, JobID: j.ID,
+						T: logs.LineTime(raw, *j.StartedAt), N: seg.First + i, Repo: s.run.Repo, Workflow: s.run.Workflow, RunID: s.run.ID, Attempt: 1, Job: j.Name, JobID: j.ID,
 						Step: seg.Name, Level: logs.LevelOf(seg.Lines[i]), Text: seg.Lines[i],
 					})
 				}

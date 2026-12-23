@@ -56,7 +56,7 @@ export const LogRow = memo(({ id, line, zone, fleet = false, dated = false, ...p
           {more > 0 ? <span className="lg-more">{moreLabel(more)}</span> : null}
         </span>
       </button>
-      {open && !pick.onPick ? <LineBody line={line} /> : null}
+      {open && !pick.onPick ? <LineBody line={line} inRow /> : null}
     </li>
   )
 }, sameRow)

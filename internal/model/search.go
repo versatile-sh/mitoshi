@@ -29,9 +29,11 @@ const (
 	LevelError = "error"
 )
 
-// LogLine is one line of a cached job log; Text comes from CI output and is untrusted.
+// LogLine is one line of a job log; Text comes from CI output and is untrusted.
+// N is its number in the log, counted from 1, or 0 when the search did not read the log itself.
 type LogLine struct {
 	T        time.Time `json:"t"`
+	N        int       `json:"n,omitempty"`
 	Repo     string    `json:"repo"`
 	Workflow string    `json:"workflow"`
 	RunID    int64     `json:"run_id"`
@@ -72,6 +74,19 @@ type LogSearch struct {
 	Histogram []LogBucket             `json:"histogram"`
 	Fields    map[string][]FacetValue `json:"fields"`
 	Coverage  LogCoverage             `json:"coverage"`
+}
+
+// NumberedLine is one line of a job log and its number in it, counted from 1; Text comes from CI output and is untrusted.
+type NumberedLine struct {
+	N    int    `json:"n"`
+	Text string `json:"text"`
+}
+
+// LogAround is the answer of GET /api/logs/around: some lines of a job log in their order; those from From to To were written at the moment asked for.
+type LogAround struct {
+	From  int            `json:"from"`
+	To    int            `json:"to"`
+	Lines []NumberedLine `json:"lines"`
 }
 
 // FindingRun points to one run that raised a finding group.

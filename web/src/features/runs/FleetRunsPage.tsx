@@ -148,7 +148,7 @@ export const FleetRunsPage = () => {
             <Toolbar>
               <SearchField
                 label="Search runs"
-                placeholder="Search runs or repositories"
+                placeholder="Search runs"
                 value={search}
                 onChange={setSearch}
               />

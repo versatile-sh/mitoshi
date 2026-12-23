@@ -335,7 +335,7 @@ func (sc *logScan) job(run model.Run, job model.Job, jl model.JobLog) {
 				continue
 			}
 			l := model.LogLine{
-				T: t.UTC(), Repo: run.Repo, Workflow: run.Workflow, RunID: run.ID, Attempt: run.Attempt,
+				T: t.UTC(), N: seg.First + i, Repo: run.Repo, Workflow: run.Workflow, RunID: run.ID, Attempt: run.Attempt,
 				Job: job.Name, JobID: job.ID, Step: seg.Name, Text: seg.Lines[i],
 			}
 			l.Level = LevelOf(l.Text)
