@@ -331,17 +331,13 @@
   .board-pane .cell-actions {
     display: none;
   }
-  .board-content :is(.donut-name, .ch-rank-name),
-  .board-content :is(.ch-rank-name, .cost-list, .is-stack) .clip {
+  .board-content :is(.clip, .donut-name) {
     display: -webkit-box;
     overflow: hidden;
     white-space: normal;
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
-  }
-  .board-content button.ch-rank-name {
-    display: flex;
   }
 }
 @container pane (max-width: 19rem) {

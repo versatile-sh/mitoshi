@@ -407,8 +407,9 @@
   }
 }
 @container hm-body (max-width: 26rem) {
-  .hm-list .hm-name {
+  .hm-list :is(.hm-name, .hm-where) {
     white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 @container hm-body (max-width: 21rem) {
@@ -417,10 +418,6 @@
   }
   .hm-list > li {
     grid-template-columns: auto minmax(0, 1fr);
-  }
-  .hm-list .hm-where {
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
   .hm-state {
     display: flex;

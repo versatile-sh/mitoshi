@@ -78,7 +78,7 @@ const HealthRow = ({ card, now }: { card: RepoCardData; now: number }) => (
     <Td label="Runs" className="col-num mono hm-runs">
       {card.unread ? '–' : (card.runs ?? '–')}
     </Td>
-    <Td label="Failed 24 h" className={`col-num mono hm-fail ${card.failed_24h > 0 ? 'is-bad' : 'muted'}`}>
+    <Td label="Failed 24 h" className={`hm-fail col-num mono ${card.failed_24h > 0 ? 'is-bad' : 'muted'}`}>
       {card.unread ? '–' : card.failed_24h}
     </Td>
     <Td label="Success 7 d" className={`col-num mono ${rateTone(card.success_rate_7d)}`}>
