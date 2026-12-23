@@ -275,7 +275,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
   const ui = usePullInterface({ repo: route.repo, number: route.number })
   const context: PrContext | undefined = ctx.data ?? (ctx.isError ? UNAVAILABLE : undefined)
   const head = useHead({ repo: route.repo, number: route.number }, data, context)
-  useTabsAhead(data?.pr)
+  const aim = useTabsAhead(data?.pr)
   const view: PrView = route.tab === 'pipeline' || route.tab === 'files' ? route.tab : 'overview'
   const ids = tabIds(BASE, view)
   const onTab = (v: PrView) =>
@@ -294,6 +294,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
       value={view}
       sections={tabsOf(data?.runs.length, context?.changed_files)}
       onChange={onTab}
+      onAim={aim}
       short
       tools={
         data && (

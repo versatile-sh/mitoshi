@@ -29,25 +29,31 @@ export const stopSamples = (): void => {
   vi.unstubAllGlobals()
 }
 
-/** A store after everything that is `needed` was read ahead of its tab. */
-export const readAhead = async (needed: Needed): Promise<AppStore> => {
+/** A store after what is `needed` was read ahead: what the server has by itself, and what the `tabs` that somebody is about to open show. */
+export const readAhead = async (needed: Needed, tabs: readonly string[]): Promise<AppStore> => {
   const { window, document } = globalThis
   vi.stubGlobal('window', { requestIdleCallback: (run: () => void) => setTimeout(run) })
   vi.stubGlobal('document', { hidden: false, addEventListener: () => {}, removeEventListener: () => {} })
   const store = createStore()
-  const stop = keepAhead(store, needed)
+  const { aim, leave } = keepAhead(store, needed)
+  aim(tabs, true)
   await vi.waitFor(
     () => {
       const state = store.getState()
-      if (needed(state).some((a) => a.answer(state).data === undefined)) throw new Error('still reading')
+      const meant = needed(state).filter((a) => a.tab === null || tabs.includes(a.tab))
+      if (meant.some((a) => a.answer(state).data === undefined)) throw new Error('still reading')
     },
     { timeout: 20_000 },
   )
-  stop()
+  leave()
   vi.stubGlobal('window', window)
   vi.stubGlobal('document', document)
   return store
 }
+
+/** The names of the queries that were asked in `store`. */
+export const askedIn = (store: AppStore): string[] =>
+  Object.values(store.getState().api.queries).flatMap((q) => q?.endpointName ?? [])
 
 /** What stands in for an answer that is on its way. */
 export const placeholder = /class="[^"]*skeleton|aria-busy="true"/
