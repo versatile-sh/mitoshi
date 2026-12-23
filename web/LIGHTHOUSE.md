@@ -27,5 +27,5 @@ The manual `ci` workflow runs `lighthouse-portal` and `lighthouse-site`, each wi
 - `image` builds `deploy/Dockerfile` (target `source`), checks the image user is `nonroot` and hands the image to `lighthouse-portal`, which starts the container in local mode (`serve`, host network, `127.0.0.1:7788`), waits for `/readyz`, then audits Home, a repository, a run, Trends, Alerting and Settings in demo mode. `web/lighthouserc.json` holds no server command: whoever runs it starts the server first (`mitoshi serve` locally, the container in CI).
 - `lighthouse-site` audits the docs site with `docs/site/lighthouserc.json`.
 - The portal config skips the `is-crawlable` audit because the dashboard is `noindex` on purpose.
-- Several machines share the pages of each config (`.github/actions/lhci/measure.sh`), one browser on a machine at a time. The job `complete` then puts the runs together, checks that each page has all its runs, and asserts the budgets over all of them (`judge.sh`), as one machine would.
+- Several machines share the pages of each config (`.github/actions/lhci/measure.sh`), one browser on a machine at a time. The job `ci-ok` then puts the runs together, checks that each page has all its runs, and asserts the budgets over all of them (`judge.sh`), as one machine would.
 - The runs and the container log are uploaded as artifacts.
