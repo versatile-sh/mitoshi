@@ -47,15 +47,16 @@ export const CopyInsight = ({ i }: { i: Insight }) => (
   />
 )
 
+/** The address of the run where an insight costs most, at its job and step. */
+const worstOf = ({ worst, occurrence: f }: Insight): string =>
+  runHref(
+    { repo: worst.repo, id: worst.run_id, attempt: worst.attempt },
+    f?.job_id ? { job: f.job_id, ...(f.step ? { step: f.step } : {}) } : {},
+  )
+
 /** The way to the run where the insight costs most, at its job and step. */
-export const OpenWorst = ({ i: { worst, occurrence: f } }: { i: Insight }) => (
-  <RouteLink
-    className="open-leave"
-    to={runHref(
-      { repo: worst.repo, id: worst.run_id, attempt: worst.attempt },
-      f?.job_id ? { job: f.job_id, ...(f.step ? { step: f.step } : {}) } : {},
-    )}
-  >
+export const OpenWorst = ({ i }: { i: Insight }) => (
+  <RouteLink className="open-leave" to={worstOf(i)}>
     Open the worst run
   </RouteLink>
 )
@@ -124,14 +125,15 @@ type HeadProps = Pick<Insight, 'severity' | 'isNew'> & {
   repo: string | null
   value: string
   unit: string
+  worst: string
   open: boolean
   bodyId: string
   onToggle: () => void
 }
 
 const Head = memo(
-  ({ title, about, repo, severity, isNew, value, unit, open, bodyId, onToggle }: HeadProps) => (
-    <h3 className="ins-title">
+  ({ title, about, repo, severity, isNew, value, unit, worst, open, bodyId, onToggle }: HeadProps) => (
+    <h3 className="ins-title" data-context={worst}>
       <Tooltip title={title} description={about} disabled={open}>
         {(bind) => (
           <button
@@ -183,6 +185,7 @@ export const InsightItem = memo(({ i, one = false, defaultOpen = false }: Insigh
         severity={i.severity}
         isNew={i.isNew}
         {...impactOf(i)}
+        worst={worstOf(i)}
         open={open}
         bodyId={bodyId}
         onToggle={toggle}

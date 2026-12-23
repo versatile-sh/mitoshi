@@ -10,8 +10,9 @@ import { useDiagnosisQuery } from '../diagnosis/api'
 import { jobsOf } from '../diagnosis/derive'
 import type { Annotation, Failure } from '../diagnosis/types'
 import { isWaiting, stepDuration } from './derive'
+import { FailureMark } from './FailureMark'
 import { Footprint } from './Footprint'
-import { hasSamples, jobFacts, satHint, satLabel } from './jobFacts'
+import { hasSamples, jobFacts, runnerOf, satHint, satLabel } from './jobFacts'
 import { JobNotes } from './JobNotes'
 import { stepMetrics } from './metrics'
 import { notesOf, useRunAnnotationsQuery } from './runExtrasApi'
@@ -28,7 +29,7 @@ const Fact = ({
   children,
 }: {
   name: string
-  tip?: string
+  tip?: string | undefined
   note?: string
   children: ReactNode
 }) => (
@@ -44,35 +45,37 @@ const Fact = ({
 const Facts = ({ job, drift }: { job: JobView; drift: number }) => {
   const facts = jobFacts(job, drift)
   const fp = job.footprint
+  const { label, machine } = runnerOf(job)
+  const moved =
+    facts.diskRead + facts.diskWrite > 0
+      ? `${bytes(facts.diskRead)} read, ${bytes(facts.diskWrite)} written`
+      : ''
   return (
     <dl className="job-facts">
       <Fact name="Duration">{isWaiting(job) ? 'not started' : duration(facts.duration_s)}</Fact>
       <Fact name="In queue" tip="Time the job waited for a runner before it started">
         {duration(facts.queue_s)}
       </Fact>
-      {hasSamples(facts) ? (
+      {label ? (
+        <Fact name="Runner" tip={machine ? `The machine: ${machine}` : undefined}>
+          {label}
+        </Fact>
+      ) : null}
+      {fp ? (
         <>
           <Fact
             name="CPU"
             tip="Average over the job, then the level it was above for 5% of the time"
-            note={fp ? `p95 ${pct(fp.cpu_p95)}` : ''}
+            note={`p95 ${pct(fp.cpu_p95)}`}
           >
-            {pct(facts.cpu)}
+            {pct(fp.cpu_avg)}
           </Fact>
-          <Fact name="Memory peak" note={fp ? pct(fp.mem_peak_pct) : ''}>
-            {fp ? bytes(fp.mem_peak) : pct(facts.mem)}
+          <Fact name="Memory peak" note={pct(fp.mem_peak_pct)}>
+            {bytes(fp.mem_peak)}
           </Fact>
-          {fp ? (
-            <Fact name="Disk wait" tip="Share of the time the processor waited for the disk">
-              {pct(fp.iowait_avg, 1)}
-            </Fact>
-          ) : null}
-          {facts.diskRead + facts.diskWrite > 0 ? (
-            <>
-              <Fact name="Disk read">{bytes(facts.diskRead)}</Fact>
-              <Fact name="Disk written">{bytes(facts.diskWrite)}</Fact>
-            </>
-          ) : null}
+          <Fact name="Disk wait" tip="Share of the time the processor waited for the disk" note={moved}>
+            {pct(fp.iowait_avg, 1)}
+          </Fact>
         </>
       ) : null}
       {facts.saturation ? (
@@ -113,7 +116,7 @@ const Why = ({ failures, job, more, onOpen }: WhyProps) => {
             data-context-text={f.message || f.title}
           >
             <button type="button" className="job-why-row" onClick={() => onOpen(placeIn(f, job))}>
-              <Icon name="x-circle" size={16} />
+              <FailureMark f={f} />
               <span className="job-why-text">
                 <span>{f.title}</span>
                 <span className="muted">{placeText(placeIn(f, job), job)}</span>
@@ -324,7 +327,7 @@ export const JobSteps = ({ view, job, drift, mode, toFailure, onOpen }: JobSteps
         </div>
       )}
       {charted ? <Footprint samples={samples ?? []} steps={steps} hasSampler={view.has_samples} /> : null}
-      {notes.length > 0 ? <JobNotes notes={notes} /> : null}
+      {notes.length > 0 ? <JobNotes job={job.id} notes={notes} /> : null}
       {hasSamples(jobFacts(job, drift)) || steps.length === 0 ? null : (
         <p className="job-unmeasured">
           CPU and memory are not measured for this job.{' '}

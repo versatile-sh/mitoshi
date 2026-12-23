@@ -44,7 +44,7 @@ export const AllTokens = () => {
             tools: (
               <SearchField
                 label="Search the tokens"
-                placeholder="Search by name or owner"
+                placeholder="Name or owner"
                 value={query}
                 onChange={setQuery}
               />

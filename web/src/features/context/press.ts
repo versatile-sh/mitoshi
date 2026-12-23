@@ -1,20 +1,15 @@
 import { onPlace, place } from '../../app/address'
 import type { ContextMenuPlace } from '../../ui'
+import { summoned } from './asked'
 import { byKeyboard, findThing, isOn, type Found } from './target'
 
 const HOLD_MS = 500
 const STILL_PX = 10
 const MENU = '[role="menu"]'
-const SUMMON = 'mitoshi:menu'
 
 type Hands = {
   open: (found: Found<Element>, spot: ContextMenuPlace) => void
   leave: () => void
-}
-
-/** Opens the menu of what an element leads to, as the right button would, hung from that element; `back` gets the focus once it closes. */
-export const summonMenu = (at: Element, back: Element): void => {
-  at.dispatchEvent(new CustomEvent(SUMMON, { bubbles: true, detail: back }))
 }
 
 /** The field that steers a list of results: it keeps the focus while the menu of one of them is open. */
@@ -34,7 +29,7 @@ const isSelected = (target: EventTarget | null, x: number, y: number): boolean =
 
 const kindOf = (e: MouseEvent): string => ('pointerType' in e ? String(e.pointerType) : '')
 
-/** Listens to the right button, the menu key and a long press on the whole page and says which thing they are on.
+/** Listens to the right button, the menu key and a long press on the whole page, and to a menu that was asked for before, and says which thing they are on.
  * The browser keeps its own menu with Shift, on selected text, in a field and where nothing is found. Returns how to stop. */
 export const listenForMenus = ({ open, leave }: Hands): (() => void) => {
   let selected = false
@@ -90,11 +85,12 @@ export const listenForMenus = ({ open, leave }: Hands): (() => void) => {
     open(found, { at, from: keyboard && target instanceof Element ? target : found.at, ...fieldOf(found.at) })
   }
 
-  const onSummon = (e: Event): void => {
-    const found = e.target instanceof Element ? findThing(e.target, place()) : null
-    if (!found) return
-    const back = e instanceof CustomEvent && e.detail instanceof Element ? { back: e.detail } : {}
-    open(found, { at: null, from: found.at, ...back })
+  const onSummon = (): void => {
+    const wanted = summoned.get()
+    if (!wanted) return
+    summoned.set(null)
+    const found = wanted.at.isConnected ? findThing(wanted.at, place()) : null
+    if (found) open(found, { at: null, from: found.at, back: wanted.back })
   }
 
   const onClick = (e: MouseEvent): void => {
@@ -109,16 +105,17 @@ export const listenForMenus = ({ open, leave }: Hands): (() => void) => {
   addEventListener('pointerup', release, true)
   addEventListener('pointercancel', release, true)
   addEventListener('contextmenu', onMenu)
-  addEventListener(SUMMON, onSummon)
   addEventListener('click', onClick, true)
+  const unhear = summoned.subscribe(onSummon)
+  onSummon()
   return () => {
     release()
+    unhear()
     removeEventListener('pointerdown', onDown, true)
     removeEventListener('pointermove', onMove, true)
     removeEventListener('pointerup', release, true)
     removeEventListener('pointercancel', release, true)
     removeEventListener('contextmenu', onMenu)
-    removeEventListener(SUMMON, onSummon)
     removeEventListener('click', onClick, true)
   }
 }

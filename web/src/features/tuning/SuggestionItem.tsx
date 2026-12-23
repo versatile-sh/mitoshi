@@ -75,7 +75,14 @@ export const SuggestionItem = ({
   const title = titleOf(s)
   return (
     <li className={open ? 'tn-item is-open' : 'tn-item'}>
-      <button type="button" className="tn-head" aria-expanded={open} aria-controls={id} onClick={onToggle}>
+      <button
+        type="button"
+        className="tn-head"
+        aria-expanded={open}
+        aria-controls={id}
+        data-context={href({ name: 'repo', repo: s.repo, tab: 'workflows', workflow: s.workflow })}
+        onClick={onToggle}
+      >
         <span className="tn-what">
           <span className="tn-title">{title}</span>
           <span className="tn-place">{placeOf(s)}</span>

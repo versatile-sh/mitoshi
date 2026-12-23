@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import detail from './detail.css?raw'
 import sheet from './detail-sheet.css?raw'
+import findings from './findings.css?raw'
 import footprint from './Footprint.tsx?raw'
 import live from '../livetests/live.css?raw'
 import run from './run.css?raw'
@@ -34,12 +35,21 @@ describe('run panel css', () => {
   })
 
   it('narrows the four views of a job where the panel is narrow, before the kit folds them into a picker', () => {
-    expect(detail).toMatch(/@container job \(inline-size < 24rem\) \{[^@]*--seg-w: 4\.5rem;/)
+    expect(detail).toMatch(/@container job \(inline-size < 46rem\) \{[^@]*--seg-w: 4\.5rem;/)
     expect(sheet).toMatch(/@container drawer \(width < 28rem\) \{[^@]*--seg-w: 4\.5rem;/)
   })
 
   it('draws the footprint chart at a fixed height, never a ratio of its width', () => {
     expect(footprint).toContain('const H = 200')
+  })
+
+  it('lets no row reach under the scroll bar of its panel, where it would be cut', () => {
+    for (const css of [detail, findings, run]) {
+      const reaching = css.match(/margin(?:-inline)?: [^;]*\* -1\)[^;]*;/g) ?? []
+      expect(reaching.length).toBeGreaterThan(0)
+      for (const rule of reaching)
+        expect(rule).toContain('min(var(--space-2), var(--pad-end, var(--space-2)))')
+    }
   })
 
   it('has no scroller left on a list the kit body already scrolls', () => {

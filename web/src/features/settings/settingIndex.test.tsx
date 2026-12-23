@@ -130,24 +130,27 @@ describe('the settings a person can search for', () => {
 
 describe('findSettings', () => {
   const entries = settingEntries(everyone, doc)
-  const first = (query: string): string | undefined => {
-    const e = findSettings(entries, query)[0]
-    return e && `${e.tab}/${e.id ?? ''}`
-  }
+  const first = (query: string): string | undefined => findSettings(entries, query)[0]?.id
 
   it.each([
-    ['dark', 'display/theme'],
-    ['time zone', 'display/timezone'],
-    ['polling', 'data/fast'],
-    ['rotate', 'tokens/ingest-token'],
-    ['slack', 'integrations/sinks'],
-    ['gdpr', 'access/erase'],
-    ['shard', 'detectors/PAR001'],
+    ['dark', 'display:theme'],
+    ['time zone', 'display:timezone'],
+    ['polling', 'data:fast'],
+    ['rotate', 'tokens:ingest-token'],
+    ['slack', 'integrations:sinks'],
+    ['gdpr', 'access:erase'],
+    ['shard', 'detectors:PAR001'],
   ])('finds "%s" by what it does, not only by its name', (query, want) => {
     expect(first(query)).toBe(want)
   })
 
+  it('says which other word led to a setting', () => {
+    expect(findSettings(entries, 'gdp')[0]).toMatchObject({ detail: 'Access · gdpr' })
+  })
+
   it('shows the sections before anything is typed', () => {
-    expect(findSettings(entries, '').every((e) => e.id === undefined)).toBe(true)
+    const ids = findSettings(entries, '').map((e) => e.id)
+    expect(ids).toContain('display:')
+    expect(ids.every((id) => id.endsWith(':'))).toBe(true)
   })
 })

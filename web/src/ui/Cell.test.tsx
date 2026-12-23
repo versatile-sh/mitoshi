@@ -19,6 +19,14 @@ const ruleOf = (selector: string): string => {
   return kit.slice(at, kit.indexOf('}', at))
 }
 
+describe('the head of a Cell', () => {
+  it('underlines a link, never a box', () => {
+    const links = kit.match(/\.cell-actions > :is\(a[^{,]*, \.route-link\)[^{,\s]*/g) ?? []
+    expect(links.length).toBeGreaterThan(0)
+    for (const link of links) expect(link).toContain(':is(a, .route-link):not(.btn)')
+  })
+})
+
 describe('Cell size', () => {
   it('is bounded when nothing is said: the default size is the largest', () => {
     const out = html(<Cell title="Runs">x</Cell>)
