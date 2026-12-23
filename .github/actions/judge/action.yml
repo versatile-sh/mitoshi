@@ -19,6 +19,9 @@ runs:
       with:
         path: parts
         pattern: "{plan,built,result-*,layout-shard-*,lighthouse-*}"
+    - name: Give the plan its folder, which it lacks when it is the only artifact
+      shell: bash
+      run: "[ -d parts/plan ] || { mv parts plan && mkdir parts && mv plan parts/; }"
     - name: Put the parts together
       shell: bash
       run: |
