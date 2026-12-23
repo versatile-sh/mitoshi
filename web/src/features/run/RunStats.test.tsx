@@ -27,7 +27,7 @@ const tile = (over: Partial<RunView>, past?: number): string => {
     )
   const all = renderToStaticMarkup(
     <Provider store={store}>
-      <RunStats view={{ ...view([job({})], 'completed'), ...over }} drift={0} />
+      <RunStats view={{ ...view([job({})], 'completed'), ...over }} />
     </Provider>,
   )
   return /<section id="stat-wall"[^]*?<\/section>/.exec(all)?.[0] ?? ''

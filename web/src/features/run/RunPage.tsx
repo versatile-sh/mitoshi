@@ -296,11 +296,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
           </div>
         )
       default:
-        return (
-          <Moving view={view}>
-            {(d) => <RunSummary view={view} route={route} drift={d} onSelect={openJob} />}
-          </Moving>
-        )
+        return <RunSummary view={view} route={route} onSelect={openJob} />
     }
   })()
 

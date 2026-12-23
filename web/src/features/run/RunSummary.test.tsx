@@ -16,7 +16,7 @@ const jobs = [job({ id: 7, name: 'build', started_at: '2026-12-18T00:00:05Z' })]
 const drawn = (over: Partial<RunView> = {}): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
-      <RunSummary view={{ ...view(jobs, 'completed'), ...over }} route={route} drift={0} onSelect={() => {}} />
+      <RunSummary view={{ ...view(jobs, 'completed'), ...over }} route={route} onSelect={() => {}} />
     </Provider>,
   )
 
@@ -37,7 +37,7 @@ describe('RunSummary', () => {
   })
 
   it('marks no job as the open one, because none is open here', () => {
-    expect(words(drawn())).toContain('build')
+    expect(drawn()).toContain('data-job="7"')
     expect(drawn()).not.toContain('is-selected')
   })
 
