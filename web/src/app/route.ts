@@ -88,10 +88,6 @@ export const settingsTabs = [
 ] as const
 export type SettingsTab = (typeof settingsTabs)[number]
 
-export const integrationKeys = ['mcp', 'clients', 'tools', 'github', 'sources', 'sinks'] as const
-/** The integration whose detail sheet is open, kept in the hash query of the integrations page as `open`. */
-export type IntegrationKey = (typeof integrationKeys)[number]
-
 export const repoTabs = [
   'overview',
   'runs',
