@@ -73,8 +73,22 @@
   opacity: 1;
   transition: opacity var(--duration-settle) var(--ease-settle);
 }
-.media-box[data-state='loading'] > :is(img, video) {
+.media-box[data-state='loading'] :is(img, video) {
   opacity: 0;
+}
+.media-box.is-cut {
+  container-type: size;
+}
+.media-cut {
+  position: relative;
+  inline-size: min(100cqi, 100cqb * var(--shape));
+  overflow: hidden;
+  aspect-ratio: var(--shape);
+  clip-path: inset(1px round var(--radius-inner));
+}
+.media-cut > img {
+  position: absolute;
+  max-inline-size: none;
 }
 .media-box.is-off {
   align-content: center;
@@ -193,21 +207,18 @@ button.media-open:hover > .media-box {
   display: grid;
   gap: var(--space-3);
   inline-size: 100%;
-  max-inline-size: 72rem;
-  margin-inline: auto;
   grid-template-columns: minmax(0, 1fr);
 }
-.ic > .ic-part {
+.ic-large {
+  --shape: 1.6;
   inline-size: 100%;
-  max-inline-size: 36rem;
-  margin-inline: auto;
+  max-inline-size: min(max(36rem, (100dvh - 26rem) * var(--shape)), max(20rem, var(--own, 100rem) * 2));
 }
-.ic-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+.ic-large.is-tall {
+  max-inline-size: max(20rem, var(--own) * 2);
+}
+.ic-large .media-box {
+  aspect-ratio: var(--shape);
 }
 .ic-pair {
   display: grid;
@@ -228,15 +239,25 @@ button.media-open:hover > .media-box {
 }
 .ic-part figcaption,
 .ic-ends {
+  min-block-size: 1lh;
   color: var(--muted);
   font-size: var(--text-meta);
 }
 .ic-ends {
   display: flex;
   justify-content: space-between;
+  gap: var(--space-3);
   margin: 0;
 }
+.ic-name {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+.ic-size {
+  font-variant-numeric: tabular-nums;
+}
 .ic-slider {
+  --thumb: 1.5rem;
   position: relative;
 }
 .ic-over {
@@ -257,9 +278,10 @@ button.media-open:hover > .media-box {
 }
 .ic-slider > input {
   position: absolute;
-  inset: 0;
+  inset-block: 0;
+  inset-inline: calc(var(--thumb) / -2);
   z-index: var(--z-raise);
-  inline-size: 100%;
+  inline-size: calc(100% + var(--thumb));
   block-size: 100%;
   margin: 0;
   background: transparent;
@@ -267,8 +289,8 @@ button.media-open:hover > .media-box {
   appearance: none;
 }
 .ic-slider > input::-webkit-slider-thumb {
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
+  inline-size: var(--thumb);
+  block-size: var(--thumb);
   border: 2px solid var(--raised);
   border-radius: var(--radius-round);
   background: var(--accent-fill);
@@ -276,8 +298,9 @@ button.media-open:hover > .media-box {
   appearance: none;
 }
 .ic-slider > input::-moz-range-thumb {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  box-sizing: border-box;
+  inline-size: var(--thumb);
+  block-size: var(--thumb);
   border: 2px solid var(--raised);
   border-radius: var(--radius-round);
   background: var(--accent-fill);

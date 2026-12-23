@@ -14,11 +14,11 @@
    "no_base": "no_report",
    "looked": 10,
    "gaps": [],
-   "duration_ms": 21750,
+   "duration_ms": 36950,
    "totals": {
-    "tests": 5,
+    "tests": 7,
     "passed": 2,
-    "failed": 1,
+    "failed": 3,
     "flaky": 1,
     "skipped": 1,
     "not_run": 0
@@ -27,8 +27,36 @@
     "new": null,
     "known": null,
     "unknown": {
-     "count": 1,
+     "count": 3,
      "tests": [
+      {
+       "id": "54cbd51f5e90328ae67f1f275cbe5471",
+       "spec": "cypress/e2e/home.cy.ts",
+       "project": "chrome",
+       "title_path": [
+        "Home page",
+        "matches the baseline"
+       ],
+       "outcome": "failed",
+       "duration_ms": 7020,
+       "base_duration_ms": null,
+       "error": "The 'home' image is different. Threshold limit of '0.01' exceeded: '0.037'",
+       "failure": "unknown"
+      },
+      {
+       "id": "7d5ac5fdf4f8a6699862a8ba36847f05",
+       "spec": "cypress/e2e/home.cy.ts",
+       "project": "chrome",
+       "title_path": [
+        "Home page",
+        "shows the new prices"
+       ],
+       "outcome": "failed",
+       "duration_ms": 6410,
+       "base_duration_ms": null,
+       "error": "Image was 3.71% different from saved snapshot with 37990 different pixels.",
+       "failure": "unknown"
+      },
       {
        "id": "d878d56625f0375c46785f8a2136db04",
        "spec": "cypress/e2e/profile.cy.ts",
@@ -40,8 +68,8 @@
        "outcome": "failed",
        "duration_ms": 11840,
        "base_duration_ms": null,
-       "failure": "unknown",
-       "error": "AssertionError: Timed out retrying after 4000ms: expected '\u003cimg.avatar\u003e' to have attribute 'src'"
+       "error": "AssertionError: Timed out retrying after 4000ms: expected '<img.avatar>' to have attribute 'src'",
+       "failure": "unknown"
       }
      ]
     },

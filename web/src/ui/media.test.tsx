@@ -118,7 +118,14 @@ const compare = (over: Partial<Parameters<typeof ImageCompare>[0]> = {}): string
       actual={image('actual')}
       diff={image('diff')}
       {...over}
-    />,
+    >
+      {(views, pictures) => (
+        <>
+          {views}
+          {pictures}
+        </>
+      )}
+    </ImageCompare>,
   )
 
 describe('ImageCompare', () => {
@@ -141,6 +148,13 @@ describe('ImageCompare', () => {
     expect(out).toContain('Expected: The report has no such image.')
     expect(out).not.toContain('role="radiogroup"')
     expect(out.match(/<figure/g)).toHaveLength(1)
+  })
+
+  it('offers every view for one file that may hold the three pictures, unseen until its size is known', () => {
+    const out = compare({ actual: null, diff: { ...image('all'), composite: true } })
+    for (const mode of ['Side by side', 'Slider', 'Difference']) expect(out).toContain(mode)
+    expect(out).toMatch(/data-state="loading"><img[^>]*src="all.webp"/)
+    expect(out).not.toContain('The report has no such image.')
   })
 
   it('says a reason once for all the images it holds back', () => {
