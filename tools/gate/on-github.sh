@@ -31,8 +31,10 @@ run=${started##*/actions/runs/}
 echo "https://github.com/$repo/actions/runs/$run runs $only${specs[*]:+ (${specs[*]})} of $branch at ${commit:0:8}"
 
 # GitHub does not count a question whose answer is the same as before.
-answer=$(mktemp)
-trap 'rm -f "$answer"' EXIT
+kept=$(mktemp -d)
+trap 'rm -rf "$kept"' EXIT
+answer=$kept/answer
+touch "$answer"
 same=none
 until [ "$(tail -n 1 "$answer" | jq -r .status 2> /dev/null)" = completed ]; do
   [ $SECONDS -lt 7200 ] || { echo "The run has not ended after two hours."; exit 1; }
@@ -42,7 +44,6 @@ until [ "$(tail -n 1 "$answer" | jq -r .status 2> /dev/null)" = completed ]; do
     same=$(sed -n 's/^etag: //Ip' "$answer" | tr -d '\r')
   fi
 done
-rm -f "$answer.new"
 verdict=$(tail -n 1 "$answer" | jq -r .conclusion)
 
 jobs=$(gh api "repos/$repo/actions/runs/$run/jobs?per_page=100" --jq '.jobs')
@@ -58,10 +59,15 @@ if [ "$verdict" = cancelled ]; then
 fi
 red=$(jq -c '.[] | select(.conclusion | IN("success", "skipped") | not)' <<< "$jobs")
 [ -n "$red" ] || { [ "$verdict" = success ] && exit 0; echo "GitHub calls the run $verdict"; exit 1; }
-while read -r job; do
+for name in $(jq -r '.name | sub(" .*"; "")' <<< "$red" | sort -u); do
   echo
-  jq -r '"red: \(.name) (\([.steps[] | select(.conclusion == "failure") | .name] | join(", "))), \(.html_url)"' <<< "$job"
-  parts=$(jq -r --argjson job "$job" 'select((.name | sub(" .*"; "")) == ($job.name | sub(" .*"; ""))) | .id' <<< "$red" | wc -l)
-  gh api --allow-escape-sequences "repos/$repo/actions/jobs/$(jq -r .id <<< "$job")/logs" | tools/gate/failures.py $((60 / parts > 8 ? 60 / parts : 8)) || true
-done <<< "$red"
+  machines=$(jq -c --arg name "$name" 'select((.name | sub(" .*"; "")) == $name)' <<< "$red")
+  jq -r '"red: \(.name) (\([.steps[] | select(.conclusion == "failure") | .name] | join(", "))), \(.html_url)"' <<< "$machines"
+  logs=()
+  for id in $(jq -r .id <<< "$machines"); do
+    gh api --allow-escape-sequences "repos/$repo/actions/jobs/$id/logs" > "$kept/$id" || echo "  GitHub has no log of the machine $id"
+    logs+=("$kept/$id")
+  done
+  tools/gate/failures.py 60 "${logs[@]}"
+done
 exit 1
