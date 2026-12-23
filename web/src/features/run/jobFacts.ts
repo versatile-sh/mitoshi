@@ -29,9 +29,12 @@ export const satHint: Record<Exclude<Saturation, ''>, string> = {
 
 const named = (target: string, name: string): boolean => target === name || target.startsWith(`${name} ·`)
 
+/** The number of a job in its group. The server leaves the number out when it is zero. */
+export const shardLabel = (job: JobView): string => `shard ${job.index ?? 0}`
+
 /** The findings that point at a job: by id, by its name or shard label as target, or by the job name in the untrusted block. */
 export const findingsOfJob = (all: readonly Finding[], job: JobView): Finding[] => {
-  const names = [job.name, ...(job.group ? [`${job.group} · shard ${job.index ?? ''}`.trim()] : [])]
+  const names = [job.name, ...(job.group ? [`${job.group} · ${shardLabel(job)}`] : [])]
   return all.filter(
     (f) =>
       f.job_id === job.id ||

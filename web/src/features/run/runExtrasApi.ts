@@ -21,7 +21,7 @@ export type JobAnnotations = { job_id: number; count: number; annotations: Annot
 /** `GET /api/run/annotations`: the jobs that have any, and whether a cap cut the read. */
 export type RunAnnotations = Freshness & { jobs: JobAnnotations[]; truncated: boolean }
 
-const runExtrasApi = api.injectEndpoints({
+export const runExtrasApi = api.injectEndpoints({
   endpoints: (b) => ({
     runArtifacts: b.query<RunArtifacts, RunKey>({
       query: ({ repo, id, attempt }) => ({ path: 'run/artifacts', params: { repo, id, attempt } }),
