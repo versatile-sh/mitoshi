@@ -42,14 +42,22 @@ const Run = ({ repo, run: r, line }: { repo: string; run: PullRunInterface; line
     runHref({ repo, id: r.run_id, attempt: r.run_attempt }, { tab: 'tests', tests })
   return (
     <section className="pr-wf" aria-label={`${r.workflow || 'Workflow'}, interface`}>
-      <header className="pr-wf-head">
-        <span className={`status-icon tone-${line.tone}`} aria-hidden>
-          <Icon name={icons[line.tone] ?? 'info'} />
-        </span>
-        <h3 className="pr-wf-name">{line.text}</h3>
-        {r.total ? <RouteLink to={to({ tool: INTERFACE })}>Interface</RouteLink> : null}
-        {r.problems === null ? null : <RouteLink to={to({ tool: ACCESSIBILITY })}>Accessibility</RouteLink>}
-      </header>
+      <span className={`status-icon tone-${line.tone}`} aria-hidden>
+        <Icon name={icons[line.tone] ?? 'info'} size={14} />
+      </span>
+      <h3 className="pr-wf-name">{line.text}</h3>
+      <span className="pr-wf-links">
+        {r.total ? (
+          <RouteLink className="goes" to={to({ tool: INTERFACE })}>
+            Interface
+          </RouteLink>
+        ) : null}
+        {r.problems === null ? null : (
+          <RouteLink className="goes" to={to({ tool: ACCESSIBILITY })}>
+            Accessibility
+          </RouteLink>
+        )}
+      </span>
       <p className="pr-test-line muted">{factsOf(r, line)}</p>
     </section>
   )
