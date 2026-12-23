@@ -78,6 +78,8 @@ export type IconName =
   | 'table'
   | 'pointer'
   | 'minus'
+  | 'pencil'
+  | 'undo'
   | 'fit'
   | 'bolt'
 
@@ -243,6 +245,10 @@ const paths: Record<IconName, ReactNode> = {
   refresh: <path d="M13 8a5 5 0 10-1.6 3.7M13 3.5V8H8.5" />,
   plus: <path d="M8 3v10M3 8h10" />,
   minus: <path d="M3 8h10" />,
+  pencil: (
+    <path d="M3 13l.6-2.8 6.9-6.9a1.3 1.3 0 011.9 0l.3.3a1.3 1.3 0 010 1.9l-6.9 6.9zM9.4 4.4l2.2 2.2" />
+  ),
+  undo: <path d="M6 3L2.8 6.2 6 9.4M3 6.2h6.6a3.4 3.4 0 010 6.8H6.5" />,
   fit: <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />,
   bolt: <path d="M8.8 1.8L3.8 9h3.6l-.4 5.2L12.2 7H8.4z" />,
   filter: <path d="M2.5 3.5h11l-4.2 5v4l-2.6 1v-5z" />,
