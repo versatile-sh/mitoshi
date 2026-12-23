@@ -80,7 +80,7 @@ const groups: { label: string; tabs: SettingsTabInfo[] }[] = [
       {
         value: 'extensions',
         label: 'Extensions',
-        lead: 'Programs on this server that add a channel, a panel or a link to Mitoshi.',
+        lead: 'What was added to this server: a rule, a channel, a panel or a link, each from a folder of its own.',
         icon: 'command',
         admin: true,
         local: true,

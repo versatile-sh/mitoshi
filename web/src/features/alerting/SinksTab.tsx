@@ -113,7 +113,7 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
   const editable = edit !== undefined && reason === ''
   const none = sinks.length === 0
   const picked = sinks.find((s) => s.id === at.id)
-  const fresh = editable && (at.fresh || (none && !stacked))
+  const fresh = at.fresh || (editable && none && !stacked)
   const open = fresh ? undefined : (picked ?? sinks[0])
   const hidden = open?.repos_hidden ?? 0
   const lastOf = (s: AlertSink) => recent?.deliveries.find((d) => d.sink === s.id)
@@ -170,12 +170,13 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
             </ul>
           )}
         </Cell>
-        {editable && (fresh || (open && !open.extension && hidden === 0)) ? (
+        {edit && (fresh || (editable && open && !open.extension && hidden === 0)) ? (
           <SinkPanel
             key={open?.id ?? 'new'}
             sink={open}
             edit={edit}
             taken={sinks.map((s) => s.id)}
+            locked={reason}
             last={open && lastOf(open)}
             saved={saved.name !== open?.id ? undefined : saved.made ? 'made' : 'changed'}
             picked={at.fresh || picked !== undefined}
