@@ -63,7 +63,7 @@ describe('the actions on what is on screen', () => {
   ])('are all there for %s, without the ways to open what is open already', (_, here, wanted) => {
     const all = screenActs(reach({ here })).map(({ item }) => item.label)
     expect(all).toEqual(expect.arrayContaining(wanted))
-    expect(all.filter((label) => /^Open (?!on GitHub|job log|in job log)/.test(label))).toEqual([])
+    expect(all.filter((label) => /^Open (?!(step )?on GitHub|job log|in job log)/.test(label))).toEqual([])
   })
 
   it('are a link to the page where there is nothing else', () => {

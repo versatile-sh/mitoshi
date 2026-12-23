@@ -63,8 +63,8 @@ const FindingRow = ({ f, run, open, onOpen }: FindingRowProps) => {
       <button
         type="button"
         className={open ? 'finding-row is-selected' : 'finding-row'}
-        data-context={contextOf(f, run)}
         aria-current={open ? 'true' : undefined}
+        data-context={contextOf(f, run)}
         onClick={() => onOpen(f.id)}
       >
         <span className="finding-name">
