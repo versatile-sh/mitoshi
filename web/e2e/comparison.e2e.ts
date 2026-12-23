@@ -1,16 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import { comparePages } from './comparePages'
+import { at, hashOf } from './open'
 import { REPO, RUN } from './pages'
 
 const TESTS = `#/run/${RUN}?tab=tests`
 const PULL = `#/pr/${REPO}/712`
 
-const open = async (page: Page, hash: string, query = '') => {
-  await page.goto(`/?demo&${query}${hash}`)
+const open = async (page: Page, hash: string, query?: string) => {
+  await page.goto(at(hash, query))
   await page.waitForLoadState('networkidle')
 }
-
-const hashOf = (page: Page) => page.evaluate(() => decodeURIComponent(location.hash))
 
 const topOf = (page: Page, selector: string) =>
   page
