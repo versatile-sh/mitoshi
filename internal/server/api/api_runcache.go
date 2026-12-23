@@ -72,7 +72,8 @@ func mayCache(j model.Job) bool {
 	})
 }
 
-// RunCache serves what each job and step of a run did with a cache, read from the job logs: one request to GitHub for each finished job that may hold a cache, once.
+// RunCache serves what each job and step of a run did with a cache. It comes from the job logs, which are read once:
+// all those of a finished run with one request to GitHub, those of a run that goes on with one for each finished job that may hold a cache.
 func (s *Handlers) RunCache(w http.ResponseWriter, r *http.Request) {
 	v, ok := s.viewWith(w, r, httpx.ProblemFail, rbac.ActionReadRuns)
 	if !ok {
@@ -81,6 +82,7 @@ func (s *Handlers) RunCache(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	out := RunCaches{Jobs: make([]JobCaches, len(v.Run.Jobs))}
+	want := model.LogsWanted{Run: v.Run}
 	var keys []jobLogKey
 	at := map[jobLogKey]int{}
 	for i, j := range v.Run.Jobs {
@@ -90,12 +92,12 @@ func (s *Handlers) RunCache(w http.ResponseWriter, r *http.Request) {
 			out.Jobs[i].State = CachesRunning
 		case mayCache(j) && len(keys) < cacheLogJobs:
 			key := jobLogKey{run: v.Run.RunRef, job: j.ID}
-			keys, at[key] = append(keys, key), i
+			keys, at[key], want.Jobs = append(keys, key), i, append(want.Jobs, j.ID)
 		case mayCache(j):
 			out.Jobs[i].State = CachesUnread
 		}
 	}
-	got := s.tuning.logs.gather(ctx, keys, time.Time{})
+	got := s.tuning.logs.gather(model.WithLogsWanted(ctx, want), keys, time.Time{})
 	for key, i := range at {
 		job := &out.Jobs[i]
 		switch e, ok := got[key]; {

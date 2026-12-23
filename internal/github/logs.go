@@ -73,6 +73,8 @@ type DiagSource struct {
 
 	store *storage
 
+	archives logArchives
+
 	readers func() model.ReportReaders
 
 	dmu      sync.Mutex
@@ -179,32 +181,60 @@ func (d *DiagSource) askLog(ctx context.Context, path string) (*http.Response, e
 }
 
 // JobLog returns a job log; it fails with model.ErrLogNotReady while the job runs and model.ErrLogGone when GitHub dropped it.
-// Under model.WithCachedLogsOnly it never fetches and returns model.ErrLogNotCached on a miss.
+// Under model.WithCachedLogsOnly it never fetches and returns model.ErrLogNotCached on a miss; under model.WithLogsWanted one request brings the logs of all of them.
 func (d *DiagSource) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
 	if !completed {
 		return model.JobLog{}, model.ErrLogNotReady
 	}
-	key := repo + "#" + strconv.FormatInt(jobID, 10)
-	if l, ok := d.logs.get(key); ok {
+	if l, ok := d.heldLog(ctx, repo, jobID); ok {
 		return l, nil
-	}
-	if raw, ok := d.c.Saved(ctx, cacheKindLog, d.c.base+"|"+key); ok {
-		var rec logRecord
-		if json.Unmarshal(raw, &rec) == nil {
-			l := model.JobLog{Text: rec.Text, SkippedLines: rec.SkippedLines, Truncated: rec.Truncated}
-			d.logs.put(key, l)
-			d.c.read("/repos/"+repo+"/", ReadCached)
-			return l, nil
-		}
 	}
 	if model.CachedLogsOnly(ctx) {
 		return model.JobLog{}, model.ErrLogNotCached
 	}
+	if l, ok := d.gatheredLog(ctx, repo, jobID); ok {
+		return l, nil
+	}
+	return d.readLog(ctx, repo, jobID)
+}
+
+func logKey(repo string, jobID int64) string { return repo + "#" + strconv.FormatInt(jobID, 10) }
+
+func logPath(repo string, jobID int64) (string, error) {
 	base, err := repoPath(repo)
+	return base + "/actions/jobs/" + strconv.FormatInt(jobID, 10) + "/logs", err
+}
+
+func (d *DiagSource) heldLog(ctx context.Context, repo string, jobID int64) (model.JobLog, bool) {
+	key := logKey(repo, jobID)
+	if l, ok := d.logs.get(key); ok {
+		return l, true
+	}
+	raw, ok := d.c.Saved(ctx, cacheKindLog, d.c.base+"|"+key)
+	var rec logRecord
+	if !ok || json.Unmarshal(raw, &rec) != nil {
+		return model.JobLog{}, false
+	}
+	l := model.JobLog{Text: rec.Text, SkippedLines: rec.SkippedLines, Truncated: rec.Truncated}
+	d.logs.put(key, l)
+	d.c.read("/repos/"+repo+"/", ReadCached)
+	return l, true
+}
+
+func (d *DiagSource) keepLog(ctx context.Context, repo string, jobID int64, l model.JobLog) {
+	key := logKey(repo, jobID)
+	d.logs.put(key, l)
+	if raw, err := json.Marshal(logRecord{Text: l.Text, SkippedLines: l.SkippedLines, Truncated: l.Truncated}); err == nil {
+		d.c.Save(ctx, cacheKindLog, d.c.base+"|"+key, raw)
+	}
+}
+
+func (d *DiagSource) readLog(ctx context.Context, repo string, jobID int64) (model.JobLog, error) {
+	path, err := logPath(repo, jobID)
 	if err != nil {
 		return model.JobLog{}, err
 	}
-	resp, err := d.askLog(ctx, base+"/actions/jobs/"+strconv.FormatInt(jobID, 10)+"/logs")
+	resp, err := d.askLog(ctx, path)
 	if err != nil {
 		var ae *APIError
 		if errors.As(err, &ae) {
@@ -222,9 +252,6 @@ func (d *DiagSource) JobLog(ctx context.Context, repo string, jobID int64, compl
 	if err != nil {
 		return model.JobLog{}, err
 	}
-	d.logs.put(key, l)
-	if raw, err := json.Marshal(logRecord{Text: l.Text, SkippedLines: l.SkippedLines, Truncated: l.Truncated}); err == nil {
-		d.c.Save(ctx, cacheKindLog, d.c.base+"|"+key, raw)
-	}
+	d.keepLog(ctx, repo, jobID, l)
 	return l, nil
 }

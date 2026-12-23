@@ -108,7 +108,7 @@ export type TimelineProps = {
   onSelect: (id: number, step?: number) => void
   withQueue: boolean
   onQueue: (on: boolean) => void
-  /** Reads what the caches did from the job logs, one request for each job the server has not read yet. */
+  /** Reads what the caches did from the job logs, all of a finished run in one request to GitHub, once. */
   withCaches?: boolean
   title?: string
   actions?: ReactNode
