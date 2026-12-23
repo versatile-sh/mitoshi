@@ -18,6 +18,7 @@ describe('where', () => {
 describe('JobNotes', () => {
   const html = renderToStaticMarkup(
     <JobNotes
+      job={7}
       notes={[
         {
           job_id: 1,

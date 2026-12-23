@@ -6,6 +6,7 @@ import { approx, usd } from '../../lib/format'
 import { useMedia } from '../../lib/media'
 import type { Finding, RunView, Severity } from '../../model/types'
 import { Cell, CopyButton, Empty, Icon, LinkButton, RouteLink, SeverityBadge, Tooltip } from '../../ui'
+import { inRun } from '../context/target'
 import { findingMarkdown, findingsMarkdown } from '../insights/copy'
 import { happenedOf } from '../insights/explain'
 import { detectorNames } from '../insights/types'
@@ -49,7 +50,12 @@ export const InsightBrief = ({ list, to }: { list: Finding[]; to: (f: Finding) =
   </div>
 )
 
-const FindingRow = ({ f, open, onOpen }: { f: Finding; open: boolean; onOpen: (id: string) => void }) => {
+const contextOf = (f: Finding, run: string): string =>
+  f.job_id ? inRun({ job: f.job_id, step: f.step }) : run
+
+type FindingRowProps = { f: Finding; run: string; open: boolean; onOpen: (id: string) => void }
+
+const FindingRow = ({ f, run, open, onOpen }: FindingRowProps) => {
   const place = placeOf(f)
   const saving = savingShort(f)
   return (
@@ -57,6 +63,7 @@ const FindingRow = ({ f, open, onOpen }: { f: Finding; open: boolean; onOpen: (i
       <button
         type="button"
         className={open ? 'finding-row is-selected' : 'finding-row'}
+        data-context={contextOf(f, run)}
         aria-current={open ? 'true' : undefined}
         onClick={() => onOpen(f.id)}
       >
@@ -150,6 +157,7 @@ export const Insights = ({ view, route }: { view: RunView; route: RunRoute }) =>
                 <FindingRow
                   key={f.id}
                   f={f}
+                  run={runHref(route)}
                   open={f === (stacked ? picked : open)}
                   onOpen={(id) => go(href(withFinding(route, id)))}
                 />
