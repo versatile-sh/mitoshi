@@ -49,8 +49,16 @@ def inputs(step):
 def tracked():
     """Returns the files of the repository, with a fresh index, so that git reads none of them while the command runs."""
     subprocess.check_call(["git", "read-tree", "HEAD"])
+    give_times()
     subprocess.check_call(["git", "update-index", "-q", "--refresh"])
     return subprocess.check_output(["git", "ls-files", "-z"], text=True).split("\0")[:-1]
+
+
+def give_times():
+    """Gives each file and folder of the repository a time made of its content: a test that asks for one gets the same in every checkout."""
+    for entry in subprocess.check_output(["git", "ls-tree", "-rtz", "HEAD"], text=True).split("\0")[:-1]:
+        kept, path = entry.split("\t")
+        os.utime(path, ns=(LONG_AGO, LONG_AGO + int(kept.split()[2][:14], 16)), follow_symlinks=False)
 
 
 def forget_reads(files):

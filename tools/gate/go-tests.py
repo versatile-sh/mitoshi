@@ -89,7 +89,7 @@ def main():
         os.environ["VXTEST_CACHE"] = str(results_of_this_week())
     with tempfile.TemporaryDirectory() as work:
         report = Path(work, "report.json")
-        if code := subprocess.call(["vxtest", "-all", "-race", "-report", report, "./..."]):
+        if code := subprocess.call(["vxtest", "-all", "-race", "-ignore-env", "TMPDIR", "-report", report, "./..."]):
             sys.exit(code)
         packages = [one for one in json.loads(report.read_text(encoding="utf-8"))["packages"] if one["outcome"] != "no-tests"]
 
