@@ -608,6 +608,9 @@
     z-index: var(--z-sticky);
     background: var(--canvas);
   }
+  .shell-content:has(> .page > .page-bars > .section-tabs) {
+    scroll-padding-block-start: calc(var(--control-height) + var(--space-3));
+  }
   .head-name:not(.is-short) {
     position: static;
     inline-size: auto;
