@@ -105,7 +105,7 @@ What every form does, so a page does not have to:
 
 ### The menu of a panel with a chart
 
-The menu offers **Show as table**, **Download picture** (PNG and SVG) and **Download CSV** for whatever chart stands in the panel. A chart says what it draws with `useChartSource`, which every form does and a chart that a feature draws itself has to do (the footprint of a job, the histogram of the logs). Without that call a panel has no such entries.
+The menu offers **Show as table**, **Download picture** (PNG and SVG) and **Download CSV** for whatever chart stands in the panel. A chart says what it draws with `useChartSource`, which every form does and a chart that a feature draws itself has to do (the footprint of a job). Without that call a panel has no such entries.
 
 - The table and the CSV hold every value the chart has, also of a series that is switched off. A table writes a value as the tooltip does. A CSV has plain numbers with their unit in the header, times in UTC, an empty cell where nothing was measured and an apostrophe before a text that a spreadsheet would run as a formula.
 - The picture is the chart as it stands, with its title and its legend, in the colors of the theme. It is drawn from the marks on the page: nothing is asked from the server or from anywhere else, and the SVG needs no style sheet and no font file. Series that are off, the crosshair and the tooltip are not in it.
@@ -144,12 +144,23 @@ Four things the browser does, and why the kit is built as it is:
 
 ## A list and what is open
 
-A list whose rows have more to say than fits in them answers a click where the click was, in one of two forms.
+A list whose rows have more to say than fits in them answers a click where the click was, in one of three forms.
 
 - **Beside the list**, where the page is one thing: the Failures and the Insights of a repository. `PickList` (`src/features/fleet/PickList.tsx`) stands at the left and the chosen row is the panel at the right, in the columns of the Workflows view (`.pick-frame`), so the line between the two does not move from tab to tab. Each row is a link: the choice is in the address (`?open=`, a short key, never the text of a log), so it can be shared and Back returns to it. The first row is open by itself and stays open while newer rows arrive above it (`usePicked`).
+- **In the place of the side panel**, where that panel narrows the list: the Logs, of a repository and of the fleet. At rest the fields stand beside the lines; a line that is opened takes their place, so no row moves and none gets narrower. The cross and Escape bring the fields back and the focus stays on the row.
 - **In its row**, on the pages of the whole fleet, where the panel at the side has another question, and in every window under 70rem (`BESIDE`). The row has a chevron, which says so before the pointer is on it.
 - What is open reads the same in both (`openRow.css`): the log lines of a failure on the whole width, the facts and the runs it failed under them. A run is named by its title, as a link, never by its id; six of them, then a button for older ones.
 - The only link that leaves the page says so: "Open the run".
+
+## Side panels and dialogs
+
+Most answers need neither: a click opens the thing beside its list, or in its row. The two that lie over the page are for these cases.
+
+- **A side panel (`Drawer`) shows one more thing about what is on screen**, and the page stays readable beside it: the history of a test, the files of a pull request on a narrow page, the help. Its head is `DrawerHead`: the title, one line that says where the thing belongs, its actions, and the cross. Below that it has one scroll, and its content keeps the space of a panel at every edge; a table in it stacks before it is cut.
+- **A dialog (`Dialog`) asks one question** and is gone after the answer: a run that starts again, a budget, a reason for a quarantine. It names the thing in its title, says in figures what will happen, and ends in `DialogActions`: the way back first, the action last, in its own words ("Run 3 failed jobs", never "OK"). An answer of the server, good or bad, comes in the same dialog.
+- **A form that a person fills more than once is no dialog.** Rules, sinks, integrations and extensions open in the place of the panel beside their list, with an address.
+- **What opens never moves the page.** The scrollbar keeps its room, the page behind keeps its scroll, and the focus returns to what was pressed.
+- **On a phone** a panel is a sheet on the whole width that opens for the row that was tapped, or for an address that names the thing; a change of tab never opens one.
 
 ## Long lists
 
@@ -162,6 +173,16 @@ A list that may hold more than thirty rows is drawn in steps, so the page answer
 - Rows are held back by a button only where the page scrolls and something stands under the list.
 
 On a run, failures of one job form a fill grid with a 26rem minimum, so a lone failure takes the full width.
+
+## Pages that are ready before the click
+
+A tab answers in the frame of its click, also the first time. Three things make that so.
+
+- **The code is here already.** Every page and tab whose code comes late is declared once, in `src/app/pages.ts`, as a `part`. While the browser is idle they arrive eight at a time, the nearest to the page on screen first (`warmWhileIdle`), because a stylesheet that arrives alone styles the whole page again. `pages.test.ts` refuses a `lazy()` in a feature, apart from the layers that lie over the page (`*Layer.tsx`).
+- **The answers are here already.** A page says in its `tabsAhead.ts` what its other tabs will ask for (`ahead`). What the server holds itself is read while the browser is idle. What may cost a request to GitHub is read when somebody is about to open the tab: the pointer rests on it for 65 ms, the focus is on its neighbour, or it is pressed (`useAhead` gives `onAim` to `SectionTabs`).
+- **An answer that is known is shown at once**, and the newer one takes its place without a sign unless something changed.
+
+A page that is older than its server loads itself again in a pause of the reader, on the same address with the same scroll, never while a dialog is open or a text is being typed. Until then a card in the corner offers it (`VersionNotice`).
 
 ## Stacked tables
 
@@ -203,7 +224,7 @@ On a desktop window either the panels scroll or the page does, never both (owner
 
 - **A frame** is a tab made of panels that fits the screen. `.panel-frame` (`src/ui/parts.css`) gives its panels what is left under the head of the page, side by side in the columns of `--frame-cols`; each is `size="fill"` and scrolls inside, with a floor of `--panel-floor` (10rem). Failures, Jobs, Timeline, Logs, the Summary, the history of a test, the tabs of Home, and the Overview, the runs by workflow, the failures, the insights and the charts of a repository are frames. One tall panel may stand beside two stacked ones (`grid-row: span 2`); they end together. A page with one main list needs no frame: its panel is `fill` in the page itself.
 - **A document** has more than one screen can hold: the trends of the fleet, queue, cost, delivery, the test profile, a pull request, one test. The page scrolls and every panel is whole: `flow`, or `grow` for the last ones. A long list on it is cut to its first rows with a link or a note, not given a scroll of its own.
-- **Figures over lists** are a frame only when the window has room under the figures (`useRoomForLists`: 64rem wide and 58rem tall, 48rem for the Tests tab, which has less above its list). On a smaller one the frame gets `is-whole`: the page scrolls, the lists of the Logs page, of the Tests tab and of a test history are whole, and the Summary shows six jobs, failed ones first, with a link to the Jobs tab.
+- **Figures over lists** are a frame only when the window has room under the figures (`useRoomForLists`: 64rem wide and 58rem tall, 48rem for the Tests tab, which has less above its list). On a smaller one the frame gets `is-whole`: the page scrolls, the lists of the Tests tab and of a test history are whole, and the Summary shows six jobs, failed ones first, with a link to the Jobs tab.
 - Under 52rem of the page container (a phone, a tablet) the panels of a frame stand one above the other, every panel shows all it has and only the page scrolls. The kit does it for every `Cell`; a feature never brings the inner scroller back there.
 
 ### The last panel reaches the bottom
@@ -314,12 +335,21 @@ The Dashboard tab is a board (`src/features/board`): panels side by side that al
 - **The board is a tree of splits** (`src/lib/board.ts`), like the panes of an editor: a row or a column of parts, each a panel or another split, with sizes that are shares of one. So every change leaves a full board. At most 24 panels, six splits deep.
 - **The layout is computed, never read back** (`src/lib/boardLayout.ts`): the tree, the size of the board and the least room of each kind of panel give whole pixels. The stage (`stage.ts`) writes them into the styles of the panes; React hears of it only when the board itself is another one.
 - **The least room** is 9 by 4.75rem for a figure, 16 by 8 for a chart and 15 by 7 for a list. A panel in a small place shows less: the toolbar, the link, the count and the `i` leave its head one after the other, and a figure gives up its small chart, then its line of text. A title wraps; it is never cut.
-- **The line between two panels** can be pulled at any time, by mouse and by touch. It rests at halves, thirds and quarters (within 8px; Alt lets it stop anywhere), a double click makes both sides even, and Escape puts it back. While it is pulled a chart stretches what it has drawn, and it draws itself anew when the pointer rests (`src/lib/hold.ts`).
+- **The line between two panels** can be pulled at any time, by mouse and by touch. It rests at halves, thirds and quarters (within 8px; Alt lets it stop anywhere), a double click makes both sides even, and Escape puts it back. While it is pulled a chart stretches what it has drawn, and it draws itself anew when the pointer rests (`src/lib/hold.ts`). Where lines meet, the pointer takes all of them, each in its own direction.
 - **Maximise** covers the board with one panel until Escape or Restore; a double click on its head does the same. **Minimise** leaves a bar with its name. A panel that is covered or minimised asks for no data (`Activity`).
 - **Under 52rem of width the board is one column**, two figures to a row, and only the page scrolls.
 - **A panel of a page is a panel of a board** through its place (`PanelPlaceProvider`): the `Cell` or `Stat` in it takes the name of the place, fills it, names the repository it is held to, and its menu starts with what the board does with it. A component that draws several panels draws the one that is meant. `HeldRepoProvider` lets every hook inside answer for that one repository.
 - **The catalogue** (`catalog.ts`) names every panel and the question it answers; `boardParts` in `src/app/pages.ts` holds the code that draws them, one piece for each page they come from.
 - An age in a narrow column is `Age` (`5m`, `3h`, `2d` in a `time` element, spelled out for a screen reader).
+
+**Edit** is the one button at the end of the tabs. It changes what a press on a panel does, never where the panel is.
+
+- Save stands where Edit was, with Cancel beside it; the tools of the dashboard (add, undo, back to the default) take the place of the filters and the time range, which nobody needs while the board is arranged. Cancel asks once more, in the same button, when there is something to lose. The draft is kept while the person looks at another page (`session.ts`).
+- The content of a panel rests under a layer (`EditLayer.tsx`), so a press anywhere on the panel carries it (`drag.ts`). It follows as a small picture of itself, and a mark shows the place it would take: half of the panel below the pointer, on the side the pointer is nearest to, or a band along the edge of the board. Escape puts it back.
+- The keyboard does the same without a mode: the panel is a button, arrows move it past its neighbour, Shift and an arrow resize it by a 24th of its row or column, Delete removes it, Ctrl Z undoes. A live region says what became of it in the words of the panels ("Failure rate moved right of Median queue wait").
+- The menu of a panel has the repository, bigger, smaller, duplicate and remove. On a phone two arrows beside it move the panel up and down, and there is nothing to resize.
+- **The gallery** (`Gallery.tsx`) shows each panel small, with what it shows now, over its name and its question. A picture is the panel itself, scaled down and out of reach; the pictures come one at a time while the browser rests (`src/lib/turns.ts`), so the dialog answers at once. A click adds the panel where there is the most room for it, and the dialog stays open for the next one.
+- A change that asks for more than 24 panels or six splits is refused in words, and the board stays as it was.
 
 ## Repository and fleet panels
 
@@ -357,8 +387,8 @@ Insights, Failures, Logs, Repositories and Pull requests answer for every follow
 | Insights: Savings by detector, Savings by repository | `fill` | two halves of the side column, at most eight bars each and a line for the rest; without room `m` and `grow` |
 | Failures: Causes, Failed runs | `fill`; `grow` without room | one panel with a switch, so the rows of both have the same columns: kind, repository, what failed, how often or when. Up to 300 rows in a frame, 14 without room |
 | Failures: Over time | `fill`; `m` without room | failed runs stacked by kind and day, or a grid of weekday by hour whose cells filter the page |
-| Logs: Matching lines over time | `l` | the histogram of the query, above the frame |
-| Logs: Fields, Lines | `fill`; `grow` without room | the same two panels in a repository and in the fleet. The fleet opens with `level:error`, names the repository of a line without its owner and puts the day before the clock when the lines span more than one |
+| Logs: Lines | `fill` | all that match over time as a low chart, and under it the lines, in one panel that scrolls, the same in a repository and in the fleet. The fleet opens with `level:error`, names the repository of a line without its owner and puts the day before the clock when the lines span more than one. The menu of the panel saves and copies them |
+| Logs: Fields, or the line that is open | `fill` | the most frequent values of each field as bars with a tick box. Under 70rem a button opens them in a sheet, and a line opens in its row |
 | Failures: What fails most | `fill`; `grow` without room | at most eight bars for jobs, steps or tests; the panel's table has the rest |
 | Repositories: Followed repositories | `fill`; `grow` without room | one row for each repository, 100 at a time in a frame and 20 without room, 300 at most. The number of runs has a column of its own and the bars of every row stand on the same slots (`RunBars`), so two rows can be compared; what is running is said under the bars. Under 61rem the trend goes, under 52rem a row is a card |
 | Repositories: Runs over time, Slow and fragile | `fill`; `m` and `grow` without room | beside the list from 84rem, else in one row under it. `Slow and fragile` (`Scatter` with `named`) needs three repositories to compare; one or two show the duration over time instead. Neither is narrowed by the filters of the list |
@@ -424,7 +454,7 @@ The run page and the Logs page follow the panel contract above: every `Cell` has
 | A log                                                        | fills its panel                               | `.log-scroll` scrolls the lines under the toolbar, which stays in view                                                                                                                                                                                        |
 | Compare, Workflow file, Artifacts                            | `fill`                                        | the table or the file scrolls inside                                                                                                                                                                                                                          |
 | Insights, Shards                                             | `flow`, `grow`                                | the page scrolls and every card is whole                                                                                                                                                                                                                      |
-| Logs: Fields, Lines                                          | `fill`; `grow` without room under the chart   | a frame of 16rem and the rest. Without room the page scrolls and both lists are whole; on a phone Fields keeps to 22rem, so the lines stay near                                                                                                               |
+| Logs: Lines, and Fields or the open line                     | `fill`                                        | a frame of three parts to one, 22rem for the side below 84rem. The chart scrolls away with the lines; on a phone the lines come first and the fields are behind a button                                                                                      |
 
 - **One scroller per panel.** The kit body is the scroller. A feature adds an inner scroller only when part of the body must stay in view (the Timeline legend, the log toolbar), and then the inner scroller takes what the panel leaves it. A feature never ties a panel to the screen: a frame does that.
 - **A summary row is a brief row, not a card.** Top insights is `InsightBrief`: severity, the title cut to one line, and the saving (`saves ~12 min`), in rows of `--control-height` under a header row. The sentence of the finding is the row's kit tooltip; the full card (comparison bars, the fix, the details) lives on the Insights tab, where each group shows three cards and a `Show N more` button.

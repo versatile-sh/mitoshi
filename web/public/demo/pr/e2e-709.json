@@ -273,7 +273,7 @@
          "base_duration_ms": 588,
          "failure": "known",
          "broken": true,
-         "error": "waited \u003cduration\u003e before the second try, want at most \u003cduration\u003e",
+         "error": "waited 1.02s before the second try, want at most 1s",
          "quarantine": {
           "repo": "versatile-sh/vtc",
           "suite": "github.com/versatile-sh/vtc/internal/net",
@@ -307,7 +307,7 @@
          "flaky_reasons": [
           "retry_in_run"
          ],
-         "error": "3 of 4 workers got a shard within \u003cduration\u003e"
+         "error": "3 of 4 workers got a shard within 2s"
         }
        ]
       },
@@ -483,7 +483,7 @@
          "duration_ms": 9,
          "base_duration_ms": 10,
          "failure": "new",
-         "error": "AssertionError: expected \u003cvalue\u003e to be 2 // Object.is equality"
+         "error": "AssertionError: expected 3 to be 2 // Object.is equality"
         }
        ]
       },

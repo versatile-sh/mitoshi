@@ -20,6 +20,8 @@ const piece = (load: () => Promise<void> = async () => undefined): Piece => {
   return p
 }
 
+const pieces = (length: number): Piece[] => Array.from({ length }, () => piece())
+
 const idle = async (): Promise<void> => {
   const run = waiting.shift()
   run?.()
@@ -39,24 +41,35 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('the code brought while the browser is idle', () => {
-  it('comes one piece at a time, the nearest first', async () => {
-    const [a, b] = [piece(), piece()]
-    warmWhileIdle(() => [a, b])
-    expect([a.asked, b.asked]).toEqual([0, 0])
+  it('comes eight pieces at a time, the nearest first', async () => {
+    const all = pieces(10)
+    const asked = (): number[] => all.map((p) => p.asked)
+    warmWhileIdle(() => all)
+    expect(asked()).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
     await idle()
-    expect([a.asked, b.asked]).toEqual([1, 0])
+    expect(asked()).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 0, 0])
     await idle()
-    expect([a.asked, b.asked]).toEqual([1, 1])
+    expect(asked()).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
     await idle()
     expect(waiting).toEqual([])
   })
 
+  it('waits for the pieces it asked for before it asks for more', async () => {
+    const all = [piece(async () => new Promise((resolve) => setTimeout(resolve, 20))), ...pieces(8)]
+    warmWhileIdle(() => all)
+    await idle()
+    expect(waiting).toEqual([])
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(waiting).toHaveLength(1)
+  })
+
   it('follows the page on screen', async () => {
-    const [home, run] = [piece(), piece()]
-    warmWhileIdle((at) => (at === '/run' ? [run, home] : [home, run]))
+    const [home, run] = [pieces(8), pieces(8)]
+    warmWhileIdle((at) => (at === '/run' ? [...run, ...home] : [...home, ...run]))
     vi.stubGlobal('location', { pathname: '/run', search: '' })
     await idle()
-    expect([home.asked, run.asked]).toEqual([0, 1])
+    expect(home.every((p) => p.asked === 0)).toBe(true)
+    expect(run.every((p) => p.asked === 1)).toBe(true)
   })
 
   it('goes on after a piece that could not be loaded, and does not ask for it for ever', async () => {

@@ -9,7 +9,7 @@ const go = e2eRun({
   unavailable: ['media', 'not_run', 'shards'],
   totals: totals({ tests: 3, passed: 1, failed: 1, flaky: 1, not_run: null }),
   tests: [e2eTest({ id: 'g', framework: 'go', spec: 'ex.com/net', outcome: 'failed' })],
-  failure_groups: [{ id: 'x', message: 'boom', count: 1, tests: ['g'], framework: 'go' }],
+  failure_groups: [{ id: 'x', message: 'boom', others: {}, count: 1, tests: ['g'], framework: 'go' }],
   tests_cut: 2,
 })
 const pytest = e2eRun({
