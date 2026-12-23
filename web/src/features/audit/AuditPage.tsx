@@ -239,15 +239,15 @@ const Events = ({ filters }: { filters: AuditFilters }) => {
 
 /** Server audit log: server side filters kept in the URL, cursor pages, chain status and export. */
 export const AuditPage = () => {
-  const hash = usePlace()
-  const filters = readFilters(hash)
+  const at = usePlace()
+  const filters = readFilters(at)
   return (
     <Page
       title="Audit log"
       subtitle="Who did what on this server, as the audit store recorded it. Filters live in the address."
       width="wide"
     >
-      <FilterForm key={hash} applied={filters} />
+      <FilterForm key={at} applied={filters} />
       <Events key={filtersPlace(filters)} filters={filters} />
     </Page>
   )
