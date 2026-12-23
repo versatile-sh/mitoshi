@@ -54,8 +54,9 @@ export const SearchLayer = () => {
     [store],
   )
   useEffect(
-    function keepWhatIsTyped() {
+    function bringTheFieldAndKeepWhatIsTyped() {
       if (!open) return undefined
+      Palette.preload()
       const stop = holdKeys(
         early.current,
         (text) => {

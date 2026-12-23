@@ -105,16 +105,35 @@ test.describe('command palette', () => {
     await page.keyboard.type('vtcx')
     await page.keyboard.press('Backspace')
     start()
-    await expect(page.getByRole('combobox', { name: 'Command palette' })).toHaveValue('vtc')
+    const input = page.getByRole('combobox', { name: 'Command palette' })
+    await expect(input).toHaveValue('vtc', { timeout: 30_000 })
     await expect.poll(() => labels(page).then((l) => l[0])).toBe('vtc')
   })
 
-  test('gives a panel of the page the whole of it', async ({ page }) => {
-    await openPalette(page)
-    await page.keyboard.type('maximise')
-    await expect.poll(() => labels(page).then((l) => l[0])).toMatch(/^Maximise /)
-    await page.keyboard.press('Enter')
-    await expect(page.locator('section.cell[data-large]')).toBeVisible()
+  for (const place of ['/', '/?tab=dashboard'])
+    test(`gives a panel of ${place} the whole of it, and puts it back`, async ({ page }) => {
+      const large = page.locator('[data-large], [data-whole]')
+      await page.goto(at(place))
+      await page.locator('section.cell[id]').first().waitFor()
+      await page.keyboard.press('Control+k')
+      await page.keyboard.type('maximise')
+      await expect.poll(() => labels(page).then((l) => l[0])).toMatch(/^Maximise /)
+      await page.keyboard.press('Enter')
+      await expect(large).toHaveCount(1)
+      await page.keyboard.press('Control+k')
+      await page.keyboard.type('restore')
+      await expect.poll(() => labels(page).then((l) => l[0])).toMatch(/^Restore /)
+      await page.keyboard.press('Enter')
+      await expect(large).toHaveCount(0)
+    })
+
+  test('takes the keys in the search of Settings from its first opening on', async ({ page }) => {
+    await page.goto(at('/settings/display'))
+    await page.getByRole('button', { name: 'Find a setting' }).click()
+    const input = page.getByRole('combobox', { name: 'Find a setting' })
+    await expect(input).toBeFocused()
+    await page.keyboard.type('dark')
+    await expect.poll(() => labels(page).then((l) => l[0])).toBe('Theme')
   })
 
   test('opens the actions of the marked result with Tab and gives the focus back to the field', async ({

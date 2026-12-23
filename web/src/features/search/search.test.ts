@@ -141,9 +141,9 @@ describe('why a result is there', () => {
       id: 'run:acme/web#2',
       detail: 'ci #69 · web · fix/cache · maria',
     })
-    expect(row({}, 'dolla')).toMatchObject({
-      id: 'setting:cost:prices',
-      detail: 'Settings · CI prices · dollars',
+    expect(row({}, 'appeara')).toMatchObject({
+      id: 'setting:display:theme',
+      detail: 'Settings · Display · appearance',
     })
     const retry = entryOf({
       id: 'act:a',
@@ -164,7 +164,10 @@ describe('why a result is there', () => {
 
 describe('an action that is not possible here', () => {
   it('is told once, after everything that can be opened or done', () => {
-    const list = found({ otherActs: [impossible(1), impossible(2), impossible(3)], known: known({ runs }) }, 'run')
+    const list = found(
+      { otherActs: [impossible(1), impossible(2), impossible(3)], known: known({ runs }) },
+      'run',
+    )
     expect(list.filter((id) => id.startsWith('act:'))).toEqual(['act:off:1'])
     expect(list.at(-1)).toBe('act:off:1')
     expect(list.length).toBeGreaterThan(3)

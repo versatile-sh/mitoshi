@@ -41,6 +41,7 @@ const FACT = 4
 const KIND = 5
 const LETTERS = 10
 const ABOUT = 11
+const INITIALS_LABEL = 40
 const SCATTERED_LABEL = 80
 const SCATTERED_WORD = 3
 
@@ -111,7 +112,7 @@ const costIn = (word: string, s: Prepared): number => {
   return Math.min(near, fact, kind, about)
 }
 
-/** The pieces that spell a word, each at the start of a word of the text, such as `gaw` in "GitHub App and webhook"; null when there are none. */
+/** The pieces that spell a word, each at the start of a word of a short name, such as `gaw` in "GitHub App and webhook"; null when there are none. A sentence spells nearly anything, so it is not asked. */
 const initials = (text: string, word: string): Range[] | null => {
   const failed = new Set<number>()
   const from = (start: number, done: number): Range[] | null => {
@@ -131,7 +132,7 @@ const initials = (text: string, word: string): Range[] | null => {
     failed.add(state)
     return null
   }
-  return word.length > 1 ? from(0, 0) : null
+  return word.length > 1 && text.length <= INITIALS_LABEL ? from(0, 0) : null
 }
 
 /** The letters of a word in their order, wherever they are, the first one at the start of a word of a short text. */

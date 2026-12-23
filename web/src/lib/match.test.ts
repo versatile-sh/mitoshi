@@ -122,6 +122,12 @@ describe('scoreOf', () => {
       expect(score('mcap', { label: 'mobile cache app' })).not.toBeNull()
     })
 
+    it('does not read the initials of a sentence', () => {
+      const title = 'ci(bench): repeat the public suite on a second machine and time the browser'
+      expect(score('cost', { label: title })).toBeNull()
+      expect(score('cost', { label: 'ci on a second time' })).not.toBeNull()
+    })
+
     it('takes letters inside words only when asked to', () => {
       expect(score('chekout', { label: 'checkout' })).toBeNull()
       expect(score('chekout', { label: 'checkout' }, true)).not.toBeNull()
@@ -130,7 +136,7 @@ describe('scoreOf', () => {
 
     it('answers at once for a name made to be slow', () => {
       const from = performance.now()
-      expect(score('aaaaaaaaaaaaaaaaaaaaaaaab', { label: 'a '.repeat(120) })).toBeNull()
+      expect(score('aaaaaaaaaaaaaaaaaaaaaaaab', { label: 'a '.repeat(20) })).toBeNull()
       expect(performance.now() - from).toBeLessThan(200)
     })
   })
