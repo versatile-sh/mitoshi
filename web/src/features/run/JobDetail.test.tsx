@@ -68,7 +68,7 @@ const render = ({
   failures = [],
   provider = 'github',
 }: Setup = {}): string => {
-  const j = job({ id: 5, name: 'lighthouse-site', ...over })
+  const j = job({ id: 5, name: 'lighthouse-site', started_at: '2026-12-18T00:00:05Z', ...over })
   const v = view([j])
   const store = createStore()
   store.dispatch(
@@ -110,6 +110,16 @@ describe('JobDetail', () => {
 
     it('have no log where the provider hands none out', () => {
       expect(optionsOf(render({ provider: 'gitlab' }))).toEqual(['Steps', 'Findings', 'Tests'])
+    })
+
+    it('have no log when the job was skipped, also where the address asks for it', () => {
+      const html = render({ over: { conclusion: 'skipped' }, route: { job: 5, pane: 'logs' } })
+      expect(optionsOf(html)).toEqual(['Steps', 'Findings', 'Tests'])
+      expect(html).toContain('This job was skipped')
+    })
+
+    it('keep the log of a job that waits for a runner, because it comes', () => {
+      expect(optionsOf(render({ over: { status: 'queued', started_at: null } }))).toEqual(ALL)
     })
 
     it('are the same beside the timeline, with a button that closes the panel', () => {

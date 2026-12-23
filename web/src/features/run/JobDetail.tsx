@@ -4,7 +4,7 @@ import type { JobView, Mode, RunView } from '../../model/types'
 import { LinkButton, Segmented } from '../../ui'
 import { ExtensionLinks } from '../extensions/ExtensionLinks'
 import { runValues } from '../extensions/read'
-import { hasLogs } from '../joblog/api'
+import { hasLogs, neverRan } from '../joblog/api'
 import { JobLogs } from '../joblog/JobLogs'
 import { LiveTests, useRunningCount } from '../livetests/LiveTests'
 import { Detail } from './Detail'
@@ -45,7 +45,7 @@ export const JobDetail = ({
   const left = useRef(0)
   const scrolled = useRef<number | null>(0)
   const read = useRef(false)
-  const logs = hasLogs(view.run.provider)
+  const logs = hasLogs(view.run.provider) && !neverRan(job)
   const asked = paneOf(route, job.id)
   const pane = asked === 'logs' && !logs ? 'steps' : asked
   const here = route.job === job.id
