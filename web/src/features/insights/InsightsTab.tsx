@@ -6,7 +6,7 @@ import { AtTabsEnd, Cell, ErrorState, Segmented, Skeleton, useFirstLoad } from '
 import { saveCsv } from '../fleet/csv'
 import { OPEN, usePicked } from '../fleet/pick'
 import { BESIDE } from '../fleet/room'
-import { useHashQuery } from '../fleet/useHashQuery'
+import { usePlaceQuery } from '../fleet/usePlaceQuery'
 import { SCOPE } from '../scope/tabs'
 import { useInsights } from './api'
 import { insightsMarkdown, pageBase } from './copy'
@@ -44,7 +44,7 @@ const Insights = () => {
   const loading = useFirstLoad(isLoading, data !== undefined)
   const both = useMedia(BESIDE)
   const now = useNow(null)
-  const [query, change] = useHashQuery()
+  const [query, change] = usePlaceQuery()
   const filter = useMemo(() => ({ ...noFilter, detectors: readInsightFilter(query).detectors }), [query])
   const insights = useMemo(() => rankInsights(data?.groups ?? []), [data])
   const shown = useMemo(() => filterInsights(insights, filter), [insights, filter])
@@ -93,7 +93,7 @@ const Insights = () => {
 
 /** What to fix first in the open repository, by the time it costs, with the chosen insight open beside the list; its tests are the other view. */
 export const InsightsTab = () => {
-  const [query, change] = useHashQuery()
+  const [query, change] = usePlaceQuery()
   const view = query.get('view') === 'tests' ? 'tests' : 'insights'
   return (
     <div className="fill-host">

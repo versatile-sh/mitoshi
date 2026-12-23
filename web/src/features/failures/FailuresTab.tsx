@@ -7,7 +7,7 @@ import { AtTabsEnd, Cell, ErrorState, Skeleton, useFirstLoad } from '../../ui'
 import { saveCsv } from '../fleet/csv'
 import { OPEN, usePicked } from '../fleet/pick'
 import { BESIDE } from '../fleet/room'
-import { useHashQuery } from '../fleet/useHashQuery'
+import { usePlaceQuery } from '../fleet/usePlaceQuery'
 import { pageBase } from '../insights/copy'
 import { SCOPE } from '../scope/tabs'
 import { CauseBody, CopyCause } from './CauseItem'
@@ -87,7 +87,7 @@ export const FailuresTab = () => {
   const both = useMedia(BESIDE)
   const now = useNow(null)
   const { timezone } = usePrefs()
-  const [query, change] = useHashQuery()
+  const [query, change] = usePlaceQuery()
   const start = useView(loading, rows, query.has('view'))
   const filter = useMemo(() => {
     const asked = readFailFilter(query)

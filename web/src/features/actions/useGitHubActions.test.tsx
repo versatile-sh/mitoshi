@@ -35,7 +35,7 @@ beforeEach(() => {
   answer.body = { ok: true }
   held.mode = 'server'
   setTransport({ mode: 'server', url: ({ path }) => `http://127.0.0.1/${path}`, stream: () => null })
-  vi.stubGlobal('location', { hash: '', search: '', pathname: '/' })
+  vi.stubGlobal('location', { pathname: '/', search: '' })
   vi.stubGlobal('fetch', async (request: Request) => {
     sent.push({ url: request.url, method: request.method, body: await request.json() })
     return Response.json(answer.body, { status: answer.status })

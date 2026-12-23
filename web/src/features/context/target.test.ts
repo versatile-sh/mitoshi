@@ -6,7 +6,7 @@ const run = { repo: 'acme/shop', id: 512, attempt: 2 }
 
 describe('thingAt', () => {
   it('reads a run from its address, on whichever tab the link opens it', () => {
-    expect(thingAt(runHref(run))).toEqual({ kind: 'run', run, href: '#/run/acme/shop/512/2' })
+    expect(thingAt(runHref(run))).toEqual({ kind: 'run', run, href: '/run/acme/shop/512/2' })
     expect(thingAt(runHref(run, { tab: 'failures' }))).toMatchObject({ kind: 'run', run })
   })
 
@@ -38,24 +38,24 @@ describe('thingAt', () => {
   })
 
   it('reads a pull request, a workflow and a repository with its tab', () => {
-    expect(thingAt('#/pr/acme/shop/41')).toMatchObject({ kind: 'pr', repo: 'acme/shop', number: 41 })
+    expect(thingAt('/pr/acme/shop/41')).toMatchObject({ kind: 'pr', repo: 'acme/shop', number: 41 })
     expect(
       thingAt(
         href({ name: 'repo', repo: 'acme/shop', tab: 'workflows', workflow: '.github/workflows/ci.yml' }),
       ),
     ).toMatchObject({ kind: 'workflow', workflow: '.github/workflows/ci.yml' })
-    expect(thingAt('#/r/acme/shop')).toMatchObject({ kind: 'repo', repo: 'acme/shop', tab: 'overview' })
-    expect(thingAt('#/r/acme/shop/runs')).toMatchObject({ kind: 'repo', tab: 'runs' })
-    expect(thingAt('#/tests/flaky/acme/shop')).toMatchObject({ kind: 'repo', repo: 'acme/shop' })
+    expect(thingAt('/r/acme/shop')).toMatchObject({ kind: 'repo', repo: 'acme/shop', tab: 'overview' })
+    expect(thingAt('/r/acme/shop/runs')).toMatchObject({ kind: 'repo', tab: 'runs' })
+    expect(thingAt('/tests/flaky/acme/shop')).toMatchObject({ kind: 'repo', repo: 'acme/shop' })
   })
 
   it('takes every other address of the app as a page', () => {
-    expect(thingAt('#/runs?status=failed')).toEqual({ kind: 'page', href: '#/runs?status=failed' })
-    expect(thingAt('#/')).toMatchObject({ kind: 'page' })
+    expect(thingAt('/runs?status=failed')).toEqual({ kind: 'page', href: '/runs?status=failed' })
+    expect(thingAt('/')).toMatchObject({ kind: 'page' })
   })
 
   it('completes an address that names only a job of the run on screen', () => {
-    const here = '#/run/acme/shop/512/2?tab=canvas'
+    const here = '/run/acme/shop/512/2?tab=canvas'
     expect(thingAt(inRun({ job: 7 }), here)).toEqual({
       kind: 'job',
       run: { repo: 'acme/shop', id: 512, attempt: 2 },
@@ -67,7 +67,7 @@ describe('thingAt', () => {
   })
 
   it('takes a job of a run that is not the one on screen when its address names the run', () => {
-    expect(thingAt(inRun({ job: 7, step: 3 }, run), '#/pr/acme/shop/41')).toMatchObject({
+    expect(thingAt(inRun({ job: 7, step: 3 }, run), '/pr/acme/shop/41')).toMatchObject({
       kind: 'step',
       run,
       job: 7,
@@ -77,7 +77,7 @@ describe('thingAt', () => {
   })
 
   it('has nothing for the part of a run on another page', () => {
-    expect(thingAt(inRun({ job: 7 }), '#/runs')).toBeNull()
+    expect(thingAt(inRun({ job: 7 }), '/runs')).toBeNull()
     expect(thingAt(inRun({ job: 7 }))).toBeNull()
   })
 
@@ -88,7 +88,7 @@ describe('thingAt', () => {
       '#content',
       'https://github.com/acme/shop',
       '/api/runs',
-      '#/nowhere/at/all',
+      '/nowhere/at/all',
     ])
       expect(thingAt(address)).toBeNull()
   })
@@ -148,19 +148,19 @@ const rowLink = (id: string, to: string) => el('a', { id, class: 'route-link row
 describe('findThing', () => {
   it('takes the link that holds the element and marks it', () => {
     const icon = el('svg')
-    el('p', {}, [el('a', { id: 'crumb', href: '#/r/acme/shop' }, [icon])])
+    el('p', {}, [el('a', { id: 'crumb', href: '/r/acme/shop' }, [icon])])
     expect(shown(icon)).toEqual({ kind: 'repo', at: 'crumb', mark: 'crumb' })
   })
 
   it('marks the whole row for the link that covers it', () => {
-    const link = rowLink('title', '#/run/acme/shop/512/2')
+    const link = rowLink('title', '/run/acme/shop/512/2')
     el('tr', { id: 'row' }, [el('td', {}, [link])])
     expect(shown(link)).toEqual({ kind: 'run', at: 'title', mark: 'row' })
   })
 
   it('takes the link of the row for a control that is raised above it', () => {
     const star = el('button')
-    el('li', { id: 'row' }, [el('span', {}, [star]), rowLink('name', '#/r/acme/shop')])
+    el('li', { id: 'row' }, [el('span', {}, [star]), rowLink('name', '/r/acme/shop')])
     expect(shown(star)).toEqual({ kind: 'repo', at: 'name', mark: 'row' })
   })
 
@@ -168,23 +168,23 @@ describe('findThing', () => {
     const heading = el('button')
     el('li', { id: 'group' }, [
       heading,
-      el('ul', {}, [el('li', { id: 'member' }, [rowLink('first', '#/run/acme/shop/1/1')])]),
+      el('ul', {}, [el('li', { id: 'member' }, [rowLink('first', '/run/acme/shop/1/1')])]),
     ])
     expect(shown(heading)).toBeNull()
   })
 
   it('takes a second link in a row for what it leads to', () => {
-    const branch = el('a', { id: 'repo', href: '#/r/acme/shop' })
-    el('tr', { id: 'row' }, [rowLink('title', '#/run/acme/shop/512/2'), branch])
+    const branch = el('a', { id: 'repo', href: '/r/acme/shop' })
+    el('tr', { id: 'row' }, [rowLink('title', '/run/acme/shop/512/2'), branch])
     expect(shown(branch)).toEqual({ kind: 'repo', at: 'repo', mark: 'repo' })
   })
 
   it('takes a row that is no link from its attribute, and nothing from an empty one', () => {
     const label = el('span')
-    el('button', { id: 'job', 'data-context': '#/run/acme/shop/512/2?tab=jobs&job=7' }, [label])
+    el('button', { id: 'job', 'data-context': '/run/acme/shop/512/2?tab=jobs&job=7' }, [label])
     expect(shown(label)).toEqual({ kind: 'job', at: 'job', mark: 'job' })
     const quiet = el('span')
-    el('li', {}, [el('div', { 'data-context': '' }, [quiet]), rowLink('name', '#/r/acme/shop')])
+    el('li', {}, [el('div', { 'data-context': '' }, [quiet]), rowLink('name', '/r/acme/shop')])
     expect(shown(quiet)).toBeNull()
   })
 
@@ -197,7 +197,7 @@ describe('findThing', () => {
       search,
       el('div', { contenteditable: 'true' }, [editor]),
       out,
-      rowLink('n', '#/r/acme/shop'),
+      rowLink('n', '/r/acme/shop'),
     ])
     el('main', {}, [text])
     for (const at of [search, editor, out, text]) expect(shown(at)).toBeNull()
@@ -205,7 +205,7 @@ describe('findThing', () => {
 
   it('does not count a checkbox as a field', () => {
     const box = el('input', { type: 'checkbox' })
-    el('li', { id: 'row' }, [box, rowLink('name', '#/r/acme/shop')])
+    el('li', { id: 'row' }, [box, rowLink('name', '/r/acme/shop')])
     expect(shown(box)).toEqual({ kind: 'repo', at: 'name', mark: 'row' })
   })
 })

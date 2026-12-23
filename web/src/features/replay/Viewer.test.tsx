@@ -11,7 +11,7 @@ import { replay, step } from './testData'
 import type { Replay } from './types'
 import { Viewer } from './Viewer'
 
-vi.stubGlobal('location', { hash: '', search: '' })
+vi.stubGlobal('location', { pathname: '/', search: '' })
 
 const key: ReplayKey = { repo: 'o/r', id: 9, attempt: 1, test: 'ab12', media: 'cd34' }
 

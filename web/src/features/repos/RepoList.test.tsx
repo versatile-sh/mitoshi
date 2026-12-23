@@ -10,7 +10,7 @@ vi.mock('../../app/urlState', async (original) => ({
   ...(await original<typeof import('../../app/urlState')>()),
   useSearch: () => '',
 }))
-vi.stubGlobal('location', { hash: '#/repos', search: '' })
+vi.stubGlobal('location', { pathname: '/repos', search: '' })
 
 const card = (repo: string): RepoCardData => ({
   repo,

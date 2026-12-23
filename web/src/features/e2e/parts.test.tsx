@@ -74,12 +74,12 @@ describe('a fact the report does not carry', () => {
 describe('TestName', () => {
   const t = e2eTest({ title_path: ['Checkout', 'pays <b>now</b>'] })
   const line = (repo?: string): string =>
-    html(<TestName test={t} to="#/x" meta="m" repo={repo} />)
+    html(<TestName test={t} to="/x" meta="m" repo={repo} />)
       .replace(/^.*e2e-name-sub[^>]*>/s, '')
       .replace(/<[^>]+>/g, '')
 
   it('is one link for the whole row, with the title as text', () => {
-    const out = html(<TestName test={t} to="#/x" meta="m" signs="New" />)
+    const out = html(<TestName test={t} to="/x" meta="m" signs="New" />)
     expect(out.match(/<a /g)).toHaveLength(1)
     expect(out).toContain('row-link')
     expect(out).toContain('pays &lt;b&gt;now&lt;/b&gt;')

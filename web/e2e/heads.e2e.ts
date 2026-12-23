@@ -2,18 +2,18 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { open, seed } from './open'
 
 const MENU = [
-  '#/',
-  '#/repos',
-  '#/prs',
-  '#/runs',
-  '#/failures',
-  '#/insights',
-  '#/tests',
-  '#/trends',
-  '#/queue',
-  '#/cost',
-  '#/logs',
-  '#/alerting',
+  '/',
+  '/repos',
+  '/prs',
+  '/runs',
+  '/failures',
+  '/insights',
+  '/tests',
+  '/trends',
+  '/queue',
+  '/cost',
+  '/logs',
+  '/alerting',
 ]
 
 const phone = '390x844'
@@ -31,18 +31,18 @@ const filters = (page: Page) => page.getByRole('group', { name: 'Filters of the 
 test('every page of the menu starts its title at the same height', async ({ page }, info) => {
   test.skip(!['1280x720', phone].includes(info.project.name), 'one desktop and one phone size are enough')
   const middles: Record<string, number> = {}
-  for (const hash of MENU) {
+  for (const place of MENU) {
     await page.goto('about:blank')
-    await open(page, hash)
+    await open(page, place)
     const title = await box(page.getByRole('heading', { level: 1 }))
-    middles[hash] = Math.round(title.y + title.height / 2)
+    middles[place] = Math.round(title.y + title.height / 2)
   }
   expect(new Set(Object.values(middles)).size, JSON.stringify(middles)).toBe(1)
 })
 
 test('a phone keeps one row of filters and counts the ones it folds', async ({ page }, info) => {
   test.skip(info.project.name !== phone, 'only a phone folds the filters')
-  await open(page, '#/', 'var-workflow=ci&var-event=push')
+  await open(page, '/', 'var-workflow=ci&var-event=push')
   const bar = filters(page)
   const control = bar.getByRole('button', { name: 'Filters 2' })
   const row = await box(control)
@@ -61,24 +61,24 @@ test('a phone keeps one row of filters and counts the ones it folds', async ({ p
 test('the filters stand at the same place on every page of a phone', async ({ page }, info) => {
   test.skip(info.project.name !== phone, 'only a phone gives the filters a row')
   const places: Record<string, string> = {}
-  for (const hash of ['#/', '#/repos', '#/failures', '#/insights']) {
+  for (const place of ['/', '/repos', '/failures', '/insights']) {
     await page.goto('about:blank')
-    await open(page, hash)
+    await open(page, place)
     const first = await box(filters(page).getByRole('button').first())
-    places[hash] = `${Math.round(first.x)} ${Math.round(first.y)}`
+    places[place] = `${Math.round(first.x)} ${Math.round(first.y)}`
   }
   expect(new Set(Object.values(places)).size, JSON.stringify(places)).toBe(1)
 })
 
-for (const [hash, panel] of [
-  ['#/logs', '#logs-lines'],
-  ['#/insights', '#fleet-insights'],
-  ['#/failures', '#fleet-failures'],
-  ['#/repos?health=failing,warn', '#repos-table'],
+for (const [place, panel] of [
+  ['/logs', '#logs-lines'],
+  ['/insights', '#fleet-insights'],
+  ['/failures', '#fleet-failures'],
+  ['/repos?health=failing,warn', '#repos-table'],
 ] as const)
   test(`the head of ${panel} is two rows on a phone, both from the left edge`, async ({ page }, info) => {
     test.skip(info.project.name !== phone, 'only a phone breaks the head')
-    await open(page, hash)
+    await open(page, place)
     const head = page.locator(`${panel} > .cell-head`)
     const title = await box(head.locator('.cell-title'))
     const count = await box(head.locator('.cell-meta'))
@@ -89,7 +89,7 @@ for (const [hash, panel] of [
 
 test('the runs of every repository stand on one line and are drawn in one width', async ({ page }, info) => {
   test.skip(info.project.name !== '1280x720', 'one size is enough')
-  await open(page, '#/repos')
+  await open(page, '/repos')
   const places = await page.locator('#repos-table tbody tr').evaluateAll((rows) =>
     rows.map((row) => {
       const bars = row.querySelector('.rl-bars')?.getBoundingClientRect()
@@ -103,7 +103,7 @@ test('the runs of every repository stand on one line and are drawn in one width'
 
 test('a sorted column of figures keeps its label over its figures', async ({ page }, info) => {
   test.skip(info.project.name !== '1280x720', 'one size is enough')
-  await open(page, '#/repos')
+  await open(page, '/repos')
   const label = page.locator('th.col-num .dt-sort').first()
   const { right, edge } = await label.evaluate((el) => {
     const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)

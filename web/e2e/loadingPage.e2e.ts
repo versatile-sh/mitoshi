@@ -7,18 +7,18 @@ const FIRST = [
   {
     name: 'a page of a group',
     title: 'Tests',
-    hash: '#/tests/flaky',
+    place: '/tests/flaky',
     file: /\/assets\/FlakyPage-[^/]+\.js$/,
   },
   {
     name: 'a tab of a run',
     title: 'Run',
-    hash: `#/run/${RUN}?tab=failures`,
+    place: `/run/${RUN}?tab=failures`,
     file: /\/assets\/FailuresTab-[^/]+\.js$/,
   },
 ]
 
-for (const { name, title, hash, file } of FIRST)
+for (const { name, title, place, file } of FIRST)
   test(`${name} obeys the layout of every page and has its name while its files arrive`, async ({ page }) => {
     let arrive = () => {}
     const held = new Promise<void>((resolve) => {
@@ -28,7 +28,7 @@ for (const { name, title, hash, file } of FIRST)
       await held
       await route.continue()
     })
-    await page.goto(at(hash))
+    await page.goto(at(place))
     const waiting = page.locator('.page.is-opening')
     await expect(waiting).toBeVisible()
     await expect(waiting.getByRole('heading')).toHaveText([title])
