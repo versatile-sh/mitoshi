@@ -1,8 +1,6 @@
 import { useState, type MouseEvent } from 'react'
-import { timeQuery, useTimeRange } from '../../app/range'
-import { href, runHref } from '../../app/route'
-import { runIdLabel } from '../../lib/runName'
-import { plural, shortSha } from '../../lib/format'
+import { href } from '../../app/route'
+import { plural } from '../../lib/format'
 import { skippedText } from '../../model/skipped'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
@@ -11,16 +9,12 @@ import {
   Button,
   Cell,
   ClipLink,
-  Drawer,
-  DrawerHead,
   Empty,
   ErrorState,
   Meter,
   RepoName,
-  RouteLink,
   Skeleton,
   RelativeTime,
-  Sparkline,
   Tip,
   Table,
   Td,
@@ -29,8 +23,9 @@ import {
 import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 import { FlakyShares } from './FlakyShares'
-import { useFlakyHistoryQuery, useFlaky, useUnquarantineMutation } from './api'
-import { flipPct, flipTone, historyPoints, impactOf, observationsOf, testKey } from './derive'
+import { useFlaky, useUnquarantineMutation } from './api'
+import { flipPct, flipTone, testKey } from './derive'
+import { History } from './History'
 import { endText, quarantineText } from './quarantine'
 import { QuarantineDialog, useQuarantining } from './Quarantining'
 import type { PanelSizing } from '../../ui'
@@ -66,22 +61,15 @@ const NoReports = ({ coverage: { globs, skipped } }: { coverage: FlakyCoverage }
     />
   )
 
-type HistoryProps = {
+type ActionProps = {
   test: FlakyTest
   quarantine: ReturnType<typeof useQuarantining>
   lifting: boolean
-  onClose: () => void
   onQuarantine: (t: FlakyTest) => void
   onLift: (t: FlakyTest) => void
 }
 
-const QuarantineAction = ({
-  test,
-  quarantine,
-  lifting,
-  onQuarantine,
-  onLift,
-}: Omit<HistoryProps, 'onClose'>) => {
+const QuarantineAction = ({ test, quarantine, lifting, onQuarantine, onLift }: ActionProps) => {
   const button = test.quarantined ? (
     <Button variant="secondary" disabled={!quarantine.allowed || lifting} onClick={() => onLift(test)}>
       Lift quarantine
@@ -92,118 +80,6 @@ const QuarantineAction = ({
     </Button>
   )
   return quarantine.allowed ? button : <Tip tip={quarantine.reason}>{button}</Tip>
-}
-
-const TREND_RUNS = 6
-
-const History = ({ test, onClose, ...actions }: HistoryProps) => {
-  const time = useTimeRange()
-  const now = useNow(RELATIVE_TICK_MS)
-  const { data, isLoading, isError, error, refetch } = useFlakyHistoryQuery({
-    repo: test.repo,
-    suite: test.suite,
-    name: test.name,
-    ...timeQuery(time),
-  })
-  const seen = data ? observationsOf(test, data.observations) : []
-  const impact = data ? impactOf(seen) : null
-  return (
-    <Drawer open onClose={onClose} label={`History of ${test.name}`} side="end" className="fk-drawer">
-      <div className="drawer-frame">
-        <DrawerHead
-          title={test.name}
-          closeLabel="Close history"
-          onClose={onClose}
-          sub={[test.repo, test.suite, test.project].filter(Boolean).map((part) => (
-            <span key={part}>{part}</span>
-          ))}
-          actions={<QuarantineAction test={test} {...actions} />}
-        />
-        <dl className="drawer-facts">
-          <div>
-            <dt>Failed, then passed</dt>
-            <dd>
-              <strong>{test.flips}</strong> of {plural(test.shas, 'commit')}
-            </dd>
-          </div>
-          <div>
-            <dt>Still failed at the end</dt>
-            <dd>
-              <strong>{impact ? impact.failed : '–'}</strong>
-              {impact ? ` of ${plural(impact.total, 'run')}` : ''}
-            </dd>
-          </div>
-          <div>
-            <dt>Last seen</dt>
-            <dd>
-              <strong>{test.last_seen ? <RelativeTime at={test.last_seen} now={now} short /> : '–'}</strong>
-            </dd>
-          </div>
-        </dl>
-        <div className="drawer-body">
-          {test.quarantine ? <p className="muted">{quarantineText(test.quarantine)}</p> : null}
-          {isLoading ? <Skeleton lines={6} /> : null}
-          {isError && data === undefined ? <ErrorState error={error} onRetry={() => void refetch()} /> : null}
-          {data ? (
-            seen.length === 0 ? (
-              <Empty title="No observation in this range" />
-            ) : (
-              <>
-                {seen.length < TREND_RUNS ? null : (
-                  <Sparkline points={historyPoints(seen)} label={`Outcomes of ${test.name}, oldest first`} />
-                )}
-                <Table className="fk-obs" label={`Observations of ${test.name}`}>
-                  <thead>
-                    <tr>
-                      <Th>Run</Th>
-                      <Th>Commit</Th>
-                      <Th>Outcome</Th>
-                      <Th num>When</Th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {seen.map((o) => (
-                      <tr key={`${o.run_id}-${o.attempt}-${o.project ?? ''}`}>
-                        <Td>
-                          <RouteLink
-                            className="row-link"
-                            to={runHref({ repo: test.repo, id: o.run_id, attempt: o.attempt })}
-                          >
-                            {o.workflow || runIdLabel(o.run_id)}
-                          </RouteLink>
-                          <span className="fk-run-id">
-                            {[o.workflow ? runIdLabel(o.run_id) : '', test.project ? '' : o.project]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                        </Td>
-                        <Td className="mono">{shortSha(o.sha) || '–'}</Td>
-                        <Td className="fk-outcome">
-                          <Badge
-                            tone={
-                              o.status === 'passed' ? 'ok' : o.status === 'skipped' ? 'neutral' : 'danger'
-                            }
-                          >
-                            {o.status}
-                          </Badge>
-                          {o.flip ? (
-                            <Badge tone="warn" title="This commit both failed and passed this test">
-                              flipped
-                            </Badge>
-                          ) : null}
-                        </Td>
-                        <Td className="mono col-num">{o.at ? <RelativeTime at={o.at} now={now} /> : '–'}</Td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              </>
-            )
-          ) : null}
-        </div>
-      </div>
-    </Drawer>
-  )
 }
 
 type RowProps = {
@@ -431,17 +307,22 @@ export function FlakySection({ repo = '' }: { repo?: string }) {
       {history ? (
         <History
           test={history}
-          quarantine={quarantine}
-          lifting={lifting}
           onClose={() => setHistory(null)}
-          onQuarantine={(t) => {
-            setHistory(null)
-            setQuarantining(t)
-          }}
-          onLift={(t) => {
-            setHistory(null)
-            void lift({ repo: t.repo, suite: t.suite, name: t.name })
-          }}
+          actions={
+            <QuarantineAction
+              test={history}
+              quarantine={quarantine}
+              lifting={lifting}
+              onQuarantine={(t) => {
+                setHistory(null)
+                setQuarantining(t)
+              }}
+              onLift={(t) => {
+                setHistory(null)
+                void lift({ repo: t.repo, suite: t.suite, name: t.name })
+              }}
+            />
+          }
         />
       ) : null}
       {quarantining ? (

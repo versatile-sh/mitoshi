@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { duration } from '../../lib/format'
 import { focusedByKeyboard } from '../../lib/keyboardFocus'
+import { usePrefs } from '../../lib/prefs'
 import type { RunView } from '../../model/types'
 import { Cell, Empty, Switch } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
@@ -53,7 +54,7 @@ const NO_STEPS: ReadonlySet<number> = new Set()
 
 const AT_FIRST = { groups: { open: [], shut: [] }, steps: NO_STEPS }
 
-const NO_CACHES: CacheCount = { hit: 0, miss: 0, first: null }
+const NO_CACHES: CacheCount = { hit: 0, miss: 0, first: null, firstHit: null }
 
 const USUAL_WIDTH = 1000
 
@@ -196,6 +197,13 @@ export const Timeline = ({
       ...(chart.now === null ? [] : (['now'] as const)),
     ],
   )
+  const { cacheHits } = usePrefs()
+  const hits = withCaches
+    ? {
+        count: caches ? cacheCount(caches, [...chart.rows.keys()]).hit : null,
+        pending: (caches?.pending ?? 0) > 0,
+      }
+    : undefined
   const headline = headlineOf(boxes)
   const tabStop = tabStopOf(entries, remembered, selected)
   const pickedRow = rowOf(entries, selected)
@@ -297,7 +305,7 @@ export const Timeline = ({
           <Empty title="No jobs yet">GitHub reports the jobs of a run a moment after it starts.</Empty>
         )
       ) : (
-        <div className="tl-frame">
+        <div className="tl-frame" data-hits={cacheHits}>
           <PieceTips pieceOf={pieceOf}>
             {(tips) => (
               <div
@@ -343,7 +351,7 @@ export const Timeline = ({
           </PieceTips>
           <Moving view={view}>{(d) => <Drawing stage={stage} sceneAt={sceneAt} drift={d} />}</Moving>
           <footer className="pane-foot" data-foot>
-            <Legend marks={marks} />
+            <Legend marks={marks} hits={hits} />
           </footer>
         </div>
       )}

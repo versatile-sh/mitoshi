@@ -9,7 +9,7 @@ import { entriesOf, type Entry } from '../timeline'
 import { planOf } from './plan'
 import { isSameName, timeOf, TimeName, wordsOf, type TimeNameProps } from './TimeNames'
 
-const NO_CACHES = { hit: 0, miss: 0, first: null }
+const NO_CACHES = { hit: 0, miss: 0, first: null, firstHit: null }
 
 const NO_GRAPH = { nodes: [], edges: [] }
 

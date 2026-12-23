@@ -52,7 +52,7 @@ const sharesIn = (out: string): number[] => [...out.matchAll(/flex-grow:(\d+)/g)
 describe('CanvasNode', () => {
   it('says under a matrix that a cache missed, and leads to the step that found nothing', () => {
     const out = draw([{}, {}], missed)
-    expect(out).toMatch(/class="strip-note strip-miss" data-job="2" data-piece="3"/)
+    expect(out).toMatch(/class="strip-note strip-cache is-miss" data-job="2" data-piece="3"/)
     expect(out).toContain('Open its log in race 1')
   })
 

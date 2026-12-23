@@ -170,9 +170,10 @@
   --line: #e6e6ea;
   --line-strong: #c6c6cd;
   --dot: rgb(20 20 28 / 0.1);
-  --hit: #0b7285;
+  --hit: #0a7f72;
   --miss: #ad4808;
-  --work: #6d43d8;
+  --work: #2563eb;
+  --live: #12306b;
   --idle: #b3b4bb;
   --thumb: #a6a7af;
   --track: #eeeef1;
@@ -261,9 +262,10 @@
   --line: #1f1f21;
   --line-strong: #36363a;
   --dot: rgb(255 255 255 / 0.07);
-  --hit: #45c8d8;
+  --hit: #3fd6c0;
   --miss: #f08c4a;
-  --work: #a78bfa;
+  --work: #4c82f7;
+  --live: #a9d3ff;
   --idle: #5b5c63;
   --thumb: #4a4a50;
   --track: #0d0d0f;

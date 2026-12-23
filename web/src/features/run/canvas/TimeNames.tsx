@@ -8,7 +8,7 @@ import { readout, type JobRow } from '../chart'
 import { groupLook, jobDuration } from '../derive'
 import { Moving } from '../Moving'
 import { isSmall, type Entry, type GroupEntry, type JobEntry, type StepEntry } from '../timeline'
-import { MissNote } from './MissNote'
+import { CacheNotes } from './CacheNotes'
 import type { CacheCount } from './strip'
 
 const ranOf = (row: JobRow, drift: number): number => (row.kind === 'ran' ? jobDuration(row.job, drift) : 0)
@@ -164,7 +164,7 @@ const GroupName = ({ entry, view, caches, picked, wall, stop }: NameProps<GroupE
             <span className="tl-count">{rows.length}</span>
             <span className="tl-notes">
               {failed > 0 && !open ? <span className="strip-note is-fail">{failed} failed</span> : null}
-              <MissNote
+              <CacheNotes
                 caches={caches}
                 nameOf={(id) => lane.jobs.find((j) => j.id === id)?.name ?? lane.label}
               />
@@ -214,10 +214,18 @@ const JobName = ({ entry, view, caches, picked, wall, stop }: NameProps<JobEntry
           aria-label={`${job.name}. ${wordsOf(entry, caches, 0, wall).text}`}
         >
           <StatusIcon status={job.status} conclusion={job.conclusion} size={14} />
-          <span className="tl-text" data-full={job.name} data-note={wordsOf(entry, caches, null, wall).text}>
-            {name}
+          <span className="tl-what">
+            <span
+              className="tl-text"
+              data-full={job.name}
+              data-note={wordsOf(entry, caches, null, wall).text}
+            >
+              {name}
+            </span>
+            <span className="tl-notes">
+              <CacheNotes caches={caches} nameOf={() => job.name} />
+            </span>
           </span>
-          <MissNote caches={caches} nameOf={() => job.name} />
           <Time entry={entry} view={view} />
         </button>
       </div>
@@ -278,8 +286,11 @@ const sameEntry = (a: Entry, b: Entry): boolean => {
   return b.type === 'step' && a.job === b.job && a.bar.number === b.bar.number && a.nested === b.nested
 }
 
+const sameStep = (a: CacheCount['first'], b: CacheCount['first']): boolean =>
+  a?.job === b?.job && a?.step === b?.step
+
 const sameCaches = (a: CacheCount, b: CacheCount): boolean =>
-  a.miss === b.miss && a.first?.job === b.first?.job && a.first?.step === b.first?.step
+  a.miss === b.miss && a.hit === b.hit && sameStep(a.first, b.first) && sameStep(a.firstHit, b.firstHit)
 
 /** Whether a row would be drawn the same: a new report of the run draws only the rows of the jobs that it changed. */
 export const isSameName = (a: TimeNameProps, b: TimeNameProps): boolean =>

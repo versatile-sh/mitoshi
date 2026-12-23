@@ -13,6 +13,7 @@ import type { RunKey } from '../../../api/api'
 import type { RunView } from '../../../model/types'
 import { useExternalStore } from '../../../lib/externalStore'
 import { focusedByKeyboard } from '../../../lib/keyboardFocus'
+import { usePrefs } from '../../../lib/prefs'
 import { Cell, Empty } from '../../../ui'
 import { ClipText } from '../../fleet/ClipText'
 import type { RunCaches } from '../../performance/cacheUses'
@@ -29,7 +30,7 @@ import { isMoving, keepsNotes, longestOf, nodePieces, sizeOf } from './node'
 import { PieceTips } from './PieceTips'
 import { chainOf, planOf, type Box } from './plan'
 import { createStage } from './stage'
-import { stepOfPiece } from './strip'
+import { cacheCount, stepOfPiece } from './strip'
 import { useRunCaches } from './useRunCaches'
 import { ZoomTools } from './ZoomTools'
 import './canvas.css'
@@ -107,6 +108,7 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
   const [at, setAt] = useState<number | null>(null)
   const near = useDeferredValue(over)
   const flow = useExternalStore(stage.flow)
+  const { cacheHits } = usePrefs()
 
   const plan = useMemo(() => planOf(view.jobs ?? [], graph), [view.jobs, graph])
   const layout = useMemo(
@@ -235,6 +237,7 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
         {(tips) => (
           <div
             className="cv-stage"
+            data-hits={cacheHits}
             ref={stage.attach}
             onClick={press}
             onKeyDown={move}
@@ -281,7 +284,18 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
         )}
       </PieceTips>
       <footer className="pane-foot">
-        <Legend marks={marks} />
+        <Legend
+          marks={marks}
+          hits={{
+            count: caches
+              ? cacheCount(
+                  caches,
+                  all.map((j) => j.id),
+                ).hit
+              : null,
+            pending: (caches?.pending ?? 0) > 0,
+          }}
+        />
       </footer>
     </Cell>
   )

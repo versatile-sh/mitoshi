@@ -85,6 +85,8 @@ const NAME_ROOM = 26
 
 const BLOCK_NAME = 12
 
+const TWO_LINES = 44
+
 const SAME_SPOT = 2
 
 const LEAST_ROOM = 160
@@ -229,6 +231,7 @@ export const createTimeStage = (): TimeStage => {
       const words = own === 'mark' && !stacked && block() ? 'block' : own
       said[i] = words
       if (rows[i]?.getAttribute('data-say') !== words) rows[i]?.setAttribute('data-say', words)
+      rows[i]?.toggleAttribute('data-two', words === 'all' && !stacked && high >= TWO_LINES)
     })
   }
   const ticks = (plot: Plot): void => {
