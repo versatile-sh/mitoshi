@@ -17,8 +17,20 @@ const (
 	shaWidth = 7
 )
 
-// ErrNoRun marks a target that has no run.
-var ErrNoRun = errors.New("no run")
+var (
+	// ErrNoRun marks a target that has no run.
+	ErrNoRun = errors.New("no run")
+	// ErrHere marks a target that GitHub does not know, because mitoshi run made it on this machine.
+	ErrHere = errors.New("is a run of this machine, and GitHub does not know it; mitoshi serve --open shows it, under Runs, Local")
+)
+
+// OnGitHub refuses a target that mitoshi run made.
+func (t Target) OnGitHub() error {
+	if strings.HasPrefix(strings.ToLower(t.Repo), "local/") {
+		return fmt.Errorf("%s %w", t.Repo, ErrHere)
+	}
+	return nil
+}
 
 // Lister reads the runs that Find chooses from.
 type Lister interface {
@@ -35,6 +47,9 @@ type Found struct {
 
 // Find looks up the newest commit of t that has runs, and takes its run that failed; without one the run that still goes, and else the newest.
 func Find(ctx context.Context, from Lister, t Target) (Found, error) {
+	if err := t.OnGitHub(); err != nil {
+		return Found{}, err
+	}
 	sha := t.SHA
 	if t.Pull > 0 {
 		var err error

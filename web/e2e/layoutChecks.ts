@@ -354,6 +354,10 @@ export const layoutChecks = (): LayoutResult => {
   }
   const padOf = (el: Element, side: 'paddingLeft' | 'paddingRight'): number =>
     parseFloat(getComputedStyle(el)[side]) || 0
+  const isFolded = (tr: HTMLTableRowElement): boolean => {
+    const cells = [...tr.cells].filter(visible).map((cell) => cell.getBoundingClientRect())
+    return cells.some((a) => cells.some((b) => a.bottom <= b.top + TOL))
+  }
   const placedIn = (el: Element, row: Element): boolean => {
     for (let at: Element | null = el; at && at !== row; at = at.parentElement)
       if (/absolute|fixed/.test(getComputedStyle(at).position)) return true
@@ -365,6 +369,7 @@ export const layoutChecks = (): LayoutResult => {
     const rows = [...table.querySelectorAll('tr')]
       .filter((tr) => visibleSet.has(tr) && [...tr.cells].every((cell) => cell.colSpan === 1))
       .slice(0, 60)
+      .filter((tr) => !isFolded(tr))
     const width = Math.max(0, ...rows.map((tr) => tr.cells.length))
     const columns = Array.from({ length: width }, () => ({ cut: 0, free: Infinity, of: table as Element }))
     for (const tr of rows)
@@ -396,10 +401,13 @@ export const layoutChecks = (): LayoutResult => {
   }
 
   for (const el of all) {
-    if (el.closest('table') || cutBy(el) <= CUT) continue
+    if (cutBy(el) <= CUT) continue
+    const tr = el.closest('tr')
+    if (tr && !isFolded(tr)) continue
     if ([...el.querySelectorAll('*')].some((inner) => cutBy(inner) > CUT)) continue
     const at = el.getBoundingClientRect()
-    const row = el.closest('li, header, [role="row"], [class*="-row"], [class*="-head"], [class*="-bar"]')
+    const row =
+      tr ?? el.closest('li, header, [role="row"], [class*="-row"], [class*="-head"], [class*="-bar"]')
     if (!row || placedIn(el, row)) continue
     const peers = [...(row.parentElement?.children ?? [])].filter(
       (peer) => peer.className === row.className && visibleSet.has(peer),

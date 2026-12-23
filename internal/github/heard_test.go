@@ -68,7 +68,7 @@ func TestARecordedDeliveryTellsExactlyThePiecesItIsAbout(t *testing.T) {
 	for name, want := range map[string][]string{
 		"workflow_run.requested":   {pulls, going, going + "/attempts/1"},
 		"workflow_run.in_progress": {pulls, going, going + "/attempts/1"},
-		"workflow_run.completed":   {checks, contexts, pulls, ended, ended + "/attempts/1", uploads},
+		"workflow_run.completed":   {checks, endsPrefix + checks, contexts, pulls, ended, ended + "/attempts/1", uploads},
 		"workflow_job.queued":      nil,
 		"workflow_job.in_progress": nil,
 		"workflow_job.completed":   {pulls, uploads},
@@ -105,6 +105,7 @@ func TestADeliveryThatSaysLittleOrLies(t *testing.T) {
 		want        []string
 	}{
 		"check of another app":   {"check_run", `{"repository":{"full_name":"o/r"},"check_run":{"id":5,"name":"scan","head_sha":"abc1234","app":{"slug":"other"}}}`, []string{checksOfHead + "?per_page=100", "kept|pulls|o/r"}},
+		"another app is done":    {"check_run", `{"action":"completed","repository":{"full_name":"o/r"},"check_run":{"id":5,"name":"scan","head_sha":"abc1234","app":{"slug":"other"}}}`, []string{checksOfHead + "?per_page=100", endsPrefix + checksOfHead + "?per_page=100", "kept|pulls|o/r"}},
 		"check without a commit": {"check_run", `{"repository":{"full_name":"o/r"},"check_run":{"id":5,"name":"scan","app":{"slug":"other"}}}`, nil},
 		"commit that is a path":  {"check_run", `{"repository":{"full_name":"o/r"},"check_run":{"id":5,"name":"scan","head_sha":"../../x?a=b","app":{"slug":"other"}}}`, nil},
 		"check of the sampler":   {"check_run", `{"repository":{"full_name":"o/r"},"check_run":{"id":5,"name":"mitoshi sampler · test","head_sha":"abc1234","app":{"slug":"github-actions"}}}`, nil},
@@ -255,7 +256,7 @@ func TestAFollowingPageIsOutdatedWithTheFirst(t *testing.T) {
 	gh.take()
 	clock.add(time.Second)
 	read()
-	c.heardChecks("o/r", "abc1234")
+	c.heardChecks("o/r", "abc1234", false)
 	clock.add(time.Second)
 	read()
 	if asked := gh.take(); len(asked) != 1 {
@@ -314,7 +315,7 @@ func TestAnAnswerThatAnEventOvertookIsAskedForAgain(t *testing.T) {
 			go func() { done <- c.text(mode(t.Context()), path) }()
 			gh.serving(t, 1)
 			clock.add(time.Second)
-			c.heardChecks("o/r", "abc1234")
+			c.heardChecks("o/r", "abc1234", false)
 			c.drain()
 			gh.release()
 			<-done

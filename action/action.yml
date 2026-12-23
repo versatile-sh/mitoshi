@@ -49,6 +49,7 @@ runs:
   steps:
     - if: inputs.command == 'start' && inputs.version != ''
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      continue-on-error: true
       with:
         path: ${{ runner.tool_cache }}/mitoshi
         key: mitoshi-sampler-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
@@ -58,6 +59,7 @@ runs:
       run: echo "toolchain=${GOTOOLCHAIN:-}" >> "$GITHUB_OUTPUT"
     - if: inputs.command == 'start' && inputs.setup-go == 'true' && inputs.version == ''
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      continue-on-error: true
       with:
         go-version-file: ${{ github.action_path }}/../go.mod
         cache: false
@@ -138,6 +140,7 @@ runs:
         echo "value=$(printf '%s' "$raw" | tr -c 'A-Za-z0-9._-' '_')" >> "$GITHUB_OUTPUT"
     - if: inputs.command == 'stop' && always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      continue-on-error: true
       with:
         name: mitoshi-samples-${{ steps.suffix.outputs.value }}
         path: |

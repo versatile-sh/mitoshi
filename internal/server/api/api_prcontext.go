@@ -103,7 +103,7 @@ func workflowURL(run model.Run) string { return blobURL(run, run.WorkflowPath) }
 
 // RunWorkflow serves the workflow file of a run at the commit it ran on.
 func (s *Handlers) RunWorkflow(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.view(w, r, rbac.ActionReadRuns, guard.ReadSource)
+	v, ok := s.viewOfPlan(w, r, rbac.ActionReadRuns, guard.ReadSource)
 	if !ok {
 		return
 	}

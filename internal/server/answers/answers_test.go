@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
@@ -55,6 +56,22 @@ func TestThePageSaysHowItsAnswerIsMade(t *testing.T) {
 		}
 		if r.Pattern != tc.method+" /api/pr" {
 			t.Errorf("%s: the outer handlers see the route %q", tc.name, r.Pattern)
+		}
+	}
+}
+
+func TestOnlyTheAnswersThatShowHowFarARunIsAreToldAtEachStep(t *testing.T) {
+	aside := map[string]bool{}
+	mux := http.NewServeMux()
+	router := New(trail.New(clock), pageOf("page", true)).Router(mux)
+	paths := []string{"/api/run", "/api/run/samples", "/api/runs", "/api/pr", "/api/pr/runs", "/api/run/graph", "/api/run/tests", "/api/overview", "/api/sync", "/api/pr/e2e"}
+	for _, path := range paths {
+		router.HandleFunc("GET "+path, func(_ http.ResponseWriter, r *http.Request) { aside[path] = model.StepsAside(r.Context()) })
+		mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path+"?repo=o/r", nil))
+	}
+	for i, path := range paths {
+		if aside[path] != (i >= 5) {
+			t.Errorf("%s stands aside for the steps: %v", path, aside[path])
 		}
 	}
 }

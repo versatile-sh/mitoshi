@@ -70,6 +70,7 @@ export type IconName =
   | 'x-circle'
   | 'spark'
   | 'dollar'
+  | 'infinity'
   | 'stop'
   | 'browser'
   | 'flask'
@@ -220,6 +221,9 @@ const paths: Record<IconName, ReactNode> = {
       <circle cx="8" cy="8" r="5.5" />
       <path d="M8 4.5v7M9.8 6.3C9.4 5.7 8.8 5.4 8 5.4c-.9 0-1.7.5-1.7 1.2s.7 1 1.7 1.2 1.7.5 1.7 1.3c0 .7-.8 1.2-1.7 1.2-.8 0-1.4-.3-1.8-.9" />
     </>
+  ),
+  infinity: (
+    <path d="M8 8C6.9 6.3 5.8 5.4 4.6 5.4a2.6 2.6 0 000 5.2C5.8 10.6 6.9 9.7 8 8zM8 8c1.1 1.7 2.2 2.6 3.4 2.6a2.6 2.6 0 000-5.2C10.2 5.4 9.1 6.3 8 8z" />
   ),
   bell: <path d="M4 11V7a4 4 0 118 0v4l1 1.5H3zM6.5 14h3" />,
   key: (

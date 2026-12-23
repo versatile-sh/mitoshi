@@ -7,21 +7,21 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 )
 
-func TestTheAddressesOfAGitHubFollowFromItsAPI(t *testing.T) {
+func TestTheIssuerOfJobTokensFollowsFromTheAPI(t *testing.T) {
 	t.Parallel()
-	for api, want := range map[string][2]string{
-		"":                                        {"https://github.com", "https://token.actions.githubusercontent.com"},
-		"https://api.github.com":                  {"https://github.com", "https://token.actions.githubusercontent.com"},
-		"https://API.github.com/":                 {"https://github.com", "https://token.actions.githubusercontent.com"},
-		"https://api.acme.ghe.com":                {"https://acme.ghe.com", "https://token.actions.acme.ghe.com"},
-		"https://api.acme.ghe.com/":               {"https://acme.ghe.com", "https://token.actions.acme.ghe.com"},
-		"https://github.example.com/api/v3":       {"https://github.example.com", "https://github.example.com/_services/token"},
-		"https://github.example.com:8443/api/v3/": {"https://github.example.com:8443", "https://github.example.com:8443/_services/token"},
-		"https://api.github.com.example.org":      {"https://api.github.com.example.org", "https://api.github.com.example.org/_services/token"},
-		"https://api.ghe.com":                     {"https://api.ghe.com", "https://api.ghe.com/_services/token"},
+	for api, want := range map[string]string{
+		"":                                        "https://token.actions.githubusercontent.com",
+		"https://api.github.com":                  "https://token.actions.githubusercontent.com",
+		"https://API.github.com/":                 "https://token.actions.githubusercontent.com",
+		"https://api.acme.ghe.com":                "https://token.actions.acme.ghe.com",
+		"https://api.acme.ghe.com/":               "https://token.actions.acme.ghe.com",
+		"https://github.example.com/api/v3":       "https://github.example.com/_services/token",
+		"https://github.example.com:8443/api/v3/": "https://github.example.com:8443/_services/token",
+		"https://api.github.com.example.org":      "https://api.github.com.example.org/_services/token",
+		"https://api.ghe.com":                     "https://api.ghe.com/_services/token",
 	} {
-		if web, issuer := WebBase(api), JobIssuer(api); web != want[0] || issuer != want[1] {
-			t.Errorf("%q: %s and %s, want %v", api, web, issuer, want)
+		if got := JobIssuer(api); got != want {
+			t.Errorf("%q: %s, want %s", api, got, want)
 		}
 	}
 }

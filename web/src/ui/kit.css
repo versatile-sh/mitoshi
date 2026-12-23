@@ -35,7 +35,7 @@
 .btn-primary:hover {
   background: var(--accent-hover);
 }
-.btn:active:not(:disabled) {
+.btn:active:not(:disabled, [aria-disabled='true']) {
   transform: translateY(1px);
 }
 .btn-secondary {
@@ -68,6 +68,28 @@
 }
 .btn[aria-disabled='true'] {
   pointer-events: none;
+}
+.btn[aria-busy='true'] {
+  pointer-events: auto;
+  cursor: progress;
+  transition: opacity 0s var(--duration-unseen);
+}
+.btn-swap {
+  display: inline-grid;
+  justify-items: center;
+}
+.btn-swap > * {
+  grid-area: 1 / 1;
+}
+.btn-swap > :last-child,
+.btn[aria-busy='true'] > .btn-swap > :first-child {
+  visibility: hidden;
+}
+.btn[aria-busy='true'] > .btn-swap > * {
+  transition: visibility 0s var(--duration-unseen);
+}
+.btn[aria-busy='true'] > .btn-swap > :last-child {
+  visibility: visible;
 }
 .badge {
   display: inline-flex;
@@ -388,6 +410,32 @@ button.segmented-item {
   scrollbar-gutter: stable;
   --pad-end: max(0px, calc(var(--pad-card) - var(--scrollbar, 0px)));
   padding: var(--pad-card) var(--pad-end) var(--pad-card) var(--pad-card);
+}
+.cell > .cell-body {
+  scroll-padding-block-end: var(--fade-size);
+}
+@supports (animation-timeline: scroll()) {
+  .cell {
+    timeline-scope: --panel-end;
+  }
+  .cell > .cell-body {
+    scroll-timeline: --panel-end;
+  }
+  .cell::after {
+    position: absolute;
+    inset: auto var(--scrollbar, 0px) 0 0;
+    block-size: var(--fade-size);
+    background: linear-gradient(to bottom, transparent, var(--fade-bg, var(--canvas)));
+    content: '';
+    opacity: 0;
+    pointer-events: none;
+    animation: fade-end linear both;
+    animation-timeline: --panel-end;
+    animation-range: calc(100% - var(--fade-size)) 100%;
+  }
+  .cell:has(> .cell-body + *)::after {
+    content: none;
+  }
 }
 .cell[data-panel-size='s'] {
   --panel-max: var(--panel-max-s);

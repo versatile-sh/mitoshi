@@ -5,6 +5,13 @@ import { PanelHead, type PanelHeadProps } from './PanelHead'
 const metaOf = (props: PanelHeadProps): string | undefined =>
   /class="(cell-meta[^"]*)"/.exec(renderToStaticMarkup(<PanelHead {...props} />))?.[1]
 
+const roomOf = (meta?: string): number =>
+  Number(
+    /--meta:([\d.]+)em/.exec(
+      renderToStaticMarkup(<PanelHead title="Runs" meta={meta} metaReserve="000 of 000 runs" />),
+    )?.[1],
+  )
+
 describe('PanelHead', () => {
   it('keeps a short count beside the title, also on a phone', () => {
     expect(metaOf({ title: 'By impact', meta: '45' })).toBe('cell-meta is-beside')
@@ -27,5 +34,16 @@ describe('PanelHead', () => {
     expect(metaOf({ title: 'Results over time', metaReserve: 'the newest 00 of 000 runs' })).toBe(
       'cell-meta is-reserved',
     )
+  })
+
+  it('leaves a count on that line when a filter makes it shorter, so that nothing under it moves', () => {
+    const metaReserve = '00 pull requests in 00 repositories'
+    expect(metaOf({ title: 'Open pull requests', meta: '1 of 25', metaReserve })).toBe('cell-meta')
+    expect(metaOf({ title: 'Open pull requests', meta: '1 of 25' })).toBe('cell-meta is-beside')
+  })
+
+  it('asks for the same room for a count as for its reserve, and for more when it is longer', () => {
+    expect(roomOf('1 of 9 runs')).toBe(roomOf())
+    expect(roomOf('12,000 of 120,000 runs')).toBeGreaterThan(roomOf())
   })
 })

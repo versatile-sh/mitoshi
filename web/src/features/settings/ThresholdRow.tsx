@@ -8,7 +8,7 @@ export type ThresholdRowProps = {
   /** What was typed and is not saved. */
   text: string | undefined
   error: string | undefined
-  disabled: boolean
+  disabled?: boolean
   /** Takes what is typed; nothing goes back to the saved value, an empty text to the default. */
   onText: (text: string | undefined) => void
 }
@@ -19,7 +19,7 @@ export const NothingToSet = ({ fixed }: { fixed: string }) => (
 )
 
 /** One number of a detector with its unit, its default and the values that make sense. */
-export const ThresholdRow = ({ of, t, text, error, disabled, onText }: ThresholdRowProps) => {
+export const ThresholdRow = ({ of, t, text, error, disabled = false, onText }: ThresholdRowProps) => {
   const { unit, range } = thresholdText(t)
   const saved = shownValue(t, t.value)
   const standard = shownValue(t, t.default)

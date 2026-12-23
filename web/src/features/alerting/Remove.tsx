@@ -5,12 +5,12 @@ export type RemoveProps = {
   what: string
   /** What happens once it is gone. */
   effect: string
-  busy: boolean
-  onRemove: () => Promise<void>
+  /** Removes it and answers with why the server refused, or with nothing. */
+  onRemove: () => Promise<string>
 }
 
 /** Removes a thing at the second click: the first one asks, in the same place. */
-export const Remove = ({ what, effect, busy, onRemove }: RemoveProps) => (
+export const Remove = ({ what, effect, onRemove }: RemoveProps) => (
   <AskRow
     id="alerting-remove"
     label={`Remove this ${what}`}
@@ -18,10 +18,6 @@ export const Remove = ({ what, effect, busy, onRemove }: RemoveProps) => (
     act="Remove"
     sure="Remove for good"
     doing="Removing"
-    off={busy}
-    onDo={async () => {
-      await onRemove()
-      return ''
-    }}
+    onDo={onRemove}
   />
 )

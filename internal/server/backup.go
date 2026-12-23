@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"io"
 	"os"
@@ -23,41 +24,49 @@ type backupTarget struct {
 	vector             bool
 }
 
-func loadBackupTarget(path, dsn string) (backupTarget, bool) {
-	var t backupTarget
-	switch {
-	case path != "":
+func targetOf(c *cli.Command, stderr io.Writer, needs ...string) (t backupTarget, code int, ok bool) {
+	path := c.Lookup("config").Value.String()
+	t.dsn = cmp.Or(c.Lookup("store").Value.String(), os.Getenv(migrateDSNEnv))
+	if t.dsn == "" {
+		needs = append(needs, "config|store")
+	}
+	if wrong := c.Missing(needs...); wrong != "" {
+		return t, c.Misuse(stderr, wrong), false
+	}
+	wrong := "--store takes a postgres:// address, and so does $" + migrateDSNEnv + "."
+	if path != "" {
 		cfg, err := srvconfig.LoadConfig(path)
 		if err != nil {
-			return t, false
+			say(stderr, "mitoshi:", err)
+			return t, 2, false
 		}
 		t.dsn, t.direct = cfg.Store, cfg.Platform.Postgres.DirectDSN
 		t.vector = cfg.AI.Enabled && cfg.AI.Retrieval.Embeddings.Enabled
 		if cfg.Platform.Blobs.Kind == "file" {
 			t.blobs = cfg.Platform.Blobs.File.Dir
 		}
-	case dsn == "":
-		t.dsn = os.Getenv(migrateDSNEnv)
-	default:
-		t.dsn = dsn
+		wrong = "the server of this configuration keeps nothing in Postgres: its store is no postgres:// address."
 	}
-	return t, strings.HasPrefix(t.dsn, "postgres")
+	if !strings.HasPrefix(t.dsn, "postgres") {
+		return t, c.Misuse(stderr, wrong), false
+	}
+	return t, 0, true
 }
 
 // MainBackup writes a backup directory: a pg_dump custom-format dump, a copy of the file blob directory and a manifest with the schema versions.
 func MainBackup(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := cli.New("backup", "", "Writes a backup of a team server into a new folder: a dump of Postgres, the files of its blob folder and a manifest.").
 		Example("mitoshi backup --config mitoshi.yaml --out backup-monday", "write it into the new folder backup-monday").First("out", "config", "store")
-	path := fs.String("config", "", "configuration `file` of the server")
-	dsn := fs.String("store", "", "postgres:// `DSN` of a role with BYPASSRLS (default $"+migrateDSNEnv+")")
+	fs.String("config", "", "configuration `file` of the server")
+	fs.String("store", "", "postgres:// `DSN` of a role with BYPASSRLS (default $"+migrateDSNEnv+")")
 	out := fs.String("out", "", "new `folder` for the backup")
 	blobs := fs.String("blobs", "", "blob `folder` to copy (default platform.blobs.file.dir of the configuration)")
 	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
 		return code
 	}
-	t, ok := loadBackupTarget(*path, *dsn)
-	if !ok || *out == "" {
-		return fs.Misuse(stderr, "it needs --out, and --config or --store.")
+	t, code, ok := targetOf(fs, stderr, "out")
+	if !ok {
+		return code
 	}
 	if *blobs != "" {
 		t.blobs = *blobs
@@ -84,8 +93,8 @@ func MainRestore(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	fs := cli.New("restore", "", "Brings a backup back into an empty database and makes it ready for a server: applies the pending migrations, ends the sessions, notes the restore in the audit log and checks its chains.").
 		Example("mitoshi restore --config mitoshi.yaml --from backup-monday", "read it back into an empty database").
 		Example("mitoshi restore --config mitoshi.yaml --in-place", "make a database ready that your provider brought back").First("from", "in-place", "config", "store")
-	path := fs.String("config", "", "configuration `file` of the server; its store is the DSN of the schema owner")
-	dsn := fs.String("store", "", "postgres:// `DSN` of the schema owner (default $"+migrateDSNEnv+")")
+	fs.String("config", "", "configuration `file` of the server; its store is the DSN of the schema owner")
+	fs.String("store", "", "postgres:// `DSN` of the schema owner (default $"+migrateDSNEnv+")")
 	admin := fs.String("admin-store", "", "postgres:// `DSN` of a role with BYPASSRLS and CREATEROLE that runs pg_restore (default $"+restoreAdminEnv+", else the DSN of the owner)")
 	from := fs.String("from", "", "`folder` that mitoshi backup wrote, or one dump of pg_dump in its custom format")
 	inPlace := fs.Bool("in-place", false, "the database holds the old state already, from your provider's own backup; only make it ready")
@@ -96,12 +105,12 @@ func MainRestore(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
 		return code
 	}
-	t, ok := loadBackupTarget(*path, *dsn)
-	switch {
-	case *inPlace && (*from != "" || *clean || *blobs != "" || *admin != ""):
+	if *inPlace && (*from != "" || *clean || *blobs != "" || *admin != "") {
 		return fs.Misuse(stderr, "--in-place takes the database as it is; leave out --from, --clean, --blobs and --admin-store.")
-	case !ok || (*from == "" && !*inPlace):
-		return fs.Misuse(stderr, "it needs --from or --in-place, and --config or --store.")
+	}
+	t, code, ok := targetOf(fs, stderr, "from|in-place")
+	if !ok {
+		return code
 	}
 	if *blobs != "" {
 		t.blobs = *blobs

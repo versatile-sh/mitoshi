@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -91,7 +92,7 @@ func MatchArtifact(globs []string, name string) bool {
 }
 
 // RunTests reads the test reports (JUnit, TRX, Jest and Vitest JSON, TAP, libtest JSON, Playwright and Cypress results) among the artifacts of a run whose names match globs, and the vtc run records in the sampler artifacts.
-// Each artifact is downloaded once, whole up to junit.MaxArtifactBytes and by byte ranges above that, and what it held is kept in the persistent cache by artifact ID; a report left out is listed in Skipped with its reason.
+// Each artifact is downloaded once, whole up to junit.MaxArtifactBytes and by byte ranges above that, two at a time and parsed one by one. What it held is kept in the persistent cache by artifact ID; a report left out is listed in Skipped with its reason.
 func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, globs []string) (model.RunTests, error) {
 	base, err := repoPath(repo)
 	if err != nil {
@@ -108,44 +109,21 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 	if left > 0 {
 		skip(model.SkipTooManyArtifacts, "", left)
 	}
-	reads, every := 0, model.EveryJobTests(ctx)
 	var browser []model.TestCase
 	more := d.readerPass(repo, base, runID, maxReaderOpens)
-	t := turn{slots: testSlots}
-	defer t.free()
-	for _, a := range list {
-		t.free()
-		report := MatchArtifact(globs, a.Name)
-		sampler := strings.HasPrefix(strings.ToLower(a.Name), samplesArtifact)
-		if !report && !sampler {
-			continue
-		}
-		got, cached := d.savedTests(ctx, repo, a.ID, &t)
-		if a.Expired || (!cached && a.Size > maxScanArtifact) || (sampler && a.Size > junit.MaxArtifactBytes) {
+	q := &testReads{d: d, repo: repo, base: base, globs: globs, left: list, parsing: make(chan struct{}, 1)}
+	defer q.finish()
+	for r := q.next(ctx); r != nil; r = q.next(ctx) {
+		a, report, got, err := r.a, r.report, r.got, r.err
+		if r.skip != "" {
 			if report {
-				reason := model.SkipTooLarge
-				if a.Expired {
-					reason = model.SkipExpired
-				}
-				skip(reason, a.Name, 1)
+				skip(r.skip, a.Name, 1)
 			}
 			continue
-		}
-		if !cached && (!sampler || !every) {
-			if reads >= maxArtifactReads {
-				if report {
-					skip(model.SkipTooManyArtifacts, a.Name, 1)
-				}
-				continue
-			}
-			reads++
-		}
-		var err error
-		if !cached {
-			got, err = d.artifactTests(ctx, repo, base, a, &t)
 		}
 		if report {
-			err = more.add(ctx, a, &got, err, &t)
+			err = more.add(ctx, a, &got, err, r)
+			r.free()
 		}
 		if err != nil {
 			if ctx.Err() != nil {
@@ -207,6 +185,8 @@ type turn struct {
 	slots chan struct{}
 	held  bool
 }
+
+func (d *DiagSource) place() turn { return turn{slots: cmp.Or(d.slots, testSlots)} }
 
 func (t *turn) ask(ctx context.Context, _ int64) error { return t.take(ctx) }
 

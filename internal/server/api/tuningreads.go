@@ -157,7 +157,7 @@ func (s *Handlers) tuningAsk(w http.ResponseWriter, r *http.Request, table bool)
 	if ask.csv {
 		actions = append(actions, rbac.ActionExport)
 	}
-	ask.repos, ok = s.readableRepos(w, r, org, actions...)
+	ask.repos, ok = s.listedRepos(w, r, org, actions...)
 	return ask, ok
 }
 

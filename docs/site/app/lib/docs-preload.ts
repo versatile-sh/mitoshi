@@ -1,5 +1,6 @@
 import { documentOf, sourceIn } from '@/lib/source';
 import { docsRoute } from '@/lib/shared';
+import { whenIdle } from '@/lib/idle';
 import { languageOf, plainPath, type Language } from '../../src/languages';
 
 function linked(href: string) {
@@ -19,23 +20,21 @@ export function preloadDocsPage(href: string): void {
 /** Loads the code of every docs page of a language, one after another, while the browser is idle. */
 export function preloadAllDocsPages(language: Language): () => void {
   const pages = sourceIn(language).getPages();
-  const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 200));
-  const cancel = window.cancelIdleCallback ?? window.clearTimeout;
   let index = 0;
   let stopped = false;
-  let id = 0;
+  let cancel = () => {};
   const step = () => {
     const page = pages[index++];
     if (!page || stopped) return;
     void (documentOf(language, page.path)?.preload() ?? Promise.resolve())
       .catch(() => {})
       .then(() => {
-        if (!stopped) id = idle(step);
+        if (!stopped) cancel = whenIdle(step);
       });
   };
-  id = idle(step);
+  cancel = whenIdle(step);
   return () => {
     stopped = true;
-    cancel(id);
+    cancel();
   };
 }

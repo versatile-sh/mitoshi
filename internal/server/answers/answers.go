@@ -31,10 +31,23 @@ const (
 // A 204 without it is the answer of a route that has nothing to say.
 const HeldHeader = "Mitoshi-Held"
 
+// UnreadHeader is the response header that says why the runs of a repository of the answer are not known yet, as model.RepoCard.Unread does.
+// Retry-After then tells in how many seconds to ask again, and is left out where that would end the same.
+const UnreadHeader = "Mitoshi-Unread"
+
 const apiPrefix = "/api/"
 
 // Pressed reports whether r was sent because a person pressed refresh, and not by a timer.
 func Pressed(r *http.Request) bool { return r.Header.Get(Header) == Fresh }
+
+var toldEveryStep = map[string]bool{
+	"GET /api/run":         true,
+	"GET /api/run/samples": true,
+	"GET /api/runs":        true,
+	"GET /api/pr":          true,
+	"GET /api/pr/runs":     true,
+	"GET /api/queue":       true,
+}
 
 // Reader names the person whose page sends r; ok is false for a caller without a page, such as a token.
 type Reader func(r *http.Request) (name string, ok bool)
@@ -64,7 +77,7 @@ type router struct {
 
 func (m router) Handle(pattern string, h http.Handler) {
 	if strings.HasPrefix(pattern, "GET ") {
-		h = m.s.read(h)
+		h = m.s.read(h, toldEveryStep[pattern])
 	}
 	m.next.Handle(pattern, h)
 }
@@ -73,7 +86,7 @@ func (m router) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Req
 	m.Handle(pattern, http.HandlerFunc(h))
 }
 
-func (s *Service) read(next http.Handler) http.Handler {
+func (s *Service) read(next http.Handler, progress bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name, page := s.reader(r)
 		path := ""
@@ -81,6 +94,9 @@ func (s *Service) read(next http.Handler) http.Handler {
 			path = PathOf(r)
 		}
 		ctx, open := s.board.Open(modeOf(r), name, path)
+		if !progress {
+			ctx = model.WithoutSteps(ctx)
+		}
 		defer func() {
 			if ahead.Missed(ctx) {
 				open.Drop()

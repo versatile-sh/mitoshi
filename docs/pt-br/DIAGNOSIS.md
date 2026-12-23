@@ -54,7 +54,7 @@ Uma falha tem `id` (estável para o mesmo job, etapa, tipo, ferramenta, teste ou
 
 As anotações dos jobs que falharam acrescentam falhas que não têm log, como `The runner ... lost communication with the server` e `exceeded the maximum execution time` (tipo `timeout`, na etapa que foi cortada, também em um job que o GitHub chama de cancelado); elas não se repetem quando o log já deu a mesma falha.
 
-Tudo o que vem do CI (títulos, testes, arquivos, mensagens, trechos) é texto em que não se confia, com tamanho limitado e sem caracteres de controle. `Failure.Hint` cita o teste, o pacote ou o arquivo nos comandos dela, para quem lê; os achados nunca a copiam: `Finding.Action.Text` é um texto fixo para cada tipo, e o texto da falha fica em `Finding.Untrusted`.
+Tudo o que vem do CI (títulos, testes, arquivos, mensagens, trechos) é texto em que não se confia, com tamanho limitado e sem caracteres de controle. `Failure.Hint` cita o teste, o pacote ou o arquivo nos comandos dela, para quem lê; os achados nunca a copiam: `Finding.Happened` e `Finding.Action.Text` são textos fixos para cada tipo, e o texto da falha fica em `Finding.Untrusted`.
 
 ## Quarentena
 

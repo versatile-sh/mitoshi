@@ -51,13 +51,12 @@ func MainAccess(ctx context.Context, args []string, stdout, stderr io.Writer) in
 			wrong = f.Name
 		}
 	})
-	switch {
-	case wrong != "":
+	if wrong != "" {
 		return c.Misuse(stderr, fmt.Sprintf("mitoshi access %s has no flag --%s.", verb, wrong))
-	case verb == "explain" && (*path == "" || *user == "" || *repo == ""):
-		return c.Misuse(stderr, "it needs --config, --user and --repo.")
-	case verb == "release" && (*path == "" || *user == "" && *provider == ""):
-		return c.Misuse(stderr, "it needs --config, and --user or --provider.")
+	}
+	needs := map[string][]string{"explain": {"config", "user", "repo"}, "release": {"config", "user|provider"}}
+	if missing := c.Missing(needs[verb]...); missing != "" {
+		return c.Misuse(stderr, missing)
 	}
 	cfg, err := srvconfig.LoadConfig(*path)
 	if err != nil {

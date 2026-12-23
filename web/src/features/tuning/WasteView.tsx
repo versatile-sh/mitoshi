@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { PerformanceRoute } from '../../app/performance'
 import { href, runHref } from '../../app/route'
-import { count, duration, microUsd, pct, plural } from '../../lib/format'
+import { count, duration, microUsd, plural, sharePct } from '../../lib/format'
 import { Cell, RepoName, RouteLink, Segmented, Skeleton, Tip, useFirstLoad } from '../../ui'
 import { OpenRow } from '../fleet/OpenRow'
 import { CsvLink } from '../performance/CsvLink'
@@ -66,7 +66,7 @@ const columns = [
 const valueOf: Record<(typeof columns)[number]['key'], (l: Loss) => string> = {
   runs: (l) => `${count(l.runs)} of ${count(l.of)}`,
   time: (l) => duration(l.runnerS),
-  share: (l) => pct(l.pct, 1),
+  share: (l) => sharePct(l.pct),
   cost: (l) => microUsd(l.costMicros),
 }
 

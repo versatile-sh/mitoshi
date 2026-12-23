@@ -17,6 +17,7 @@ describe('readGithubStatus', () => {
       connected: true,
       scopes: ['repo', 'workflow'],
       rate: { limit: 5000, remaining: 4990, reset: '2026-12-18T10:00:00Z' },
+      noLimit: false,
       problem: '',
       tokenPage: 'https://github.com/settings/tokens',
     })
@@ -31,6 +32,12 @@ describe('readGithubStatus', () => {
     const got = readGithubStatus({ github: { source: 'gh', connected: true, scopes: null, rate: null } })
     expect(got?.scopes).toBeNull()
     expect(got?.rate).toBeNull()
+  })
+
+  it('tells a GitHub without a limit from one whose limit is not known', () => {
+    const github = { source: 'gh', connected: true, scopes: null, rate: null }
+    expect(readGithubStatus({ github: { ...github, no_limit: true } })?.noLimit).toBe(true)
+    expect(readGithubStatus({ github })?.noLimit).toBe(false)
   })
 
   it('carries the problem of a failed probe', () => {

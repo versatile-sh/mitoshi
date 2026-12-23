@@ -5,6 +5,7 @@ import { roomFor, useFirstRows } from '../../lib/firstRows'
 import { count, dateTime, duration, pct, shortSha } from '../../lib/format'
 import { nameOf } from '../../lib/repo'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { USUAL_COUNTS } from '../../lib/usual'
 import { Badge, Cell, ClipLink, RelativeTime, RepoName, Segmented, Skeleton, Table, Td, Th } from '../../ui'
 import { CsvLink } from '../performance/CsvLink'
 import { Evidence } from '../performance/Evidence'
@@ -85,6 +86,7 @@ const Steps = ({ changes }: { changes: readonly Change[] }) => {
             <Td label="Since">
               <span className="trend-first">
                 <ClipLink
+                  className="goes"
                   to={runHref(c.run)}
                   tip={`Run #${c.number} of ${nameOf(c.repo)}, commit ${shortSha(c.sha)}, the first of the change`}
                 >
@@ -151,7 +153,7 @@ const Compared = ({ groups, by }: { groups: readonly Group[]; by: 'workflows' | 
         <tr>
           <th scope="col">{workflows ? 'Workflow' : 'Repository'}</th>
           <Th num>Runs</Th>
-          <Th num tip="Half of the successful runs took this long or less.">
+          <Th num tip={USUAL_COUNTS}>
             Usual
           </Th>
           {compared ? (
@@ -162,7 +164,7 @@ const Compared = ({ groups, by }: { groups: readonly Group[]; by: 'workflows' | 
               Change
             </Th>
           ) : null}
-          <Th num tip="95 of 100 successful runs took this long or less.">
+          <Th num tip="95 of 100 of the same runs took this long or less.">
             Slowest 5%
           </Th>
           <Th
@@ -192,7 +194,7 @@ const Compared = ({ groups, by }: { groups: readonly Group[]; by: 'workflows' | 
             <Figure label="Usual" unit="usually" value={g.now.p50} say={duration} />
             {compared ? <Swing g={g} /> : null}
             <Figure label="Slowest 5%" unit="slowest 5%" value={g.now.p95} say={duration} />
-            <Figure label="Success" unit="succeeded" value={g.now.successPct} say={pct} />
+            <Figure label="Success" unit="passed" value={g.now.successPct} say={pct} />
           </tr>
         ))}
       </tbody>

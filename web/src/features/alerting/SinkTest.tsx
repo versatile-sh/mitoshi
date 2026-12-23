@@ -49,12 +49,8 @@ export const SinkTest = ({ s, last, unsaved = false, onSent }: SinkTestProps) =>
         </span>
       }
     >
-      <Button
-        variant="secondary"
-        disabled={!s?.enabled || unsaved || tested.isLoading}
-        onClick={() => void send()}
-      >
-        {tested.isLoading ? 'Sending' : 'Send a test message'}
+      <Button busy={tested.isLoading} disabled={!s?.enabled || unsaved} onClick={() => void send()}>
+        Send a test message
       </Button>
     </Setting>
   )

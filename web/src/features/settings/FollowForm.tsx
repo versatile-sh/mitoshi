@@ -20,7 +20,8 @@ export type Follow = {
 export const useFollow = (saver: Saver): Follow => {
   const [name, setName] = useState('')
   const follow = async () => {
-    if (await saver.save({ general: { repos: { add: [name.trim()] } } })) setName('')
+    if (await saver.save({ general: { repos: { add: [name.trim()] } } }))
+      setName((now) => (now === name ? '' : now))
   }
   return {
     name,
@@ -50,7 +51,7 @@ export const FollowForm = ({ saver, editable }: FollowFormProps) => {
           mono
           value={name}
           placeholder={REPO_EXAMPLE}
-          disabled={!editable || saver.saving}
+          disabled={!editable}
           autoCapitalize="none"
           onChange={(e) => setName(e.target.value)}
         />
@@ -59,9 +60,11 @@ export const FollowForm = ({ saver, editable }: FollowFormProps) => {
         variant="primary"
         icon="plus"
         type="submit"
-        disabled={!editable || saver.saving || name.trim() === ''}
+        busy={saver.saving}
+        busyLabel="Checking"
+        disabled={!editable || (!saver.saving && name.trim() === '')}
       >
-        {saver.saving ? 'Checking' : 'Follow'}
+        Follow
       </Button>
     </form>
   )

@@ -33,6 +33,7 @@ const FixToken = ({ recheck, status }: { recheck: () => void; status: GithubStat
 
 const RateFact = ({ status }: { status: GithubStatus }) => {
   const rate = status.rate
+  if (status.noLimit) return <span>No limit of requests</span>
   if (!rate) return <span className="muted">Not known yet</span>
   const left = (100 * rate.remaining) / rate.limit
   const reset = Math.max(0, (Date.parse(rate.reset) - pageTime()) / 1000)

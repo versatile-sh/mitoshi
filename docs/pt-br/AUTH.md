@@ -126,7 +126,7 @@ O navegador volta para `/login?error=<error>&reason=<reason>&provider=<id>&reque
 
 A etapa no GitHub que vem depois de um login da empresa é recusada com `error=link_refused` e um destes motivos, ou com `error=no_access` quando nenhum vínculo combina com a conta do GitHub; uma conta sem acesso não é ligada. O registro de auditoria tem isso como `link.refused`, com o identificador da pessoa, a conta do GitHub como alvo e o motivo. Depois de uma recusa, a página de login oferece escolher outra conta, e o GitHub então pergunta qual.
 
-Os três motivos sobre uma conta vêm da [ligação](AUTHZ.md#sign-in-and-link) entre uma pessoa e uma conta do GitHub, que é de uma para uma. Uma pessoa é o endereço do emissor junto com o identificador dela ali. Todos recebem um identificador novo quando um realm é importado de novo, e um emissor novo quando o provedor muda de endereço ou a empresa muda de provedor. Eles são então recusados com `github_account_taken` até a ligação antiga ser solta.
+Os três motivos sobre uma conta vêm da [ligação entre uma pessoa e uma conta do GitHub](AUTHZ.md#sign-in-and-link), que é de uma para uma. Uma pessoa é o endereço do emissor junto com o identificador dela ali. Todos recebem um identificador novo quando um realm é importado de novo, e um emissor novo quando o provedor muda de endereço ou a empresa muda de provedor. Eles são então recusados com `github_account_taken` até a ligação antiga ser solta.
 
 ### Soltar uma conta do GitHub
 

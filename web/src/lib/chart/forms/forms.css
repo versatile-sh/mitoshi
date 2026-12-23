@@ -530,10 +530,10 @@ button.ch-rank-name {
 }
 @container rank (min-width: 34rem) {
   .ch-rank ol {
-    grid-template-columns: fit-content(46%) minmax(6rem, 1fr) max-content;
+    grid-template-columns: fit-content(58%) minmax(6rem, 1fr) max-content;
   }
   .ch-rank ol.has-notes {
-    grid-template-columns: fit-content(40%) minmax(6rem, 1fr) max-content minmax(0, max-content);
+    grid-template-columns: fit-content(52%) minmax(6rem, 1fr) max-content minmax(0, max-content);
   }
   .ch-rank li {
     grid-column: 1 / -1;

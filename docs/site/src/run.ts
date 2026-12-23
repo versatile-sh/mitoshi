@@ -138,11 +138,10 @@ export function clock(seconds: number): string {
   return whole < 60 ? `${whole}s` : `${Math.floor(whole / 60)}m\u00a0${String(whole % 60).padStart(2, '0')}s`;
 }
 
-/** How many jobs are in each state at one second of the run. */
+/** How many jobs are in each state at one second of the run; a job that has not begun waits. */
 export function tallyAt(second: number): Tally {
   const tally: Tally = { waiting: 0, running: 0, passed: 0, failed: 0, skipped: 0 };
   for (const job of jobs) {
-    if (second < job.free) continue;
     if (second < job.start) tally.waiting++;
     else if (second < job.end) tally.running++;
     else tally[job.result]++;

@@ -42,12 +42,18 @@ func doctorCommand(ctx context.Context, args []string, stdout, stderr io.Writer,
 		Example("mitoshi doctor owner/name", "can your token read the runs of this one?")
 	d := doctor{out: stdout, getenv: getenv, state: local.StateDir(getenv, os.UserHomeDir)}
 	c.StringVar(&d.file, "config", "", "configuration `file` (default: mitoshi.yaml or .json here, if there is one)")
-	c.StringVar(&d.addr, "addr", strings.TrimPrefix(local.DefaultServer, "http://"), "the `address` that mitoshi serve listens on")
-	c.StringVar(&d.apiURL, "api-url", "", "GitHub API `URL`, for GitHub Enterprise Server")
+	c.StringVar(&d.addr, "addr", strings.TrimPrefix(local.DefaultServer, "http://"), "the `address`, or the port, that mitoshi serve listens on")
+	c.StringVar(&d.apiURL, "api-url", "", "GitHub API `URL`, for GitHub Enterprise Server (default $GITHUB_API_URL, else the one of github.com)")
 	words, code, ok := c.Read(args, stdout, stderr)
 	if !ok {
 		return code
 	}
+	addr, err := listenAddress(d.addr)
+	if err != nil {
+		return c.Misuse(stderr, cli.Sentence(err))
+	}
+	d.addr = addr
+	d.apiURL = github.APIURL(d.apiURL, getenv)
 	repo := ""
 	if len(words) > 0 {
 		t, err := runref.Parse(words[0])
@@ -113,7 +119,7 @@ func (d *doctor) configuration() {
 }
 
 func (d *doctor) github(ctx context.Context) *github.Client {
-	token, source, err := github.TokenSource(ctx)
+	token, source, err := github.TokenSource(ctx, d.apiURL)
 	if err != nil {
 		d.found(auth.CheckFail, "token", "there is none, so only the runs of this machine can be read.", "gh auth login signs you in, and so does a token in MITOSHI_TOKEN.")
 		d.found(auth.CheckSkipped, "GitHub", "needs a token", "")
@@ -135,6 +141,9 @@ func (d *doctor) github(ctx context.Context) *github.Client {
 	status, help := auth.CheckOK, ""
 	who, _ := client.Login(ctx)
 	text := strings.TrimSpace("answers " + who)
+	if st.NoLimit {
+		text += "; it sets no limit of requests"
+	}
 	if r := st.Rate; r != nil {
 		text += fmt.Sprintf("; %d of %d requests are left until %s", r.Remaining, r.Limit, r.Reset.Local().Format("15:04"))
 		if r.Remaining == 0 {

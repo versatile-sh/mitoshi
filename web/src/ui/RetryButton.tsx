@@ -12,7 +12,6 @@ export const RetryButton = ({ error, onRetry, variant = 'secondary' }: RetryButt
   const onItsWay = useAskedAgain(error)
   const busy = onItsWay && pressed?.error === error
   const ask = (): void => {
-    if (busy) return
     setPressed({ error })
     readAs(isLate(toProblem(error)) ? null : 'fresh', onRetry)
   }
@@ -21,8 +20,7 @@ export const RetryButton = ({ error, onRetry, variant = 'secondary' }: RetryButt
       variant={variant}
       icon="refresh"
       className={busy ? 'is-spinning' : undefined}
-      aria-busy={busy || undefined}
-      aria-disabled={busy || undefined}
+      busy={busy}
       onClick={ask}
     >
       Try again

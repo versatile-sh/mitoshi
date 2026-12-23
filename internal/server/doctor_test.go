@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/versatile-sh/mitoshi/internal/github/githubtest"
 )
 
 type gitHubForDoctor struct {
@@ -24,10 +26,15 @@ func (g gitHubForDoctor) start(t *testing.T) string {
 			w.WriteHeader(g.status)
 			return
 		}
+		if g.left == "" && githubtest.WithoutLimit(w, r) {
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-OAuth-Scopes", g.scopes)
-		for name, value := range map[string]string{"Limit": "5000", "Remaining": g.left, "Reset": "1900000000", "Used": "1", "Resource": "core"} {
-			w.Header().Set("X-RateLimit-"+name, value)
+		if g.left != "" {
+			for name, value := range map[string]string{"Limit": "5000", "Remaining": g.left, "Reset": "1900000000", "Used": "1", "Resource": "core"} {
+				w.Header().Set("X-RateLimit-"+name, value)
+			}
 		}
 		switch r.URL.Path {
 		case "/rate_limit":
@@ -102,6 +109,15 @@ func TestDoctorFindsNothingWrong(t *testing.T) {
 		if len(line) > 81 && len(strings.Fields(line)) > 3 {
 			t.Errorf("a long line: %q", line)
 		}
+	}
+}
+
+func TestDoctorTakesAGitHubThatCountsNoRequests(t *testing.T) {
+	bareMachine(t)
+	t.Setenv("GH_TOKEN", "a-token-for-the-test")
+	code, out := askDoctor(t, gitHubForDoctor{scopes: "repo", runs: aRun}.start(t), "acme/shop", nil)
+	if got, want := entryOf(out, "GitHub"), "ok GitHub answers octo-user; it sets no limit of requests"; code != 0 || got != want {
+		t.Errorf("exit %d, %q, want %q\n%s", code, got, want, out)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -58,7 +59,8 @@ func (c *Client) GraphQL(ctx context.Context, query string, vars map[string]any,
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(&env); err != nil {
 		return nil, errors.New("github: decoding response failed")
 	}
-	for _, e := range env.Errors {
+	for i, e := range env.Errors {
+		env.Errors[i].Message = string(withoutToken(resp, []byte(e.Message)))
 		if e.Type == graphQLRateLimited {
 			reset := c.now().Add(secondaryDelay)
 			c.pause(requestTokenID(resp), reset)
@@ -81,6 +83,9 @@ func (c *Client) GraphQL(ctx context.Context, query string, vars map[string]any,
 	}
 	if err := json.Unmarshal(env.Data, out); err != nil {
 		return nil, errors.New("github: decoding response failed")
+	}
+	if strings.Contains(query, "pullRequest") {
+		c.noteRight(rightPulls, !slices.ContainsFunc(env.Errors, func(e GraphQLError) bool { return strings.HasPrefix(e.Message, notAccessible) }))
 	}
 	return env.Errors, nil
 }

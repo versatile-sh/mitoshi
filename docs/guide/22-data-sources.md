@@ -11,7 +11,7 @@ Mitoshi reads a run either by polling the GitHub API or from a webhook delivery.
 | **Active** | GitHub is asked every 15 seconds | The repository has workflows and recent activity | Polls every `polling.fast_s` (3 s) while a run is in progress. When nothing runs, the interval doubles from `polling.slow_s` (15 s) up to `polling.idle_max_s` (300 s), or 60 s while a browser is subscribed. Any change resets it |
 | **Webhook** | GitHub sends its events | A verified delivery arrived inside the hook window (`polling.hook_window_s`, default 15 minutes) | Stops polling the run list. A safety reconcile lists runs every `polling.reconcile_s` (default 600 s) |
 | **Idle** | Nothing happens there | No run in progress, no push in the last 30 minutes and no browser watching | Sleeps. It asks GitHub only for the last push time and wakes on a new push |
-| **No Actions** | Has no workflow | The repository defines no workflows | Does not poll runs; it checks again for workflows every 6 hours or after a push |
+| **No Actions** | Has no workflow | The repository defines no workflows | Does not poll runs; it checks again for workflows every 6 hours, after a push or when somebody presses refresh |
 
 A repository stays active unless Mitoshi knows it is idle or has no workflows. All polling uses ETags, so an unchanged answer is a free conditional request, and polling pauses for a minute while fewer than 100 requests remain of the rate limit.
 

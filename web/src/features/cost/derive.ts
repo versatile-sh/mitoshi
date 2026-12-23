@@ -1,6 +1,6 @@
 import type { Scope } from '../../app/narrow'
 import { costLists, type CostList } from '../../app/performance'
-import { microUsd } from '../../lib/format'
+import { microUsd, pct, sharePct } from '../../lib/format'
 import type { CostReport, CostRow } from './types'
 import type { BudgetState, CostMonth } from './window'
 
@@ -26,10 +26,7 @@ export const listsOf = (scope: Scope): CostList[] =>
   costLists.filter((list) => !saysNothingOf[list].some((key) => scope[key]))
 
 /** Basis points as a percentage with one decimal under 10 percent. */
-export const bps = (v: number): string => {
-  const p = v / 100
-  return `${p < 10 ? p.toFixed(1) : Math.round(p)}%`
-}
+export const bps = (v: number): string => (v < 1000 ? sharePct(v / 100) : pct(v / 100))
 
 /** How a budget stands, in words and as a colour. */
 export type BudgetLook = { text: string; tone: 'ok' | 'warn' | 'danger' }

@@ -26,8 +26,10 @@ const QUICK_MS = 500
 const CROWD = 20
 const CROWD_MS = 2000
 const JOBS_MS = 3000
+const HALTED_MS = 30_000
 
 const paceOf = (read: FirstRead | null, busy: boolean): number => {
+  if (read?.state === 'paused') return HALTED_MS
   if (read?.state === 'listing' || read?.state === 'reading') return read.total > CROWD ? CROWD_MS : QUICK_MS
   return busy ? JOBS_MS : 0
 }

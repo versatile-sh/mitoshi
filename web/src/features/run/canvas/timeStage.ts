@@ -79,7 +79,9 @@ type Parts = {
   scroller: Element
 }
 
+/** What a timeline measured; `pane` says that it scrolls its rows itself and the page does not. */
 type Room = {
+  pane: boolean
   width: number
   height: number
   first: number
@@ -88,11 +90,12 @@ type Room = {
   stacked: boolean
 }
 
-const NO_ROOM: Room = { width: 0, height: 0, first: 0, stuck: 0, least: 30, stacked: false }
+const NO_ROOM: Room = { pane: true, width: 0, height: 0, first: 0, stuck: 0, least: 30, stacked: false }
 
 const rooms = createRooms<Room>()
 
 const alike = (a: Room, b: Room): boolean =>
+  a.pane === b.pane &&
   a.width === b.width &&
   a.height === b.height &&
   a.first === b.first &&
@@ -178,6 +181,7 @@ export const createTimeStage = (): TimeStage => {
   let checked = false
   let late = false
   let brought: number | null = null
+  let back: number | null = null
   let kept: { point: Point; spot: Spot; sight: Sight } | null = null
   let goal: Sight | null = null
   let waiting = 0
@@ -212,7 +216,7 @@ export const createTimeStage = (): TimeStage => {
     known = topNow(at, stuck)
     const first = pane ? 0 : Math.min(0, known - scroller.scrollTop)
     const height = Math.max(LEAST_ROOM, scroller.clientHeight - stuck - ruler.offsetHeight - foot + first)
-    take({ width, height, first, stuck, least, stacked })
+    take({ pane, width, height, first, stuck, least, stacked })
     if (width > 0) rooms.keep(host, room)
   }
 
@@ -313,7 +317,7 @@ export const createTimeStage = (): TimeStage => {
     ticks(plot)
   }
   const scroll = (at: Parts): void => {
-    if (Math.abs(sight.top - known) < 0.5) return
+    if ((!checked && !room.pane) || Math.abs(sight.top - known) < 0.5) return
     at.scroller.scrollTop += sight.top - topNow(at)
     known = topNow(at)
     if (known === sight.top) return
@@ -371,8 +375,9 @@ export const createTimeStage = (): TimeStage => {
   const place = (again = true): void => {
     stop()
     if (!ready()) return
-    if (mode === 'start') sight = heldSight({ ...startSight(reach), top: known }, reach)
+    if (mode === 'start') sight = heldSight({ ...startSight(reach), top: back ?? known }, reach)
     else sight = mode === 'fit' && again ? fitSight(reach) : heldSight(sight, reach)
+    if (checked || room.pane) back = null
     show()
   }
   const worth = (): void => {
@@ -392,7 +397,7 @@ export const createTimeStage = (): TimeStage => {
     if (known < drawn.top + view / 2 || known + view * 1.5 > drawn.bottom) soon()
   }
   const scrolled = (): void => {
-    if (!parts || !ready() || waiting || goal) return
+    if (!parts || !checked || !ready() || waiting || goal) return
     known = topNow(parts)
     follow()
   }
@@ -424,7 +429,8 @@ export const createTimeStage = (): TimeStage => {
     if (!alike(before, room)) {
       worth()
       place()
-    } else if (ready() && !waiting && !goal) follow()
+    } else if (back !== null) place()
+    else if (ready() && !waiting && !goal) follow()
     if (late) bringPicked()
     late = false
   }
@@ -470,8 +476,7 @@ export const createTimeStage = (): TimeStage => {
     near = e.clientY - parts.names.getBoundingClientRect().top - topNow(parts)
     fill()
   }
-  const asLeft = (): Left | undefined =>
-    mode === 'start' && brought === null ? undefined : { sight: goal ?? sight, mode, picked: brought }
+  const asLeft = (): Left => ({ sight: goal ?? sight, mode, picked: brought })
   const spotIn = (at: Spot): Spot | null => {
     if (!parts) return null
     const host = parts.host.getBoundingClientRect()
@@ -499,6 +504,7 @@ export const createTimeStage = (): TimeStage => {
       if (last) {
         ;({ sight, mode } = last)
         brought = last.picked
+        back = sight.top
       }
       const stopViews = leftViews.watch(run, asLeft)
       const observer = new ResizeObserver(measured)

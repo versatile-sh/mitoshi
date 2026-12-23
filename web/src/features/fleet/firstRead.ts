@@ -1,19 +1,19 @@
 import { createContext, useContext } from 'react'
-import { count, plural } from '../../lib/format'
+import { count, hhmm, plural } from '../../lib/format'
 import { ownerOf } from '../../lib/repo'
 import type { RepoSync } from '../../model/types'
+import { haltOf, type Halt } from './budget'
 
 /** A repository GitHub did not let Mitoshi read, and the name the server gives the reason. `allow` is the page of GitHub on which a person lets the token in, `words` what GitHub itself said to a refusal without a name of its own. */
 export type Refusal = { repo: string; problem: string; allow?: string; words?: string }
 
-/** Where the first reading of the followed repositories is: asking GitHub which ones there are, reading them, or refused for every one. `done` of `total` have answered; `blank` says that nothing can be shown yet. */
+/** Where the first reading of the followed repositories is: asking GitHub which ones there are, reading them, held back by `halt`, or refused for every one. `done` of `total` have answered; `blank` says that nothing can be shown yet. */
 export type FirstRead = {
-  state: 'listing' | 'reading' | 'refused'
   done: number
   total: number
   blank: boolean
   refusals: Refusal[]
-}
+} & ({ state: 'listing' | 'reading' | 'refused' } | { state: 'paused'; halt: Halt })
 
 type Facts = {
   syncs: readonly RepoSync[] | undefined
@@ -24,7 +24,15 @@ type Facts = {
 
 const neverRead = (s: RepoSync): boolean => s.stored === 0 && s.synced_at === null
 
-const waits = (s: RepoSync): boolean => s.syncing && neverRead(s)
+const isHeld = (s: RepoSync): boolean => !s.syncing && s.problem === undefined && haltOf([s]) !== null
+
+const waits = (s: RepoSync): boolean => neverRead(s) && (s.syncing || isHeld(s))
+
+/** What holds the first reading back, null while any repository is being read. */
+const heldBy = (syncs: readonly RepoSync[]): Halt | null => {
+  const left = syncs.filter(waits)
+  return left.some((s) => s.syncing) ? null : haltOf(left)
+}
 
 /** The repositories when GitHub has no run of any of them; null as long as one has a run, is still being read or could not be read. */
 export const neverRan = (syncs: readonly RepoSync[] | undefined): string[] | null =>
@@ -155,6 +163,8 @@ export const firstReadOf = ({ syncs, listing, unread, known }: Facts): FirstRead
   const done = answeredOf(syncs)
   const lost = lostOf(syncs)
   const facts = { done, total, blank: done === lost, refusals }
+  const halt = heldBy(syncs)
+  if (halt) return { state: 'paused', halt, ...facts }
   if (done < total) return { state: 'reading', ...facts }
   if (listing) return { state: 'listing', ...facts }
   return total > 0 && lost === total ? { state: 'refused', ...facts } : null
@@ -237,6 +247,7 @@ export const wayOut = (refusals: readonly Refusal[], tokens: string): WayOut => 
 
 /** The title of the panel in place of a page: a GitHub that gave no answer refused nothing. */
 export const firstReadPanel = ({ state, refusals }: FirstRead): string => {
+  if (state === 'paused') return 'First reading paused'
   if (state !== 'refused') return 'First reading'
   return refusals.every((r) => r.problem === 'unreachable') ? 'No answer from GitHub' : 'GitHub refused'
 }
@@ -248,6 +259,8 @@ export const firstReadShort = (read: FirstRead): string => {
       return 'Finding repos'
     case 'reading':
       return `Reading ${count(read.done)} of ${count(read.total)}`
+    case 'paused':
+      return `Paused until ${hhmm(read.halt.until)}`
     default:
       return 'Not read yet'
   }
@@ -268,6 +281,17 @@ export const firstReadText = (read: FirstRead): { title: string; why: string } =
           read.total === 1
             ? 'Mitoshi is reading its runs from GitHub. This page fills in by itself.'
             : `${count(read.done)} of ${plural(read.total, 'repository', 'repositories')} read from GitHub so far. This page fills in by itself.`,
+      }
+    case 'paused':
+      return {
+        title:
+          read.total === 1
+            ? 'This repository is not read yet'
+            : `${read.done} of ${plural(read.total, 'repository', 'repositories')} read`,
+        why:
+          read.halt.kind === 'rate_limit'
+            ? `GitHub takes no more requests until ${hhmm(read.halt.until)}. The reading goes on by itself then.`
+            : `Mitoshi spent its share of your GitHub limit. The reading goes on by itself at ${hhmm(read.halt.until)}.`,
       }
     default:
       return {

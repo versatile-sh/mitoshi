@@ -231,6 +231,10 @@ export type WorkflowNode = {
   jobs: JobNode[]
 }
 
+/** Whether a job keeps the branch from merging: it is required, and it failed or was cancelled. */
+export const blocksMerge = (job: Pick<JobNode, 'required' | 'status' | 'conclusion'>): boolean =>
+  job.required && (isFailingState(job.status, job.conclusion) || job.conclusion === 'cancelled')
+
 const PASSING_RANK = 4
 
 /** Display order of a job: failed 0, running 1, waiting 2, cancelled or other 3, passing 4. */

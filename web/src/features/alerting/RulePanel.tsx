@@ -2,11 +2,11 @@ import type { ReactNode } from 'react'
 import { useAppDispatch } from '../../app/hooks'
 import { Input, Textarea } from '../../ui'
 import { Choice } from '../settings/Choice'
-import { draftStore } from '../settings/drafts'
+import { keyedDrafts } from '../settings/drafts'
 import { SaveBar } from '../settings/SaveBar'
 import { NumberBox, Setting, Standing } from '../settings/Setting'
 import { Group } from '../settings/Sheet'
-import { useSave } from '../settings/useSave'
+import { useChange, useSave } from '../settings/useSave'
 import { refreshAlerting } from './api'
 import { AsYaml } from './AsYaml'
 import { Remove } from './Remove'
@@ -37,13 +37,7 @@ const NEW = ''
 /** The row of a new rule that takes the focus. */
 export const FIRST_ROW = 'rule-title'
 
-const drafts = draftStore<Record<string, RuleDraft>>({})
-
-const forget = (key: string): void =>
-  drafts.edit((all) => {
-    const { [key]: _, ...rest } = all
-    return rest
-  })
+const drafts = keyedDrafts<RuleDraft>()
 
 /** The ids of the rules whose form holds a change that is not saved. */
 export const useUnsavedRules = (rules: readonly AlertRule[]): Set<string> => {
@@ -206,7 +200,6 @@ const Compared = ({ k, d, was, errors, set }: RowsProps & { k: RuleNumber }) => 
         unit={unit}
         step="any"
         invalid={Boolean(errors[k])}
-        disabled={false}
         onChange={(value) => put({ value })}
       />
     </Setting>
@@ -273,10 +266,12 @@ export const RulePanel = (props: RulePanelProps): ReactNode => {
   const { rule, taken, locked, saved, picked, asked, onClose, onSaved, onRemoved } = props
   const dispatch = useAppDispatch()
   const saver = useSave()
+  const change = useChange()
   const key = rule?.id ?? NEW
   const was = rule?.rule ? draftOf(rule.rule) : undefined
   const start = was ?? newRule(taken)
-  const d = drafts.use()[key] ?? start
+  const typed = drafts.use()[key] ?? start
+  const d = rule ? { ...typed, id: rule.id } : typed
   const spec = ruleOf(d)
   const blank = Object.keys(spec.when).length === 0
   const moved = !was || !sameWhen(spec, ruleOf(was))
@@ -301,20 +296,28 @@ export const RulePanel = (props: RulePanelProps): ReactNode => {
   const changes = ruleChanges(d, start).length
   const wrong = Object.keys(errors).filter((box) => box !== 'rule' && box !== 'when').length
   const problem = saver.problem || errors['rule'] || errors['when']
-  const set: RowsProps['set'] = (change, box) => {
+  const set: RowsProps['set'] = (put, box) => {
     const field = box === 'job' || box === 'step' ? `${box}_name` : box
     saver.touch(`rules.${id}`, `rules.${id}.${field}`, `rules.${id}.when`)
-    drafts.edit((all) => ({ ...all, [key]: { ...(all[key] ?? start), ...change } }))
+    drafts.edit(key, (now) => ({ ...(now ?? start), ...put }))
   }
-  const send = async (value: RuleSpec | null) => {
-    if (!(await saver.save({ rules: { [id]: value } }))) return
+  const save = async () => {
+    const done = drafts.send(key)
+    if (!(await saver.save({ rules: { [id]: spec } }))) return
     await refreshAlerting(dispatch)
-    forget(key)
-    if (value) onSaved(id)
-    else onRemoved()
+    done(id)
+    onSaved(id)
+  }
+  const remove = async () => {
+    const refusal = await change({ rules: { [id]: null } })
+    if (refusal !== '') return refusal
+    await refreshAlerting(dispatch)
+    drafts.drop(key)
+    onRemoved()
+    return ''
   }
   const drop = () => {
-    forget(key)
+    drafts.drop(key)
     saver.touch(...Object.keys(saver.errors))
     if (!rule) onClose()
   }
@@ -328,7 +331,7 @@ export const RulePanel = (props: RulePanelProps): ReactNode => {
       first={asked || saved === 'made' ? FIRST_ROW : undefined}
       onClose={onClose}
       onSave={() => {
-        if (locked === '' && wrong === 0 && lacks === '') void send(spec)
+        if (locked === '' && wrong === 0 && lacks === '') void save()
       }}
       foot={
         locked ? null : (
@@ -359,8 +362,7 @@ export const RulePanel = (props: RulePanelProps): ReactNode => {
           <Remove
             what="rule"
             effect="Its findings go away, also from the runs that are already here."
-            busy={saver.saving}
-            onRemove={() => send(null)}
+            onRemove={remove}
           />
         </Group>
       ) : null}

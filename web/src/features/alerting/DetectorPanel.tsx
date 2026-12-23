@@ -62,9 +62,11 @@ export const DetectorPanel = ({ d, editable, picked, onClose }: DetectorPanelPro
     wrong: wrong > 0,
   })
   const save = async () => {
-    if (changes === 0 || wrong > 0 || !(await saver.save({ detectors: numbers.patch }))) return
+    if (changes === 0 || wrong > 0) return
+    const done = numbers.send([d])
+    if (!(await saver.save({ detectors: numbers.patch }))) return
     await refreshAlerting(dispatch)
-    numbers.forget([d])
+    done()
   }
   const tunes = editable && shown.length > 0
   return (
@@ -110,7 +112,6 @@ export const DetectorPanel = ({ d, editable, picked, onClose }: DetectorPanelPro
               t={t}
               text={numbers.typed(d.id, t)}
               error={errors[t.key]}
-              disabled={saver.saving}
               onText={(text) => numbers.type(d.id, t.key, text)}
             />
           ))

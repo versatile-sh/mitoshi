@@ -263,7 +263,7 @@ const CreateStep = ({ p }: { p: ReadyProps }) => {
         )}
       </div>
       <div className="ghs-actions">
-        <Button icon="arrow-left" onClick={p.onBack} disabled={busy}>
+        <Button icon="arrow-left" busy={busy} onClick={p.onBack}>
           Back
         </Button>
         {p.createError ? null : (
@@ -272,13 +272,10 @@ const CreateStep = ({ p }: { p: ReadyProps }) => {
             variant="primary"
             icon={busy ? 'refresh' : 'external'}
             className={busy ? 'is-spinning' : ''}
-            disabled={busy}
+            busy={busy}
+            busyLabel={p.handoff === 'opening' ? 'Opening GitHub' : 'Preparing'}
           >
-            {p.handoff === 'preparing'
-              ? 'Preparing…'
-              : p.handoff === 'opening'
-                ? 'Opening GitHub…'
-                : 'Create GitHub App'}
+            Create GitHub App
           </Button>
         )}
       </div>
@@ -364,7 +361,7 @@ const Waiting = ({ p }: { p: ReadyProps }) => {
           variant="primary"
           icon="refresh"
           className={p.checking ? 'is-spinning' : ''}
-          disabled={p.checking}
+          busy={p.checking}
           onClick={p.onCheck}
         >
           Check again

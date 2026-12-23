@@ -3,18 +3,18 @@ package live
 import (
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 )
 
 type quotaServer struct {
-	*httptest.Server
+	url       string
 	mu        sync.Mutex
 	limit     int
 	remaining int
@@ -25,7 +25,7 @@ type quotaServer struct {
 
 func newQuotaServer(limit int, reset time.Time) *quotaServer {
 	q := &quotaServer{limit: limit, remaining: limit, lowest: limit, reset: reset}
-	q.Server = httptest.NewServer(http.HandlerFunc(q.serve))
+	q.url = serveInMemory(q.serve)
 	return q
 }
 
@@ -72,78 +72,80 @@ func (q *quotaServer) snapshot() (lowest, total int) {
 }
 
 func TestColdStartOfFiftyRepositoriesNeverSpendsMoreThanItsShareAndResumesAfterTheReset(t *testing.T) {
-	const limit = 1000
-	reset := time.Now().Truncate(time.Second).Add(3 * time.Second)
-	fake := newQuotaServer(limit, reset)
-	defer fake.Close()
-	client := github.NewClient("tok", fake.URL)
-	gov := github.NewGovernor(20, nil)
-	client.SetGovernor(gov)
-	repos := make([]string, 50)
-	for i := range repos {
-		repos[i] = fmt.Sprintf("o/r%d", i)
-	}
-	p := New(Options{Repos: repos, Source: github.NewSource(client), Fast: 5 * time.Millisecond, Slow: 5 * time.Millisecond, Budget: gov})
-	p.v = fakeViewer{}
-	startPoller(t, p)
-	share := limit * 20 / 100
-
-	deadline := time.Now().Add(2 * time.Second)
-	for !gov.Pace().Paused {
-		if time.Now().After(deadline) {
-			t.Fatal("polling never paused although a cold start of 50 repositories wants more than the budget")
+	synctest.Test(t, func(t *testing.T) {
+		const limit = 1000
+		reset := time.Now().Truncate(time.Second).Add(3 * time.Second)
+		fake := newQuotaServer(limit, reset)
+		client := github.NewClient("tok", fake.url)
+		gov := github.NewGovernor(20, nil)
+		client.SetGovernor(gov)
+		repos := make([]string, 50)
+		for i := range repos {
+			repos[i] = fmt.Sprintf("o/r%d", i)
 		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	if _, total := fake.snapshot(); total > share*5/4 {
-		t.Fatalf("sent %d requests, above 125%% of the share %d", total, share)
-	}
-	st, ok := p.Sync(repos[0])
-	if !ok || st.Stale != "budget" || st.PausedUntil == nil {
-		t.Fatalf("sync while paused = %+v", st)
-	}
-	time.Sleep(150 * time.Millisecond)
-	_, before := fake.snapshot()
-	time.Sleep(300 * time.Millisecond)
-	if _, after := fake.snapshot(); after != before {
-		t.Fatalf("requests while paused: %d -> %d", before, after)
-	}
+		p := New(Options{Repos: repos, Source: github.NewSource(client), Fast: 5 * time.Millisecond, Slow: 5 * time.Millisecond, Budget: gov})
+		p.v = fakeViewer{}
+		startPoller(t, p)
+		share := limit * 20 / 100
 
-	waitWithin(t, 6*time.Second, func() bool { _, n := fake.snapshot(); return n > before })
-	waitWithin(t, 3*time.Second, func() bool { s, _ := p.Sync(repos[0]); return s.Stale == "" })
+		deadline := time.Now().Add(2 * time.Second)
+		for !gov.Pace().Paused {
+			if time.Now().After(deadline) {
+				t.Fatal("polling never paused although a cold start of 50 repositories wants more than the budget")
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		if _, total := fake.snapshot(); total > share*5/4 {
+			t.Fatalf("sent %d requests, above 125%% of the share %d", total, share)
+		}
+		st, ok := p.Sync(repos[0])
+		if !ok || st.Stale != "budget" || st.PausedUntil == nil {
+			t.Fatalf("sync while paused = %+v", st)
+		}
+		time.Sleep(150 * time.Millisecond)
+		_, before := fake.snapshot()
+		time.Sleep(300 * time.Millisecond)
+		if _, after := fake.snapshot(); after != before {
+			t.Fatalf("requests while paused: %d -> %d", before, after)
+		}
+
+		waitWithin(t, 6*time.Second, func() bool { _, n := fake.snapshot(); return n > before })
+		waitWithin(t, 3*time.Second, func() bool { s, _ := p.Sync(repos[0]); return s.Stale == "" })
+	})
 }
 
 func TestFirstOpeningOfManyRepositoriesOnDemandListsThemAllWithinTheBudget(t *testing.T) {
-	const limit = 1000
-	fake := newQuotaServer(limit, time.Now().Add(time.Hour))
-	defer fake.Close()
-	client := github.NewClient("tok", fake.URL)
-	gov := github.NewGovernor(20, nil)
-	client.SetGovernor(gov)
-	repos := make([]string, 45)
-	for i := range repos {
-		repos[i] = fmt.Sprintf("o/r%d", i)
-	}
-	p := New(Options{Repos: repos, Source: github.NewSource(client), Budget: gov, OnDemand: func(string) bool { return true }})
-	p.v = fakeViewer{}
-	startPoller(t, p)
-	for _, name := range repos {
-		p.Runs(name)
-	}
-	waitWithin(t, 5*time.Second, func() bool {
-		for _, name := range repos {
-			if s, _ := p.Sync(name); s.Syncing || s.SyncedAt == nil {
-				return false
-			}
+	synctest.Test(t, func(t *testing.T) {
+		const limit = 1000
+		fake := newQuotaServer(limit, time.Now().Add(time.Hour))
+		client := github.NewClient("tok", fake.url)
+		gov := github.NewGovernor(20, nil)
+		client.SetGovernor(gov)
+		repos := make([]string, 45)
+		for i := range repos {
+			repos[i] = fmt.Sprintf("o/r%d", i)
 		}
-		return true
+		p := New(Options{Repos: repos, Source: github.NewSource(client), Budget: gov, OnDemand: func(string) bool { return true }})
+		p.v = fakeViewer{}
+		startPoller(t, p)
+		for _, name := range repos {
+			p.Runs(name)
+		}
+		waitWithin(t, 5*time.Second, func() bool {
+			for _, name := range repos {
+				if s, _ := p.Sync(name); s.Syncing || s.SyncedAt == nil {
+					return false
+				}
+			}
+			return true
+		})
+		if pace := gov.Pace(); pace.Paused {
+			t.Fatal("the first opening spent the whole budget, so nothing can be refreshed before the reset")
+		}
+		if _, total := fake.snapshot(); total > limit*20/100 {
+			t.Fatalf("sent %d requests, above the share", total)
+		}
 	})
-	if pace := gov.Pace(); pace.Paused {
-		t.Fatal("the first opening spent the whole budget, so nothing can be refreshed before the reset")
-	}
-	if _, total := fake.snapshot(); total > limit*20/100 {
-		t.Fatalf("sent %d requests, above the share", total)
-	}
 }
 
 func waitWithin(t *testing.T, d time.Duration, ok func() bool) {

@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -33,39 +34,43 @@ func waitCond(t *testing.T, ok func() bool) {
 
 func TestFollowStartsPollingARunningPoller(t *testing.T) {
 	t.Parallel()
-	src := newFakeSource()
-	p := New(Options{Source: src, Fast: time.Millisecond, Slow: time.Millisecond})
-	startPoller(t, p)
-	if !p.Follow("o/new") {
-		t.Fatal("Follow returned false for a new repository")
-	}
-	if p.Follow("o/new") {
-		t.Fatal("Follow returned true twice")
-	}
-	waitCond(t, func() bool { return src.listN.Load() > 0 })
-	if got := p.Followed(); len(got) != 1 || got[0] != "o/new" {
-		t.Fatalf("Followed = %v", got)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		p := New(Options{Source: src, Fast: time.Millisecond, Slow: time.Millisecond})
+		startPoller(t, p)
+		if !p.Follow("o/new") {
+			t.Fatal("Follow returned false for a new repository")
+		}
+		if p.Follow("o/new") {
+			t.Fatal("Follow returned true twice")
+		}
+		waitCond(t, func() bool { return src.listN.Load() > 0 })
+		if got := p.Followed(); len(got) != 1 || got[0] != "o/new" {
+			t.Fatalf("Followed = %v", got)
+		}
+	})
 }
 
 func TestUnfollowStopsPollingAndForgetsTheRepository(t *testing.T) {
 	t.Parallel()
-	src := newFakeSource()
-	p := New(Options{Repos: []string{"o/a"}, Source: src, Fast: time.Millisecond, Slow: time.Millisecond})
-	startPoller(t, p)
-	waitCond(t, func() bool { return src.listN.Load() > 0 })
-	if !p.Unfollow("o/a") {
-		t.Fatal("Unfollow returned false")
-	}
-	if p.Unfollow("o/a") {
-		t.Fatal("Unfollow returned true twice")
-	}
-	if len(p.Followed()) != 0 {
-		t.Fatalf("Followed = %v", p.Followed())
-	}
-	if p.Runs("o/a") != nil {
-		t.Fatal("runs kept after unfollow")
-	}
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		p := New(Options{Repos: []string{"o/a"}, Source: src, Fast: time.Millisecond, Slow: time.Millisecond})
+		startPoller(t, p)
+		waitCond(t, func() bool { return src.listN.Load() > 0 })
+		if !p.Unfollow("o/a") {
+			t.Fatal("Unfollow returned false")
+		}
+		if p.Unfollow("o/a") {
+			t.Fatal("Unfollow returned true twice")
+		}
+		if len(p.Followed()) != 0 {
+			t.Fatalf("Followed = %v", p.Followed())
+		}
+		if p.Runs("o/a") != nil {
+			t.Fatal("runs kept after unfollow")
+		}
+	})
 }
 
 func TestSetIntervalsKeepsZeroValues(t *testing.T) {

@@ -207,13 +207,13 @@ func (p *Poller) show(r *repoState, w *watch, got *model.Glimpse, before map[int
 	got.Run = p.settle(r, got.Run)
 	r.mu.Lock()
 	var rows []model.RunSummary
-	turned := false
+	turned, ended := false, false
 	open := w.has && (w.key.attempt == 0 || w.key.attempt == got.Run.Attempt) && p.openLocked(r, w)
 	switch now, known := r.known[got.Run.RunRef]; {
 	case known && !sameJobs(now, before[got.Run.Attempt]):
 		got.Run = now
 	case !known || !sameJobs(now, got.Run) || open && !sameJobs(w.run, got.Run):
-		turned = !known || !sameHalts(now, got.Run)
+		turned, ended = !known || !sameHalts(now, got.Run), !known || !sameEnds(now, got.Run)
 		rows = p.applyLocked(r, got.Run)
 	}
 	if open {
@@ -227,7 +227,7 @@ func (p *Poller) show(r *repoState, w *watch, got *model.Glimpse, before map[int
 		}
 	}
 	if turned {
-		p.tellCommit(r, got.Run.SHA)
+		p.tellCommit(r, got.Run.SHA, ended)
 	}
 	return redraw
 }

@@ -9,10 +9,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/x/term"
 	"github.com/versatile-sh/mitoshi/internal/cli"
 )
 
@@ -108,33 +110,47 @@ func parseFlags(args []string, getenv func(string) string, stdout io.Writer) (co
 	if c.interval < minInterval {
 		c.interval = minInterval
 	}
-	switch c.relay {
-	case "none", "checkrun", "otlp":
-	default:
-		return c, fmt.Errorf("unknown relay %q", c.relay)
+	if relays := []string{"none", "checkrun", "otlp"}; !slices.Contains(relays, c.relay) {
+		return c, cli.Choice("--relay", c.relay, relays)
 	}
 	return c, nil
 }
 
+func (c config) forPeople(getenv func(string) string) string {
+	switch {
+	case c.mark != "" || c.background:
+		return ""
+	case !c.stop:
+		return fmt.Sprintf("This records the machine every %s into %s, until Ctrl+C.\nTo record one command and see it in the dashboard, use mitoshi run -- <command>.\n", c.interval, c.out)
+	case readPID(c.pidFile(getenv)) > 0:
+		return ""
+	}
+	return "Nothing records in the background here. mitoshi sample --background starts it.\n"
+}
+
 // Main runs the sampler command and returns the process exit code; it returns 0 on every error so a job never fails because of it.
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	cfg, err := parseFlags(args, os.Getenv, stdout)
+	getenv := os.Getenv
+	cfg, err := parseFlags(args, getenv, stdout)
 	if err != nil {
 		if !errors.Is(err, flag.ErrHelp) {
 			errorf(stderr, "invalid options, the sampler did not start: %v", err)
 		}
 		return 0
 	}
+	if term.IsTerminal(os.Stderr.Fd()) {
+		_, _ = io.WriteString(stderr, cfg.forPeople(getenv))
+	}
 	var runErr error
 	switch {
 	case cfg.mark != "":
-		runErr = writeMark(cfg.markFile(os.Getenv), cfg.mark)
+		runErr = writeMark(cfg.markFile(getenv), cfg.mark)
 	case cfg.stop:
-		runErr = stopSampler(ctx, cfg, os.Getenv, stderr)
+		runErr = stopSampler(ctx, cfg, getenv, stderr)
 	case cfg.background:
-		runErr = startBackground(cfg, os.Getenv)
+		runErr = startBackground(cfg, getenv)
 	default:
-		runErr = runForeground(ctx, cfg, os.Getenv, stderr)
+		runErr = runForeground(ctx, cfg, getenv, stderr)
 	}
 	if runErr != nil {
 		warnf(stderr, "%v", runErr)

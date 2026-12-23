@@ -15,6 +15,8 @@ type ListProps = Pick<MultiSelectProps, 'label' | 'options' | 'value' | 'onChang
 type PanelProps = Asked & ListProps
 
 const ANY = ''
+const FEW = 8
+const ITEM = '[data-slot="listbox-item"][tabindex="0"], [data-slot="listbox-item"]'
 
 const strings = (next: unknown): string[] =>
   Array.isArray(next) ? next.filter((v): v is string => typeof v === 'string') : []
@@ -71,7 +73,7 @@ export const NoOption = ({ looking, typed }: { looking: boolean; typed: string }
   </p>
 )
 
-/** What a filter chip opens: a box to search its options, two shortcuts and the options, the first hundred of a long list; a `single` filter has the choice `Any` in place of the shortcuts. */
+/** What a filter chip opens: its options, the first hundred of a long list, under a box to search them and two shortcuts once there are more than a glance takes in; a `single` filter has the choice `Any` in place of the shortcuts. */
 export const PickPanel = (props: PanelProps) => {
   const { label, options, value, onChange, labels, single = false } = props
   const { total = options.length, looking = false, onAsk } = props
@@ -79,7 +81,8 @@ export const PickPanel = (props: PanelProps) => {
   const [on] = useState(value)
   const host = useRef<HTMLDivElement>(null)
   useAsking(onAsk, query)
-  const q = query.trim().toLowerCase()
+  const few = onAsk === undefined && Math.max(total, options.length) <= FEW
+  const q = few ? '' : query.trim().toLowerCase()
   const { shown, more } = useMemo(
     () =>
       cutOptions(q ? options.filter((o) => optionText(o, labels).toLowerCase().includes(q)) : options, on),
@@ -87,30 +90,37 @@ export const PickPanel = (props: PanelProps) => {
   )
   const left = more + Math.max(0, total - options.length)
   const open = single && !q
+  const enterList = () => host.current?.querySelector<HTMLElement>(ITEM)?.focus()
   const toList = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'ArrowDown') return
     e.preventDefault()
-    host.current
-      ?.querySelector<HTMLElement>('[data-slot="listbox-item"][tabindex="0"], [data-slot="listbox-item"]')
-      ?.focus()
+    enterList()
   }
+  useEffect(
+    function focusTheListWithoutABox() {
+      if (few) enterList()
+    },
+    [few],
+  )
   return (
     <div data-slot="pick" ref={host}>
-      <label data-slot="pick-search">
-        <Icon name="search" />
-        <span className="visually-hidden">Filter {label}</span>
-        <input
-          autoFocus
-          type="text"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={`Filter ${label.toLowerCase()}`}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={toList}
-        />
-      </label>
-      {single ? null : (
+      {few ? null : (
+        <label data-slot="pick-search">
+          <Icon name="search" />
+          <span className="visually-hidden">Filter {label}</span>
+          <input
+            autoFocus
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={`Filter ${label.toLowerCase()}`}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={toList}
+          />
+        </label>
+      )}
+      {single || few ? null : (
         <div data-slot="pick-actions">
           <button type="button" data-slot="pick-link" onClick={() => onChange(shown)}>
             Select shown
@@ -139,6 +149,13 @@ export const PickPanel = (props: PanelProps) => {
       )}
       {left > 0 && shown.length > 0 ? (
         <p data-slot="pick-more">{looking ? 'Looking…' : `${count(left)} more, type to find one`}</p>
+      ) : null}
+      {few && !single && value.length > 0 ? (
+        <div data-slot="pick-foot">
+          <button type="button" data-slot="pick-link" onClick={() => onChange([])}>
+            Clear
+          </button>
+        </div>
       ) : null}
     </div>
   )

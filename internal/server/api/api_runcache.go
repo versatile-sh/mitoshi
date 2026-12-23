@@ -70,7 +70,7 @@ func mayCache(j model.Job) bool {
 // RunCache serves what each job and step of a run did with a cache. It comes from the job logs, which are read once:
 // all those of a finished run with one request to GitHub, those of a run that goes on with one for each finished job that may hold a cache.
 func (s *Handlers) RunCache(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.viewOfJobs(w, r, httpx.ProblemFail, rbac.ActionReadRuns)
+	v, ok := s.viewWith(w, r, httpx.ProblemFail, rbac.ActionReadRuns)
 	if !ok {
 		return
 	}

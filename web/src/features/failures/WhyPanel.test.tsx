@@ -54,7 +54,7 @@ const drawn = (all: number, read: number, filter: Partial<FailFilter> = {}): str
         filter={{ ...readFailFilter(new URLSearchParams()), ...filter }}
         loading={false}
         room
-        finished={all}
+        runs={runs}
         why={{ isLoading: false, isError: false, error: undefined, refetch: vi.fn() }}
         onFilter={vi.fn()}
       />

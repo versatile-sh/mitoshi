@@ -43,7 +43,7 @@ describe('Stat', () => {
   describe('without a figure yet', () => {
     it('keeps the room of the line under it, so nothing moves when both come', () => {
       const { value: _none, ...rest } = base
-      expect(renderToStaticMarkup(<Stat {...rest} />)).toContain('<p class="stat-sub"></p>')
+      expect(renderToStaticMarkup(<Stat {...rest} />)).toContain('<p class="stat-sub">\u00a0</p>')
       expect(renderToStaticMarkup(<Stat {...base} />)).not.toContain('stat-sub')
     })
   })

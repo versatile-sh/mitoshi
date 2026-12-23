@@ -283,11 +283,11 @@ func TestTheAccessCommandSaysWhatItNeeds(t *testing.T) {
 	for args, want := range map[string]string{
 		"":                            "say what to do: explain or release.",
 		"forget":                      "say what to do: explain or release.",
-		"release":                     "it needs --config, and --user or --provider.",
-		"release --config " + alone:   "it needs --config, and --user or --provider.",
+		"release":                     "it needs --config <file>, and --user <login> or --provider <id>.",
+		"release --config " + alone:   "it needs --user <login> or --provider <id>.",
 		"release --user x --repo o/r": "mitoshi access release has no flag --repo.",
 		"explain --apply":             "mitoshi access explain has no flag --apply.",
-		"explain --user x":            "it needs --config, --user and --repo.",
+		"explain --user x":            "it needs --config <file> and --repo <owner/name>.",
 		"release --config " + alone + " --user x": "this server keeps the links in its memory",
 	} {
 		if code, out, errs := accessCommand(strings.Fields(args)...); code == 0 || out != "" || !strings.Contains(errs, want) {

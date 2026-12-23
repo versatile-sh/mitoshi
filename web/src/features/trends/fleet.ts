@@ -1,10 +1,11 @@
 import type { Series } from '../../lib/chart'
-import { count, plural, signedDuration, signedPct } from '../../lib/format'
+import { count, signedDuration, signedPct } from '../../lib/format'
 import { ratesOf } from '../../lib/rates'
+import { timesNote } from '../../lib/usual'
 import { asRecord, list, num, numOrNull, str, type Json } from '../../model/read'
 import { readReads, type Reads } from '../performance/reads'
 
-/** Runs, results and durations of one stretch of time; a duration is null when no run of it succeeded. */
+/** Runs, results and durations of one stretch of time; a duration is null when no run of it passed or failed at its first attempt. */
 export type Figures = {
   runs: number
   success: number
@@ -138,9 +139,7 @@ export const resultsOver = (buckets: readonly Bucket[]): Series[] => {
 export const timedNote = (b: Bucket | undefined): string | null => {
   if (!b) return null
   if (b.runs === 0) return 'No run finished in this interval'
-  return b.success === 0
-    ? 'No run succeeded in this interval'
-    : plural(b.success, 'run that succeeded', 'runs that succeeded')
+  return timesNote(b.success + b.failure, b.p50)
 }
 
 /** The results of an interval in words, beside a rate that looks back further than it. */
@@ -148,8 +147,8 @@ export const resultNote = (b: Bucket | undefined): string | null => {
   if (!b) return null
   const decided = b.success + b.failure
   return decided === 0
-    ? 'No run succeeded or failed in this interval'
-    : `${count(b.success)} of ${count(decided)} succeeded in this interval`
+    ? 'No run passed or failed in this interval'
+    : `${count(b.success)} of ${count(decided)} passed in this interval`
 }
 
 /** How many results one point of the success rate looks back on. */

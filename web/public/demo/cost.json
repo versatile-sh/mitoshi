@@ -1,8 +1,8 @@
 {
  "currency": "USD",
- "totals": {"jobs":2519,"minutes":10838,"billable_minutes":29302,"cost_micros":178264000,"self_hosted_minutes":113,"self_hosted_cost_micros":0},
+ "totals": {"jobs":2519,"minutes":10940,"billable_minutes":29433,"cost_micros":178992000,"self_hosted_minutes":113,"self_hosted_cost_micros":0},
  "repositories": [
-  {"repo":"versatile-sh/vtc","jobs":865,"minutes":3879,"billable_minutes":13748,"cost_micros":83210000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
+  {"repo":"versatile-sh/vtc","jobs":865,"minutes":3981,"billable_minutes":13879,"cost_micros":83938000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
   {"repo":"versatile-sh/mobile-app","jobs":92,"minutes":1139,"billable_minutes":8987,"cost_micros":55666000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
   {"repo":"versatile-sh/mitoshi","jobs":311,"minutes":1873,"billable_minutes":1873,"cost_micros":11238000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
   {"repo":"versatile-sh/vxc","jobs":331,"minutes":914,"billable_minutes":1661,"cost_micros":9952000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
@@ -13,7 +13,7 @@
   {"repo":"versatile-sh/docs-site","jobs":14,"minutes":28,"billable_minutes":28,"cost_micros":168000,"self_hosted_minutes":0,"self_hosted_cost_micros":0}
  ],
  "workflows": [
-  {"repo":"versatile-sh/vtc","workflow":"ci","jobs":802,"minutes":3775,"billable_minutes":13644,"cost_micros":82586000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
+  {"repo":"versatile-sh/vtc","workflow":"ci","jobs":802,"minutes":3877,"billable_minutes":13775,"cost_micros":83314000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
   {"repo":"versatile-sh/mobile-app","workflow":"ci","jobs":90,"minutes":1121,"billable_minutes":8807,"cost_micros":54550000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
   {"repo":"versatile-sh/mitoshi","workflow":"ci","jobs":311,"minutes":1873,"billable_minutes":1873,"cost_micros":11238000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
   {"repo":"versatile-sh/vxc","workflow":"ci","jobs":331,"minutes":914,"billable_minutes":1661,"cost_micros":9952000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
@@ -29,37 +29,37 @@
  ],
  "runners": [
   {"runner":"macos","jobs":173,"minutes":1969,"billable_minutes":19690,"cost_micros":122078000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
-  {"runner":"linux","jobs":2166,"minutes":8126,"billable_minutes":8126,"cost_micros":48756000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
-  {"runner":"windows","jobs":155,"minutes":743,"billable_minutes":1486,"cost_micros":7430000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
+  {"runner":"linux","jobs":2166,"minutes":8199,"billable_minutes":8199,"cost_micros":49194000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
+  {"runner":"windows","jobs":155,"minutes":772,"billable_minutes":1544,"cost_micros":7720000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
   {"runner":"self-hosted","jobs":25,"minutes":0,"billable_minutes":0,"cost_micros":0,"self_hosted_minutes":113,"self_hosted_cost_micros":0}
  ],
  "trend": [
   {"day":"2026-12-05","jobs":13,"minutes":61,"billable_minutes":61,"cost_micros":366000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
   {"day":"2026-12-06","jobs":36,"minutes":154,"billable_minutes":492,"cost_micros":2976000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
-  {"day":"2026-12-07","jobs":174,"minutes":780,"billable_minutes":2091,"cost_micros":12724000,"self_hosted_minutes":8,"self_hosted_cost_micros":0},
-  {"day":"2026-12-08","jobs":164,"minutes":729,"billable_minutes":2227,"cost_micros":13626000,"self_hosted_minutes":13,"self_hosted_cost_micros":0},
-  {"day":"2026-12-09","jobs":173,"minutes":668,"billable_minutes":1346,"cost_micros":8120000,"self_hosted_minutes":5,"self_hosted_cost_micros":0},
+  {"day":"2026-12-07","jobs":174,"minutes":789,"billable_minutes":2103,"cost_micros":12790000,"self_hosted_minutes":8,"self_hosted_cost_micros":0},
+  {"day":"2026-12-08","jobs":164,"minutes":737,"billable_minutes":2238,"cost_micros":13686000,"self_hosted_minutes":13,"self_hosted_cost_micros":0},
+  {"day":"2026-12-09","jobs":173,"minutes":675,"billable_minutes":1353,"cost_micros":8162000,"self_hosted_minutes":5,"self_hosted_cost_micros":0},
   {"day":"2026-12-10","jobs":128,"minutes":454,"billable_minutes":1002,"cost_micros":6116000,"self_hosted_minutes":10,"self_hosted_cost_micros":0},
-  {"day":"2026-12-11","jobs":236,"minutes":996,"billable_minutes":3017,"cost_micros":18400000,"self_hosted_minutes":15,"self_hosted_cost_micros":0},
-  {"day":"2026-12-12","jobs":49,"minutes":196,"billable_minutes":577,"cost_micros":3480000,"self_hosted_minutes":5,"self_hosted_cost_micros":0},
+  {"day":"2026-12-11","jobs":236,"minutes":1011,"billable_minutes":3038,"cost_micros":18514000,"self_hosted_minutes":15,"self_hosted_cost_micros":0},
+  {"day":"2026-12-12","jobs":49,"minutes":201,"billable_minutes":583,"cost_micros":3514000,"self_hosted_minutes":5,"self_hosted_cost_micros":0},
   {"day":"2026-12-13","jobs":26,"minutes":102,"billable_minutes":102,"cost_micros":612000,"self_hosted_minutes":0,"self_hosted_cost_micros":0},
   {"day":"2026-12-14","jobs":168,"minutes":827,"billable_minutes":2135,"cost_micros":13054000,"self_hosted_minutes":10,"self_hosted_cost_micros":0},
-  {"day":"2026-12-15","jobs":258,"minutes":1052,"billable_minutes":2478,"cost_micros":14956000,"self_hosted_minutes":16,"self_hosted_cost_micros":0},
-  {"day":"2026-12-16","jobs":267,"minutes":1213,"billable_minutes":3566,"cost_micros":21750000,"self_hosted_minutes":13,"self_hosted_cost_micros":0},
-  {"day":"2026-12-17","jobs":365,"minutes":1560,"billable_minutes":4245,"cost_micros":25880000,"self_hosted_minutes":13,"self_hosted_cost_micros":0},
-  {"day":"2026-12-18","jobs":462,"minutes":2046,"billable_minutes":5963,"cost_micros":36204000,"self_hosted_minutes":5,"self_hosted_cost_micros":0}
+  {"day":"2026-12-15","jobs":258,"minutes":1070,"billable_minutes":2499,"cost_micros":15076000,"self_hosted_minutes":16,"self_hosted_cost_micros":0},
+  {"day":"2026-12-16","jobs":267,"minutes":1232,"billable_minutes":3592,"cost_micros":21892000,"self_hosted_minutes":13,"self_hosted_cost_micros":0},
+  {"day":"2026-12-17","jobs":365,"minutes":1574,"billable_minutes":4263,"cost_micros":25980000,"self_hosted_minutes":13,"self_hosted_cost_micros":0},
+  {"day":"2026-12-18","jobs":462,"minutes":2053,"billable_minutes":5972,"cost_micros":36254000,"self_hosted_minutes":5,"self_hosted_cost_micros":0}
  ],
  "drivers": [
-  {"repo":"versatile-sh/vtc","workflow":"ci","job":"portability","jobs":203,"minutes":1685,"billable_minutes":11554,"cost_micros":70046000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":3929},
-  {"repo":"versatile-sh/mobile-app","workflow":"ci","job":"screens","jobs":30,"minutes":631,"billable_minutes":6310,"cost_micros":39122000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":2194},
-  {"repo":"versatile-sh/mobile-app","workflow":"ci","job":"build-ios","jobs":15,"minutes":223,"billable_minutes":2230,"cost_micros":13826000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":775},
-  {"repo":"versatile-sh/mitoshi","workflow":"ci","job":"layout","jobs":123,"minutes":1086,"billable_minutes":1086,"cost_micros":6516000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":365},
-  {"repo":"versatile-sh/vxc","workflow":"ci","job":"build","jobs":117,"minutes":232,"billable_minutes":979,"cost_micros":5860000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":328},
-  {"repo":"versatile-sh/vtc","workflow":"ci","job":"race","jobs":174,"minutes":881,"billable_minutes":881,"cost_micros":5286000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":296},
-  {"repo":"versatile-sh/vtc","workflow":"ci","job":"test-shard","jobs":116,"minutes":679,"billable_minutes":679,"cost_micros":4074000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":228},
-  {"repo":"versatile-sh/orders-api","workflow":"ci","job":"integration","jobs":86,"minutes":675,"billable_minutes":675,"cost_micros":4050000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":227},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"portability","jobs":203,"minutes":1714,"billable_minutes":11612,"cost_micros":70336000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":3929},
+  {"repo":"versatile-sh/mobile-app","workflow":"ci","job":"screens","jobs":30,"minutes":631,"billable_minutes":6310,"cost_micros":39122000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":2185},
+  {"repo":"versatile-sh/mobile-app","workflow":"ci","job":"build-ios","jobs":15,"minutes":223,"billable_minutes":2230,"cost_micros":13826000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":772},
+  {"repo":"versatile-sh/mitoshi","workflow":"ci","job":"layout","jobs":123,"minutes":1086,"billable_minutes":1086,"cost_micros":6516000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":364},
+  {"repo":"versatile-sh/vxc","workflow":"ci","job":"build","jobs":117,"minutes":232,"billable_minutes":979,"cost_micros":5860000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":327},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"race","jobs":174,"minutes":909,"billable_minutes":909,"cost_micros":5454000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":304},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"test-shard","jobs":116,"minutes":689,"billable_minutes":689,"cost_micros":4134000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":230},
+  {"repo":"versatile-sh/orders-api","workflow":"ci","job":"integration","jobs":86,"minutes":675,"billable_minutes":675,"cost_micros":4050000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":226},
   {"repo":"versatile-sh/web-shop","workflow":"ci","job":"Browser tests","jobs":48,"minutes":585,"billable_minutes":585,"cost_micros":3510000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":196},
-  {"repo":"versatile-sh/vxc","workflow":"ci","job":"test","jobs":140,"minutes":524,"billable_minutes":524,"cost_micros":3144000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":176}
+  {"repo":"versatile-sh/vxc","workflow":"ci","job":"test","jobs":140,"minutes":524,"billable_minutes":524,"cost_micros":3144000,"self_hosted_minutes":0,"self_hosted_cost_micros":0,"share_bps":175}
  ],
  "micros_per_unit": 1000000,
  "prices_version": 0,

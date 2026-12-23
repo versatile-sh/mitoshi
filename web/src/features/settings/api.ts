@@ -1,4 +1,5 @@
 import { api } from '../../api/api'
+import { inTurn } from './inTurn'
 import { readSettings, type SettingsDoc, type SettingsPatch } from './model'
 
 /** What `/api/settings` and `/api/config` say about this server, and what changes them. */
@@ -12,8 +13,12 @@ export const settingsApi = api.injectEndpoints({
       transformResponse: (body: unknown) => readSettings(body),
     }),
     patchSettings: b.mutation<SettingsDoc | null, SettingsPatch>({
-      query: (body) => ({ path: 'settings', method: 'PATCH', body }),
-      transformResponse: (body: unknown) => readSettings(body),
+      queryFn: async (body, _api, _extra, baseQuery) => {
+        const { data, error } = await inTurn(async () =>
+          baseQuery({ path: 'settings', method: 'PATCH', body }),
+        )
+        return error ? { error } : { data: readSettings(data) }
+      },
       onQueryStarted: async (patch, { dispatch, queryFulfilled }) => {
         try {
           const { data } = await queryFulfilled

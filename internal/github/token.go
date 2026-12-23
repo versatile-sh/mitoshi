@@ -39,20 +39,21 @@ func AccountsFile(getenv func(string) string) string {
 	return filepath.Join(dir, "hosts.yml")
 }
 
-// Token finds a token in MITOSHI_TOKEN, GH_TOKEN, GITHUB_TOKEN or `gh auth token`.
-func Token(ctx context.Context) (string, error) {
-	token, _, err := TokenSource(ctx)
+// Token finds a token for the GitHub of apiURL in MITOSHI_TOKEN, GH_TOKEN, GITHUB_TOKEN or `gh auth token`.
+func Token(ctx context.Context, apiURL string) (string, error) {
+	token, _, err := TokenSource(ctx, apiURL)
 	return token, err
 }
 
 // TokenSource is Token that also names where the token came from: an environment variable name or "gh".
-func TokenSource(ctx context.Context) (token, source string, err error) {
+// The gh CLI keeps one token per GitHub, so it is asked for the one of this host and never gives that of another.
+func TokenSource(ctx context.Context, apiURL string) (token, source string, err error) {
 	if v, name := tokenVariable(); name != "" {
 		return v, name, nil
 	}
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, "gh", "auth", "token").Output()
+	out, err := exec.CommandContext(cctx, "gh", "auth", "token", "--hostname", hostOf(WebOf(apiURL))).Output()
 	if err == nil {
 		if v := strings.TrimSpace(string(out)); v != "" {
 			return v, SourceGH, nil

@@ -40,6 +40,7 @@ const local = (status: Partial<GithubStatus>) => {
     connected: true,
     scopes: null,
     rate: null,
+    noLimit: false,
     problem: '',
     tokenPage: 'https://ghes.example.org/settings/tokens',
     ...status,

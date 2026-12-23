@@ -1,8 +1,8 @@
 .landing main {
-  --names: 11rem;
+  --names: 11.5rem;
   --tail: 5.5rem;
   --done: 0.4746;
-  --beside: 4.25rem;
+  --beside: 4.75rem;
   --col: calc(var(--names) + (100% - var(--names) - var(--tail)) * var(--done) + var(--beside));
   position: relative;
   isolation: isolate;
@@ -44,6 +44,7 @@
 .hero-note {
   color: var(--muted);
   font-size: var(--text-label);
+  text-wrap: balance;
 }
 
 @media (min-width: 62rem) {
@@ -62,6 +63,11 @@
   margin-inline: var(--gutter);
   padding-block: var(--space-9);
   border-top: var(--hairline) solid var(--line);
+}
+[data-later]:not(:has(:target)) > section:not(.hero, .works-with) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 60rem;
+  overflow-clip-margin: var(--side);
 }
 .landing main > section > * {
   min-width: 0;
@@ -108,9 +114,6 @@
 }
 .faq details {
   border-top: var(--hairline) solid var(--line);
-}
-.faq details:last-child {
-  border-bottom: var(--hairline) solid var(--line);
 }
 .faq summary {
   display: flex;

@@ -113,20 +113,6 @@ func TestResolveSecrets(t *testing.T) {
 	}
 }
 
-func TestWebBase(t *testing.T) {
-	t.Parallel()
-	tests := map[string]string{
-		"":                                "https://github.com",
-		"https://api.github.com":          "https://github.com",
-		"https://ghe.example.com/api/v3/": "https://ghe.example.com",
-	}
-	for in, want := range tests {
-		if got := WebBase(in); got != want {
-			t.Errorf("webBase(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func TestHostAllowed(t *testing.T) {
 	t.Parallel()
 	if !httpx.HostAllowed("localhost:1", "1") || httpx.HostAllowed("0.0.0.0:1", "1") || httpx.HostAllowed("[fe80::1]:1", "1") {

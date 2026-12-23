@@ -44,6 +44,16 @@ func TestAnalyzeTakesWhatAPersonHasAtHand(t *testing.T) {
 	}
 }
 
+func TestAnalyzeSaysWhereARunOfThisMachineIs(t *testing.T) {
+	api := githubtest.Serve(t).URL
+	for _, word := range []string{"local/calc", "http://127.0.0.1:7788/run/local/calc/71/1"} {
+		code, _, errs := analyzeIn(t, t.TempDir(), api, word)
+		if want := "mitoshi analyze: local/calc is a run of this machine, and GitHub does not know it; mitoshi serve --open shows it, under Runs, Local\n"; code != 1 || errs != want {
+			t.Errorf("%s: exit %d, %q", word, code, errs)
+		}
+	}
+}
+
 func TestAnalyzeSaysWhatIsWrongWithTheWord(t *testing.T) {
 	api, clone, elsewhere := githubtest.Serve(t).URL, githubtest.Clone(t), t.TempDir()
 	for _, tc := range []struct {

@@ -5,6 +5,7 @@ import { HeatGrid, RankBars, TimeSeries } from '../../lib/chart'
 import { count } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { usePrefs } from '../../lib/prefs'
+import { ratesOver } from '../../lib/rates'
 import type { RunSummary } from '../../model/types'
 import { capped, Cell, Segmented, Skeleton } from '../../ui'
 import { usePickedFirst } from '../fleet/pickedFirst'
@@ -36,10 +37,8 @@ type ChartProps = {
 
 type MostProps = ChartProps & { toOf?: (id: string) => string }
 
-const isFinished = (r: RunSummary): boolean => r.status === 'completed'
-
-const nothingOf = (runs: readonly RunSummary[], failed: string): string =>
-  runs.some(isFinished) ? failed : 'No run finished in the range.'
+const nothingOf = (runs: RunSummary[], failed: string): string =>
+  ratesOver(runs).of > 0 ? failed : 'No run passed or failed in the range.'
 
 /** The failed runs of the page by day and kind, or by the hour of the week they happen at. */
 export const OverTime = ({ runs, rows, filter, loading, room, onFilter }: ChartProps) => {

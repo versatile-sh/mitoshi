@@ -73,7 +73,8 @@ func TestLoadConfigJSONUnchanged(t *testing.T) {
 	if _, err := LoadConfig(p); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadConfig(writeFile(t, "bad.json", `{"public_url":"https://x.org","nope":1}`)); err == nil || !strings.Contains(err.Error(), "unknown field") {
+	bad := "{\n\t\"public_url\": \"https://x.org\",\n\t\"listne\": \":8080\"\n}\n"
+	if _, err := LoadConfig(writeFile(t, "bad.json", bad)); err == nil || err.Error() != `bad.json:3: unknown key "listne"; did you mean listen?` {
 		t.Fatalf("json strictness lost: %v", err)
 	}
 }

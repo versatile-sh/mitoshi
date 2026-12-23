@@ -109,6 +109,31 @@ sinks:
 
 `type` is `webhook` (signed JSON), `slack`, `teams`, `generic`, or an incident tool (`incident_io`, `pagerduty`, `opsgenie`) that opens an alert on failure and resolves it when the workflow goes green; set up the incident tools, Prometheus CI metrics and OTLP export as in [EXPORT.md](../EXPORT.md). The URL is a secret, so it is read from the environment variable named by `url_env` and must be `https`. `on` takes `failure`, `regression`, `finding:<severity>`, `broken_test` and `flaky_rate:<0-99>`. Each event is sent once per destination and run attempt, with retries and a signature header; details and the body format are in [CONFIG.md](../CONFIG.md#sinks). [`analyze`](10-cli-tui-mcp.md#tell-the-team-when-a-run-ends) tells the destinations too, from a job of GitHub Actions or with `--notify`.
 
+### Check that a message is from Mitoshi
+
+`secret_env` names the variable with a secret that only Mitoshi and your program know. A `webhook` message is signed with it: the header `X-Versatile-Signature` is made from the secret, the time in `X-Versatile-Timestamp` and the body. In Node.js:
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+export const fromMitoshi = (secret, headers, body) => {
+  const time = headers['x-versatile-timestamp']
+  const want = Buffer.from('sha256=' + createHmac('sha256', secret).update(`${time}.`).update(body).digest('hex'))
+  const got = Buffer.from(headers['x-versatile-signature'] ?? '')
+  return got.length === want.length && timingSafeEqual(got, want) && Math.abs(Date.now() / 1000 - time) < 300
+}
+```
+
+`headers` are those of the request and `body` is what arrived, before anything reads it as JSON. A message older than five minutes is refused, so nobody can send an old one again. When Mitoshi tries again, the message has the same `X-Versatile-Delivery`, so your program can leave the second one out.
+
+To get a message now, while `mitoshi serve` runs, send a test from the **Alerting** page or with a call:
+
+```sh
+curl -X POST -H 'Content-Type: application/json' http://127.0.0.1:7788/api/settings/sinks/webhook-1/test
+```
+
+`webhook-1` is the `name` of the destination or, without one, its kind and its place in the list. The answer has what your program answered.
+
 ## Issues and badges
 
 `issues` names a Jira project where a [new issue about a failed test](27-end-to-end-tests.md#open-an-issue) can open, and `badges` lists the repositories whose [badge](27-end-to-end-tests.md#a-badge-for-a-readme) anybody can see without a login. Both are off until you add them, and both are refused in a file found by name in the working directory: pass the file with `--config`. The keys are in [CONFIG.md](../CONFIG.md#issues).

@@ -32,8 +32,6 @@ func noteNews(ctx context.Context, found trail.Outcome) {
 	}
 }
 
-// LookAtPull asks for the checks of the latest commit at every look, for the pull request itself every 15 seconds, and for the runs of the commit
-// when its checks say more than they do, else every 30 seconds. An answer that did not change costs nothing of the limit of GitHub.
 func (p *prSource) LookAtPull(ctx context.Context, repo string, number int) (model.PRLook, error) {
 	own, renamed := withNews(ctx, func([]byte) time.Duration { return pullAgainAfter })
 	pr, err := p.readPR(own, repo, number)

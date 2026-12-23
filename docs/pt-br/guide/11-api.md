@@ -6,13 +6,41 @@ O painel usa a mesma API JSON que você pode chamar. A referência com todas as 
 
 ## Experimente
 
+Inicie o servidor em um terminal:
+
 ```sh
-mitoshi serve --repo owner/name &
-curl -s "http://127.0.0.1:7788/api/runs?repo=owner/name&limit=5"
-curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0"
+mitoshi serve --repo owner/name
 ```
 
-`attempt=0` quer dizer a última tentativa. O corpo de uma resposta que deu certo é JSON simples, nunca embrulhado.
+Pergunte em outro:
+
+```sh
+api=http://127.0.0.1:7788/api
+curl -s "$api/runs?repo=owner/name&limit=5"
+curl -s "$api/run/diagnosis?repo=owner/name&id=123"
+```
+
+Logo depois do início a lista pode vir vazia por um ou dois segundos, porque o servidor está lendo o repositório: pergunte de novo. `id` é o de uma execução da primeira resposta. `attempt` escolhe uma tentativa da execução; sem ele você recebe a mais nova. Uma resposta é JSON simples, nunca embrulhado.
+
+## Uma chamada para cada pergunta
+
+| Você quer saber | Pergunte |
+|---|---|
+| Quais execuções existem, as mais novas primeiro | `GET /api/runs?repo=owner/name&limit=50` |
+| O mesmo em todos os repositórios que você pode ler, em uma resposta só | `GET /api/fleet/runs?limit=50` |
+| Os jobs e as etapas de uma execução, e quanto cada um levou | `GET /api/run?repo=owner/name&id=123` |
+| Por que uma execução falhou | `GET /api/run/diagnosis?repo=owner/name&id=123` |
+| O mesmo como um pedido para um agente | `GET /api/run/analysis?repo=owner/name&id=123&format=prompt` |
+| O log de um job, como texto. Os ids dos jobs estão na resposta de `/api/run` | `GET /api/run/logs?repo=owner/name&id=123&job=456` |
+| Onde uma palavra aparece nos logs lidos até agora | `GET /api/logs?query=panic%20repo:owner/name` |
+| Quais testes falham, são lentos ou são instáveis | `GET /api/tests?repo=owner/name&since=7d` |
+| Quanto os jobs esperam por uma máquina | `GET /api/queue?repo=owner/name&since=7d` |
+| Quanto as execuções custam | `GET /api/cost?repo=owner/name&since=7d` |
+| O que mudar, com o que isso economiza | `GET /api/tuning?repo=owner/name&since=7d` |
+| Quais pull requests estão vermelhos | `GET /api/prs?repo=owner/name` |
+| Cada mudança na hora em que acontece | `GET /api/stream?repo=owner/name`, com `curl -N` |
+
+`since` e `until` aceitam uma hora (`2026-12-01T00:00:00Z`) ou quanto voltar no tempo (`24h`, `7d`). Uma lista longa vem em páginas: enquanto a resposta traz `next`, há mais, e a mesma chamada com `cursor=` e esse valor busca o resto. `/api/runs` devolve no máximo 200: `until=` com a hora da última busca as mais antigas. `coverage` em uma resposta diz de quantas execuções ou logs ela foi feita. Um servidor do time quer um token em cada chamada: `curl -H "Authorization: Bearer $TOKEN" ...` ([como autorizar uma chamada](#authentication)).
 
 ## Endereços
 
@@ -89,11 +117,13 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 
 ## O quanto uma resposta é recente
 
-Um `GET` é respondido na hora com o que o servidor tem, também depois de um reinício, e o GitHub é consultado por trás da resposta. Só se espera pelo que nunca foi lido, e por no máximo 1,5 segundo por uma execução que ainda andava na última leitura: `GET /api/run` nunca diz que uma execução continua quando o servidor sabe o fim dela. Uma resposta sobre uma execução ou um pull request diz em `at` quando o GitHub a confirmou pela última vez, e em `reading` quantas consultas estão em andamento. Um script que precisa do que o GitHub diz agora envia o cabeçalho `Mitoshi-Read: fresh`: a resposta então vem depois de o GitHub ser consultado. Com `Mitoshi-Read: ahead` o GitHub nunca é consultado: a resposta é o que o servidor tem, ou um `204` vazio com o cabeçalho `Mitoshi-Held: no` quando falta uma parte.
+Um `GET` é respondido na hora com o que o servidor tem, também depois de um reinício, e o GitHub é consultado por trás da resposta. Só se espera pelo que nunca foi lido, no máximo 1,5 segundo pela lista das execuções de um repositório, e o mesmo tempo por uma execução que ainda andava na última leitura: `GET /api/run` nunca diz que uma execução continua quando o servidor sabe o fim dela. Uma resposta sobre uma execução ou um pull request diz em `at` quando o GitHub a confirmou pela última vez, e em `reading` quantas consultas estão em andamento. Um script que precisa do que o GitHub diz agora envia o cabeçalho `Mitoshi-Read: fresh`: a resposta então vem depois de o GitHub ser consultado. Com `Mitoshi-Read: ahead` o GitHub nunca é consultado: a resposta é o que o servidor tem, ou um `204` vazio com o cabeçalho `Mitoshi-Held: no` quando falta uma parte.
 
 ```sh
 curl -s -H 'Mitoshi-Read: fresh' "http://127.0.0.1:7788/api/pr?repo=owner/name&number=42"
 ```
+
+Quando as execuções de um repositório ainda não são conhecidas depois desse tempo, a resposta vem sem elas e diz isso em dois cabeçalhos: `Mitoshi-Unread: pending`, e `Retry-After` com os segundos depois dos quais perguntar de novo. `paused` diz que o limite do GitHub segura a leitura, e `refused` que o GitHub não deu as execuções; sem `Retry-After`, outra tentativa terminaria igual. Uma lista vazia sem `Mitoshi-Unread` quer dizer que o repositório não tem execuções.
 
 ## Erros
 

@@ -8,7 +8,7 @@ O Mitoshi dá três coisas a um agente de código: um servidor MCP só de leitur
 
 `mitoshi mcp` é um servidor MCP pela entrada e saída padrão. Ele fala as versões `2025-11-25`, `2025-06-18` e `2025-03-26` do protocolo e só oferece ferramentas. Quando um cliente se conecta, o servidor diz ao agente qual ferramenta responde a qual pergunta. Todas são marcadas como só de leitura, e nenhuma escreve no GitHub nem no seu repositório.
 
-Ele lê o GitHub com o mesmo token dos outros comandos: `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` e depois `gh auth token`. O token é lido quando a primeira ferramenta é chamada. `--api-url` aponta para o GitHub Enterprise Server.
+Ele lê o GitHub com o mesmo token dos outros comandos: `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` e depois `gh auth token`. O token é lido quando a primeira ferramenta é chamada. `--api-url` aponta para um GitHub Enterprise Server. Sem ela vale o endereço em `GITHUB_API_URL`, senão o github.com.
 
 ### Ferramentas
 
@@ -103,7 +103,7 @@ Para HTTP (`/mcp`), a aba Integrations de Settings mostra os trechos exatos: `cl
 
 Prefira um arquivo de projeto a um arquivo da pessoa, para que o servidor só esteja registrado onde você quer. Nunca ponha um token em um arquivo versionado: ele vem do ambiente ou do `gh`.
 
-Para conferir, abra o agente em um clone de um dos seus repositórios e pergunte por que a última execução falhou. Uma resposta sobre essa execução quer dizer que o servidor e o token funcionam.
+Para conferir, abra o agente em um clone de um dos seus repositórios e pergunte por que a última execução falhou. Uma resposta sobre essa execução quer dizer que o servidor e o token funcionam. Se ela não vier, `mitoshi doctor` nessa pasta [diz o que está errado](10-cli-tui-mcp.md#doctor).
 
 ## Instalação por um agente
 
@@ -123,6 +123,12 @@ Instale a skill no Claude Code:
 mkdir -p ~/.claude/skills/mitoshi-setup && curl -fsSL https://raw.githubusercontent.com/versatile-sh/mitoshi/main/skills/mitoshi-setup/SKILL.md -o ~/.claude/skills/mitoshi-setup/SKILL.md
 ```
 
+A skill `mitoshi` ([skills/mitoshi/SKILL.md](https://github.com/versatile-sh/mitoshi/blob/main/skills/mitoshi/SKILL.md)) é para o dia a dia: diz a um agente qual ferramenta ou comando responde a qual pergunta, como indicar uma execução e quando parar. Instale do mesmo jeito:
+
+```sh
+mkdir -p ~/.claude/skills/mitoshi && curl -fsSL https://raw.githubusercontent.com/versatile-sh/mitoshi/main/skills/mitoshi/SKILL.md -o ~/.claude/skills/mitoshi/SKILL.md
+```
+
 Ou cole este pedido em qualquer agente de código. Leia antes: ele pede a sua aprovação antes que qualquer coisa mude.
 
 ```text
@@ -139,7 +145,7 @@ Até existir uma versão publicada, o instalador compila o código mais novo na 
 
 - MCP: tire a entrada `mitoshi` do arquivo do cliente ou rode `claude mcp remove mitoshi`.
 - Sampler: feche ou reverta o pull request, ou apague do job as duas etapas da action.
-- Skill: apague `~/.claude/skills/mitoshi-setup`.
+- Skills: apague `~/.claude/skills/mitoshi-setup` e `~/.claude/skills/mitoshi`.
 - Programa: apague o programa e o que ele guardou ([remover](02-quick-start-local.md#remove-it)).
 
 ## O que um agente pode e não pode fazer

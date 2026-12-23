@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/github/githubtest"
 )
 
 func statusServer(t *testing.T, scopes *string, code int) (*httptest.Server, *atomic.Int32) {
@@ -59,13 +62,18 @@ func TestStatusFineGrainedTokenHasNoScopes(t *testing.T) {
 	}
 }
 
-func TestStatusTokenWithoutScopes(t *testing.T) {
+func TestAnEmptyListOfScopesCountsOnlyFromATokenThatHasScopes(t *testing.T) {
 	t.Parallel()
-	scopes := ""
-	srv, _ := statusServer(t, &scopes, http.StatusOK)
-	st := NewClient("tok", srv.URL).Status(context.Background(), "gh")
-	if st.Scopes == nil || len(st.Scopes) != 0 {
-		t.Fatalf("scopes = %#v", st.Scopes)
+	for token, counts := range map[string]bool{
+		"ghp_test": true, "gho_test": true, strings.Repeat("0a", 20): true,
+		"github_pat_test": false, "ghs_test": false, "ghu_test": false, "tok": false,
+	} {
+		scopes := ""
+		srv, _ := statusServer(t, &scopes, http.StatusOK)
+		st := NewClient(token, srv.URL).Status(context.Background(), "gh")
+		if !st.Connected || len(st.Scopes) != 0 || (st.Scopes != nil) != counts {
+			t.Errorf("a token like %q: scopes = %#v, want them told: %v", token, st.Scopes, counts)
+		}
 	}
 }
 
@@ -85,6 +93,50 @@ func TestStatusUnreachable(t *testing.T) {
 	st := NewClient("tok", srv.URL).Status(context.Background(), "gh")
 	if st.Connected || st.Problem != "unreachable" {
 		t.Fatalf("status = %+v", st)
+	}
+}
+
+func TestAGitHubThatCountsNoRequestsIsConnected(t *testing.T) {
+	t.Parallel()
+	about := func(code int, body string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/meta" {
+				http.NotFound(w, r)
+				return
+			}
+			w.WriteHeader(code)
+			_, _ = fmt.Fprint(w, body)
+		}
+	}
+	for name, c := range map[string]struct {
+		answer http.HandlerFunc
+		want   Status
+	}{
+		"an Enterprise Server": {func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("X-OAuth-Scopes", "repo, workflow")
+			githubtest.WithoutLimit(w, r)
+		}, Status{Source: "gh", Connected: true, NoLimit: true, Scopes: []string{"repo", "workflow"}}},
+		"an address without an API":   {http.NotFound, Status{Source: "gh", Problem: "http_404"}},
+		"a web page with that name":   {about(http.StatusOK, "<!doctype html><title>Meta</title>"), Status{Source: "gh", Problem: "http_404"}},
+		"an answer without a version": {about(http.StatusOK, `{"domains":{}}`), Status{Source: "gh", Problem: "http_404"}},
+		"a token that it refuses":     {about(http.StatusUnauthorized, `{"message":"Bad credentials"}`), Status{Source: "gh", Problem: "bad_credentials"}},
+		"a server that is in trouble": {about(http.StatusBadGateway, ""), Status{Source: "gh", Problem: "http_502"}},
+		"a server that then goes away": {func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/meta" {
+				panic(http.ErrAbortHandler)
+			}
+			http.NotFound(w, r)
+		}, Status{Source: "gh", Problem: "unreachable"}},
+	} {
+		srv := httptest.NewServer(c.answer)
+		t.Cleanup(srv.Close)
+		got := NewClient("tok", srv.URL).Status(t.Context(), "gh")
+		if (got.Err == nil) != got.Connected {
+			t.Errorf("%s: connected %v with the error %v", name, got.Connected, got.Err)
+		}
+		if got.Err = nil; !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %+v, want %+v", name, got, c.want)
+		}
 	}
 }
 
@@ -147,12 +199,12 @@ func TestTokenSourceOrder(t *testing.T) {
 	t.Setenv("MITOSHI_TOKEN", "")
 	t.Setenv("GH_TOKEN", "b")
 	t.Setenv("GITHUB_TOKEN", "c")
-	tok, src, err := TokenSource(context.Background())
+	tok, src, err := TokenSource(context.Background(), "")
 	if err != nil || tok != "b" || src != "GH_TOKEN" {
 		t.Fatalf("got %q %q %v", tok, src, err)
 	}
 	t.Setenv("MITOSHI_TOKEN", "a")
-	if tok, src, _ := TokenSource(context.Background()); tok != "a" || src != "MITOSHI_TOKEN" {
+	if tok, src, _ := TokenSource(context.Background(), ""); tok != "a" || src != "MITOSHI_TOKEN" {
 		t.Fatalf("got %q %q", tok, src)
 	}
 }
@@ -162,7 +214,7 @@ func TestTokenSourceNone(t *testing.T) {
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")
 	t.Setenv("PATH", t.TempDir())
-	if tok, src, err := TokenSource(context.Background()); err == nil || tok != "" || src != "" {
+	if tok, src, err := TokenSource(context.Background(), ""); err == nil || tok != "" || src != "" {
 		t.Fatalf("got %q %q %v", tok, src, err)
 	}
 }

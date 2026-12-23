@@ -223,17 +223,18 @@ func failedRun(c model.Conclusion) bool {
 	return c == model.ConclusionFailure || c == model.ConclusionTimedOut || c == model.ConclusionCancelled
 }
 
-func (s *Handlers) logTargets(r *http.Request, terms []LogTerm, since, until time.Time, org string) ([]scanRef, bool) {
+func (s *Handlers) logTargets(w http.ResponseWriter, r *http.Request, terms []LogTerm, since, until time.Time, org string) ([]scanRef, bool) {
 	repoTerms := positiveValues(terms, logFacetRepo)
 	wfTerms := positiveValues(terms, logFacetWorkflow)
 	runTerms := positiveValues(terms, logFieldRun)
 	scan := s.scan.or(Scan{PerRepo: logRunsPerRepo, Total: logRunsTotal})
 	var refs []scanRef
 	truncated := false
-	for _, repo := range s.ConfigReposIn(org) {
-		if !anyContains(repoTerms, repo) || !s.CanDo(r, repo, rbac.ActionReadRuns, rbac.ActionExport) {
-			continue
-		}
+	repos := slices.DeleteFunc(slices.Clone(s.ConfigReposIn(org)), func(repo string) bool {
+		return !anyContains(repoTerms, repo) || !s.CanDo(r, repo, rbac.ActionReadRuns, rbac.ActionExport)
+	})
+	s.listed(r.Context(), w, repos...)
+	for _, repo := range repos {
 		var failed, other []model.RunSummary
 		for _, rs := range inRange(s.runs(r.Context(), repo), since, until) {
 			if rs.Status != model.StatusCompleted || !anyContains(wfTerms, rs.Workflow) {
@@ -418,7 +419,7 @@ func (s *Handlers) LogSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sc := &logScan{terms: ParseLogQuery(q), since: since, until: until, limit: limit, facets: map[string]map[string]int{}}
-	refs, truncated := s.logTargets(r, sc.terms, since, until, org)
+	refs, truncated := s.logTargets(w, r, sc.terms, since, until, org)
 	lctx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	runs := s.loadRuns(lctx, refs)

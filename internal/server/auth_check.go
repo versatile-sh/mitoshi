@@ -26,13 +26,14 @@ func MainAuth(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	only := fs.String("provider", "", "the `id` of one provider; without it every provider is tested")
 	asJSON := fs.Bool("json", false, "print the result as JSON")
 	words, code, ok := fs.First("config").Read(args, stdout, stderr)
-	switch {
-	case !ok:
+	if !ok {
 		return code
-	case len(words) != 1 || words[0] != "check":
+	}
+	if len(words) != 1 || words[0] != "check" {
 		return fs.Misuse(stderr, "it is mitoshi auth check, with --config.")
-	case *path == "":
-		return fs.Misuse(stderr, "it needs --config.")
+	}
+	if wrong := fs.Missing("config"); wrong != "" {
+		return fs.Misuse(stderr, wrong)
 	}
 	cfg, err := srvconfig.LoadConfig(*path)
 	if err != nil {

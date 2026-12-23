@@ -57,6 +57,17 @@ func TestStdioFindsTheRunThatIsMeant(t *testing.T) {
 	}
 }
 
+func TestARunIsNamedAtTheGitHubThatIsAsked(t *testing.T) {
+	t.Parallel()
+	const own = "https://github.example.com"
+	for api, web := range map[string]string{"": "https://github.com", own + "/api/v3": own} {
+		got, _, err := (&githubBackend{apiURL: api}).Locate(t.Context(), "http://127.0.0.1:7788/run/o/calc/71")
+		if want := web + "/o/calc/actions/runs/71"; err != nil || got != want {
+			t.Errorf("%q: %s, %v, want %s", api, got, err, want)
+		}
+	}
+}
+
 func TestStdioReadsTheFolderForTheRepository(t *testing.T) {
 	c := startGitHub(t, githubtest.Clone(t))
 	for _, args := range []string{`{}`, `{"workflow":"CI"}`, `{"workflow":"ci.yml"}`, `{"workflow":".github/workflows/ci.yml","repo":"o/calc"}`} {

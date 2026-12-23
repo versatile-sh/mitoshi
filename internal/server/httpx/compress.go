@@ -39,7 +39,6 @@ func (w *compressWriter) send(code int, compress bool) {
 	w.ResponseWriter.WriteHeader(code)
 }
 
-// WriteHeader holds the header of an answer that may be compressed until its first bytes tell the size.
 func (w *compressWriter) WriteHeader(code int) {
 	switch {
 	case w.sent || code < http.StatusOK:
@@ -51,7 +50,6 @@ func (w *compressWriter) WriteHeader(code int) {
 	}
 }
 
-// Write implements io.Writer.
 func (w *compressWriter) Write(p []byte) (int, error) {
 	if !w.sent {
 		code := max(w.held, http.StatusOK)
@@ -63,7 +61,6 @@ func (w *compressWriter) Write(p []byte) (int, error) {
 	return w.ResponseWriter.Write(p)
 }
 
-// FlushError sends what was written so far.
 func (w *compressWriter) FlushError() error {
 	if !w.sent {
 		w.send(max(w.held, http.StatusOK), false)
@@ -76,7 +73,6 @@ func (w *compressWriter) FlushError() error {
 	return http.NewResponseController(w.ResponseWriter).Flush()
 }
 
-// Unwrap gives the writer below to http.ResponseController.
 func (w *compressWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (w *compressWriter) finish() {

@@ -134,7 +134,10 @@ func stamp(dir string) string {
 
 func read(dir string) (*image, error) {
 	root, err := os.OpenRoot(dir)
-	if err != nil {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, errors.New("there is no folder " + dir)
+	case err != nil:
 		return nil, errors.New("the folder cannot be read")
 	}
 	defer func() { _ = root.Close() }()

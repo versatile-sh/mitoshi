@@ -109,10 +109,10 @@ const Answers = ({ name, sure, doing, q }: AnswersProps) => {
         q.keep()
       }}
     >
-      <Button disabled={busy} onClick={() => void q.go()}>
-        {busy ? doing : sure}
+      <Button busy={busy} busyLabel={doing} onClick={() => void q.go()}>
+        {sure}
       </Button>
-      <Button variant="ghost" disabled={busy} onClick={q.keep}>
+      <Button variant="ghost" busy={busy} onClick={q.keep}>
         Keep
       </Button>
     </span>

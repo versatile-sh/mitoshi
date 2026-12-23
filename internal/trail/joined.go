@@ -142,7 +142,6 @@ func (a *answer) rest() time.Duration {
 	return min(time.Duration(most)*restPer, restMost)
 }
 
-// waits says whether the reader of a is told later. An answer waits for all of its checks; one over many repositories waits a second for them when something changed, as there is always one more that is checked, and is read again every five seconds at most.
 func (b *Board) waits(a *answer, now time.Time) bool {
 	checks := len(a.waiting) > 0
 	if !a.changed || len(a.sets) == 0 {

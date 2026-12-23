@@ -7,6 +7,7 @@ const connected: GithubStatus = {
   connected: true,
   scopes: null,
   rate: null,
+  noLimit: false,
   problem: '',
   tokenPage: '',
 }

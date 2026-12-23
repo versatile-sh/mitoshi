@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/term"
 
 	"github.com/versatile-sh/mitoshi/internal/cli"
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/local"
 )
 
@@ -22,7 +23,7 @@ func ServerVersion() string { return version }
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := cli.New("mcp", "", "Answers an AI agent about runs over the Model Context Protocol on stdin and stdout. The agent starts it; it is not for a person.").
 		Example("claude mcp add mitoshi -- mitoshi mcp", "let Claude Code start it; other agents take the command mitoshi with the argument mcp")
-	apiURL := fs.String("api-url", "", "GitHub API `URL`, for GitHub Enterprise Server")
+	apiURL := fs.String("api-url", "", "GitHub API `URL`, for GitHub Enterprise Server (default $GITHUB_API_URL, else the one of github.com)")
 	server := fs.String("server", "", "`URL` of the server on this machine that lists this connection (default $MITOSHI_SERVER, else "+local.DefaultServer+")")
 	noReport := fs.Bool("no-report", false, "do not tell the local server about this connection")
 	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
@@ -40,7 +41,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if term.IsTerminal(os.Stdin.Fd()) {
 		_, _ = fmt.Fprint(stderr, forPeople)
 	}
-	return ended(stderr, serveWith(ctx, os.Stdin, stdout, &githubBackend{apiURL: *apiURL, dir: "."}, version, rep))
+	return ended(stderr, serveWith(ctx, os.Stdin, stdout, &githubBackend{apiURL: github.APIURL(*apiURL, os.Getenv), dir: "."}, version, rep))
 }
 
 func ended(stderr io.Writer, err error) int {

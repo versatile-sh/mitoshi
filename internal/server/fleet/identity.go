@@ -56,7 +56,11 @@ func IdentityOf(orgs *github.OrgTokens, source string, hasToken bool, remaining 
 			lctx, cancel := context.WithTimeout(ctx, identityLookupTimeout)
 			defer cancel()
 			if q, ok, err := orgs.QuotaFor(lctx, github.OwnerOf(repo)); err == nil && ok {
-				return IdentityView{Kind: "app", Name: fmt.Sprintf("%s (%d)", orgs.Slug(), orgs.AppID()), Remaining: &q.Remaining, Limit: &q.Limit, ResetAt: &q.ResetAt}
+				v := IdentityView{Kind: "app", Name: fmt.Sprintf("%s (%d)", orgs.Slug(), orgs.AppID())}
+				if q.Limit > 0 {
+					v.Remaining, v.Limit, v.ResetAt = &q.Remaining, &q.Limit, &q.ResetAt
+				}
+				return v
 			}
 		}
 		if !hasToken {

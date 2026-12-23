@@ -46,16 +46,27 @@ type lookLine struct {
 
 func viewPiece(repo string, k watchKey) string { return "view|" + viewKey(strings.ToLower(repo), k) }
 
-func turnPiece(repo string, k watchKey) string { return "turn|" + viewKey(strings.ToLower(repo), k) }
+func viewEndsPiece(repo string, k watchKey) string {
+	return "view-ends|" + viewKey(strings.ToLower(repo), k)
+}
 
 func pieceFor(ctx context.Context, repo string, k watchKey) string {
 	if model.StepsAside(ctx) {
-		return turnPiece(repo, k)
+		return viewEndsPiece(repo, k)
 	}
 	return viewPiece(repo, k)
 }
 
 func listPiece(repo string) string { return "runs|" + strings.ToLower(repo) }
+
+func movesPiece(repo string) string { return "runs-moves|" + strings.ToLower(repo) }
+
+func listPieceFor(ctx context.Context, repo string) string {
+	if model.StepsAside(ctx) {
+		return movesPiece(repo)
+	}
+	return listPiece(repo)
+}
 
 func (p *Poller) checked(ctx context.Context, repo, piece string, found trail.Outcome) {
 	if p.opt.OnChecked != nil {
@@ -131,17 +142,17 @@ func (p *Poller) lookAtViews(q *lookLine) {
 		l := q.waiting[0]
 		q.waiting = q.waiting[1:]
 		p.lookMu.Unlock()
-		found, turned := p.lookAtView(q.places, l)
+		found, ended := p.lookAtView(q.places, l)
 		l.r.mu.Lock()
 		l.w.looking, l.w.lookedAt = false, p.now()
 		l.w.answerLocked()
 		l.r.mu.Unlock()
 		p.checked(context.Background(), l.r.name, viewPiece(l.r.name, l.w.key), found)
-		p.checked(context.Background(), l.r.name, turnPiece(l.r.name, l.w.key), turned)
+		p.checked(context.Background(), l.r.name, viewEndsPiece(l.r.name, l.w.key), ended)
 	}
 }
 
-func (p *Poller) lookAtView(places chan struct{}, l look) (found, turned trail.Outcome) {
+func (p *Poller) lookAtView(places chan struct{}, l look) (found, ended trail.Outcome) {
 	life := p.life()
 	if life == nil {
 		return trail.Failed, trail.Failed
@@ -155,7 +166,7 @@ func (p *Poller) lookAtView(places chan struct{}, l look) (found, turned trail.O
 	ctx, cancel := context.WithTimeout(github.Waiting(life), lookPatience)
 	defer cancel()
 	l.r.mu.Lock()
-	news, turns := l.w.news, l.w.turns
+	news, ends := l.w.news, l.w.ends.n
 	l.r.mu.Unlock()
 	if err := p.refreshWatch(ctx, l.r, l.w, l.mode); err != nil {
 		p.noteError(l.r, err)
@@ -163,13 +174,7 @@ func (p *Poller) lookAtView(places chan struct{}, l look) (found, turned trail.O
 	}
 	l.r.mu.Lock()
 	defer l.r.mu.Unlock()
-	if l.w.news != news {
-		found = trail.Changed
-	}
-	if l.w.turns != turns {
-		turned = trail.Changed
-	}
-	return found, turned
+	return outcomeOf(l.w.news != news), outcomeOf(l.w.ends.n != ends)
 }
 
 type viewRead struct {
@@ -180,8 +185,6 @@ type viewRead struct {
 	left  bool
 }
 
-// readView reads w for the answer under ctx. The read is the poller's own: it goes on when the time of that answer is over,
-// who asks for the same meanwhile joins it, and the reader of the answer is told once it is done.
 func (p *Poller) readView(ctx context.Context, r *repoState, w *watch, now bool) error {
 	b := p.beginView(ctx, r, w, now)
 	select {
@@ -320,16 +323,22 @@ func (p *Poller) wantsJobs(r *repoState) bool {
 
 func (p *Poller) endLook(r *repoState, seen listState) {
 	r.mu.Lock()
-	found := trail.Same
-	switch {
-	case r.listings == seen.listings:
-		found = trail.Failed
-	case r.runsRev != seen.rev:
-		found = trail.Changed
+	rows, moves := trail.Failed, trail.Failed
+	if r.listings != seen.listings {
+		rows, moves = outcomeOf(r.runsRev != seen.rev), outcomeOf(r.moves.take())
 	}
 	r.looking, r.glance, r.lookedAt = false, false, p.now()
+	r.endListLocked()
 	r.mu.Unlock()
-	p.checked(context.Background(), r.name, listPiece(r.name), found)
+	p.checked(context.Background(), r.name, listPiece(r.name), rows)
+	p.checked(context.Background(), r.name, movesPiece(r.name), moves)
+}
+
+func outcomeOf(changed bool) trail.Outcome {
+	if changed {
+		return trail.Changed
+	}
+	return trail.Same
 }
 
 func sameRun(a, b model.Run) bool {
@@ -355,13 +364,13 @@ func (p *Poller) Lend(ctx context.Context, repo string) (rows []model.RunSummary
 	}
 	rows = p.held(r)
 	full = len(rows) >= p.listLimit()
-	piece, may := listPiece(r.name), !github.HeldOnly(ctx) && p.onDemand(r) && p.mayLook(r)
+	piece, may := listPieceFor(ctx, r.name), !github.HeldOnly(ctx) && p.onDemand(r) && p.mayLook(r)
 	gap, now := p.stretched(listLookGap), p.now()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	trail.Used(ctx, piece, r.syncedAt)
 	if !r.looking {
-		if !may || !r.hasRuns || r.actions == actionsNone || now.Sub(r.syncedAt) < gap || now.Sub(r.lookedAt) < gap {
+		if !may || p.unlistedLocked(r) || r.actions == actionsNone && !r.actionsDueLocked(now) || now.Sub(r.syncedAt) < gap || now.Sub(r.lookedAt) < gap {
 			return rows, full
 		}
 		r.looking = true

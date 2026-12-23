@@ -288,7 +288,7 @@ func (p *Poller) hookRun(r *repoState, run model.Run) {
 	r.mu.Lock()
 	rows := p.applyLocked(r, run)
 	r.mu.Unlock()
-	p.finishHook(r, run.SHA, rows)
+	p.finishHook(r, run.SHA, rows, !known || !sameEnds(old, run))
 }
 
 func (p *Poller) hookJob(r *repoState, ref model.RunRef, job model.Job) {
@@ -302,20 +302,21 @@ func (p *Poller) hookJob(r *repoState, ref model.RunRef, job model.Job) {
 		p.wantList(r)
 		return
 	}
+	old := run
 	run.Jobs = mergeJob(run.Jobs, job)
 	run.MarkJobs()
 	run = p.settle(r, run)
 	r.mu.Lock()
 	rows := p.applyLocked(r, run)
 	r.mu.Unlock()
-	p.finishHook(r, run.SHA, rows)
+	p.finishHook(r, run.SHA, rows, !sameEnds(old, run))
 }
 
-func (p *Poller) finishHook(r *repoState, sha string, rows []model.RunSummary) {
+func (p *Poller) finishHook(r *repoState, sha string, rows []model.RunSummary, ended bool) {
 	if rows != nil && p.storeRows(r, rows) {
 		p.tellList(r)
 	}
-	p.tellCommit(r, sha)
+	p.tellCommit(r, sha, ended)
 	p.signal(r)
 }
 
@@ -370,19 +371,11 @@ func (p *Poller) applyLocked(r *repoState, run model.Run) []model.RunSummary {
 			w.done, w.finalPending, w.completed = false, false, false
 		}
 	}
-	row := model.RunSummary{RunRef: run.RunRef, Number: run.Number, Workflow: run.Workflow, Status: run.Status, Conclusion: run.Conclusion}
-	if p.v != nil {
-		row = p.v.Summary(run)
-	}
+	row := p.rowLocked(r, run)
 	if row.CreatedAt.IsZero() {
 		row.CreatedAt = run.CreatedAt
 	}
-	if row.JobsTotal == 0 {
-		if c, ok := r.counts[run.RunRef]; ok {
-			row.JobsDone, row.JobsTotal, row.QueueS, row.MaxQueueS = c.done, c.total, c.queueS, c.maxQueueS
-		}
-	}
-	r.remember(row, false, p.now().Add(p.tuning.Load().Reconcile))
+	p.rememberLocked(r, run, &row, false, p.now().Add(p.tuning.Load().Reconcile))
 	p.notice(r, unsettled{run: run})
 	if !r.hasRuns {
 		return nil

@@ -8,18 +8,22 @@ type ChipBase = { icon?: IconName; children: ReactNode }
 export type ChipProps = ChipBase &
   ({ onRemove?: undefined; removeLabel?: undefined } | { onRemove: () => void; removeLabel: string })
 
-/** A short monospace reference such as a branch or a commit; it truncates instead of growing. With `onRemove` it becomes a pill with a remove button named by `removeLabel`. */
+const ChipText = ({ children }: { children: ReactNode }) => (
+  <Tooltip title={children} whenCut>
+    {(bind) => (
+      <span {...bind} className="chip-text truncate">
+        {children}
+      </span>
+    )}
+  </Tooltip>
+)
+
+/** A short monospace reference such as a branch or a commit; it truncates instead of growing, and then its tooltip says all of it. With `onRemove` it becomes a pill with a remove button named by `removeLabel`. */
 export const Chip = ({ icon, children, onRemove, removeLabel }: ChipProps) =>
   onRemove ? (
     <span className="chip is-removable">
       {icon ? <Icon name={icon} size={12} /> : null}
-      <Tooltip title={children} whenCut>
-        {(bind) => (
-          <span {...bind} className="chip-text truncate">
-            {children}
-          </span>
-        )}
-      </Tooltip>
+      <ChipText>{children}</ChipText>
       <button type="button" className="chip-x" aria-label={removeLabel} onClick={onRemove}>
         <Icon name="x" size={12} />
       </button>
@@ -27,9 +31,7 @@ export const Chip = ({ icon, children, onRemove, removeLabel }: ChipProps) =>
   ) : (
     <span className="chip">
       {icon ? <Icon name={icon} size={12} /> : null}
-      <span className="chip-text truncate" title={typeof children === 'string' ? children : undefined}>
-        {children}
-      </span>
+      <ChipText>{children}</ChipText>
     </span>
   )
 

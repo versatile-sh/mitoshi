@@ -183,6 +183,30 @@ func (j jobSpec) saving(restore string, save float64, slower ...stepSpec) jobSpe
 	return j
 }
 
+type missSpec struct {
+	job  string
+	on   string
+	step string
+	s    float64
+}
+
+func missing(all []jobSpec, misses ...missSpec) []jobSpec {
+	out := slices.Clone(all)
+	for i := range out {
+		for _, m := range misses {
+			if out[i].base() != m.job || m.on != "" && !slices.Contains(out[i].labels, m.on) {
+				continue
+			}
+			for _, s := range out[i].steps {
+				if strings.HasPrefix(s.name, m.step+"@") {
+					out[i].cold = append(out[i].cold, stepSpec{s.name, m.s})
+				}
+			}
+		}
+	}
+	return out
+}
+
 func (j jobSpec) withoutCache() jobSpec {
 	j.steps = slices.Clone(j.steps)
 	for i, s := range j.steps {

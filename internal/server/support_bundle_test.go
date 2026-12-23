@@ -148,7 +148,7 @@ func TestTheCommandWritesOneNewPrivateFile(t *testing.T) {
 	if !strings.Contains(parts["checks.json"], `"found": "every one the configuration names could be read"`) {
 		t.Errorf("checks:\n%s", parts["checks.json"])
 	}
-	if code, _, errs = run("--config", config, "--out", file); code != 1 || !strings.Contains(errs, "exists") {
+	if code, _, errs = run("--config", config, "--out", file); code != 1 || !strings.Contains(errs, "support-bundle: "+file+" is there already; give --out another name\n") {
 		t.Fatalf("a file that exists: exit %d, %s", code, errs)
 	}
 	if code, out, errs = run("--config", config, "--out", "-"); code != 0 || !strings.HasPrefix(out, "PK") || !strings.Contains(errs, "configuration") {
@@ -158,8 +158,13 @@ func TestTheCommandWritesOneNewPrivateFile(t *testing.T) {
 	if code, out, errs = run("--config", config, "--out", "-"); code != 0 || !strings.Contains(errs, "secrets        problem") {
 		t.Fatalf("a secret that is missing: exit %d, %s", code, errs)
 	}
-	for _, args := range [][]string{{}, {"--config", config}, {"--out", file}, {"--config", config, "--out", file, "more"}} {
-		if code, _, errs = run(args...); code != 2 || !strings.Contains(errs, "it needs --config and --out.") {
+	for want, args := range map[string][]string{
+		"it needs --config <file> and --out <file>.": {},
+		"it needs --out <file>.":                     {"--config", config},
+		"it needs --config <file>.":                  {"--out", file},
+		`it takes only flags, and "more" is none.`:   {"--config", config, "--out", file, "more"},
+	} {
+		if code, _, errs = run(args...); code != 2 || !strings.Contains(errs, want) {
 			t.Errorf("%q: exit %d, %s", args, code, errs)
 		}
 	}

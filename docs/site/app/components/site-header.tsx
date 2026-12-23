@@ -65,7 +65,7 @@ export function SiteHeader({ docs = false, leading, ...props }: ComponentProps<'
               <MagnifyingGlass /> {text.searchDocs}
             </button>
           )}
-          <button type="button" className="icon-button" aria-label={text.search} {...search}>
+          <button type="button" className="icon-button" aria-label={text.search} title={text.search} {...search}>
             <MagnifyingGlass />
           </button>
           <a className="icon-button site-source" href={repoUrl} aria-label="GitHub" title="GitHub">

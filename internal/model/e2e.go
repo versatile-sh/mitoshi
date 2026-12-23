@@ -340,8 +340,7 @@ type E2EFailureGroup struct {
 }
 
 // E2ERun is the merged report of one tool in one run attempt: the whole suite, of which StartedAt, DurationMS and Ran tell only what this attempt ran.
-// Limited says the source cannot show attempts, steps or media; Status is passed, failed, timed_out or interrupted, empty when the tool reported none.
-// TestsCut and SpecsCut count what an answer left out of the two lists, which Totals has. Readers is the digest of the extensions' test readers it was read with.
+// Limited says the source cannot show attempts, steps or media; Status is passed, failed, timed_out or interrupted, empty when the tool reported none. TestsCut and SpecsCut count what an answer left out of the two lists, which Totals has. Readers is the digest of the extensions' test readers it was read with.
 type E2ERun struct {
 	Framework   string       `json:"framework"`
 	Version     string       `json:"version,omitempty"`
@@ -383,9 +382,7 @@ type E2ERunTests struct {
 }
 
 // E2ERunReport is the answer of GET /api/run/e2e: one entry per tool, empty when the run has no browser test report.
-// CanReadDetail says the caller may open errors, steps and media; Machines is there while the run goes, empty until one reported, and nil once it ended.
-// BaseBranch is what the failed tests were compared with, empty without one or without earlier results on it. Jira is where the configuration
-// lets a person open an issue beside GitHub.
+// CanReadDetail says the caller may open errors, steps and media; Machines is there while the run goes, empty until one reported, and nil once it ended. BaseBranch is what the failed tests were compared with, empty without one or without earlier results on it. Jira is where the configuration lets a person open an issue beside GitHub.
 type E2ERunReport struct {
 	Repo          string         `json:"repo"`
 	RunID         int64          `json:"run_id"`
@@ -458,8 +455,7 @@ const (
 )
 
 // E2ERunSummary is one tool's result in one run attempt, with at most MaxListedProjects names in Projects. Totals counts the tests the attempt ran,
-// Carried those it only kept, and Specs the files of the report; Partial says tests are missing from it: a lost shard, files never started, failures only.
-// OS has the systems of the jobs of the whole run, for a report does not say on which of them a test ran.
+// Carried those it only kept, and Specs the files of the report; Partial says tests are missing from it: a lost shard, files never started, failures only. OS has the systems of the jobs of the whole run, for a report does not say on which of them a test ran.
 type E2ERunSummary struct {
 	Repo       string     `json:"repo"`
 	RunID      int64      `json:"run_id"`
@@ -835,8 +831,7 @@ type E2ETestFact struct {
 }
 
 // E2EWindow selects stored runs of one repository, newest first; zero times and empty strings or lists do not filter.
-// Runs caps the run attempts, Tests keeps only these test ids in E2EFacts, and Whole gives there the result of the whole suite, also what an attempt kept.
-// Framework keeps one tool; Project and Tag keep the runs of a tool that have it, and in E2EFacts only the tests with it.
+// Runs caps the run attempts, Tests keeps only these test ids in E2EFacts, and Whole gives there the result of the whole suite, also what an attempt kept. Framework keeps one tool; Project and Tag keep the runs of a tool that have it, and in E2EFacts only the tests with it.
 type E2EWindow struct {
 	Since     time.Time
 	Until     time.Time

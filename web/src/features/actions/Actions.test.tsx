@@ -8,7 +8,7 @@ import { job, view } from '../run/testViews'
 import type { ActionDialogProps } from './ActionDialog'
 import type { Gate } from './derive'
 import { RunActions, RunButtons, RunMenuItems, type RunDialog } from './RunActions'
-import { PrButtons } from './PrActions'
+import { PrButtons, PrMenuItems } from './PrActions'
 import { RunConfirm } from './RunConfirm'
 import type { RunAsk } from './runQuestion'
 import type { ActionStatus } from './types'
@@ -390,5 +390,56 @@ describe('PrButtons', () => {
 
   it('disables Merge when the repository allows no method', () => {
     expect(prHtml(ready, open, [])).toMatch(/<button[^>]*disabled=""[^>]*>[^]*Merge/)
+  })
+})
+
+const prMenuHtml = (
+  pr: Parameters<typeof PrButtons>[0]['pr'],
+  gate: Gate,
+  flags: Partial<Parameters<typeof PrMenuItems>[0]> = {},
+): string =>
+  renderToStaticMarkup(
+    <PrMenuItems
+      pr={pr}
+      gate={gate}
+      methods={['merge', 'squash']}
+      onApprove={noop}
+      onMerge={noop}
+      href="https://github.com/o/r/pull/7"
+      close={noop}
+      {...flags}
+    />,
+  )
+
+const notesOf = (html: string): string[] =>
+  [...html.matchAll(/<p class="gh-note">([^<]*)<\/p>/g)].map(([, text]) => text ?? '')
+
+describe('PrMenuItems', () => {
+  const ready = { state: 'open' as const, draft: false, checks }
+
+  it('holds everything the buttons do, one item for each way to merge, and the way to GitHub', () => {
+    const html = prMenuHtml(ready, open)
+    for (const item of ['Approve', 'Create a merge commit', 'Squash and merge', 'Open on GitHub'])
+      expect(html).toContain(item)
+    expect(html).not.toContain('disabled=""')
+    expect(notesOf(html)).toEqual([])
+  })
+
+  it('greys out what is not allowed and says why where a finger can read it', () => {
+    const html = prMenuHtml({ ...ready, draft: true }, open)
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<button)[^])*Merge/)
+    expect(notesOf(html)).toEqual(['The pull request is a draft: mark it ready for review first.'])
+  })
+
+  it('says one reason once when it stands for both', () => {
+    const html = prMenuHtml(ready, locked)
+    expect(html.match(/disabled=""/g)).toHaveLength(2)
+    expect(notesOf(html)).toEqual(['Needs the maintainer role'])
+  })
+
+  it('leaves out approving while the server has it off, and ends with what the page adds', () => {
+    const html = prMenuHtml(ready, open, { canApprove: false, more: () => <a>Service logs</a> })
+    expect(html).not.toContain('Approve')
+    expect(html.indexOf('Service logs')).toBeGreaterThan(html.indexOf('Open on GitHub'))
   })
 })

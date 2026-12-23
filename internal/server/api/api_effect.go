@@ -238,7 +238,7 @@ func (s *Handlers) AlertEffect(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	repos, ok := s.readableRepos(w, r, org, rbac.ActionReadRuns, rbac.ActionReadAnalysis)
+	repos, ok := s.listedRepos(w, r, org, rbac.ActionReadRuns, rbac.ActionReadAnalysis)
 	if !ok {
 		return
 	}
@@ -398,7 +398,7 @@ func (s *Handlers) TryAlert(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	repos, ok := s.readableRepos(w, r, org, rbac.ActionReadRuns, rbac.ActionReadAnalysis)
+	repos, ok := s.listedRepos(w, r, org, rbac.ActionReadRuns, rbac.ActionReadAnalysis)
 	if !ok {
 		return
 	}

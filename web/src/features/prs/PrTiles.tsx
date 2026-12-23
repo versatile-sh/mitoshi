@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { duration, plural, usd } from '../../lib/format'
+import { duration, plural, span, usd } from '../../lib/format'
 import { Delta, Stat, StatGrid, Tip, type SeeAll, type StatTone } from '../../ui'
 import { againstBase, type BaseDelta, type ToGreen, type WorkflowDelta } from './baseline'
 import { rollupParts, rollupSummary, type PullFigures } from './derive'
@@ -86,10 +86,6 @@ const longestRun = (wall: PullFigures['wall'], delta: BaseDelta | null): ReactNo
   return wall.runs > 1 ? `${wall.workflow}, the longest of ${plural(wall.runs, 'run')}` : wall.workflow
 }
 
-const DAY_S = 86_400
-
-const long = (s: number): string => (s >= 2 * DAY_S ? `${Math.round(s / DAY_S)}d` : duration(s))
-
 const greenNote = (green: ToGreen): string => {
   if (green === 'reading') return 'Reading when it was opened'
   if (green === null) return 'Not every check passed'
@@ -138,7 +134,7 @@ export const PrTimes = ({ figures, delta, green }: PrTimesProps) => {
         id="pr-green"
         title="Time to green"
         info="From the opening of the pull request until every check of its latest commit had passed."
-        value={known ? long(known.seconds) : '–'}
+        value={known ? span(known.seconds) : '–'}
         sub={greenNote(green)}
         menu={{ data: { to_green_s: known?.over ? known.seconds : null } }}
       />

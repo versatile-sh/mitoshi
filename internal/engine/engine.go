@@ -42,8 +42,8 @@ const latestCap = 4096
 type summaryOf struct {
 	findings int
 	top      string
-	cost     *float64
-	earlier  []model.Job
+	bill     []cost.Billed
+	before   []cost.Billed
 }
 
 type latestSummaries struct {
@@ -52,13 +52,18 @@ type latestSummaries struct {
 	order []model.RunRef
 }
 
-func (l *latestSummaries) put(ref model.RunRef, a model.Analysis, usd *float64, earlier []model.Job) {
+// Worst is the severity of the most severe of the findings, empty when there is none.
+func Worst(findings []model.Finding) string {
 	top := ""
-	for _, f := range a.Findings {
+	for _, f := range findings {
 		if top == "" || model.SeverityRank(f.Severity) > model.SeverityRank(top) {
 			top = f.Severity
 		}
 	}
+	return top
+}
+
+func (l *latestSummaries) put(ref model.RunRef, a model.Analysis, bill, before []cost.Billed) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.byRun == nil {
@@ -71,7 +76,7 @@ func (l *latestSummaries) put(ref model.RunRef, a model.Analysis, usd *float64, 
 		}
 		l.order = append(l.order, ref)
 	}
-	l.byRun[ref] = summaryOf{findings: len(a.Findings), top: top, cost: usd, earlier: earlier}
+	l.byRun[ref] = summaryOf{findings: len(a.Findings), top: Worst(a.Findings), bill: bill, before: before}
 }
 
 func (l *latestSummaries) get(ref model.RunRef) (summaryOf, bool) {
@@ -130,10 +135,35 @@ func (e *Engine) ConfigDigest() string {
 
 // Price is what the jobs of this attempt of run cost with the prices of now, nil when it has none.
 func (e *Engine) Price(run model.Run, now time.Time) *float64 {
+	return e.PriceOf(cost.BillOf(run.Ran(), now))
+}
+
+// PriceOf is what a bill comes to with the prices of now, nil when nothing was billed.
+func (e *Engine) PriceOf(bill []cost.Billed) *float64 {
 	e.detMu.RLock()
 	t := e.Prices
 	e.detMu.RUnlock()
-	return t.Run(run, now)
+	return t.Of(bill)
+}
+
+// Bill is what the jobs of this attempt of run are billed for, and what those of the attempts before it were as far as they are known.
+// What run does not say of them comes from its latest View.
+func (e *Engine) Bill(run model.Run) (own, before []cost.Billed) {
+	now := e.now()
+	own, before = cost.BillOf(run.Ran(), now), cost.BillOf(jobsBefore(run), now)
+	if v, ok := e.latest.get(run.RunRef); ok {
+		before = cost.Fuller(before, v.before)
+		if len(run.Jobs) == 0 {
+			own = v.bill
+		}
+	}
+	return own, before
+}
+
+// Analysed reports whether the latest analysis of ref is known, so that Summary has its findings.
+func (e *Engine) Analysed(ref model.RunRef) bool {
+	_, ok := e.latest.get(ref)
+	return ok
 }
 
 // View reads what it needs beside run at the same time, runs every detector and builds the RunView.
@@ -155,9 +185,9 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 	analysis.Config = cfg.Digest
 	known := run
 	known.Earlier = got.earlier
-	earlier := jobsBefore(known)
+	before := cost.BillOf(jobsBefore(known), in.Now)
 	if run.Attempt > 1 && len(got.earlier) == run.Attempt-1 {
-		analysis.Totals.EarlierUSD = e.Price(model.Run{Jobs: earlier}, in.Now)
+		analysis.Totals.EarlierUSD = e.PriceOf(before)
 	}
 	analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, notes...)
 	if e.Store != nil {
@@ -166,7 +196,7 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 			e.sourceError("store", err)
 		}
 	}
-	e.latest.put(run.RunRef, analysis, e.Price(whole(run, earlier), e.now()), earlier)
+	e.latest.put(run.RunRef, analysis, cost.BillOf(run.Ran(), e.now()), before)
 	rv := view.Build(in, analysis.Findings)
 	rv.Analysis = analysis
 	rv.Diagnosis = in.Diagnosis
@@ -205,17 +235,14 @@ func (e *Engine) Summary(run model.Run) model.RunSummary {
 		}
 	}
 	s.QueueS = firstStartWait(run)
-	earlier := jobsBefore(run)
 	if v, ok := e.latest.get(run.RunRef); ok {
-		s.Findings, s.TopSeverity, s.CostUSD = v.findings, v.top, v.cost
-		if len(v.earlier) > len(earlier) {
-			earlier = v.earlier
-		}
+		s.Findings, s.TopSeverity = v.findings, v.top
 	}
 	if len(run.Jobs) > 0 {
-		s.CostUSD = e.Price(whole(run, earlier), now)
 		s.MaxQueueS = longestWait(run, now)
 	}
+	bill, before := e.Bill(run)
+	s.CostUSD = e.PriceOf(slices.Concat(before, bill))
 	return s
 }
 
@@ -223,17 +250,9 @@ func jobsBefore(run model.Run) []model.Job {
 	attempts := run.Attempts()
 	var out []model.Job
 	for _, a := range attempts[:len(attempts)-1] {
-		for _, j := range a.Jobs {
-			j.Steps = nil
-			out = append(out, j)
-		}
+		out = append(out, a.Jobs...)
 	}
 	return out
-}
-
-func whole(run model.Run, earlier []model.Job) model.Run {
-	run.Jobs = slices.Concat(earlier, run.Ran())
-	return run
 }
 
 func (e *Engine) refClass(run model.Run) string {

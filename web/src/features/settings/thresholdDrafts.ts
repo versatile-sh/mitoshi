@@ -1,4 +1,4 @@
-import { draftStore } from './drafts'
+import { keyedDrafts } from './drafts'
 import {
   detectorPatch,
   thresholdError,
@@ -11,9 +11,7 @@ import type { Saver } from './useSave'
 
 export type DetectorPatch = NonNullable<SettingsPatch['detectors']>
 
-type Drafts = Record<string, DetectorDraft>
-
-const drafts = draftStore<Drafts>({})
+const drafts = keyedDrafts<DetectorDraft>()
 
 const sum = (values: readonly number[]): number => values.reduce((n, v) => n + v, 0)
 
@@ -29,9 +27,19 @@ export type ThresholdDrafts = {
   type: (id: string, key: string, text: string | undefined) => void
   /** Drops what was typed for these detectors. */
   forget: (detectors: readonly Tunable[]) => void
+  /** Remembers what is typed for them now as what is sent; what it gives back drops it, without what was typed since. */
+  send: (detectors: readonly Tunable[]) => () => void
 }
 
 const path = (id: string, key: string): string => `detectors.${id}.thresholds.${key}`
+
+const idsOf = (detectors: readonly Tunable[]): string[] => detectors.map((d) => d.id)
+
+/** The ids of the detectors with a number that was typed and not saved. */
+export const useUnsavedNumbers = (detectors: readonly Tunable[]): Set<string> => {
+  const patch = detectorPatch({ detectors }, drafts.use())
+  return new Set(idsOf(detectors).filter((id) => patch[id]?.thresholds !== undefined))
+}
 
 /** The numbers of the detectors that were typed and not saved: the same ones in Settings and beside the rules of Alerting. */
 export const useThresholdDrafts = (
@@ -56,14 +64,12 @@ export const useThresholdDrafts = (
     wrong: (of) => sum(of.map((d) => Object.keys(errors(d)).length)),
     type: (id, key, text) => {
       saver.touch(path(id, key))
-      drafts.edit((was) => {
-        const { [key]: _, ...rest } = was[id]?.thresholds ?? {}
-        return { ...was, [id]: { thresholds: text === undefined ? rest : { ...rest, [key]: text } } }
+      drafts.edit(id, (was) => {
+        const { [key]: _, ...rest } = was?.thresholds ?? {}
+        return { thresholds: text === undefined ? rest : { ...rest, [key]: text } }
       })
     },
-    forget: (of) =>
-      drafts.edit((was) =>
-        Object.fromEntries(Object.entries(was).filter(([id]) => !of.some((d) => d.id === id))),
-      ),
+    forget: (of) => drafts.drop(...idsOf(of)),
+    send: (of) => drafts.send(...idsOf(of)),
   }
 }

@@ -1,7 +1,8 @@
 import { inTimeRange, type TimeRange } from '../../app/range'
 import { matchesRun, type Variables } from '../../app/variables'
 import { median } from '../../lib/stats'
-import { hasResult, isFailedItem } from '../../model/conclusion'
+import { tellsUsual, timesOf } from '../../lib/usual'
+import { isFailedItem } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import type { Facets, FleetData, WorkflowStat } from './types'
 
@@ -44,7 +45,7 @@ export const scopeRuns = (
 export const slowestWorkflows = (runs: RunSummary[], limit: number): WorkflowStat[] => {
   const groups = new Map<string, RunSummary[]>()
   for (const r of runs) {
-    if (!hasResult(r)) continue
+    if (!tellsUsual(r)) continue
     const key = `${r.repo}\u0000${r.workflow}`
     const group = groups.get(key)
     if (group) group.push(r)
@@ -59,7 +60,7 @@ export const slowestWorkflows = (runs: RunSummary[], limit: number): WorkflowSta
       repo: last.repo,
       workflow: last.workflow,
       runs: group.length,
-      p50_s: median(durations),
+      p50_s: median(timesOf(group)),
       max_s: Math.max(...durations),
       last,
     })

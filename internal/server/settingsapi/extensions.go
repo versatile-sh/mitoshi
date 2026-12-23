@@ -17,13 +17,14 @@ import (
 
 const maxSwitchBody = 1 << 10
 
-// Extensions connects the page of the extensions to the ones of this process. Look reads the folder again, every file of it when all is set, and Kept says
-// that a switch outlives the process.
+// Extensions connects the page of the extensions to the ones of this process. View and Current wait for a change that is being applied, so they lack none
+// that already works. Look reads the folder again, every file of it when all is set, and Kept says that a switch outlives the process.
 type Extensions struct {
-	Host   *extension.Host
-	Kept   bool
-	Look   func(all bool) error
-	Switch func(ctx context.Context, actor, name string, on bool, audit func() error) error
+	View    func() extension.View
+	Current func() *extension.Set
+	Kept    bool
+	Look    func(all bool) error
+	Switch  func(ctx context.Context, actor, name string, on bool, audit func() error) error
 }
 
 type extensionView struct {
@@ -81,7 +82,7 @@ func (s *Handlers) readable(r *http.Request) func(repo string) bool {
 }
 
 func (s *Handlers) writeExtensions(w http.ResponseWriter, r *http.Request, x *Extensions) {
-	at := x.Host.View()
+	at := x.View()
 	v := extensionsView{
 		Enabled: at.Dir != "", Dir: at.Dir, Secrets: at.Policy.Secrets, Programs: at.Policy.Programs, PinnedOnly: at.Policy.PinnedOnly, Kept: x.Kept,
 		LookedAt: at.LookedAt.UTC(), Problem: at.Problem, Extensions: make([]extensionView, 0, len(at.List)), Templates: extension.Templates(),
@@ -122,7 +123,7 @@ func (s *Handlers) handleExtensionsReload(w http.ResponseWriter, r *http.Request
 	}
 	ctx, done := httpx.Finish(r.Context())
 	defer done()
-	if !s.G.Required(w, r, ctx, actor, "extension.reload", "extensions", "extensions="+strconv.Itoa(len(x.Host.View().List))) {
+	if !s.G.Required(w, r, ctx, actor, "extension.reload", "extensions", "extensions="+strconv.Itoa(len(x.View().List))) {
 		return
 	}
 	s.writeExtensions(w, r, x)
@@ -142,7 +143,7 @@ func (s *Handlers) handleExtensionSwitch(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	name := r.PathValue("name")
-	at := x.Host.View()
+	at := x.View()
 	i := slices.IndexFunc(at.List, func(e extension.Status) bool { return e.Name == name })
 	if i < 0 {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "there is no such extension in the folder")

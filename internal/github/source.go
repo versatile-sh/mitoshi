@@ -236,8 +236,6 @@ func (s *source) GetRun(ctx context.Context, repo string, id int64, attempt int)
 	return r, nil
 }
 
-// History reads the jobs of up to n earlier green runs of the workflow of run on its branch, a few runs at a time.
-// It starts no other run after historyPatience, unless ctx is patient: a PartialError then says how many it read.
 func (s *source) History(ctx context.Context, run model.Run, n int) ([]model.Run, error) {
 	if n <= 0 {
 		return nil, nil

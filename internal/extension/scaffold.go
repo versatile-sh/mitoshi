@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/config"
 )
 
@@ -54,7 +55,7 @@ func Templates() []Template {
 func TemplateOf(kind, name string, program bool) (Template, error) {
 	t := Template{Kind: kind, Program: program}
 	if !slices.Contains(Kinds, kind) {
-		return t, fmt.Errorf("the kind must be one of %s, got %q", strings.Join(Kinds, ", "), kind)
+		return t, cli.Choice("new", kind, Kinds)
 	}
 	if !config.ExtensionName(name) {
 		return t, fmt.Errorf("the name %q must be a lower-case letter and then at most 31 letters, digits or dashes", name)

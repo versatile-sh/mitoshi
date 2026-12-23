@@ -5,6 +5,7 @@ import { sameOrg } from '../../lib/workspace'
 import { ownerOf } from '../../lib/repo'
 import { onPage } from '../../lib/now'
 import { underWorkflow, workflowOf } from '../../lib/workflow'
+import { isLocalRepo } from '../fleet/derive'
 import type { Answer } from '../fleet/firstRead'
 import { useActiveOrg } from '../workspace/org'
 import { readPanels } from './panelConfig'
@@ -66,7 +67,7 @@ export const useOverviewProgress = (): Answer => {
       selectFromResult: (r) => ({
         started: r.startedTimeStamp ?? 0,
         fetching: r.isFetching,
-        holds: (r.currentData?.repos ?? []).some((card) => !card.unread),
+        holds: (r.currentData?.repos ?? []).some((card) => !card.unread && !isLocalRepo(card.repo)),
       }),
     },
   )

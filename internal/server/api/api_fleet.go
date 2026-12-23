@@ -60,7 +60,9 @@ func (s *Handlers) fleetRepos(w http.ResponseWriter, r *http.Request) ([]string,
 	if !ok {
 		return nil, false
 	}
-	return s.readableOf(r, pickedOf(s.candidates(r, org), picked), true), true
+	repos := s.readableOf(r, pickedOf(s.candidates(r, org), picked), true)
+	s.listed(r.Context(), w, repos...)
+	return repos, true
 }
 
 func (s *Handlers) fleetAsked(w http.ResponseWriter, r *http.Request) (a fleetAsk, ok bool) {

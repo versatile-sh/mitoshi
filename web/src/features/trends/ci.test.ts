@@ -4,7 +4,7 @@ import type { RunSummary } from '../../model/types'
 import {
   defaultHealth,
   flakyOf,
-  greenReading,
+  greenTile,
   inFlightOf,
   redEpisodes,
   redNow,
@@ -197,21 +197,28 @@ describe('inFlightOf', () => {
   })
 })
 
-describe('greenReading', () => {
+describe('greenTile', () => {
   const g = { runs: 4, closed: 0, open: 0, medianS: null, enough: false, longestS: null }
-  it('says the branch was never red when there is no spell', () => {
-    expect(greenReading(g)).toBe('The branch was never red in this range')
+  it('says that the branch was never red when there is no spell', () => {
+    expect(greenTile(g)).toEqual({ words: 'Never red', sub: 'No default branch failed in this range' })
   })
   it('does not call a branch green that has no result', () => {
-    expect(greenReading({ ...g, runs: 0 })).toBe('No result on a default branch')
+    expect(greenTile({ ...g, runs: 0 })).toEqual({ value: 'n/a', sub: 'No result on a default branch' })
   })
   it('says what is missing for a time', () => {
-    expect(greenReading({ ...g, closed: 1 })).toBe('Only 1 recovery so far, it needs 2')
-    expect(greenReading({ ...g, open: 1 })).toBe('No recovery yet · 1 still red')
+    expect(greenTile({ ...g, closed: 1, open: 1 })).toEqual({
+      value: 'n/a',
+      sub: 'Only 1 recovery so far, it needs 2, 1 still red',
+    })
+    expect(greenTile({ ...g, open: 1 })).toEqual({
+      words: 'Still red',
+      sub: '1 workflow did not pass again yet',
+    })
   })
   it('says of how many it is the middle one once enough spells closed', () => {
-    expect(greenReading({ ...g, closed: 3, enough: true, medianS: 60 })).toBe(
-      'The middle one of 3 recoveries',
-    )
+    expect(greenTile({ ...g, closed: 3, enough: true, medianS: 60 })).toEqual({
+      value: '1m 00s',
+      sub: 'The middle one of 3 recoveries',
+    })
   })
 })

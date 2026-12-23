@@ -240,6 +240,16 @@ func (r *rotating) apiClient(ctx context.Context) (*github.Client, error) {
 	return r.client, nil
 }
 
+func (r *rotating) tried() []github.ReadTried {
+	r.mu.Lock()
+	c := r.client
+	r.mu.Unlock()
+	if c == nil {
+		return nil
+	}
+	return c.Tried()
+}
+
 func (r *rotating) outdated(repo string) {
 	r.mu.Lock()
 	c := r.client
@@ -487,11 +497,15 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
 		return code
 	}
-	if *path == "" {
-		return fs.Misuse(stderr, "it needs --config.")
+	if wrong := fs.Missing("config"); wrong != "" {
+		return fs.Misuse(stderr, wrong)
 	}
 	if _, err := os.Stat(*path); errors.Is(err, os.ErrNotExist) {
-		say(stderr, "mitoshi:", withoutConfig(*path, inContainer()))
+		text := withoutConfig(*path, inContainer())
+		if cli.Near(*path) != "" {
+			text = "config: " + cli.Unread(*path, err).Error()
+		}
+		say(stderr, "mitoshi:", text)
 		return 2
 	}
 	if *setupMode || firstRun(*path) {
@@ -638,7 +652,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	authn := &auth.Auth{
 		Keys: secrets.Session, ClientID: cfg.GitHub.ClientID, ClientSecret: secrets.ClientSecret,
-		PublicURL: cfg.PublicURL, WebBase: srvconfig.WebBase(cfg.GitHub.APIURL), Secure: secure,
+		PublicURL: cfg.PublicURL, WebBase: github.WebOf(cfg.GitHub.APIURL), Secure: secure,
 		SessionTTL: cfg.Session.TTL(), IdleTimeout: cfg.Session.Idle(), State: ps.stores, Log: log,
 		NewClient: func(token string) core.RepoReader {
 			c := github.NewClient(token, cfg.GitHub.APIURL)
@@ -701,6 +715,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 			}
 			return settingsapi.GitHubProbe(c)(ctx)
 		},
+		Tried:      src.tried,
 		StoreDSN:   cfg.Store,
 		Retention:  sweeper,
 		Extensions: act.extensionHooks(ps.stores.Notify),
@@ -848,7 +863,7 @@ func teamSource(ctx context.Context, cfg srvconfig.Config) (*rotating, error) {
 		app := &github.AppTokens{AppID: g.AppID, PrivateKeyPEM: pem, InstallationID: install, APIURL: g.APIURL}
 		return &rotating{token: app.Token, apiURL: g.APIURL, app: app, gov: github.NewGovernor(g.BudgetPercent, nil)}, nil
 	}
-	t, err := github.Token(ctx)
+	t, err := github.Token(ctx, g.APIURL)
 	if err != nil {
 		return nil, fmt.Errorf("no GitHub App configured and no token found")
 	}

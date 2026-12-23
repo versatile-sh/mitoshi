@@ -8,8 +8,6 @@ import (
 
 var reTask = regexp.MustCompile(`^(\[[^\[\]\s]+\]) \$ \S`)
 
-// withoutTasks drops the name that a task runner writes in front of every line of a task ("[lint:web] a.ts(1,2): error"), so that a reader sees what the tool wrote.
-// Only a name that stood in front of a command first ("[lint:web] $ tsc") is one.
 func withoutTasks(seg Segment) Segment {
 	var tasks []string
 	for _, l := range seg.Lines {

@@ -329,7 +329,7 @@ func (c *Config) found(fromRepo bool) error {
 
 // Load reads and validates the file at path; .json and .yaml/.yml share one strict decoder.
 func Load(path string, env Env) (*Config, error) {
-	b, err := os.ReadFile(path)
+	b, err := cli.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("config: %w", err)
 	}

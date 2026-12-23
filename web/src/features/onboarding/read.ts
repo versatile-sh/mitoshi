@@ -9,6 +9,7 @@ export type GithubStatus = {
   connected: boolean
   scopes: string[] | null
   rate: RateLimit | null
+  noLimit: boolean
   problem: string
   tokenPage: string
 }
@@ -28,6 +29,7 @@ export const readGithubStatus = (body: unknown): GithubStatus | null => {
     connected: gh['connected'],
     scopes: Array.isArray(scopes) ? scopes.filter((s): s is string => typeof s === 'string') : null,
     rate: readRate(gh['rate']),
+    noLimit: gh['no_limit'] === true,
     problem: str(gh['problem']),
     tokenPage: /^https?:\/\//.test(str(gh['token_page'])) ? str(gh['token_page']) : '',
   }

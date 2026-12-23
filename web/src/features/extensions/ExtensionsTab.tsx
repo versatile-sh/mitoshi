@@ -98,8 +98,8 @@ const Folder = ({ doc }: { doc: ExtensionsDoc }) => {
         )
       }
     >
-      <Button variant="secondary" icon="refresh" disabled={reloading.isLoading} onClick={() => void reload()}>
-        {reloading.isLoading ? 'Reading' : 'Read it now'}
+      <Button icon="refresh" busy={reloading.isLoading} busyLabel="Reading" onClick={() => void reload()}>
+        Read it now
       </Button>
     </Setting>
   )

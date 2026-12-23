@@ -76,7 +76,7 @@ func TestServeSaysHowToWriteWhatItCannotRead(t *testing.T) {
 		{[]string{"--org", "acme,widgets"}, `mitoshi serve: invalid value "acme,widgets" for --org: write the name or the address of one organization or user, and repeat --org for the next.`},
 		{[]string{"--github-budget", "500"}, "mitoshi serve: --github-budget is a percentage of your GitHub limit, from 1 to 100."},
 		{[]string{"--max-repos", "0"}, "mitoshi serve: --max-repos is a number from 1 to 200. To follow only what --repo names, use --discover=false."},
-		{[]string{"--addr", "localhost"}, `mitoshi: --addr takes a port, or an address with one such as 127.0.0.1:7788, not "localhost"`},
+		{[]string{"--addr", "localhost"}, `mitoshi serve: --addr takes a port, or an address with one such as 127.0.0.1:7788, not "localhost".`},
 		{[]string{"--addr", "0.0.0.0:7788"}, "mitoshi: 0.0.0.0:7788 can be reached from other machines. Add --allow-remote if you want that: the page then asks for the access link that is printed here."},
 	} {
 		var errb strings.Builder

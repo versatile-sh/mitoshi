@@ -68,7 +68,6 @@ func ShardSets(r model.Run, now time.Time, cfg model.Config) []model.ShardSet {
 	return out
 }
 
-// countUp tells the parts of one job from a matrix of versions or systems: the numbers of the members, in their order, go up by one from 0 or 1.
 func countUp(members []model.Job) bool {
 	first := members[0].Index
 	for i, j := range members {

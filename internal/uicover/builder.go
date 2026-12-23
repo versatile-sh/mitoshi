@@ -178,7 +178,6 @@ func (v *view) seen(screen int, page model.UISize) {
 	}
 }
 
-// fuller says if a look at the view has more controls than the one that is kept, which then makes room for it.
 func (v *view) fuller(screen, controls int, page model.UISize) bool {
 	i := slices.IndexFunc(v.Screens, func(s model.UIScreen) bool { return s.Screen == screen })
 	if i < 0 || controls <= v.Screens[i].Most {

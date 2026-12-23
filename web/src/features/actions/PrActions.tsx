@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { shortSha } from '../../lib/format'
-import { Button, Field, Picker, Textarea, Tip } from '../../ui'
+import { Button, Field, Icon, Menu, MenuItem, Picker, Popover, Textarea, Tip } from '../../ui'
 import { rollupSummary } from '../prs/derive'
 import type { PrSummary } from '../prs/types'
 import { ActionDialog } from './ActionDialog'
@@ -21,6 +21,21 @@ export type PrButtonsProps = {
 
 const isMethod = (v: string, methods: MergeMethod[]): v is MergeMethod => methods.some((m) => m === v)
 
+type Asked = Pick<PrButtonsProps, 'pr' | 'gate' | 'methods' | 'canMerge'>
+
+const blocksOf = ({ pr, gate, methods, canMerge = true }: Asked) => {
+  if (gate.mode === 'locked') return { approve: gate.reason, merge: gate.reason }
+  if (!canMerge)
+    return {
+      approve: approveBlock(pr),
+      merge: 'Merging needs the maintain or admin permission on this repository.',
+    }
+  return {
+    approve: approveBlock(pr),
+    merge: mergeBlock(pr) ?? (methods.length === 0 ? 'The repository allows no merge method.' : null),
+  }
+}
+
 /** The pull request buttons: Approve and Merge with its methods; hidden when the feature is off, disabled with a reason when the role, the draft state or failing checks forbid it. */
 export const PrButtons = ({
   pr,
@@ -32,20 +47,14 @@ export const PrButtons = ({
   onMerge,
 }: PrButtonsProps) => {
   if (gate.mode === 'hidden') return null
-  const locked = gate.mode === 'locked'
-  const approveWhy = locked ? gate.reason : approveBlock(pr)
-  const mergeWhy = locked
-    ? gate.reason
-    : !canMerge
-      ? 'Merging needs the maintain or admin permission on this repository.'
-      : (mergeBlock(pr) ?? (methods.length === 0 ? 'The repository allows no merge method.' : null))
+  const why = blocksOf({ pr, gate, methods, canMerge })
   const approve = (
-    <Button icon="check" disabled={approveWhy !== null} onClick={onApprove}>
+    <Button icon="check" disabled={why.approve !== null} onClick={onApprove}>
       Approve
     </Button>
   )
   const merge =
-    mergeWhy === null ? (
+    why.merge === null ? (
       <Picker
         label="Merge this pull request"
         trigger="Merge"
@@ -62,16 +71,80 @@ export const PrButtons = ({
     )
   return (
     <span className="gh-actions gh-actions-pr" role="group" aria-label="GitHub actions">
-      {!canApprove ? null : approveWhy === null ? approve : <Tip tip={approveWhy}>{approve}</Tip>}
-      {mergeWhy === null ? merge : <Tip tip={mergeWhy}>{merge}</Tip>}
+      {!canApprove ? null : why.approve === null ? approve : <Tip tip={why.approve}>{approve}</Tip>}
+      {why.merge === null ? merge : <Tip tip={why.merge}>{merge}</Tip>}
     </span>
+  )
+}
+
+type MoreItems = ((close: () => void) => ReactNode) | undefined
+
+export type PrMenuItemsProps = PrButtonsProps & {
+  href: string | undefined
+  close: () => void
+  more?: MoreItems
+}
+
+/** The same actions as one menu, for a phone, where buttons would take the room of the tabs: what is not allowed is greyed out, and the reason stands under the list, because a finger opens no tooltip. */
+export const PrMenuItems = ({ href, close, more, ...asked }: PrMenuItemsProps) => {
+  const { methods, canApprove = true, onApprove, onMerge } = asked
+  const why = blocksOf(asked)
+  const reasons = [canApprove ? why.approve : null, why.merge].filter((reason) => reason !== null)
+  return (
+    <div className="gh-menu">
+      <Menu label="Pull request actions">
+        {canApprove ? (
+          <MenuItem
+            icon="check"
+            disabled={why.approve !== null}
+            onSelect={() => {
+              close()
+              onApprove()
+            }}
+          >
+            Approve
+          </MenuItem>
+        ) : null}
+        {why.merge === null ? (
+          methods.map((m) => (
+            <MenuItem
+              key={m}
+              icon="merge"
+              onSelect={() => {
+                close()
+                onMerge(m)
+              }}
+            >
+              {MERGE_LABELS[m]}
+            </MenuItem>
+          ))
+        ) : (
+          <MenuItem icon="merge" disabled onSelect={close}>
+            Merge
+          </MenuItem>
+        )}
+        {href ? (
+          <MenuItem icon="external" href={href} onSelect={close}>
+            Open on GitHub
+          </MenuItem>
+        ) : null}
+        {more?.(close)}
+      </Menu>
+      {[...new Set(reasons)].map((reason) => (
+        <p key={reason} className="gh-note">
+          {reason}
+        </p>
+      ))}
+    </div>
   )
 }
 
 type PrDialog = { kind: 'approve' } | { kind: 'merge'; method: MergeMethod }
 
-/** Approve and merge for the pull request page, each behind a confirmation that names the head commit it acts on. */
-export const PrActions = ({ pr }: { pr: PrSummary }) => {
+export type PrActionsProps = { pr: PrSummary; asMenu: boolean; links: ReactNode; more?: MoreItems }
+
+/** Approve and merge for the pull request page, each behind a confirmation that names the head commit it acts on, before the `links` out of the page; `asMenu` puts all of it, with `more` for the links, behind one button. */
+export const PrActions = ({ pr, asMenu, links, more }: PrActionsProps) => {
   const gh = useGitHubActions(pr.repo, true)
   const [open, setOpen] = useState<PrDialog | null>(null)
   const [comment, setComment] = useState('')
@@ -88,17 +161,33 @@ export const PrActions = ({ pr }: { pr: PrSummary }) => {
   const target = { repo: pr.repo, number: pr.number, sha: pr.head_sha }
   const caution = mergeCaution(pr)
   const method = open?.kind === 'merge' ? open.method : null
+  const asked: PrButtonsProps = {
+    pr,
+    gate: gh.gate,
+    methods: gh.caps?.merge_methods ?? [],
+    canApprove: gh.caps?.approve ?? false,
+    canMerge: gh.caps?.can_merge ?? false,
+    onApprove: () => ask({ kind: 'approve' }),
+    onMerge: (m) => ask({ kind: 'merge', method: m }),
+  }
   return (
     <>
-      <PrButtons
-        pr={pr}
-        gate={gh.gate}
-        methods={gh.caps?.merge_methods ?? []}
-        canApprove={gh.caps?.approve ?? false}
-        canMerge={gh.caps?.can_merge ?? false}
-        onApprove={() => ask({ kind: 'approve' })}
-        onMerge={(m) => ask({ kind: 'merge', method: m })}
-      />
+      {asMenu && gh.gate.mode !== 'hidden' ? (
+        <Popover
+          label="Pull request actions"
+          caret={false}
+          placement="end"
+          triggerClassName="is-quiet"
+          trigger={<Icon name="more" size={16} />}
+        >
+          {(shut) => <PrMenuItems {...asked} href={pr.url} close={shut} more={more} />}
+        </Popover>
+      ) : (
+        <>
+          <PrButtons {...asked} />
+          {links}
+        </>
+      )}
       <ActionDialog
         open={open?.kind === 'approve'}
         title="Approve this pull request"

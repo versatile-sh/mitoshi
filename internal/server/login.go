@@ -183,6 +183,9 @@ func MainLogin(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
 		return code
 	}
+	if wrong := fs.Missing("server"); wrong != "" {
+		return fs.Misuse(stderr, wrong)
+	}
 	base, err := normalizeServer(*server)
 	if err != nil {
 		say(stderr, "mitoshi login:", err)

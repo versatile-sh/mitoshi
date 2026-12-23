@@ -13,7 +13,7 @@ O Mitoshi lê uma execução consultando a API do GitHub ou a partir da entrega 
 | **Active** (ativo) | GitHub is asked every 15 seconds | O repositório tem workflows e atividade recente | Consulta a cada `polling.fast_s` (3 s) enquanto há uma execução em andamento. Quando nada roda, o intervalo dobra de `polling.slow_s` (15 s) até `polling.idle_max_s` (300 s), ou até 60 s enquanto há um navegador acompanhando. Qualquer mudança recomeça a conta |
 | **Webhook** | GitHub sends its events | Uma entrega conferida chegou dentro da janela (`polling.hook_window_s`, 15 minutos no início) | Para de consultar a lista de execuções. Uma conferência de segurança lista as execuções a cada `polling.reconcile_s` (600 s no início) |
 | **Idle** (parado) | Nothing happens there | Nenhuma execução em andamento, nenhum push nos últimos 30 minutos e nenhum navegador acompanhando | Dorme. Só pergunta ao GitHub o horário do último push e acorda com um push novo |
-| **No Actions** (sem Actions) | Has no workflow | O repositório não define nenhum workflow | Não consulta execuções; confere de novo se há workflows a cada 6 horas ou depois de um push |
+| **No Actions** (sem Actions) | Has no workflow | O repositório não define nenhum workflow | Não consulta execuções; confere de novo se há workflows a cada 6 horas, depois de um push ou quando alguém clica em atualizar |
 
 Um repositório continua ativo, a não ser que o Mitoshi saiba que ele está parado ou que não tem workflows. Toda consulta usa ETags, então uma resposta sem mudança é uma requisição condicional que não custa nada, e as consultas param por um minuto enquanto restam menos de 100 requisições do limite.
 

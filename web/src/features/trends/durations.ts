@@ -1,13 +1,14 @@
 import type { TimeBucket } from '../../lib/chart/buckets'
 import { duration, plural } from '../../lib/format'
 import { percentile } from '../../lib/stats'
+import { timesOf } from '../../lib/usual'
 import { hasResult } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 
 /** How many workflows have a line of their own. */
 export const OWN_LINES = 3
 
-/** The usual time of the runs of one workflow, or of several together, over the range and in each interval; null where none passed or failed. */
+/** The usual time of the runs of one workflow, or of several together, over the range and in each interval; null where no run tells one. */
 export type DurationLine = { names: string[]; usual: number | null; values: (number | null)[] }
 
 /** The runs of another period, cut into their own intervals, and how far it lies before the present one. */
@@ -20,11 +21,7 @@ const byWorkflow: NameOf = (r) => r.workflow
 
 type Runs = readonly RunSummary[]
 
-const usualOf = (runs: Runs): number | null =>
-  percentile(
-    runs.map((r) => r.duration_s).toSorted((a, b) => a - b),
-    50,
-  )
+const usualOf = (runs: Runs): number | null => percentile(timesOf(runs), 50)
 
 const lineOf = (names: string[], runs: Runs, buckets: readonly TimeBucket[]): DurationLine => {
   const held: RunSummary[][] = buckets.map(() => [])

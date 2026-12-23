@@ -11,10 +11,8 @@ import (
 )
 
 var (
-	// measuring are the functions and fields that say how long a job ran or waited, or what it costs.
 	measuring = []string{"BilledMin", "BilledMinutes", "Charge", "DurationS", "JobDurationS", "Minutes", "QueueS"}
 
-	// everyJob are the functions that measure each job a run lists on purpose, with the reason; none of them adds anything up.
 	everyJob = map[string]string{
 		"internal/detect/reg.go historyIndex":   "how long a job takes, one value for each run before: a job of an earlier attempt took that long",
 		"internal/server/api/api.go trendPoint": "how long each job of a run took, one value for each job, whichever attempt ran it",
@@ -56,7 +54,6 @@ func measured(body ast.Node, job string) bool {
 	return found || reads["StartedAt"] && (reads["CompletedAt"] || reads["CreatedAt"])
 }
 
-// rawSums names the functions of a file that measure the jobs of the list as GitHub gives it, in which an attempt has the jobs of the one before it too.
 func rawSums(t *testing.T, name string, src []byte) (found []string) {
 	t.Helper()
 	file, err := parser.ParseFile(token.NewFileSet(), name, src, parser.SkipObjectResolution)

@@ -25,17 +25,17 @@
   0,
   2844000,
   2966000,
-  2736000,
-  2726000,
+  2796000,
+  2768000,
   0,
-  5582000,
+  5626000,
   0,
   0,
   2756000,
-  5808000,
-  5732000,
-  8804000,
-  20474000
+  5878000,
+  5874000,
+  8904000,
+  20524000
  ],
  "estimated_micros": [
   0,
@@ -56,35 +56,35 @@
  ],
  "runs": 21,
  "estimated_runs": 0,
- "total_micros": 60428000,
+ "total_micros": 60936000,
  "estimated_total_micros": 0,
- "billed_minutes": 9981,
+ "billed_minutes": 10072,
  "repositories": [
-  {"repo":"versatile-sh/vtc","micros":[0,0,2844000,2966000,2736000,2726000,0,5582000,0,0,2756000,5808000,5732000,8804000,20474000],"total_micros":60428000}
+  {"repo":"versatile-sh/vtc","micros":[0,0,2844000,2966000,2796000,2768000,0,5626000,0,0,2756000,5878000,5874000,8904000,20524000],"total_micros":60936000}
  ],
  "workflows": [
-  {"repo":"versatile-sh/vtc","workflow":"ci","micros":[0,0,2844000,2966000,2736000,2726000,0,5582000,0,0,2756000,5808000,5732000,8804000,20474000],"total_micros":60428000}
+  {"repo":"versatile-sh/vtc","workflow":"ci","micros":[0,0,2844000,2966000,2796000,2768000,0,5626000,0,0,2756000,5878000,5874000,8904000,20524000],"total_micros":60936000}
  ],
  "runners": [
   {"runner":"macos","micros":[0,0,2170000,2294000,2108000,2108000,0,4278000,0,0,2108000,4464000,4402000,6820000,15748000],"total_micros":46500000},
-  {"runner":"linux","micros":[0,0,444000,432000,408000,408000,0,864000,0,0,438000,864000,900000,1284000,3096000],"total_micros":9138000},
-  {"runner":"windows","micros":[0,0,230000,240000,220000,210000,0,440000,0,0,210000,480000,430000,700000,1630000],"total_micros":4790000}
+  {"runner":"linux","micros":[0,0,444000,432000,438000,450000,0,888000,0,0,438000,924000,972000,1344000,3126000],"total_micros":9456000},
+  {"runner":"windows","micros":[0,0,230000,240000,250000,210000,0,460000,0,0,210000,490000,500000,740000,1650000],"total_micros":4980000}
  ],
- "tables": {"repositories":[{"repo":"versatile-sh/vtc","runs":21,"estimated_runs":0,"cost_micros":60428000,"estimated_micros":0,"billed_minutes":9981}],"workflows":[{"repo":"versatile-sh/vtc","workflow":"ci","runs":21,"estimated_runs":0,"cost_micros":60428000,"estimated_micros":0,"billed_minutes":9981}],"runners":[{"runner":"macos","runs":21,"estimated_runs":0,"cost_micros":46500000,"estimated_micros":0,"billed_minutes":7500},{"runner":"linux","runs":21,"estimated_runs":0,"cost_micros":9138000,"estimated_micros":0,"billed_minutes":1523},{"runner":"windows","runs":21,"estimated_runs":0,"cost_micros":4790000,"estimated_micros":0,"billed_minutes":958}]},
+ "tables": {"repositories":[{"repo":"versatile-sh/vtc","runs":21,"estimated_runs":0,"cost_micros":60936000,"estimated_micros":0,"billed_minutes":10072}],"workflows":[{"repo":"versatile-sh/vtc","workflow":"ci","runs":21,"estimated_runs":0,"cost_micros":60936000,"estimated_micros":0,"billed_minutes":10072}],"runners":[{"runner":"macos","runs":21,"estimated_runs":0,"cost_micros":46500000,"estimated_micros":0,"billed_minutes":7500},{"runner":"linux","runs":21,"estimated_runs":0,"cost_micros":9456000,"estimated_micros":0,"billed_minutes":1576},{"runner":"windows","runs":21,"estimated_runs":0,"cost_micros":4980000,"estimated_micros":0,"billed_minutes":996}]},
  "jobs": [
-  {"repo":"versatile-sh/vtc","workflow":"ci","job":"portability","jobs":147,"cost_micros":51290000,"share_bps":8487},
-  {"repo":"versatile-sh/vtc","workflow":"ci","job":"race","jobs":126,"cost_micros":3864000,"share_bps":639},
-  {"repo":"versatile-sh/vtc","workflow":"ci","job":"test-shard","jobs":84,"cost_micros":2958000,"share_bps":489},
-  {"repo":"versatile-sh/vtc","workflow":"ci","job":"deps","jobs":42,"cost_micros":504000,"share_bps":83},
-  {"repo":"versatile-sh/vtc","workflow":"ci","job":"check","jobs":21,"cost_micros":378000,"share_bps":62},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"portability","jobs":147,"cost_micros":51480000,"share_bps":8448},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"race","jobs":126,"cost_micros":3996000,"share_bps":655},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"test-shard","jobs":84,"cost_micros":3000000,"share_bps":492},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"deps","jobs":42,"cost_micros":570000,"share_bps":93},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"check","jobs":21,"cost_micros":438000,"share_bps":71},
   {"repo":"versatile-sh/vtc","workflow":"ci","job":"e2e-browsers","jobs":21,"cost_micros":378000,"share_bps":62},
+  {"repo":"versatile-sh/vtc","workflow":"ci","job":"race-plan","jobs":21,"cost_micros":246000,"share_bps":40},
   {"repo":"versatile-sh/vtc","workflow":"ci","job":"test-plan","jobs":21,"cost_micros":240000,"share_bps":39},
-  {"repo":"versatile-sh/vtc","workflow":"ci","job":"race-plan","jobs":21,"cost_micros":228000,"share_bps":37},
   {"repo":"versatile-sh/vtc","workflow":"ci","job":"portability-check","jobs":36,"cost_micros":216000,"share_bps":35},
   {"repo":"versatile-sh/vtc","workflow":"ci","job":"changes","jobs":21,"cost_micros":126000,"share_bps":20}
  ],
- "lost": {"reruns":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"cancelled":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"rounding":{"runs":21,"jobs":570,"cost_micros":3891349,"share_bps":643},"cost_micros":3891349,"share_bps":643},
- "pulls": {"merged":7,"cost_micros":60428000,"per_pull_micros":8632571,"repositories":[{"repo":"versatile-sh/vtc","merged":7,"cost_micros":60428000,"per_pull_micros":8632571}]},
+ "lost": {"reruns":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"cancelled":{"runs":0,"jobs":0,"cost_micros":0,"share_bps":0},"rounding":{"runs":21,"jobs":576,"cost_micros":3857018,"share_bps":632},"cost_micros":3857018,"share_bps":632},
+ "pulls": {"merged":7,"cost_micros":60936000,"per_pull_micros":8705142,"repositories":[{"repo":"versatile-sh/vtc","merged":7,"cost_micros":60936000,"per_pull_micros":8705142}]},
  "pull_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
  "unpriced": 0,
  "partial_before": null,

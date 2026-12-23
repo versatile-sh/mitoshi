@@ -58,11 +58,16 @@ func TestAMistakeInAWorkflowNamesItsFileAndLine(t *testing.T) {
 		want string
 	}{
 		"a wrong line": {[]string{"--workflow", "wrong.yml"}, "mitoshi: wrong.yml:4: key \"run\" has no value (expected \":\")\n"},
-		"no such file": {[]string{"--workflow", "none.yml"}, "mitoshi: open none.yml: no such file or directory\n"},
+		"no such file": {[]string{"--workflow", "none.yml"}, "mitoshi: there is no file none.yml in HERE\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if code, errs := runHere(t, tc.args...); code != 2 || errs != tc.want {
-				t.Errorf("exit %d, %q, want %q", code, errs, tc.want)
+			code, errs := runHere(t, tc.args...)
+			here, err := os.Getwd()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := strings.ReplaceAll(tc.want, "HERE", here); code != 2 || errs != want {
+				t.Errorf("exit %d, %q, want %q", code, errs, want)
 			}
 		})
 	}

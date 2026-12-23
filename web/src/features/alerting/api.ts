@@ -1,4 +1,5 @@
 import { api, currentTransport } from '../../api/api'
+import type { AppDispatch } from '../../app/store'
 import { asRecord, list, str } from '../../model/read'
 import { readThreshold } from '../settings/model'
 import type { AlertDraft, AlertingView, Delivery, DraftEffect, Effect, RecentAlerts } from './types'
@@ -39,21 +40,18 @@ const alertingApi = api.injectEndpoints({
   }),
 })
 
-/** Reads the rules, the sinks and what they did again after a change of the settings; it is done once the page knows the new ones. */
-export const refreshAlerting = async (
-  dispatch: (
-    action: ReturnType<
-      typeof alertingApi.endpoints.alerting.initiate | typeof alertingApi.endpoints.alertEffect.initiate
-    >,
-  ) => unknown,
-): Promise<void> => {
-  const view = dispatch(
-    alertingApi.endpoints.alerting.initiate(undefined, { forceRefetch: true, subscribe: false }),
-  )
-  void dispatch(
-    alertingApi.endpoints.alertEffect.initiate(undefined, { forceRefetch: true, subscribe: false }),
-  )
-  await view
+const AGAIN = { forceRefetch: true, subscribe: false } as const
+
+const refreshEffect = async (dispatch: AppDispatch): Promise<void> => {
+  await dispatch(alertingApi.util.getRunningQueryThunk('alertEffect', undefined))
+  await dispatch(alertingApi.endpoints.alertEffect.initiate(undefined, AGAIN))
+}
+
+/** Reads the rules, the sinks and what they did again after a change of the settings, also when an answer from before it is still on its way; it is done once the page knows the new ones. */
+export const refreshAlerting = async (dispatch: AppDispatch): Promise<void> => {
+  void refreshEffect(dispatch)
+  await dispatch(alertingApi.util.getRunningQueryThunk('alerting', undefined))
+  await dispatch(alertingApi.endpoints.alerting.initiate(undefined, AGAIN))
 }
 
 export const {

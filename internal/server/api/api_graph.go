@@ -11,7 +11,7 @@ import (
 
 // Graph serves the job graph of a run.
 func (s *Handlers) Graph(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.view(w, r, rbac.ActionReadRuns)
+	v, ok := s.viewOfPlan(w, r, rbac.ActionReadRuns)
 	if !ok {
 		return
 	}

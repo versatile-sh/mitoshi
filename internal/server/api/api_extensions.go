@@ -30,6 +30,9 @@ type panelView struct {
 	SinceS    int      `json:"since_s"`
 }
 
+// ExtensionsPiece is what an answer that names the panels and links of the extensions is made from, for the readers who are told when it changed.
+const ExtensionsPiece = "extensions"
+
 type extensionsView struct {
 	Panels []panelView      `json:"panels"`
 	Links  []extension.Link `json:"links"`
@@ -105,7 +108,7 @@ func (s *Handlers) Panel(w http.ResponseWriter, r *http.Request) {
 		}
 		rows, out.Coverage = s.rowsOfRun(ctx, p.From, v)
 	} else {
-		repos, ok := s.readableRepos(w, r, org, actions...)
+		repos, ok := s.listedRepos(w, r, org, actions...)
 		if !ok {
 			return
 		}

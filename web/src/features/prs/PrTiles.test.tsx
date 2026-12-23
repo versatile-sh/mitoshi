@@ -89,6 +89,10 @@ describe('PrTimes', () => {
     expect(deltasOf(delta).get(2)?.pct).toBe(314)
     expect(deltasOf({ ...delta, workflows: [against(1, 50)] }).size).toBe(0)
   })
+  it('writes days and hours for a pull request that takes long, as everywhere', () => {
+    expect(drawTimes(33, null, { seconds: 6.4 * 86_400, over: true })).toContain(' 6 d 10 h ')
+    expect(drawTimes(33, null, { seconds: 29 * 3600 + 180, over: true })).toContain(' 29 h 03 m ')
+  })
   it('adds the price to the time of the jobs when it is known', () => {
     expect(drawTimes(33, 3.42)).toContain('31 jobs added up · $3.42')
   })

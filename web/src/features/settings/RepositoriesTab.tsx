@@ -4,18 +4,22 @@ import { href } from '../../app/route'
 import { toggleFavourite } from '../../app/workspaceSlice'
 import { plural } from '../../lib/format'
 import { Button, ClipLink, Input, SearchField } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty } from '../onboarding/empty'
 import { FOLLOW_COMMAND } from '../onboarding/snippets'
 import { ChooseRepos, overLimit } from '../repos/MissingRepos'
 import { useFleetReposQuery } from '../workspace/api'
+import { useSettingsQuery } from './api'
 import { REPO_EXAMPLE, useFollow } from './FollowForm'
 import type { SettingsDoc } from './model'
 import { Setting } from './Setting'
 import { Group, Sheet } from './Sheet'
-import { useSave, type Saver } from './useSave'
+import { useSwitches, type Switches } from './switches'
+import { useChange, useSave, type Saver } from './useSave'
 
 const FIXED_LIST = 'The configuration file of this server sets the list.'
 const SEARCH_FROM = 8
+const NONE: readonly string[] = []
 
 /** The repositories whose name holds every word of the search, by name. */
 export const reposNamed = (repos: readonly string[], query: string): string[] => {
@@ -25,26 +29,13 @@ export const reposNamed = (repos: readonly string[], query: string): string[] =>
     .toSorted((a, b) => a.localeCompare(b))
 }
 
-type Gone = { repo: string; undo: () => void }
-
-const FollowRow = ({
-  saver,
-  locked,
-  gone,
-  onFollow,
-}: {
-  saver: Saver
-  locked: string
-  gone: Gone | null
-  onFollow: () => void
-}) => {
+const FollowRow = ({ saver, locked }: { saver: Saver; locked: string }) => {
   const { name, setName, submit, error } = useFollow(saver)
-  const waiting = saver.saving && name !== ''
+  const refusal = error ?? saver.problem
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        onFollow()
         submit()
       }}
     >
@@ -54,22 +45,13 @@ const FollowRow = ({
         help="Its name or its address. The server first checks that its token can read it, then reads its latest runs."
         htmlFor="follow-name"
         aside={
-          error ? (
+          refusal ? (
             <span className="field-error" role="alert">
-              {error}
+              {refusal}
             </span>
-          ) : saver.problem ? (
-            <span className="field-error" role="alert">
-              {saver.problem}
-            </span>
-          ) : gone ? (
-            <>
-              <span role="status">Stopped following {gone.repo}.</span>
-              <Button variant="ghost" className="st-back" onClick={gone.undo}>
-                Undo
-              </Button>
-            </>
-          ) : null
+          ) : (
+            <span role="status">{saver.notice ? 'Followed. It stands in the list below.' : ''}</span>
+          )
         }
       >
         <span className="st-control st-follow">
@@ -78,7 +60,7 @@ const FollowRow = ({
             id="follow-name"
             value={name}
             placeholder={REPO_EXAMPLE}
-            disabled={locked !== '' || saver.saving}
+            disabled={locked !== ''}
             aria-invalid={error ? true : undefined}
             autoCapitalize="none"
             onChange={(e) => setName(e.target.value)}
@@ -86,9 +68,11 @@ const FollowRow = ({
           <Button
             variant="primary"
             type="submit"
-            disabled={locked !== '' || saver.saving || name.trim() === ''}
+            busy={saver.saving}
+            busyLabel="Checking"
+            disabled={locked !== '' || (!saver.saving && name.trim() === '')}
           >
-            {waiting ? 'Checking' : 'Follow'}
+            Follow
           </Button>
         </span>
       </Setting>
@@ -96,22 +80,62 @@ const FollowRow = ({
   )
 }
 
-const RepoRow = ({
+type ByName = { switches: Switches; found: readonly string[]; off: boolean }
+
+const FollowSwitch = ({
   repo,
-  favourite,
-  children,
+  on,
+  off,
+  turn,
 }: {
   repo: string
+  on: boolean
+  off: boolean
+  turn: () => void
+}) => (
+  <Button
+    variant="ghost"
+    icon={on ? 'x' : 'undo'}
+    aria-label={on ? `Stop following ${repo}` : `Follow ${repo} again`}
+    disabled={off}
+    onClick={turn}
+  >
+    {on ? 'Unfollow' : 'Undo'}
+  </Button>
+)
+
+type RepoRowProps = {
+  repo: string
   favourite: boolean
-  children: ReactNode
-}) => {
+  followed: boolean
+  /** How to follow it by name or not; without it that cannot be changed for this one alone. */
+  byName: ByName | undefined
+}
+
+const RepoRow = ({ repo, favourite, followed, byName }: RepoRowProps) => {
   const dispatch = useAppDispatch()
+  const { on, refusal } = byName?.switches.at(repo, followed) ?? { on: true, refusal: '' }
   return (
     <li>
       <div className="st-row">
-        <ClipLink className="mono st-repo goes" to={href({ name: 'repo', repo, tab: 'overview' })} tip={repo}>
-          {repo}
-        </ClipLink>
+        {on ? (
+          <ClipLink
+            className="mono st-repo goes"
+            to={href({ name: 'repo', repo, tab: 'overview' })}
+            tip={repo}
+          >
+            {repo}
+          </ClipLink>
+        ) : (
+          <span className="st-repo st-gone">
+            <ClipText className="mono" tabbable={false}>
+              {repo}
+            </ClipText>
+            <span role="status">
+              {byName?.found.includes(repo) ? 'Now followed through your token' : 'No longer followed'}
+            </span>
+          </span>
+        )}
         <div className="st-control">
           <Button
             variant="ghost"
@@ -123,8 +147,17 @@ const RepoRow = ({
           >
             Favourite
           </Button>
-          {children}
+          {byName ? (
+            <FollowSwitch repo={repo} on={on} off={byName.off} turn={() => byName.switches.turn(repo, !on)} />
+          ) : null}
         </div>
+        {refusal ? (
+          <div className="st-aside">
+            <span className="field-error" role="alert">
+              {refusal}
+            </span>
+          </div>
+        ) : null}
       </div>
     </li>
   )
@@ -134,18 +167,19 @@ type RepoGroupProps = {
   id?: string
   title: string
   repos: readonly string[]
+  /** The ones that were unfollowed a moment ago and keep their place in the list. */
+  gone?: readonly string[]
   /** What else there is to know about them, after how many they are. */
   about?: ReactNode
-  /** What a row offers beside the favourite. */
-  act?: (repo: string) => ReactNode
+  byName?: ByName
 }
 
-/** Some of the followed repositories by name, with a search of their own once they are many. */
-const RepoGroup = ({ id, title, repos, about, act }: RepoGroupProps) => {
+/** Some of the followed repositories by name, with a search of their own once they are many. One that was unfollowed a moment ago keeps its place, with the way back. */
+export const RepoGroup = ({ id, title, repos, gone = NONE, about, byName }: RepoGroupProps) => {
   const favourites = useAppSelector((s) => s.workspace.prefs.favourites)
   const [query, setQuery] = useState('')
   const starred = new Set(favourites.map((f) => f.toLowerCase()))
-  const shown = reposNamed(repos, query)
+  const shown = reposNamed([...repos, ...gone], query)
   const all = plural(repos.length, 'repository', 'repositories')
   return (
     <Group
@@ -175,9 +209,13 @@ const RepoGroup = ({ id, title, repos, about, act }: RepoGroupProps) => {
       ) : (
         <ul className="st-list" aria-label={title}>
           {shown.map((r) => (
-            <RepoRow key={r} repo={r} favourite={starred.has(r.toLowerCase())}>
-              {act?.(r)}
-            </RepoRow>
+            <RepoRow
+              key={r}
+              repo={r}
+              favourite={starred.has(r.toLowerCase())}
+              followed={!gone.includes(r)}
+              byName={byName}
+            />
           ))}
         </ul>
       )}
@@ -200,40 +238,31 @@ const AboutFound = () => {
 /** The repositories this server reads: one form to follow another, those that somebody named and those that it follows because its token can read them. */
 export const RepositoriesTab = ({ doc }: { doc: SettingsDoc }) => {
   const saver = useSave()
-  const [gone, setGone] = useState<Gone | null>(null)
+  const change = useChange()
+  const { refetch } = useSettingsQuery(undefined, { selectFromResult: () => ({}) })
+  const [left, setLeft] = useState<readonly string[]>([])
   const { repos, found, canFollow } = doc.general
   const locked = doc.writable ? '' : doc.readOnlyReason || 'This server is read only.'
   const off = locked || (canFollow ? '' : FIXED_LIST)
-  const follow = (repo: string) => {
-    setGone(null)
-    void saver.save({ general: { repos: { add: [repo] } } })
-  }
-  const remove = async (repo: string) => {
-    setGone(null)
-    if (await saver.save({ general: { repos: { remove: [repo] } } }))
-      setGone({ repo, undo: () => follow(repo) })
-  }
+  const switches = useSwitches(async (repo, on) => {
+    if (!on) setLeft((all) => [...all.filter((r) => r !== repo), repo])
+    const refusal = await change({ general: { repos: on ? { add: [repo] } : { remove: [repo] } } })
+    if (refusal !== '') void refetch()
+    return refusal
+  })
+  const gone = left.filter((r) => !repos.includes(r))
   return (
     <Sheet tab="general" locked={off}>
       <Group title="Follow">
-        <FollowRow saver={saver} locked={off} gone={gone} onFollow={() => setGone(null)} />
+        <FollowRow saver={saver} locked={off} />
       </Group>
-      {repos.length > 0 ? (
+      {repos.length + gone.length > 0 ? (
         <RepoGroup
           id="repos"
           title={found.length > 0 ? 'Followed by name' : 'Followed'}
           repos={repos}
-          act={(repo) => (
-            <Button
-              variant="ghost"
-              icon="x"
-              aria-label={`Stop following ${repo}`}
-              disabled={off !== '' || saver.saving}
-              onClick={() => void remove(repo)}
-            >
-              Unfollow
-            </Button>
-          )}
+          gone={gone}
+          byName={{ switches, found, off: off !== '' }}
         />
       ) : found.length === 0 ? (
         <Group id="repos" title="Followed" note={plural(0, 'repository', 'repositories')}>
@@ -248,7 +277,7 @@ export const RepositoriesTab = ({ doc }: { doc: SettingsDoc }) => {
       ) : null}
       {found.length > 0 ? (
         <RepoGroup
-          {...(repos.length === 0 ? { id: 'repos' } : {})}
+          {...(repos.length + gone.length === 0 ? { id: 'repos' } : {})}
           title="Followed through your token"
           repos={found}
           about={<AboutFound />}

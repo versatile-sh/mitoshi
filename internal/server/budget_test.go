@@ -68,13 +68,20 @@ func TestTheBudgetShowsTheNewestNumbersOfGitHub(t *testing.T) {
 }
 
 func TestTheBudgetIsEmptyWithoutALimitToShow(t *testing.T) {
-	unlimited := func(context.Context) github.Status { return github.Status{Connected: true} }
-	for name, o := range map[string]Options{
-		"no credential": {Budget: requestBudget(nil, nil)},
-		"no limit":      {Budget: requestBudget(unlimited, github.NewGovernor(10, nil))},
+	budget := func(st github.Status) Options {
+		return Options{Budget: requestBudget(func(context.Context) github.Status { return st }, github.NewGovernor(10, nil))}
+	}
+	for name, c := range map[string]struct {
+		o    Options
+		want RequestBudget
+	}{
+		"no credential":                       {Options{Budget: requestBudget(nil, nil)}, RequestBudget{}},
+		"GitHub did not answer":               {budget(github.Status{Problem: "unreachable"}), RequestBudget{}},
+		"a GitHub that counts no requests":    {budget(github.Status{Connected: true, NoLimit: true}), RequestBudget{NoLimit: true}},
+		"GitHub said nothing about its limit": {budget(github.Status{Connected: true}), RequestBudget{}},
 	} {
-		if got := readBudget(t, o); got.Rate != nil || got.Share != nil {
-			t.Errorf("%s: %+v", name, got)
+		if got := readBudget(t, c.o); got != c.want {
+			t.Errorf("%s: %+v, want %+v", name, got, c.want)
 		}
 	}
 }

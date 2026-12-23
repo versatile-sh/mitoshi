@@ -237,7 +237,7 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.st.applyEvent(m.repo, m.ev)
 	case viewMsg:
 		if m.err != nil {
-			a.st.err = github.Explain(m.err).Error()
+			a.st.notOpened(m.ref, github.Explain(m.err).Error())
 			break
 		}
 		a.st.err = ""
@@ -320,7 +320,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		Example("mitoshi tui owner/name#12", "the newest run of a pull request, and why it failed").First("repo")
 	var repos repoList
 	fs.Var(&repos, "repo", "a repository to list, as `owner/name`; repeatable")
-	apiURL := fs.String("api-url", "", "GitHub API `URL`, for GitHub Enterprise Server")
+	apiURL := fs.String("api-url", "", "GitHub API `URL`, for GitHub Enterprise Server (default $GITHUB_API_URL, else the one of github.com)")
 	server := fs.String("server", "", "read from the team server at this `URL`, with the session of mitoshi login")
 	rest, code, ok := fs.Read(args, stdout, stderr)
 	if !ok {
@@ -330,7 +330,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(rest) > 0 || len(repos) == 0 && *server == "" {
 		var err error
 		if target, err = asked(ctx, rest, "."); err != nil {
-			return fs.Misuse(stderr, err.Error()+".")
+			return fs.Misuse(stderr, cli.Sentence(err))
 		}
 		if !slices.Contains(repos, target.Repo) {
 			repos = append(repos, target.Repo)
@@ -343,7 +343,8 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if *server != "" {
 		return mainRemote(ctx, *server, repos, target, stdout, stderr)
 	}
-	token, err := github.Token(ctx)
+	*apiURL = github.APIURL(*apiURL, os.Getenv)
+	token, err := github.Token(ctx, *apiURL)
 	if err != nil {
 		fmt.Fprintln(stderr, "mitoshi tui: no GitHub token found. "+github.NoTokenHelp)
 		return 1
@@ -416,7 +417,7 @@ func mainRemote(ctx context.Context, server string, repos []string, target runre
 func run(ctx context.Context, hub Hub, prs model.PRSource, repos []string, start *model.RunRef, stdout, stderr io.Writer) int {
 	a := newApp(ctx, hub, env{getenv: os.Getenv, clock: time.Now}, repos, stdout, start)
 	a.prs = prs
-	p := tea.NewProgram(a, tea.WithAltScreen(), tea.WithContext(ctx), tea.WithOutput(stdout))
+	p := tea.NewProgram(a, tea.WithAltScreen(), tea.WithContext(ctx), tea.WithoutSignalHandler(), tea.WithOutput(stdout))
 	a.feed = &feed{hub: hub, send: p.Send}
 	a.feed.listen(repos)
 	if l, ok := hub.(*localHub); ok {

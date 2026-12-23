@@ -18,6 +18,17 @@ func sample() *Command {
 	return c
 }
 
+func team(name string) *Command {
+	c := New(name, "", "A command of a team.").First("config", "user")
+	c.String("config", "", "configuration `file` of the server")
+	c.String("server", "", "`URL` of the server")
+	c.String("repo", "", "the repository, as `owner/name`")
+	c.String("user", "", "GitHub `login` of the person")
+	c.String("provider", "", "the `id` of a provider")
+	c.Bool("in-place", false, "take the database as it is")
+	return c
+}
+
 func read(c *Command, args ...string) (words []string, code int, ok bool, out, errs string) {
 	var stdout, stderr strings.Builder
 	words, code, ok = c.Read(args, &stdout, &stderr)
@@ -100,9 +111,12 @@ func TestAMistakeIsOneShortErrorAndTheWayToTheHelp(t *testing.T) {
 	for args, want := range map[string]string{
 		"--opne":        "mitoshi serve: there is no flag --opne. Did you mean --open?",
 		"--colour":      "mitoshi serve: there is no flag --colour.",
-		"url --addr":    "mitoshi serve: --addr needs a value.",
-		"--every soon":  `mitoshi serve: invalid value "soon" for --every: parse error.`,
-		"--open=maybe":  `mitoshi serve: invalid boolean value "maybe" for --open: parse error.`,
+		"url --addr":    "mitoshi serve: a value is missing: --addr <address>",
+		"--format":      "mitoshi serve: a value is missing: --format <json|md>",
+		"--every soon":  `mitoshi serve: --every takes a time such as 15s, 10m or 2h, not "soon".`,
+		"--open=maybe":  `mitoshi serve: --open takes true or false, not "maybe".`,
+		"--open False":  "mitoshi serve: the value of --open goes behind an equals sign: --open=false",
+		"-open on url":  "mitoshi serve: the value of --open goes behind an equals sign: --open=true",
 		"-addr=x --e=1": "mitoshi serve: there is no flag --e.",
 	} {
 		_, code, ok, out, errs := read(sample(), strings.Fields(args)...)
@@ -118,6 +132,82 @@ func TestFlagsStandBeforeAndAfterTheWords(t *testing.T) {
 	words, _, ok, _, _ := read(c, "one", "--open", "two", "-addr", "x")
 	if !ok || !slices.Equal(words, []string{"one", "two"}) || c.Lookup("open").Value.String() != "true" || c.Lookup("addr").Value.String() != "x" {
 		t.Errorf("ok %v, words %q", ok, words)
+	}
+}
+
+func TestAWordThatLooksLikeAValueIsAWordBehindOtherFlags(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{{"true"}, {"--format", "md", "off"}, {"--open", "url"}, {"--", "no"}} {
+		if words, _, ok, _, errs := read(sample(), args...); !ok || len(words) != 1 {
+			t.Errorf("%q: words %q, stderr %q", args, words, errs)
+		}
+	}
+}
+
+func TestACommandWithoutWordsSaysWhichFlagAWordNeeds(t *testing.T) {
+	t.Parallel()
+	for word, want := range map[string]string{
+		"deploy/mitoshi.yaml":      "write the flag in front of it: --config deploy/mitoshi.yaml",
+		"acme/api":                 "write the flag in front of it: --repo acme/api",
+		"mitoshi.example.com":      "write the flag in front of it: --server https://mitoshi.example.com",
+		"mitoshi.example.com:8443": "write the flag in front of it: --server https://mitoshi.example.com:8443",
+		"localhost:7788":           "write the flag in front of it: --server http://localhost:7788",
+		"127.0.0.1:7788":           "write the flag in front of it: --server http://127.0.0.1:7788",
+		"https://ci.example.com/":  "write the flag in front of it: --server https://ci.example.com/",
+		"now":                      `it takes only flags, and "now" is none.`,
+	} {
+		_, code, ok, _, errs := read(team("backup"), "--user", "x", word)
+		if first, _, _ := strings.Cut(errs, "\n"); ok || code != 2 || first != "mitoshi backup: "+want {
+			t.Errorf("%s: ok %v, exit %d, %q", word, ok, code, errs)
+		}
+	}
+	if _, _, _, _, errs := read(New("migrate", "", ""), "mitoshi.yaml"); !strings.Contains(errs, `it takes only flags, and "mitoshi.yaml" is none.`) {
+		t.Errorf("without such a flag: %q", errs)
+	}
+	answer := func(word string) string { return map[string]string{"api": "use --repo owner/api."}[word] }
+	for word, want := range map[string]string{"api": "use --repo owner/api.", "mitoshi.yaml": "--config mitoshi.yaml"} {
+		if _, _, _, _, errs := read(team("serve").Stray(answer), word); !strings.Contains(errs, want) {
+			t.Errorf("with an answer of its own, %s: %q", word, errs)
+		}
+	}
+}
+
+func TestTheSecondWordOfACommandIsNoWordTooMany(t *testing.T) {
+	t.Parallel()
+	for args, want := range map[string]string{"check": "", "": "", "chek": "", "check now": `it takes only flags, and "now" is none.`} {
+		_, _, ok, _, errs := read(team("auth check"), strings.Fields(args)...)
+		if ok != (want == "") || !strings.Contains(errs, want) {
+			t.Errorf("%q: ok %v, %q", args, ok, errs)
+		}
+	}
+}
+
+func TestMissingNamesOnlyWhatTheCallLeavesOut(t *testing.T) {
+	t.Parallel()
+	needs := []string{"config", "user", "repo"}
+	either := []string{"config", "user|provider"}
+	for _, c := range []struct {
+		needs []string
+		args  string
+		want  string
+	}{
+		{needs, "", "it needs --config <file>, --user <login> and --repo <owner/name>."},
+		{needs, "--config a.yaml", "it needs --user <login> and --repo <owner/name>."},
+		{needs, "--config a.yaml --user x", "it needs --repo <owner/name>."},
+		{needs, "--config a.yaml --user x --repo a/b", ""},
+		{either, "", "it needs --config <file>, and --user <login> or --provider <id>."},
+		{either, "--config a.yaml", "it needs --user <login> or --provider <id>."},
+		{either, "--provider x", "it needs --config <file>."},
+		{[]string{"user|in-place"}, "", "it needs --user <login> or --in-place."},
+		{[]string{"user|in-place"}, "--in-place", ""},
+	} {
+		cmd := team("access")
+		if _, _, ok, _, errs := read(cmd, strings.Fields(c.args)...); !ok {
+			t.Fatal(errs)
+		}
+		if got := cmd.Missing(c.needs...); got != c.want {
+			t.Errorf("%q: %q, want %q", c.args, got, c.want)
+		}
 	}
 }
 

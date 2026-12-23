@@ -39,8 +39,12 @@ const Older = ({ query, read, found }: { query: AuditQuery; read: number; found:
         {found === 0
           ? 'None of the newest events fits. '
           : `These are the newest ${plural(read, 'event')}${read > found ? ` on ${found} lines` : ''}. `}
-        <Button disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-          {query.isFetchingNextPage ? 'Reading' : 'Show older ones'}
+        <Button
+          busy={query.isFetchingNextPage}
+          busyLabel="Reading"
+          onClick={() => void query.fetchNextPage()}
+        >
+          Show older ones
         </Button>
       </span>
     </p>

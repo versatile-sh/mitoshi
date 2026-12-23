@@ -18,6 +18,7 @@ func TestConfigSaysWhetherTheFirstReadingIsStillToCome(t *testing.T) {
 	read := model.RepoSync{SyncedAt: &at}
 	stored := model.RepoSync{Syncing: true, Stored: 12}
 	refused := model.RepoSync{Problem: "http_404"}
+	paused := model.RepoSync{Stale: "rate_limit", PausedUntil: &at}
 	for _, tc := range []struct {
 		name        string
 		state       map[string]model.RepoSync
@@ -28,6 +29,7 @@ func TestConfigSaysWhetherTheFirstReadingIsStillToCome(t *testing.T) {
 		{"nothing followed, discovery running", nil, true, true, true},
 		{"nothing followed, nothing to come", nil, false, false, false},
 		{"every repository waits", map[string]model.RepoSync{"o/a": waiting, "o/b": waiting}, false, false, true},
+		{"every repository waits for the end of a limit", map[string]model.RepoSync{"o/a": paused, "o/b": paused}, false, false, true},
 		{"one was read", map[string]model.RepoSync{"o/a": read, "o/b": waiting}, false, false, false},
 		{"one has runs from the last start", map[string]model.RepoSync{"o/a": stored}, false, false, false},
 		{"one was refused", map[string]model.RepoSync{"o/a": refused, "o/b": waiting}, false, false, false},
@@ -80,12 +82,8 @@ func TestConfigSaysWhoseRepositoriesComeFirst(t *testing.T) {
 func TestOverviewSaysWhyACardHasNoRun(t *testing.T) {
 	t.Parallel()
 	at := time.Unix(1700000000, 0).UTC()
-	hub := syncHub{fakeHub: newFakeHub(), state: map[string]model.RepoSync{
-		"o/busy":    {Syncing: true, SyncedAt: &at},
-		"o/idle":    {SyncedAt: &at},
-		"o/paused":  {Stale: "budget"},
-		"o/refused": {Problem: "http_403"},
-		"o/waiting": {Syncing: true},
+	hub := &unreadHub{fakeHub: newFakeHub(), unread: map[string]unreadList{
+		"o/paused": {why: model.UnreadPaused}, "o/refused": {why: model.UnreadRefused}, "o/waiting": {why: model.UnreadPending},
 	}}
 	hub.runs["o/busy"] = []model.RunSummary{{RunRef: model.RunRef{Repo: "o/busy", ID: 1, Attempt: 1}, Status: model.StatusCompleted, CreatedAt: at}}
 	s := New(Deps{Hub: hub, UI: testUI, Now: func() time.Time { return at }}, Options{Repos: []string{"o/busy", "o/idle", "o/paused", "o/refused", "o/waiting"}})
@@ -106,7 +104,7 @@ func TestOverviewSaysWhyACardHasNoRun(t *testing.T) {
 
 func TestOverviewAnswersAtOnceAboutRepositoriesNobodyHasRead(t *testing.T) {
 	t.Parallel()
-	hub := syncHub{fakeHub: newFakeHub(), state: map[string]model.RepoSync{"o/new": {Syncing: true}, "o/typo": {Problem: "http_404"}}}
+	hub := &unreadHub{fakeHub: newFakeHub(), unread: map[string]unreadList{"o/new": {why: model.UnreadPending}, "o/typo": {why: model.UnreadRefused}}}
 	prs := &fakePRs{branch: "main"}
 	src := &countingSource{}
 	s := New(Deps{Hub: hub, UI: testUI, PRs: prs, Source: src}, Options{Repos: []string{"o/new", "o/typo"}})

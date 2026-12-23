@@ -21,6 +21,7 @@ const status = (over: Partial<GithubStatus> = {}): GithubStatus => ({
   connected: true,
   scopes: ['gist'],
   rate: { limit: 5000, remaining: 4454, reset: '2100-01-01T00:00:00Z' },
+  noLimit: false,
   problem: '',
   tokenPage: 'https://github.com/settings/tokens',
   ...over,

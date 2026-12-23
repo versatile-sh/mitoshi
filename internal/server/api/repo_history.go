@@ -61,6 +61,19 @@ func settledOf(runs []model.RunSummary) []model.RunSummary {
 	return out
 }
 
+func timedOf(settled []model.RunSummary) []model.RunSummary {
+	out := make([]model.RunSummary, 0, len(settled))
+	for _, rs := range settled {
+		if model.TellsUsual(rs.Attempt, rs.Conclusion, rs.DurationS) {
+			out = append(out, rs)
+		}
+	}
+	if len(out) == 0 {
+		return settled
+	}
+	return out
+}
+
 func p50Of(runs []model.RunSummary) *float64 {
 	if len(runs) == 0 {
 		return nil
@@ -108,7 +121,7 @@ func historyOf(runs []model.RunSummary, counted int, w *model.HistoryWindow) *mo
 			h.Failed[i]++
 		}
 	}
-	largest := mainWorkflow(settled)
+	largest := mainWorkflow(timedOf(settled))
 	perSlot := make([][]model.RunSummary, w.Slots)
 	for _, rs := range largest {
 		i := slotOf(rs.CreatedAt)

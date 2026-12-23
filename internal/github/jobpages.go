@@ -39,8 +39,6 @@ func gaveUp(err error) bool {
 	return errors.As(err, &api) && (api.Status == http.StatusBadGateway || api.Status == http.StatusGatewayTimeout)
 }
 
-// jobs returns every job of an attempt. GitHub takes up to 0.2 s for each job of a page and gives up at 10 s, so the runs of
-// a workflow that once needed small pages are read in small ones, all at once.
 func (s *source) jobs(ctx context.Context, repo, workflow string, id int64, attempt int) ([]byte, error) {
 	base, err := repoPath(repo)
 	if err != nil {
@@ -79,8 +77,6 @@ func askJobs(read func() ([]json.RawMessage, error)) <-chan jobsAnswer {
 	return out
 }
 
-// eitherJobPages asks for whole pages and, once GitHub is slow to answer or gives up, for small ones too; the first complete list
-// wins. What it learns about the workflow, how many small pages its jobs fill, spares the next run the wait or the extra question.
 func (s *source) eitherJobPages(ctx context.Context, key, path string) ([]json.RawMessage, error) {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
@@ -147,7 +143,6 @@ func (s *source) countedJobPages(ctx context.Context, path string) ([]json.RawMe
 	return s.smallJobPages(ctx, path, jobPageCount(count.Total))
 }
 
-// smallJobPages reads the jobs in small pages, all at once: as many pages as guessed, then the ones the first says are left.
 func (s *source) smallJobPages(ctx context.Context, path string, guess int) ([]json.RawMessage, error) {
 	path += strconv.Itoa(fewerJobsPerPage)
 	pages, err := s.askJobPages(ctx, path, 0, guess)

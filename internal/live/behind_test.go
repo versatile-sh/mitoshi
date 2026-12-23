@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -160,7 +161,9 @@ func newBehindPollerWith(t *testing.T, v viewer, src *attemptSource, clock *fake
 	t.Helper()
 	b := behindPoller{src: src, clock: clock, told: make(chan finding, 256)}
 	opt := Options{Repos: []string{repo}, Source: src, Cache: cache, OnDemand: func(string) bool { return true }, OnChecked: func(_ context.Context, _, piece string, found trail.Outcome) {
-		b.told <- finding{piece, found}
+		if !strings.Contains(piece, "-ends|") && !strings.Contains(piece, "-moves|") {
+			b.told <- finding{piece, found}
+		}
 	}}
 	for _, f := range tweak {
 		f(&opt)

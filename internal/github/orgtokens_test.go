@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/github/githubtest"
 )
 
 func keyPEM(t *testing.T) []byte {
@@ -25,6 +27,7 @@ type appServer struct {
 	*httptest.Server
 	mints   atomic.Int32
 	lookups atomic.Int32
+	noLimit atomic.Bool
 	mu      sync.Mutex
 	clock   time.Time
 }
@@ -35,6 +38,7 @@ func newAppServer(t *testing.T, installs map[string]int64, now time.Time) *appSe
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
 		switch {
+		case s.noLimit.Load() && githubtest.WithoutLimit(w, r):
 		case strings.HasSuffix(path, "/installation"):
 			s.lookups.Add(1)
 			parts := strings.Split(path, "/")
@@ -169,6 +173,15 @@ func TestOrgTokensQuota(t *testing.T) {
 	}
 	if _, ok, _ := o.QuotaFor(context.Background(), "nobody"); ok {
 		t.Fatal("quota reported for an owner without the app")
+	}
+}
+
+func TestAnAppOnAGitHubThatCountsNoRequestsHasNoLimit(t *testing.T) {
+	t.Parallel()
+	s := newAppServer(t, map[string]int64{"acme": 1}, time.Now())
+	s.noLimit.Store(true)
+	if q, ok, err := newTestOrgTokens(t, s).QuotaFor(t.Context(), "acme"); err != nil || !ok || q != (Quota{}) {
+		t.Fatalf("quota=%+v ok=%v err=%v", q, ok, err)
 	}
 }
 

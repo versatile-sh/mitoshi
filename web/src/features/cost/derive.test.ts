@@ -42,6 +42,8 @@ describe('the lists of a page that is narrowed', () => {
 describe('bps', () => {
   it('shows a decimal under ten percent and whole percents above', () => {
     expect(bps(484)).toBe('4.8%')
+    expect(bps(4)).toBe('<0.1%')
+    expect(bps(0)).toBe('0%')
     expect(bps(4843)).toBe('48%')
     expect(bps(10000)).toBe('100%')
   })

@@ -76,9 +76,12 @@ export type SettingsDoc = {
       configured: boolean
       scopes: string[]
       scopesKnown: boolean
+      /** What came of the reads so far, by the right that each needs, for a token whose scopes GitHub does not tell. */
+      reads: { right: string; worked: boolean }[]
       rateRemaining: number | null
       rateLimit: number | null
       rateResetAt: string | null
+      noLimit: boolean
       error: string
     }
     ingest: { configured: boolean; path: string; canRotate: boolean }
@@ -256,9 +259,11 @@ export const readSettings = (raw: unknown): SettingsDoc | null => {
         configured: gh['configured'] === true,
         scopes: strings(gh['scopes']),
         scopesKnown: gh['scopes_known'] === true,
+        reads: list(gh['reads']).map((r) => ({ right: str(r['right']), worked: r['worked'] === true })),
         rateRemaining: numOrNull(gh['rate_remaining']),
         rateLimit: numOrNull(gh['rate_limit']),
         rateResetAt: str(gh['rate_reset_at']) || null,
+        noLimit: gh['no_limit'] === true,
         error: str(gh['error']),
       },
       ingest: {

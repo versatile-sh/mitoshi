@@ -6,7 +6,8 @@ import { ConfigProvider } from '../../app/config'
 import { createStore } from '../../app/store'
 import { readFollowed, workspaceApi } from '../workspace/api'
 import { readSettings } from './model'
-import { RepositoriesTab } from './RepositoriesTab'
+import { RepoGroup, RepositoriesTab } from './RepositoriesTab'
+import { standing } from './switches'
 
 beforeEach(() => {
   vi.stubGlobal('location', { pathname: '/', search: '', hostname: 'localhost', href: 'http://localhost/' })
@@ -29,6 +30,25 @@ const shown = async (general: { repos: string[]; found?: string[] }, over = 0): 
       </ConfigProvider>
     </Provider>,
   )
+}
+
+const unfollowed = (found: string[] = [], refusal = ''): string[] => {
+  const turned = refusal === '' ? {} : { 'acme/api': { on: false, refusal } }
+  const switches = {
+    at: (repo: string, on: boolean) => standing(turned, repo, on),
+    turn: () => undefined,
+  }
+  const html = renderToStaticMarkup(
+    <Provider store={createStore()}>
+      <RepoGroup
+        title="Followed"
+        repos={['acme/api', 'acme/web']}
+        gone={['acme/cli']}
+        byName={{ switches, found, off: false }}
+      />
+    </Provider>,
+  )
+  return html.split('<li>').slice(1)
 }
 
 describe('Settings, Repositories', () => {
@@ -63,6 +83,31 @@ describe('Settings, Repositories', () => {
       expect(html.match(/aria-label="Stop following [^"]+"/g)).toEqual([
         'aria-label="Stop following ana/notes"',
       ])
+    })
+  })
+
+  describe('when one was unfollowed a moment ago', () => {
+    it('keeps its place in the list, says so beside its name and offers the way back', () => {
+      const [api, cli, web] = unfollowed()
+      expect(cli).toContain('acme/cli')
+      expect(cli).toContain('No longer followed')
+      expect(cli).toContain('aria-label="Follow acme/cli again"')
+      expect(cli).not.toContain('href=')
+      expect(api).toContain('aria-label="Stop following acme/api"')
+      expect(web).toContain('acme/web')
+    })
+
+    it('says that the token still brings it, when that is so', () => {
+      expect(unfollowed(['acme/cli'])[1]).toContain('Now followed through your token')
+    })
+  })
+
+  describe('when the server refuses to unfollow one', () => {
+    it('says why in the row of that one alone, which is followed as before', () => {
+      const [api, , web] = unfollowed([], 'GitHub did not answer.')
+      expect(api).toContain('GitHub did not answer.')
+      expect(api).toContain('aria-label="Stop following acme/api"')
+      expect(web).not.toContain('GitHub did not answer.')
     })
   })
 

@@ -120,7 +120,7 @@ const Reading = ({ doc, edited, saver }: { doc: SettingsDoc; edited: Edited[]; s
   <Group title="Reading GitHub">
     {edited.map(({ field: f, text, changed, error: typo }) => {
       const flag = doc.config.flags.find((x) => x.key === f.flag)?.flag
-      const disabled = !doc.writable || saver.saving || flag !== undefined
+      const disabled = !doc.writable || flag !== undefined
       const set = (next: string | undefined) => {
         saver.touch(f.path)
         drafts.edit((d) => ({ ...d, [f.key]: next }))
@@ -237,8 +237,13 @@ const Caches = ({ doc }: { doc: SettingsDoc }) => {
           )
         }
       >
-        <Button disabled={!doc.writable || server.isLoading} onClick={() => void clearRemote()}>
-          {server.isLoading ? 'Clearing' : 'Clear server caches'}
+        <Button
+          busy={server.isLoading}
+          busyLabel="Clearing"
+          disabled={!doc.writable}
+          onClick={() => void clearRemote()}
+        >
+          Clear server caches
         </Button>
       </Setting>
       <Setting
@@ -481,8 +486,9 @@ export const ServerTab = ({ doc }: { doc: SettingsDoc }) => {
   const changes = edited.filter((f) => f.changed).length
   const wrong = edited.filter((e) => e.error !== '' || saver.errors[e.field.path]).length
   const save = async () => {
-    if (changes === 0 || wrong > 0 || !(await saver.save(patchOf(edited)))) return
-    drafts.clear()
+    if (changes === 0 || wrong > 0) return
+    const done = drafts.send()
+    if (await saver.save(patchOf(edited))) done()
   }
   return (
     <Sheet

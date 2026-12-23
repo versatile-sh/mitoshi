@@ -3,8 +3,11 @@ package github
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -135,6 +138,40 @@ func TestPlainForbiddenIsAPIError(t *testing.T) {
 	}
 	if contains(err.Error(), "secret-token") {
 		t.Fatal("token leaked in error")
+	}
+}
+
+func TestATextOfTheOtherSideNeverRepeatsTheToken(t *testing.T) {
+	t.Parallel()
+	token := "madeup" + rand.Text()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		said := "not with " + r.Header.Get("Authorization")
+		var data any
+		if raw, _ := io.ReadAll(r.Body); strings.Contains(string(raw), "in part") {
+			data = map[string]string{"a": "b"}
+		}
+		if r.URL.Path == "/x" {
+			w.WriteHeader(http.StatusBadGateway)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"message": said, "data": data, "errors": []any{map[string]string{"message": said}}})
+	}))
+	defer srv.Close()
+	c := NewClient(token, srv.URL)
+	_, refused := c.GraphQL(t.Context(), "nothing", nil, &struct{}{})
+	in, err := c.GraphQL(t.Context(), "in part", nil, &struct{}{})
+	if err != nil || len(in) != 1 {
+		t.Fatalf("%v, %v", in, err)
+	}
+	var kept struct{ Message string }
+	if err := c.GetJSON(t.Context(), "/kept", &kept); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{
+		"REST": fmt.Sprint(c.GetJSON(t.Context(), "/x", &struct{}{})), "GraphQL": fmt.Sprint(refused), "a part of GraphQL": in[0].Message, "an answer that is kept": kept.Message,
+	} {
+		if strings.Contains(text, token) || !strings.Contains(text, "not with Bearer [token]") {
+			t.Errorf("%s says %q", name, strings.ReplaceAll(text, token, "<HERE>"))
+		}
 	}
 }
 

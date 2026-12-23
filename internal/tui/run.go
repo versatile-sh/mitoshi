@@ -53,8 +53,8 @@ func renderRun(s state, w, h int) string {
 	}
 	if !s.loaded {
 		msg := "loading run…"
-		if s.err != "" {
-			msg = clean(s.err)
+		if s.unopened != "" {
+			msg = clean(s.unopened)
 		}
 		lines := []string{brand(t) + t.dim(fmt.Sprintf("  %s #%d", clean(s.ref.Repo), s.ref.ID)), "", "  " + msg}
 		for len(lines) < h-1 {

@@ -7,6 +7,19 @@
 .gh-actions-pr {
   justify-content: flex-end;
 }
+.gh-menu {
+  padding: var(--space-2);
+}
+.gh-menu > .menu {
+  padding: 0;
+}
+.gh-note {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-wrap: pretty;
+}
 .gh-confirm {
   display: grid;
   gap: var(--space-3);

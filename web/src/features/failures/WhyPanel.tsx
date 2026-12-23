@@ -4,6 +4,7 @@ import { count, plural } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { isNotFound } from '../../lib/problem'
 import { nameOf } from '../../lib/repo'
+import type { RunSummary } from '../../model/types'
 import {
   Button,
   Cell,
@@ -32,6 +33,7 @@ import {
   type FailedRow,
   type FailFilter,
 } from './fleetCauses'
+import { noFailureOf } from './noFailure'
 import { causeItem, runItem } from './pickItems'
 
 const PAGE = 50
@@ -49,7 +51,7 @@ export type WhyPanelProps = {
   filter: FailFilter
   loading: boolean
   room: boolean
-  finished: number
+  runs: RunSummary[]
   why: ReturnType<typeof useFleetFailures>['why']
   one?: boolean
   picked?: string | null
@@ -67,19 +69,9 @@ const mostName = (id: string): string => {
   return `${id.slice(at + 1)} in ${nameOf(id.slice(0, at))}`
 }
 
-const Empty = ({ rows, shown, finished, filter, onFilter }: WhyPanelProps) => {
+const Empty = ({ rows, shown, runs, filter, onFilter }: WhyPanelProps) => {
   const where = useWhichRepos()
-  if (rows.length === 0)
-    return (
-      <NothingInRange
-        title={finished > 0 ? 'No failed runs' : 'No finished run in this range'}
-        why={
-          finished > 0
-            ? `${plural(finished, 'finished run')} in the range, and none failed.`
-            : `Failures are read from the runs of ${where} that finished.`
-        }
-      />
-    )
+  if (rows.length === 0) return <NothingInRange {...noFailureOf(runs, where)} />
   if (shown.length === 0)
     return (
       <GuidedEmpty

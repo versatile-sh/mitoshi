@@ -159,9 +159,8 @@ export const OrgsTab = () => {
         saved: state.isSuccess,
         error: state.error,
         save: (put) => {
-          void save(put).then((res) => {
-            if (!('error' in res)) drafts.clear()
-          })
+          const done = drafts.send()
+          void save(put).then(({ error: refused }) => refused ?? done())
         },
         reload: () => {
           state.reset()

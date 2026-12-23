@@ -39,6 +39,7 @@ const (
 	maxPages       = 100
 	limitREST      = "core"
 	limitGraphQL   = "graphql"
+	shortestToken  = 16
 )
 
 // RateLimitError reports that GitHub refused a call until Reset.
@@ -99,6 +100,7 @@ type Client struct {
 	governor  *Governor
 	refused   atomic.Bool
 	leftOut   atomic.Int32
+	rights    map[string]bool
 	reads     flight.Group[readResult]
 	behind    behind
 
@@ -118,6 +120,7 @@ func NewClient(token, apiURL string) *Client {
 		hc:        &http.Client{Timeout: 30 * time.Second, CheckRedirect: followRedirect},
 		now:       time.Now,
 		cache:     make(map[string]cacheEntry),
+		rights:    make(map[string]bool),
 		remaining: -1,
 		sem:       make(chan struct{}, maxInFlight),
 		jitter:    randomJitter,
@@ -314,6 +317,9 @@ func (c *Client) observe(resp *http.Response) {
 		}
 	}
 	c.noteLeftOut(resp)
+	if resp.StatusCode < http.StatusBadRequest {
+		c.noteTried(resp, true)
+	}
 	limit, _ := strconv.Atoi(resp.Header.Get("X-RateLimit-Limit"))
 	remaining, err := strconv.Atoi(resp.Header.Get("X-RateLimit-Remaining"))
 	if err != nil {
@@ -347,6 +353,7 @@ func (c *Client) observe(resp *http.Response) {
 
 func (c *Client) failure(resp *http.Response) error {
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<10))
+	raw = withoutToken(resp, raw)
 	var m struct {
 		Message string `json:"message"`
 	}
@@ -361,12 +368,26 @@ func (c *Client) failure(resp *http.Response) error {
 	if resp.StatusCode == http.StatusUnauthorized && c.token != "" && requestTokenID(resp) == tokenID(c.token) {
 		c.refused.Store(true)
 	}
+	if resp.StatusCode == http.StatusForbidden && strings.HasPrefix(m.Message, notAccessible) {
+		c.noteTried(resp, false)
+	}
 	msg := m.Message
 	if msg == "" {
 		msg = http.StatusText(resp.StatusCode)
 	}
 	sso, page := c.signOn(resp.Header)
 	return &APIError{Status: resp.StatusCode, Message: msg, SSO: sso, AllowPage: page}
+}
+
+func withoutToken(resp *http.Response, said []byte) []byte {
+	if resp.Request == nil {
+		return said
+	}
+	sent := []byte(strings.TrimPrefix(resp.Request.Header.Get("Authorization"), "Bearer "))
+	if len(sent) < shortestToken || !bytes.Contains(said, sent) {
+		return said
+	}
+	return bytes.ReplaceAll(said, sent, []byte("[token]"))
 }
 
 // TokenRefused reports whether GitHub said that the token of the client is not valid, or no longer.
@@ -434,7 +455,7 @@ func (c *Client) getBody(ctx context.Context, path string) ([]byte, string, erro
 	res, ok, err := c.fromHeld(ctx, u, mode)
 	if !ok {
 		res, err = c.shared(ctx, u, mode)
-		trail.Used(ctx, u, res.at)
+		trail.Used(ctx, pieceOf(ctx, u), res.at)
 		noteNews(ctx, res.found)
 		if res.firstToTell() {
 			c.tell(ctx, repoOf(ctx, u), u, trail.Changed)
@@ -478,6 +499,7 @@ func (c *Client) fetchBody(ctx context.Context, u string, mode readMode) (readRe
 	res, err := c.ask(ctx, u, cached, hit)
 	if hit && res.found == trail.Changed {
 		res.news = new(atomic.Bool)
+		c.tellEnds(ctx, u, cached.body, res.body)
 	}
 	return res, err
 }
@@ -506,6 +528,7 @@ func (c *Client) ask(ctx context.Context, u string, cached cacheEntry, hit bool)
 	if len(body) > maxBody {
 		return failed, errors.New("github: response too large")
 	}
+	body = withoutToken(resp, body)
 	e := cacheEntry{etag: resp.Header.Get("ETag"), body: body, next: nextLink(resp.Header.Get("Link")), immutable: c.immutable(ctx, u, body)}
 	c.save(ctx, u, e, began)
 	c.markDone(ctx, u, body)

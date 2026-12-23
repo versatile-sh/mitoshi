@@ -106,9 +106,9 @@ func TestAQuarantineThatCannotBeReadStopsTheCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	for want, args := range map[string][]string{
-		"--quarantine: ":         {"--quarantine", bad},
-		"no such file":           {"--quarantine", bad + ".missing"},
-		"a team server has its ": {"--quarantine", bad, "--server", "https://mitoshi.example.com"},
+		"--quarantine: ":                      {"--quarantine", bad},
+		"there is no file q.json.missing in ": {"--quarantine", bad + ".missing"},
+		"a team server has its ":              {"--quarantine", bad, "--server", "https://mitoshi.example.com"},
 	} {
 		if got := serveGitHub(t).analyze(t, "{}", args...); got.code != 2 || !strings.Contains(got.stderr, want) || got.out != "" {
 			t.Errorf("%v: exit %d, %q, %q", args, got.code, got.stderr, got.out)

@@ -36,7 +36,6 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/intake"
 	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
-	"github.com/versatile-sh/mitoshi/internal/server/srvconfig"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 	"github.com/versatile-sh/mitoshi/internal/store"
 	"github.com/versatile-sh/mitoshi/internal/trail"
@@ -82,7 +81,7 @@ func (f *localFlags) define(c *cli.Command, open bool) *cli.Command {
 	c.Func("repo", "follow this repository, as `owner/name` or its address; repeatable", readInto(&f.repos, repoNamed))
 	c.StringVar(&f.addr, "addr", "127.0.0.1:7788", "listen on this `address`, or on this port of your machine; port 0 takes a free one")
 	c.BoolVar(&f.open, "open", open, "open the dashboard in your browser")
-	c.StringVar(&f.apiURL, "api-url", "", "GitHub API `URL`, for GitHub Enterprise Server")
+	c.StringVar(&f.apiURL, "api-url", "", "GitHub API `URL`, for GitHub Enterprise Server (default $GITHUB_API_URL, else the one of github.com)")
 	c.DurationVar(&f.fast, "fast", 3*time.Second, "with --sync background, time between two readings of a repository while one of its runs goes")
 	c.DurationVar(&f.slow, "slow", 15*time.Second, "with --sync background, time between two readings of any other repository")
 	c.StringVar(&f.storeDSN, "store", "", "keep what was read at this `place`: memory, file:<folder> or a postgres:// address (default $MITOSHI_DATABASE_URL, else file:$XDG_STATE_HOME/mitoshi/store)")
@@ -104,23 +103,22 @@ func MainServe(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	c := f.define(cli.New("serve", "", "The dashboard of your repositories, on this machine. It reads GitHub with the token of the gh CLI, or with MITOSHI_TOKEN.").
 		Example("mitoshi serve --open", "every repository that your GitHub token can see").
 		Example("mitoshi serve --open --discover=false --repo owner/name", "this one alone"), false).First("open", "repo", "org", "discover", "addr")
-	words, code, ok := c.Read(args, stdout, stderr)
-	if !ok {
+	if _, code, ok := c.Stray(wordForServe).Read(args, stdout, stderr); !ok {
 		return code
-	}
-	if len(words) > 0 {
-		return c.Misuse(stderr, wordForServe(words[0]))
 	}
 	f.markSet(c)
 	if wrong := f.misused(); wrong != "" {
 		return c.Misuse(stderr, wrong)
 	}
+	f.apiURL = github.APIURL(f.apiURL, os.Getenv)
 	return runLocal(ctx, f, "", stdout, stderr)
 }
 
 func wordForServe(word string) string {
 	t, err := runref.Parse(word)
 	switch {
+	case slices.Contains([]string{".yaml", ".yml", ".json"}, filepath.Ext(word)):
+		return ""
 	case err == nil && t.Whole():
 		return "to follow one repository, use --repo " + t.Repo + "."
 	case err == nil:
@@ -130,7 +128,7 @@ func wordForServe(word string) string {
 }
 
 func otherGitHub(apiURL string) string {
-	if web := srvconfig.WebBase(apiURL); web != srvconfig.PublicWeb {
+	if web := github.WebOf(apiURL); web != github.PublicWeb {
 		return web
 	}
 	return ""
@@ -146,19 +144,20 @@ func MainWatch(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	if !ok {
 		return code
 	}
+	f.markSet(c)
+	if wrong := f.misused(); wrong != "" {
+		return c.Misuse(stderr, wrong)
+	}
+	f.apiURL = github.APIURL(f.apiURL, os.Getenv)
 	t, err := runref.Read(ctx, words, ".")
 	if err != nil {
-		return c.Misuse(stderr, err.Error()+".")
+		return c.Misuse(stderr, cli.Sentence(err))
 	}
 	if !t.Exact() {
 		if t, err = lookUp(ctx, f.apiURL, t, stderr); err != nil {
 			say(stderr, "mitoshi watch:", err)
 			return 1
 		}
-	}
-	f.markSet(c)
-	if wrong := f.misused(); wrong != "" {
-		return c.Misuse(stderr, wrong)
 	}
 	f.discover = false
 	defaultWatchSync(f)
@@ -167,7 +166,7 @@ func MainWatch(ctx context.Context, args []string, stdout, stderr io.Writer) int
 }
 
 func lookUp(ctx context.Context, apiURL string, t runref.Target, stderr io.Writer) (runref.Target, error) {
-	token, err := github.Token(ctx)
+	token, err := github.Token(ctx, apiURL)
 	if err != nil {
 		return t, errors.New("no GitHub token found. " + github.NoTokenHelp)
 	}
@@ -224,7 +223,6 @@ func openStore(dsn string) (string, error) {
 	return "file:" + filepath.Clean(dir), nil
 }
 
-// runLocal serves until ctx ends, and starts anew on the same address each time a person signs in to a GitHub that was not there.
 func runLocal(ctx context.Context, f *localFlags, page string, stdout, stderr io.Writer) int {
 	f.ingest, f.access = httpx.RandomToken(24), httpx.RandomToken(24)
 	for {
@@ -263,7 +261,7 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, page string
 	file, pinned := act.cfg, slices.Clone(f.repos)
 	fast, slow := f.intervals(file.Polling)
 	if f.syncMode != "" && f.syncMode != config.SyncOnDemand && f.syncMode != config.SyncBackground {
-		say(stderr, "mitoshi: --sync must be", config.SyncOnDemand, "or", config.SyncBackground)
+		say(stderr, "mitoshi:", cli.Choice("--sync", f.syncMode, []string{config.SyncOnDemand, config.SyncBackground}))
 		return 2
 	}
 	if f.syncMode != "" {
@@ -286,7 +284,7 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, page string
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	token, source, err := github.TokenSource(ctx)
+	token, source, err := github.TokenSource(ctx, f.apiURL)
 	signedOut := err != nil && orgs == nil
 	var waiting []string
 	if signedOut {
@@ -324,10 +322,11 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, page string
 	var localLogin string
 	var client *github.Client
 	var loginErr error
-	news := &githubNews{to: stderr, source: source, web: srvconfig.WebBase(f.apiURL)}
+	news := &githubNews{to: stderr, source: source, web: github.WebOf(f.apiURL)}
 	cache, _ := st.(model.Cache)
 	var gov *github.Governor
 	var probe func(context.Context) (settingsapi.TokenProbe, error)
+	var tried func() []github.ReadTried
 	var identity func(ctx context.Context, repo string) fleet.IdentityView
 	board, looks := trail.New(time.Now), live.NewLooks()
 	var outdated func(repo string)
@@ -346,7 +345,7 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, page string
 		if token != "" {
 			localLogin, loginErr = client.Login(github.WithStale(ctx))
 			ghStatus = client.StatusFunc(source, 30*time.Second)
-			probe = settingsapi.ProbeFromStatus(ghStatus)
+			probe, tried = settingsapi.ProbeFromStatus(ghStatus), client.Tried
 		}
 		identity = fleet.IdentityOf(orgs, source, token != "", client.RateRemaining)
 		diag := github.NewDiagSource(github.NewSource(client), client, nil)
@@ -443,6 +442,7 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, page string
 		},
 		TokenSource:     fleet.LocalTokenSource(token != "", orgs != nil),
 		Probe:           probe,
+		Tried:           tried,
 		StoreDSN:        dsn,
 		PublishToken:    func(t string) (string, error) { return tokenFile.Path, tokenFile.Publish(t) },
 		IngestTokenPath: tokenPath,
@@ -543,7 +543,7 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, page string
 	defer runFollows(ctx, follows)()
 	go srv.LearnDefaultBranches(ctx)
 	if orgs == nil && (token == "" || source == github.SourceGH) {
-		watch := &signInWatch{held: token, missing: func() bool { return client == nil || client.TokenRefused() }, file: github.AccountsFile(os.Getenv)}
+		watch := &signInWatch{apiURL: f.apiURL, held: token, missing: func() bool { return client == nil || client.TokenRefused() }, file: github.AccountsFile(os.Getenv)}
 		go watch.wait(ctx, signedIn)
 	}
 	go srv.followConfig(ctx, act, reread)

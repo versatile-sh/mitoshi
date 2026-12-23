@@ -27,6 +27,8 @@ steps:
 
 With `version` set the action downloads `mitoshi_<version>_<os>_<arch>` from the release, checks its SHA-256 against `checksums.txt`, runs `gh attestation verify` when `gh` is installed, and caches the binary in the tool cache keyed by version and platform. It builds from source only when the download or a check fails. Without `version` the action builds the sampler with Go. The job needs Go on the path, or set `setup-go: "true"`. With `version` empty and a prebuilt `mitoshi` on `PATH` it builds nothing; with `version` set, the requested release always wins over `PATH`. Pin the action to a full commit SHA (or a release tag once one exists), never to a branch: the action runs with your job token and `id-token: write`. When `gh` is not installed the download is checked against `checksums.txt` only (integrity, not authenticity).
 
+On a GitHub Enterprise Server the upload of the artifact does not work: this action has version 7 of `actions/upload-artifact`, and such a server takes at most `v3.2.2`. The step then fails and the job goes on. Use `relay: otlp` or `relay: checkrun`, with which the measurements reach Mitoshi while the job runs ([what your workflows need there](../docs/DEPLOY.md#what-your-workflows-need-there)).
+
 ## Inputs
 
 | Input | Default | Meaning |

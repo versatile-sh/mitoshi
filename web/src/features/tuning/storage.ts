@@ -1,3 +1,4 @@
+import { bytes, count, plural } from '../../lib/format'
 import { asRecord, list, num, numOrNull, str, type Json } from '../../model/read'
 import { readReads, readSampled, type Reads, type Sampled } from '../performance/reads'
 import { readSuggestion, type Suggestion } from './report'
@@ -196,6 +197,13 @@ export const nothingToFree = ({
     title: `Nothing to free among the ${read}`,
     why: `A change is listed when it frees ${least[read]}. The ${unread} could not be read, so nothing is said of them.`,
   }
+}
+
+/** What the artifacts of a repository are, and the size they settle at when that is clearly more than they take today. */
+export const artifactsNote = (a: Artifacts): string => {
+  const listed = `${plural(a.listed, 'artifact')}${a.whole ? '' : ` of ${count(a.count)}, the newest`}`
+  const settled = a.families.reduce((sum, f) => sum + f.keptBytes, 0)
+  return settled > a.sizeBytes * 1.1 ? `${listed}, settling at ${bytes(settled)}` : listed
 }
 
 /** How close a repository is to losing caches: from 80% it is near, from 100% GitHub evicts the ones used longest ago. */

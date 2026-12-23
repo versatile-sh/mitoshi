@@ -21,6 +21,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/notify"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -38,7 +39,7 @@ const (
 )
 
 // Hooks connects the settings API to the running process; a nil hook disables the matching change. File is what the file said when that differs from Config,
-// Accept says why the file may not hold a configuration, Pinned lists the repositories that a flag follows, Found those that nobody named and the token brought, Applied puts polling and the GitHub budget to work, and StartOnly lists what waits for a start.
+// Accept says why the file may not hold a configuration, Pinned lists the repositories that a flag follows, Found those that nobody named and the token brought, Applied puts polling and the GitHub budget to work, Tried says which reads worked with the token, and StartOnly lists what waits for a start.
 type Hooks struct {
 	Path            string
 	ManagedReason   string
@@ -54,6 +55,7 @@ type Hooks struct {
 	Reconfigure     func(*config.Config) error
 	TokenSource     string
 	Probe           func(ctx context.Context) (TokenProbe, error)
+	Tried           func() []github.ReadTried
 	StoreDSN        string
 	Retention       *retention.Sweeper
 	PublishToken    func(token string) (path string, err error)
@@ -100,6 +102,7 @@ type TokenProbe struct {
 	Limit       int
 	Remaining   int
 	Reset       time.Time
+	NoLimit     bool
 }
 
 type settingsPatch struct {
@@ -432,7 +435,7 @@ func (c *Ctl) known(next *config.Config) map[string]bool {
 		known[d.ID] = true
 	}
 	if x := c.h.Extensions; x != nil {
-		for _, d := range x.Host.Current().Extra.Detectors {
+		for _, d := range x.Current().Extra.Detectors {
 			known[d.ID()] = true
 		}
 	}
@@ -699,8 +702,13 @@ func (c *Ctl) tokens(ctx context.Context) tokensView {
 			gh.Error = "GitHub did not answer the token check"
 		default:
 			gh.Scopes, gh.ScopesKnown = append([]string{}, p.Scopes...), p.ScopesKnown
-			rem, lim := p.Remaining, p.Limit
-			gh.RateRemaining, gh.RateLimit = &rem, &lim
+			if !p.ScopesKnown && c.h.Tried != nil {
+				gh.Reads = c.h.Tried()
+			}
+			gh.NoLimit = p.NoLimit
+			if p.Limit > 0 {
+				gh.RateRemaining, gh.RateLimit = &p.Remaining, &p.Limit
+			}
 			if !p.Reset.IsZero() {
 				r := p.Reset.UTC()
 				gh.RateResetAt = &r

@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/queue"
 )
@@ -17,7 +16,7 @@ import (
 const (
 	// MaxBuckets is the most buckets a report has.
 	MaxBuckets = 120
-	// MinRuns is how many successful runs each period needs before two of them are compared.
+	// MinRuns is how many runs that passed or failed each period needs before two of them are compared.
 	MinRuns = 5
 	maxRows = 200
 )
@@ -35,7 +34,7 @@ type Run struct {
 	Conclusion model.Conclusion
 }
 
-// Figures sums a set of runs. The durations are those of successful runs, and a figure that nothing supports is null.
+// Figures sums a set of runs. The durations are those of the runs that passed or failed at their first attempt, and a figure that nothing supports is null.
 type Figures struct {
 	Runs       int      `json:"runs"`
 	Success    int      `json:"success"`
@@ -55,7 +54,7 @@ type Bucket struct {
 }
 
 // Group is the figures of a repository or of one of its workflows. Before is the period before, null when the runs read do not reach back over all of it;
-// the deltas are null when either period has too few successful runs.
+// the deltas are null when either period has too few runs that passed or failed.
 type Group struct {
 	Repo           string   `json:"repo"`
 	Workflow       string   `json:"workflow,omitempty"`
@@ -90,15 +89,15 @@ func (t *tally) add(r Run) {
 	switch r.Conclusion {
 	case model.ConclusionSuccess:
 		t.fig.Success++
-		if r.DurationS > 0 {
-			t.durations = append(t.durations, r.DurationS)
-		}
 	case model.ConclusionFailure, model.ConclusionTimedOut:
 		t.fig.Failure++
 	case model.ConclusionCancelled:
 		t.fig.Cancelled++
 	default:
 		t.fig.Other++
+	}
+	if model.TellsUsual(r.Attempt, r.Conclusion, r.DurationS) {
+		t.durations = append(t.durations, r.DurationS)
 	}
 }
 
@@ -109,7 +108,7 @@ func (t *tally) figures() Figures {
 	f := t.fig
 	f.timed = len(t.durations)
 	if f.timed > 0 {
-		p50, p95 := round1(detect.Median(t.durations)), queue.Percentile(t.durations, 95)
+		p50, p95 := queue.Percentile(t.durations, 50), queue.Percentile(t.durations, 95)
 		f.P50S, f.P95S = &p50, &p95
 	}
 	if settled := f.Success + f.Failure; settled > 0 {

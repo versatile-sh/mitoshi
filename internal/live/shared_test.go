@@ -3,10 +3,12 @@ package live
 import (
 	"context"
 	"reflect"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -208,7 +210,6 @@ func TestWebhookOnTheFollowerReachesASubscriberOfTheLeader(t *testing.T) {
 	a, b := newPod(t, runs, local, true), newPod(t, runs, local, false)
 	ch, cancel := a.p.Subscribe(repo, 0)
 	defer cancel()
-	rowsOf(t, ch)
 	run := mkRun(2, model.StatusInProgress, 0)
 	run.CreatedAt, run.UpdatedAt = time.Now(), time.Now()
 	b.p.ApplyHook(hookRun(run))
@@ -262,76 +263,83 @@ func TestOlderWebhookNeverMovesARunBackwards(t *testing.T) {
 
 func TestPollingMovesToTheNewLeader(t *testing.T) {
 	t.Parallel()
-	runs, local := newMemRuns(), bus.NewLocal()
-	a, b := newPod(t, runs, local, true), newPod(t, runs, local, false)
-	run := mkRun(1, model.StatusCompleted, 0)
-	run.CreatedAt, run.UpdatedAt = time.Now(), time.Now()
-	a.src.setList(run)
-	b.src.setList(run)
-	stopA := a.poll(t)
-	waitFor(t, func() bool { return a.src.listN.Load() > 0 })
-	stopA()
-	a.leading.Store(false)
-	b.leading.Store(true)
-	b.sh.Elected(context.Background())
-	b.poll(t)
-	waitFor(t, func() bool { return b.src.listN.Load() > 0 })
-	calls := a.src.listN.Load()
-	time.Sleep(30 * time.Millisecond)
-	if a.src.listN.Load() != calls {
-		t.Fatal("the deposed leader kept polling")
-	}
+	synctest.Test(t, func(t *testing.T) {
+		runs, local := newMemRuns(), bus.NewLocal()
+		a, b := newPod(t, runs, local, true), newPod(t, runs, local, false)
+		run := mkRun(1, model.StatusCompleted, 0)
+		run.CreatedAt, run.UpdatedAt = time.Now(), time.Now()
+		a.src.setList(run)
+		b.src.setList(run)
+		stopA := a.poll(t)
+		waitFor(t, func() bool { return a.src.listN.Load() > 0 })
+		stopA()
+		a.leading.Store(false)
+		b.leading.Store(true)
+		b.sh.Elected(context.Background())
+		b.poll(t)
+		waitFor(t, func() bool { return b.src.listN.Load() > 0 })
+		calls := a.src.listN.Load()
+		time.Sleep(30 * time.Millisecond)
+		if a.src.listN.Load() != calls {
+			t.Fatal("the deposed leader kept polling")
+		}
+	})
 }
 
 func TestCompletionNotifiesOnceAcrossPods(t *testing.T) {
 	t.Parallel()
-	runs, local := newMemRuns(), bus.NewLocal()
-	var notified atomic.Int32
-	count := func(model.RunView) { notified.Add(1) }
-	a, b := newPod(t, runs, local, true), newPod(t, runs, local, false)
-	a.p.opt.OnCompleted, b.p.opt.OnCompleted = count, count
-	now := time.Now()
-	run := mkRun(4, model.StatusInProgress, 1)
-	run.CreatedAt, run.UpdatedAt = now, now
-	a.src.setRun(run)
-	if _, err := a.sh.Put(context.Background(), run); err != nil {
-		t.Fatal(err)
-	}
-	for _, d := range []*pod{a, b} {
-		if _, err := d.p.View(context.Background(), repo, 4, 0); err != nil {
+	synctest.Test(t, func(t *testing.T) {
+		runs, local := newMemRuns(), bus.NewLocal()
+		var notified atomic.Int32
+		count := func(model.RunView) { notified.Add(1) }
+		a, b := newPod(t, runs, local, true), newPod(t, runs, local, false)
+		a.p.opt.OnCompleted, b.p.opt.OnCompleted = count, count
+		now := time.Now()
+		run := mkRun(4, model.StatusInProgress, 1)
+		run.CreatedAt, run.UpdatedAt = now, now
+		a.src.setRun(run)
+		if _, err := a.sh.Put(context.Background(), run); err != nil {
 			t.Fatal(err)
 		}
-	}
-	done := run
-	done.Status, done.Conclusion, done.UpdatedAt = model.StatusCompleted, model.ConclusionSuccess, now.Add(time.Minute)
-	done.Jobs[0].Status = model.StatusCompleted
-	a.src.setRun(done)
-	a.src.setList(done)
-	a.poll(t)
-	waitFor(t, func() bool { return notified.Load() >= 1 })
-	time.Sleep(50 * time.Millisecond)
-	if n := notified.Load(); n != 1 {
-		t.Fatalf("completion notified %d times", n)
-	}
+		for _, d := range []*pod{a, b} {
+			if _, err := d.p.View(context.Background(), repo, 4, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		done := run
+		done.Status, done.Conclusion, done.UpdatedAt = model.StatusCompleted, model.ConclusionSuccess, now.Add(time.Minute)
+		done.Jobs = slices.Clone(run.Jobs)
+		done.Jobs[0].Status = model.StatusCompleted
+		a.src.setRun(done)
+		a.src.setList(done)
+		a.poll(t)
+		waitFor(t, func() bool { return notified.Load() >= 1 })
+		time.Sleep(50 * time.Millisecond)
+		if n := notified.Load(); n != 1 {
+			t.Fatalf("completion notified %d times", n)
+		}
+	})
 }
 
 func TestTakeoverSweepNotifiesACompletionNobodyClaimed(t *testing.T) {
 	t.Parallel()
-	runs, local := newMemRuns(), bus.NewLocal()
-	var notified atomic.Int32
-	a := newPod(t, runs, local, true)
-	a.p.opt.OnCompleted = func(model.RunView) { notified.Add(1) }
-	done := mkRun(8, model.StatusCompleted, 1)
-	done.Conclusion, done.CreatedAt, done.UpdatedAt = model.ConclusionSuccess, time.Now(), time.Now()
-	if _, err := a.sh.Put(context.Background(), done); err != nil {
-		t.Fatal(err)
-	}
-	a.p.sweepCompleted(context.Background(), time.Hour)
-	a.p.sweepCompleted(context.Background(), time.Hour)
-	runSettler(t, a.p.settler)
-	waitFor(t, func() bool { return notified.Load() > 0 })
-	time.Sleep(20 * time.Millisecond)
-	if n := notified.Load(); n != 1 {
-		t.Fatalf("sweep notified %d times", n)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		runs, local := newMemRuns(), bus.NewLocal()
+		var notified atomic.Int32
+		a := newPod(t, runs, local, true)
+		a.p.opt.OnCompleted = func(model.RunView) { notified.Add(1) }
+		done := mkRun(8, model.StatusCompleted, 1)
+		done.Conclusion, done.CreatedAt, done.UpdatedAt = model.ConclusionSuccess, time.Now(), time.Now()
+		if _, err := a.sh.Put(context.Background(), done); err != nil {
+			t.Fatal(err)
+		}
+		a.p.sweepCompleted(context.Background(), time.Hour)
+		a.p.sweepCompleted(context.Background(), time.Hour)
+		runSettler(t, a.p.settler)
+		waitFor(t, func() bool { return notified.Load() > 0 })
+		time.Sleep(20 * time.Millisecond)
+		if n := notified.Load(); n != 1 {
+			t.Fatalf("sweep notified %d times", n)
+		}
+	})
 }

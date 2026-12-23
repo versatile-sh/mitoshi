@@ -3,7 +3,7 @@ import { Provider } from 'react-redux'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { ConfigProvider } from '../app/config'
 import { createStore } from '../app/store'
-import type { Refusal } from '../features/fleet/firstRead'
+import type { FirstRead, Refusal } from '../features/fleet/firstRead'
 import { setupApi } from '../features/onboarding/api'
 import type { AppConfig } from '../model/types'
 import { FirstReadPanel, RefusalNotice } from './FirstReadPanel'
@@ -15,6 +15,7 @@ const github = {
   connected: true,
   scopes: null,
   rate: null,
+  noLimit: false,
   problem: '',
   tokenPage: `${TOKENS}/new?name=Mitoshi&actions=read`,
 }
@@ -42,6 +43,19 @@ const shown = async (refusals: Refusal[], mode: AppConfig['mode'] = 'local'): Pr
 
 const linksOf = (html: string): string[] =>
   [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1] ?? '')
+
+const panel = (read: FirstRead) => renderToStaticMarkup(<FirstReadPanel read={read} />)
+
+describe('a first reading', () => {
+  const none = { done: 0, total: 3, blank: true, refusals: [] }
+
+  it('shows how far it is only while it goes on', () => {
+    expect(panel({ state: 'reading', ...none })).toContain('role="progressbar"')
+    const paused = panel({ state: 'paused', halt: { kind: 'rate_limit', until: new Date(0) }, ...none })
+    expect(paused).toContain('0 of 3 repositories read')
+    expect(paused).not.toContain('role="progressbar"')
+  })
+})
 
 describe('a refusal of GitHub', () => {
   it('leads out of the page with the panel and with the notice above a page', async () => {

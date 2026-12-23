@@ -113,6 +113,31 @@ sinks:
 
 `type` é `webhook` (JSON assinado), `slack`, `teams`, `generic` ou uma ferramenta de incidentes (`incident_io`, `pagerduty`, `opsgenie`), que abre um alerta em uma falha e o resolve quando o workflow volta a passar; configure as ferramentas de incidentes, as métricas do Prometheus e o OTLP como em [EXPORT.md](../EXPORT.md). O endereço é um segredo, então ele é lido da variável de ambiente indicada em `url_env` e tem de ser `https`. `on` aceita `failure`, `regression`, `finding:<severity>`, `broken_test` e `flaky_rate:<0-99>`. Cada evento é enviado uma vez por destino e tentativa de execução, com novas tentativas de envio e um cabeçalho de assinatura; os detalhes e o formato do corpo estão em [CONFIG.md](../CONFIG.md#sinks). O [`analyze`](10-cli-tui-mcp.md#tell-the-team-when-a-run-ends) também avisa os destinos, em um job do GitHub Actions ou com `--notify`.
 
+### Confira se uma mensagem é do Mitoshi
+
+`secret_env` indica a variável com um segredo que só o Mitoshi e o seu programa conhecem. Uma mensagem de `webhook` é assinada com ele: o cabeçalho `X-Versatile-Signature` é feito do segredo, da hora em `X-Versatile-Timestamp` e do corpo. Em Node.js:
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+export const fromMitoshi = (secret, headers, body) => {
+  const time = headers['x-versatile-timestamp']
+  const want = Buffer.from('sha256=' + createHmac('sha256', secret).update(`${time}.`).update(body).digest('hex'))
+  const got = Buffer.from(headers['x-versatile-signature'] ?? '')
+  return got.length === want.length && timingSafeEqual(got, want) && Math.abs(Date.now() / 1000 - time) < 300
+}
+```
+
+`headers` são os do pedido e `body` é o que chegou, antes que algo o leia como JSON. Uma mensagem com mais de cinco minutos é recusada, então ninguém consegue enviar uma antiga outra vez. Quando o Mitoshi tenta de novo, a mensagem traz o mesmo `X-Versatile-Delivery`, então o seu programa pode ignorar a segunda.
+
+Para receber uma mensagem agora, com o `mitoshi serve` rodando, envie um teste pela página **Alerting** ou com uma chamada:
+
+```sh
+curl -X POST -H 'Content-Type: application/json' http://127.0.0.1:7788/api/settings/sinks/webhook-1/test
+```
+
+`webhook-1` é o `name` do destino ou, sem ele, o tipo e o lugar dele na lista. A resposta traz o que o seu programa respondeu.
+
 ## Issues e selos
 
 `issues` indica um projeto do Jira em que uma [issue nova sobre um teste que falhou](27-end-to-end-tests.md#open-an-issue) pode ser aberta, e `badges` lista os repositórios cujo [selo](27-end-to-end-tests.md#a-badge-for-a-readme) qualquer pessoa pode ver sem login. Os dois ficam desligados até você acrescentá-los, e os dois são recusados em um arquivo encontrado pelo nome na pasta em que o programa roda: passe o arquivo com `--config`. As chaves estão em [CONFIG.md](../CONFIG.md#issues).

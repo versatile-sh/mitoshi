@@ -9,12 +9,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
@@ -172,6 +174,45 @@ func TestSettingsGetDescribesTheRunningServer(t *testing.T) {
 	}
 	if store := doc["data"].(map[string]any)["store"].(map[string]any); store["kind"] != "file" || store["path"] != "/var/lib/mitoshi" {
 		t.Fatalf("store = %v", store)
+	}
+}
+
+func TestSettingsShowNoNumberWithoutALimitOfGitHub(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		probe settingsapi.TokenProbe
+		want  any
+	}{
+		"a GitHub that counts no requests":    {settingsapi.TokenProbe{NoLimit: true}, true},
+		"GitHub said nothing about its limit": {settingsapi.TokenProbe{}, nil},
+	} {
+		hooks := (&liveFake{}).hooks(seedFile(t))
+		hooks.Probe = func(context.Context) (settingsapi.TokenProbe, error) { return c.probe, nil }
+		s, _ := newSettingsServer(t, hooks, Options{Mode: core.ModeLocal})
+		gh := decode(t, send(s.Handler(), http.MethodGet, "/api/settings", ""))["tokens"].(map[string]any)["github"].(map[string]any)
+		if gh["no_limit"] != c.want || gh["rate_remaining"] != nil || gh["rate_limit"] != nil || gh["error"] != nil {
+			t.Errorf("%s: %v", name, gh)
+		}
+	}
+}
+
+func TestSettingsSayWhichReadsWorkedForATokenWhoseScopesGitHubDoesNotTell(t *testing.T) {
+	t.Parallel()
+	hooks := (&liveFake{}).hooks(seedFile(t))
+	hooks.Tried = func() []github.ReadTried {
+		return []github.ReadTried{{Right: "actions", Worked: true}, {Right: "checks"}}
+	}
+	of := func() map[string]any {
+		s, _ := newSettingsServer(t, hooks, Options{Mode: core.ModeLocal})
+		return decode(t, send(s.Handler(), http.MethodGet, "/api/settings", ""))["tokens"].(map[string]any)["github"].(map[string]any)
+	}
+	if gh := of(); gh["reads"] != nil {
+		t.Errorf("the scopes are told, and still: reads = %v", gh["reads"])
+	}
+	hooks.Probe = func(context.Context) (settingsapi.TokenProbe, error) { return settingsapi.TokenProbe{Limit: 5000}, nil }
+	want := []any{map[string]any{"right": "actions", "worked": true}, map[string]any{"right": "checks", "worked": false}}
+	if gh := of(); gh["scopes_known"] != false || !reflect.DeepEqual(gh["reads"], want) {
+		t.Errorf("reads = %v, want %v", gh["reads"], want)
 	}
 }
 

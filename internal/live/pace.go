@@ -18,7 +18,6 @@ const (
 	idleLook       = time.Minute
 	listsApart     = 5 * time.Second
 	calmAfter      = time.Minute
-	turnsWithin    = 45 * time.Second
 	readAgainAfter = 10 * time.Minute
 	logsWithin     = 2 * time.Minute
 )
@@ -71,27 +70,35 @@ func (p *Poller) nextLook(r *repoState, gap time.Duration, asked time.Time) time
 	return max(next.Sub(now), time.Second)
 }
 
+type tally struct{ n, told int64 }
+
+func (t *tally) take() bool {
+	fresh := t.n != t.told
+	t.told = t.n
+	return fresh
+}
+
 func (w *watch) newsLocked(v model.RunView, now time.Time) bool {
 	if w.has && sameNews(w.view, v) {
 		return false
 	}
-	if !w.has || now.Sub(w.turnedAt) >= turnsWithin || !sameTurn(w.view, v) {
-		w.turns++
-		w.turnedAt = now
+	found := w.has && !v.Run.Over() && w.view.Analysis.Config == v.Analysis.Config && reflect.DeepEqual(w.view.Diagnosis, v.Diagnosis)
+	if !found || !sameHalts(w.view.Run, v.Run) {
+		w.turns.n++
+	}
+	if !found || !sameEnds(w.view.Run, v.Run) {
+		w.ends.n++
 	}
 	w.news++
 	w.newsAt = now
 	return true
 }
 
-func (w *watch) turnedLocked() bool {
-	turned := w.turns != w.turnsTold
-	w.turnsTold = w.turns
-	return turned
-}
+func sameEnds(a, b model.Run) bool { return sameHalts(endedOnly(a), endedOnly(b)) }
 
-func sameTurn(a, b model.RunView) bool {
-	return !b.Run.Over() && sameHalts(a.Run, b.Run) && a.Analysis.Config == b.Analysis.Config && reflect.DeepEqual(a.Diagnosis, b.Diagnosis)
+func endedOnly(run model.Run) model.Run {
+	run.Jobs = slices.DeleteFunc(slices.Clone(run.Jobs), func(j model.Job) bool { return j.Status != model.StatusCompleted })
+	return run
 }
 
 func sameHalts(a, b model.Run) bool {

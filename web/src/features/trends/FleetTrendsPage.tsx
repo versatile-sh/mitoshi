@@ -2,6 +2,7 @@ import type { PerformanceRoute } from '../../app/performance'
 import { exact } from '../../lib/chart/forms/exact'
 import { duration, pct } from '../../lib/format'
 import { outOf } from '../../lib/rates'
+import { noUsual, USUAL_COUNTS } from '../../lib/usual'
 import { Cell, ErrorState, Page, Stat, StatGrid, useFirstLoad } from '../../ui'
 import { usePlaceQuery } from '../fleet/usePlaceQuery'
 import { NothingInRange } from '../onboarding/empty'
@@ -25,6 +26,11 @@ const passedText = (now: Counts, before: Counts | null): string => {
 
 const timed = (s: number | null | undefined): string | null => (typeof s === 'number' ? duration(s) : null)
 
+const usualText = (now: Counts, before: Counts | null): string =>
+  now.p50 === null
+    ? noUsual(now.success + now.failure)
+    : beforeText(timed(before?.p50)) || 'No period before to compare with'
+
 /** The totals of the range beside the same length of time before it. */
 export const Figures = ({ data, first }: { data: FleetTrends | undefined; first: boolean }) => {
   const t = data?.totals
@@ -36,15 +42,15 @@ export const Figures = ({ data, first }: { data: FleetTrends | undefined; first:
       <Stat
         id="trends-p50"
         title="Usual duration"
-        info="Half of the successful runs of the range took this long or less. The change is against the same length of time just before."
+        info={`${USUAL_COUNTS} The change is against the same length of time just before.`}
         value={timed(t?.now.p50) ?? none}
-        sub={beforeText(timed(before?.p50)) || (first ? '' : 'No period before to compare with')}
+        sub={t ? usualText(t.now, t.before) : ''}
         {...(p50 ? { delta: p50 } : {})}
       />
       <Stat
         id="trends-p95"
         title="Slowest 5%"
-        info="95 of 100 successful runs of the range took this long or less, and the slowest 5% took longer."
+        info="95 of 100 of the same runs took this long or less, and the slowest 5% took longer."
         value={timed(t?.now.p95) ?? none}
         sub={beforeText(timed(before?.p95))}
       />

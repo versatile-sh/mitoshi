@@ -33,8 +33,8 @@ name=mitoshi_${version}_${os}_$arch
 base=https://github.com/$repo/releases/download/v$version
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-curl -fsSL --retry 3 --max-time 120 -o "$tmp/$name.$ext" "$base/$name.$ext"
-curl -fsSL --retry 3 --max-time 60 -o "$tmp/checksums.txt" "$base/checksums.txt"
+curl -fsSL --connect-timeout 10 --retry 3 --max-time 120 -o "$tmp/$name.$ext" "$base/$name.$ext"
+curl -fsSL --connect-timeout 10 --retry 3 --max-time 60 -o "$tmp/checksums.txt" "$base/checksums.txt"
 want=$(awk -v f="$name.$ext" '($2 == f || $2 == "*" f) { print $1; exit }' "$tmp/checksums.txt")
 if command -v sha256sum >/dev/null 2>&1; then got=$(sha256sum "$tmp/$name.$ext" | cut -d' ' -f1); else got=$(shasum -a 256 "$tmp/$name.$ext" | cut -d' ' -f1); fi
 if [[ -z $want || $want != "$got" ]]; then echo "checksum mismatch for $name.$ext" >&2; exit 1; fi

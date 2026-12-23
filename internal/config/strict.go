@@ -1,17 +1,19 @@
 package config
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
+	"reflect"
+	"slices"
 	"strings"
+
+	"github.com/versatile-sh/mitoshi/internal/cli"
 )
 
-var unknownField = regexp.MustCompile(`^json: unknown field "(.*)"$`)
+var readsItself = reflect.TypeFor[json.Unmarshaler]()
 
-// DecodeStrict reads src, the mitoshi.yaml YAML subset or JSON, into dst and refuses unknown keys and wrong types; each problem reads name:line: message.
+// DecodeStrict reads src, the mitoshi.yaml YAML subset or JSON, into dst. It refuses every unknown key and every value of a wrong type; each problem reads name:line: message.
 func DecodeStrict(name string, src []byte, dst any) error {
 	root, err := parseDocument(src)
 	if err != nil {
@@ -30,90 +32,130 @@ func DecodeStrict(name string, src []byte, dst any) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)
 	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(dst); err != nil {
-		return fmt.Errorf("%s:%d: %s", name, errorLine(root, err), describe(err))
+	var wrong []error
+	for _, m := range misfits(place{line: root.line}, root, reflect.TypeOf(dst)) {
+		wrong = append(wrong, fmt.Errorf("%s:%d: %s", name, m.line, m.msg))
+	}
+	if len(wrong) > 0 {
+		return errors.Join(wrong...)
+	}
+	if err := json.Unmarshal(raw, dst); err != nil {
+		return fmt.Errorf("%s: %s", name, strings.TrimPrefix(err.Error(), "json: "))
 	}
 	return nil
 }
 
-func describe(err error) string {
-	var te *json.UnmarshalTypeError
-	if errors.As(err, &te) {
-		return fmt.Sprintf("%s must be %s, got %s", te.Field, expected(te.Type.String()), te.Value)
-	}
-	if m := unknownField.FindStringSubmatch(err.Error()); m != nil {
-		return fmt.Sprintf("unknown key %q", m[1])
-	}
-	return strings.TrimPrefix(err.Error(), "json: ")
+type place struct {
+	line int
+	path []string
+	item bool
 }
 
-func expected(goType string) string {
+func (p place) String() string {
+	name := strings.Join(p.path, ".")
 	switch {
-	case strings.HasPrefix(goType, "[]"):
-		return "a list"
-	case strings.HasPrefix(goType, "map["), strings.HasPrefix(goType, "struct"):
-		return "a mapping"
-	case goType == "string":
-		return "text"
-	case goType == "bool":
-		return "true or false"
+	case name == "":
+		return "the file"
+	case p.item:
+		return "each of " + name
 	}
-	return "a number"
+	return name
 }
 
-func errorLine(root *node, err error) int {
-	var te *json.UnmarshalTypeError
-	if errors.As(err, &te) {
-		if n := walk(root, strings.Split(te.Field, ".")); n > 0 {
-			return n
-		}
-	}
-	if m := unknownField.FindStringSubmatch(err.Error()); m != nil {
-		if n := findKey(root, m[1]); n > 0 {
-			return n
-		}
-	}
-	return 1
+func (p place) under(at pair) place {
+	return place{line: at.line, path: append(slices.Clone(p.path), at.key)}
 }
 
-func walk(n *node, path []string) int {
-	line := n.line
-	for _, key := range path {
-		if n.kind != kindMap {
-			return line
+func misfits(at place, n *node, t reflect.Type) []*syntaxError {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if reflect.PointerTo(t).Implements(readsItself) {
+		return refused(at, n, t)
+	}
+	var found []*syntaxError
+	switch {
+	case n.kind == kindSeq && t.Kind() == reflect.Slice:
+		for _, it := range n.items {
+			found = append(found, misfits(place{line: it.line, path: at.path, item: true}, it, t.Elem())...)
 		}
-		var next *node
+	case n.kind == kindMap && t.Kind() == reflect.Map:
 		for _, p := range n.pairs {
-			if p.key == key {
-				next, line = p.val, p.line
-				break
+			found = append(found, misfits(at.under(p), p.val, t.Elem())...)
+		}
+	case n.kind == kindMap && t.Kind() == reflect.Struct:
+		keys, types := settingsOf(t)
+		for _, p := range n.pairs {
+			i := slices.IndexFunc(keys, func(key string) bool { return strings.EqualFold(key, p.key) })
+			if i >= 0 {
+				found = append(found, misfits(at.under(p), p.val, types[i])...)
+				continue
 			}
+			hint := " (allowed: " + strings.Join(keys, ", ") + ")"
+			if near := cli.Closest(p.key, keys); near != "" {
+				hint = "; did you mean " + near + "?"
+			}
+			found = append(found, synErr(p.line, "unknown key %q%s", p.key, hint))
 		}
-		if next == nil {
-			return line
-		}
-		n = next
+	default:
+		return refused(at, n, t)
 	}
-	return line
+	return found
 }
 
-func findKey(n *node, key string) int {
-	for _, p := range n.pairs {
-		if p.key == key {
-			return p.line
+func refused(at place, n *node, t reflect.Type) []*syntaxError {
+	v, err := toValue(n)
+	if err != nil {
+		return nil
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	err = json.Unmarshal(raw, reflect.New(t).Interface())
+	if err == nil {
+		return nil
+	}
+	te, ok := errors.AsType[*json.UnmarshalTypeError](err)
+	switch {
+	case !ok:
+		return []*syntaxError{synErr(at.line, "%s: %s", at, strings.TrimPrefix(err.Error(), "json: "))}
+	case te.Type.Kind() != reflect.String:
+		return []*syntaxError{synErr(at.line, "%s must be %s, got %s", at, n.bare(expected(te.Type)), n.given())}
+	case n.kind == kindScalar:
+		return []*syntaxError{synErr(at.line, "%s must be text: write %q with its quotes", at, n.str)}
+	}
+	return []*syntaxError{synErr(at.line, "%s must be text, got %s", at, n.given())}
+}
+
+func settingsOf(t reflect.Type) (keys []string, types []reflect.Type) {
+	for i := range t.NumField() {
+		f := t.Field(i)
+		key, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		switch {
+		case f.Anonymous && key == "" && f.Type.Kind() == reflect.Struct:
+			k, of := settingsOf(f.Type)
+			keys, types = append(keys, k...), append(types, of...)
+		case key != "" && key != "-":
+			keys, types = append(keys, key), append(types, f.Type)
 		}
 	}
-	for _, p := range n.pairs {
-		if l := findKey(p.val, key); l > 0 {
-			return l
-		}
+	return keys, types
+}
+
+func expected(t reflect.Type) string {
+	switch t.Kind() {
+	case reflect.Slice:
+		return "a list"
+	case reflect.Map:
+		return "a group of settings"
+	case reflect.Struct:
+		keys, _ := settingsOf(t)
+		return "a group of settings (" + strings.Join(keys, ", ") + ")"
+	case reflect.Bool:
+		return "true or false"
+	case reflect.Float32, reflect.Float64:
+		return "a number"
 	}
-	for _, it := range n.items {
-		if l := findKey(it, key); l > 0 {
-			return l
-		}
-	}
-	return 0
+	return "a whole number"
 }

@@ -39,7 +39,7 @@
   {"at":"2026-12-12T18:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
   {"at":"2026-12-13T00:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
   {"at":"2026-12-13T06:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
-  {"at":"2026-12-13T12:00:00Z","runs":1,"success":0,"failure":1,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":0},
+  {"at":"2026-12-13T12:00:00Z","runs":1,"success":0,"failure":1,"cancelled":0,"other":0,"p50_s":73,"p95_s":73,"success_pct":0},
   {"at":"2026-12-13T18:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
   {"at":"2026-12-14T00:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
   {"at":"2026-12-14T06:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
@@ -61,12 +61,12 @@
   {"at":"2026-12-18T06:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null},
   {"at":"2026-12-18T12:00:00Z","runs":0,"success":0,"failure":0,"cancelled":0,"other":0,"p50_s":null,"p95_s":null,"success_pct":null}
  ],
- "totals": {"repo":"","now":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":193,"p95_s":307,"success_pct":66.7},"before":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":71,"p95_s":73,"success_pct":66.7},"delta_s":null,"delta_pct":null,"success_delta_pt":null},
+ "totals": {"repo":"","now":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":79,"p95_s":307,"success_pct":66.7},"before":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":70,"p95_s":73,"success_pct":66.7},"delta_s":null,"delta_pct":null,"success_delta_pt":null},
  "repositories": [
-  {"repo":"versatile-sh/design-kit","now":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":193,"p95_s":307,"success_pct":66.7},"before":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":71,"p95_s":73,"success_pct":66.7},"delta_s":null,"delta_pct":null,"success_delta_pt":null}
+  {"repo":"versatile-sh/design-kit","now":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":79,"p95_s":307,"success_pct":66.7},"before":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":70,"p95_s":73,"success_pct":66.7},"delta_s":null,"delta_pct":null,"success_delta_pt":null}
  ],
  "workflows": [
-  {"repo":"versatile-sh/design-kit","workflow":"release","now":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":193,"p95_s":307,"success_pct":66.7},"before":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":71,"p95_s":73,"success_pct":66.7},"delta_s":null,"delta_pct":null,"success_delta_pt":null}
+  {"repo":"versatile-sh/design-kit","workflow":"release","now":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":79,"p95_s":307,"success_pct":66.7},"before":{"runs":3,"success":2,"failure":1,"cancelled":0,"other":0,"p50_s":70,"p95_s":73,"success_pct":66.7},"delta_s":null,"delta_pct":null,"success_delta_pt":null}
  ],
  "changes": [],
  "partial_before": null,

@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
 import { plural } from '../../lib/format'
 import { Button } from '../../ui'
 import { Foot } from './Foot'
@@ -31,8 +31,7 @@ export type SaveBarProps = {
 
 type State = { text: string; tone?: 'danger' | 'ok' | 'pending' }
 
-const stateOf = ({ changes, wrong = 0, missing, saving, saved, problem, rest }: SaveBarProps): State => {
-  if (saving) return { text: 'Saving' }
+const stateOf = ({ changes, wrong = 0, missing, saved, problem, rest }: SaveBarProps): State => {
   if (problem) return { text: problem, tone: 'danger' }
   if (wrong > 0) return { text: `${plural(wrong, 'value')} cannot be saved yet`, tone: 'danger' }
   if (missing) return { text: missing }
@@ -49,13 +48,22 @@ const showWrong = (e: MouseEvent<HTMLButtonElement>): void => {
   if (row) showSetting(row)
 }
 
-/** The one way to save a section of Settings: how many changes wait, then Save and Discard under the column of the controls; it keeps its place and its height. */
+/** The one way to save a section of Settings: how many changes wait, then Save and Discard under the column of the controls. It keeps its place and its height, and the button that was used keeps the focus. */
 export const SaveBar = (props: SaveBarProps) => {
   const { changes, wrong = 0, missing = '', saving, disabled = false, fresh = false } = props
   const { onDiscard, onSave, more } = props
+  const [held, setHeld] = useState(false)
   const { save, drop } = props.labels ?? { save: 'Save', drop: 'Discard' }
   const state = stateOf(props)
   const idle = !fresh && changes === 0 && wrong === 0
+  const press = (off: boolean, act: (() => void) | undefined) => ({
+    busy: saving,
+    disabled: off && !saving && !held,
+    'aria-disabled': off || undefined,
+    onFocus: () => setHeld(true),
+    onBlur: () => setHeld(false),
+    onClick: (e: MouseEvent<HTMLButtonElement>) => (off ? e.preventDefault() : act?.()),
+  })
   return (
     <Foot
       label="Save changes"
@@ -64,7 +72,7 @@ export const SaveBar = (props: SaveBarProps) => {
       state={
         <>
           {state.text}
-          {wrong > 0 && !saving ? (
+          {wrong > 0 ? (
             <Button variant="ghost" className="st-back" onClick={showWrong}>
               Show it
             </Button>
@@ -74,12 +82,13 @@ export const SaveBar = (props: SaveBarProps) => {
     >
       <Button
         variant="primary"
-        disabled={disabled || saving || idle || wrong > 0 || missing !== ''}
-        {...(onSave ? { onClick: onSave } : { type: 'submit' as const })}
+        type={onSave ? 'button' : 'submit'}
+        busyLabel="Saving"
+        {...press(disabled || idle || wrong > 0 || missing !== '', onSave)}
       >
         {save}
       </Button>
-      <Button variant="ghost" disabled={saving || idle} onClick={onDiscard}>
+      <Button variant="ghost" {...press(idle, onDiscard)}>
         {drop}
       </Button>
     </Foot>

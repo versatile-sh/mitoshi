@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"os"
@@ -25,10 +26,11 @@ func MainSupportBundle(ctx context.Context, args []string, stdout, stderr io.Wri
 	out := fs.String("out", "", "new `file` for the bundle, a ZIP archive; - writes it to the standard output")
 	logs := fs.String("log", "", "`file` with the log of the server; - reads the standard input")
 	address := fs.String("address", "", "`URL` of the running server (default the listen address of the configuration)")
-	if words, code, ok := fs.Read(args, stdout, stderr); !ok {
+	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
 		return code
-	} else if len(words) > 0 || *path == "" || *out == "" {
-		return fs.Misuse(stderr, "it needs --config and --out.")
+	}
+	if wrong := fs.Missing("config", "out"); wrong != "" {
+		return fs.Misuse(stderr, wrong)
 	}
 	in := supportInput(*path, *address)
 	if in.Token = os.Getenv(metricsTokenEnv); in.Token == "" && in.Address != "" {
@@ -39,7 +41,7 @@ func MainSupportBundle(ctx context.Context, args []string, stdout, stderr io.Wri
 	} else if *logs != "" {
 		f, err := os.Open(*logs)
 		if err != nil {
-			say(stderr, "mitoshi: support-bundle:", err)
+			say(stderr, "mitoshi: support-bundle: --log:", cli.Unread(*logs, err))
 			return 1
 		}
 		defer f.Close()
@@ -48,8 +50,12 @@ func MainSupportBundle(ctx context.Context, args []string, stdout, stderr io.Wri
 	to := stdout
 	if *out != "-" {
 		f, err := os.OpenFile(*out, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if errors.Is(err, os.ErrExist) {
+			say(stderr, "mitoshi: support-bundle: "+*out+" is there already; give --out another name")
+			return 1
+		}
 		if err != nil {
-			say(stderr, "mitoshi: support-bundle:", err)
+			say(stderr, "mitoshi: support-bundle:", cli.Unread(*out, err))
 			return 1
 		}
 		defer f.Close()

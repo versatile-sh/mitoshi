@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
+import { hhmm } from '../../lib/format'
 import type { RepoSync } from '../../model/types'
 import {
   answersOf,
@@ -31,6 +32,15 @@ const refused = (repo: string, problem = 'http_404'): RepoSync => ({
   syncing: false,
   stored: 0,
   problem,
+})
+const UNTIL = new Date('2026-12-23T14:05:00Z')
+const held = (repo: string, stale = 'rate_limit'): RepoSync => ({
+  repo,
+  synced_at: null,
+  syncing: false,
+  stored: 0,
+  stale,
+  paused_until: UNTIL.toISOString(),
 })
 const facts = (syncs: RepoSync[] | undefined, over = {}) => ({
   syncs,
@@ -82,6 +92,31 @@ describe('firstReadOf', () => {
 
     it('does not count a repository whose stored runs are on screen while it is read again', () => {
       expect(firstReadOf(facts([{ ...waiting('o/a'), stored: 9 }]))).toBeNull()
+    })
+  })
+
+  describe('while a limit holds it back', () => {
+    it('is paused until the limit ends, and blank until one repository was read', () => {
+      expect(firstReadOf(facts([held('o/a'), held('o/b')]))).toMatchObject({
+        state: 'paused',
+        halt: { kind: 'rate_limit', until: UNTIL },
+        done: 0,
+        total: 2,
+        blank: true,
+      })
+      expect(firstReadOf(facts([read('o/a'), held('o/b')]))).toMatchObject({
+        state: 'paused',
+        done: 1,
+        blank: false,
+      })
+    })
+
+    it('goes on as long as one repository is still read', () => {
+      expect(firstReadOf(facts([held('o/a'), waiting('o/b')]))).toMatchObject({ state: 'reading', done: 0 })
+    })
+
+    it('is over for a repository whose stored runs are on screen', () => {
+      expect(firstReadOf(facts([{ ...held('o/a'), stored: 9 }]))).toBeNull()
     })
   })
 
@@ -218,6 +253,16 @@ describe('toldNext', () => {
   })
 })
 
+describe('a limit that ends', () => {
+  it('has the pages ask again, which is what starts the reading', () => {
+    const paused = toldNext(toldNothing('o'), 'o', [held('o/a')], settled(7))
+    expect(toldNext(paused, 'o', [held('o/a')], settled(8))).toBe(paused)
+    const goesOn = toldNext(paused, 'o', [waiting('o/a')], settled(9))
+    expect(goesOn).not.toBe(paused)
+    expect(goesOn).toMatchObject({ again: true })
+  })
+})
+
 describe('pageRead', () => {
   const syncs = [read('o/a')]
   const told = toldNext(toldNothing('o'), 'o', syncs, settled(7))
@@ -233,6 +278,18 @@ describe('pageRead', () => {
     const first = toldNext(toldNothing('o'), 'o', more, settled(7))
     expect(pageRead(at(more), first, more, settled(7))).toMatchObject({ done: 1, total: 2, blank: true })
     expect(pageRead(at(more), first, more, settled(9))).toMatchObject({ done: 1, total: 2, blank: false })
+  })
+
+  it('shows the page with the first answer that has a repository, also while the next one is on its way', () => {
+    const both = [read('o/a'), read('o/b')]
+    const one = toldNext(toldNothing('o'), 'o', [read('o/a'), waiting('o/b')], settled(7))
+    const next = toldNext(one, 'o', both, asking(9))
+    expect(pageRead(null, next, both, asking(11))).toMatchObject({ state: 'reading', blank: true })
+    const newer = asking(11, true)
+    expect(pageRead(null, toldNext(next, 'o', both, newer), both, newer)).toMatchObject({
+      state: 'reading',
+      blank: false,
+    })
   })
 
   it('never hides a page again when it is refreshed later', () => {
@@ -251,6 +308,20 @@ describe('the words of a first reading', () => {
 
   it('speak of one repository in the singular', () => {
     expect(firstReadText(at([waiting('o/a')])).title).toBe('Reading your repository')
+  })
+
+  it('say until when a limit holds it back, and never that there are no runs', () => {
+    const one = at([held('o/a')])
+    expect(firstReadPanel(one)).toBe('First reading paused')
+    expect(firstReadShort(one)).toBe(`Paused until ${hhmm(UNTIL)}`)
+    expect(firstReadText(one)).toEqual({
+      title: 'This repository is not read yet',
+      why: `GitHub takes no more requests until ${hhmm(UNTIL)}. The reading goes on by itself then.`,
+    })
+    expect(firstReadText(at([read('o/a'), held('o/b', 'budget')]))).toEqual({
+      title: '1 of 2 repositories read',
+      why: `Mitoshi spent its share of your GitHub limit. The reading goes on by itself at ${hhmm(UNTIL)}.`,
+    })
   })
 
   it('name the repository GitHub did not find', () => {

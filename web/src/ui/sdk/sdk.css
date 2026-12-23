@@ -368,7 +368,7 @@
   font-family: var(--font-mono);
 }
 [data-slot='combobox-item'][data-highlighted],
-[data-slot='listbox-item'][data-highlighted],
+[data-slot='listbox-item'][data-highlighted]:is(:hover, [data-keyboard-focus]),
 [data-slot='command-item'][data-highlighted] {
   --muted: var(--pick-fg);
   --fg-soft: var(--pick-fg);

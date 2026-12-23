@@ -60,6 +60,10 @@ const bringUp = async (control: Locator) => {
   return topOf(control)
 }
 
+/** How a drawing stands: its zoom and, where it is longer than the screen, how far it is scrolled. */
+const standing = async (page: Page, drawing: string) =>
+  `${await page.locator(drawing).getAttribute('style')} at ${await offset(page)}`
+
 test.describe('the scroll of the page', () => {
   test.beforeEach(async ({ page }, info) => {
     test.skip(
@@ -128,15 +132,16 @@ test.describe('the scroll of the page', () => {
     await expect.poll(() => offset(page)).toBe(FAR)
   })
 
-  for (const [view, drawing] of [
-    ['canvas', '[data-world]'],
-    ['graph', '[data-names]'],
+  for (const [view, drawing, drawn, other] of [
+    ['canvas', '[data-world]', '.cv-stage[data-settled] .cv-node', 'graph'],
+    ['graph', '[data-names]', '.tl-word', 'canvas'],
   ] as const) {
     test(`returns to the zoom that the reader left the ${view} of a run in`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await open(page, `/run/${RUN}?tab=${view}`)
       const picture = page.locator(drawing)
-      const stands = () => picture.getAttribute('style')
+      const stands = () => standing(page, drawing)
+      await page.locator(drawn).first().waitFor()
       const whole = await stands()
       for (const _ of [1, 2, 3]) await page.getByRole('button', { name: 'Zoom in' }).click()
       await expect.poll(stands).not.toBe(whole)
@@ -145,7 +150,25 @@ test.describe('the scroll of the page', () => {
       await expect(picture).toHaveCount(0)
       await page.goBack()
       await expect.poll(stands).toBe(left)
-      await goTo(page, `/run/${RUN}?tab=artifacts`)
+    })
+
+    test(`keeps the zoom of the ${view} while the reader looks at the ${other}, until another page is open`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await open(page, `/run/${RUN}?tab=${view}`)
+      const picture = page.locator(drawing)
+      const stands = () => standing(page, drawing)
+      await page.locator(drawn).first().waitFor()
+      const whole = await stands()
+      for (const _ of [1, 2, 3]) await page.getByRole('button', { name: 'Zoom in' }).click()
+      await expect.poll(stands).not.toBe(whole)
+      const left = await stands()
+      await goTo(page, `/run/${RUN}?tab=${other}`)
+      await expect(picture).toHaveCount(0)
+      await goTo(page, `/run/${RUN}?tab=${view}`)
+      await expect.poll(stands).toBe(left)
+      await goTo(page, '/runs')
       await expect(picture).toHaveCount(0)
       await goTo(page, `/run/${RUN}?tab=${view}`)
       await expect.poll(stands).toBe(whole)
@@ -155,7 +178,8 @@ test.describe('the scroll of the page', () => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await open(page, `/run/${OTHER_RUN}?tab=${view}`)
       const picture = page.locator(drawing)
-      const stands = () => picture.getAttribute('style')
+      const stands = () => standing(page, drawing)
+      await page.locator(drawn).first().waitFor()
       const start = await stands()
       await goTo(page, `/run/${RUN}?tab=${view}`)
       await expect.poll(stands).not.toBe(start)

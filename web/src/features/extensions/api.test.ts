@@ -41,20 +41,18 @@ afterEach(() => {
 })
 
 describe('the switch of an extension', () => {
-  it('shows what was asked before the server answers, then what the server says', async () => {
+  it('brings what the server says of every extension', async () => {
     const { states, flip } = await opened()
     const done = flip('google-chat', false)
-    expect(states()).toEqual(['off', 'ok'])
     await vi.waitFor(() => expect(answer.length).toBe(1))
     answer(Response.json(extensionsDoc(chat('off'), search('broken'))))
     await done
     await vi.waitFor(() => expect(states()).toEqual(['off', 'broken']))
   })
 
-  it('goes back when the server refuses', async () => {
+  it('leaves them as they were when the server refuses', async () => {
     const { states, flip } = await opened()
     const done = flip('log-search', false)
-    expect(states()).toEqual(['broken', 'off'])
     await vi.waitFor(() => expect(answer.length).toBe(1))
     answer(Response.json({ title: 'Refused' }, { status: 409 }))
     await done

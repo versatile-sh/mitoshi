@@ -20,12 +20,12 @@ export type TrendChart = (typeof trendCharts)[number]
 const charts: Record<TrendChart, { label: string; info: string }> = {
   duration: {
     label: 'Duration',
-    info: 'The usual time of the successful runs of each interval: half of them took this long or less. The band reaches up to the slowest 5%. A mark on the axis is the first run since which a workflow is slower or faster.',
+    info: 'The usual time of the runs of each interval that passed or failed: half of them took this long or less. The band reaches up to the slowest 5%. A mark on the axis is the first run since which a workflow is slower or faster.',
   },
   results: { label: 'Results', info: 'How many runs finished in each interval, and how.' },
   rate: {
     label: 'Success rate',
-    info: `Runs that succeeded out of the last ${RATE_RUNS} that succeeded or failed, at each interval. One failure in a quiet hour moves it by a step, not to zero.`,
+    info: `Runs that passed out of the last ${RATE_RUNS} that passed or failed, at each interval. One failure in a quiet hour moves it by a step, not to zero.`,
   },
 }
 
@@ -64,7 +64,7 @@ const Duration = ({ data, axis, named }: ChartProps & { named: boolean }) => {
   }, [data, named])
   return (
     <TimeSeries
-      label="Usual duration of the successful runs over time, with a band up to the slowest 5%"
+      label="Usual duration of the runs over time, with a band up to the slowest 5%"
       axis={axis}
       size={data.bucketS * 1000}
       form="line"
@@ -122,7 +122,7 @@ export type OverTimeProps = {
   onChart?: (chart: TrendChart) => void
 }
 
-/** The range over time: how long the runs took, how they ended, or how often they succeeded. */
+/** The range over time: how long the runs took, how they ended, or how often they passed. */
 export const OverTime = ({ data, first, stale, named, chart, size, onChart }: OverTimeProps) => {
   const axis = useMemo(() => (data ? axisOf(data) : null), [data])
   return (

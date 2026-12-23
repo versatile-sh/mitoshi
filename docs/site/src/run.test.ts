@@ -26,6 +26,11 @@ describe('the example run', () => {
     expect(tallyAt(wall)).toEqual({ waiting: 0, running: 0, passed: 7, failed: 2, skipped: 1 });
   });
 
+  it('counts every job at every second', () => {
+    const counted = [...Array(wall + 1).keys()].map((second) => Object.values(tallyAt(second)).reduce((sum, count) => sum + count));
+    expect(new Set(counted)).toEqual(new Set([jobs.length]));
+  });
+
   it('left the browser tests running alone for 8m 07s', () => {
     expect([clock(aloneFrom), clock(aloneFor)]).toEqual(['7m\u00a028s', '8m\u00a007s']);
     expect(tallyAt(aloneFrom).running).toBe(1);

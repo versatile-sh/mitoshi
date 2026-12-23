@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { go } from '../../../app/navigate'
 import { href } from '../../../app/route'
 import { usePrefs } from '../../../lib/prefs'
-import { ratesOver } from '../../../lib/rates'
 import { useFirstLoad } from '../../../ui'
 import { useFleetFailures } from '../../failures/fleetApi'
 import {
@@ -58,7 +57,7 @@ const Causes = ({ failures: { runs, rows, reading, why }, loading }: FailuresOfP
       filter={filter}
       loading={loading}
       room
-      finished={ratesOver(runs).of}
+      runs={runs}
       why={why}
       onFilter={(next) => setFilter((f) => ({ ...f, ...next }))}
     />

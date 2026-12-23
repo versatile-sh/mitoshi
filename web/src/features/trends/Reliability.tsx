@@ -5,7 +5,7 @@ import { outOf } from '../../lib/rates'
 import type { RunSummary } from '../../model/types'
 import { Cell, Empty, Meter, RelativeTime, Table, Th } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
-import { defaultHealth, flakyOf, MIN_EPISODES, redEpisodes, timeToGreen, wasteOf } from './ci'
+import { defaultHealth, flakyOf, greenTile, redEpisodes, timeToGreen, wasteOf } from './ci'
 import { MIN_FINISHED } from './compare'
 
 const PERIODS = 20
@@ -26,25 +26,14 @@ const Facts = ({ items }: { items: Fact[] }) => (
 
 const stateOf = (red: boolean | null, since: number | null): Fact => {
   const label = 'State now'
-  if (red === null) return { label, value: '–', sub: 'no finished run' }
-  if (!red) return { label, value: 'Passing', tone: 'ok', sub: 'the last run of each workflow passed' }
-  return { label, value: 'Failing', tone: 'danger', sub: since === null ? '' : `since ${dateTime(since)}` }
+  if (red === null) return { label, value: 'n/a', sub: 'No run passed or failed' }
+  if (!red) return { label, value: 'Passing', tone: 'ok', sub: 'The last run of each workflow passed' }
+  return { label, value: 'Failing', tone: 'danger', sub: since === null ? '' : `Since ${dateTime(since)}` }
 }
 
-const recoveryOf = ({ runs, closed, open, medianS, enough }: ReturnType<typeof timeToGreen>): Fact => {
-  const label = 'Time to green'
-  if (enough) return { label, value: duration(medianS), sub: `the middle one of ${closed} recoveries` }
-  if (closed === 0)
-    return {
-      label,
-      value: '–',
-      sub: open > 0 ? 'no recovery yet' : runs > 0 ? 'never red in this range' : 'no finished run',
-    }
-  return {
-    label,
-    value: '–',
-    sub: `${plural(closed, 'recovery', 'recoveries')} so far, it needs ${MIN_EPISODES}`,
-  }
+const recoveryOf = (green: ReturnType<typeof timeToGreen>): Fact => {
+  const { sub, ...is } = greenTile(green)
+  return { label: 'Time to green', value: 'words' in is ? is.words : is.value, sub }
 }
 
 const DefaultBranch = ({ runs }: { runs: RunSummary[] }) => {
@@ -73,7 +62,7 @@ const DefaultBranch = ({ runs }: { runs: RunSummary[] }) => {
             recoveryOf(green),
             {
               label: 'Longest time red',
-              value: green.longestS === null ? '–' : duration(green.longestS),
+              value: green.longestS === null ? (green.open > 0 ? 'n/a' : 'None') : duration(green.longestS),
               sub: green.open > 0 ? `${green.open} still red` : '',
             },
           ]}

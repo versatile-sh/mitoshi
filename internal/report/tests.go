@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/e2ebase"
 	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -157,7 +158,7 @@ func readQuarantine(path string, now time.Time) (model.Quarantine, error) {
 	if path != "-" {
 		f, err := os.Open(path)
 		if err != nil {
-			return model.Quarantine{}, fmt.Errorf("--quarantine: %w", err)
+			return model.Quarantine{}, fmt.Errorf("--quarantine: %w. mitoshi tests quarantine list --format json writes such a file", cli.Unread(path, err))
 		}
 		in = f
 	}

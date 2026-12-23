@@ -69,21 +69,6 @@ func (s *Handlers) visibleReposOf(r *http.Request, audit bool, org string) (visi
 	return s.readableOf(r, all, audit), valid
 }
 
-func (s *Handlers) unreadOf(repo string) string {
-	st, ok := s.syncOf(repo)
-	switch {
-	case !ok || st.SyncedAt != nil || st.Stored > 0:
-		return ""
-	case st.Problem != "":
-		return model.UnreadRefused
-	case st.Stale != "":
-		return model.UnreadPaused
-	case st.Syncing:
-		return model.UnreadPending
-	}
-	return ""
-}
-
 // RepoMeta returns the cached default branch and open pull request count of a repository.
 func (s *Handlers) RepoMeta(ctx context.Context, repo string) memo.RepoMeta {
 	src := s.prSource(repo)
@@ -219,11 +204,7 @@ func isFailure(c model.Conclusion) bool {
 func median(v []float64) float64 {
 	s := slices.Clone(v)
 	slices.Sort(s)
-	n := len(s)
-	if n%2 == 1 {
-		return s[n/2]
-	}
-	return (s[n/2-1] + s[n/2]) / 2
+	return s[(len(s)-1)/2]
 }
 
 // BuildCard builds the overview card of a repository from its runs.
@@ -284,7 +265,7 @@ func BuildCard(repo, provider string, meta memo.RepoMeta, runs []model.RunSummar
 	}
 	var durations []float64
 	for _, rs := range completed {
-		if rs.Conclusion == model.ConclusionSuccess && rs.DurationS > 0 {
+		if model.TellsUsual(rs.Attempt, rs.Conclusion, rs.DurationS) {
 			durations = append(durations, rs.DurationS)
 		}
 	}

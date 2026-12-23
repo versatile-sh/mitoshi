@@ -15,9 +15,10 @@ import { OpenRow } from './OpenRow'
 import { SaveBar } from './SaveBar'
 import { useSettingAt } from './settingAnchor'
 import { Group, Sheet } from './Sheet'
+import { useSwitches } from './switches'
 import { useThresholdDrafts, type DetectorPatch } from './thresholdDrafts'
 import { NothingToSet, ThresholdRow } from './ThresholdRow'
-import { useSave } from './useSave'
+import { useChange, useSave } from './useSave'
 
 const OTHER = 'Other'
 
@@ -89,7 +90,7 @@ const asideOf = (d: DetectorRow, on: boolean, effect: Effect | undefined, waitin
   return [waiting > 0 ? 'Not saved' : isCustom(d) ? 'Changed' : '', said].filter(Boolean).join('. ')
 }
 
-const ResetAll = ({ changed, onReset }: { changed: number; onReset: () => Promise<void> }) => (
+const ResetAll = ({ changed, onReset }: { changed: number; onReset: () => Promise<string> }) => (
   <AskRow
     id="reset-detectors"
     label="Every detector at once"
@@ -100,10 +101,7 @@ const ResetAll = ({ changed, onReset }: { changed: number; onReset: () => Promis
     off={changed === 0}
     rest={changed === 0 ? 'They all are as they came.' : `${plural(changed, 'detector')} changed`}
     warns="What you changed is lost."
-    onDo={async () => {
-      await onReset()
-      return ''
-    }}
+    onDo={onReset}
   />
 )
 
@@ -115,7 +113,6 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
   const at = useSettingAt()?.split('.')[0]
   const [seen, setSeen] = useState<string | undefined>(undefined)
   const [open, setOpen] = useState<readonly string[]>([])
-  const [flip, setFlip] = useState<{ id: string; on: boolean } | null>(null)
   const [pending, setPending] = useState(0)
   const { data: effect } = useAlertEffectQuery(undefined, pendingPoll(pending))
   const left = effect?.pending ?? 0
@@ -127,23 +124,26 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
   const locked = doc.writable ? '' : doc.readOnlyReason || 'This server is read only.'
   const changes = numbers.changes(doc.detectors)
   const wrong = numbers.wrong(doc.detectors)
-  const send = async (detectors: DetectorPatch): Promise<boolean> => {
-    const ok = await saver.save({ detectors })
-    if (ok) void refreshAlerting(dispatch)
-    return ok
+  const change = useChange()
+  const apply = async (detectors: DetectorPatch): Promise<string> => {
+    const refusal = await change({ detectors })
+    if (refusal === '') void refreshAlerting(dispatch)
+    return refusal
   }
-  const toggle = async (id: string, on: boolean) => {
-    setFlip({ id, on })
-    await send({ [id]: { enabled: on } })
-    setFlip(null)
-  }
+  const switches = useSwitches(async (id, enabled) => apply({ [id]: { enabled } }))
   const save = async () => {
-    if (changes > 0 && wrong === 0 && (await send(numbers.patch))) numbers.forget(doc.detectors)
+    if (changes === 0 || wrong > 0) return
+    const done = numbers.send(doc.detectors)
+    if (!(await saver.save({ detectors: numbers.patch }))) return
+    done()
+    void refreshAlerting(dispatch)
   }
   const reset = async () => {
-    if (await send(resetPatch(doc.detectors))) numbers.forget(doc.detectors)
+    const refusal = await apply(resetPatch(doc.detectors))
+    if (refusal === '') numbers.forget(doc.detectors)
+    return refusal
   }
-  const disabled = locked !== '' || saver.saving
+  const disabled = locked !== ''
   return (
     <Sheet
       tab="detectors"
@@ -153,7 +153,7 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
         <SaveBar
           changes={changes}
           wrong={wrong}
-          saving={saver.saving && flip === null}
+          saving={saver.saving}
           saved={saver.notice}
           rest="A switch applies at once, a number waits for Save"
           problem={saver.problem}
@@ -167,7 +167,7 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
       {detectorGroups(doc.detectors).map((g) => (
         <Group key={g.title} title={g.title}>
           {g.rows.map((d) => {
-            const on = flip?.id === d.id ? flip.on : d.enabled
+            const { on, refusal } = switches.at(d.id, d.enabled)
             const errors = numbers.errors(d)
             const wrongHere = numbers.wrong([d])
             const shown = shownThresholds(d)
@@ -188,11 +188,15 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
                     hideLabel
                     checked={on}
                     disabled={disabled}
-                    onChange={(next) => void toggle(d.id, next)}
+                    onChange={(next) => switches.turn(d.id, next)}
                   />
                 }
                 aside={
-                  wrongHere > 0 ? (
+                  refusal ? (
+                    <span className="field-error" role="alert">
+                      {refusal}
+                    </span>
+                  ) : wrongHere > 0 ? (
                     <span className="st-bad" data-wrong>
                       {plural(wrongHere, 'value')} cannot be saved
                     </span>

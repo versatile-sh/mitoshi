@@ -74,7 +74,7 @@ func (s *Handlers) scanRequest(w http.ResponseWriter, r *http.Request) (testScan
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
 		return testScan{}, false
 	}
-	repos, ok := s.readableRepos(w, r, org, rbac.ActionReadRuns)
+	repos, ok := s.listedRepos(w, r, org, rbac.ActionReadRuns)
 	if !ok {
 		return testScan{}, false
 	}

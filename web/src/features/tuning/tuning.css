@@ -55,7 +55,7 @@
   --dt-cols: minmax(7rem, 3fr) 5.25rem 3.25rem 4.5rem 4.25rem;
 }
 .tn-models {
-  --dt-cols: minmax(11rem, 3fr) 8rem 6rem 7.5rem minmax(15rem, 2fr);
+  --dt-cols: minmax(11rem, 1fr) 8rem 6rem 7.5rem 15rem;
 }
 .tn-runners {
   --col-gap: var(--space-3);

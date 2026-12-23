@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from 'react'
+import { Suspense } from 'react'
 import { go as navigate } from '../../app/navigate'
 import { PrPipeline } from '../../app/pages'
 import { useOpenPull } from '../../app/refresh'
@@ -18,7 +18,7 @@ import {
 import { tabIds } from '../../ui/Tabs'
 import { PrActions } from '../actions/PrActions'
 import { usePullTests } from '../e2e/compareApi'
-import { LinksOut } from '../extensions/ExtensionLinks'
+import { LinksOut, useExtensionItems } from '../extensions/ExtensionLinks'
 import { prValues } from '../extensions/read'
 import { usePullInterface } from '../interface/interfaceApi'
 import { STACKED } from '../run/Detail'
@@ -46,15 +46,19 @@ import './prs.css'
 
 const UNAVAILABLE: PrContext = { available: false, closing: [], reviews: [], labels: [] }
 
-/** What can be done with a pull request, at the end of its tabs: actions passed as children (review, merge) come first, the GitHub link last. */
-export const PrHeaderActions = ({ pr, children }: { pr: PrSummary; children?: ReactNode }) => (
-  <>
-    {children}
-    <LinksOut on="pull_request" values={prValues(pr)} href={pr.url} label="Open the pull request on GitHub">
+const PHONE = '(max-width: 48rem)'
+
+const PrTools = ({ pr }: { pr: PrSummary }) => {
+  const values = prValues(pr)
+  const more = useExtensionItems({ on: 'pull_request', values })
+  const phone = useMedia(PHONE)
+  const links = (
+    <LinksOut on="pull_request" values={values} href={pr.url} label="Open the pull request on GitHub">
       Open on GitHub
     </LinksOut>
-  </>
-)
+  )
+  return pr.state === 'open' ? <PrActions pr={pr} asMenu={phone} links={links} more={more} /> : links
+}
 
 const BASE = 'pr'
 
@@ -120,11 +124,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
           onChange={onTab}
           onAim={aim}
           short
-          tools={
-            pr && (
-              <PrHeaderActions pr={pr}>{pr.state === 'open' ? <PrActions pr={pr} /> : null}</PrHeaderActions>
-            )
-          }
+          tools={pr && <PrTools pr={pr} />}
         />
       </PageBars>
       <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="page-body" key={ids.panel}>

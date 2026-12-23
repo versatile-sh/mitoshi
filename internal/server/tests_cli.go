@@ -22,6 +22,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/remote"
 	"github.com/versatile-sh/mitoshi/internal/report"
 	"github.com/versatile-sh/mitoshi/internal/runref"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
@@ -67,7 +68,7 @@ func (t testsTool) main(ctx context.Context, args []string, stdout, stderr io.Wr
 	if *repo == "" {
 		here, err := runref.Folder(ctx, ".")
 		if err != nil {
-			return c.Misuse(stderr, "name a repository, as owner/name: "+err.Error()+".")
+			return c.Misuse(stderr, "name a repository, as owner/name: "+cli.Sentence(err))
 		}
 		*repo = here.Repo
 	}
@@ -79,13 +80,15 @@ func (t testsTool) main(ctx context.Context, args []string, stdout, stderr io.Wr
 	case !httpx.ValidRepo(*repo):
 		return c.Misuse(stderr, fmt.Sprintf("a repository is written owner/name, not %q.", *repo))
 	case !slices.Contains(forms, *format):
-		return c.Misuse(stderr, "--format is one of "+strings.Join(forms, ", ")+".")
+		return c.Misuse(stderr, cli.Sentence(cli.Choice("--format", *format, forms)))
 	case aside && *server != "" && *dsn != "":
 		return c.Misuse(stderr, "--server and --store are two places, give one.")
 	case aside:
 		return t.printQuarantine(ctx, *repo, *server, *dsn, *format, stdout, stderr)
 	case *dsn != "":
 		return c.Misuse(stderr, "--store goes with quarantine list. The other lists come from a running server.")
+	case !isSince(*since):
+		return c.Misuse(stderr, fmt.Sprintf("--since takes a span such as 24h or 30d, or a time such as 2026-12-01T00:00:00Z, not %q.", *since))
 	}
 	list := testList{testsTool: t, repo: *repo, since: *since, server: cmp.Or(*server, local.DefaultServer), json: *format == "json", pause: testsPause}
 	if err := list.print(ctx, stdout, stderr); err != nil {
@@ -93,6 +96,12 @@ func (t testsTool) main(ctx context.Context, args []string, stdout, stderr io.Wr
 		return 1
 	}
 	return 0
+}
+
+func isSince(word string) bool {
+	_, err := time.Parse(time.RFC3339, word)
+	_, span := api.RelativeSpan(word)
+	return err == nil || span
 }
 
 type testList struct {

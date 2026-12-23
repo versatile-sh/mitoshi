@@ -12,7 +12,7 @@ type Said = { at: string; text: string; needs: number };
 
 const translations = { 'pt-br': ptBr } satisfies Record<Exclude<Language['id'], 'en'>, Messages>;
 
-const names = new Set(['versatile.sh', 'Versatile', 'Docs', 'Blog', 'Menu', 'Lint', 'Build', 'Checklist']);
+const names = new Set(['versatile.sh', 'Versatile', 'Docs', 'Blog', 'Menu', 'Lint', 'Build', 'Checklist', '5 jobs:']);
 
 function said(value: unknown, at = ''): Said[] {
   if (typeof value === 'string') return [{ at, text: value, needs: 0 }];

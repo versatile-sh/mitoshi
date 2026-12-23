@@ -92,7 +92,7 @@ Larger runners are billed per minute at the rate of their size and do not draw o
 
 A save is **versioned**: it names the version the editor saw, and two editors cannot overwrite each other (the second gets a conflict and reloads). Every save is written to the audit log with the digests of the table before and after. With `platform.settings: database` the versions are kept in Postgres and every replica reads the same table; without it the table is held in memory and returns to the list prices when the server restarts, and the page says so.
 
-The `cost.prices` of `mitoshi.yaml` is separate: it prices the run list, the overview and the detectors' estimates, and is read at start. The price table of this page prices the CI cost page, [What to change](28-tuning.md), their CSV files and their MCP tools.
+The `cost.prices` of `mitoshi.yaml` is separate: it prices the run list, the overview and the detectors' estimates, and is read at start. New prices also apply to the runs that are in the list already. The price table of this page prices the CI cost page, [What to change](28-tuning.md), their CSV files and their MCP tools.
 
 ## API and MCP
 

@@ -1,11 +1,11 @@
 .trend-steps {
-  --dt-cols: minmax(14rem, 2fr) minmax(11rem, 1.1fr) minmax(9rem, 1fr) 8rem 5rem;
+  --dt-cols: minmax(14rem, 1fr) minmax(11rem, 14rem) minmax(9rem, 10rem) 8rem 5rem;
 }
 .trend-groups {
-  --dt-cols: minmax(14rem, 2.4fr) 4.5rem 6rem minmax(9rem, 1fr) 6rem 5rem;
+  --dt-cols: minmax(14rem, 1fr) 4.5rem 6rem 9rem 6rem 5rem;
 }
 .trend-groups.is-alone {
-  --dt-cols: minmax(14rem, 2.4fr) 4.5rem 6rem 6rem 5rem;
+  --dt-cols: minmax(14rem, 1fr) 4.5rem 6rem 6rem 5rem;
 }
 .trend-first {
   display: inline-flex;

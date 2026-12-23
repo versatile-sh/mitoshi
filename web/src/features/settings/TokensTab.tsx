@@ -2,7 +2,8 @@ import { useConfig } from '../../app/config'
 import { hhmm, until } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { ChipList, CopyButton, Meter } from '../../ui'
-import { useRequestBudget } from '../fleet/requestBudget'
+import { NO_LIMIT, useRequestBudget } from '../fleet/requestBudget'
+import { GuideLink } from '../help/GuideLink'
 import { ApiTokens } from '../tokens/ApiTokens'
 import { useRotateIngestTokenMutation } from './api'
 import { AskRow, problemIn } from './AskFirst'
@@ -22,10 +23,61 @@ const sourceText: Record<string, string> = {
   none: 'None. Set MITOSHI_TOKEN, or run gh auth login on the machine of the server.',
 }
 
+/** The rights as GitHub names them on the page of a token and of an App. */
+const rightName: Record<string, string> = {
+  actions: 'Actions',
+  administration: 'Administration',
+  checks: 'Checks',
+  contents: 'Contents',
+  deployments: 'Deployments',
+  organization_self_hosted_runners: 'Self-hosted runners',
+  pull_requests: 'Pull requests',
+}
+
+type Github = SettingsDoc['tokens']['github']
+
+const rightsOf = (gh: Github, worked: boolean): string[] =>
+  gh.reads.filter((r) => r.worked === worked).map((r) => rightName[r.right] ?? r.right)
+
+/** What the token may do: its scopes, or, where GitHub does not tell its rights, the ones that a read has shown. */
+const Rights = ({ gh }: { gh: Github }) => {
+  if (gh.scopesKnown)
+    return (
+      <Fact label="What it may do" help="The scopes that GitHub reports for it.">
+        {gh.scopes.length === 0 ? 'Public data only' : <ChipList values={gh.scopes} />}
+      </Fact>
+    )
+  const worked = rightsOf(gh, true)
+  const refused = rightsOf(gh, false)
+  return (
+    <Fact
+      label="What it may do"
+      help="GitHub does not tell the rights of this kind of token. These are the ones whose reads worked since the server started."
+      note={
+        <>
+          {refused.length > 0 ? `GitHub refused: ${refused.join(', ')}. ` : ''}
+          <GuideLink slug="06-team-server" at="the-rights-of-the-app">
+            What each right is for
+          </GuideLink>
+        </>
+      }
+    >
+      {worked.join(', ') || 'Nothing was read with it yet'}
+    </Fact>
+  )
+}
+
 /** What GitHub still accepts this hour: the count of the menu, or, on a team server, whose menu has none, the one of the token check. */
-const RequestsLeft = ({ gh }: { gh: SettingsDoc['tokens']['github'] }) => {
+const RequestsLeft = ({ gh }: { gh: Github }) => {
   const now = useNow(RELATIVE_TICK_MS)
   const { data } = useRequestBudget(useConfig().mode === 'server')
+  if (data === NO_LIMIT || (!data && gh.noLimit)) {
+    return (
+      <Fact label="Requests left" help="This GitHub does not count them.">
+        No limit
+      </Fact>
+    )
+  }
   const left = data?.remaining ?? gh.rateRemaining
   const limit = data?.limit ?? gh.rateLimit
   const renews = data?.resetAt ?? gh.rateResetAt
@@ -81,15 +133,7 @@ const GitHub = ({ doc }: { doc: SettingsDoc }) => {
       </Fact>
       {gh.configured ? (
         <>
-          <Fact label="What it may do" help="The scopes that GitHub reports for it.">
-            {!gh.scopesKnown ? (
-              'Not reported. Fine-grained tokens and GitHub Apps have permissions, not scopes.'
-            ) : gh.scopes.length === 0 ? (
-              'Public data only'
-            ) : (
-              <ChipList values={gh.scopes} />
-            )}
-          </Fact>
+          <Rights gh={gh} />
           <RequestsLeft gh={gh} />
         </>
       ) : null}

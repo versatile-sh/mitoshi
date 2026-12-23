@@ -85,7 +85,7 @@ export const en = {
   },
   hero: {
     title: 'Know why your pipeline is slow, and why it failed.',
-    lead: 'Mitoshi is an open source dashboard for your GitHub Actions runs, on your own machine or server.',
+    lead: 'GitHub Actions builds and tests every change to your code. Mitoshi is an open source dashboard for those runs, on your own machine or server.',
     start: 'Quick start',
     deploy: 'Deploy for a team',
     copy: 'Copy the install command',
@@ -98,6 +98,7 @@ export const en = {
   },
   run: {
     what: 'Example: one run of an online shop.',
+    all: (jobs: number) => `${jobs} jobs:`,
     rows: 'The jobs of the run: when each one ran and how long it took',
     jobs: {
       install: 'Install',
@@ -135,13 +136,13 @@ export const en = {
       others: 'Check the other jobs',
       done: 'Complete job',
     },
-    parts: { wait: 'Waiting for a machine', ready: 'Getting ready', work: 'Your work', bad: 'Failed' },
+    parts: { wait: 'Waiting for a machine', ready: 'Getting ready', work: 'Your work', bad: 'Failed', was: 'Before the change' },
     states: { waiting: 'waiting', running: 'running', done: (_count: number) => 'done', passed: 'passed', failed: 'failed', skipped: 'skipped' },
     legend: 'What the colours mean',
     time: 'Time in the run',
     pause: 'Pause',
     play: 'Play',
-    again: 'Play the run again',
+    again: 'Play again',
     startsAt: (time: string) => `starts at ${time}`,
     waits: (time: string) => `waits for a machine, ${time}`,
     step: (name: string, time: string) => `${name}, ${time}`,
@@ -192,13 +193,13 @@ export const en = {
   },
   slow: {
     title: 'Find the slow step.',
-    text: (step: string, job: string, ready: string) => `Open a job and every step has its name and its time. Here the tests alone took ${step} of ${job}. Getting ready took ${ready}.`,
+    text: (step: string, job: string, ready: string) => `Open a job and see its steps, each with its name and its time. The browser tests took ${job}: getting ready took ${ready}, and the tests themselves ${step}.`,
     steps: 'The steps of the browser tests and how long each one took',
     share: (job: number, run: number) => `${job}% of this job, ${run}% of the whole run`,
   },
   first: {
     title: 'Fix the biggest thing first.',
-    text: 'Here are four changes to this run and what each one would save. One nearly halves it, and two change nothing.',
+    text: 'Here are four changes to this run and what each one would save. One nearly halves it, and two change nothing. Choose one to see why.',
     choose: 'Choose a change',
     saved: 'saved',
     changes: {
@@ -239,9 +240,8 @@ export const en = {
   },
   saw: {
     title: 'See what the browser saw.',
-    text: 'The page a test expected beside the page it got, with the video and a replay.',
-    tools: 'For Playwright, Cypress, Go, pytest, Jest, Vitest, Java, .NET, Rust and more.',
-    more: 'See how to connect them',
+    text: 'A browser test uses your site as a customer would. See the page it expected beside the page it got, with the video and a replay.',
+    more: 'How a test is read',
     view: 'The test “pays with a saved card”: the page it expected says “Order confirmed”, and the page it got says “Card declined”.',
   },
   enterprise: {
@@ -293,7 +293,7 @@ export const en = {
       text: 'These are the times at the start. Change each one, or keep a kind of data forever.',
       more: 'Change the times',
       what: 'How long each kind of data is kept at the start',
-      kinds: { runs: 'Runs and results', audit: 'The record', e2e: 'Browser tests', samples: 'CPU and memory', logs: 'Logs, if stored' },
+      kinds: { runs: 'Runs and results', audit: 'Who saw what', e2e: 'Browser tests', samples: 'CPU and memory', logs: 'Logs, if stored' },
       days: (days: number) => `${days} days`,
     },
     review: {
@@ -308,8 +308,13 @@ export const en = {
     },
   },
   faq: {
-    title: 'Before your first run.',
+    title: 'Questions before you start.',
     items: [
+      {
+        id: 'pipeline',
+        q: 'What is a pipeline?',
+        a: 'The work that GitHub does each time your code changes: it builds the program, tests it and puts it online. Each time is one run. A run has jobs, and each job is a list of steps.',
+      },
       {
         id: 'data',
         q: 'What data does it read?',
@@ -322,7 +327,6 @@ export const en = {
         a: 'No. Times, failures and tests come from what your runs already leave on GitHub. If you also want to see CPU and memory, add one small program to a job.',
       },
       { id: 'ai', q: 'Do I need an AI account?', a: 'No. Nothing on this page needs one. If you use a coding agent, it can ask Mitoshi the same questions as you.' },
-      { id: 'ghes', q: 'Does it work with GitHub Enterprise Server?', a: 'Yes. Point `--api-url` at the API of your server. The team server works with it too.' },
       { id: 'cost', q: 'What does it cost?', a: 'Nothing. It is open source under the MIT license, and you pay only for the machine it runs on.' },
     ],
   },

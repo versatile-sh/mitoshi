@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -108,29 +109,42 @@ func TestTheListOfARepositoryWithoutWorkflowsIsEmptyAndWhole(t *testing.T) {
 	c.t.Store(1_000_000)
 	src := newProbeSource()
 	src.has.Store(false)
-	p := New(Options{Repos: []string{repo}, Source: src, OnDemand: func(string) bool { return true }})
-	p.now = c.now
-	r := p.repo(repo)
-	read := func() (missed, kicked bool) {
+	var polled atomic.Bool
+	visit := func() *Poller {
+		p := New(Options{Repos: []string{repo}, Source: src, OnDemand: func(string) bool { return !polled.Load() }})
+		p.now = c.now
+		return p
+	}
+	read := func(p *Poller) (missed, kicked bool) {
 		ctx := readAhead(t)
 		if rows := p.List(ctx, repo); len(rows) != 0 {
 			t.Fatalf("rows = %+v", rows)
 		}
 		p.Runs(repo)
+		r := p.repo(repo)
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		kicked, r.kickList = r.kickList, false
 		return ahead.Missed(ctx), kicked
 	}
-	if missed, kicked := read(); !missed || !kicked {
+	p := visit()
+	if missed, kicked := read(p); !missed || !kicked {
 		t.Errorf("before anybody asked whether it has workflows: missed %v, asked for %v", missed, kicked)
 	}
+	polled.Store(true)
 	cycleOnce(p, repo)
-	if missed, kicked := read(); missed || kicked {
+	polled.Store(false)
+	if missed, kicked := read(p); missed || kicked {
 		t.Errorf("known to have none: missed %v, asked for %v", missed, kicked)
 	}
 	c.advance(actionsRecheck)
-	if missed, kicked := read(); !missed || !kicked {
+	if missed, kicked := read(p); !missed || !kicked {
 		t.Errorf("after the answer became old: missed %v, asked for %v", missed, kicked)
+	}
+	p = visit()
+	cycleOnce(p, repo)
+	c.advance(2 * actionsRecheck)
+	if missed, kicked := read(p); missed || kicked {
+		t.Errorf("an empty list that is held: missed %v, asked for %v", missed, kicked)
 	}
 }

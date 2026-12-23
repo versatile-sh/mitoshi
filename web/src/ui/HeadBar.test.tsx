@@ -39,9 +39,9 @@ describe('HeadBar', () => {
 })
 
 describe('HeadState', () => {
-  it('has the colour of the state', () => {
+  it('is a tag in the colour of the state', () => {
     expect(renderToStaticMarkup(<HeadState tone="danger">Failing</HeadState>)).toBe(
-      '<span class="head-state tone-danger">Failing</span>',
+      '<span class="badge head-state tone-danger">Failing</span>',
     )
   })
 })

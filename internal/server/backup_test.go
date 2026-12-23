@@ -93,9 +93,14 @@ func TestInPlaceTakesTheDatabaseAsItIs(t *testing.T) {
 			t.Errorf("%v: %d, %s", flags, code, problems.String())
 		}
 	}
-	for _, flags := range [][]string{{"--in-place"}, {"--store", nowhere}} {
+	t.Setenv(migrateDSNEnv, "")
+	for want, flags := range map[string][]string{
+		"it needs --config <file> or --store <DSN>.":                                    {"--in-place"},
+		"it needs --from <folder> or --in-place.":                                       {"--store", nowhere},
+		"it needs --from <folder> or --in-place, and --config <file> or --store <DSN>.": nil,
+	} {
 		var out, problems bytes.Buffer
-		if code := MainRestore(t.Context(), flags, &out, &problems); code != 2 || !strings.Contains(problems.String(), "it needs --from or --in-place, and --config or --store") {
+		if code := MainRestore(t.Context(), flags, &out, &problems); code != 2 || !strings.Contains(problems.String(), want) {
 			t.Errorf("%v: %d, %s", flags, code, problems.String())
 		}
 	}

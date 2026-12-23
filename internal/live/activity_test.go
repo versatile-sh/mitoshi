@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -79,6 +80,39 @@ func TestRepoWithoutWorkflowsIsNeverPolledForRuns(t *testing.T) {
 	}
 	if n := src.listN.Load(); n != 0 {
 		t.Fatalf("listed runs %d times for a repo without workflows", n)
+	}
+}
+
+func TestARepositoryWithoutAWorkflowSaysWhenItWasLookedAt(t *testing.T) {
+	t.Parallel()
+	for name, onDemand := range map[string]bool{"polling": false, "on demand": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				src := newProbeSource()
+				src.has.Store(false)
+				p := New(Options{Repos: []string{repo}, Source: src, OnDemand: func(string) bool { return onDemand }})
+				startPoller(t, p)
+				look := func(when string) {
+					t.Helper()
+					at := time.Now()
+					if s, ok := p.Refresh(t.Context(), repo); !ok || s.Syncing || s.SyncedAt == nil || !s.SyncedAt.Equal(at) {
+						t.Fatalf("%s: %+v, want one that was looked at now", when, s)
+					}
+					synctest.Wait()
+				}
+				look("the first time")
+				time.Sleep(time.Hour)
+				look("an hour later, when somebody presses refresh")
+				src.has.Store(true)
+				src.setList(completed(1))
+				time.Sleep(time.Minute)
+				look("after its first workflow came")
+				if rows := p.Runs(repo); len(rows) != 1 {
+					t.Errorf("%d runs", len(rows))
+				}
+			})
+		})
 	}
 }
 

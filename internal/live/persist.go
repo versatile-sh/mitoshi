@@ -106,24 +106,19 @@ func (p *Poller) warm(r *repoState) {
 		p.reload(context.Background(), r)
 		return
 	}
-	var rows []model.RunSummary
-	if !p.load(kindRuns, r.name, &rows) {
+	var kept []storedRow
+	if !p.load(kindRuns, r.name, &kept) {
 		return
 	}
 	var at time.Time
 	synced := p.load(kindSynced, r.name, &at)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.hasRuns, r.runs = true, rows
+	p.takeRowsLocked(r, kept)
 	if synced {
 		r.syncedAt = at
 	}
 	r.runsRev++
-	for _, row := range rows {
-		if settledRow(row) && row.Attempt < 2 {
-			r.counts[row.RunRef] = countsOf(row, true, time.Time{})
-		}
-	}
 }
 
 func (w *watch) unsureLocked(attempt int) bool { return w.stored && (!w.done || attempt == 0) }

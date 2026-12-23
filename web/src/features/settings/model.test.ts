@@ -63,6 +63,8 @@ const body = {
   },
 }
 
+const githubTokenOf = (github: object) => readSettings({ ...body, tokens: { github } })?.tokens.github
+
 describe('readSettings', () => {
   it('reads a full document', () => {
     const doc = readSettings(body)
@@ -72,6 +74,12 @@ describe('readSettings', () => {
     expect(doc?.detectors[1]?.enabled).toBe(false)
     expect(doc?.tokens.github).toMatchObject({ source: 'GH_TOKEN', rateRemaining: 4000, scopes: ['repo'] })
     expect(doc?.data.retention).toBeNull()
+  })
+
+  it('tells a GitHub without a limit from one whose limit is not known', () => {
+    const none = { rate_remaining: null, rate_limit: null, rate_reset_at: null }
+    expect(githubTokenOf({ ...none, no_limit: true })).toMatchObject({ rateRemaining: null, noLimit: true })
+    expect(githubTokenOf(none)).toMatchObject({ rateRemaining: null, noLimit: false })
   })
 
   it('reads the retention block', () => {

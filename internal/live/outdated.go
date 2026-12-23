@@ -77,6 +77,21 @@ func sameRow(now, before model.RunSummary) bool {
 	return reflect.DeepEqual(now, before)
 }
 
+func (r *repoState) movedLocked(rows []model.RunSummary) {
+	if !r.hasRuns || !slices.EqualFunc(rows, r.runs, sameButProgress) {
+		r.moves.n++
+	}
+}
+
+func sameButProgress(now, before model.RunSummary) bool {
+	if !endedRow(now) && !endedRow(before) {
+		now.JobsDone, now.JobsTotal, now.DurationS = before.JobsDone, before.JobsTotal, before.DurationS
+		now.QueueS, now.MaxQueueS, now.CostUSD = before.QueueS, before.MaxQueueS, before.CostUSD
+		now.Findings, now.TopSeverity = before.Findings, before.TopSeverity
+	}
+	return sameRow(now, before)
+}
+
 func (p *Poller) retallyLocked(r *repoState, now model.RunSummary, asked bool) []model.RunSummary {
 	i := slices.IndexFunc(r.runs, func(old model.RunSummary) bool { return old.ID == now.ID })
 	if i < 0 {
@@ -96,6 +111,7 @@ func (p *Poller) retallyLocked(r *repoState, now model.RunSummary, asked bool) [
 	}
 	rows := slices.Clone(r.runs)
 	rows[i] = row
+	r.movedLocked(rows)
 	r.runs, r.runsRev = rows, p.nextRunsRev(r, rows)
 	p.publish(r, p.event(model.EventRuns, r.runsRev, nil, rows))
 	return rows

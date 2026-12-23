@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
@@ -54,7 +55,10 @@ func listenAddress(word string) (string, error) {
 }
 
 func (f *localFlags) misused() string {
+	_, wrong := listenAddress(f.addr)
 	switch {
+	case wrong != nil:
+		return cli.Sentence(wrong)
 	case f.set["github-budget"] && (f.budgetPct < 1 || f.budgetPct > 100):
 		return "--github-budget is a percentage of your GitHub limit, from 1 to 100."
 	case f.set["max-repos"] && f.maxRepos < 1:

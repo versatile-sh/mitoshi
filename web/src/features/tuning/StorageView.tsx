@@ -31,6 +31,7 @@ import { Evidence } from '../performance/Evidence'
 import { Missing } from '../performance/Missing'
 import { readsLine, seenJobs, verdict } from '../performance/reads'
 import {
+  artifactsNote,
   fullness,
   isWithoutStorage,
   nothingToFree,
@@ -184,9 +185,9 @@ const Figures = ({ data }: { data: StorageReport | undefined }) => {
       <Stat
         id="tuning-artifacts-size"
         title="Artifacts"
-        info="The artifacts that have not expired, as far as they were listed."
+        info="The artifacts that have not expired, as far as they were listed. They settle at the size they take in the end, when every day adds as much as the days that were listed."
         value={value(a && bytes(a.sizeBytes))}
-        sub={a ? `${plural(a.listed, 'artifact')}${a.whole ? '' : ` of ${count(a.count)}, the newest`}` : ' '}
+        sub={a ? artifactsNote(a) : ' '}
       />
     </StatGrid>
   )

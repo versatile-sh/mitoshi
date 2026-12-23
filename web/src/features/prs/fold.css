@@ -17,6 +17,9 @@
   min-inline-size: 0;
   border-block-end: 1px solid var(--line);
 }
+.folds:last-child > .fold:last-child {
+  border-block-end: 0;
+}
 .fold:hover {
   background: none;
 }

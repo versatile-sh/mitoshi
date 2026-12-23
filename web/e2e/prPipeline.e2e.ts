@@ -54,14 +54,14 @@ test.describe('the CI of a pull request', () => {
     await expect(checks).toContainText('on the latest commit · 1 other check passed')
     await expect(checks.locator('.rollup')).toHaveCount(0)
     await expect(page.getByText(/^The branch conflicts with main, and GitHub starts no/)).toBeVisible()
-    await page.getByRole('link', { name: 'Open last pipeline' }).click()
+    await page.getByRole('link', { name: 'ci #1108', exact: true }).click()
     await expect(shown(page, info, 'ci #1108')).toBeVisible()
     await expect(
       page.locator('#run-canvas [data-job]').filter({ hasText: 'test-plan' }).first(),
     ).toBeVisible()
 
     await page.goBack()
-    await expect(page.getByRole('link', { name: 'Open last pipeline' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'ci #1108', exact: true })).toBeVisible()
   })
 
   test('starts its name in the top bar with its number', async ({ page }) => {

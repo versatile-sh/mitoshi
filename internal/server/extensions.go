@@ -15,8 +15,10 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/extension"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/settings"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
 const (
@@ -106,9 +108,17 @@ func (a *actions) switched(ctx context.Context, actor, name string, on bool, aud
 	return a.look(false)
 }
 
+func applied[T any](a *actions, read func() T) func() T {
+	return func() T {
+		a.changing.Lock()
+		defer a.changing.Unlock()
+		return read()
+	}
+}
+
 func (a *actions) extensionHooks(notify state.Notifier) *settingsapi.Extensions {
 	return &settingsapi.Extensions{
-		Host: a.ext.host, Kept: a.ext.switches.Kept(), Look: a.look,
+		View: applied(a, a.ext.host.View), Current: applied(a, a.ext.host.Current), Kept: a.ext.switches.Kept(), Look: a.look,
 		Switch: func(ctx context.Context, actor, name string, on bool, audit func() error) error {
 			err := a.switched(ctx, actor, name, on, audit)
 			if err == nil && notify != nil {
@@ -172,6 +182,7 @@ func (s *Server) tellExtension(ctx context.Context) func(extension.Event) {
 			return
 		}
 		s.log.Info("an extension was "+saidOf[e.What], args...)
+		s.deps.Answers.Checked(ctx, "", api.ExtensionsPiece, trail.Changed)
 	}
 }
 

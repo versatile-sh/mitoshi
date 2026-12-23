@@ -223,7 +223,7 @@ export const deployMeaning = (d: Definition): string => {
     case 'workflow':
       return `A deploy is a finished run of the workflow ${d.name}, except those for a pull request.`
     default:
-      return `A deploy is a push to the branch ${d.name}: good when every workflow of that commit succeeded.`
+      return `A deploy is a push to the branch ${d.name}: good when every workflow of that commit passed.`
   }
 }
 

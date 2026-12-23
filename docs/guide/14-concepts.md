@@ -37,7 +37,7 @@ An **uneven split** (shard imbalance) is when several machines share one piece o
 
 ## Usual time and slowest runs
 
-The **usual time** (the median, `p50`) is the middle one when you put the times in order. Of 4, 5, 5, 6 and 20 minutes it is 5. One very slow run does not move it; an average would say 8. A run is compared with the last 10 good runs of the same workflow and branch, and with fewer than 5 there is nothing to compare with. On a page with a time range, it is the middle one of the runs in that range.
+The **usual time** (the median, `p50`) is the middle one when you put the times in order. Of 4, 5, 5, 6 and 20 minutes it is 5. One very slow run does not move it; an average would say 8. A run is compared with the last 10 good runs of the same workflow and branch, and with fewer than 5 there is nothing to compare with. On a page with a time range, it is the middle one of the runs in that range that passed or failed at their first attempt.
 
 The **slowest 5%** (the 95th percentile, `p95`) begin at the time that 95 of 100 runs stayed within. When it says 14 minutes and the usual time is 5, most people wait about 5 minutes and one in twenty waits 14 or more.
 

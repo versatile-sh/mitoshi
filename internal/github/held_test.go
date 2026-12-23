@@ -143,7 +143,7 @@ func (g *tellingGitHub) client(cache *memCache, clock *testClock) heldClient {
 		c.SetCache(cache)
 	}
 	c.OnChecked(func(_ context.Context, repo, piece string, found trail.Outcome) {
-		c.told <- told{repo, strings.TrimPrefix(piece, g.URL), found}
+		c.told <- told{repo, strings.Replace(piece, g.URL, "", 1), found}
 	})
 	return c
 }
@@ -561,6 +561,49 @@ func TestTheAnnotationsOfAJobAreFinalTwoMinutesAfterItsEnd(t *testing.T) {
 	c.text(job(WithAsk), path)
 	if asked := gh.take(); len(asked) != 1 {
 		t.Fatalf("a refresh asked %d times", len(asked))
+	}
+}
+
+func TestTheAnnotationsOfAJobThatGoesOnAreAskedForRarely(t *testing.T) {
+	t.Parallel()
+	gh, clock := newTellingGitHub(t), newTestClock()
+	const path = "/repos/o/r/check-runs/5/annotations"
+	gh.set(path, page{body: `{"v":"first"}`})
+	c := gh.client(nil, clock)
+	c.text(t.Context(), path)
+	gh.take()
+	asks := func(ctx context.Context) bool {
+		t.Helper()
+		if c.text(ctx, path); !c.pending() && len(gh.take()) == 0 {
+			return false
+		}
+		c.next(t)
+		gh.take()
+		return true
+	}
+	for minute := range 9 {
+		if clock.add(time.Minute); asks(WithStale(t.Context())) {
+			t.Fatalf("asked again after %d minutes", minute+1)
+		}
+	}
+	if clock.add(time.Minute); !asks(WithStale(t.Context())) {
+		t.Error("not asked again after ten minutes")
+	}
+	if clock.add(checkGap); asks(WithStale(t.Context())) {
+		t.Error("asked twice within ten minutes")
+	}
+	over := clock.now()
+	if !asks(ended(WithStale(t.Context()), over)) {
+		t.Error("not asked again when the job had ended")
+	}
+	if clock.add(annotationsSettle - time.Second); asks(ended(WithStale(t.Context()), over)) {
+		t.Error("asked again while some can still come")
+	}
+	if clock.add(time.Second); !asks(ended(WithStale(t.Context()), over)) {
+		t.Error("not asked once more two minutes after the end")
+	}
+	if clock.add(time.Hour); asks(ended(WithStale(t.Context()), over)) {
+		t.Error("asked again for annotations that cannot change")
 	}
 }
 

@@ -30,8 +30,9 @@ describe('durationLines', () => {
     expect(rest).toBeNull()
   })
 
-  it('leaves out runs that did not pass or fail, because they stopped early', () => {
-    const { own } = durationLines([run('ci', 0.1, 600), run('ci', 0.2, 2, 'cancelled')], buckets)
+  it('leaves out runs that stopped early and those that were started again, which often repeat only some jobs', () => {
+    const again = { ...run('ci', 0.3, 30), attempt: 2 }
+    const { own } = durationLines([run('ci', 0.1, 600), run('ci', 0.2, 2, 'cancelled'), again], buckets)
     expect(own.map((l) => l.usual)).toEqual([600])
   })
 

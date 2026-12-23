@@ -47,7 +47,7 @@ const firstPaint = (): Plugin => ({
 })
 
 const tests = ['src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.ts']
-const alone = replacesModules(tests, import.meta.dirname)
+const alone = process.env['VITEST'] === undefined ? [] : replacesModules(tests, import.meta.dirname)
 
 export default defineConfig({
   plugins: [react(), reactScan(), firstPaint()],

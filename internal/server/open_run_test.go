@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -165,6 +166,9 @@ func (g *clockedGitHub) answer(kind, path string, at time.Duration) ([]byte, int
 		out = obj{"data": obj{"repository": obj{"pullRequest": obj{"mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "createdAt": g.began}}}}
 	case "pull request":
 		out = obj{"number": 7, "title": "one", "state": "open", "updated_at": g.began, "head": obj{"ref": "main", "sha": pageSHA, "repo": obj{"full_name": "o/r"}}, "base": obj{"ref": "main"}}
+	case "workflow file":
+		file := "on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        shard: [0, 1]\n    steps:\n      - run: go test ./...\n"
+		out = obj{"type": "file", "encoding": "base64", "content": base64.StdEncoding.EncodeToString([]byte(file))}
 	case "run":
 		out = run
 	case "jobs":
@@ -239,7 +243,7 @@ type drawing struct {
 
 type pageKind struct {
 	look, menu, stream string
-	reads              []string
+	reads, early       []string
 	draws              func(answer []byte) (drawing, error)
 	stays              bool
 }
@@ -251,6 +255,9 @@ var runPage = pageKind{
 	reads: []string{
 		"/api/run?repo=o/r&id=100&attempt=1", "/api/run/attempts?repo=o/r&id=100", "/api/run/diagnosis?repo=o/r&id=100&attempt=1", "/api/run/annotations?repo=o/r&id=100&attempt=1",
 		"/api/runs?repo=o/r&limit=50", "/api/overview?since=24h", "/api/sync",
+	},
+	early: []string{
+		"/api/run/graph?repo=o/r&id=100&attempt=1", "/api/run/workflow?repo=o/r&id=100&attempt=1", "/api/run/tests?repo=o/r&id=100&attempt=1", "/api/run/cache?repo=o/r&id=100&attempt=1",
 	},
 	draws: func(answer []byte) (drawing, error) {
 		var v model.RunView
@@ -287,6 +294,12 @@ func openOnScreen(ctx context.Context, t *testing.T, h http.Handler, began time.
 		all.Go(func() { p.read(address, "") })
 	}
 	all.Wait()
+	for _, address := range kind.early {
+		p.shows[strings.TrimPrefix(address, "/api/")] = address
+	}
+	for _, address := range kind.early {
+		go p.read(address, answers.Ahead)
+	}
 	go p.listen(ctx)
 	go p.check(ctx, kind.look)
 	if kind.menu != "" {
@@ -306,6 +319,12 @@ func (p *pageOnScreen) read(address, how string) {
 			r.Header.Set(answers.Header, how)
 		}
 	})
+	if how == answers.Ahead && rec.Code == http.StatusNoContent {
+		p.mu.Lock()
+		delete(p.shows, strings.TrimPrefix(address, "/api/"))
+		p.mu.Unlock()
+		return
+	}
 	if rec.Code != http.StatusOK {
 		p.t.Errorf("%s = %d %s", address, rec.Code, rec.Body)
 	}
@@ -366,7 +385,8 @@ func (p *pageOnScreen) listen(ctx context.Context) {
 func (p *pageOnScreen) hear(path string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.shows[path] == "" || strings.HasPrefix(path, "run?") {
+	address := p.shows[path]
+	if address == "" || strings.HasPrefix(path, "run?") {
 		return
 	}
 	if len(p.told) == 0 {
@@ -375,12 +395,16 @@ func (p *pageOnScreen) hear(path string) {
 			told := p.told
 			p.told = map[string]bool{}
 			p.mu.Unlock()
-			for path := range told {
-				go p.read(p.shows[path], answers.Held)
+			for address := range told {
+				how := answers.Held
+				if slices.Contains(p.early, address) {
+					how = answers.Ahead
+				}
+				go p.read(address, how)
 			}
 		})
 	}
-	p.told[path] = true
+	p.told[address] = true
 }
 
 func (p *pageOnScreen) check(ctx context.Context, look string) {
@@ -398,7 +422,7 @@ func (p *pageOnScreen) check(ctx context.Context, look string) {
 		p.mu.Lock()
 		over := p.over && (!p.stays || look == p.menu)
 		for address, at := range p.readAt {
-			if look == p.look && time.Since(at) >= max(time.Minute, 6*next) {
+			if look == p.look && !slices.Contains(p.early, address) && time.Since(at) >= max(time.Minute, 6*next) {
 				go p.read(address, "")
 			}
 		}
@@ -497,7 +521,7 @@ func watchRuns(t *testing.T, sc scene, check func(w watching)) {
 		all.Go(func() { _ = p.Run(ctx) })
 		all.Go(func() { follows.Run(ctx) })
 		client.Knows(p.CommitRuns)
-		s := New(Deps{Hub: p, UI: testUI, Store: st, Source: src, PRs: github.NewPRSource(client), Samples: sampler.GitHubSamples(client), Answers: board, Outdated: client.Outdated, Heard: client.Heard, Follows: follows}, Options{Mode: core.ModeLocal, Repos: []string{"o/r"}})
+		s := New(Deps{Hub: p, UI: testUI, Store: st, Source: src, Workflows: src, PRs: github.NewPRSource(client), Samples: sampler.GitHubSamples(client), Answers: board, Outdated: client.Outdated, Heard: client.Heard, Follows: follows}, Options{Mode: core.ModeLocal, Repos: []string{"o/r"}})
 		t.Cleanup(func() { stop(); all.Wait(); time.Sleep(time.Minute) })
 		synctest.Wait()
 
@@ -540,7 +564,7 @@ func TestAnOpenRunOfHalfAnHourAsksOnlyForWhatChanged(t *testing.T) {
 		if slices.ContainsFunc(w.early, func(path string) bool { return strings.HasSuffix(path, "/artifacts") }) {
 			t.Error("the artifacts were asked for before the run ended, and nobody looks at them")
 		}
-		for kind, most := range map[string]int{"jobs": 340, "run": 45, "check runs": 18, "annotations": 110, "artifact list": 2, "job log": 2, "run list": 33, "workflow runs": 1, "workflow file": 1} {
+		for kind, most := range map[string]int{"jobs": 340, "run": 45, "check runs": 18, "annotations": 100, "artifact list": 2, "job log": 2, "run list": 33, "workflow runs": 1, "workflow file": 1} {
 			if w.asked[kind] > most {
 				t.Errorf("%d requests for %s, want at most %d", w.asked[kind], kind, most)
 			}
@@ -551,12 +575,17 @@ func TestAnOpenRunOfHalfAnHourAsksOnlyForWhatChanged(t *testing.T) {
 		if n := sum(w.counted); n > 235 {
 			t.Errorf("%d counted requests, want at most 235", n)
 		}
-		if n := sum(calls); n > 750 {
-			t.Errorf("the page asked the server %d times, want at most 750", n)
+		if n := sum(calls); n > 680 {
+			t.Errorf("the page asked the server %d times, want at most 680", n)
 		}
-		for _, path := range []string{"/api/run/annotations", "/api/run/diagnosis"} {
-			if n, most := calls[path], 2*len(w.hub.jobs)+15; n > most {
-				t.Errorf("the page read %s %d times, want at most %d: when a job starts or ends, not at each step", path, n, most)
+		for _, path := range []string{"/api/run/annotations", "/api/run/diagnosis", "/api/run/tests", "/api/run/cache"} {
+			if n, most := calls[path], len(w.hub.jobs)+20; n > most {
+				t.Errorf("the page read %s %d times, want at most %d: when a job ends, and not when one starts or at each step", path, n, most)
+			}
+		}
+		for _, path := range []string{"/api/run/graph", "/api/run/workflow"} {
+			if n := calls[path]; n != 1 {
+				t.Errorf("the page read %s %d times, want once: what the workflow file says does not change while the run goes on", path, n)
 			}
 		}
 	})

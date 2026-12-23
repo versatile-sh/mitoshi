@@ -11,6 +11,7 @@ import { InputModality } from '@/components/input-modality';
 import SearchDialog from '@/components/search-lazy';
 import { layoutWords, TextContext, textOf } from '@/lib/text';
 import { languageOf } from '../src/languages';
+import { themeScript } from '../src/theme';
 import NotFound from './routes/not-found';
 
 export const links: Route.LinksFunction = () => [
@@ -38,13 +39,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#010101" />
         <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <Meta />
         <Links />
       </head>
       <body className="flex flex-col min-h-screen">
         <TextContext value={text}>
           <SkipLink />
-          <RootProvider components={{ Link: PrefetchLink }} search={{ SearchDialog }} theme={{ disableTransitionOnChange: false }} i18n={{ locale: tag, translations: layoutWords(text) }}>
+          <RootProvider components={{ Link: PrefetchLink }} search={{ SearchDialog }} theme={{ enabled: false }} i18n={{ locale: tag, translations: layoutWords(text) }}>
             {children}
           </RootProvider>
         </TextContext>

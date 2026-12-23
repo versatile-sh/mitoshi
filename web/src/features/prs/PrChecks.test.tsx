@@ -93,6 +93,18 @@ describe('PrChecks', () => {
   })
 
   describe('with failed jobs', () => {
+    it('marks a required job that was cancelled, which blocks the merge too', () => {
+      const stopped = { run_id: 501, conclusion: 'cancelled' } as const
+      const out = draw({
+        runs: [ci],
+        checks: [
+          prCheck(1, 'windows', { ...stopped, job_id: 1, required: true }),
+          prCheck(2, 'advice', { ...stopped, job_id: 2, required: false }),
+        ],
+      })
+      expect(words(out)).toMatch(/windows required /)
+      expect(out.match(/>required</g)).toHaveLength(1)
+    })
     it('shows once what broke two of them, under both, and marks the required one', () => {
       diagnosis.data = { failures: [failure(1, 'TestCart failed'), failure(2, 'TestCart failed')] }
       const out = draw(failing(['test (linux)', 'test (windows)']))
@@ -178,18 +190,18 @@ describe('PrChecks', () => {
   describe('without a run on the latest commit', () => {
     const reason = 'The branch conflicts with main.'
 
-    it('says why and opens the last run of the branch', () => {
+    it('says why and leads to the last run of the branch', () => {
       const out = draw({}, { reason, last: ci })
       expect(out).toContain('No CI run on the latest commit')
       expect(out).toContain('abc1234')
       expect(out).toContain(reason)
-      expect(out).toContain('Last run: ci #1790 succeeded on')
-      expect(out).toContain('Open last pipeline')
+      expect(words(out)).toContain('Last run: ci #1790 succeeded on')
+      expect(out).toMatch(/tab=pipeline&amp;run=501"[^>]*>ci #1790</)
     })
-    it('offers no button when the branch never had a run', () => {
+    it('names no run when the branch never had one', () => {
       const out = draw({}, { reason, last: null })
       expect(out).toContain(reason)
-      expect(out).not.toContain('Open last pipeline')
+      expect(out).not.toContain('tab=pipeline')
     })
     it('waits for the last run without saying there is none', () => {
       expect(draw({}, { reason, last: undefined })).toContain('skeleton')

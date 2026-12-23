@@ -34,8 +34,9 @@ func runForeground(ctx context.Context, cfg config, getenv func(string) string, 
 	now := time.Now
 	since := now()
 	var api *github.Client
-	if token, err := github.Token(ctx); err == nil && token != "" {
-		api = github.NewClient(token, getenv("GITHUB_API_URL"))
+	apiURL := github.APIURL("", getenv)
+	if token, err := github.Token(ctx, apiURL); err == nil && token != "" {
+		api = github.NewClient(token, apiURL)
 	}
 	jobID, _ := strconv.ParseInt(getenv(JobIDEnv), 10, 64)
 	if jobID <= 0 && api != nil {

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { TimeSeries, type Series } from '../../lib/chart'
-import { plural } from '../../lib/format'
+import { timesNote } from '../../lib/usual'
 import type { RunSummary } from '../../model/types'
 import { colorsOf, REST_COLOR } from '../performance/colors'
 import type { Frame } from './derive'
@@ -60,10 +60,7 @@ export const DurationByWorkflow = ({ frame, runs, before, nameOf }: DurationByWo
       note={(i) => {
         const b = frame.buckets[i]
         if (!b) return null
-        if (b.runs === 0) return 'No run in this interval'
-        return b.finished === 0
-          ? 'No run passed or failed in this interval'
-          : `${plural(b.finished, 'run')} passed or failed`
+        return b.runs === 0 ? 'No run in this interval' : timesNote(b.finished, b.p50)
       }}
     />
   )

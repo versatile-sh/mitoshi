@@ -37,7 +37,7 @@ The build fails when one of its checks fails:
 
 Two checks need Chrome and run after a build (`BUN_CHROME_PATH=/usr/bin/chromium` names another one):
 
-- `bun scripts/check-frame.ts` measures that every page keeps to the frame, that none is wider than a phone, that no text lies on another and that React takes each page over without an error, also the one for an address that does not exist.
+- `bun scripts/check-frame.ts` measures that every page keeps to the frame, that none is wider than a phone, that no text lies on another and that React takes each page over without an error and without a second styling of the whole page, also the one for an address that does not exist.
 - `bun scripts/check-shift.ts` sends the pages in small pieces, lets the browser draw every piece, and fails when what is already on the screen moves more than `lighthouserc.json` allows. Lighthouse sees such a move only in the runs that draw at an unlucky moment.
 
 The look of the site and its rules are in `DESIGN.md`.

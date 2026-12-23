@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	coldStarts   = 8
+	coldStarts   = 16
 	countReads   = 4
 	coldPatience = 250 * time.Millisecond
 )
@@ -19,7 +19,7 @@ const (
 // coldSlot waits for one of the places of a repository nobody has listed yet and returns what frees it, which is due as soon as its runs are listed.
 func (p *Poller) coldSlot(ctx context.Context, r *repoState) func() {
 	r.mu.Lock()
-	cold := !r.hasRuns
+	cold := !p.knownLocked(r)
 	r.mu.Unlock()
 	if !cold {
 		return func() {}
@@ -62,10 +62,13 @@ func (p *Poller) roomForJobs(r *repoState) bool {
 	return !pc.Paused && (!p.onDemand(r) || pc.Stretch <= 1)
 }
 
-type refused struct{ problem, allow, words string }
+type refused struct {
+	problem, allow, words string
+	passes                bool
+}
 
 func refusedBy(err error) refused {
-	out := refused{problem: github.ProblemOf(err)}
+	out := refused{problem: github.ProblemOf(err), passes: transient(err)}
 	var api *github.APIError
 	if errors.As(err, &api) {
 		out.allow, out.words = api.AllowPage, api.Words()
@@ -86,8 +89,11 @@ func (p *Poller) SyncFor(ctx context.Context, repo string) (model.RepoSync, bool
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := model.RepoSync{Repo: r.name, Stored: len(r.runs), Syncing: p.onDemand(r) && (r.syncing || !r.hasRuns && r.attemptAt.IsZero() && r.actions != actionsNone) || !p.onDemand(r) && r.actions != actionsNone && (!r.hasRuns || p.shared == nil && r.syncedAt.IsZero())}
-	if pc := p.pace(); pc.Paused {
+	pc := p.pace()
+	why, again := p.unreadLocked(r, pc)
+	out := model.RepoSync{Repo: r.name, Stored: len(r.runs), Syncing: p.onDemand(r) && (r.syncing || why == model.UnreadPending) || !p.onDemand(r) && r.actions != actionsNone && (!p.knownLocked(r) || p.shared == nil && r.syncedAt.IsZero())}
+	switch {
+	case pc.Paused:
 		out.Stale = "budget"
 		if pc.Exhausted {
 			out.Stale = "rate_limit"
@@ -95,15 +101,20 @@ func (p *Poller) SyncFor(ctx context.Context, repo string) (model.RepoSync, bool
 		until := pc.Until
 		out.PausedUntil = &until
 		out.Syncing = false
+	case why == model.UnreadPaused:
+		out.Stale, out.PausedUntil, out.Syncing = "rate_limit", &again, false
 	}
 	out.Problem, out.AllowURL, out.Words = r.refused.problem, r.refused.allow, r.refused.words
 	if r.looking {
 		out.Reading = 1
 	}
-	if !r.syncedAt.IsZero() {
-		at := r.syncedAt
+	at := r.syncedAt
+	if r.actions == actionsNone && r.actionsAt.After(at) {
+		at = r.actionsAt
+	}
+	if !at.IsZero() {
 		out.SyncedAt = &at
-		trail.Dated(ctx, listPiece(r.name), at)
+		trail.Dated(ctx, movesPiece(r.name), at)
 	}
 	return out, true
 }

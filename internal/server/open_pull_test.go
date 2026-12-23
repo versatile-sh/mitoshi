@@ -58,6 +58,29 @@ func TestAnOpenPullRequestFollowsItsChecksWithoutAWebhook(t *testing.T) {
 	})
 }
 
+func TestTheTabsOfAPullRequestAreReadAgainWhenAJobEndsAndNotWhenOneStarts(t *testing.T) {
+	tabs := []string{"/api/pr/e2e", "/api/pr/interface"}
+	page := pullPage
+	page.reads = slices.Clone(page.reads)
+	for _, path := range tabs {
+		page.reads = append(page.reads, path+"?repo=o/r&number=7")
+	}
+	var jobs []clockedJob
+	for i := range 20 {
+		from := time.Duration(i) * 50 * time.Second
+		jobs = append(jobs, clockedJob{from: from, till: from + 30*time.Second, steps: 1})
+	}
+	watchRun(t, jobs, &page, false, func(w watching) {
+		calls := w.page.calls()
+		t.Logf("%d jobs: %v", len(jobs), calls)
+		for _, path := range tabs {
+			if n, most := calls[path], len(jobs)+15; n > most {
+				t.Errorf("the page read %s %d times, want at most %d", path, n, most)
+			}
+		}
+	})
+}
+
 func TestARunThatBeginsIsOnTheOpenPagesSoon(t *testing.T) {
 	for name, open := range map[string]struct {
 		page  pageKind

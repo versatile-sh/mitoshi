@@ -100,7 +100,6 @@ export const FailuresTab = () => {
   }, [query, start])
   const shown = useMemo(() => filterRows(rows, filter, timezone), [rows, filter, timezone])
   const causes = useMemo(() => causesOf(shown), [shown])
-  const finished = useMemo(() => runs.filter((r) => r.status === 'completed').length, [runs])
   const cause = usePicked(causes, causeKey)
   const run = usePicked(shown, failedKey)
   const asRuns = filter.view === 'runs'
@@ -133,7 +132,7 @@ export const FailuresTab = () => {
           filter={filter}
           loading={loading}
           room
-          finished={finished}
+          runs={runs}
           why={why}
           one
           picked={both ? (picked ?? '') : null}

@@ -201,7 +201,7 @@ func nonNilAnnotations(a []model.Annotation) []model.Annotation {
 
 // Diagnosis serves the failure diagnosis of a run.
 func (s *Handlers) Diagnosis(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.viewOfJobs(w, r, httpx.ProblemFail, rbac.ActionReadRuns)
+	v, ok := s.viewWith(w, r, httpx.ProblemFail, rbac.ActionReadRuns)
 	if !ok {
 		return
 	}

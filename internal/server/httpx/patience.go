@@ -29,10 +29,8 @@ func (o overtime) String() string {
 	return strconv.Itoa(int(d/time.Second)) + " seconds"
 }
 
-// Error says how long the request had.
 func (o overtime) Error() string { return "the request did not finish within " + o.String() }
 
-// Unwrap makes the end of the time look like a caller that left, so that no other system is blamed for it.
 func (overtime) Unwrap() error { return context.Canceled }
 
 type spanKey struct{}

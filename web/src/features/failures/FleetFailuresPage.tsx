@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { duration, pct, plural, relative } from '../../lib/format'
+import { pct, plural, relative } from '../../lib/format'
 import { useRoomForLists } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { usePrefs } from '../../lib/prefs'
@@ -12,7 +12,7 @@ import { saveCsv } from '../fleet/csv'
 import { ROOM_ROWS } from '../fleet/room'
 import { usePlaceQuery } from '../fleet/usePlaceQuery'
 import { NoFollowedRepos } from '../onboarding/empty'
-import { greenReading, redNow, timeToGreen } from '../trends/ci'
+import { greenTile, redNow, timeToGreen } from '../trends/ci'
 import { Most, OverTime } from './FailureCharts'
 import { useFleetFailures } from './fleetApi'
 import {
@@ -64,7 +64,7 @@ export const Figures = ({ runs, rows, loading }: FiguresProps) => {
         id="failures-red"
         title="Red now"
         info="Workflows whose newest finished run on the default branch failed. Scheduled runs count; pull requests do not."
-        {...(loading || green.runs === 0 ? {} : { value: String(red.length) })}
+        {...(loading ? {} : { value: green.runs === 0 ? 'n/a' : String(red.length) })}
         tone={red.length > 0 ? 'danger' : green.runs > 0 ? 'ok' : 'neutral'}
         sub={
           loading ? (
@@ -77,7 +77,7 @@ export const Figures = ({ runs, rows, loading }: FiguresProps) => {
           ) : green.runs > 0 ? (
             'Every default branch is green'
           ) : (
-            greenReading(green)
+            greenTile(green).sub
           )
         }
         {...(first ? { drill: { to: '/failures?red=1', label: 'Show what is red now' } } : {})}
@@ -85,22 +85,23 @@ export const Figures = ({ runs, rows, loading }: FiguresProps) => {
       <Stat
         id="failures-green"
         title="Time to green"
-        info="How long the default branches stay red: from the first failed run of a workflow to its next successful one. The middle one of the red times that ended in the range."
-        {...(loading ? {} : { value: green.enough ? duration(green.medianS) : '–' })}
-        sub={loading ? '' : greenReading(green)}
+        info="How long the default branches stay red: from the first failed run of a workflow to the next one that passed. The middle one of the red times that ended in the range."
+        {...(loading ? { sub: '' } : greenTile(green))}
       />
       <Stat
         id="failures-flaky"
         title="Flaky failures"
         info="Failed runs whose every cause also passed on the same commit: a rerun turns them green, the code is not to blame."
-        {...(loading ? {} : { value: read.length > 0 ? String(flaky) : '–' })}
+        {...(loading ? {} : { value: read.length > 0 || rows.length === 0 ? String(flaky) : 'n/a' })}
         {...(flaky > 0 ? { drill: { to: '/failures?kind=flaky', label: 'Show only these' } } : {})}
         sub={
           loading
             ? ''
             : read.length > 0
               ? `${pct((100 * flaky) / read.length)} of ${plural(read.length, 'failed run')} read`
-              : 'No failed run read yet'
+              : rows.length > 0
+                ? 'No failed run read yet'
+                : 'No run failed'
         }
       />
     </StatGrid>
@@ -130,7 +131,6 @@ export const FleetFailuresPage = () => {
   const filter = useMemo(() => readFailFilter(query), [query])
   const shown = useMemo(() => filterRows(rows, filter, timezone), [rows, filter, timezone])
   const causes = useMemo(() => causesOf(shown), [shown])
-  const finished = useMemo(() => runs.filter((r) => r.status === 'completed').length, [runs])
   const onFilter = (next: Partial<FailFilter>): void => change((q) => writeFailFilter(q, next))
 
   if (repos.length === 0 || (isError && data === undefined))
@@ -180,7 +180,7 @@ export const FleetFailuresPage = () => {
             filter={filter}
             loading={loading}
             room={room}
-            finished={finished}
+            runs={runs}
             why={why}
             onFilter={onFilter}
           />

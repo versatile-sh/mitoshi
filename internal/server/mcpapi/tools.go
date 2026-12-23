@@ -13,6 +13,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/answers"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
@@ -54,6 +55,8 @@ func (b *mcpBackend) dispatch(h http.HandlerFunc, path string, q url.Values, out
 	switch {
 	case rec.over:
 		return mcp.Public("result too large")
+	case rec.status == http.StatusOK && q.Get("repo") != "" && rec.h.Get(answers.UnreadHeader) != "":
+		return unreadList(q.Get("repo"), rec.h.Get("Retry-After"))
 	case rec.status == http.StatusOK:
 		if err := json.Unmarshal(rec.body.Bytes(), out); err != nil {
 			return mcp.Public("unavailable")

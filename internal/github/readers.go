@@ -74,12 +74,12 @@ func (r *readerRead) note(reason string) {
 	r.Notes = append(r.Notes, model.CoverageNote{Reason: reason, Count: 1})
 }
 
-func (p *readerPass) find(ctx context.Context, a wireRunArtifact, got *artifactRead, err error, t *turn) (more *readerRead, left error) {
+func (p *readerPass) find(ctx context.Context, a wireRunArtifact, got *artifactRead, err error, may permit) (more *readerRead, left error) {
 	alone := errors.Is(err, junit.ErrUnknownFormat)
 	if p.by == nil || err != nil && !alone || !p.wants(a, got, alone) {
 		return nil, err
 	}
-	read, err := p.read(ctx, a, t)
+	read, err := p.read(ctx, a, may)
 	switch {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
@@ -94,8 +94,8 @@ func (p *readerPass) find(ctx context.Context, a wireRunArtifact, got *artifactR
 	return &read, nil
 }
 
-func (p *readerPass) add(ctx context.Context, a wireRunArtifact, got *artifactRead, err error, t *turn) error {
-	more, err := p.find(ctx, a, got, err, t)
+func (p *readerPass) add(ctx context.Context, a wireRunArtifact, got *artifactRead, err error, may permit) error {
+	more, err := p.find(ctx, a, got, err, may)
 	if more == nil {
 		return err
 	}
@@ -112,7 +112,7 @@ func (p *readerPass) extend(ctx context.Context, a wireRunArtifact, got *artifac
 	}
 	inTime, cancel := context.WithDeadline(ctx, p.until)
 	defer cancel()
-	t := turn{slots: testSlots}
+	t := p.d.place()
 	defer t.free()
 	more, left := p.find(inTime, a, got, err, &t)
 	if err == nil && left != nil && ctx.Err() == nil {
@@ -155,7 +155,7 @@ func without(notes []model.CoverageNote, reason string, n int) []model.CoverageN
 	return out
 }
 
-func (p *readerPass) read(ctx context.Context, a wireRunArtifact, t *turn) (out readerRead, err error) {
+func (p *readerPass) read(ctx context.Context, a wireRunArtifact, may permit) (out readerRead, err error) {
 	if saved, ok := p.saved(ctx, a.ID); ok {
 		return saved, nil
 	}
@@ -167,7 +167,7 @@ func (p *readerPass) read(ctx context.Context, a wireRunArtifact, t *turn) (out 
 		return out, nil
 	}
 	p.opens++
-	if err := t.take(ctx); err != nil {
+	if err := may.decode(ctx); err != nil {
 		return out, err
 	}
 	defer func() {

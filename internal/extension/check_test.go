@@ -56,7 +56,7 @@ func TestATemplateThatIsNotThere(t *testing.T) {
 	for _, tc := range []struct {
 		kind, name, want string
 		program          bool
-	}{{"theme", "x", "must be one of detector, test-reader", false}, {"sink", "X", "the name", false}, {"link", "x", "brings no program", true}} {
+	}{{"theme", "x", "new takes detector, test-reader", false}, {"sink", "X", "the name", false}, {"link", "x", "brings no program", true}} {
 		if _, err := TemplateOf(tc.kind, tc.name, tc.program); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%+v: %v", tc, err)
 		}

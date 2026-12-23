@@ -26,6 +26,10 @@ export const signedDuration = (s: number): string =>
 export const pct = (v: number | null | undefined, digits = 0): string =>
   v == null || !Number.isFinite(v) ? '–' : `${fixed(v, digits)}%`
 
+/** A share with one decimal, or none at both ends; one too small for it is less than a tenth of a percent, and never reads as none. */
+export const sharePct = (v: number): string =>
+  v > 0 && v < 0.05 ? `<${pct(0.1, 1)}` : pct(v, v <= 0 || v >= 99.95 ? 0 : 1)
+
 export const signedPct = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(0)}%`
 
 export const bytes = (b: number | null | undefined): string => {

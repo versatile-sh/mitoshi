@@ -6,9 +6,11 @@ import { Badge, CopyButton, Note, RelativeTime, RouteLink, Switch } from '../../
 import { refreshAlerting } from '../alerting/api'
 import { openHref } from '../alerting/openAt'
 import { useRawConfigQuery } from '../settings/api'
+import { inTurn } from '../settings/inTurn'
 import { OpenRow } from '../settings/OpenRow'
 import { Fact } from '../settings/Setting'
 import { useLocked } from '../settings/Sheet'
+import { useSwitches } from '../settings/switches'
 import { useSwitchExtensionMutation } from './api'
 import {
   addsText,
@@ -106,8 +108,9 @@ const Deeds = ({ x, now }: { x: ExtensionInfo; now: number }) => {
   )
 }
 
-const State = ({ x, refused }: { x: ExtensionInfo; refused: string }) => {
-  const look = stateLook[x.state]
+const State = ({ x, on, refused }: { x: ExtensionInfo; on: boolean; refused: string }) => {
+  const isTurning = on !== (x.state !== 'off')
+  const look = isTurning ? stateLook[on ? 'ok' : 'off'] : stateLook[x.state]
   const adds = addsText(x)
   if (refused)
     return (
@@ -119,7 +122,7 @@ const State = ({ x, refused }: { x: ExtensionInfo; refused: string }) => {
   return (
     <>
       <Badge tone={look.tone}>{look.text}</Badge>
-      <span>{x.state === 'off' ? (adds ? `Would add ${adds}` : '') : x.problems[0]?.message}</span>
+      <span>{on ? x.problems[0]?.message : adds ? `Would add ${adds}` : ''}</span>
     </>
   )
 }
@@ -130,16 +133,17 @@ export type ExtensionRowProps = { x: ExtensionInfo; open: boolean; onToggle: () 
 export const ExtensionRow = ({ x, open, onToggle }: ExtensionRowProps) => {
   const now = useNow(30_000)
   const locked = useLocked()
-  const [change, changing] = useSwitchExtensionMutation()
+  const [change] = useSwitchExtensionMutation()
   const dispatch = useAppDispatch()
   const { refetch: readPartsAgain } = useRawConfigQuery(undefined, { selectFromResult: () => ({}) })
-  const problem = changing.error ? toProblem(changing.error) : null
-  const flip = async (enabled: boolean) => {
-    const { error } = await change({ name: x.name, enabled })
-    if (error) return
+  const switches = useSwitches(async (name, enabled) => {
+    const { error } = await inTurn(async () => change({ name, enabled }))
+    if (error) return wordsOf(toProblem(error))
     void refreshAlerting(dispatch)
     void readPartsAgain()
-  }
+    return ''
+  })
+  const { on, refusal } = switches.at(x.name, x.state !== 'off')
   return (
     <OpenRow
       id={extensionAt(x.name)}
@@ -152,12 +156,12 @@ export const ExtensionRow = ({ x, open, onToggle }: ExtensionRowProps) => {
         <Switch
           label={`${x.name} is on`}
           hideLabel
-          checked={x.state !== 'off'}
+          checked={on}
           disabled={locked !== ''}
-          onChange={(enabled) => void flip(enabled)}
+          onChange={(enabled) => switches.turn(x.name, enabled)}
         />
       }
-      aside={<State x={x} refused={problem ? wordsOf(problem) : ''} />}
+      aside={<State x={x} on={on} refused={refusal} />}
     >
       <Problems x={x} />
       <Fact label="What it adds">

@@ -67,7 +67,7 @@ func TestConfigCheckNamesEveryMistake(t *testing.T) {
 			code: 0, want: []string{"mitoshi.yaml has no mistakes.\nIt names what this machine does not have:\n  mitoshi.yaml:2: detector EXT:gone: there is no program ./gone\n"},
 		},
 		"the file of the person": {files: map[string]string{"../config/mitoshi/mitoshi.yaml": "repos: [acme]\n"}, code: 1, want: []string{"/config/mitoshi/mitoshi.yaml:1: "}},
-		"no such file":           {args: []string{"other.yaml"}, code: 1, want: []string{"open other.yaml: no such file or directory"}},
+		"no such file":           {args: []string{"other.yaml"}, code: 1, want: []string{"there is no file other.yaml in "}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			bareMachine(t)
@@ -107,7 +107,7 @@ func TestConfigCheckReadsTheFileOfATeamServer(t *testing.T) {
 	}{
 		"right, its secrets elsewhere": {server: string(example), code: 0, want: "server.yaml, the file of a team server, has no mistakes.\nIt names what this machine does not have:\n  "},
 		"without a GitHub App":         {server: appless, code: 0, want: "a GitHub App: mitoshi server --config server.yaml --setup creates it\n"},
-		"a wrong key":                  {server: string(example) + "sesion: 1\n", code: 1, want: `server.yaml:18: unknown key "sesion"` + "\n"},
+		"a wrong key":                  {server: string(example) + "sesion: 1\n", code: 1, want: `server.yaml:18: unknown key "sesion"; did you mean session?` + "\n"},
 		"a wrong value":                {server: string(example) + "repos: [acme]\n", code: 1, want: `server.yaml: invalid repos entry "acme"` + "\n"},
 		"a mistake in the other file":  {server: string(example) + "actions_config: mitoshi.yaml\n", actions: "detector: 1\n", code: 1, want: "mitoshi.yaml:1: "},
 	} {

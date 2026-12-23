@@ -72,8 +72,7 @@ func ActiveQuarantine(entries []QuarantineEntry, now time.Time) []QuarantineEntr
 }
 
 // QuarantineStore keeps the quarantined tests per repository; every adapter of the store provides it.
-// PutQuarantine replaces the entry of a test that is there already, except its At, and returns false then, or ErrQuarantineFull when there is no room.
-// DeleteQuarantine returns false when there was none.
+// PutQuarantine replaces the entry of a test that is there already, except its At, and returns false then, or ErrQuarantineFull when there is no room. DeleteQuarantine returns false when there was none.
 type QuarantineStore interface {
 	ListQuarantine(ctx context.Context, repo string) ([]QuarantineEntry, error)
 	PutQuarantine(ctx context.Context, e QuarantineEntry) (bool, error)

@@ -119,6 +119,7 @@ func (p *Poller) onRun(ctx context.Context, ev bus.Event) {
 func (p *Poller) applyStored(ctx context.Context, r *repoState, run model.Run) {
 	run.Repo = r.name
 	r.mu.Lock()
+	old, known := r.knownRunLocked(run.RunRef)
 	rows := p.applyLocked(r, run)
 	var ws []*watch
 	for k, w := range r.watches {
@@ -127,7 +128,7 @@ func (p *Poller) applyStored(ctx context.Context, r *repoState, run model.Run) {
 		}
 	}
 	r.mu.Unlock()
-	p.finishHook(r, run.SHA, rows)
+	p.finishHook(r, run.SHA, rows, !known || !sameEnds(old, run))
 	if p.follower() {
 		for _, w := range ws {
 			if err := p.refreshWatch(ctx, r, w, modeLight); err != nil {

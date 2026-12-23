@@ -348,7 +348,7 @@ const Model = ({ repo, workflow, edits: texts }: { repo: string; workflow: strin
       <Cell id="tuning-model" title="When each job works" span="full" size="fill">
         <GuidedEmpty
           title={`${workflow} cannot be tried in this range`}
-          why={`${reasonText(data.reason)}. ${data.check.considered > 0 ? `${plural(data.check.considered, 'run')} that succeeded were looked at. ` : ''}A wider time range can give the model more runs.`}
+          why={`${reasonText(data.reason)}. ${data.check.considered > 0 ? `${plural(data.check.considered, 'run')} that passed were looked at. ` : ''}A wider time range can give the model more runs.`}
           action={{
             kind: 'button',
             label: 'Choose another workflow',

@@ -62,7 +62,7 @@ type jobNotes struct {
 
 // RunAnnotations serves the check-run annotations of the jobs of a run, read when the jobs open; jobs and annotations are capped.
 func (s *Handlers) RunAnnotations(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.viewOfJobs(w, r, httpx.PlainFail, rbac.ActionReadRuns)
+	v, ok := s.view(w, r, rbac.ActionReadRuns)
 	if !ok {
 		return
 	}

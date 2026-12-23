@@ -383,7 +383,7 @@ func TestSetupResponsesAllowTheManifestPost(t *testing.T) {
 	f := newFixture(t, false)
 	for _, target := range []string{"/setup?token=" + f.flow.token, "/setup?token=wrong", "/setup/github/callback"} {
 		csp := f.get(target, "application/json").Header().Get("Content-Security-Policy")
-		if !strings.Contains(csp, "form-action 'self' "+srvconfig.WebBase(f.flow.opt.Config.GitHub.APIURL)+";") {
+		if !strings.Contains(csp, "form-action 'self' "+github.WebOf(f.flow.opt.Config.GitHub.APIURL)+";") {
 			t.Fatalf("%s: csp = %q", target, csp)
 		}
 		if !strings.Contains(csp, "script-src 'self'") || !strings.Contains(csp, "frame-ancestors 'none'") {

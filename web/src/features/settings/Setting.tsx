@@ -114,7 +114,7 @@ export type NumberBoxProps = {
   unit?: string
   step?: number | 'any'
   invalid: boolean
-  disabled: boolean
+  disabled?: boolean
   describedBy?: string
   onChange: (text: string) => void
 }
@@ -126,7 +126,7 @@ export const NumberBox = ({
   unit,
   step = 1,
   invalid,
-  disabled,
+  disabled = false,
   describedBy,
   onChange,
 }: NumberBoxProps) => (

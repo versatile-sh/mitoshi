@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { TimeSeries, type Series } from '../../lib/chart'
 import { FEW_RUNS } from '../../lib/chart/chartKit'
 import { duration, pct, plural } from '../../lib/format'
+import { timesNote } from '../../lib/usual'
 import type { RunSummary } from '../../model/types'
 import { resultSeries } from '../shares/results'
 import { failureOf, type Bucket, type Frame, type Summary } from './derive'
@@ -89,9 +90,7 @@ export const DurationChart = ({ frame, summary, previous }: ChartOf<{ summary: S
       note={noteOf(frame, (b) =>
         b.runs === 0
           ? 'No run in this interval'
-          : b.finished === 0
-            ? 'No run finished in this interval'
-            : `${plural(b.finished, 'finished run')}${b.finished < FEW_RUNS ? ', so the top is the slowest one' : ''}`,
+          : `${timesNote(b.finished, b.p50)}${b.timed > 0 && b.timed < FEW_RUNS ? ', so the top is the slowest one' : ''}`,
       )}
     />
   )

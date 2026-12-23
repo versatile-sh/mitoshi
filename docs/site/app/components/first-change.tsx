@@ -44,7 +44,7 @@ export function FirstChange() {
         <div className="run-axis">
           <Minutes />
         </div>
-        <Legend />
+        <Legend of={['wait', 'ready', 'work', 'bad', 'was']} />
       </div>
     </section>
   );

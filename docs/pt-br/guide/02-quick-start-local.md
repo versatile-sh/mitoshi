@@ -10,7 +10,7 @@ São três passos: instalar, entrar no GitHub e iniciar. Alguns minutos depois v
 curl -fsSL https://mitoshi.versatile.sh/install | sh
 ```
 
-Ainda não há versão publicada, então o instalador busca o código mais novo e o compila na sua máquina. Isso leva alguns minutos e precisa do [Go](https://go.dev/dl) 1.21 ou mais novo e do [Node](https://nodejs.org) 22.18 ou mais novo. Quando falta alguma coisa, ele diz o quê antes de começar. Funciona no Linux e no macOS e não precisa de sudo. Para o Windows, ou sem Go e Node, use uma das [outras formas de instalar](#other-ways-to-install-it).
+Ainda não há versão publicada, então o instalador busca o código mais novo e o compila na sua máquina. Isso leva alguns minutos e precisa do [Go 1.21](https://go.dev/dl) ou mais novo e do [Node 22.18](https://nodejs.org) ou mais novo. Quando falta alguma coisa, ele diz o quê antes de começar. Funciona no Linux e no macOS e não precisa de sudo. Para o Windows, ou sem Go e Node, use uma das [outras formas de instalar](#other-ways-to-install-it).
 
 Você recebe um arquivo só, `~/.local/bin/mitoshi`. Quando o seu shell não procura nessa pasta, o instalador imprime a linha que muda isso. Para atualizar depois, rode o mesmo comando de novo.
 

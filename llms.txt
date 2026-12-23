@@ -7,6 +7,7 @@
 - `curl -fsSL https://mitoshi.versatile.sh/install | sh`: installs to `~/.local/bin`. With a release it verifies the SHA-256 (and the attestation when `gh` is signed in); without one it builds the newest code of `main` with its dashboard, which needs Go 1.21 or later and Node 22.18 or later. Options: `-b <dir>`, `vX.Y.Z`.
 - By hand or in a container: [docs/guide/02-quick-start-local.md](docs/guide/02-quick-start-local.md#other-ways-to-install-it). `go build` alone gives a program without the dashboard: `pnpm build` in `web/` makes its pages first.
 - Agent setup: [skills/mitoshi-setup/SKILL.md](skills/mitoshi-setup/SKILL.md)
+- Everyday use by an agent: [skills/mitoshi/SKILL.md](skills/mitoshi/SKILL.md)
 
 ## Docs
 
@@ -38,12 +39,12 @@
 
 ## HTTP API (serve, watch, server)
 
-`GET /api/config`, `/api/runs?repo=`, `/api/run`, `/api/run/analysis` (`format=md|prompt`), `/api/run/samples`, `/api/run/logs`, `/api/run/diagnosis`, `/api/run/graph`, `/api/trends`, `/api/overview`, `/api/prs`, `/api/findings`, `/api/stats`, `/api/queue`, `/api/cost`, `/api/tests`, `/api/me/preferences` (`GET`, `PUT`), `/api/stream` (SSE), `/healthz`, `/metrics`; `POST /api/ingest`, `/api/webhook`. Errors are `application/problem+json`. Reference: [docs/CONTRACT.md](docs/CONTRACT.md#http-api).
+`GET /api/config`, `/api/runs?repo=`, `/api/run`, `/api/run/analysis` (`format=md|prompt`), `/api/run/samples`, `/api/run/logs`, `/api/run/diagnosis`, `/api/run/graph`, `/api/trends`, `/api/overview`, `/api/prs`, `/api/findings`, `/api/stats`, `/api/queue`, `/api/cost`, `/api/tests`, `/api/me/preferences` (`GET`, `PUT`), `/api/stream` (SSE), `/healthz`, `/metrics`; `POST /api/ingest`, `/api/webhook`. Errors are `application/problem+json`; a read refuses a parameter that it does not take and names the right one. One call for each question: [docs/guide/11-api.md](docs/guide/11-api.md#one-call-for-each-question). Reference: [docs/CONTRACT.md](docs/CONTRACT.md#http-api).
 
 ## Configuration
 
 - Token: `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then `gh auth token`.
-- `mitoshi.yaml` (or `.yml`, `.json`) in the working directory or passed with `--config`: `thresholds`, `disable`, `rules`, `detectors`, `sinks`, `dashboard`, `features`, `cost`. Decoding is strict. Repositories are `--repo` flags, not a key.
+- `mitoshi.yaml` (or `.yml`, `.json`) in the working directory or passed with `--config`: `repos` (what `serve` follows, with the `--repo` flags), `thresholds`, `disable`, `rules`, `detectors`, `extensions`, `sinks`, `issues`, `badges`, `tests`, `exports`, `dashboard`, `features`, `cost`, `delivery`, `polling`, `github`. Decoding is strict: `mitoshi config check` names every mistake by its line.
 - Team server: a JSON file; secrets are named by environment variable (`MITOSHI_WEBHOOK_SECRET`, `MITOSHI_CLIENT_SECRET`, `MITOSHI_SESSION_KEY`, `PGPASSWORD`) and never held in the file.
 
 ## Hotplug

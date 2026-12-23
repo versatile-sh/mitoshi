@@ -6,7 +6,7 @@ Mitoshi gives a coding agent three things: a read-only MCP server, a fix prompt 
 
 `mitoshi mcp` is an MCP server on stdio. It speaks the protocol versions `2025-11-25`, `2025-06-18` and `2025-03-26` and exposes tools only. When a client connects, the server tells the agent which tool answers which question. Every tool is annotated read-only, and none writes to GitHub or to your repository.
 
-It reads GitHub with the same token as the other commands: `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then `gh auth token`. The token is read when the first tool is called. `--api-url` points it at GitHub Enterprise Server.
+It reads GitHub with the same token as the other commands: `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then `gh auth token`. The token is read when the first tool is called. `--api-url` points it at a GitHub Enterprise Server. Without it the address in `GITHUB_API_URL` counts, else github.com.
 
 ### Tools
 
@@ -101,7 +101,7 @@ For HTTP (`/mcp`), the Integrations tab of Settings shows the exact snippets: `c
 
 Prefer a project file over a user file, so the server is registered only where you want it. Never put a token in a tracked file: the token comes from the environment or from `gh`.
 
-Check it by asking the agent why the last run failed, in a clone of one of your repositories. An answer about that run means the server and the token work.
+Check it by asking the agent why the last run failed, in a clone of one of your repositories. An answer about that run means the server and the token work. When there is none, `mitoshi doctor` in that folder [says what is wrong](10-cli-tui-mcp.md#doctor).
 
 ## Setup by an agent
 
@@ -121,6 +121,12 @@ Install the skill for Claude Code:
 mkdir -p ~/.claude/skills/mitoshi-setup && curl -fsSL https://raw.githubusercontent.com/versatile-sh/mitoshi/main/skills/mitoshi-setup/SKILL.md -o ~/.claude/skills/mitoshi-setup/SKILL.md
 ```
 
+The skill `mitoshi` ([skills/mitoshi/SKILL.md](https://github.com/versatile-sh/mitoshi/blob/main/skills/mitoshi/SKILL.md)) is for every day: it tells an agent which tool or command answers which question, how to name a run and when to stop. Install it the same way:
+
+```sh
+mkdir -p ~/.claude/skills/mitoshi && curl -fsSL https://raw.githubusercontent.com/versatile-sh/mitoshi/main/skills/mitoshi/SKILL.md -o ~/.claude/skills/mitoshi/SKILL.md
+```
+
 Or paste this prompt into any coding agent. Read it first: it asks for your approval before anything changes state.
 
 ```text
@@ -137,7 +143,7 @@ Until a release exists the installer builds the newest code on your machine, so 
 
 - MCP: remove the `mitoshi` entry from the client file, or run `claude mcp remove mitoshi`.
 - Sampler: close or revert the pull request, or delete the two action steps from the job.
-- Skill: delete `~/.claude/skills/mitoshi-setup`.
+- Skills: delete `~/.claude/skills/mitoshi-setup` and `~/.claude/skills/mitoshi`.
 - CLI: delete the program and what it kept ([remove it](02-quick-start-local.md#remove-it)).
 
 ## What an agent can and cannot do

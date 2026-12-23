@@ -488,7 +488,7 @@ export const byWaiting = <T extends Tried>(workflows: readonly T[]): T[] =>
   workflows.toSorted((a, b) => waitingOf(b) - waitingOf(a))
 
 const reasonsText: Record<Exclude<Reason, ''>, string> = {
-  no_runs: 'No run that succeeded in this range',
+  no_runs: 'No run passed in this range',
   few_runs: 'Fewer than three runs with the same jobs',
   too_large: 'More jobs than can be worked out here',
   unexplained: 'Its jobs do not explain the time its runs took',
@@ -498,7 +498,7 @@ const reasonsText: Record<Exclude<Reason, ''>, string> = {
 export const reasonText = (r: Reason): string => (r ? reasonsText[r] : '')
 
 const reasonsBrief: Record<Exclude<Reason, ''>, string> = {
-  no_runs: 'No run that succeeded',
+  no_runs: 'No run passed',
   few_runs: 'Too few runs with these jobs',
   too_large: 'Too many jobs',
   unexplained: 'Not explained by its jobs',

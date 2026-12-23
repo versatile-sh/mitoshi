@@ -19,7 +19,6 @@ var (
 	afterScript = []string{"##[endgroup]", "shell: ", "with:", "env:"}
 )
 
-// shell follows the lines of a step and knows which command wrote the next one.
 type shell struct {
 	step     string
 	commands []string

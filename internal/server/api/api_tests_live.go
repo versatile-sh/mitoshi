@@ -41,7 +41,7 @@ func (s *Handlers) liveTests(ref model.RunRef) []model.JobTests {
 // RunTests serves the per-test state of every job of a run: the live state while a sampler pushes it, the stored results otherwise,
 // and for a job with neither the tests its sampler artifact recorded.
 func (s *Handlers) RunTests(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.viewOfJobs(w, r, httpx.PlainFail, rbac.ActionReadSamples)
+	v, ok := s.view(w, r, rbac.ActionReadSamples)
 	if !ok {
 		return
 	}

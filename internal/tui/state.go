@@ -65,6 +65,7 @@ type state struct {
 	ref       model.RunRef
 	view      model.RunView
 	loaded    bool
+	unopened  string
 	polled    map[string]bool
 	unread    map[string]string
 	pane      pane
@@ -187,10 +188,20 @@ func (s *state) openRun(ref model.RunRef) {
 	s.screen = screenRun
 	s.ref = ref
 	s.view = model.RunView{}
-	s.loaded = false
+	s.loaded, s.unopened = false, ""
 	s.pane = paneJobs
 	s.job, s.finding, s.failure = 0, 0, 0
 	s.err = ""
+}
+
+func (s *state) notOpened(ref model.RunRef, why string) {
+	switch {
+	case s.screen != screenRun || ref != s.ref:
+	case s.loaded:
+		s.err = why
+	default:
+		s.unopened = why
+	}
 }
 
 func (s *state) setView(v model.RunView) {
@@ -199,7 +210,7 @@ func (s *state) setView(v model.RunView) {
 	}
 	first := !s.loaded
 	s.view = v
-	s.loaded = true
+	s.loaded, s.unopened = true, ""
 	if first && len(s.failures()) > 0 {
 		s.pane = paneDiagnosis
 		s.followFailure()

@@ -64,7 +64,9 @@ const EventsButton = ({ r, address, known }: EventsProps) => {
     <>
       <Button
         variant="ghost"
-        disabled={busy || locked}
+        busy={busy}
+        busyLabel={fine ? 'Checking' : adds ? 'Adding' : 'Setting up'}
+        disabled={locked}
         aria-label={
           fine
             ? `Check the events of ${r.repo}`
@@ -74,7 +76,7 @@ const EventsButton = ({ r, address, known }: EventsProps) => {
         }
         onClick={() => void ask()}
       >
-        {busy ? 'Asking GitHub' : fine ? 'Check events' : adds ? 'Add events' : 'Set up events'}
+        {fine ? 'Check events' : adds ? 'Add events' : 'Set up events'}
       </Button>
       <span className="ig-said" role="status">
         {failed ? (

@@ -2,7 +2,6 @@ package live
 
 import (
 	"context"
-	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/ahead"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -30,17 +29,14 @@ func (p *Poller) listAhead(ctx context.Context, repo string) []model.RunSummary 
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.unlistedLocked(p.now()) {
+	if p.unlistedLocked(r) {
 		ahead.Miss(ctx)
 		return nil
 	}
-	trail.Used(ctx, listPiece(r.name), r.syncedAt)
+	piece := listPieceFor(ctx, r.name)
+	trail.Used(ctx, piece, r.syncedAt)
 	if r.looking {
-		trail.Checking(ctx, listPiece(r.name))
+		trail.Checking(ctx, piece)
 	}
 	return r.runs
-}
-
-func (r *repoState) unlistedLocked(now time.Time) bool {
-	return !r.hasRuns && (r.actions != actionsNone || r.actionsDueLocked(now))
 }

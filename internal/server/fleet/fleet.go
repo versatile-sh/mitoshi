@@ -214,6 +214,29 @@ func (f *Fleet) List(ctx context.Context, repo string) []model.RunSummary {
 	return h.Runs(repo)
 }
 
+// AwaitRuns lets every poller that follows some of repos wait for the first listing of these, all beside each other.
+func (f *Fleet) AwaitRuns(ctx context.Context, repos []string) {
+	by := map[core.FirstReader][]string{}
+	for _, repo := range repos {
+		if h, ok := f.hubFor(repo).(core.FirstReader); ok {
+			by[h] = append(by[h], repo)
+		}
+	}
+	var all sync.WaitGroup
+	for h, some := range by {
+		all.Go(func() { h.AwaitRuns(ctx, some) })
+	}
+	all.Wait()
+}
+
+// Unread forwards why the runs of repo are not known yet, and when to ask again; it is empty when the poller that follows it does not say.
+func (f *Fleet) Unread(repo string) (why string, again time.Time) {
+	if h, ok := f.hubFor(repo).(core.FirstReader); ok {
+		return h.Unread(repo)
+	}
+	return "", time.Time{}
+}
+
 // Lend forwards the runs that the poller of repo holds for the answer under ctx, without a copy where that hub lends them.
 func (f *Fleet) Lend(ctx context.Context, repo string) (rows []model.RunSummary, full bool) {
 	if l, ok := f.hubFor(repo).(core.Lender); ok {

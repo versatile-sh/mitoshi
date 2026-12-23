@@ -52,6 +52,34 @@ func TestAPullRequestOpensItsRun(t *testing.T) {
 	}
 }
 
+func TestARunThatCannotBeOpenedKeepsSayingWhy(t *testing.T) {
+	t.Parallel()
+	const why, wait = "GitHub knows no such run or repository", "loading run"
+	a, _, _ := testApp(t)
+	shows := func(when, text, not string, msg tea.Msg) {
+		t.Helper()
+		if msg != nil {
+			a.Update(msg)
+		}
+		if out := renderRun(a.st, 100, 12); strings.Count(out, text) != 1 || strings.Contains(out, not) {
+			t.Errorf("%s:\n%s", when, out)
+		}
+	}
+	gone, there := model.RunRef{Repo: "versatile-sh/vtc", ID: 404}, model.RunRef{Repo: "versatile-sh/vtc", ID: 5}
+	refused := viewMsg{ref: gone, err: errors.New(why)}
+	a.st.openRun(gone)
+	shows("before an answer", wait, why, nil)
+	shows("after the refusal", why, wait, refused)
+	shows("after the next list of runs", why, wait, eventMsg{repo: gone.Repo, ev: model.Event{Type: model.EventRuns, Data: fixtureSummaries()}})
+	a.st.openRun(there)
+	shows("another run was opened", wait, why, nil)
+	shows("the refusal of the run before comes late", wait, why, refused)
+	view := fixtureView(t)
+	view.Run.ID = there.ID
+	shows("the run is there", view.Run.Title, wait, viewMsg{ref: there, view: view})
+	shows("it cannot be read again", why, wait, viewMsg{ref: there, err: errors.New(why)})
+}
+
 func TestARepositoryThatCannotBeReadSaysWhy(t *testing.T) {
 	t.Parallel()
 	ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)

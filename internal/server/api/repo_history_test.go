@@ -173,12 +173,25 @@ func TestHistoryCountsEachSlotAndFollowsTheMainWorkflow(t *testing.T) {
 	if total(h.Finished) != 7 || total(h.Failed) != 1 {
 		t.Fatalf("finished = %v, failed = %v", h.Finished, h.Failed)
 	}
-	if h.Main.Workflow != "ci" || h.Main.Runs != 6 || h.Main.P50S != 750 || *h.Main.BeforeS != 600 || *h.Main.AfterS != 900 {
+	if h.Main.Workflow != "ci" || h.Main.Runs != 6 || h.Main.P50S != 600 || *h.Main.BeforeS != 600 || *h.Main.AfterS != 900 {
 		t.Fatalf("main = %+v", h.Main)
 	}
 	last := h.P50S[w.Slots-1]
 	if last == nil || *last != 900 || h.P50S[0] != nil {
 		t.Fatalf("medians = %v", h.P50S)
+	}
+}
+
+func TestHistoryTakesTheUsualTimeFromFirstAttempts(t *testing.T) {
+	t.Parallel()
+	runs := past(pastRun{"ci", ok, hour, 30, "push", ""}, pastRun{"ci", ok, 2 * hour, 600, "push", ""}, pastRun{"ci", bad, 3 * hour, 40, "push", ""})
+	runs[0].Attempt, runs[1].Attempt, runs[2].Attempt = 2, 1, 3
+	w := historyWindow(nil, noon.Add(-day), time.Time{}, noon)
+	if h := historyOf(runs, len(runs), w); h.Main.Runs != 1 || h.Main.P50S != 600 {
+		t.Errorf("main = %+v, want the one run of 600 s", h.Main)
+	}
+	if h := historyOf(runs[:1], 1, w); h.Main.Runs != 1 || h.Main.P50S != 30 {
+		t.Errorf("main = %+v, want the only run there is", h.Main)
 	}
 }
 

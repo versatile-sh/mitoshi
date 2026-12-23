@@ -1,7 +1,7 @@
 import { ratesOver } from '../../lib/rates'
-import { median } from '../../lib/stats'
+import { percentile } from '../../lib/stats'
+import { timesOf } from '../../lib/usual'
 import { DEPENDABOT } from '../../lib/workflow'
-import { hasResult } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import { workflowFile } from '../actions/derive'
 import type { RepoWorkflow } from './types'
@@ -36,11 +36,10 @@ const UPDATES = 'dynamic/dependabot/dependabot-updates'
 const byName = (set: RunSummary[], name: string): RunSummary[] => set.filter((r) => r.workflow === name)
 
 const statsOf = (runs: RunSummary[]): Pick<WorkflowRow, 'total' | 'passRate' | 'medianS'> => {
-  const spans = runs.filter((r) => hasResult(r) && r.duration_s > 0).map((r) => r.duration_s)
   return {
     total: runs.length,
     passRate: ratesOver(runs).passedPct,
-    medianS: spans.length === 0 ? null : median(spans),
+    medianS: percentile(timesOf(runs), 50),
   }
 }
 

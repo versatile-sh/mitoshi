@@ -88,9 +88,8 @@ export const FirstReadPanel = ({ read }: { read: FirstRead }) => {
       <Cell id="first-read" size="fill" title={firstReadPanel(read)}>
         <div className="first-read" role="status">
           <Empty title={title}>{why}</Empty>
-          {read.state === 'refused' ? (
-            <Refused refusals={read.refusals} />
-          ) : (
+          {read.state === 'refused' && <Refused refusals={read.refusals} />}
+          {(read.state === 'listing' || read.state === 'reading') && (
             <Meter
               value={read.total === 0 ? 0 : (100 * read.done) / read.total}
               label={title}

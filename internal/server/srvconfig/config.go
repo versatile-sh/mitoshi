@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/netip"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider/builtin"
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
@@ -364,7 +364,7 @@ func isYAML(path string) bool {
 }
 
 func decodeFile(path string) (Config, error) {
-	b, err := os.ReadFile(path)
+	b, err := cli.ReadFile(path)
 	if err != nil {
 		return Config{}, fmt.Errorf("config: %w", err)
 	}
@@ -382,6 +382,9 @@ func decodeNamed(name string, b []byte) (Config, error) {
 	dec := json.NewDecoder(io.LimitReader(bytes.NewReader(b), 1<<20))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&c); err != nil {
+		if named := config.DecodeStrict(name, bytes.ReplaceAll(b, []byte("\t"), []byte("  ")), new(Config)); named != nil {
+			return Config{}, named
+		}
 		return Config{}, fmt.Errorf("config: %w", err)
 	}
 	return c, nil

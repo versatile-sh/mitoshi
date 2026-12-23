@@ -3,7 +3,7 @@ import { costLists, type CostBy, type CostList } from '../../app/performance'
 import { href } from '../../app/route'
 import { exact } from '../../lib/chart/forms/exact'
 import { roomFor, useFirstRows } from '../../lib/firstRows'
-import { dateTime, microUsd, pct, plural } from '../../lib/format'
+import { dateTime, microUsd, pct, plural, sharePct } from '../../lib/format'
 import { Badge, Button, Cell, ClipLink, Meter, RepoName, Segmented, Skeleton, Table, Td, Th } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
@@ -55,7 +55,7 @@ const lists: Record<CostList, { label: string; one: string; info: string }> = {
 const Part = ({ name, share }: { name: string; share: number }) => (
   <span className="cost-part">
     <Meter label={`${name}, share of the cost`} value={share} />
-    <span className="mono">{pct(share, 1)}</span>
+    <span className="mono">{sharePct(share)}</span>
   </span>
 )
 

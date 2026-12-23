@@ -22,7 +22,7 @@ import {
   type AiPut,
 } from './aiModel'
 import { Choice } from './Choice'
-import { draftStore } from './drafts'
+import { keyedDrafts } from './drafts'
 import { useLock } from './lock'
 import { fieldErrors } from './model'
 import { Notice } from './Notice'
@@ -40,10 +40,7 @@ const auditOptions: { value: AiAudit; label: string }[] = [
   { value: 'full', label: 'Redacted text' },
 ]
 
-const drafts = draftStore<Record<string, AiDraft>>({})
-
-const dropDraft = (tenant: string): void =>
-  drafts.edit((all) => Object.fromEntries(Object.entries(all).filter(([t]) => t !== tenant)))
+const drafts = keyedDrafts<AiDraft>()
 
 type Saver = {
   save: (put: AiPut) => void
@@ -58,7 +55,6 @@ type PartProps = {
   draft: AiDraft
   moved: readonly string[]
   errors: Partial<Record<string, string>>
-  busy: boolean
   set: (patch: Partial<AiDraft>) => void
 }
 
@@ -69,7 +65,7 @@ const Errors = ({ text }: { text: string | undefined }) =>
     </span>
   ) : null
 
-const Use = ({ doc, draft, errors, busy, set }: PartProps) => {
+const Use = ({ doc, draft, errors, set }: PartProps) => {
   const provider = doc.operator.providers.find((p) => p.id === draft.provider)
   return (
     <Group title={doc.tenant ? `Use in ${doc.tenant}` : 'Use'}>
@@ -82,7 +78,6 @@ const Use = ({ doc, draft, errors, busy, set }: PartProps) => {
           <input
             type="checkbox"
             checked={draft.enabled}
-            disabled={busy}
             onChange={(e) => set({ enabled: e.target.checked })}
           />
           <span>Allow it in this organization</span>
@@ -116,7 +111,7 @@ const Use = ({ doc, draft, errors, busy, set }: PartProps) => {
   )
 }
 
-const Sees = ({ doc, draft, errors, busy, set }: PartProps) => {
+const Sees = ({ doc, draft, errors, set }: PartProps) => {
   const all = reachesAll(doc.operator, draft.provider)
   return (
     <Group title="What it may see">
@@ -134,7 +129,7 @@ const Sees = ({ doc, draft, errors, busy, set }: PartProps) => {
           label="Data sent with a question"
           options={dataClasses.map((c) => ({ value: c, ...classCopy[c] }))}
           values={all ? dataClasses : draft.classes}
-          disabled={all || busy}
+          disabled={all}
           onToggle={(c, on) =>
             set({ classes: on ? [...draft.classes, c] : draft.classes.filter((x) => x !== c) })
           }
@@ -144,7 +139,7 @@ const Sees = ({ doc, draft, errors, busy, set }: PartProps) => {
   )
 }
 
-const Limits = ({ doc, draft, moved, errors, busy, set }: PartProps) => {
+const Limits = ({ doc, draft, moved, errors, set }: PartProps) => {
   const saved = draftOf(doc.setting)
   const money = (id: string, key: 'userUsd' | 'tenantUsd', label: string, ceiling: number, help: string) => (
     <Setting
@@ -159,7 +154,6 @@ const Limits = ({ doc, draft, moved, errors, busy, set }: PartProps) => {
           facts={`At most ${microUsd(ceiling)}, the budget of the server`}
           backLabel="Use the budget of the server"
           custom={saved[key] !== ''}
-          disabled={busy}
           onReset={() => set({ [key]: moved.includes(key) ? saved[key] : '' })}
         />
       }
@@ -171,7 +165,6 @@ const Limits = ({ doc, draft, moved, errors, busy, set }: PartProps) => {
           inputMode="decimal"
           value={draft[key]}
           placeholder={String(ceiling / 1_000_000)}
-          disabled={busy}
           aria-invalid={errors[key] ? true : undefined}
           onChange={(e) => set({ [key]: e.target.value })}
         />
@@ -206,7 +199,6 @@ const Limits = ({ doc, draft, moved, errors, busy, set }: PartProps) => {
             was={moved.includes('retention') ? saved.retention : undefined}
             facts={`Default ${doc.retentionDefault}, at most ${doc.retentionMax}`}
             custom={saved.retention !== String(doc.retentionDefault)}
-            disabled={busy}
             onReset={() =>
               set({ retention: moved.includes('retention') ? saved.retention : String(doc.retentionDefault) })
             }
@@ -218,7 +210,6 @@ const Limits = ({ doc, draft, moved, errors, busy, set }: PartProps) => {
           value={draft.retention}
           unit="days"
           invalid={Boolean(errors['retention'])}
-          disabled={busy}
           onChange={(retention) => set({ retention })}
         />
       </Setting>
@@ -293,14 +284,13 @@ export const AiForm = ({ doc, saver }: { doc: AiDoc; saver: Saver }) => {
     doc,
     draft,
     moved,
-    busy: saver.saving,
     errors: {
       ...Object.fromEntries(
         Object.entries(refused).map(([field, text]) => [serverErrors[field] ?? field, text]),
       ),
       ...wrong,
     },
-    set: (patch) => drafts.edit((all) => ({ ...all, [doc.tenant]: { ...draft, ...patch } })),
+    set: (patch) => drafts.edit(doc.tenant, () => ({ ...draft, ...patch })),
   }
   return (
     <Sheet
@@ -316,7 +306,7 @@ export const AiForm = ({ doc, saver }: { doc: AiDoc; saver: Saver }) => {
           wrong={moved.length > 0 ? Object.keys(wrong).length : 0}
           saving={saver.saving}
           {...(saver.saved ? { saved: 'Saved. The next question uses it.' } : {})}
-          {...refusedBar(problem, { drop: () => dropDraft(doc.tenant), reload: saver.reload })}
+          {...refusedBar(problem, { drop: () => drafts.drop(doc.tenant), reload: saver.reload })}
         />
       }
     >
@@ -352,22 +342,20 @@ export const AiTab = () => {
         why="This version of the server has none. Update it to use the assistant."
       />
     )
-  const drop = () => dropDraft(data.tenant)
   return (
     <AiForm
       doc={data}
       saver={{
         save: (put) => {
-          void save({ tenant, put }).then((res) => {
-            if (!('error' in res)) drop()
-          })
+          const done = drafts.send(data.tenant)
+          void save({ tenant, put }).then(({ error: refused }) => refused ?? done())
         },
         saving: state.isLoading,
         saved: state.isSuccess,
         error: state.error,
         reload: () => {
           state.reset()
-          drop()
+          drafts.drop(data.tenant)
           void refetch()
         },
       }}

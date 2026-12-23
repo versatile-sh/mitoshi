@@ -7,8 +7,8 @@ import {
   Cell,
   ClipLink,
   Icon,
-  LinkButton,
   RelativeTime,
+  RouteLink,
   Skeleton,
   StatusIcon,
   statusLook,
@@ -24,6 +24,7 @@ import { Took } from '../runs/Took'
 import type { WorkflowDelta } from './baseline'
 import { causesOf } from './causes'
 import {
+  blocksMerge,
   isFailingState,
   openAtFirst,
   splitPassing,
@@ -90,11 +91,7 @@ const Job = (props: JobProps) => {
     <li className="fold-row">
       <StatusIcon status={job.status} conclusion={job.conclusion} size={14} />
       <JobName {...props} />
-      <span>
-        {job.required && isFailingState(job.status, job.conclusion) ? (
-          <Badge tone="danger">required</Badge>
-        ) : null}
-      </span>
+      <span>{blocksMerge(job) ? <Badge tone="danger">required</Badge> : null}</span>
       <span className="fold-row-time mono">
         <Took of={job} />
       </span>
@@ -255,21 +252,19 @@ const NoRun = ({ pr, silent, now }: { pr: PrSummary; silent: SilentHead; now: nu
       </p>
       <p className="pr-norun-why">{reason}</p>
       {last === null ? null : (
-        <div className="pr-silent-last">
+        <div className="pr-norun-last">
           {last === undefined ? (
             <Skeleton lines={1} />
           ) : (
             <>
               <StatusIcon status={last.status} conclusion={last.conclusion} />
-              <span className="pr-silent-run">
-                Last run: {last.workflow} {last.number ? `#${last.number}` : ''}{' '}
-                {statusLook(last.status, last.conclusion).label.toLowerCase()} on{' '}
-                <span className="mono">{shortSha(last.sha)}</span>,{' '}
-                <RelativeTime at={last.created_at} now={now} />
-              </span>
-              <LinkButton variant="primary" icon="workflow" href={pipelineOf(pr, last.id)}>
-                Open last pipeline
-              </LinkButton>
+              Last run:{' '}
+              <RouteLink className="goes" to={pipelineOf(pr, last.id)}>
+                {last.number ? `${last.workflow} #${last.number}` : last.workflow}
+              </RouteLink>{' '}
+              {statusLook(last.status, last.conclusion).label.toLowerCase()} on{' '}
+              <span className="mono">{shortSha(last.sha)}</span>,{' '}
+              <RelativeTime at={last.created_at} now={now} />
             </>
           )}
         </div>

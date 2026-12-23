@@ -46,6 +46,13 @@ type Lister interface {
 	List(ctx context.Context, repo string) []model.RunSummary
 }
 
+// FirstReader is the optional part of a Hub that lists a repository for the first time when somebody asks for its runs: AwaitRuns waits for that, for all repos beside each other and as long as the answer under ctx may.
+// Unread says why the runs of one are still not known, as RepoCard.Unread does, and when to ask again, the zero time where that would end the same.
+type FirstReader interface {
+	AwaitRuns(ctx context.Context, repos []string)
+	Unread(repo string) (why string, again time.Time)
+}
+
 // Lender is the optional part of a Hub that lends the runs it holds: List without a copy, for a reader over many repositories that changes nothing in them.
 // With full the list is as long as it may get, so that older runs may be missing.
 type Lender interface {

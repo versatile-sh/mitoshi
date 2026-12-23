@@ -71,7 +71,14 @@ export const AccessBody = ({ access, saver }: { access: Access; saver: Saver }) 
     >
       <People users={access.users} providers={access.providers} />
       {access.providers.some((p) => p.kind !== 'github') ? <Linked users={access.users} /> : null}
-      <Lines access={access} lines={lines} draft={draft} onChange={(next) => drafts.edit(() => next)} />
+      <Lines
+        access={access}
+        lines={lines}
+        draft={draft}
+        onChange={(next) => {
+          if (!saver.saving) drafts.edit(() => next)
+        }}
+      />
       <Group title="Try it">
         <CheckPerson providers={access.providers} />
       </Group>

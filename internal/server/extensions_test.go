@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/engine"
+	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
 func (r *running) folder(name string) string {
@@ -112,10 +115,52 @@ func TestAnExtensionWorksChangesBreaksAndGoesWithoutARestart(t *testing.T) {
 	}
 }
 
+func TestTheListOfExtensionsWaitsForAChangeThatIsBeingApplied(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "actions.yaml")
+	if err := os.WriteFile(file, []byte("# nothing yet\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	act, err := loadActions(t.Context(), file, ".", extensionsPlace{team: true, store: settings.NewMemory(time.Now)}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(act.close)
+	inForce := make(chan struct{}, 1)
+	if err := act.configure(&engine.Engine{OnReconfigure: func() {
+		inForce <- struct{}{}
+		time.Sleep(60 * time.Millisecond)
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	hooks, dir := act.extensionHooks(nil), filepath.Join(filepath.Dir(file), "extensions", "slow")
+	for _, step := range []struct {
+		what   string
+		change func()
+		listed int
+	}{
+		{"its rule works", func() {
+			writeExtension(t, dir, map[string]string{"extension.yaml": manifest("slow", "1.0.0", slowJobRule)})
+		}, 1},
+		{"its rule is gone", func() { _ = os.RemoveAll(dir) }, 0},
+	} {
+		step.change()
+		done := make(chan error, 1)
+		go func() { done <- act.look(false) }()
+		<-inForce
+		if got, rules := len(hooks.View().List), len(hooks.Current().Extra.Detectors); got != step.listed || rules != step.listed {
+			t.Errorf("%s, and the list holds %d extensions with %d rules, want %d", step.what, got, rules, step.listed)
+		}
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestAnExtensionIsSwitchedOffAndOn(t *testing.T) {
 	r := startServe(t, "# nothing yet\n")
 	r.install("slow", map[string]string{"extension.yaml": manifest("slow", "1.0.0", slowJobRule)})
-	r.until("the rule finds the slow job", func() bool { return r.found("slow:SLOW001") })
+	r.until("the rule finds the slow job", func() bool { return r.found("slow:SLOW001") && r.state("slow") == "ok" })
 	if code, doc := r.ask(http.MethodPatch, "/api/extensions/slow", `{"enabled":false}`); code != http.StatusOK || r.state("slow") != "off" || r.found("slow:SLOW001") {
 		t.Fatalf("%d %v", code, doc)
 	}

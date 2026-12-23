@@ -74,7 +74,7 @@ export function RunRows({ jobs, before, big, machines = {} }: { jobs: Job[]; bef
 }
 
 /** What each colour of a bar means, in words. */
-export function Legend({ of = ['wait', 'ready', 'work', 'bad'] }: { of?: Part['kind'][] }) {
+export function Legend({ of = ['wait', 'ready', 'work', 'bad'] }: { of?: (Part['kind'] | 'was')[] }) {
   const text = useText().run;
   return (
     <ul className="legend" aria-label={text.legend}>

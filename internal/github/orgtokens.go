@@ -24,7 +24,7 @@ func validOwner(owner string) bool { return ownerName.MatchString(owner) }
 // ErrNoInstallation reports that the GitHub App is not installed on an owner.
 var ErrNoInstallation = errors.New("github: app is not installed on this owner")
 
-// Quota is the rate limit an identity has left.
+// Quota is the rate limit an identity has left; a Limit of 0 is none.
 type Quota struct {
 	Remaining int       `json:"remaining"`
 	Limit     int       `json:"limit"`
@@ -199,8 +199,7 @@ func (o *OrgTokens) installationID(ctx context.Context, owner string) (int64, er
 			ID int64 `json:"id"`
 		}
 		err := c.Send(ctx, http.MethodGet, "/"+kind+"/"+esc+"/installation", nil, &out)
-		var api *APIError
-		if errors.As(err, &api) && api.Status == http.StatusNotFound {
+		if isMissing(err) {
 			continue
 		}
 		if err != nil {
@@ -247,20 +246,13 @@ func (o *OrgTokens) QuotaFor(ctx context.Context, owner string) (q Quota, ok boo
 	if err != nil {
 		return Quota{}, false, err
 	}
-	var out struct {
-		Resources struct {
-			Core struct {
-				Limit     int   `json:"limit"`
-				Remaining int   `json:"remaining"`
-				Reset     int64 `json:"reset"`
-			} `json:"core"`
-		} `json:"resources"`
+	st := o.newClient(tok).Status(ctx, "")
+	if !st.Connected {
+		return Quota{}, false, st.Err
 	}
-	if err := o.newClient(tok).GetJSON(ctx, "/rate_limit", &out); err != nil {
-		return Quota{}, false, err
+	if r := st.Rate; r != nil {
+		q = Quota{Remaining: r.Remaining, Limit: r.Limit, ResetAt: r.Reset}
 	}
-	core := out.Resources.Core
-	q = Quota{Remaining: core.Remaining, Limit: core.Limit, ResetAt: time.Unix(core.Reset, 0).UTC()}
 	o.mu.Lock()
 	e.quota, e.quotaAt = q, o.now()
 	o.mu.Unlock()

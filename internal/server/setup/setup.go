@@ -163,9 +163,9 @@ func (f *Flow) Handler() http.Handler {
 }
 
 func (f *Flow) policy() string {
-	web := strings.TrimRight(srvconfig.WebBase(f.opt.Config.GitHub.APIURL), "/")
+	web := strings.TrimRight(github.WebOf(f.opt.Config.GitHub.APIURL), "/")
 	csp := guard.PolicyFor(f.opt.Page)
-	if web != srvconfig.PublicWeb {
+	if web != github.PublicWeb {
 		csp = guard.WithoutPictures(csp)
 	}
 	return strings.Replace(csp, "form-action 'self'", "form-action 'self' "+web, 1)
@@ -252,7 +252,7 @@ func (f *Flow) installed(ctx context.Context, c *created) bool {
 }
 
 func (f *Flow) installURL(slug string) string {
-	return strings.TrimRight(srvconfig.WebBase(f.opt.Config.GitHub.APIURL), "/") + "/apps/" + url.PathEscape(slug) + "/installations/new"
+	return strings.TrimRight(github.WebOf(f.opt.Config.GitHub.APIURL), "/") + "/apps/" + url.PathEscape(slug) + "/installations/new"
 }
 
 // Manifest is the GitHub App manifest posted to github.com.
@@ -311,7 +311,7 @@ func (f *Flow) manifest(w http.ResponseWriter, r *http.Request) {
 		f.deny(w, r, "setup.denied")
 		return
 	}
-	web := strings.TrimRight(srvconfig.WebBase(f.opt.Config.GitHub.APIURL), "/")
+	web := strings.TrimRight(github.WebOf(f.opt.Config.GitHub.APIURL), "/")
 	var post string
 	switch req.OwnerType {
 	case "org":

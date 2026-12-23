@@ -60,20 +60,6 @@ export const entryGroups = (view: AlertingView): EntryGroup[] => [
   ].filter((g) => g.entries.length > 0),
 ]
 
-/** The switch that was turned last, while its answer is on the way and after it was refused. */
-export type Turned = { id: string; on: boolean; refused?: boolean }
-
-/** How a switch of the list stands: as it was turned while that is saved, as it was before once it was refused, and then why. */
-export const switchOf = (
-  { id, enabled }: Pick<Entry, 'id' | 'enabled'>,
-  turned: Turned | null,
-  why: string,
-): { on: boolean; refusal: string } => {
-  if (turned?.id !== id) return { on: enabled, refusal: '' }
-  if (!turned.refused) return { on: turned.on, refusal: '' }
-  return { on: enabled, refusal: why || 'The switch was not saved. Try again.' }
-}
-
 const wordsOf = (e: Entry): string[] => {
   if (e.kind === 'detector') return [e.detector.summary, ...e.detector.thresholds.map((t) => t.label)]
   if (e.kind === 'program') return [e.program.extension ?? '']

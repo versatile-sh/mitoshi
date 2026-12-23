@@ -66,12 +66,20 @@ func MainExtension(ctx context.Context, args []string, stdout, stderr io.Writer)
 	case *format != formatText && *format != formatJSON:
 		return c.Misuse(stderr, fmt.Sprintf("--format is text or json, not %q.", *format))
 	}
+	a := extensionArgs{dir: *dir, sample: *sample, file: *file}
+	if verb == "new" {
+		t, err := extension.TemplateOf(words[0], words[1], *program)
+		if err != nil {
+			return c.Misuse(stderr, cli.Sentence(err))
+		}
+		a.template = t
+	}
 	x := extensionTool{out: stdout, asJSON: *format == formatJSON, getenv: os.Getenv}
-	return x.run(ctx, stderr, verb, words, extensionArgs{program: *program, dir: *dir, sample: *sample, file: *file})
+	return x.run(ctx, stderr, verb, words, a)
 }
 
 type extensionArgs struct {
-	program           bool
+	template          extension.Template
 	dir, sample, file string
 }
 
@@ -79,7 +87,7 @@ func (x extensionTool) run(ctx context.Context, stderr io.Writer, verb string, w
 	var err error
 	switch verb {
 	case "new":
-		err = x.create(words[0], words[1], a.dir, a.program)
+		err = x.create(a.template, words[1], a.dir)
 	case "check":
 		return x.check(ctx, words[0], a.sample)
 	default:
@@ -108,11 +116,7 @@ func (x extensionTool) write(v any) {
 	_ = enc.Encode(v)
 }
 
-func (x extensionTool) create(kind, name, dir string, program bool) error {
-	t, err := extension.TemplateOf(kind, name, program)
-	if err != nil {
-		return err
-	}
+func (x extensionTool) create(t extension.Template, name, dir string) error {
 	home, err := t.Write(cmp.Or(dir, "."), name)
 	if err != nil {
 		return err

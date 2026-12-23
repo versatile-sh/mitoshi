@@ -1,6 +1,7 @@
 import { Drawer as Root, DrawerBackdrop, DrawerContent } from '@ui-sdk/react/drawer'
 import type { DrawerProps } from '../Drawer'
 import { useKept } from '../useKept'
+import { useStillUnderPress } from './stillUnderPress'
 import './sdk.css'
 
 export const Drawer = ({
@@ -13,6 +14,7 @@ export const Drawer = ({
   children,
 }: DrawerProps) => {
   const shown = useKept(open, children)
+  const still = useStillUnderPress()
   return (
     <Root
       open={open}
@@ -25,6 +27,7 @@ export const Drawer = ({
       <DrawerContent
         aria-label={label}
         data-edge={side}
+        {...still}
         {...(initialFocus ? { initialFocus } : {})}
         className={['drawer', className ?? ''].filter(Boolean).join(' ')}
       >

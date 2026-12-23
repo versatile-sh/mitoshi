@@ -220,7 +220,7 @@ Mitoshi works with no configuration. A `mitoshi.yaml` at the repository root, or
 | `--max-repos` | `100` | Most discovered repositories followed, most recently pushed first; a log line says when this cuts the list |
 | `--api-budget` | `3000` | GitHub REST requests per hour the discovered repositories may use; polling slows to stay under it (`0` removes the bound) |
 | `--store` | `file:$XDG_STATE_HOME/mitoshi/store` | `memory`, `file:<dir>` or a `postgres://` URL (also `MITOSHI_DATABASE_URL`); keeps runs, jobs, logs and GitHub ETags so a restart asks GitHub only for what changed |
-| `--api-url` | `https://api.github.com` | A GitHub Enterprise Server API URL |
+| `--api-url` | `$GITHUB_API_URL`, else `https://api.github.com` | A GitHub Enterprise Server API URL |
 | `server --config` | none | The team server's YAML or JSON config; examples are [`server.example.yaml`](deploy/config/server.example.yaml) and [`server.example.json`](deploy/config/server.example.json). `--setup` creates the GitHub App from a manifest ([simple mode](docs/guide/20-quick-start-team.md#the-short-way-simple-mode)) |
 | `access explain --config --user --repo` | none | Prints allow or deny and the rule that decided |
 | `access release --config --user` or `--provider` | none | Lists the links between company identities and GitHub accounts, and takes them away with `--apply` |

@@ -84,6 +84,9 @@
 .gallery-view .cell-body {
   scrollbar-width: none;
 }
+.gallery-view .cell::after {
+  content: none;
+}
 .gallery-view :is(.btn, .segmented-host, .toolbar, .search-field, .popover, .ch-rank-tick) {
   display: none;
 }

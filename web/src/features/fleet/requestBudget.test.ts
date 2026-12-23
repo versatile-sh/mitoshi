@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { budgetLevel, readRequestBudget, spentElsewhere, type RequestBudget } from './requestBudget'
+import { budgetLevel, NO_LIMIT, readRequestBudget, spentElsewhere, type RequestBudget } from './requestBudget'
 
 const body = {
   rate: { limit: 5000, remaining: 4212, reset: '2026-12-22T21:42:00Z' },
@@ -17,13 +17,22 @@ describe('readRequestBudget', () => {
     expect(readRequestBudget(body)).toEqual(budget(4212))
   })
 
-  it('has nothing to show without a credential or without a limit', () => {
-    for (const none of [null, {}, { rate: null, share: null }, { rate: { limit: 0, remaining: 0, reset: '' } }])
+  it('says that a GitHub counts no requests', () => {
+    expect(readRequestBudget({ rate: null, share: null, no_limit: true })).toBe(NO_LIMIT)
+  })
+
+  it('has nothing to show without a credential or while the limit is not known', () => {
+    for (const none of [
+      null,
+      {},
+      { rate: null, share: null },
+      { rate: { limit: 0, remaining: 0, reset: '' } },
+    ])
       expect(readRequestBudget(none)).toBeNull()
   })
 
   it('never shows more than the limit', () => {
-    expect(readRequestBudget({ ...body, rate: { ...body.rate, remaining: 9000 } })?.remaining).toBe(5000)
+    expect(readRequestBudget({ ...body, rate: { ...body.rate, remaining: 9000 } })).toEqual(budget(5000))
   })
 })
 

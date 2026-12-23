@@ -253,7 +253,7 @@ export const CostTable = ({
   const problem = saver.error && Object.keys(server).length === 0 ? toProblem(saver.error) : null
   const wrong = Object.keys(built.errors).length
   const changes = changedPrices(doc.prices, draft)
-  const disabled = locked !== '' || saver.saving
+  const disabled = locked !== ''
   return (
     <Sheet
       tab="cost"
@@ -316,9 +316,8 @@ export const CostTab = () => {
         },
       }}
       onSave={(put) => {
-        void save(put).then((res) => {
-          if (!('error' in res)) drafts.clear()
-        })
+        const done = drafts.send()
+        void save(put).then(({ error: refused }) => refused ?? done())
       }}
     />
   )

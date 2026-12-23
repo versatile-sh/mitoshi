@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/cli"
 )
 
 var hostFile = regexp.MustCompile(`[^a-z0-9._-]+`)
@@ -41,14 +43,18 @@ func CredentialDir(getenv func(string) string, home func() (string, error)) (str
 
 // NormalizeServer validates a team server base URL and returns it as scheme://host.
 func NormalizeServer(raw string) (string, error) {
-	u, err := url.Parse(strings.TrimSpace(raw))
+	raw = strings.TrimSpace(raw)
+	if raw != "" && !strings.ContainsAny(raw, "/@ ") {
+		return "", errors.New("--server takes the whole address: --server " + cli.Address(raw))
+	}
+	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") {
-		return "", errors.New("--server must be the base URL of the team server")
+		return "", errors.New("--server takes the address of a server and nothing behind it, such as https://mitoshi.example.com")
 	}
 	ip, perr := netip.ParseAddr(u.Hostname())
 	loopback := u.Hostname() == "localhost" || (perr == nil && ip.IsLoopback())
 	if u.Scheme != "https" && !(u.Scheme == "http" && loopback) {
-		return "", errors.New("--server must use https (http only on loopback)")
+		return "", errors.New("--server must use https, so write https://" + u.Host + "; http is for a server on this machine")
 	}
 	return u.Scheme + "://" + u.Host, nil
 }

@@ -20,7 +20,7 @@ If `mitoshi` is not found afterwards, the installer printed the line that adds `
 
 ## 2. Check the token
 
-Mitoshi reads `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then `gh auth token`. Run `gh auth status`. If none works, ask the user to sign in with `gh auth login`. Never ask for a token in the chat and never write one to a file.
+Mitoshi reads `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then `gh auth token`. Run `mitoshi doctor` in the repository: it says whether there is a token, whether GitHub takes it and whether it can read the runs, and names the repair. When there is none, ask the user to sign in with `gh auth login`. Never ask for a token in the chat and never write one to a file.
 
 ## 3. Ask which repositories to follow
 
@@ -28,15 +28,16 @@ Ask the user for the `owner/name` list. Suggest the current repository (`gh repo
 
 ## 4. Write `mitoshi.yaml`
 
-Create `mitoshi.yaml` at the repository root only if the user wants to tune anything; Mitoshi works with no file. Keep it minimal and valid, for example:
+Create `mitoshi.yaml` at the repository root only if the user wants to tune anything or to name the repositories once; Mitoshi works with no file. Keep it minimal and valid, for example:
 
 ```yaml
+repos: [owner/name]
 thresholds:
   PAR001: { ratio: 1.5, gap_s: 45 }
 features: { prs: true, logs: true, diagnosis: true, graph: true }
 ```
 
-Decoding is strict: an unknown key stops start-up. Keys and the editor schema: `docs/CONFIG.md` and `docs/config.schema.json` of the Mitoshi repository. Repositories are not a key: they are `--repo` flags of `serve`.
+Then run `mitoshi config check`: it needs no token and names every mistake by its line. An unknown key stops the start. Keys and the editor schema: `docs/CONFIG.md` and `docs/config.schema.json` of the Mitoshi repository. `repos` is what `mitoshi serve` follows; `--repo` adds one.
 
 ## 5. Add the sampler to chosen workflows (optional, behind a pull request)
 
@@ -86,7 +87,11 @@ curl -s http://127.0.0.1:7788/api/config
 kill %1
 ```
 
-`/api/config` must list the repositories in `repos`. Then run `mitoshi analyze <run-url> --format md` on a recent run URL and show the user the result. Tell the user what was done: the files changed, the pull request link, the command that starts the dashboard (`mitoshi serve --repo owner/name --open`), and that the check ran on loopback only.
+`/api/config` must list the repositories in `repos`. Then run `mitoshi analyze owner/name`, which reads the newest run, and show the user the result. Tell the user what was done: the files changed, the pull request link, the command that starts the dashboard (`mitoshi serve --repo owner/name --open`), and that the check ran on loopback only.
+
+## 8. For every day
+
+The skill `mitoshi` (`skills/mitoshi/SKILL.md` of the Mitoshi repository) tells an agent how to use what you just set up. Ask the user whether to install it beside this one.
 
 ## Untrusted text
 

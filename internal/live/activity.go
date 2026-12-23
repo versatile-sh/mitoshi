@@ -114,10 +114,10 @@ func (r *repoState) actionsDueLocked(now time.Time) bool {
 	return r.actions == actionsUnknown || now.Sub(r.actionsAt) >= actionsRecheck || pushedSince
 }
 
-func (p *Poller) checkActions(ctx context.Context, r *repoState) {
+func (p *Poller) checkActions(ctx context.Context, r *repoState, wake bool) {
 	pr := p.probe()
 	r.mu.Lock()
-	skip := pr == nil || r.noProbe || !r.actionsDueLocked(p.now())
+	skip := pr == nil || r.noProbe || !r.actionsDueLocked(p.now()) && (!wake || r.actions != actionsNone)
 	pushed := r.pushedAt
 	r.mu.Unlock()
 	if skip {
@@ -140,6 +140,28 @@ func (p *Poller) checkActions(ctx context.Context, r *repoState) {
 		r.actions = actionsNone
 	}
 	r.mu.Unlock()
+}
+
+func (p *Poller) listsFirst(r *repoState) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return p.onDemand(r) && r.actions == actionsUnknown && !p.knownLocked(r)
+}
+
+func (p *Poller) showsActions(ctx context.Context, r *repoState) bool {
+	r.mu.Lock()
+	if len(r.runs) > 0 {
+		r.actions, r.actionsAt, r.actionsPush = actionsYes, p.now(), r.pushedAt
+	}
+	listed := p.knownLocked(r)
+	r.mu.Unlock()
+	if !listed {
+		return true
+	}
+	p.checkActions(ctx, r, false)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.actions != actionsNone
 }
 
 func (p *Poller) probePush(ctx context.Context, r *repoState) bool {
@@ -172,7 +194,7 @@ func (p *Poller) probePush(ctx context.Context, r *repoState) bool {
 }
 
 func (p *Poller) gate(ctx context.Context, r *repoState, wake bool) bool {
-	p.checkActions(ctx, r)
+	p.checkActions(ctx, r, wake)
 	r.mu.Lock()
 	none := r.actions == actionsNone
 	sleeping := !wake && p.dormantLocked(r)

@@ -35,10 +35,11 @@
   min-width: 0;
   align-self: center;
 }
-.exhibit figcaption {
+:is(.exhibit, .slow-step) figcaption {
   margin-bottom: var(--space-3);
   color: var(--muted);
   font-size: var(--text-small);
+  text-wrap: balance;
 }
 .fact a {
   white-space: nowrap;
@@ -204,6 +205,7 @@
 }
 .reading span {
   color: var(--muted);
+  text-wrap: balance;
 }
 
 @media (max-width: 47.99rem) {

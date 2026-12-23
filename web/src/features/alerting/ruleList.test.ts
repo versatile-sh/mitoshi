@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { readAlerting } from './api'
-import { entryGroups, findEntries, switchOf } from './ruleList'
+import { entryGroups, findEntries } from './ruleList'
 import type { AlertDetector, AlertingView, AlertRule } from './types'
 
 const detector = (over: Partial<AlertDetector> & { id: string }): AlertDetector => ({
@@ -88,28 +88,5 @@ describe('readAlerting', () => {
 
   it('reads a detector that names none', () => {
     expect(read([{ id: 'A' }])).toMatchObject({ describes: false, thresholds: [] })
-  })
-})
-
-describe('switchOf', () => {
-  const [first, other] = [
-    { id: 'PAR001', enabled: true },
-    { id: 'CAC001', enabled: true },
-  ]
-  const turned = { id: 'PAR001', on: false }
-
-  it('stands as it was turned while that is saved, and no other switch moves', () => {
-    expect(switchOf(first, turned, '')).toEqual({ on: false, refusal: '' })
-    expect(switchOf(other, turned, '')).toEqual({ on: true, refusal: '' })
-  })
-
-  it('goes back when the server refuses, and says why in its own row alone', () => {
-    const refused = { ...turned, refused: true }
-    expect(switchOf(first, refused, 'Somebody else was faster.')).toEqual({
-      on: true,
-      refusal: 'Somebody else was faster.',
-    })
-    expect(switchOf(first, refused, '').refusal).toBe('The switch was not saved. Try again.')
-    expect(switchOf(other, refused, 'Somebody else was faster.').refusal).toBe('')
   })
 })

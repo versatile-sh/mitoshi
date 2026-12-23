@@ -23,8 +23,7 @@ Prefira dados. Um programa é para o que os dados não conseguem dizer, e um ser
 ## A primeira
 
 ```sh
-cd ~/.config/mitoshi
-mkdir -p extensions
+mkdir -p ~/.config/mitoshi/extensions && cd ~/.config/mitoshi
 mitoshi extension new detector slow-install --dir extensions
 mitoshi extension check extensions/slow-install
 ```

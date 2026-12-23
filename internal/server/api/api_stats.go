@@ -73,7 +73,7 @@ func (s *Handlers) Stats(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
 		return
 	}
-	repos, ok := s.readableRepos(w, r, org, rbac.ActionReadRuns)
+	repos, ok := s.listedRepos(w, r, org, rbac.ActionReadRuns)
 	if !ok {
 		return
 	}
@@ -90,25 +90,41 @@ func (s *Handlers) Stats(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
 
-func (s *Handlers) readableRepos(w http.ResponseWriter, r *http.Request, org string, actions ...rbac.Action) ([]string, bool) {
-	var repos []string
+func (s *Handlers) allowedRepos(w http.ResponseWriter, r *http.Request, org string, actions ...rbac.Action) ([]string, bool) {
 	if one := r.URL.Query().Get("repo"); one != "" {
 		if !s.CanDo(r, one, actions...) {
 			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 			return nil, false
 		}
-		repos = []string{one}
-	} else {
-		for _, repo := range s.ConfigReposIn(org) {
-			if s.CanDo(r, repo, actions...) {
-				repos = append(repos, repo)
-			}
+		return []string{one}, true
+	}
+	var repos []string
+	for _, repo := range s.ConfigReposIn(org) {
+		if s.CanDo(r, repo, actions...) {
+			repos = append(repos, repo)
 		}
 	}
+	return repos, true
+}
+
+func (s *Handlers) followed(ctx context.Context, repos []string) bool {
 	for _, repo := range repos {
-		s.runs(r.Context(), repo)
+		s.runs(ctx, repo)
 	}
-	return repos, !ahead.Missed(r.Context())
+	return !ahead.Missed(ctx)
+}
+
+func (s *Handlers) readableRepos(w http.ResponseWriter, r *http.Request, org string, actions ...rbac.Action) ([]string, bool) {
+	repos, ok := s.allowedRepos(w, r, org, actions...)
+	return repos, ok && s.followed(r.Context(), repos)
+}
+
+func (s *Handlers) listedRepos(w http.ResponseWriter, r *http.Request, org string, actions ...rbac.Action) ([]string, bool) {
+	repos, ok := s.allowedRepos(w, r, org, actions...)
+	if ok {
+		s.listed(r.Context(), w, repos...)
+	}
+	return repos, ok && s.followed(r.Context(), repos)
 }
 
 type jobAcc struct {
@@ -168,7 +184,9 @@ func BuildStats(views []model.RunView, prices cost.Table) model.StatsReport {
 			if jv.StartedAt == nil {
 				continue
 			}
-			a.durations = append(a.durations, jv.DurationS)
+			if jv.Conclusion == model.ConclusionSuccess || isFailure(jv.Conclusion) {
+				a.durations = append(a.durations, jv.DurationS)
+			}
 			waited := !jv.CreatedAt.After(*jv.StartedAt)
 			if waited {
 				a.queues = append(a.queues, jv.QueueS)

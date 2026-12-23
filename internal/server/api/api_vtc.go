@@ -150,6 +150,7 @@ func (s *Handlers) TestTimings(w http.ResponseWriter, r *http.Request) {
 	if !s.timingsAccess(w, r, repo) {
 		return
 	}
+	s.listed(r.Context(), w, repo)
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	records := s.vtcRecords(actx, s.timingTargets(actx, repo, branch))

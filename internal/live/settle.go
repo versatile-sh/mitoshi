@@ -312,7 +312,8 @@ func (p *Poller) notice(r *repoState, u unsettled) {
 func (p *Poller) counted(r *repoState, run model.Run, final bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.remember(p.v.Summary(run), final, p.now().Add(activeRecount))
+	row := p.rowLocked(r, run)
+	p.rememberLocked(r, run, &row, final, p.now().Add(activeRecount))
 }
 
 func (p *Poller) reports() bool { return p.opt.OnSettled != nil || p.opt.OnCompleted != nil }

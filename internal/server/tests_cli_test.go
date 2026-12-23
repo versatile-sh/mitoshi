@@ -51,9 +51,6 @@ func TestTheTerminalListsTheTestsThatNeedAttention(t *testing.T) {
 	if code, out, errs = run("o/other", "--server", srv.URL); code != 1 || out != "" || !strings.Contains(errs, "does not follow o/other, or you cannot read it. mitoshi serve --repo o/other follows it") {
 		t.Errorf("another repository: exit %d, %q, %q", code, out, errs)
 	}
-	if code, out, errs = run("o/r", "--server", srv.URL, "--since", "yesterday"); code != 1 || out != "" || !strings.Contains(errs, "since") {
-		t.Errorf("a wrong time: exit %d, %q, %q", code, out, errs)
-	}
 }
 
 func TestTheListOfTestsWaitsForTheReportsThatAreStillRead(t *testing.T) {
@@ -84,11 +81,12 @@ func TestAListOfTestsThatCannotBeReadSaysWhatToDo(t *testing.T) {
 		t.Errorf("another error becomes %v", here.explain(err))
 	}
 	for want, args := range map[string][]string{
-		`a repository is written owner/name, not "list".`: {"list"},
-		"it takes one repository, as owner/name.":         {"o/r", "o/web"},
-		"--format is one of table, json.":                 {"o/r", "--format", "go"},
-		"--store goes with quarantine list.":              {"o/r", "--store", "memory"},
-		"name a repository, as owner/name: ":              nil,
+		`a repository is written owner/name, not "list".`:                   {"list"},
+		"it takes one repository, as owner/name.":                           {"o/r", "o/web"},
+		`--format takes table or json, not "go".`:                           {"o/r", "--format", "go"},
+		`or 30d, or a time such as 2026-12-01T00:00:00Z, not "2026-12-01".`: {"o/r", "--since", "2026-12-01"},
+		"--store goes with quarantine list.":                                {"o/r", "--store", "memory"},
+		"name a repository, as owner/name: ":                                nil,
 	} {
 		if code, out, errs := run(args...); code != 2 || out != "" || !strings.Contains(errs, want) {
 			t.Errorf("%q: exit %d, %q, %q, want %q", args, code, out, errs, want)

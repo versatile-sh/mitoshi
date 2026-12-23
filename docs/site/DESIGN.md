@@ -55,7 +55,7 @@ The colours that have the same name in `web/src/ui/tokens.css` have the same val
 - Controls: `--control-md`, and `--control-sm` for a small one. On a touch screen the buttons of the header and the entries of the menu are `--control-md` high.
 - Corners: `--radius-key` for a control, `--radius-panel` for the search window, `--radius-window` for a picture of the application, 0.25 rem for what stands inside one of them and for code inside a sentence. Panes, rows and bands have none.
 
-`src/frame.test.ts` reads the rules of the frame from the styles. `scripts/check-frame.ts` measures them in a browser at 992, 1280, 1440, 1904 and 2560 pixels: every page begins under the logo and ends under the last button of the header, and no two texts lie on each other. Run it after a build, with Chrome or `BUN_CHROME_PATH`.
+`src/frame.test.ts` reads the rules of the frame from the styles. `scripts/check-frame.ts` measures them in a browser at 992, 1280, 1440, 1904 and 2560 pixels: every page begins under the logo and ends under the last button of the header, no two texts lie on each other, a sentence keeps 16 pixels to the time of a bar, and with reduced motion the run shows its end at once. Run it after a build, with Chrome or `BUN_CHROME_PATH`.
 
 ## Landing page
 
@@ -76,11 +76,17 @@ The colours that have the same name in `web/src/ui/tokens.css` have the same val
 | `enterprise` | What a company asks first, on the one raised band |
 | `faq`, `close` | What people ask, and the two ways to begin again |
 
-**Every bar says what it is.** A row carries the icon and the name of its job or step at the left and its time at the right end. The parts of a bar have one legend in words. A drawing that is not a run, such as the four of `enterprise`, has a sentence above it that says what it shows.
+**Every bar says what it is.** A row carries the icon and the name of its job or step at the left and its time at the right end. The parts of a bar have one legend in words, and so has the pale part that shows how long a job took before a change. A sentence above a drawing, or beside it in the first view, says what the drawing shows.
+
+**Every button says its word.** Only the symbols that every site has stand alone: search, GitHub, the theme, the menu and copy. Each of them has a name for the pointer and for a screen reader.
+
+**A line begins something.** It stands above what follows it. No line closes a list, because the next section begins with one.
+
+**No word stands alone.** The last line of a heading, of the name of a drawing or of a short text holds more than one word (`text-wrap: balance`).
 
 **One axis.** The right column of every section begins at `--col`, the minute of the run at which the slow job was left alone.
 
-**Plain words.** Pipeline, run, job, step, test, log, pull request, cache, build and deploy need no explanation. The words in `src/plain-words.ts` do, so they never stand on the page: the exact term is behind the link. `src/messages.test.ts` and `scripts/check-claims.ts` hold this in both languages.
+**Plain words.** The page is for somebody who has never heard of CI. The first sentence says what GitHub Actions does before it says what Mitoshi is, and the first question explains pipeline, run, job and step. Test, log, pull request, cache, build and deploy need no explanation. The words in `src/plain-words.ts` do, so they never stand on the page: the exact term is behind the link. `src/messages.test.ts` and `scripts/check-claims.ts` hold this in both languages.
 
 The marks of `works-with` are one file, `public/marks.svg`. A name whose owner allows no logo without a licence has a plain icon. Icons of steps are in `public/steps.svg`. Both are read once and pointed at, so they do not weigh on the first answer.
 
@@ -129,9 +135,10 @@ One command takes every picture again, in both themes, for a wide window and for
 
 ## Motion
 
-- The run plays once, in nine seconds, and can be paused, moved with the pointer and moved with the keyboard.
+- The run plays once, in seven seconds, and can be paused, moved with the pointer and moved with the keyboard. The count under its clock names every job at every moment: waiting, running or done.
 - The lines that draw themselves as they enter the view do so where the browser can do that without a script.
 - Drawings move with `transform`, `clip-path` and `opacity`, so nothing on the page shifts.
+- While the run plays, only the line, its handle and the shade behind them move, and the browser moves those as ready pictures. The clock, the count and the slider follow ten times a second: writing them for every picture of the film cost a layout each time.
 - With reduced motion nothing plays by itself, and every drawing shows its end.
 
 ## The card of a shared link
@@ -143,6 +150,7 @@ One command takes every picture again, in both themes, for a wide window and for
 - The page reads without JavaScript. A control that needs a script is hidden without one.
 - It works at 390, 768, 1366 and 1904 pixels, with the keyboard alone, and in both themes.
 - The first answer of the server for a measured page fits in 14,600 bytes. `scripts/check-weight.ts` fails the build when it does not.
+- A page opens without work for nothing. The root gets its theme once, before the first paint (`src/theme.ts`): a second write of its class makes the browser style every part of the page again, and `scripts/check-frame.ts` refuses it. What stands far below the window of the landing page is drawn when the reader comes near, or part by part when the browser is idle (`app/components/draw-later.tsx`). `lighthouserc.json` asks for 100 in all four categories.
 - No gradient on text, no glow, no small label above a heading, no coloured edge at one side of a box, no card inside a card, no emoji.
 
 ## Claims policy

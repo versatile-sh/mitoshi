@@ -18,12 +18,14 @@ const (
 	unreachable   = "unreachable"
 )
 
-// Status is what a credential can do against GitHub; it never carries the credential. Err is why it is not connected.
+// Status is what a credential can do against GitHub; it never carries the credential. NoLimit says that this GitHub counts no requests, which an Enterprise Server does only when its administrator turns it on.
+// Err is why it is not connected.
 type Status struct {
 	Source    string      `json:"source"`
 	Connected bool        `json:"connected"`
 	Scopes    []string    `json:"scopes"`
 	Rate      *RateStatus `json:"rate"`
+	NoLimit   bool        `json:"no_limit,omitempty"`
 	Problem   string      `json:"problem,omitempty"`
 	TokenPage string      `json:"token_page,omitempty"`
 	Err       error       `json:"-"`
@@ -36,19 +38,22 @@ type RateStatus struct {
 	Reset     time.Time `json:"reset"`
 }
 
-// Status probes GET /rate_limit, which GitHub does not count, and reports the scopes and rate limit seen.
+// Status asks for the limit, which GitHub does not count as a request, and reports it with the scopes; an Enterprise Server without a limit answers 404 there, as an address without an API does, so its page about itself tells the two apart.
+// An empty list of scopes counts from a classic token or one of an OAuth app alone: for every other kind GitHub sends it too, and it says nothing.
 func (c *Client) Status(ctx context.Context, source string) Status {
 	st := Status{Source: source}
 	resp, err := c.Get(ctx, "/rate_limit")
+	if isMissing(err) {
+		resp, err = c.about(ctx, err)
+		st.NoLimit = err == nil
+	}
 	if err != nil {
 		st.Problem, st.Err = ProblemOf(err), err
 		return st
 	}
 	defer func() { _ = resp.Body.Close() }()
 	st.Connected = true
-	if v := resp.Header.Values("X-OAuth-Scopes"); len(v) > 0 {
-		st.Scopes = splitScopes(strings.Join(v, ","))
-	}
+	st.Scopes = c.Scopes(resp)
 	var body struct {
 		Resources struct {
 			Core struct {
@@ -63,6 +68,29 @@ func (c *Client) Status(ctx context.Context, source string) Status {
 		st.Rate = &RateStatus{Limit: core.Limit, Remaining: core.Remaining, Reset: time.Unix(core.Reset, 0).UTC()}
 	}
 	return st
+}
+
+func isMissing(err error) bool {
+	refused, ok := errors.AsType[*APIError](err)
+	return ok && refused.Status == http.StatusNotFound
+}
+
+func (c *Client) about(ctx context.Context, missing error) (*http.Response, error) {
+	resp, err := c.Get(ctx, "/meta")
+	if isMissing(err) {
+		return nil, missing
+	}
+	if err != nil {
+		return nil, err
+	}
+	var server struct {
+		Version string `json:"installed_version"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, statusBody)).Decode(&server) != nil || server.Version == "" {
+		_ = resp.Body.Close()
+		return nil, missing
+	}
+	return resp, nil
 }
 
 // StatusFunc returns a probe that keeps its last answer for ttl, so repeated asks cost one GitHub call; a page is answered at once by an older one that was connected. That GitHub gave no answer is kept for a moment only.
@@ -80,6 +108,16 @@ func (c *Client) StatusFunc(source string, ttl time.Duration) func(context.Conte
 		}
 		return st
 	}
+}
+
+// Scopes returns what an answer says of the scopes of the token, or nil when GitHub does not tell them for a token of this kind.
+func (c *Client) Scopes(resp *http.Response) []string {
+	told := resp.Header.Values("X-OAuth-Scopes")
+	scopes := splitScopes(strings.Join(told, ","))
+	if len(told) == 0 || len(scopes) == 0 && !namesItsScopes.MatchString(c.token) {
+		return nil
+	}
+	return scopes
 }
 
 func splitScopes(raw string) []string {

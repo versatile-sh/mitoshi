@@ -46,7 +46,7 @@ export const UpdatesRow = memo(
         <Td label="Repository" className="col-repo">
           <span className="dt-name">
             <RepoMark repo={repo} size="sm" />
-            <RouteLink to={href({ name: 'repo', repo, tab: 'runs' })}>
+            <RouteLink className="goes" to={href({ name: 'repo', repo, tab: 'runs' })}>
               <RepoName repo={repo} />
             </RouteLink>
           </span>

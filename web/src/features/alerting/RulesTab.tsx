@@ -8,8 +8,9 @@ import { useMedia } from '../../lib/media'
 import { Badge, Button, Cell, Empty, Note, SearchField, Switch, useOpenRow } from '../../ui'
 import { STACKED } from '../run/Detail'
 import { informsOnly } from '../settings/model'
-import { useThresholdDrafts } from '../settings/thresholdDrafts'
-import { useSave } from '../settings/useSave'
+import { useSwitches } from '../settings/switches'
+import { useUnsavedNumbers } from '../settings/thresholdDrafts'
+import { useChange } from '../settings/useSave'
 import { AddButton } from './AddButton'
 import { refreshAlerting, useAlertEffectQuery } from './api'
 import { DetectorPanel } from './DetectorPanel'
@@ -18,7 +19,7 @@ import { sumOf } from './effect'
 import { ListRow } from './ListRow'
 import { newHref, openHref, useOpenAt } from './openAt'
 import { RuleFacts } from './RuleFacts'
-import { entryGroups, findEntries, switchOf, YOURS, type Entry, type Turned } from './ruleList'
+import { entryGroups, findEntries, YOURS, type Entry } from './ruleList'
 import { FIRST_ROW, RulePanel, useUnsavedRules } from './RulePanel'
 import type { AlertingView, Counts } from './types'
 import { useReason } from './useReason'
@@ -57,19 +58,17 @@ export const AddRule = ({ view }: { view: AlertingView }) => (
 /** Everything that raises findings in one list, each with its switch and how many of the last runs it flags; the open one stands beside the list with what can be changed of it. */
 export const RulesTab = ({ view }: { view: AlertingView }) => {
   const dispatch = useAppDispatch()
-  const saver = useSave()
   const at = useOpenAt()
   const stacked = useMedia(STACKED)
   const reason = useReason(view, TAB)
   const [query, setQuery] = useState('')
-  const [turned, setTurned] = useState<Turned | null>(null)
   const [saved, setSaved] = useState({ id: '', made: false })
   const [pending, setPending] = useState(0)
   const { data: effect } = useAlertEffectQuery(undefined, pendingPoll(pending))
   const left = effect?.pending ?? 0
   if (left !== pending) setPending(left)
   const typedRules = useUnsavedRules(view.rules)
-  const numbers = useThresholdDrafts(view.detectors, saver)
+  const typedNumbers = useUnsavedNumbers(view.detectors)
   const editable = reason === ''
   const list = useRef<HTMLDivElement>(null)
   useOpenRow(list, at.id)
@@ -78,20 +77,19 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
   const shown = findEntries(groups, query)
   const picked = all.find((e) => e.id === at.id)
   const open = at.fresh ? undefined : (picked ?? all[0])
-  const unsaved = (e: Entry): boolean =>
-    e.kind === 'detector' ? numbers.changes([e.detector]) > 0 : typedRules.has(e.id)
+  const unsaved = (e: Entry): boolean => (e.kind === 'detector' ? typedNumbers : typedRules).has(e.id)
   const close = () => replacePlace(href({ name: 'alerting', tab: TAB }))
   const closeToAdd = () => {
     close()
     document.getElementById(ADD)?.focus({ preventScroll: true })
   }
-  const toggle = async (id: string, on: boolean) => {
-    setTurned({ id, on })
-    const isSaved = await saver.save({ detectors: { [id]: { enabled: on } } })
-    if (isSaved) await refreshAlerting(dispatch)
-    setTurned(isSaved ? null : { id, on, refused: true })
-  }
-  const switchAt = (e: Entry) => switchOf(e, turned, saver.problem)
+  const change = useChange()
+  const switches = useSwitches(async (id, enabled) => {
+    const refusal = await change({ detectors: { [id]: { enabled } } })
+    if (refusal === '') await refreshAlerting(dispatch)
+    return refusal
+  })
+  const switchAt = (e: Entry) => switches.at(e.id, e.enabled)
   const own = open?.kind === 'rule' && open.rule.rule && !open.rule.extension ? open.rule : undefined
   const side = { picked: at.fresh || picked !== undefined, onClose: close }
   return (
@@ -147,8 +145,8 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
                               label={`${e.title} on`}
                               hideLabel
                               checked={on}
-                              disabled={!editable || saver.saving}
-                              onChange={(next) => void toggle(e.id, next)}
+                              disabled={!editable}
+                              onChange={(next) => switches.turn(e.id, next)}
                             />
                           }
                         />

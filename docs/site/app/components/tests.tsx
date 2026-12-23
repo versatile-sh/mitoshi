@@ -11,7 +11,7 @@ export function Tests() {
       <div className="words">
         <h2 id="tests-title">{text.title}</h2>
         <p>
-          {text.text} {text.tools} <Link to={docRoutes.tests}>{text.more}</Link>.
+          {text.text} <Link to={docRoutes.tests}>{text.more}</Link>.
         </p>
       </div>
       <Shot id="test" alt={text.view} />

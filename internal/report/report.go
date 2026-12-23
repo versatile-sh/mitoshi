@@ -101,24 +101,25 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&o.failOn, "fail-on", "", "exit 3 when there is a finding of this `severity` or a higher one: critical, high, medium, low or info. Exit 1 is a failure at run time and 2 a wrong command")
 	o.interfaceFlags(fs.Func)
 	o.notify.flag(fs.FlagSet, getenv)
-	fs.StringVar(&apiURL, "api-url", "", "GitHub API `URL`, for GitHub Enterprise Server")
+	fs.StringVar(&apiURL, "api-url", "", "GitHub API `URL`, for GitHub Enterprise Server (default $GITHUB_API_URL, else the one of github.com)")
 	fs.StringVar(&serverURL, "server", "", "read the run from the team server at this `URL`, with the session of mitoshi login")
 	fs.StringVar(&configPath, "config", "", "configuration `file` (default: mitoshi.yaml or .json here, if there is one)")
 	words, code, ok := fs.Read(args, stdout, stderr)
 	if !ok {
 		return code
 	}
-	target, err := runref.Read(ctx, words, ".")
-	if err != nil {
-		return fs.Misuse(stderr, err.Error()+".")
-	}
+	apiURL = github.APIURL(apiURL, getenv)
 	o.screen = cli.ScreenOf(stdout, getenv)
 	o.say = func(text string) { _, _ = fmt.Fprintf(stderr, "mitoshi analyze: %s\n", text) }
 	if o.format == "" {
 		o.format = formatFor(o.screen)
 	}
 	if err := o.validate(); err != nil {
-		return fs.Misuse(stderr, err.Error()+".")
+		return fs.Misuse(stderr, cli.Sentence(err))
+	}
+	target, err := runref.Read(ctx, words, ".")
+	if err != nil {
+		return fs.Misuse(stderr, cli.Sentence(err))
 	}
 	if serverURL != "" {
 		if asidePath != "" {
@@ -131,7 +132,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "mitoshi analyze: %v\n", err)
 		return 2
 	}
-	token, err := github.Token(ctx)
+	token, err := github.Token(ctx, apiURL)
 	if err != nil {
 		o.say("no GitHub token found. " + github.NoTokenHelp)
 		return 1
@@ -164,6 +165,9 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 func (o options) run(ctx context.Context, t runref.Target, from runref.Lister, v viewer, c *github.Client, stdout io.Writer) int {
 	err := func() error {
+		if err := t.OnGitHub(); err != nil {
+			return err
+		}
 		if !t.Exact() {
 			found, err := runref.Find(ctx, from, t)
 			if err != nil {

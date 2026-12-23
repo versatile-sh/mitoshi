@@ -87,7 +87,6 @@ func (p *prSource) runsOfBranch(ctx context.Context, repo string, pr wirePR) ([]
 	return raw, total, err
 }
 
-// CommitRuns reads the runs of one commit, newest first, in one request.
 func (p *prSource) CommitRuns(ctx context.Context, repo, sha string) ([]model.Run, error) {
 	raw, _, err := p.runsWhere(ctx, repo, url.Values{"head_sha": {sha}})
 	if err != nil {

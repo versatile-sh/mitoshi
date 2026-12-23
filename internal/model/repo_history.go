@@ -30,7 +30,7 @@ type HistoryWindow struct {
 	Slots int       `json:"slots"`
 }
 
-// MainWorkflow is the workflow that took the most run time and its median duration; BeforeS and AfterS
+// MainWorkflow is the workflow that took the most run time and its median duration, over the runs of which TellsUsual holds; BeforeS and AfterS
 // are the medians of the older and the newer half of its runs, null under three runs each.
 type MainWorkflow struct {
 	Workflow string   `json:"workflow"`

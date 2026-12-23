@@ -50,7 +50,7 @@ export const LostPanel = ({ data, first, size }: LostPanelProps) => {
                 <Meter label={`${title}, share of the cost`} value={p.shareBps / 100} tone="warn" />
                 <span className="pf-note">
                   {p.jobs > 0
-                    ? `${bps(p.shareBps)} of the cost, ${plural(p.jobs, 'job')}`
+                    ? `${bps(p.micros > 0 ? Math.max(1, p.shareBps) : 0)} of the cost, ${plural(p.jobs, 'job')}`
                     : unread
                       ? 'No job was read yet'
                       : 'None in this range'}

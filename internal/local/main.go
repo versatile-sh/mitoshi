@@ -88,13 +88,15 @@ func inFile(name string, err error) error {
 
 func buildPlan(o options, dir string, readFile func(string) ([]byte, error)) (Plan, error) {
 	switch {
+	case o.job != "" && o.workflow == "":
+		return Plan{}, errors.New("--job is a job of a workflow, so it needs the file: --workflow " + fileOf(o.job, dir))
 	case o.workflow != "":
 		if len(o.steps) > 0 || len(o.command) > 0 {
 			return Plan{}, errors.New("--workflow cannot be combined with --step or a trailing command")
 		}
 		src, err := readFile(o.workflow)
 		if err != nil {
-			return Plan{}, err
+			return Plan{}, cli.Unread(o.workflow, err, workflows(dir)...)
 		}
 		p, err := LoadWorkflowJob(src, o.job)
 		if err != nil {
@@ -120,7 +122,34 @@ func buildPlan(o options, dir string, readFile func(string) ([]byte, error)) (Pl
 		text := strings.Join(o.command, " ")
 		return Plan{Name: firstNonEmpty(o.name, text), Dir: dir, Steps: []StepSpec{{Name: text, Argv: o.command}}}, nil
 	}
-	return Plan{}, errors.New("nothing to run: give a command after --, --step, --workflow or --from-act")
+	return Plan{}, errors.New("nothing to run: write a command behind --, as in mitoshi run -- go test ./..., or give --step, --workflow or --from-act")
+}
+
+func workflows(dir string) []string {
+	var files []string
+	for _, end := range []string{"*.yml", "*.yaml"} {
+		found, _ := filepath.Glob(filepath.Join(dir, ".github", "workflows", end))
+		files = append(files, found...)
+	}
+	for i, file := range files {
+		if short, err := filepath.Rel(dir, file); err == nil {
+			files[i] = short
+		}
+	}
+	return files
+}
+
+func fileOf(job, dir string) string {
+	for _, file := range workflows(dir) {
+		src, err := os.ReadFile(filepath.Join(dir, file))
+		if err != nil {
+			continue
+		}
+		if _, err := LoadWorkflowJob(src, job); err == nil {
+			return file
+		}
+	}
+	return ".github/workflows/<file>.yml"
 }
 
 // Main runs the run command and returns the exit code of the failing step, 0 on success and 2 on a usage error.
@@ -214,7 +243,7 @@ func importAct(ctx context.Context, o options, st model.Store, git GitInfo, stdi
 	if o.fromAct != "-" {
 		f, err := os.Open(o.fromAct)
 		if err != nil {
-			fmt.Fprintf(stderr, "mitoshi: %v\n", err)
+			fmt.Fprintf(stderr, "mitoshi: --from-act: %v\n", cli.Unread(o.fromAct, err))
 			return 2
 		}
 		defer f.Close()

@@ -74,6 +74,7 @@ type DiagSource struct {
 	store *storage
 
 	archives logArchives
+	slots    chan struct{}
 
 	readers func() model.ReportReaders
 

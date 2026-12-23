@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/outbound"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/oidc"
@@ -105,7 +106,7 @@ func one(ctx context.Context, cfg srvconfig.Config, p auth.ProviderConfig, opt O
 		idp.HTTP = opt.HTTP
 		r.Steps = append(r.Steps, idp.Check(ctx, oidc.Names{Secret: name, Guide: r.Guide})...)
 	} else {
-		r.Steps = append(r.Steps, github(ctx, cfg, secret, name, opt.HTTP))
+		r.Steps = append(r.Steps, atGitHub(ctx, cfg, secret, name, opt.HTTP))
 	}
 	if opt.Bindings != nil {
 		r.Steps = append(r.Steps, roles(p, opt.Bindings, cfg.SCIM()))
@@ -171,11 +172,11 @@ func roles(p auth.ProviderConfig, bindings []rbac.Binding, scim srvconfig.SCIMCo
 	return auth.CheckStep{Name: "roles", Status: auth.CheckOK, Found: "bindings give " + strings.Join(names, ", ")}
 }
 
-func github(ctx context.Context, cfg srvconfig.Config, secret *secrets.Value, name string, hc *http.Client) auth.CheckStep {
+func atGitHub(ctx context.Context, cfg srvconfig.Config, secret *secrets.Value, name string, hc *http.Client) auth.CheckStep {
 	step := func(status, found, fix string) auth.CheckStep {
 		return auth.CheckStep{Name: "client", Status: status, Found: found, Fix: fix}
 	}
-	web := srvconfig.WebBase(cfg.GitHub.APIURL)
+	web := github.WebOf(cfg.GitHub.APIURL)
 	form := url.Values{"client_id": {cfg.GitHub.ClientID}, "client_secret": {secret.Get()}, "code": {falseCode}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, web+"/login/oauth/access_token", strings.NewReader(form.Encode()))
 	if err != nil {

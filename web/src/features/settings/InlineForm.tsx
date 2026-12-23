@@ -54,17 +54,23 @@ export const InlineForm = ({
       onKeyDown={(e) => {
         if (e.key !== 'Escape' || e.defaultPrevented) return
         e.stopPropagation()
-        onCancel()
+        if (!busy) onCancel()
       }}
     >
       {children}
       <div className="st-row">
         <span className="st-text" />
         <div className="st-control">
-          <Button type="submit" variant="primary" disabled={busy || missing !== ''}>
-            {busy ? busyLabel : submitLabel}
+          <Button
+            type="submit"
+            variant="primary"
+            busy={busy}
+            busyLabel={busyLabel}
+            disabled={!busy && missing !== ''}
+          >
+            {submitLabel}
           </Button>
-          <Button variant="ghost" disabled={busy} onClick={onCancel}>
+          <Button variant="ghost" busy={busy} onClick={onCancel}>
             Cancel
           </Button>
           {more}

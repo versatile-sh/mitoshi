@@ -21,8 +21,7 @@ Prefer data. A program is for what data cannot say, and a team server runs none 
 ## The first one
 
 ```sh
-cd ~/.config/mitoshi
-mkdir -p extensions
+mkdir -p ~/.config/mitoshi/extensions && cd ~/.config/mitoshi
 mitoshi extension new detector slow-install --dir extensions
 mitoshi extension check extensions/slow-install
 ```

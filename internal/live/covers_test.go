@@ -39,7 +39,7 @@ func TestAListSaysHowFarBackItGoes(t *testing.T) {
 			if p.Covers(repo, since) && src.listN.Load() == 0 {
 				t.Error("a list that nobody read holds every run")
 			}
-			waitFor(t, func() bool { s, _ := p.Sync(repo); return s.SyncedAt != nil })
+			waitFor(t, func() bool { why, _ := p.Unread(repo); return why == "" })
 			for _, run := range tc.told {
 				run.ID = 1000
 				p.hookRun(p.repo(repo), run)

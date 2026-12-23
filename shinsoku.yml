@@ -95,6 +95,7 @@ gates:
           - "internal/diag/**"
           - "internal/httpretry/**"
           - "internal/model/**"
+          - "internal/outbound/**"
           - "internal/platform/**"
           - "internal/reach/**"
           - "internal/redact/**"

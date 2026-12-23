@@ -58,7 +58,7 @@ func (s *Handlers) Cost(w http.ResponseWriter, r *http.Request) {
 	if format == "csv" {
 		actions = append(actions, rbac.ActionExport)
 	}
-	repos, ok := s.readableRepos(w, r, org, actions...)
+	repos, ok := s.listedRepos(w, r, org, actions...)
 	if !ok {
 		return
 	}

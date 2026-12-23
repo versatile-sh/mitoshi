@@ -49,10 +49,10 @@ func TestTheQuarantineOfAStoreIsPrintedForARunner(t *testing.T) {
 		}
 	}
 	for want, args := range map[string][]string{
-		"it is mitoshi tests quarantine list":  {"quarantine"},
-		`is written owner/name, not "shop"`:    {"quarantine", "list", "--repo", "shop"},
-		"--format is one of table, json, csv,": {"quarantine", "list", "--format", "yaml"},
-		"two places":                           {"quarantine", "list", "--store", place, "--server", "https://ci.acme.com"},
+		"it is mitoshi tests quarantine list":   {"quarantine"},
+		`is written owner/name, not "shop"`:     {"quarantine", "list", "--repo", "shop"},
+		"--format takes table, json, csv, go, ": {"quarantine", "list", "--format", "yaml"},
+		"two places":                            {"quarantine", "list", "--store", place, "--server", "https://ci.acme.com"},
 	} {
 		if code, out, errs := run(args...); code != 2 || out != "" || !strings.Contains(errs, want) {
 			t.Errorf("%v: exit %d, %q, %q", args, code, out, errs)

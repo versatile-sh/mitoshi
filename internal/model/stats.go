@@ -1,7 +1,7 @@
 package model
 
 // JobStat summarizes one job of a workflow across the analysed runs; matrix and shard expansions count as runs of the same job.
-// Runs counts executed jobs (skipped ones are left out), Failed counts failure and timed_out, and every duration is seconds.
+// Runs counts executed jobs (skipped ones are left out), Failed counts failure and timed_out; the times are seconds, P50S and P95S of the jobs that passed or failed.
 type JobStat struct {
 	Repo      string  `json:"repo"`
 	Workflow  string  `json:"workflow"`

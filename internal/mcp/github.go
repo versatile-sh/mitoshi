@@ -66,7 +66,7 @@ func (g *githubBackend) init(ctx context.Context) error {
 	if g.src != nil {
 		return nil
 	}
-	token, err := github.Token(ctx)
+	token, err := github.Token(ctx, g.apiURL)
 	if err != nil {
 		return badArgs("no GitHub token found. %s", github.NoTokenHelp)
 	}
@@ -181,7 +181,7 @@ func (g *githubBackend) Locate(ctx context.Context, word string) (string, any, e
 		return "", nil, badArgs("%v", err)
 	}
 	if t.Exact() {
-		return addressOf(t), nil, nil
+		return g.urlOf(t), nil, nil
 	}
 	if err := g.init(ctx); err != nil {
 		return "", nil, err
@@ -193,17 +193,16 @@ func (g *githubBackend) Locate(ctx context.Context, word string) (string, any, e
 	if err != nil {
 		return "", nil, github.Explain(err)
 	}
-	t = run.Target()
-	if t.Attempt == 1 {
-		t.Attempt = 0
-	}
 	found := foundRun{
 		Note: "This run was looked up: of the newest commit that has runs, the one that failed, and else the newest.",
-		URL:  addressOf(t), Notice: UntrustedNotice,
+		URL:  run.Run.URL, Notice: UntrustedNotice,
+	}
+	if n := run.Run.Attempt; n > 1 {
+		found.URL += fmt.Sprintf("/attempts/%d", n)
 	}
 	for _, o := range run.Others {
 		found.Others = append(found.Others, siblingRun{
-			URL: addressOf(runref.Target{Repo: o.Repo, ID: o.ID}), Status: o.Status, Conclusion: o.Conclusion,
+			URL: o.URL, Status: o.Status, Conclusion: o.Conclusion,
 			Untrusted: map[string]string{"workflow": clipText(model.WorkflowInWords(o.Workflow), clipLine)},
 		})
 	}
@@ -218,8 +217,8 @@ func (g *githubBackend) Here(ctx context.Context) (string, error) {
 	return here.Repo, nil
 }
 
-func addressOf(t runref.Target) string {
-	url := fmt.Sprintf("https://github.com/%s/actions/runs/%d", t.Repo, t.ID)
+func (g *githubBackend) urlOf(t runref.Target) string {
+	url := fmt.Sprintf("%s/%s/actions/runs/%d", github.WebOf(g.apiURL), t.Repo, t.ID)
 	if t.Attempt > 0 {
 		url += fmt.Sprintf("/attempts/%d", t.Attempt)
 	}

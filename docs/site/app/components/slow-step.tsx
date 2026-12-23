@@ -15,25 +15,28 @@ export function SlowStep() {
         <h2 id="step-title">{text.title}</h2>
         <p>{text.text(clock(lengthOf(slowStep)), clock(whole), clock(slowStep.start - slowJob.start))}</p>
       </div>
-      <ol className="rows" aria-label={text.steps}>
-        {slowJob.steps.map((step) => {
-          const big = step === slowStep;
-          const time = clock(lengthOf(step));
-          return (
-            <Row key={step.id} icon={<StepGlyph id={step.id} />} name={run.steps[step.id]} time={!big && time} from={at(step.start)} to={at(step.end)} big={big}>
-              <i className={step.kind} style={{ left: at(step.start), width: percent(lengthOf(step), whole) }}>
-                {big && (
-                  <>
-                    <b>{time}</b> <span>{text.share(slowShare(whole), slowShare(wall))}</span>
-                  </>
-                )}
-              </i>
-              {big && <i className="bad" style={{ right: percent(slowJob.end - step.end, whole) }} />}
-            </Row>
-          );
-        })}
-      </ol>
-      <Legend of={['ready', 'work', 'bad']} />
+      <figure>
+        <figcaption>{text.steps}</figcaption>
+        <ol className="rows">
+          {slowJob.steps.map((step) => {
+            const big = step === slowStep;
+            const time = clock(lengthOf(step));
+            return (
+              <Row key={step.id} icon={<StepGlyph id={step.id} />} name={run.steps[step.id]} time={!big && time} from={at(step.start)} to={at(step.end)} big={big}>
+                <i className={step.kind} style={{ left: at(step.start), width: percent(lengthOf(step), whole) }}>
+                  {big && (
+                    <>
+                      <b>{time}</b> <span>{text.share(slowShare(whole), slowShare(wall))}</span>
+                    </>
+                  )}
+                </i>
+                {big && <i className="bad" style={{ right: percent(slowJob.end - step.end, whole) }} />}
+              </Row>
+            );
+          })}
+        </ol>
+        <Legend of={['ready', 'work', 'bad']} />
+      </figure>
     </section>
   );
 }

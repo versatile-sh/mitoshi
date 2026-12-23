@@ -22,9 +22,8 @@ func hasGH() bool {
 	return err == nil
 }
 
-// signInWatch notices that a person signed in with the gh CLI while the token of the local server is missing or refused. It asks gh only
-// after its file of accounts changed, a few times, because gh keeps the token and the account in two places.
 type signInWatch struct {
+	apiURL  string
 	held    string
 	missing func() bool
 	file    string
@@ -48,7 +47,7 @@ func (s *signInWatch) look(ctx context.Context) bool {
 		return false
 	}
 	s.tries--
-	token, source, err := github.TokenSource(ctx)
+	token, source, err := github.TokenSource(ctx, s.apiURL)
 	return err == nil && source == github.SourceGH && token != s.held
 }
 

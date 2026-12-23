@@ -33,38 +33,40 @@ func rowsOf(t *testing.T, ch <-chan model.Event) []model.RunSummary {
 
 func TestHookRunPushesRowWithoutPolling(t *testing.T) {
 	t.Parallel()
-	src := newFakeSource()
-	src.setList(mkRun(1, model.StatusCompleted, 0))
-	p := start(t, src, time.Hour, time.Hour)
-	ch, cancel := p.Subscribe(repo, 0)
-	defer cancel()
-	if rows := rowsOf(t, ch); len(rows) != 1 {
-		t.Fatalf("first rows = %d", len(rows))
-	}
-	waitFor(t, func() bool { return src.getN.Load() >= 1 })
-	time.Sleep(30 * time.Millisecond)
-	listed, gets := src.listN.Load(), src.getN.Load()
-	run := mkRun(2, model.StatusInProgress, 0)
-	run.CreatedAt = time.Now()
-	p.ApplyHook(hookRun(run))
-	rows := rowsOf(t, ch)
-	if len(rows) != 2 || rows[0].ID != 2 || rows[0].Status != model.StatusInProgress {
-		t.Fatalf("rows = %+v", rows)
-	}
-	done := run
-	done.Status, done.Conclusion = model.StatusCompleted, model.ConclusionSuccess
-	p.ApplyHook(hookRun(done))
-	if rows := rowsOf(t, ch); rows[0].Status != model.StatusCompleted {
-		t.Fatalf("rows = %+v", rows)
-	}
-	time.Sleep(30 * time.Millisecond)
-	if src.listN.Load() != listed || src.getN.Load() != gets {
-		t.Fatalf("hook caused calls: list %d -> %d, get %d -> %d", listed, src.listN.Load(), gets, src.getN.Load())
-	}
-	info := p.Sources()
-	if len(info) != 1 || info[0].Source != SourceWebhook || info[0].LastDelivery.IsZero() {
-		t.Fatalf("sources = %+v", info)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		src.setList(mkRun(1, model.StatusCompleted, 0))
+		p := start(t, src, time.Hour, time.Hour)
+		ch, cancel := p.Subscribe(repo, 0)
+		defer cancel()
+		if rows := rowsOf(t, ch); len(rows) != 1 {
+			t.Fatalf("first rows = %d", len(rows))
+		}
+		waitFor(t, func() bool { return src.getN.Load() >= 1 })
+		time.Sleep(30 * time.Millisecond)
+		listed, gets := src.listN.Load(), src.getN.Load()
+		run := mkRun(2, model.StatusInProgress, 0)
+		run.CreatedAt = time.Now()
+		p.ApplyHook(hookRun(run))
+		rows := rowsOf(t, ch)
+		if len(rows) != 2 || rows[0].ID != 2 || rows[0].Status != model.StatusInProgress {
+			t.Fatalf("rows = %+v", rows)
+		}
+		done := run
+		done.Status, done.Conclusion = model.StatusCompleted, model.ConclusionSuccess
+		p.ApplyHook(hookRun(done))
+		if rows := rowsOf(t, ch); rows[0].Status != model.StatusCompleted {
+			t.Fatalf("rows = %+v", rows)
+		}
+		time.Sleep(30 * time.Millisecond)
+		if src.listN.Load() != listed || src.getN.Load() != gets {
+			t.Fatalf("hook caused calls: list %d -> %d, get %d -> %d", listed, src.listN.Load(), gets, src.getN.Load())
+		}
+		info := p.Sources()
+		if len(info) != 1 || info[0].Source != SourceWebhook || info[0].LastDelivery.IsZero() {
+			t.Fatalf("sources = %+v", info)
+		}
+	})
 }
 
 func TestHookJobUpdatesJobCountsAndWatchedView(t *testing.T) {
@@ -188,31 +190,35 @@ func TestADeliveryWhileTheRunIsReadLeavesNoJobOpen(t *testing.T) {
 
 func TestHookJobOfUnknownRunAsksForListRefresh(t *testing.T) {
 	t.Parallel()
-	src := newFakeSource()
-	src.setList(mkRun(1, model.StatusCompleted, 0))
-	p := start(t, src, time.Hour, time.Hour)
-	waitFor(t, func() bool { return src.listN.Load() == 1 })
-	p.ApplyHook(hookJob(model.RunRef{Provider: "github", Repo: repo, ID: 99, Attempt: 1}, model.Job{ID: 1, Status: model.StatusQueued}))
-	waitFor(t, func() bool { return src.listN.Load() == 2 })
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		src.setList(mkRun(1, model.StatusCompleted, 0))
+		p := start(t, src, time.Hour, time.Hour)
+		waitFor(t, func() bool { return src.listN.Load() == 1 })
+		p.ApplyHook(hookJob(model.RunRef{Provider: "github", Repo: repo, ID: 99, Attempt: 1}, model.Job{ID: 1, Status: model.StatusQueued}))
+		waitFor(t, func() bool { return src.listN.Load() == 2 })
+	})
 }
 
 func TestHookedRepoReconcilesSlowly(t *testing.T) {
 	t.Parallel()
-	src := newFakeSource()
-	src.setList(mkRun(1, model.StatusInProgress, 0))
-	p := New(Options{Repos: []string{repo}, Source: src, Fast: time.Millisecond, Slow: time.Millisecond, Reconcile: time.Hour})
-	p.v = fakeViewer{}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go func() { _ = p.Run(ctx) }()
-	waitFor(t, func() bool { return src.listN.Load() >= 2 })
-	p.ApplyHook(github.Hook{Event: "pull_request", Repo: repo})
-	time.Sleep(20 * time.Millisecond)
-	n := src.listN.Load()
-	time.Sleep(60 * time.Millisecond)
-	if got := src.listN.Load(); got > n+1 {
-		t.Fatalf("polled while webhook healthy: %d -> %d", n, got)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		src.setList(mkRun(1, model.StatusInProgress, 0))
+		p := New(Options{Repos: []string{repo}, Source: src, Fast: time.Millisecond, Slow: time.Millisecond, Reconcile: time.Hour})
+		p.v = fakeViewer{}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		go func() { _ = p.Run(ctx) }()
+		waitFor(t, func() bool { return src.listN.Load() >= 2 })
+		p.ApplyHook(github.Hook{Event: "pull_request", Repo: repo})
+		time.Sleep(20 * time.Millisecond)
+		n := src.listN.Load()
+		time.Sleep(60 * time.Millisecond)
+		if got := src.listN.Load(); got > n+1 {
+			t.Fatalf("polled while webhook healthy: %d -> %d", n, got)
+		}
+	})
 }
 
 func TestHookExpiresBackToPolling(t *testing.T) {
@@ -429,34 +435,36 @@ func (h *historySource) History(context.Context, model.Run, int) ([]model.Run, e
 
 func TestHookedRepoRefreshesAViewedRunningRunFromWebhooksWithoutFetching(t *testing.T) {
 	t.Parallel()
-	src := newFakeSource()
-	src.setList(mkRun(7, model.StatusInProgress, 1))
-	src.setRun(mkRun(7, model.StatusInProgress, 1))
-	p := New(Options{Repos: []string{repo}, Source: src, Fast: 2 * time.Millisecond, Slow: time.Hour, Reconcile: time.Hour})
-	p.v = fakeViewer{}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go func() { _ = p.Run(ctx) }()
-	ch, stop := p.Subscribe(repo, 7)
-	defer stop()
-	if e := next(t, ch); e.Type != model.EventRunView || e.Rev != 1 {
-		t.Fatalf("snapshot = %s rev %d", e.Type, e.Rev)
-	}
-	p.ApplyHook(github.Hook{Event: "pull_request", Repo: repo})
-	waitFor(t, func() bool { return len(p.Sources()) == 1 && p.Sources()[0].Source == SourceWebhook })
-	time.Sleep(30 * time.Millisecond)
-	listed, gets := src.listN.Load(), src.getN.Load()
-	p.ApplyHook(hookJob(model.RunRef{Provider: "github", Repo: repo, ID: 7, Attempt: 1}, model.Job{ID: 2, Status: model.StatusInProgress}))
-	if e := next(t, ch); e.Type != model.EventRunView || len(e.Data.(model.RunView).Run.Jobs) != 2 {
-		t.Fatalf("event = %+v", e)
-	}
-	if src.listN.Load() != listed {
-		t.Fatalf("list polled: %d -> %d", listed, src.listN.Load())
-	}
-	time.Sleep(30 * time.Millisecond)
-	if src.getN.Load() != gets {
-		t.Fatalf("viewed run refetched while webhooks arrive: %d -> %d", gets, src.getN.Load())
-	}
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		src.setList(mkRun(7, model.StatusInProgress, 1))
+		src.setRun(mkRun(7, model.StatusInProgress, 1))
+		p := New(Options{Repos: []string{repo}, Source: src, Fast: 2 * time.Millisecond, Slow: time.Hour, Reconcile: time.Hour})
+		p.v = fakeViewer{}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		go func() { _ = p.Run(ctx) }()
+		ch, stop := p.Subscribe(repo, 7)
+		defer stop()
+		if e := next(t, ch); e.Type != model.EventRunView || e.Rev != 1 {
+			t.Fatalf("snapshot = %s rev %d", e.Type, e.Rev)
+		}
+		p.ApplyHook(github.Hook{Event: "pull_request", Repo: repo})
+		waitFor(t, func() bool { return len(p.Sources()) == 1 && p.Sources()[0].Source == SourceWebhook })
+		time.Sleep(30 * time.Millisecond)
+		listed, gets := src.listN.Load(), src.getN.Load()
+		p.ApplyHook(hookJob(model.RunRef{Provider: "github", Repo: repo, ID: 7, Attempt: 1}, model.Job{ID: 2, Status: model.StatusInProgress}))
+		if e := next(t, ch); e.Type != model.EventRunView || len(e.Data.(model.RunView).Run.Jobs) != 2 {
+			t.Fatalf("event = %+v", e)
+		}
+		if src.listN.Load() != listed {
+			t.Fatalf("list polled: %d -> %d", listed, src.listN.Load())
+		}
+		time.Sleep(30 * time.Millisecond)
+		if src.getN.Load() != gets {
+			t.Fatalf("viewed run refetched while webhooks arrive: %d -> %d", gets, src.getN.Load())
+		}
+	})
 }
 
 func TestPushedSamplesReplaceTheInnerReadOfARunningRun(t *testing.T) {

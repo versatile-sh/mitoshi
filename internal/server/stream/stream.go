@@ -89,6 +89,12 @@ func (s *Handlers) Mount(r httpx.Router) {
 func (s *Handlers) snapshot(ctx context.Context, repo string, id int64, attempt int) (model.Event, error) {
 	now, ctx := s.now(), github.WithStale(ctx)
 	if id == 0 {
+		if hub, ok := s.deps.Hub.(core.FirstReader); ok {
+			if why, _ := hub.Unread(repo); why != "" {
+				s.runs(ctx, repo)
+				return model.Event{}, nil
+			}
+		}
 		return model.Event{T: now, Type: model.EventRuns, Data: nonNilRuns(s.runs(ctx, repo))}, nil
 	}
 	v, err := s.deps.Hub.View(ctx, repo, id, attempt)
@@ -114,6 +120,13 @@ func nonNilRuns(r []model.RunSummary) []model.RunSummary {
 }
 
 func send(sse *httpx.SSEWriter, ev model.Event) error { return sse.Send("", ev.Seq, ev) }
+
+func begin(sse *httpx.SSEWriter, first model.Event) error {
+	if first.Type == "" {
+		return sse.Comment("open")
+	}
+	return send(sse, first)
+}
 
 func (s *Handlers) join(w http.ResponseWriter, r *http.Request, count *atomic.Int64, limit int) bool {
 	if count.Add(1) > int64(limit) {
@@ -246,7 +259,7 @@ func (s *Handlers) Stream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sse := httpx.NewSSE(w)
-	if send(sse, first) != nil {
+	if begin(sse, first) != nil {
 		return
 	}
 	ping := time.NewTicker(s.opt.PingEvery)

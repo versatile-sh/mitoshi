@@ -124,7 +124,7 @@ The browser returns to `/login?error=<error>&reason=<reason>&provider=<id>&reque
 
 The step at GitHub that follows a company sign-in is refused with `error=link_refused` and one of these reasons, or with `error=no_access` when no binding matches the GitHub account; an account without access is not linked. The audit log has it as `link.refused`, with the subject, the GitHub account as the target and the reason. After a refusal the sign-in page offers to choose another account, and GitHub then asks which one.
 
-The three reasons about an account come from the [link](AUTHZ.md#sign-in-and-link) between a person and a GitHub account, which is one to one. A person is the address of the issuer together with the subject there. Everybody gets a new subject when a realm is imported again, and a new issuer when the provider moves to another address or the company to another provider. They are then refused with `github_account_taken` until the old link is released.
+The three reasons about an account come from the [link between a person and a GitHub account](AUTHZ.md#sign-in-and-link), which is one to one. A person is the address of the issuer together with the subject there. Everybody gets a new subject when a realm is imported again, and a new issuer when the provider moves to another address or the company to another provider. They are then refused with `github_account_taken` until the old link is released.
 
 ### Release a GitHub account
 

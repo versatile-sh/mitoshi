@@ -70,7 +70,7 @@ func TestInRangeAndSummarize(t *testing.T) {
 		t.Fatalf("in range = %d", len(got))
 	}
 	sum := summarize([][]model.RunSummary{got})
-	if sum.QueueP50S == nil || *sum.QueueP50S != 20 || sum.CostUSD != nil {
+	if sum.QueueP50S == nil || *sum.QueueP50S != 10 || sum.CostUSD != nil {
 		t.Errorf("summary %+v", sum)
 	}
 	none := summarize([][]model.RunSummary{{{CreatedAt: base, Status: model.StatusCompleted}}})

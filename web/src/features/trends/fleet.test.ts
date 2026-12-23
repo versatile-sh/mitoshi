@@ -21,8 +21,8 @@ const bucket = (success: number, failure = 0, cancelled = 0, other = 0): Bucket 
   failure,
   cancelled,
   other,
-  p50: success > 0 ? 60 : null,
-  p95: success > 0 ? 90 : null,
+  p50: success + failure > 0 ? 60 : null,
+  p95: success + failure > 0 ? 90 : null,
   successPct: null,
 })
 
@@ -58,12 +58,13 @@ describe('rollingRate', () => {
 })
 
 describe('the notes of an interval', () => {
-  it('tell no run from no run that succeeded', () => {
+  it('tell no run from no run that passed or failed', () => {
     expect(timedNote(bucket(0))).toBe('No run finished in this interval')
-    expect(timedNote(bucket(0, 2))).toBe('No run succeeded in this interval')
-    expect(timedNote(bucket(1))).toBe('1 run that succeeded')
-    expect(resultNote(bucket(0, 0, 3))).toBe('No run succeeded or failed in this interval')
-    expect(resultNote(bucket(3, 1))).toBe('3 of 4 succeeded in this interval')
+    expect(timedNote(bucket(0, 0, 3))).toBe('No run passed or failed in this interval')
+    expect(timedNote(bucket(1, 2))).toBe('3 runs passed or failed')
+    expect(timedNote({ ...bucket(1), p50: null })).toBe('Every run of this interval was started again')
+    expect(resultNote(bucket(0, 0, 3))).toBe('No run passed or failed in this interval')
+    expect(resultNote(bucket(3, 1))).toBe('3 of 4 passed in this interval')
     expect(timedNote(undefined)).toBeNull()
     expect(resultNote(undefined)).toBeNull()
   })

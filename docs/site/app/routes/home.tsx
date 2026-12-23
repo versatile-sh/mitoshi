@@ -7,6 +7,7 @@ import '../enterprise.css';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { PageShell } from '@/components/page-shell';
+import { DrawLater } from '@/components/draw-later';
 import { Hero } from '@/components/hero';
 import { WorksWith } from '@/components/works-with';
 import { System } from '@/components/system';
@@ -39,7 +40,7 @@ export default function Home() {
   return (
     <PageShell className="landing">
       <SiteHeader />
-      <main id="main">
+      <DrawLater>
         <Hero />
         <WorksWith />
         <System />
@@ -51,7 +52,7 @@ export default function Home() {
         <Enterprise />
         <Faq />
         <Close />
-      </main>
+      </DrawLater>
       <SiteFooter />
     </PageShell>
   );

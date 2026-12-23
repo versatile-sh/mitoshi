@@ -2,6 +2,7 @@ import { rangeSeconds, type TimeRange } from '../../app/range'
 import { getPrefs } from '../../lib/prefs'
 import { ratesOf, ratesOver } from '../../lib/rates'
 import { percentile, sum } from '../../lib/stats'
+import { timesOf } from '../../lib/usual'
 import { hasResult } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import { isFailed } from '../fleet/derive'
@@ -10,10 +11,11 @@ import { bucketSize, floorTo, HOUR } from '../../lib/chart/chartKit'
 
 export { bucketSize }
 
-/** The runs of one interval; `finished` counts those that passed or failed. */
+/** The runs of one interval; `finished` counts those that passed or failed, and `timed` those of them that the durations are made of. */
 export type Bucket = TimeBucket & {
   runs: number
   finished: number
+  timed: number
   failed: number
   p50: number | null
   p95: number | null
@@ -21,11 +23,12 @@ export type Bucket = TimeBucket & {
   costUsd: number | null
 }
 
-/** What a set of runs comes to; `finished` counts those that passed or failed, and the durations and the failure rate are theirs. */
+/** What a set of runs comes to; `finished` counts those that passed or failed, which the failure rate is of, and `timed` those of them that the durations are made of. */
 export type Summary = {
   runs: number
   running: number
   finished: number
+  timed: number
   failed: number
   failureRate: number | null
   p50: number | null
@@ -60,11 +63,12 @@ const queues = (runs: RunSummary[]): number[] =>
 
 export const summarize = (runs: RunSummary[]): Summary => {
   const rates = ratesOver(runs)
-  const durations = ascending(runs.filter(hasResult).map((r) => r.duration_s))
+  const durations = timesOf(runs)
   return {
     runs: runs.length,
     running: runs.filter((r) => r.status !== 'completed').length,
     finished: rates.of,
+    timed: durations.length,
     failed: rates.failed,
     failureRate: rates.failedPct,
     p50: percentile(durations, 50),
@@ -110,6 +114,7 @@ export const bucketRuns = (
       end: starts[i + 1] ?? start + size,
       runs: s.runs,
       finished: s.finished,
+      timed: s.timed,
       failed: s.failed,
       p50: s.p50,
       p95: s.p95,
@@ -123,8 +128,8 @@ const trendOf = (finished: RunSummary[]): number | null => {
   if (finished.length < 4) return null
   const ordered = finished.toSorted((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
   const half = Math.floor(ordered.length / 2)
-  const older = percentile(ascending(ordered.slice(0, half).map((r) => r.duration_s)), 50)
-  const newer = percentile(ascending(ordered.slice(-half).map((r) => r.duration_s)), 50)
+  const older = percentile(timesOf(ordered.slice(0, half)), 50)
+  const newer = percentile(timesOf(ordered.slice(-half)), 50)
   if (older === null || newer === null || older <= 0) return null
   return (100 * (newer - older)) / older
 }
@@ -135,7 +140,7 @@ export const workflowStats = (runs: RunSummary[]): WorkflowStat[] => {
   for (const r of runs) groups.set(r.workflow, [...(groups.get(r.workflow) ?? []), r])
   const stats = [...groups].map(([workflow, group]): WorkflowStat => {
     const done = group.filter(hasResult)
-    const durations = ascending(done.map((r) => r.duration_s))
+    const durations = timesOf(done)
     return {
       workflow,
       runs: group.length,

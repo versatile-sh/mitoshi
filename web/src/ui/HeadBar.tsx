@@ -9,9 +9,9 @@ export type HeadTone = Tone | 'queued'
 
 export type HeadStateProps = { tone: HeadTone; tip?: string; children: ReactNode }
 
-/** The state of what a page is about, in the colour of that state; `tip` says what the word stands for. */
+/** The state of what a page is about, as a tag in the colour of that state; `tip` says what the word stands for. */
 export const HeadState = ({ tone, tip, children }: HeadStateProps) => {
-  const state = <span className={`head-state tone-${tone}`}>{children}</span>
+  const state = <span className={`badge head-state tone-${tone}`}>{children}</span>
   return tip ? (
     <Tip tip={tip} placement="below" align="start">
       {state}

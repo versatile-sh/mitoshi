@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState, type PointerEvent, type ReactNode } 
 import { Pause, Play, Replay } from '@/components/icons';
 import { Minutes } from '@/components/minutes';
 import { Legend, percent, RunRows } from '@/components/run-rows';
+import { button } from '@/lib/skin';
 import { useText } from '@/lib/text';
 import { clock, jobs, stepAt, tallyAt, wall, type Job } from '../../src/run';
 import type { Messages } from '@/messages/en';
@@ -16,6 +17,10 @@ function place(film: Animation, share: number) {
   const { delay = 0, duration } = film.effect!.getTiming();
   film.pause();
   film.currentTime = delay + share * Number(duration);
+}
+
+function secondOf(film?: AnimationEffect | null): number {
+  return (film?.getComputedTiming().progress ?? 1) * wall;
 }
 
 function tallyText(second: number, text: Text['states']): string {
@@ -42,12 +47,14 @@ export function LiveRun({ children }: { children: ReactNode }) {
   const text = useText().run;
   const stage = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
+  const face = useRef<HTMLParagraphElement>(null);
   const slider = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<Mode>('playing');
   const [tally, setTally] = useState(() => tallyText(wall, text.states));
   const [pick, setPick] = useState<Pick | null>(null);
 
   const films = () => stage.current?.getAnimations({ subtree: true }).filter((film) => film instanceof CSSAnimation) ?? [];
+  const cover = () => films().find(({ animationName }) => animationName === 'run-cover')?.effect;
 
   const wake = () => {
     if (stage.current) stage.current.dataset.live = '';
@@ -57,6 +64,7 @@ export function LiveRun({ children }: { children: ReactNode }) {
   const show = (second: number) => {
     const now = tallyText(second, text.states);
     setTally(now);
+    face.current?.style.setProperty('--second', String(Math.round(second)));
     if (!slider.current) return;
     slider.current.value = String(Math.round(second));
     slider.current.setAttribute('aria-valuetext', `${clock(second)}: ${now}`);
@@ -76,15 +84,15 @@ export function LiveRun({ children }: { children: ReactNode }) {
   useEffect(
     function followTheFilm() {
       if (mode !== 'playing') return;
-      let frame = 0;
+      const film = cover();
       const tick = () => {
-        const second = (films()[0]?.effect?.getComputedTiming().progress ?? 1) * wall;
+        const second = secondOf(film);
         show(second);
         if (second >= wall) setMode('over');
-        else frame = requestAnimationFrame(tick);
       };
       tick();
-      return () => cancelAnimationFrame(frame);
+      const beat = setInterval(tick, 100);
+      return () => clearInterval(beat);
     },
     [mode],
   );
@@ -98,32 +106,30 @@ export function LiveRun({ children }: { children: ReactNode }) {
 
   const picked = pick && jobs[pick.index]!;
   const step = pick && picked && stepAt(picked, pick.second);
-  const Icon = mode === 'playing' ? Pause : mode === 'held' ? Play : Replay;
+  const [Icon, name] = ({ playing: [Pause, text.pause], held: [Play, text.play], over: [Replay, text.again] } as const)[mode];
 
   return (
     <figure className="run" ref={stage} data-mode={mode}>
       <figcaption className="sr-only">
-        {text.what} {tallyText(wall, text.states)}, {clock(wall)}.
+        {text.what} {text.all(jobs.length)} {tallyText(wall, text.states)}, {clock(wall)}.
       </figcaption>
       <div className="run-over">
         <div className="run-read">
-          <p className="run-clock">
+          <p className="run-clock" ref={face}>
             <span>{clock(wall)}</span>
           </p>
           <button
             type="button"
-            className="icon-button run-button"
-            aria-label={mode === 'playing' ? text.pause : mode === 'held' ? text.play : text.again}
-            onClick={() => {
-              if (mode !== 'playing') return play();
-              for (const film of films()) film.pause();
-              setMode('held');
-            }}
+            className={`${button({ variant: 'secondary', size: 'sm' })} run-button`}
+            onClick={() => (mode === 'playing' ? seek(secondOf(cover())) : play())}
           >
-            <Icon />
+            <Icon /> {name}
           </button>
           <p className="run-what" aria-hidden="true">
-            {text.what} <span>{tally}</span>
+            {text.what}{' '}
+            <span>
+              {text.all(jobs.length)} {tally}
+            </span>
           </p>
           <p className="run-now" aria-hidden="true">
             {pick && picked && (

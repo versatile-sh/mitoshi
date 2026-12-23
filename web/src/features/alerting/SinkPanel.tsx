@@ -4,12 +4,12 @@ import { plural } from '../../lib/format'
 import { Icon, Input, Textarea } from '../../ui'
 import { SinkMark } from '../integrations/Brand'
 import { Choice } from '../settings/Choice'
-import { draftStore } from '../settings/drafts'
+import { keyedDrafts } from '../settings/drafts'
 import { SaveBar } from '../settings/SaveBar'
 import { NumberBox, Setting, Standing } from '../settings/Setting'
 import { Group } from '../settings/Sheet'
 import { Ticks } from '../settings/Ticks'
-import { useSave } from '../settings/useSave'
+import { useChange, useSave } from '../settings/useSave'
 import { refreshAlerting } from './api'
 import { AsYaml } from './AsYaml'
 import { sinkBlurb, sinkLabel } from './derive'
@@ -37,7 +37,7 @@ import { sinkKinds, type AlertingEdit, type AlertSink, type Delivery, type OwnSi
 
 const NEW = ''
 
-const drafts = draftStore<Record<string, SinkDraft>>({})
+const drafts = keyedDrafts<SinkDraft>()
 
 const incidents: ReadonlySet<OwnSinkKind> = new Set(['incident_io', 'pagerduty', 'opsgenie'])
 
@@ -52,9 +52,6 @@ const levelText = (value: string): string => levels.find((l) => l.value === valu
 
 /** The row where a person starts with a new sink of a kind: where its messages go. */
 export const firstRow = (type: OwnSinkKind): string => `sink-${kindSecrets[type][0]?.field ?? 'type'}`
-
-const forget = (key: string): void =>
-  drafts.edit((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== key)))
 
 /** The kind that the form of a new sink shows now. */
 export const useNewKind = (): OwnSinkKind => drafts.use()[NEW]?.type ?? 'slack'
@@ -259,7 +256,6 @@ const When = ({ d, was, sink, errors, set }: RowsProps) => {
           value={d.flaky}
           unit="% of the runs"
           invalid={Boolean(errors['flaky'])}
-          disabled={false}
           onChange={(flaky) => set({ flaky }, 'flaky')}
         />
       </Setting>
@@ -319,28 +315,37 @@ export const SinkPanel = (props: SinkPanelProps) => {
   const { sink, edit, taken, locked, last, saved, picked, asked, onClose, onSaved, onRemoved, onSent } = props
   const dispatch = useAppDispatch()
   const saver = useSave()
+  const change = useChange()
   const key = sink?.id ?? NEW
   const was: SinkDraft = sink ? sinkDraft(sink) : { ...sinkDraft(undefined), name: freeName('slack', taken) }
   const d = drafts.use()[key] ?? was
-  const name = d.name.trim()
+  const name = sink?.id ?? d.name.trim()
   const mistakes = sinkMistakes(d, sink ? [] : taken)
   const errors = { ...sinkErrors(saver.errors, name), ...mistakes }
   const lacks = sinkLacks(d, sink, edit)
   const changes = sinkChanges(d, was)
   const wrong = Object.keys(errors).filter((box) => box !== 'sink').length
-  const set: Edit = (change, box) => {
+  const set: Edit = (put, box) => {
     saver.touch(`sinks.${name}`, `sinks.${name}.${box}`)
-    drafts.edit((all) => ({ ...all, [key]: { ...(all[key] ?? was), ...change } }))
+    drafts.edit(key, (now) => ({ ...(now ?? was), ...put }))
   }
-  const send = async (value: ReturnType<typeof sinkOf> | null) => {
-    if (!(await saver.save({ sinks: { [name]: value } }))) return
+  const save = async () => {
+    const done = drafts.send(key)
+    if (!(await saver.save({ sinks: { [name]: sinkOf(d) } }))) return
     await refreshAlerting(dispatch)
-    forget(key)
-    if (value) onSaved(name)
-    else onRemoved()
+    done(name)
+    onSaved(name)
+  }
+  const remove = async () => {
+    const refusal = await change({ sinks: { [name]: null } })
+    if (refusal !== '') return refusal
+    await refreshAlerting(dispatch)
+    drafts.drop(key)
+    onRemoved()
+    return ''
   }
   const drop = () => {
-    forget(key)
+    drafts.drop(key)
     saver.touch(...Object.keys(saver.errors))
     if (!sink) onClose()
   }
@@ -354,7 +359,7 @@ export const SinkPanel = (props: SinkPanelProps) => {
       first={asked ? firstRow(d.type) : saved === 'made' ? 'sink-test' : undefined}
       onClose={onClose}
       onSave={() => {
-        if (locked === '' && wrong === 0 && lacks === '') void send(sinkOf(d))
+        if (locked === '' && wrong === 0 && lacks === '') void save()
       }}
       foot={
         locked ? null : (
@@ -387,12 +392,7 @@ export const SinkPanel = (props: SinkPanelProps) => {
       {sink ? (
         <Group title="This destination">
           <AsYaml code={sink.yaml} label={`${sink.id} as YAML`} />
-          <Remove
-            what="destination"
-            effect="Nothing is sent to it any more."
-            busy={saver.saving}
-            onRemove={() => send(null)}
-          />
+          <Remove what="destination" effect="Nothing is sent to it any more." onRemove={remove} />
         </Group>
       ) : null}
     </Side>

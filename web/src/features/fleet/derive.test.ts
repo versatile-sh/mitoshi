@@ -77,13 +77,15 @@ describe('isFailed', () => {
 })
 
 describe('slowestWorkflows', () => {
-  it('ranks workflows by their usual duration and ignores runs that did not pass or fail', () => {
+  it('ranks workflows by their usual duration, of the runs that passed or failed at their first attempt', () => {
     const runs = [
       run({ id: 1, workflow: 'ci', duration_s: 300 }),
       run({ id: 2, workflow: 'ci', duration_s: 500 }),
       run({ id: 3, workflow: 'lint', duration_s: 40 }),
       run({ id: 4, workflow: 'ci', status: 'in_progress', conclusion: '', duration_s: 9000 }),
       ...[5, 6, 7].map((id) => run({ id, workflow: 'ci', conclusion: 'cancelled', duration_s: 2 })),
+      run({ id: 8, workflow: 'ci', attempt: 2, duration_s: 30 }),
+      run({ id: 9, workflow: 'pages', attempt: 3, duration_s: 20 }),
     ]
     const stats = slowestWorkflows(runs, 5)
     expect(stats.map((s) => s.workflow)).toEqual(['ci', 'lint'])

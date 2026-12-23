@@ -4,7 +4,7 @@ import type { PerformanceRoute } from '../../app/performance'
 import { href } from '../../app/route'
 import { setVariable } from '../../app/variables'
 import { Treemap } from '../../lib/chart'
-import { duration, microUsd, pct, plural } from '../../lib/format'
+import { duration, microUsd, plural, sharePct } from '../../lib/format'
 import { useRoomForLists } from '../../lib/media'
 import {
   Button,
@@ -110,7 +110,7 @@ const TimeTable = ({ nodes, whole, open }: TimeTableProps) => (
             {duration(n.runnerS)}
           </Td>
           <Td className="col-num mono" label="Share" unit="of all">
-            {pct(whole > 0 ? (100 * n.runnerS) / whole : 0, 1)}
+            {sharePct(whole > 0 ? (100 * n.runnerS) / whole : 0)}
           </Td>
           <Td
             className={n.medianS > 0 ? 'col-num mono' : 'col-num mono is-none'}

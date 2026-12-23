@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
@@ -88,14 +89,16 @@ type dataView struct {
 }
 
 type githubTokenView struct {
-	Source        string     `json:"source"`
-	Configured    bool       `json:"configured"`
-	Scopes        []string   `json:"scopes"`
-	ScopesKnown   bool       `json:"scopes_known"`
-	RateRemaining *int       `json:"rate_remaining"`
-	RateLimit     *int       `json:"rate_limit"`
-	RateResetAt   *time.Time `json:"rate_reset_at"`
-	Error         string     `json:"error,omitempty"`
+	Source        string             `json:"source"`
+	Configured    bool               `json:"configured"`
+	Scopes        []string           `json:"scopes"`
+	ScopesKnown   bool               `json:"scopes_known"`
+	Reads         []github.ReadTried `json:"reads,omitempty"`
+	RateRemaining *int               `json:"rate_remaining"`
+	RateLimit     *int               `json:"rate_limit"`
+	RateResetAt   *time.Time         `json:"rate_reset_at"`
+	NoLimit       bool               `json:"no_limit,omitempty"`
+	Error         string             `json:"error,omitempty"`
 }
 
 type ingestView struct {

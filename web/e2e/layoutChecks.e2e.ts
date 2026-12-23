@@ -378,6 +378,13 @@ test.describe('layoutChecks', () => {
     expect(cut((await run(page, table(560))).violations)).toEqual([])
   })
 
+  test('a row that folds into lines is measured line by line', async ({ page }) => {
+    const table = (width: number) =>
+      `<table style="inline-size:360px;border-spacing:0"><tr style="display:grid"><td>50 runs</td><td style="display:flex;gap:8px"><span style="inline-size:${width}px;${clip}">fix/674-playwright-jest-batch-and-the-second-branch-of-it</span><span>1 h ago</span></td><td>main</td></tr></table>`
+    expect(cut((await run(page, table(290))).violations)).toEqual([])
+    expect(cut((await run(page, table(200))).violations)).toHaveLength(1)
+  })
+
   test('a column that a bar fills is not empty', async ({ page }) => {
     const table = (bar: string) =>
       `<table style="table-layout:fixed;inline-size:600px;border-spacing:0"><colgroup><col style="inline-size:200px"><col></colgroup><tr><td style="${clip}">fix/674-playwright-jest-batch-and-the-second-branch-of-it-with-a-long-name-again-and-again</td><td><span ${bar} style="display:block;block-size:8px"></span></td></tr></table>`

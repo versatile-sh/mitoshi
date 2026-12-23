@@ -6,8 +6,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -17,6 +19,15 @@ const (
 	maxTypos   = 2
 )
 
+var (
+	unread     = regexp.MustCompile(`^invalid (?:boolean )?value (".*") for (?:flag )?-([^ :]+): parse error$`)
+	settings   = regexp.MustCompile(`\.(ya?ml|json)$`)
+	repository = regexp.MustCompile(`^[\w.-]+/[\w.-]+$`)
+	address    = regexp.MustCompile(`^https?://|^[\w-]+(\.[\w-]+)+(:\d+)?/?$|^localhost:\d+/?$`)
+	here       = regexp.MustCompile(`^(localhost|127(\.\d+){3}|\[::1\])(:\d+)?/?$`)
+	switches   = map[string]string{"true": "true", "yes": "true", "on": "true", "false": "false", "no": "false", "off": "false"}
+)
+
 // Command is the flags and the help of one command.
 type Command struct {
 	*flag.FlagSet
@@ -24,6 +35,7 @@ type Command struct {
 	examples     [][2]string
 	first        []string
 	leading      bool
+	stray        func(word string) string
 }
 
 // New returns the command name: words shows its arguments beside the flags, and about says in one sentence what it does.
@@ -52,7 +64,13 @@ func (c *Command) Leading() *Command {
 	return c
 }
 
-// Read parses args and returns the words that are not flags. When ok is false the command ends with code: somebody asked for the help, or a flag is wrong.
+// Stray sets what a command that takes no words answers to one; "" leaves the answer to the flags of the command.
+func (c *Command) Stray(answer func(word string) string) *Command {
+	c.stray = answer
+	return c
+}
+
+// Read parses args and returns the words that are not flags. When ok is false the command ends with code: somebody asked for the help, or the call is wrong.
 func (c *Command) Read(args []string, stdout, stderr io.Writer) (words []string, code int, ok bool) {
 	if len(args) > 0 && args[0] == Completing {
 		c.complete(stdout, args[1:])
@@ -66,11 +84,102 @@ func (c *Command) Read(args []string, stdout, stderr io.Writer) (words []string,
 			return nil, c.Misuse(stderr, c.explain(err)), false
 		}
 		if c.leading || c.NArg() == 0 {
-			return append(words, c.Args()...), 0, true
+			break
+		}
+		if at := len(args) - c.NArg(); at > 0 {
+			if wrong := c.apart(args[at-1], args[at]); wrong != "" {
+				return nil, c.Misuse(stderr, wrong), false
+			}
 		}
 		words = append(words, c.Arg(0))
 		args = c.Args()[1:]
 	}
+	own := strings.Fields(c.Name())[1:]
+	if n := len(own); c.words == "" && len(words) > n && slices.Equal(words[:n], own) {
+		return nil, c.Misuse(stderr, c.misplaced(words[n])), false
+	}
+	return append(words, c.Args()...), 0, true
+}
+
+func (c *Command) apart(before, word string) string {
+	f := c.Lookup(strings.TrimLeft(before, "-"))
+	want, known := switches[strings.ToLower(word)]
+	if f == nil || !known || before[0] != '-' {
+		return ""
+	}
+	if b, ok := f.Value.(interface{ IsBoolFlag() bool }); !ok || !b.IsBoolFlag() {
+		return ""
+	}
+	return fmt.Sprintf("the value of --%s goes behind an equals sign: --%[1]s=%s", f.Name, want)
+}
+
+func (c *Command) misplaced(word string) string {
+	if c.stray != nil {
+		if answer := c.stray(word); answer != "" {
+			return answer
+		}
+	}
+	for _, fit := range []struct {
+		flag  string
+		looks *regexp.Regexp
+	}{{"config", settings}, {"repo", repository}, {"server", address}} {
+		if c.Lookup(fit.flag) == nil || !fit.looks.MatchString(word) {
+			continue
+		}
+		if fit.flag == "server" {
+			word = Address(word)
+		}
+		return fmt.Sprintf("write the flag in front of it: --%s %s", fit.flag, word)
+	}
+	return fmt.Sprintf("it takes only flags, and %q is none.", word)
+}
+
+// Address returns the address of a server with its scheme: http on this machine, else https.
+func Address(word string) string {
+	switch {
+	case strings.Contains(word, "://"):
+		return word
+	case here.MatchString(word):
+		return "http://" + word
+	}
+	return "https://" + word
+}
+
+// Missing says which of flags a call leaves out, and "" when it has them all; "a|b" asks for one of the two.
+func (c *Command) Missing(flags ...string) string {
+	var asks []string
+	last := " and "
+	for _, ask := range flags {
+		var forms []string
+		given := false
+		for name := range strings.SplitSeq(ask, "|") {
+			value := c.Lookup(name).Value.String()
+			given = given || value != "" && value != "false"
+			forms = append(forms, c.form(name))
+		}
+		if given {
+			continue
+		}
+		if len(forms) > 1 {
+			last = ", and "
+		}
+		asks = append(asks, strings.Join(forms, " or "))
+	}
+	if n := len(asks); n > 1 {
+		asks = []string{strings.Join(asks[:n-1], ", ") + last + asks[n-1]}
+	}
+	if len(asks) == 0 {
+		return ""
+	}
+	return "it needs " + asks[0] + "."
+}
+
+func (c *Command) form(name string) string {
+	value, _ := describe(c.Lookup(name))
+	if value == "" {
+		return "--" + name
+	}
+	return "--" + name + " <" + value + ">"
 }
 
 // Misuse says what is wrong with the arguments and where the help is, and returns the exit code of a usage error.
@@ -90,9 +199,26 @@ func (c *Command) explain(err error) string {
 		return fmt.Sprintf("there is no flag --%s.", name)
 	}
 	if name, ok := strings.CutPrefix(text, "flag needs an argument: -"); ok {
-		return fmt.Sprintf("--%s needs a value.", name)
+		return "a value is missing: " + c.form(name)
+	}
+	if m := unread.FindStringSubmatch(text); m != nil {
+		return fmt.Sprintf("--%s takes %s, not %s.", m[2], takes(c.Lookup(m[2])), m[1])
 	}
 	return strings.NewReplacer("for flag -", "for --", "for -", "for --").Replace(text) + "."
+}
+
+func takes(f *flag.Flag) string {
+	if value, ok := f.Value.(flag.Getter); ok {
+		switch value.Get().(type) {
+		case bool:
+			return "true or false"
+		case time.Duration:
+			return "a time such as 15s, 10m or 2h"
+		case float64:
+			return "a number such as 0.5"
+		}
+	}
+	return "a whole number"
 }
 
 func (c *Command) help(w io.Writer) {
@@ -165,6 +291,14 @@ func flow(w io.Writer, line string, column int, text string) {
 		start = false
 	}
 	_, _ = fmt.Fprintln(w, line)
+}
+
+// Sentence returns the text of err with a period behind it, unless it ends with a question.
+func Sentence(err error) string {
+	if text := err.Error(); !strings.HasSuffix(text, "?") {
+		return text + "."
+	}
+	return err.Error()
 }
 
 // Choice is the error for a value that a flag or an argument does not take; known are the values it takes.

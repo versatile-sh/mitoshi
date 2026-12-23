@@ -16,10 +16,11 @@ type RequestShare struct {
 	Spent   int `json:"spent"`
 }
 
-// RequestBudget is what GitHub still accepts this hour from the credential in use; both parts are null without a credential or when GitHub sets no limit.
+// RequestBudget is what GitHub still accepts this hour from the credential in use. Both parts are null without a credential, and with NoLimit where GitHub counts no requests.
 type RequestBudget struct {
-	Rate  *github.RateStatus `json:"rate"`
-	Share *RequestShare      `json:"share"`
+	Rate    *github.RateStatus `json:"rate"`
+	Share   *RequestShare      `json:"share"`
+	NoLimit bool               `json:"no_limit,omitempty"`
 }
 
 func requestBudget(status func(context.Context) github.Status, gov *github.Governor) func(context.Context) RequestBudget {
@@ -27,12 +28,12 @@ func requestBudget(status func(context.Context) github.Status, gov *github.Gover
 		return nil
 	}
 	return func(ctx context.Context) RequestBudget {
-		rate := status(ctx).Rate
-		if rate == nil {
-			return RequestBudget{}
+		st := status(ctx)
+		if st.Rate == nil {
+			return RequestBudget{NoLimit: st.NoLimit}
 		}
 		spent := gov.Snapshot()
-		now := newestRate(*rate, spent)
+		now := newestRate(*st.Rate, spent)
 		return RequestBudget{Rate: &now, Share: &RequestShare{Percent: spent.Percent, Limit: now.Limit * spent.Percent / 100, Spent: spent.Spent}}
 	}
 }

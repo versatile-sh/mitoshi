@@ -285,26 +285,6 @@
   --pad-end: max(0px, calc(var(--pad-card) - var(--scrollbar, 0px)));
   scrollbar-gutter: stable;
 }
-@supports (animation-timeline: scroll()) {
-  .board:not([data-column], .gallery-view) .board-content .cell {
-    timeline-scope: --panel-end;
-  }
-  .board:not([data-column], .gallery-view) .board-content .cell > .cell-body {
-    scroll-timeline: --panel-end;
-  }
-  .board:not([data-column], .gallery-view) .board-content .cell::after {
-    position: absolute;
-    inset: auto 0 0;
-    block-size: 2.5rem;
-    background: linear-gradient(to bottom, transparent, var(--canvas));
-    content: '';
-    opacity: 0;
-    pointer-events: none;
-    animation: fade-end linear both;
-    animation-timeline: --panel-end;
-    animation-range: calc(100% - 2.5rem) 100%;
-  }
-}
 .board:not([data-column]) .cell-head {
   flex-wrap: nowrap;
 }

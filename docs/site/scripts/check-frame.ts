@@ -71,6 +71,16 @@ const crossed = `(() => {
   return found;
 })()`;
 
+const near = `(() => {
+  const words = [...document.querySelectorAll('.run-over :is(p, button)')].map((part) => part.getBoundingClientRect());
+  return [...document.querySelectorAll('.run-plot .row-time')].filter((time) => {
+    const box = time.getBoundingClientRect();
+    return words.some((other) => other.width && other.top < box.bottom && other.bottom > box.top && other.left - box.right > -1 && other.left - box.right < 16);
+  }).map((time) => time.textContent.trim());
+})()`;
+
+const unseen = `(() => [...document.querySelectorAll('.run-plot .row-time, .run-why')].filter((part) => getComputedStyle(part).opacity !== '1').map((part) => part.textContent.trim().slice(0, 40)))()`;
+
 const outside = `(() => {
   const wide = document.documentElement.clientWidth;
   const parts = [...document.querySelectorAll('.site-header :is(a, button)')].filter((part) => part.getClientRects().length && part.getBoundingClientRect().right > wide);
@@ -85,17 +95,30 @@ const same = (a: number, b: number) => Math.abs(a - b) < 0.1;
 const wrong: string[] = [];
 
 const awake = `Object.keys(document.querySelector('.site-header button') ?? {}).some((key) => key.startsWith('__react'))`;
+const whole = `[...document.querySelectorAll('[data-later] > *')].every((part) => part.style.contentVisibility === 'visible')`;
 
 async function open(url: string) {
   await view.cdp('Page.navigate', { url });
-  while (!(await inPage<boolean>(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete' && ${awake}`))) await Bun.sleep(50);
+  const late = Date.now() + 60_000;
+  while (!(await inPage<boolean>(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete' && ${awake} && ${whole}`))) {
+    if (Date.now() > late) throw new Error(`${url} is not whole after a minute`);
+    await Bun.sleep(50);
+  }
+  await inPage('new Promise((done) => requestAnimationFrame(() => setTimeout(done, 100)))');
   return inPage<string[]>('failures');
 }
 
+const watch = `const failures = [];
+addEventListener('error', ({ message }) => failures.push('an error, ' + message));
+addEventListener('DOMContentLoaded', () => {
+  const again = () => failures.push('the class of the root is written again, which makes the browser style every part of the page twice');
+  new MutationObserver(again).observe(document.documentElement, { attributeFilter: ['class'] });
+});`;
+
 await view.navigate('about:blank');
-await view.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `const failures = []; addEventListener('error', ({ message }) => failures.push(message))` });
+await view.cdp('Page.addScriptToEvaluateOnNewDocument', { source: watch });
 for (const [path, { left, right }] of Object.entries(pages)) {
-  for (const failure of await open(new URL(path, server.url).href)) wrong.push(`${path}: an error while React takes the page over, ${failure}`);
+  for (const failure of await open(new URL(path, server.url).href)) wrong.push(`${path}: while React takes the page over, ${failure}`);
   for (const width of widths) {
     for (const height of left === run.left ? [720, 900] : [900]) {
       await view.cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: false, deviceScaleFactor: 1 });
@@ -106,12 +129,21 @@ for (const [path, { left, right }] of Object.entries(pages)) {
       say('the divider of the menu has two different gaps', at.before, at.after);
       say('the text has two different gaps to the lines at its sides', at.after, at.ends);
       for (const pair of await inPage<string[]>(crossed)) wrong.push(`${path} at ${width} by ${height}: one lies on the other, ${pair}`);
+      for (const time of await inPage<string[]>(near)) wrong.push(`${path} at ${width} by ${height}: less than 16 px between a sentence and the time of a bar, ${time}`);
     }
   }
   for (const width of narrow) {
     await view.cdp('Emulation.setDeviceMetricsOverride', { width, height: 844, mobile: false, deviceScaleFactor: 1 });
     for (const part of await inPage<string[]>(outside)) wrong.push(`${path} at ${width}: wider than the window, ${part}`);
   }
+}
+
+await view.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+await view.cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, mobile: false, deviceScaleFactor: 1 });
+for (const language of languages) {
+  const path = pathIn(language, '/');
+  await open(new URL(path, server.url).href);
+  for (const part of await inPage<string[]>(unseen)) wrong.push(`${path}: with reduced motion the run does not show its end at once, "${part}" is missing`);
 }
 
 for (const line of wrong) console.error(line);

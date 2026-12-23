@@ -18,6 +18,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 )
 
 // TrendPoint is one completed run of a workflow with the durations of its jobs and steps.
@@ -137,6 +138,7 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 		}
 		panelRepos := s.panelReader(r, repos)
 		doc["dashboard"] = ac.Dashboard.For(panelRepos)
+		trail.Used(r.Context(), ExtensionsPiece, s.now())
 		if x := s.extensionsView(); x != nil {
 			doc["extensions"] = x
 		}
@@ -180,7 +182,7 @@ func (s *Handlers) unread(repos []string, listing bool) bool {
 		case !found:
 		case st.Stored > 0 || st.SyncedAt != nil || st.Problem != "":
 			return false
-		case st.Syncing:
+		case st.Syncing, st.PausedUntil != nil:
 			waiting = true
 		}
 	}
@@ -301,6 +303,7 @@ func (s *Handlers) Runs(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
 		return
 	}
+	s.listed(r.Context(), w, repo)
 	out := make([]model.RunSummary, 0, limit)
 	for _, rs := range inRange(s.runs(r.Context(), repo), since, until) {
 		if !model.OfWorkflow(rs.Workflow, workflow) {
@@ -324,8 +327,8 @@ func (s *Handlers) view(w http.ResponseWriter, r *http.Request, actions ...rbac.
 	return s.viewWith(w, r, httpx.PlainFail, actions...)
 }
 
-func (s *Handlers) viewOfJobs(w http.ResponseWriter, r *http.Request, fail httpx.FailFunc, actions ...rbac.Action) (model.RunView, bool) {
-	return s.viewWith(w, r.WithContext(model.WithoutSteps(r.Context())), fail, actions...)
+func (s *Handlers) viewOfPlan(w http.ResponseWriter, r *http.Request, actions ...rbac.Action) (model.RunView, bool) {
+	return s.viewWith(w, r.WithContext(trail.Without(r.Context())), httpx.PlainFail, actions...)
 }
 
 func (s *Handlers) viewWith(w http.ResponseWriter, r *http.Request, fail httpx.FailFunc, actions ...rbac.Action) (model.RunView, bool) {
@@ -465,6 +468,9 @@ func (s *Handlers) Trends(w http.ResponseWriter, r *http.Request) {
 		if list, err := s.deps.Source.ListRuns(r.Context(), repo, opt); err == nil {
 			add(list)
 		}
+	}
+	if len(runs) == 0 {
+		s.listed(r.Context(), w, repo)
 	}
 	points := make([]TrendPoint, 0, len(runs))
 	have := map[int64]struct{}{}

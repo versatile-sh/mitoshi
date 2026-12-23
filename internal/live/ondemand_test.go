@@ -3,10 +3,10 @@ package live
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
@@ -25,7 +25,7 @@ func (c *fakeClock) Now() time.Time          { return time.Unix(0, c.ns.Load()).
 func (c *fakeClock) Advance(d time.Duration) { c.ns.Add(int64(d)) }
 
 type countingGitHub struct {
-	*httptest.Server
+	url   string
 	mu    sync.Mutex
 	paths map[string]int
 }
@@ -33,12 +33,12 @@ type countingGitHub struct {
 func newCountingGitHub() *countingGitHub {
 	q := &quotaServer{limit: 5000, remaining: 5000, lowest: 5000, reset: time.Now().Add(time.Hour)}
 	c := &countingGitHub{paths: map[string]int{}}
-	c.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	c.url = serveInMemory(func(w http.ResponseWriter, r *http.Request) {
 		c.mu.Lock()
 		c.paths[r.URL.Path]++
 		c.mu.Unlock()
 		q.serve(w, r)
-	}))
+	})
 	return c
 }
 
@@ -60,7 +60,7 @@ func (c *countingGitHub) lists(repo string) int {
 
 func onDemandPoller(t *testing.T, gh *countingGitHub, clock *fakeClock, on bool, repos ...string) *Poller {
 	t.Helper()
-	opt := Options{Repos: repos, Source: github.NewSource(github.NewClient("tok", gh.URL)), Fast: time.Millisecond, Slow: time.Millisecond}
+	opt := Options{Repos: repos, Source: github.NewSource(github.NewClient("tok", gh.url)), Fast: time.Millisecond, Slow: time.Millisecond}
 	if on {
 		opt.OnDemand = func(string) bool { return true }
 	}
@@ -74,53 +74,54 @@ func onDemandPoller(t *testing.T, gh *countingGitHub, clock *fakeClock, on bool,
 var threeRepos = []string{"o/a", "o/b", "o/c"}
 
 func TestOnDemandReadsNothingOverAnIdleHourButBackgroundDoes(t *testing.T) {
-	gh := newCountingGitHub()
-	defer gh.Close()
-	clock := newFakeClock()
-	onDemandPoller(t, gh, clock, true, threeRepos...)
-	for range 60 {
-		clock.Advance(time.Minute)
-		time.Sleep(5 * time.Millisecond)
-	}
-	if n := gh.total(); n != 0 {
-		t.Fatalf("on-demand idle hour sent %d GitHub requests, want 0", n)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		gh := newCountingGitHub()
+		clock := newFakeClock()
+		onDemandPoller(t, gh, clock, true, threeRepos...)
+		for range 60 {
+			clock.Advance(time.Minute)
+			time.Sleep(5 * time.Millisecond)
+		}
+		if n := gh.total(); n != 0 {
+			t.Fatalf("on-demand idle hour sent %d GitHub requests, want 0", n)
+		}
 
-	bg := newCountingGitHub()
-	defer bg.Close()
-	onDemandPoller(t, bg, newFakeClock(), false, threeRepos...)
-	waitWithin(t, 2*time.Second, func() bool { return bg.total() > 0 })
-	t.Logf("background sent %d requests in the same idle window, on-demand sent 0", bg.total())
+		bg := newCountingGitHub()
+		onDemandPoller(t, bg, newFakeClock(), false, threeRepos...)
+		waitWithin(t, 2*time.Second, func() bool { return bg.total() > 0 })
+		t.Logf("background sent %d requests in the same idle window, on-demand sent 0", bg.total())
+	})
 }
 
 func TestRefreshSyncsOnlyTheAskedScopeOnceAndServesTheStoreWithinTheGap(t *testing.T) {
-	gh := newCountingGitHub()
-	defer gh.Close()
-	clock := newFakeClock()
-	p := onDemandPoller(t, gh, clock, true, threeRepos...)
-	ctx := context.Background()
+	synctest.Test(t, func(t *testing.T) {
+		gh := newCountingGitHub()
+		clock := newFakeClock()
+		p := onDemandPoller(t, gh, clock, true, threeRepos...)
+		ctx := context.Background()
 
-	st, ok := p.Refresh(ctx, "o/a")
-	if !ok || st.SyncedAt == nil || st.Stored == 0 {
-		t.Fatalf("refresh = %+v ok=%v", st, ok)
-	}
-	if got := gh.lists("o/a"); got != 1 {
-		t.Fatalf("list calls after one refresh = %d, want 1", got)
-	}
-	if gh.lists("o/b") != 0 || gh.lists("o/c") != 0 {
-		t.Fatal("refreshing one repository read another")
-	}
-	before := gh.total()
-	clock.Advance(time.Second)
-	p.Refresh(ctx, "o/a")
-	if gh.total() != before {
-		t.Fatalf("a refresh inside the gap sent %d requests", gh.total()-before)
-	}
-	clock.Advance(defaultMinGap)
-	p.Refresh(ctx, "o/a")
-	if got := gh.lists("o/a"); got != 2 {
-		t.Fatalf("list calls after the gap = %d, want 2", got)
-	}
+		st, ok := p.Refresh(ctx, "o/a")
+		if !ok || st.SyncedAt == nil || st.Stored == 0 {
+			t.Fatalf("refresh = %+v ok=%v", st, ok)
+		}
+		if got := gh.lists("o/a"); got != 1 {
+			t.Fatalf("list calls after one refresh = %d, want 1", got)
+		}
+		if gh.lists("o/b") != 0 || gh.lists("o/c") != 0 {
+			t.Fatal("refreshing one repository read another")
+		}
+		before := gh.total()
+		clock.Advance(time.Second)
+		p.Refresh(ctx, "o/a")
+		if gh.total() != before {
+			t.Fatalf("a refresh inside the gap sent %d requests", gh.total()-before)
+		}
+		clock.Advance(defaultMinGap)
+		p.Refresh(ctx, "o/a")
+		if got := gh.lists("o/a"); got != 2 {
+			t.Fatalf("list calls after the gap = %d, want 2", got)
+		}
+	})
 }
 
 type slowSource struct {
@@ -134,52 +135,55 @@ func (s slowSource) ListRuns(ctx context.Context, repo string, o model.ListOptio
 }
 
 func TestConcurrentRefreshesShareOneSync(t *testing.T) {
-	src := slowSource{fakeSource: newFakeSource(), release: make(chan struct{})}
-	src.setList(mkRun(1, model.StatusCompleted, 1))
-	clock := newFakeClock()
-	p := New(Options{Repos: []string{repo}, Source: src, OnDemand: func(string) bool { return true }})
-	p.v = fakeViewer{}
-	p.now = clock.Now
-	startPoller(t, p)
-	var wg sync.WaitGroup
-	for range 20 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			p.Refresh(context.Background(), repo)
-		}()
-	}
-	waitCond(t, func() bool {
-		r := p.repo(repo)
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		return r.syncing
+	synctest.Test(t, func(t *testing.T) {
+		src := slowSource{fakeSource: newFakeSource(), release: make(chan struct{})}
+		src.setList(mkRun(1, model.StatusCompleted, 1))
+		clock := newFakeClock()
+		p := New(Options{Repos: []string{repo}, Source: src, OnDemand: func(string) bool { return true }})
+		p.v = fakeViewer{}
+		p.now = clock.Now
+		startPoller(t, p)
+		var wg sync.WaitGroup
+		for range 20 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				p.Refresh(context.Background(), repo)
+			}()
+		}
+		waitCond(t, func() bool {
+			r := p.repo(repo)
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			return r.syncing
+		})
+		clock.Advance(time.Hour)
+		time.Sleep(50 * time.Millisecond)
+		close(src.release)
+		wg.Wait()
+		if n := src.listN.Load(); n != 1 {
+			t.Fatalf("20 concurrent refreshes made %d list calls, want 1", n)
+		}
 	})
-	clock.Advance(time.Hour)
-	time.Sleep(50 * time.Millisecond)
-	close(src.release)
-	wg.Wait()
-	if n := src.listN.Load(); n != 1 {
-		t.Fatalf("20 concurrent refreshes made %d list calls, want 1", n)
-	}
 }
 
 func TestAViewWithNoStoredDataSyncsOnceWithoutARefresh(t *testing.T) {
-	gh := newCountingGitHub()
-	defer gh.Close()
-	clock := newFakeClock()
-	p := onDemandPoller(t, gh, clock, true, threeRepos...)
-	for range 10 {
-		p.Runs("o/b")
-	}
-	waitCond(t, func() bool {
-		st, _ := p.Sync("o/b")
-		return st.SyncedAt != nil && !st.Syncing
+	synctest.Test(t, func(t *testing.T) {
+		gh := newCountingGitHub()
+		clock := newFakeClock()
+		p := onDemandPoller(t, gh, clock, true, threeRepos...)
+		for range 10 {
+			p.Runs("o/b")
+		}
+		waitCond(t, func() bool {
+			st, _ := p.Sync("o/b")
+			return st.SyncedAt != nil && !st.Syncing
+		})
+		time.Sleep(50 * time.Millisecond)
+		if gh.lists("o/b") != 1 || gh.lists("o/a") != 0 {
+			t.Fatalf("lists b=%d a=%d", gh.lists("o/b"), gh.lists("o/a"))
+		}
 	})
-	time.Sleep(50 * time.Millisecond)
-	if gh.lists("o/b") != 1 || gh.lists("o/a") != 0 {
-		t.Fatalf("lists b=%d a=%d", gh.lists("o/b"), gh.lists("o/a"))
-	}
 }
 
 func TestOnDemandWarmStartKeepsTheStoredSyncTime(t *testing.T) {
@@ -230,18 +234,20 @@ func TestBackgroundIdleHourCycleCountPerRepository(t *testing.T) {
 
 func TestAFailedFirstSyncDoesNotLeaveTheRepositorySyncingForever(t *testing.T) {
 	t.Parallel()
-	src := newFakeSource()
-	src.listErr = context.DeadlineExceeded
-	p := New(Options{Repos: []string{repo}, Source: src, OnDemand: func(string) bool { return true }})
-	startPoller(t, p)
-	p.Runs(repo)
-	waitCond(t, func() bool { return src.listN.Load() == 1 })
-	waitCond(t, func() bool { s, _ := p.Sync(repo); return !s.Syncing })
-	for range 5 {
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		src.listErr = context.DeadlineExceeded
+		p := New(Options{Repos: []string{repo}, Source: src, OnDemand: func(string) bool { return true }})
+		startPoller(t, p)
 		p.Runs(repo)
-	}
-	time.Sleep(50 * time.Millisecond)
-	if s, _ := p.Sync(repo); s.Syncing || src.listN.Load() != 1 {
-		t.Fatalf("syncing=%v lists=%d, want one failed attempt and no skeleton", s.Syncing, src.listN.Load())
-	}
+		waitCond(t, func() bool { return src.listN.Load() == 1 })
+		waitCond(t, func() bool { s, _ := p.Sync(repo); return !s.Syncing })
+		for range 5 {
+			p.Runs(repo)
+		}
+		time.Sleep(50 * time.Millisecond)
+		if s, _ := p.Sync(repo); s.Syncing || src.listN.Load() != 1 {
+			t.Fatalf("syncing=%v lists=%d, want one failed attempt and no skeleton", s.Syncing, src.listN.Load())
+		}
+	})
 }

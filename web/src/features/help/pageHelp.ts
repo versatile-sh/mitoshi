@@ -74,7 +74,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       {
         name: 'Trends',
-        text: 'How the runs ended, the share that failed, how long they took and how long they waited. The line is the usual duration (the median), and the band above it ends where the slowest 5% begin.',
+        text: 'How the runs ended, the share that failed, how long they took and how long they waited. Each of the three workflows that ran most has a line for its usual duration (the median); where there is only one workflow, a band above its line ends where the slowest 5% begin.',
       },
       {
         name: 'Health',
@@ -553,11 +553,11 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   trends: {
     title: 'Trends',
     summary:
-      'How long the workflows of every repository take, how often they succeed, and what changed since when.',
+      'How long the workflows of every repository take, how often they pass, and what changed since when.',
     panels: [
       {
         name: 'The four figures',
-        text: 'The usual duration, the duration the slowest 5% reach, the success rate and the finished runs, each next to the period before.',
+        text: 'The usual duration, the duration the slowest 5% reach, the success rate and the finished runs, each next to the period before. As on every page, the two durations count the runs that passed or failed at their first attempt.',
       },
       {
         name: 'Over time',

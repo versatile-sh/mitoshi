@@ -19,6 +19,7 @@ const (
 	forbiddenFor      = 10 * time.Minute
 	refusedCheckGap   = 10 * time.Minute
 	annotationsSettle = 2 * time.Minute
+	annotationsGap    = 10 * time.Minute
 	artifactsSettle   = 10 * time.Minute
 	logSettle         = 10 * time.Minute
 	quietGap          = time.Hour
@@ -243,7 +244,7 @@ func (c *Client) fromHeld(ctx context.Context, u string, mode readMode) (res rea
 		return readResult{}, false, nil
 	}
 	if mode == modeStale && !c.final(ctx, u, e) {
-		c.check(ctx, question{key: u, group: groupOf(ctx), repo: repo, at: e.at, gap: gapOf(ctx, e), ask: c.askAgain(ctx, u)})
+		c.check(ctx, question{key: u, group: groupOf(ctx), repo: repo, at: e.at, gap: gapOf(ctx, u, e), ask: c.askAgain(ctx, u)})
 		if c.behind.ended.Load() != checks {
 			if newer, held := c.lookup(ctx, u); held {
 				e = newer
@@ -252,7 +253,7 @@ func (c *Client) fromHeld(ctx context.Context, u string, mode readMode) (res rea
 	}
 	c.read(u, ReadCached)
 	res, err = c.answer(ctx, u, e)
-	trail.Used(ctx, u, res.at)
+	trail.Used(ctx, pieceOf(ctx, u), res.at)
 	return res, true, err
 }
 
@@ -278,15 +279,27 @@ func quietAfter(ctx context.Context, run model.Run) context.Context {
 	return quietSince(ctx, *run.CompletedAt)
 }
 
-func gapOf(ctx context.Context, e cacheEntry) time.Duration {
+func gapOf(ctx context.Context, raw string, e cacheEntry) time.Duration {
 	at, quiet := ctx.Value(quietKey{}).(time.Time)
 	switch {
 	case e.refused != nil:
 		return refusedCheckGap
+	case annotationsPath.MatchString(raw):
+		return annotationsGapOf(model.EndedAt(ctx), e.at)
 	case quiet && e.at.After(at):
 		return quietGap
 	}
 	return checkGap
+}
+
+func annotationsGapOf(ended, read time.Time) time.Duration {
+	switch {
+	case ended.IsZero():
+		return annotationsGap
+	case read.Before(ended):
+		return checkGap
+	}
+	return max(ended.Add(annotationsSettle).Sub(read), checkGap)
 }
 
 func (c *Client) answer(ctx context.Context, u string, e cacheEntry) (readResult, error) {

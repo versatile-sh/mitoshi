@@ -23,6 +23,16 @@ func vtc(ci []jobSpec) repoSpec {
 	for i, n := range []string{"golangci-lint", "vxlint", "actionlint"} {
 		lint[i].name = n
 	}
+	ci = missing(ci,
+		missSpec{job: "check", step: "Run jdx/mise-action", s: 71},
+		missSpec{job: "deps", step: "Run actions/setup-go", s: 19},
+		missSpec{job: "test-plan", step: "Run actions/setup-go", s: 23},
+		missSpec{job: "race-plan", step: "Run actions/setup-go", s: 24},
+		missSpec{job: "test-shard", step: "Run actions/setup-go", s: 22},
+		missSpec{job: "race", step: "Run actions/setup-go", s: 25},
+		missSpec{job: "test", step: "Run actions/setup-go", s: 18},
+		missSpec{job: "portability", on: "windows-latest", step: "Run actions/setup-go", s: 41},
+	)
 	return repoSpec{
 		name: "vtc",
 		workflows: []workflowSpec{

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/engine"
@@ -92,6 +93,11 @@ func (fakeViewer) Summary(run model.Run) model.RunSummary {
 	if n := float64(len(run.Jobs)); n > 0 {
 		row.MaxQueueS = &n
 	}
+	for _, j := range run.Jobs {
+		if j.Status == model.StatusCompleted {
+			row.JobsDone++
+		}
+	}
 	return row
 }
 
@@ -160,95 +166,103 @@ func waitFor(t *testing.T, cond func() bool) {
 
 func TestRunsEventOnlyWhenContentChanges(t *testing.T) {
 	t.Parallel()
-	src := newFakeSource()
-	src.setList(mkRun(1, model.StatusCompleted, 0))
-	p := start(t, src, 2*time.Millisecond, 4*time.Millisecond)
-	ch, cancel := p.Subscribe(repo, 0)
-	defer cancel()
-	e1 := next(t, ch)
-	rows, ok := e1.Data.([]model.RunSummary)
-	if e1.Type != model.EventRuns || !ok || len(rows) != 1 {
-		t.Fatalf("first event = %+v", e1)
-	}
-	quiet(t, ch, 40*time.Millisecond)
-	src.setList(mkRun(2, model.StatusCompleted, 0), mkRun(1, model.StatusCompleted, 0))
-	e2 := next(t, ch)
-	if e2.Seq <= e1.Seq || e2.Rev <= e1.Rev || len(e2.Data.([]model.RunSummary)) != 2 {
-		t.Fatalf("second event = %+v after %+v", e2, e1)
-	}
-	if got := p.Runs(repo); len(got) != 2 {
-		t.Fatalf("Runs = %d", len(got))
-	}
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		src.setList(mkRun(1, model.StatusCompleted, 0))
+		p := start(t, src, 2*time.Millisecond, 4*time.Millisecond)
+		ch, cancel := p.Subscribe(repo, 0)
+		defer cancel()
+		e1 := next(t, ch)
+		rows, ok := e1.Data.([]model.RunSummary)
+		if e1.Type != model.EventRuns || !ok || len(rows) != 1 {
+			t.Fatalf("first event = %+v", e1)
+		}
+		quiet(t, ch, 40*time.Millisecond)
+		src.setList(mkRun(2, model.StatusCompleted, 0), mkRun(1, model.StatusCompleted, 0))
+		e2 := next(t, ch)
+		if e2.Seq <= e1.Seq || e2.Rev <= e1.Rev || len(e2.Data.([]model.RunSummary)) != 2 {
+			t.Fatalf("second event = %+v after %+v", e2, e1)
+		}
+		if got := p.Runs(repo); len(got) != 2 {
+			t.Fatalf("Runs = %d", len(got))
+		}
+	})
 }
 
 func TestIntervalAdaptsToActiveRuns(t *testing.T) {
 	t.Parallel()
-	idle := newFakeSource()
-	idle.setList(mkRun(1, model.StatusCompleted, 0))
-	start(t, idle, 2*time.Millisecond, time.Hour)
-	busy := newFakeSource()
-	busy.setList(mkRun(1, model.StatusInProgress, 0))
-	start(t, busy, 2*time.Millisecond, time.Hour)
-	waitFor(t, func() bool { return busy.listN.Load() >= 5 })
-	if idle.listN.Load() != 1 {
-		t.Fatalf("idle polled %d times", idle.listN.Load())
-	}
+	synctest.Test(t, func(t *testing.T) {
+		idle := newFakeSource()
+		idle.setList(mkRun(1, model.StatusCompleted, 0))
+		start(t, idle, 2*time.Millisecond, time.Hour)
+		busy := newFakeSource()
+		busy.setList(mkRun(1, model.StatusInProgress, 0))
+		start(t, busy, 2*time.Millisecond, time.Hour)
+		waitFor(t, func() bool { return busy.listN.Load() >= 5 })
+		if idle.listN.Load() != 1 {
+			t.Fatalf("idle polled %d times", idle.listN.Load())
+		}
+	})
 }
 
 func TestViewRevAndCompletedOnce(t *testing.T) {
 	t.Parallel()
-	src := newFakeSource()
-	src.setList(mkRun(7, model.StatusInProgress, 1))
-	src.setRun(mkRun(7, model.StatusInProgress, 1))
-	p := start(t, src, 2*time.Millisecond, 4*time.Millisecond)
-	v, err := p.View(context.Background(), repo, 7, 0)
-	if err != nil || v.Rev != 1 {
-		t.Fatalf("view rev=%d err=%v", v.Rev, err)
-	}
-	ch, cancel := p.Subscribe(repo, 7)
-	defer cancel()
-	first := next(t, ch)
-	if first.Type != model.EventRunView || first.Rev != 1 {
-		t.Fatalf("snapshot = %s rev %d", first.Type, first.Rev)
-	}
-	quiet(t, ch, 40*time.Millisecond)
-	if v2, _ := p.View(context.Background(), repo, 7, 0); v2.Rev != 1 {
-		t.Fatalf("rev moved without change: %d", v2.Rev)
-	}
-	src.setRun(mkRun(7, model.StatusInProgress, 2))
-	if e := next(t, ch); e.Type != model.EventRunView || e.Rev != 2 {
-		t.Fatalf("event = %s rev %d", e.Type, e.Rev)
-	}
-	done := mkRun(7, model.StatusCompleted, 2)
-	done.Conclusion = model.ConclusionSuccess
-	src.setRun(done)
-	var types []string
-	for len(types) < 2 {
-		types = append(types, next(t, ch).Type)
-	}
-	if types[0] != model.EventRunView || types[1] != model.EventRunCompleted {
-		t.Fatalf("types = %v", types)
-	}
-	waitFor(t, func() bool {
-		n := src.getN.Load()
-		time.Sleep(20 * time.Millisecond)
-		return src.getN.Load() == n
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		src.setList(mkRun(7, model.StatusInProgress, 1))
+		src.setRun(mkRun(7, model.StatusInProgress, 1))
+		p := start(t, src, 2*time.Millisecond, 4*time.Millisecond)
+		v, err := p.View(context.Background(), repo, 7, 0)
+		if err != nil || v.Rev != 1 {
+			t.Fatalf("view rev=%d err=%v", v.Rev, err)
+		}
+		ch, cancel := p.Subscribe(repo, 7)
+		defer cancel()
+		first := next(t, ch)
+		if first.Type != model.EventRunView || first.Rev != 1 {
+			t.Fatalf("snapshot = %s rev %d", first.Type, first.Rev)
+		}
+		quiet(t, ch, 40*time.Millisecond)
+		if v2, _ := p.View(context.Background(), repo, 7, 0); v2.Rev != 1 {
+			t.Fatalf("rev moved without change: %d", v2.Rev)
+		}
+		src.setRun(mkRun(7, model.StatusInProgress, 2))
+		if e := next(t, ch); e.Type != model.EventRunView || e.Rev != 2 {
+			t.Fatalf("event = %s rev %d", e.Type, e.Rev)
+		}
+		done := mkRun(7, model.StatusCompleted, 2)
+		done.Conclusion = model.ConclusionSuccess
+		src.setRun(done)
+		var types []string
+		for len(types) < 2 {
+			types = append(types, next(t, ch).Type)
+		}
+		if types[0] != model.EventRunView || types[1] != model.EventRunCompleted {
+			t.Fatalf("types = %v", types)
+		}
+		waitFor(t, func() bool {
+			n := src.getN.Load()
+			time.Sleep(20 * time.Millisecond)
+			return src.getN.Load() == n
+		})
+		quiet(t, ch, 30*time.Millisecond)
+		if v3, _ := p.View(context.Background(), repo, 7, 0); v3.Run.Status != model.StatusCompleted {
+			t.Fatalf("cached view status = %s", v3.Run.Status)
+		}
 	})
-	quiet(t, ch, 30*time.Millisecond)
-	if v3, _ := p.View(context.Background(), repo, 7, 0); v3.Run.Status != model.StatusCompleted {
-		t.Fatalf("cached view status = %s", v3.Run.Status)
-	}
 }
 
 func TestTouchRefreshesImmediately(t *testing.T) {
 	t.Parallel()
-	src := newFakeSource()
-	src.setList(mkRun(1, model.StatusCompleted, 0))
-	p := start(t, src, time.Hour, time.Hour)
-	waitFor(t, func() bool { return src.listN.Load() == 1 })
-	src.setList(mkRun(1, model.StatusCompleted, 0), mkRun(2, model.StatusQueued, 0))
-	p.Touch(repo, 0)
-	waitFor(t, func() bool { return len(p.Runs(repo)) == 2 })
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		src.setList(mkRun(1, model.StatusCompleted, 0))
+		p := start(t, src, time.Hour, time.Hour)
+		waitFor(t, func() bool { return src.listN.Load() == 1 })
+		src.setList(mkRun(1, model.StatusCompleted, 0), mkRun(2, model.StatusQueued, 0))
+		p.Touch(repo, 0)
+		waitFor(t, func() bool { return len(p.Runs(repo)) == 2 })
+	})
 }
 
 type limitErr struct{ reset time.Time }
@@ -258,67 +272,73 @@ func (e limitErr) RateLimitReset() time.Time { return e.reset }
 
 func TestRateLimitBacksOffAndKeepsLastGood(t *testing.T) {
 	t.Parallel()
-	src := newFakeSource()
-	src.setList(mkRun(1, model.StatusInProgress, 0))
-	p := start(t, src, 2*time.Millisecond, 2*time.Millisecond)
-	waitFor(t, func() bool { return len(p.Runs(repo)) == 1 })
-	src.setListErr(limitErr{reset: time.Now().Add(150 * time.Millisecond)})
-	waitFor(t, func() bool {
-		r := p.repos[repo]
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		return r.until.After(time.Now())
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		src.setList(mkRun(1, model.StatusInProgress, 0))
+		p := start(t, src, 2*time.Millisecond, 2*time.Millisecond)
+		waitFor(t, func() bool { return len(p.Runs(repo)) == 1 })
+		src.setListErr(limitErr{reset: time.Now().Add(150 * time.Millisecond)})
+		waitFor(t, func() bool {
+			r := p.repos[repo]
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			return r.until.After(time.Now())
+		})
+		n := src.listN.Load()
+		time.Sleep(100 * time.Millisecond)
+		if src.listN.Load() != n {
+			t.Fatalf("polled during backoff: %d -> %d", n, src.listN.Load())
+		}
+		if len(p.Runs(repo)) != 1 {
+			t.Fatal("last good state lost")
+		}
+		src.setListErr(nil)
+		waitFor(t, func() bool { return src.listN.Load() > n })
 	})
-	n := src.listN.Load()
-	time.Sleep(60 * time.Millisecond)
-	if src.listN.Load() != n {
-		t.Fatalf("polled during backoff: %d -> %d", n, src.listN.Load())
-	}
-	if len(p.Runs(repo)) != 1 {
-		t.Fatal("last good state lost")
-	}
-	src.setListErr(nil)
-	waitFor(t, func() bool { return src.listN.Load() > n })
 }
 
 func TestUnwatchAfterIdle(t *testing.T) {
 	t.Parallel()
-	src := newFakeSource()
-	src.setRun(mkRun(5, model.StatusCompleted, 0))
-	p := start(t, src, 2*time.Millisecond, 2*time.Millisecond, func(p *Poller) { p.unwatchAfter = 20 * time.Millisecond })
-	if _, err := p.View(context.Background(), repo, 5, 0); err != nil {
-		t.Fatal(err)
-	}
-	count := func() int {
-		r := p.repos[repo]
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		return len(r.watches)
-	}
-	if count() != 1 {
-		t.Fatalf("watches = %d", count())
-	}
-	waitFor(t, func() bool { return count() == 0 })
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		src.setRun(mkRun(5, model.StatusCompleted, 0))
+		p := start(t, src, 2*time.Millisecond, 2*time.Millisecond, func(p *Poller) { p.unwatchAfter = 20 * time.Millisecond })
+		if _, err := p.View(context.Background(), repo, 5, 0); err != nil {
+			t.Fatal(err)
+		}
+		count := func() int {
+			r := p.repos[repo]
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			return len(r.watches)
+		}
+		if count() != 1 {
+			t.Fatalf("watches = %d", count())
+		}
+		waitFor(t, func() bool { return count() == 0 })
+	})
 }
 
 func TestSubscribedRunStaysWatched(t *testing.T) {
 	t.Parallel()
-	src := newFakeSource()
-	src.setRun(mkRun(5, model.StatusCompleted, 0))
-	p := start(t, src, 2*time.Millisecond, 2*time.Millisecond, func(p *Poller) { p.unwatchAfter = 10 * time.Millisecond })
-	ch, cancel := p.Subscribe(repo, 5)
-	if e := next(t, ch); e.Type != model.EventRunView {
-		t.Fatalf("event = %s", e.Type)
-	}
-	time.Sleep(50 * time.Millisecond)
-	r := p.repos[repo]
-	r.mu.Lock()
-	n := len(r.watches)
-	r.mu.Unlock()
-	if n != 1 {
-		t.Fatalf("watch dropped while subscribed: %d", n)
-	}
-	cancel()
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		src.setRun(mkRun(5, model.StatusCompleted, 0))
+		p := start(t, src, 2*time.Millisecond, 2*time.Millisecond, func(p *Poller) { p.unwatchAfter = 10 * time.Millisecond })
+		ch, cancel := p.Subscribe(repo, 5)
+		if e := next(t, ch); e.Type != model.EventRunView {
+			t.Fatalf("event = %s", e.Type)
+		}
+		time.Sleep(50 * time.Millisecond)
+		r := p.repos[repo]
+		r.mu.Lock()
+		n := len(r.watches)
+		r.mu.Unlock()
+		if n != 1 {
+			t.Fatalf("watch dropped while subscribed: %d", n)
+		}
+		cancel()
+	})
 }
 
 func TestSubscribeCancelIdempotentAndCloses(t *testing.T) {

@@ -146,7 +146,7 @@ func (c *Client) check(ctx context.Context, q question) {
 			go c.answerBehind()
 		}
 	}
-	trail.Checking(ctx, q.key)
+	trail.Checking(ctx, pieceOf(ctx, q.key))
 }
 
 func (b *behind) dueLocked(q question, now time.Time) bool {
@@ -186,12 +186,13 @@ func (c *Client) answerBehind() {
 		b.ended.Add(1)
 		b.mu.Unlock()
 		c.tell(context.Background(), q.repo, q.key, found)
+		c.endsChecked(q, found)
 		c.tellOvertaken(q.repo, q.key, q.group, began)
 	}
 }
 
 func (c *Client) tellOvertaken(repo, key, group string, asked time.Time) {
-	for _, piece := range []string{key, group} {
+	for _, piece := range []string{key, group, endsOf(key)} {
 		if piece != "" && !asked.IsZero() && c.behind.marked(piece, asked) {
 			c.tell(context.Background(), repo, piece, trail.Changed)
 		}

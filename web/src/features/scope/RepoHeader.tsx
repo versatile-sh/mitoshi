@@ -41,7 +41,7 @@ export const RepoHeader = ({ repo }: { repo: string }) => {
             <span className="head-fact">
               <StatusIcon status={last.status} conclusion={last.conclusion} size={14} />
               <RouteLink className="goes" to={runLink(last)}>
-                Last run <RelativeTime at={last.created_at} now={now} />
+                Last run <RelativeTime at={last.created_at} now={now} short={!roomy} />
               </RouteLink>
             </span>
           ) : null}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -14,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/outbound"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
@@ -70,14 +72,17 @@ func (h *httpPusher) Push(ctx context.Context, ref model.RunRef, samples []model
 
 // ValidateServer accepts only loopback server URLs so nothing of a local run leaves the machine.
 func ValidateServer(raw string) (string, error) {
+	if at := cli.Address(raw); at != raw && strings.HasPrefix(at, "http://") {
+		return "", errors.New("--server takes the whole address: --server " + at)
+	}
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return "", fmt.Errorf("--server must be an http URL on 127.0.0.1")
+		return "", errors.New("--server takes the address of a server on this machine, such as " + DefaultServer)
 	}
 	host := u.Hostname()
 	ip := net.ParseIP(host)
 	if host != "localhost" && (ip == nil || !ip.IsLoopback()) {
-		return "", fmt.Errorf("--server must be a loopback address, got %q", host)
+		return "", fmt.Errorf("--server takes the address of a server on this machine, such as %s, not of %s", DefaultServer, host)
 	}
 	return strings.TrimRight(u.String(), "/"), nil
 }

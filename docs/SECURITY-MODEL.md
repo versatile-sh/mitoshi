@@ -38,7 +38,7 @@ Titles, names of tests, error text and log lines are free text of other people. 
 
 ## Token handling
 
-- In local mode the token lives in the process. The browser talks to the local server; it never receives the token, and the server never echoes it.
+- In local mode the token lives in the process. The browser talks to the local server; it never receives the token, and the server never echoes it. The token goes into the requests to its own GitHub and nowhere else. Tests put a made-up token through failing requests and search every output, every answer and every file for it, also after a crash (`TestACommandThatFailsNeverSaysTheTokenOfTheGitHubCLI`, `TestAServerWhoseGitHubFailsNeverSaysTheTokenOfTheGitHubCLI`, `TestACrashNeverPrintsTheTokenOfTheGitHubCLI`).
 - In server mode the App private key is read from a file, and installation tokens are minted in memory and expire in an hour. The webhook secret and the client secret come from an environment variable or a file; a configuration that holds a secret itself is refused (`TestParseConfigRefusesLiteralSecrets`). None is written to the store, to logs or to error messages.
 - A person signs in with GitHub or with the sign-in provider of the company. The decision about a repository is cached for up to 60 seconds. A live event stream checks access when it opens and again at every ping, 15 seconds apart (`TestStreamEndsWhenTheSessionIsRevoked`).
 - The OIDC token of a job is checked for its signature, issuer, audience and end, and it says which repository, run and attempt the samples belong to. A sample that names another run is refused (`TestIngestOIDC`). The sampler supplies the job ID, and a job that is not part of the run is refused. Webhooks use constant-time HMAC verification.

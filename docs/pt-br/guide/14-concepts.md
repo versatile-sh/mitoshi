@@ -39,7 +39,7 @@ Uma **divisão desigual** (shard imbalance) é quando várias máquinas dividem 
 
 ## Tempo de costume e execuções mais lentas
 
-O **tempo de costume** (usual time, a mediana, `p50`) é o do meio quando você põe os tempos em ordem. De 4, 5, 5, 6 e 20 minutos, é 5. Uma execução muito lenta não mexe nele; uma média diria 8. Uma execução é comparada com as 10 últimas que deram certo no mesmo workflow e na mesma branch, e com menos de 5 não há com o que comparar. Em uma página com um intervalo de tempo, ele é o do meio entre as execuções daquele intervalo.
+O **tempo de costume** (usual time, a mediana, `p50`) é o do meio quando você põe os tempos em ordem. De 4, 5, 5, 6 e 20 minutos, é 5. Uma execução muito lenta não mexe nele; uma média diria 8. Uma execução é comparada com as 10 últimas que deram certo no mesmo workflow e na mesma branch, e com menos de 5 não há com o que comparar. Em uma página com um intervalo de tempo, ele é o do meio entre as execuções daquele intervalo que passaram ou falharam na primeira tentativa.
 
 As **5% mais lentas** (slowest 5%, o percentil 95, `p95`) começam no tempo que 95 de cada 100 execuções não passaram. Quando ele diz 14 minutos e o tempo de costume é 5, quase todo mundo espera uns 5 minutos, e uma pessoa em cada vinte espera 14 ou mais.
 

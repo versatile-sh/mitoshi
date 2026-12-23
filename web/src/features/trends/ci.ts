@@ -1,3 +1,4 @@
+import { duration, plural } from '../../lib/format'
 import { ratesOver } from '../../lib/rates'
 import { refClassOf } from '../../lib/refClass'
 import { DEPENDABOT, streamOf, updateOf } from '../../lib/workflow'
@@ -130,14 +131,17 @@ export const timeToGreen = (runs: RunSummary[]): TimeToGreen => {
   }
 }
 
-/** Plain-words reading of a time-to-green result: how many recoveries it is the middle one of, or why there is none yet. */
-export const greenReading = (g: TimeToGreen): string => {
-  const still = g.open > 0 ? ` · ${g.open} still red` : ''
-  if (g.runs === 0) return NO_RESULT
-  if (g.enough) return `The middle one of ${g.closed} recoveries${still}`
-  if (g.closed === 0 && g.open === 0) return 'The branch was never red in this range'
-  if (g.closed === 0) return `No recovery yet · ${g.open} still red`
-  return `Only ${g.closed} recovery so far, it needs ${MIN_EPISODES}${still}`
+/** A time to green on a tile: the time, or in two words how the default branches stand while there is none, with what it was read from. */
+export const greenTile = (g: TimeToGreen): { sub: string } & ({ value: string } | { words: string }) => {
+  const still = g.open > 0 ? `, ${g.open} still red` : ''
+  if (g.runs === 0) return { value: 'n/a', sub: NO_RESULT }
+  if (g.enough)
+    return { value: duration(g.medianS), sub: `The middle one of ${g.closed} recoveries${still}` }
+  if (g.closed > 0)
+    return { value: 'n/a', sub: `Only ${g.closed} recovery so far, it needs ${MIN_EPISODES}${still}` }
+  return g.open > 0
+    ? { words: 'Still red', sub: `${plural(g.open, 'workflow')} did not pass again yet` }
+    : { words: 'Never red', sub: 'No default branch failed in this range' }
 }
 
 export type FlakyWorkflow = { workflow: string; flaky: number; finished: number; ratePct: number }

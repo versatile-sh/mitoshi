@@ -160,7 +160,7 @@
   }
   .cause-reach,
   .is-run .cause-reach {
-    grid-template-columns: minmax(0, 7rem);
+    grid-template-columns: fit-content(7rem);
     gap: 0;
     align-content: start;
     padding-block-start: var(--space-2);

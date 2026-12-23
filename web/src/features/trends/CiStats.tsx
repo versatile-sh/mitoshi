@@ -4,7 +4,7 @@ import { useNow } from '../../lib/now'
 import { outOf } from '../../lib/rates'
 import type { RunSummary } from '../../model/types'
 import { Stat, type SeeAll } from '../../ui'
-import { defaultHealth, greenReading, inFlightOf, timeToGreen } from './ci'
+import { defaultHealth, greenTile, inFlightOf, timeToGreen } from './ci'
 import './ci.css'
 
 export type CiStatsProps = {
@@ -32,11 +32,10 @@ export const CiStats = ({ runs, loading, idPrefix, stale = false, flight: flight
       : health.red
         ? `${outOf(health.green, { of: health.finished })}, failing for ${redFor}`
         : outOf(health.green, { of: health.finished })
-  const greenSub = greenReading(green)
   const inFlight = flight.queued + flight.running
   const flightSub = `${flight.running} running · ${flight.queued} queued`
-  const healthValue = health.ratePct === null ? '–' : pct(health.ratePct, 1)
-  const greenValue = green.enough ? duration(green.medianS) : '–'
+  const healthValue = health.ratePct === null ? 'n/a' : pct(health.ratePct, 1)
+  const { sub: greenSub, ...greenIs } = greenTile(green)
   return (
     <>
       <Stat
@@ -53,11 +52,11 @@ export const CiStats = ({ runs, loading, idPrefix, stale = false, flight: flight
       <Stat
         id={`${idPrefix}-green`}
         title="Time to green"
-        info="How long the default branch stays red: from the first failed run of a workflow to the next successful one. The middle one of the red times that ended in the range."
-        value={loading ? '–' : greenValue}
+        info="How long the default branch stays red: from the first failed run of a workflow to the next one that passed. The middle one of the red times that ended in the range."
+        {...(loading ? {} : greenIs)}
         sub={loading ? '' : <Sub>{greenSub}</Sub>}
         stale={stale}
-        menu={{ data: { title: 'Time to green', value: greenValue, detail: greenSub, ...green } }}
+        menu={{ data: { title: 'Time to green', ...greenIs, detail: greenSub, ...green } }}
       />
       <Stat
         id={`${idPrefix}-flight`}

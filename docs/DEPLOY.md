@@ -351,8 +351,27 @@ Set the variable before `mitoshi serve` (at least 16 bytes) or the endpoint answ
 - Leave `oidc.issuer` out. The server then takes the one that signs the tokens of jobs on that GitHub: `https://<ghes-host>/_services/token`, or `https://token.actions.<name>.ghe.com`. It refuses to start with the issuer of github.com beside another GitHub, because a job of anybody on github.com could then send measurements for a repository of the same name. Keep `oidc.audience` equal to the `audience` input of the sampler action (default `mitoshi`).
 - Register the App on the GHES instance, not on github.com. The server needs egress to the GHES host instead of `api.github.com`: change `networkPolicy.githubCIDRs` accordingly.
 - A GHES version older than the one that introduced OIDC for Actions cannot use the OIDC sample relay; use the `checkrun` relay.
-- The relay `none` shows nothing on GHES: it hands the measurements over in an artifact, and the action that uploads it (`actions/upload-artifact` from version 4 on) does not work there. Use `otlp` or `checkrun`.
+- An Enterprise Server counts no requests until its administrator sets a limit. The dashboard then says **No limit** where it shows a number with github.com, and `github.budget_percent` has no effect. `mitoshi serve` still reads the repositories that it found slowly enough for `--api-budget`.
+- The commands `serve`, `watch`, `tui`, `analyze`, `mcp` and `doctor` take the same address with `--api-url`. In a job they know it by themselves. They ask the `gh` CLI for the token of that GitHub and of no other, so sign in there once: `gh auth login --hostname <ghes-host>`.
 - People and organizations have their initials in place of a picture. Mitoshi asks github.com for pictures only when it works with github.com, so no name leaves your network.
+- Version 3.19, the oldest that GitHub supports, has all that Mitoshi asks for, with one exception: it does not say how much a repository may keep in caches. The page **Caches** then counts with 10 GB and calls it the usual limit. This was compared on 2026-12-23 with the description that GitHub publishes of the REST and GraphQL API of that version, not with a running server.
+
+### What your workflows need there
+
+The examples in these guides are written for github.com. On an Enterprise Server some of the things that they name are missing or older:
+
+| In a workflow | On an Enterprise Server |
+| --- | --- |
+| `runs-on: ubuntu-latest` | GitHub runs no machines for it. Write the label of your own runners |
+| `versatile-sh/mitoshi/action` | The server has to hold this repository, and `actions/cache`, `actions/setup-go` and `actions/upload-artifact` at the commits that `action/action.yml` names. The runner fetches all of them before the first step of a job, also the ones that the job does not use, and the job stops when one is missing. Without GitHub Connect copy them with [`actions-sync`](https://github.com/actions/actions-sync), or [do without the action](guide/04-sampler-action.md#without-the-action) |
+| The relay `none` of the action | It hands the measurements over in an artifact, and the version of `actions/upload-artifact` in the action does not work there. The upload fails, the job goes on, and Mitoshi shows no measurements. Use the relay `otlp` or `checkrun`: with them the measurements arrive while the job runs, without an artifact |
+| `version` of the action | The program comes from github.com. Without a way there put it into the image of your runners and leave `version` out: then nothing is downloaded |
+| `setup-go: "true"`, `actions/setup-go` and `go install` | Go comes from the tool cache of the runner, else from github.com or go.dev, and the modules come from `GOPROXY` |
+| `job.check_run_id` | Empty with an older server or runner. The sampler then looks for its job by the name of the runner, which needs `actions: read` under `permissions` |
+| `actions/upload-artifact@v4` | Write `actions/upload-artifact@v3.2.2`. Mitoshi reads the test reports of both |
+| `actions/download-artifact@v4` | Write `actions/download-artifact@v3` |
+
+`actions/checkout` comes with the server.
 
 ## Without internet access
 
@@ -365,18 +384,49 @@ What the server has to reach:
 | The host of `github.api_url` | Always |
 | With github.com also `github.com` | Sign-in with GitHub |
 | With github.com also `token.actions.githubusercontent.com` | The keys of the tokens with which jobs send their measurements (relay `otlp`) |
-| With github.com also `*.blob.core.windows.net` and `*.actions.githubusercontent.com` | Logs, reports and artifacts: GitHub answers with an address there |
+| With github.com also `*.blob.core.windows.net` and `*.actions.githubusercontent.com` | Logs, reports and artifacts: GitHub answers with an address there. An Enterprise Server can answer with an address of the storage that its administrator gave to Actions |
 | Your Postgres | With a `postgres://` store |
 | The issuer of a sign-in provider and the addresses that it names | Sign-in with that provider |
 | What you set up in `audit.streams`, `platform.blobs.s3` and `ai.providers`, and the channels and exports of `mitoshi.yaml` | Only what you set up |
 
-The links from the dashboard to these pages lead to github.com. In a closed network read them in the folder `docs/` of the version that you run.
+### What to carry over
+
+| For | Carry over | Proof on the other side |
+| --- | --- | --- |
+| The server | The image, by its digest. With the backup job also the official image `postgres` | Your registry shows the digest that you verified |
+| The installation | The tag as one file of Git. It holds the chart, the Compose files, the action and these pages in `docs/` | The commit is the one that you reviewed |
+| Runners, and people who use the commands | The archive of the program, `checksums.txt`, `mitoshi_<version>_provenance.sigstore.json` and `trusted_root.jsonl`. For the check also the `gh` CLI | `gh attestation verify` and `sha256sum` |
+| Workflows with the action, on an Enterprise Server | The repositories that [your workflows need](#what-your-workflows-need-there) | A workflow names a commit, and the commit names the content |
+
+On a machine with internet access [verify the release](VERIFY.md) and stay in the folder that this page makes. It holds the files of the release. Add the other three:
+
+```bash
+git -C .. bundle create "$PWD/mitoshi.bundle" "$tag"
+gh attestation trusted-root > trusted_root.jsonl
+skopeo copy --all --preserve-digests "docker://$subject" dir:image
+printf '%s\n' "$commit" "$digest"
+```
+
+Carry the folder over. Write the commit and the digest down and take them there on another way. In the closed network, in the same folder:
+
+```bash
+VERSION=1.2.3
+git clone --branch "v$VERSION" mitoshi.bundle mitoshi
+commit=$(git -C mitoshi rev-parse HEAD)
+gh attestation verify checksums.txt --hostname github.com -R versatile-sh/mitoshi \
+  --signer-workflow versatile-sh/mitoshi/.github/workflows/release.yml \
+  --source-ref "refs/tags/v$VERSION" --source-digest "$commit" \
+  --bundle "mitoshi_${VERSION}_provenance.sigstore.json" --custom-trusted-root trusted_root.jsonl
+sha256sum --check --strict checksums.txt
+skopeo copy --all --preserve-digests dir:image "docker://registry.example.com/mitoshi:$VERSION"
+printf '%s\n' "$commit" "$(skopeo inspect --format '{{.Digest}}' "docker://registry.example.com/mitoshi:$VERSION")"
+```
+
+The last command prints both again, and they have to be the ones that you wrote down. `trusted_root.jsonl` holds the public keys behind the signatures. Fetch it again with each release, because these keys change; a key that was withdrawn later is not noticed without internet access. GitHub explains [this check](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/verify-attestations-offline).
 
 ### Images from your own registry
 
-1. On a machine with internet access [verify the image](VERIFY.md#container-image) and keep its digest.
-2. Copy it into your registry with a tool that keeps the digest, such as `skopeo copy --preserve-digests`. When no machine reaches both sides, an OCI archive carries it over. The pod then runs exactly what you verified.
-3. Take the folder `deploy/helm/mitoshi` of the same version. It needs no other chart.
+The pod runs exactly the image that you verified when the values name its digest. The chart is in `deploy/helm/mitoshi` of the tag and needs no other chart.
 
 ```yaml
 image:
@@ -410,7 +460,7 @@ The chart lets the server out to public addresses on port 443 only. A proxy, and
 
 ### Runners without internet access
 
-Put the program `mitoshi` into the image of your runners and call it in the workflow, without the action: see [Without the action](guide/04-sampler-action.md#without-the-action).
+Put the program `mitoshi` into the image of your runners and call it in the workflow, without the action: see [Without the action](guide/04-sampler-action.md#without-the-action). The action downloads nothing either when it finds `mitoshi` on the `PATH` and has no `version`.
 
 ### Check it
 
@@ -419,6 +469,54 @@ kubectl exec deploy/mitoshi-mitoshi -- /mitoshi auth check --config /etc/mitoshi
 ```
 
 It opens the address of every sign-in provider and the keys of the tokens of jobs from where the server runs, and says what to fix.
+
+### Prove that it asks nobody else
+
+1. Let the server go out through a proxy that notes every host, use the dashboard for a day, and compare the list with [what the server has to reach](#without-internet-access). Postgres and a syslog stream do not take the proxy; both stand in your configuration.
+2. Close every other way out, with `networkPolicy` of the chart or with your firewall. Everything has to go on as before.
+3. Look at the policy that comes with every page. It lets the browser load scripts, fonts and data from this server only, and pictures from github.com only when Mitoshi works with github.com:
+
+```sh
+curl -sI https://mitoshi.example.com/ | grep -i content-security-policy
+```
+
+4. Run the test that is named above, in the source of your version. It needs Go and an empty Postgres:
+
+```sh
+MITOSHI_TEST_POSTGRES_DSN="$DSN" go test -count=1 -run TestAServerInAClosedNetworkAsksOnlyWhomItsConfigurationNames ./internal/server
+```
+
+### Addresses that stay unused
+
+The program and its pages hold these addresses of the internet. In a closed network with a GitHub of your own nobody asks them, unless you set up what the second column names. `TestEveryOutsideAddressIsInTheGuide` (`internal/repohygiene/outside_test.go`) keeps the list complete.
+
+| Address | Who would ask it, and when |
+| --- | --- |
+| `api.github.com` | The server and the commands, without another address of the API |
+| `github.com` | The server for the sign-in with GitHub and the browser for pictures, both only when Mitoshi works with github.com. A person who follows a link to these pages |
+| `token.actions.githubusercontent.com` | The server for the keys of the tokens of jobs, when it works with github.com |
+| `avatars.githubusercontent.com` | The browser for pictures, when Mitoshi works with github.com |
+| `login.microsoftonline.com`, `accounts.google.com`, `oauth.id.jumpcloud.com`, `gitlab.com`, `cognito-idp.<region>.amazonaws.com` | The server and the browser, with a sign-in provider of that kind |
+| `api.anthropic.com` | The server, with a provider of the kind `anthropic` in `ai.providers` |
+| `events.pagerduty.com`, `api.opsgenie.com` | The server, with a channel of that kind |
+| `s3.<region>.amazonaws.com`, `sts.<region>.amazonaws.com` | The server, with `platform.blobs.s3` and without another address there. The second gives it access when it runs with a role of AWS |
+| `169.254.169.254` | The server, with `platform.blobs.s3` and without a key of its own. This address is inside a cloud machine and gives it the access; it is not on the internet |
+| `docs.github.com`, `cli.github.com`, `docs.slack.dev`, `www.githubstatus.com`, `dequeuniversity.com` | A person who follows a link or a hint |
+| `mitoshi.versatile.sh`, `raw.githubusercontent.com` | A person or an AI agent who runs the installation command of the setup guide |
+| `adaptivecards.io`, `schemas.openid.net`, `www.w3.org` | Nobody. They are names of formats that look like addresses |
+
+The images of the chart and of Compose come from `ghcr.io` and Docker Hub until you [name your own registry](#images-from-your-own-registry).
+
+### What is different there
+
+| Part | In a closed network |
+| --- | --- |
+| Pictures | People and organizations have their initials |
+| These pages | The guides are inside the dashboard: open the account at the foot of the menu and choose **Documentation**. Links to the other pages lead to github.com; read those in the folder `docs/` that you carried over |
+| Installation on a person's machine | The command and the prompt for an AI agent in the setup guide fetch from the internet. Give people the archive that you carried over |
+| Assistant | It says that it is not set up until `ai.providers` names a model server. One inside your network is enough ([AI assistant](guide/18-ai-assistant.md)) |
+| Messages | There are none until you set up a destination. When its address cannot be reached, the page **Alerting** says under **Lately** for each message that it failed, and why |
+| Measurements of jobs | When the server cannot read the keys of your GitHub it answers 503, the sampler sends the same measurements again, and the audit log says that the keys could not be read |
 
 ## TLS
 

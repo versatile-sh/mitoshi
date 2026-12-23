@@ -100,8 +100,18 @@ func (b *mcpBackend) unread(ctx context.Context, err error) error {
 	return unavailable(ctx, "the run could not be read; try again in a moment")
 }
 
+func unreadList(repo, retryAfter string) error {
+	if retryAfter == "" {
+		return mcp.Public("GitHub did not give the runs of " + repo + ": it does not exist, or the token cannot read it")
+	}
+	return mcp.Public("the runs of " + repo + " are not read yet; ask again in " + retryAfter + " seconds")
+}
+
 func (b *mcpBackend) ListRuns(_ context.Context, repo string, opt model.ListOptions) ([]model.RunSummary, error) {
 	if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
+		return nil, err
+	}
+	if err := b.dispatch(b.s.API.Runs, "/api/runs", url.Values{"repo": {repo}, "limit": {"1"}}, new([]model.RunSummary)); err != nil {
 		return nil, err
 	}
 	rows := b.s.deps.Hub.Runs(repo)

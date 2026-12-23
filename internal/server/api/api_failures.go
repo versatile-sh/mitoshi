@@ -102,7 +102,7 @@ func (s *Handlers) fleetWindow(w http.ResponseWriter, r *http.Request) (repos []
 	if !ok {
 		return
 	}
-	repos, ok = s.readableRepos(w, r, org, rbac.ActionReadRuns, rbac.ActionReadAnalysis)
+	repos, ok = s.listedRepos(w, r, org, rbac.ActionReadRuns, rbac.ActionReadAnalysis)
 	return repos, since, until, ok
 }
 

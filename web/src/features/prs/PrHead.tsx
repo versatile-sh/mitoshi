@@ -15,7 +15,7 @@ export const PrHead = ({ pr, verdict }: { pr: PrSummary; verdict: Verdict }) => 
         </HeadState>
         <Chip icon="branch">
           {pr.branch}
-          <Icon name="arrow-right" size={12} />
+          <Icon className="pr-into" name="arrow-right" size={12} label="into" />
           {pr.base}
         </Chip>
         <a

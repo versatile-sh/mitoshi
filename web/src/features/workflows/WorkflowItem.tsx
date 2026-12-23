@@ -24,7 +24,7 @@ export type WorkflowItemProps = { repo: string; row: WorkflowRow; selected: bool
 export const WorkflowItem = ({ repo, row, selected, now }: WorkflowItemProps) => {
   const { last } = row
   return (
-    <li className={selected ? 'is-selected' : undefined}>
+    <li className={selected ? 'is-open' : undefined}>
       {last ? (
         <StatusIcon status={last.status} conclusion={last.conclusion} />
       ) : (

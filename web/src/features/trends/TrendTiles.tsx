@@ -1,5 +1,6 @@
 import { duration, pct, plural, usd } from '../../lib/format'
 import { failedOf, RATE_COUNTS } from '../../lib/rates'
+import { noUsual, USUAL_COUNTS } from '../../lib/usual'
 import type { RunSummary } from '../../model/types'
 import { Stat, StatGrid, type SeeAll, type StatTone } from '../../ui'
 import { CiStats } from './CiStats'
@@ -96,13 +97,13 @@ export const TrendTiles = ({
         />
         <Stat
           id={`${prefix}-p50`}
-          info={`How long a finished run usually takes: half of them took this long or less. Below it stands what the slowest 5% reach.${baseline}`}
+          info={`${USUAL_COUNTS} Below it stands what the slowest 5% reach.${baseline}`}
           {...common(
             'Usual duration',
             duration(s.p50),
             s.p95 === null
-              ? 'No finished runs'
-              : `Slowest 5%: ${duration(s.p95)} · ${plural(s.finished, 'run')}`,
+              ? noUsual(s.finished)
+              : `Slowest 5%: ${duration(s.p95)} · ${plural(s.timed, 'run')}`,
             { values: buckets.map((b) => b.p50), color: 'var(--viz-1)' },
           )}
           {...deltaOf(moveOf(s.p50, prev?.p50 ?? null, 'lower'))}

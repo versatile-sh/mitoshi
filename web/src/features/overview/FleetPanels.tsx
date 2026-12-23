@@ -1,10 +1,13 @@
-import { useMemo } from 'react'
+import { useCallback, useContext, useMemo } from 'react'
 import { matchesRepo, useVariables } from '../../app/variables'
 import { duration, plural } from '../../lib/format'
 import { failedOf } from '../../lib/rates'
-import { Cell, useFirstLoad } from '../../ui'
+import { shortRepo } from '../../lib/repo'
+import { Cell, OrgScope, useFirstLoad } from '../../ui'
 import { NothingInRange } from '../onboarding/empty'
 import { SlowAndFragile } from '../repos/RepoCharts'
+import { DurationByWorkflow } from '../trends/DurationByWorkflow'
+import { isMixed, OWN_LINES, type NameOf } from '../trends/durations'
 import { DurationChart, FailureRateChart, RunsChart, WaitChart } from '../trends/parts'
 import { useOverview } from './api'
 import { DurationDistribution } from './DurationDistribution'
@@ -34,6 +37,13 @@ const noneFinished = (
   />
 )
 
+const noneTimed = (
+  <NothingInRange
+    title="Every run was started again"
+    why="A run that is started again often repeats only some of its jobs, so it does not say how long the work usually takes."
+  />
+)
+
 /** Every run of the range by the interval it started in and how it ended. */
 export const FleetRuns = ({ fleet }: { fleet: FleetView }) => (
   <Cell
@@ -54,33 +64,56 @@ export const FleetRuns = ({ fleet }: { fleet: FleetView }) => (
   </Cell>
 )
 
-/** The usual duration per interval, with a band up to what the slowest 5% reach. */
-export const FleetTiming = ({ fleet: { summary, frame, ...fleet } }: { fleet: FleetView }) => (
-  <Cell
-    id="home-duration"
-    body="chart"
-    size="fill"
-    stale={fleet.stale}
-    title="Run duration"
-    meta={
-      fleet.first || !summary.finished
-        ? undefined
-        : `usually ${duration(summary.p50)} · slowest 5%: ${duration(summary.p95)}`
-    }
-    info="How long the finished runs of each interval took. The line is the usual time: half of the runs took this long or less. The band reaches up to the slowest 5%; with fewer than 20 finished runs that is the slowest one."
-    data={frame.buckets}
-  >
-    <Held fleet={fleet}>
-      {summary.finished === 0 ? (
-        noneFinished
-      ) : (
-        <div className="hm-chart">
-          <DurationChart frame={frame} summary={summary} />
-        </div>
-      )}
-    </Held>
-  </Cell>
-)
+const useWorkflowName = (alone: boolean): NameOf => {
+  const org = useContext(OrgScope)
+  return useCallback((r) => (alone ? r.workflow : `${shortRepo(r.repo, org)} · ${r.workflow}`), [alone, org])
+}
+
+/** The usual duration per interval: a line for each of the workflows that ran most, or one with a band up to the slowest 5% when every run is of one workflow. */
+export const FleetTiming = ({ fleet }: { fleet: FleetView }) => {
+  const { runs, summary, frame } = fleet
+  const { repo } = useVariables()
+  const nameOf = useWorkflowName(repo.length === 1)
+  const mixed = useMemo(() => isMixed(runs, nameOf), [runs, nameOf])
+  return (
+    <Cell
+      id="home-duration"
+      body="chart"
+      size="fill"
+      stale={fleet.stale}
+      title="Run duration"
+      meta={
+        fleet.first || summary.p50 === null
+          ? undefined
+          : `usually ${duration(summary.p50)} · slowest 5%: ${duration(summary.p95)}`
+      }
+      info={
+        mixed
+          ? `How long the runs of each interval that passed or failed usually took, workflow by workflow: half of them took this long or less. The ${OWN_LINES} workflows that ran most have a line each, the others share a grey one. Click a name to take its line off: the scale then follows the lines that are left.`
+          : 'How long the runs of each interval that passed or failed took. The line is the usual time: half of them took this long or less. The band reaches up to the slowest 5%; with fewer than 20 such runs that is the slowest one.'
+      }
+      data={frame.buckets}
+    >
+      <Held fleet={fleet}>
+        {summary.p50 === null ? (
+          summary.finished === 0 ? (
+            noneFinished
+          ) : (
+            noneTimed
+          )
+        ) : (
+          <div className="hm-chart">
+            {mixed ? (
+              <DurationByWorkflow frame={frame} runs={runs} nameOf={nameOf} />
+            ) : (
+              <DurationChart frame={frame} summary={summary} />
+            )}
+          </div>
+        )}
+      </Held>
+    </Cell>
+  )
+}
 
 /** The failure rate, per interval. */
 export const FleetFailureRate = ({ fleet: { summary, frame, ...fleet } }: { fleet: FleetView }) => (

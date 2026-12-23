@@ -91,7 +91,6 @@ export const NewToken = ({ limits, account, busy, problem, onCreate, onCancel }:
           value={String(form.days || '')}
           unit="days"
           invalid={form.days < 1 || form.days > limits.maxDays}
-          disabled={busy}
           onChange={(text) => set({ days: Number.parseInt(text, 10) || 0 })}
         />
       </Setting>

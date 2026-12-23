@@ -52,7 +52,7 @@ func (c *Client) Heard(h Hook) {
 	case "push":
 		c.outdatedPiece(h.Repo, keptPrefix+contextsGroup(h.Repo))
 	case "check_run":
-		c.heardChecks(h.Repo, h.SHA)
+		c.heardChecks(h.Repo, h.SHA, h.Action == "completed")
 	case "workflow_job":
 		if h.Job != nil && h.Job.Status == model.StatusCompleted {
 			c.outdatedPiece(h.Repo, keptPrefix+pullsGroup(h.Repo))
@@ -73,7 +73,7 @@ func (c *Client) heardRun(repo string, run model.Run) {
 	if !run.Over() {
 		return
 	}
-	c.heardChecks(repo, run.SHA)
+	c.heardChecks(repo, run.SHA, true)
 	c.outdatedPath(repo, uploadsPath("/repos/"+repo, run.ID))
 	c.outdatedPiece(repo, keptPrefix+contextsGroup(repo))
 }
@@ -112,12 +112,19 @@ func (c *Client) takePull(u string, told PullHook) bool {
 	return true
 }
 
-func (c *Client) heardChecks(repo, sha string) {
+func (c *Client) heardChecks(repo, sha string, ended bool) {
 	path, err := checksPath(repo, sha)
 	if err != nil {
 		return
 	}
-	c.outdatedPath(repo, path)
+	u, err := c.resolve(path)
+	if err != nil {
+		return
+	}
+	c.outdatedPiece(repo, u)
+	if ended {
+		c.outdatedPiece(repo, endsOf(u))
+	}
 	c.outdatedPiece(repo, keptPrefix+pullsGroup(repo))
 }
 

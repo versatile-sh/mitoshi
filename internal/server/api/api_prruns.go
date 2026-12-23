@@ -61,7 +61,6 @@ func listedRow(run model.Run, now time.Time) model.RunSummary {
 	return row
 }
 
-// rowsOf turns listed runs into rows; a run that is already followed keeps its own row, with its jobs, unless the listing knows a later state.
 func (s *Handlers) rowsOf(ctx context.Context, repo string, runs []model.Run) []model.RunSummary {
 	followed := map[int64]model.RunSummary{}
 	for _, rs := range s.runs(ctx, repo) {
@@ -81,12 +80,10 @@ func (s *Handlers) rowsOf(ctx context.Context, repo string, runs []model.Run) []
 	return out
 }
 
-// tellsNothing is true for a run that no check stands for: only one that waits or did not start is worth a place of its own.
 func tellsNothing(run model.Run) bool {
 	return run.Status == model.StatusCompleted && run.Conclusion != "startup_failure"
 }
 
-// runsOfHead lists the runs of the latest commit: the followed ones, or, when a check names another, all of that commit in one request.
 func (s *Handlers) runsOfHead(ctx context.Context, src model.PRSource, pr model.PRSummary, checks []model.Check) []model.RunSummary {
 	known := s.runsOfChecks(ctx, pr.Repo, checks)
 	missing := slices.ContainsFunc(checks, func(c model.Check) bool {

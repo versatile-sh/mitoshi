@@ -23,20 +23,16 @@ var (
 	givesAName  = regexp.MustCompile(`\b(?:about|head|help|hint|info|label|meta|name|none|sub|text|tip|title|top)\s*[:=]\s*\{?\s*$`)
 )
 
-// statistical are the files that have to name the statistic itself: the reference of the API, the measurements of Mitoshi's own tools and the glossary.
 var statistical = []string{"docs/CONTRACT.md", "docs/E2E.md", "docs/pt-br/E2E.md", "web/src/features/help/glossary.ts"}
 
-// renaming are the files whose words somebody is changing at present, with how often each may still name the statistic. A line goes when its file is done.
 var renaming = map[string]int{
 	"web/src/features/repos/RepoList.tsx": 1,
 }
 
-// isPhrase tells words from a key, which is a single word that starts with a small letter.
 func isPhrase(s string) bool {
 	return strings.ContainsFunc(s, unicode.IsSpace) || s != "" && unicode.IsUpper(rune(s[0]))
 }
 
-// closing returns where the string that opens at i ends, or i when it stays open on its line.
 func closing(code string, i int) int {
 	for j := i + 1; j < len(code) && code[j] != '\n'; j++ {
 		if code[j] == '\\' {
@@ -48,7 +44,6 @@ func closing(code string, i int) int {
 	return i
 }
 
-// scriptWords takes the phrases and the words between the tags out of TypeScript, without the names of the code around them and inside ${}.
 func scriptWords(code string) []string {
 	code = remark.ReplaceAllString(code, " ")
 	var said []string
@@ -97,7 +92,6 @@ func scriptWords(code string) []string {
 	return said
 }
 
-// programWords takes the phrases out of Go.
 func programWords(name string, data []byte) []string {
 	var s scanner.Scanner
 	var said []string
@@ -116,7 +110,6 @@ func programWords(name string, data []byte) []string {
 	}
 }
 
-// boardWords takes the texts out of a JSON document.
 func boardWords(v any) []string {
 	var said []string
 	switch v := v.(type) {
@@ -134,7 +127,6 @@ func boardWords(v any) []string {
 	return said
 }
 
-// wordsOf takes what a person reads out of a file.
 func wordsOf(name string, data []byte) []string {
 	switch path.Ext(name) {
 	case ".css", ".csv":

@@ -184,15 +184,15 @@ describe('SetupView', () => {
       expect(html({ kind: 'ready', ...base })).toContain('the app key is never shown')
     })
 
-    it('disables both buttons and announces the hand-off while it opens GitHub', () => {
+    it('has both buttons at work and announces the hand-off while it opens GitHub', () => {
       const out = html({ kind: 'ready', ...base, handoff: 'opening' })
-      expect(out.match(/<button[^>]*disabled/g)).toHaveLength(2)
-      expect(out).toContain('Opening GitHub…')
+      expect(out.match(/<button[^>]*aria-busy="true"/g)).toHaveLength(2)
+      expect(out).toContain('<span>Opening GitHub</span>')
       expect(out).toContain('Opening GitHub to approve the app.')
     })
 
     it('says it is preparing while it asks the server for the manifest', () => {
-      expect(html({ kind: 'ready', ...base, handoff: 'preparing' })).toContain('Preparing…')
+      expect(html({ kind: 'ready', ...base, handoff: 'preparing' })).toContain('<span>Preparing</span>')
     })
 
     it('shows the failure in place of the facts and keeps Back, with no second create button', () => {
@@ -271,9 +271,9 @@ describe('SetupView', () => {
       expect(html({ kind: 'ready', ...created })).toContain('<p class="ghs-note" role="status"></p>')
     })
 
-    it('disables the button while it checks', () => {
+    it('has the button at work while it checks', () => {
       expect(html({ kind: 'ready', ...created, checking: true })).toMatch(
-        /<button[^>]*is-spinning[^>]*disabled/,
+        /<button[^>]*is-spinning[^>]*aria-busy="true"/,
       )
     })
   })

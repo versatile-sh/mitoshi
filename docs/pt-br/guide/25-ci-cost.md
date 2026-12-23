@@ -94,7 +94,7 @@ Os runners maiores são cobrados por minuto, na taxa do tamanho deles, e não us
 
 Salvar cria uma **versão**: o pedido diz a versão que a pessoa viu, e duas pessoas editando não apagam a mudança uma da outra (a segunda recebe um conflito e recarrega). Cada vez que alguém salva, o registro de auditoria guarda os hashes da tabela antes e depois. Com `platform.settings: database`, as versões ficam no Postgres e todas as réplicas leem a mesma tabela; sem isso, a tabela fica na memória e volta aos preços de tabela quando o servidor reinicia, e a página diz isso.
 
-O `cost.prices` do `mitoshi.yaml` é separado: ele dá preço à lista de execuções, à visão geral e às estimativas dos detectores, e é lido no início. A tabela desta página dá preço à página de custo de CI, a [o que mudar](28-tuning.md), aos arquivos CSV e às ferramentas MCP delas.
+O `cost.prices` do `mitoshi.yaml` é separado: ele dá preço à lista de execuções, à visão geral e às estimativas dos detectores, e é lido no início. Os preços novos valem também para as execuções que já estão na lista. A tabela desta página dá preço à página de custo de CI, a [o que mudar](28-tuning.md), aos arquivos CSV e às ferramentas MCP delas.
 
 ## API e MCP
 

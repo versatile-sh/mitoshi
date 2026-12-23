@@ -22,6 +22,7 @@ const againRepo = "?repo=" + githubtest.AgainRepo
 
 func serveAgain(t *testing.T) *localServer {
 	t.Helper()
+	ownFolders(t)
 	return serveFor(t, githubtest.AgainEnded(t, time.Now().Add(-2*time.Hour)).URL, t.TempDir(), "--repo", githubtest.AgainRepo)
 }
 
@@ -73,7 +74,6 @@ func totalRow(t *testing.T, s *localServer, path string) func(column string) flo
 func micros(usd float64) float64 { return math.Round(usd * cost.MicrosPerUnit) }
 
 func TestEveryPageCountsAJobAsOftenAsItRan(t *testing.T) {
-	t.Parallel()
 	s := serveAgain(t)
 	type figures map[string]float64
 	both := figures{}
@@ -156,7 +156,6 @@ func TestEveryPageCountsAJobAsOftenAsItRan(t *testing.T) {
 }
 
 func TestTheSecondAttemptSpeaksOfTheJobsThatRanInIt(t *testing.T) {
-	t.Parallel()
 	s := serveAgain(t)
 	v := readAttempt(t, s, 2)
 	sum := v.Analysis.Totals

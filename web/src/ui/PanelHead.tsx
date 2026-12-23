@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { emsOf } from '../lib/textWidth'
 import { Badge } from './Badge'
 import { Icon } from './Icon'
 import { RepoName } from './RepoName'
@@ -29,6 +30,11 @@ const ONE_LINE = { withControl: 22, alone: 34 }
 const fitsBeside = (title: string, meta: ReactNode, most: number): boolean =>
   (typeof meta === 'string' || typeof meta === 'number') && `${title}${meta}`.length <= most
 
+const roomOf = (meta: ReactNode, reserve: string | undefined): CSSProperties | undefined =>
+  reserve !== undefined && typeof meta === 'string'
+    ? { ['--meta' as string]: `${Math.max(emsOf(meta), emsOf(reserve)).toFixed(1)}em` }
+    : undefined
+
 export const PanelHead = ({
   id,
   title,
@@ -45,6 +51,7 @@ export const PanelHead = ({
 }: PanelHeadProps) => {
   const Title = 'h2'
   const most = actions || seeAll ? ONE_LINE.withControl : ONE_LINE.alone
+  const beside = [meta, metaReserve].every((text) => !text || fitsBeside(title, text, most))
   return (
     <header className={variant === 'stat' ? 'stat-head' : 'cell-head'}>
       <Tooltip title={title}>
@@ -78,12 +85,13 @@ export const PanelHead = ({
         </Tip>
       ) : null}
       {meta ? (
-        <span className={fitsBeside(title, meta, most) ? 'cell-meta is-beside' : 'cell-meta'}>{meta}</span>
+        <span className={beside ? 'cell-meta is-beside' : 'cell-meta'} style={roomOf(meta, metaReserve)}>
+          {meta}
+        </span>
       ) : metaReserve ? (
         <span
-          className={
-            fitsBeside(title, metaReserve, most) ? 'cell-meta is-reserved is-beside' : 'cell-meta is-reserved'
-          }
+          className={beside ? 'cell-meta is-reserved is-beside' : 'cell-meta is-reserved'}
+          style={roomOf('', metaReserve)}
           aria-hidden="true"
         >
           {metaReserve}

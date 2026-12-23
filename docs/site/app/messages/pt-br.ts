@@ -87,7 +87,7 @@ export const ptBr: Messages = {
   },
   hero: {
     title: 'Saiba por que sua pipeline demora e por que ela falhou.',
-    lead: 'O Mitoshi é um painel de código aberto para o GitHub Actions, na sua máquina ou no seu servidor.',
+    lead: 'O GitHub Actions monta e testa cada mudança no código. O Mitoshi é o painel dessas execuções: código aberto, na sua máquina ou no seu servidor.',
     start: 'Começar',
     deploy: 'Instalar para o time',
     copy: 'Copiar o comando de instalação',
@@ -100,6 +100,7 @@ export const ptBr: Messages = {
   },
   run: {
     what: 'Exemplo: uma execução de uma loja online.',
+    all: (jobs: number) => `${jobs} jobs:`,
     rows: 'Os jobs da execução: quando cada um rodou e quanto demorou',
     jobs: {
       install: 'Instalação',
@@ -137,13 +138,13 @@ export const ptBr: Messages = {
       others: 'Conferir os outros jobs',
       done: 'Encerrar o job',
     },
-    parts: { wait: 'Esperando uma máquina', ready: 'Preparação', work: 'Seu trabalho', bad: 'Falha' },
+    parts: { wait: 'Esperando uma máquina', ready: 'Preparação', work: 'Seu trabalho', bad: 'Falha', was: 'Antes da mudança' },
     states: { waiting: 'esperando', running: 'rodando', done: (count: number) => (count === 1 ? 'concluído' : 'concluídos'), passed: 'com sucesso', failed: 'com falha', skipped: 'pulado' },
     legend: 'O que as cores significam',
     time: 'Tempo da execução',
     pause: 'Pausar',
-    play: 'Reproduzir',
-    again: 'Reproduzir a execução de novo',
+    play: 'Continuar',
+    again: 'Ver de novo',
     startsAt: (time: string) => `começa aos ${time}`,
     waits: (time: string) => `espera uma máquina, ${time}`,
     step: (name: string, time: string) => `${name}, ${time}`,
@@ -194,13 +195,13 @@ export const ptBr: Messages = {
   },
   slow: {
     title: 'Ache a etapa lenta.',
-    text: (step: string, job: string, ready: string) => `Abra um job e cada etapa tem nome e tempo. Aqui, só os testes levaram ${step} de ${job}. A preparação levou ${ready}.`,
+    text: (step: string, job: string, ready: string) => `Abra um job e veja as etapas dele, cada uma com nome e tempo. Os testes de navegador levaram ${job}: a preparação levou ${ready}, e os testes em si, ${step}.`,
     steps: 'As etapas dos testes de navegador e quanto cada uma demorou',
     share: (job: number, run: number) => `${job}% deste job, ${run}% da execução inteira`,
   },
   first: {
     title: 'Arrume primeiro o que mais pesa.',
-    text: 'Quatro mudanças nesta execução e quanto cada uma economizaria. Uma quase corta o tempo pela metade, e duas não mudam nada.',
+    text: 'Quatro mudanças nesta execução e quanto cada uma economizaria. Uma quase corta o tempo pela metade, e duas não mudam nada. Escolha uma para ver por quê.',
     choose: 'Escolha uma mudança',
     saved: 'a menos',
     changes: {
@@ -241,9 +242,8 @@ export const ptBr: Messages = {
   },
   saw: {
     title: 'Veja o que o navegador viu.',
-    text: 'A página que o teste esperava ao lado da página que apareceu, com o vídeo e um replay.',
-    tools: 'Para Playwright, Cypress, Go, pytest, Jest, Vitest, Java, .NET, Rust e outros.',
-    more: 'Veja como conectar os seus',
+    text: 'Um teste de navegador usa o seu site como um cliente usaria. Veja a página que ele esperava ao lado da que apareceu, com o vídeo e um replay.',
+    more: 'Como um teste é lido',
     view: 'O teste “pays with a saved card” (paga com um cartão salvo): a página que ele esperava diz “Order confirmed” (pedido confirmado), e a que apareceu diz “Card declined” (cartão recusado).',
   },
   enterprise: {
@@ -295,7 +295,7 @@ export const ptBr: Messages = {
       text: 'Estes são os prazos iniciais. Mude cada um, ou guarde um tipo de dado para sempre.',
       more: 'Mudar os prazos',
       what: 'Por quanto tempo cada tipo de dado fica guardado no início',
-      kinds: { runs: 'Execuções', audit: 'O registro', e2e: 'Testes de navegador', samples: 'CPU e memória', logs: 'Logs, se guardados' },
+      kinds: { runs: 'Execuções', audit: 'Quem viu o quê', e2e: 'Testes de navegador', samples: 'CPU e memória', logs: 'Logs, se guardados' },
       days: (days: number) => `${days} dias`,
     },
     review: {
@@ -310,8 +310,13 @@ export const ptBr: Messages = {
     },
   },
   faq: {
-    title: 'Antes da primeira execução.',
+    title: 'Perguntas antes de começar.',
     items: [
+      {
+        id: 'pipeline',
+        q: 'O que é uma pipeline?',
+        a: 'O trabalho que o GitHub faz cada vez que o seu código muda: monta o programa, testa e coloca no ar. Cada vez é uma execução. Uma execução tem jobs, e cada job é uma lista de etapas.',
+      },
       {
         id: 'data',
         q: 'Que dados ele lê?',
@@ -324,7 +329,6 @@ export const ptBr: Messages = {
         a: 'Não. Tempos, falhas e testes vêm do que suas execuções já deixam no GitHub. Se também quiser ver CPU e memória, adicione um pequeno programa a um job.',
       },
       { id: 'ai', q: 'Preciso de uma conta de IA?', a: 'Não. Nada nesta página precisa de uma. Se você usa um agente de código, ele pode fazer ao Mitoshi as mesmas perguntas que você.' },
-      { id: 'ghes', q: 'Funciona com o GitHub Enterprise Server?', a: 'Sim. Aponte `--api-url` para a API do seu servidor. O servidor para times também funciona com ele.' },
       { id: 'cost', q: 'Quanto custa?', a: 'Nada. É código aberto com licença MIT, e você paga só a máquina em que ele roda.' },
     ],
   },

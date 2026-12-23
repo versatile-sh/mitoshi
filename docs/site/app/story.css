@@ -17,9 +17,11 @@
   }
 }
 
+.slow-step figure {
+  margin-top: var(--space-7);
+}
 .slow-step .rows {
   grid-auto-rows: auto;
-  margin-top: var(--space-7);
 }
 .slow-step .row {
   min-height: var(--row, 2.25rem);

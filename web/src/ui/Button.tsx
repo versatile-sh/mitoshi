@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, HTMLAttributes, MouseEvent, ReactNode } from 'react'
 import { isPage } from '../app/route'
 import { safeHref } from '../lib/safeHref'
 import { Icon, type IconName } from './Icon'
@@ -9,6 +9,10 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost'
 type ButtonBase = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
   variant?: ButtonVariant
   icon?: IconName
+  /** True while what it started goes on: it keeps the focus and its place, and a press does nothing. */
+  busy?: boolean
+  /** What it says when that takes longer than a moment; it takes no more room than it has at rest. */
+  busyLabel?: string
 }
 
 /** A button with a visible label, or an icon-only one that must carry an accessible name. */
@@ -19,12 +23,26 @@ export type ButtonProps = ButtonBase &
     | { children?: undefined; 'aria-labelledby': string }
   )
 
+const wait = (e: MouseEvent<HTMLButtonElement>): void => e.preventDefault()
+
+const Label = ({ children, busyLabel }: { children: ReactNode; busyLabel: string | undefined }) =>
+  busyLabel === undefined ? (
+    <span className="btn-label">{children}</span>
+  ) : (
+    <span className="btn-label btn-swap">
+      <span>{children}</span>
+      <span>{busyLabel}</span>
+    </span>
+  )
+
 export const Button = ({
   variant = 'secondary',
   icon,
   children,
   className,
   type = 'button',
+  busy = false,
+  busyLabel,
   ...rest
 }: ButtonProps) => (
   <button
@@ -33,9 +51,10 @@ export const Button = ({
       .filter(Boolean)
       .join(' ')}
     {...rest}
+    {...(busy ? { 'aria-busy': true, 'aria-disabled': true, onClick: wait } : {})}
   >
     {icon ? <Icon name={icon} /> : null}
-    {children ? <span className="btn-label">{children}</span> : null}
+    {children ? <Label busyLabel={busyLabel}>{children}</Label> : null}
   </button>
 )
 

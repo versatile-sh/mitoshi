@@ -168,19 +168,4 @@ func (t Table) Job(j model.Job, now time.Time) float64 {
 }
 
 // Run is the USD cost of the jobs that run, one attempt, ran itself, at now and rounded to a tenth of a cent; nil while no job has started.
-func (t Table) Run(run model.Run, now time.Time) *float64 {
-	started := false
-	var sum float64
-	for _, j := range run.Ran() {
-		if Minutes(j, now) == 0 {
-			continue
-		}
-		started = true
-		sum += t.Job(j, now)
-	}
-	if !started {
-		return nil
-	}
-	v := math.Round(sum*1000) / 1000
-	return &v
-}
+func (t Table) Run(run model.Run, now time.Time) *float64 { return t.Of(BillOf(run.Ran(), now)) }

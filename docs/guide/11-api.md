@@ -4,13 +4,41 @@ The portal uses the same JSON API that you can call. The reference with every sh
 
 ## Try it
 
+Start the server in one terminal:
+
 ```sh
-mitoshi serve --repo owner/name &
-curl -s "http://127.0.0.1:7788/api/runs?repo=owner/name&limit=5"
-curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0"
+mitoshi serve --repo owner/name
 ```
 
-`attempt=0` means the latest attempt. Success bodies are plain JSON, never wrapped.
+Ask in another one:
+
+```sh
+api=http://127.0.0.1:7788/api
+curl -s "$api/runs?repo=owner/name&limit=5"
+curl -s "$api/run/diagnosis?repo=owner/name&id=123"
+```
+
+Right after the start the list can be empty for a second or two, because the server reads the repository then: ask again. `id` is that of a run in the first answer. `attempt` names one attempt of the run; without it you get the newest. An answer is plain JSON, never wrapped.
+
+## One call for each question
+
+| You want to know | Ask |
+|---|---|
+| Which runs there are, newest first | `GET /api/runs?repo=owner/name&limit=50` |
+| The same over every repository you can read, in one answer | `GET /api/fleet/runs?limit=50` |
+| The jobs and steps of a run, and how long each took | `GET /api/run?repo=owner/name&id=123` |
+| Why a run failed | `GET /api/run/diagnosis?repo=owner/name&id=123` |
+| The same as a prompt for an agent | `GET /api/run/analysis?repo=owner/name&id=123&format=prompt` |
+| The log of a job, as text. The ids of the jobs are in the answer of `/api/run` | `GET /api/run/logs?repo=owner/name&id=123&job=456` |
+| Where a word is in the logs that were read so far | `GET /api/logs?query=panic%20repo:owner/name` |
+| Which tests fail, are slow or are flaky | `GET /api/tests?repo=owner/name&since=7d` |
+| How long jobs wait for a machine | `GET /api/queue?repo=owner/name&since=7d` |
+| What the runs cost | `GET /api/cost?repo=owner/name&since=7d` |
+| What to change, with what it saves | `GET /api/tuning?repo=owner/name&since=7d` |
+| Which pull requests are red | `GET /api/prs?repo=owner/name` |
+| Every change as it happens | `GET /api/stream?repo=owner/name`, with `curl -N` |
+
+`since` and `until` take a time (`2026-12-01T00:00:00Z`) or how far back (`24h`, `7d`). A long list comes in pages: while the answer has `next`, there is more, and the same call with `cursor=` and that value gets it. `/api/runs` gives 200 at most: `until=` with the time of the last one gets older ones. `coverage` in an answer says from how many runs or logs it was made. A team server wants a token with each call: `curl -H "Authorization: Bearer $TOKEN" ...` ([Authentication](#authentication)).
 
 ## Endpoints
 
@@ -87,11 +115,13 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 
 ## How fresh an answer is
 
-A `GET` is answered at once from what the server has, also after a restart, and GitHub is asked behind the answer. Only what was never read is waited for, and for 1.5 seconds at most a run that was still going when it was last read: `GET /api/run` never says that a run goes on when the server knows its end. An answer about a run or a pull request says in `at` when GitHub last confirmed it, and in `reading` how many checks go on. A script that needs what GitHub says now sends the header `Mitoshi-Read: fresh`: the answer then comes after GitHub was asked. With `Mitoshi-Read: ahead` GitHub is never asked: the answer is what the server has, or an empty `204` with the header `Mitoshi-Held: no` when a part of it is missing.
+A `GET` is answered at once from what the server has, also after a restart, and GitHub is asked behind the answer. Only what was never read is waited for, the list of the runs of a repository for 1.5 seconds at most, and as long a run that was still going when it was last read: `GET /api/run` never says that a run goes on when the server knows its end. An answer about a run or a pull request says in `at` when GitHub last confirmed it, and in `reading` how many checks go on. A script that needs what GitHub says now sends the header `Mitoshi-Read: fresh`: the answer then comes after GitHub was asked. With `Mitoshi-Read: ahead` GitHub is never asked: the answer is what the server has, or an empty `204` with the header `Mitoshi-Held: no` when a part of it is missing.
 
 ```sh
 curl -s -H 'Mitoshi-Read: fresh' "http://127.0.0.1:7788/api/pr?repo=owner/name&number=42"
 ```
+
+When the runs of a repository are still not known after that time, the answer comes without them and says so in two headers: `Mitoshi-Unread: pending`, and `Retry-After` with the seconds after which to ask again. `paused` says that the limit of GitHub holds the reading back, and `refused` that GitHub did not give the runs; without `Retry-After` another try would end the same. An empty list without `Mitoshi-Unread` means that the repository has no runs.
 
 ## Errors
 

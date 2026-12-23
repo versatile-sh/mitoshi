@@ -34,6 +34,24 @@ const Failed = ({ job }: { job: JobStat }) => {
   )
 }
 
+const Took = ({ job, top }: { job: JobStat; top: number }) =>
+  job.runs === job.cancelled ? (
+    <Tip tip="Every run of this job was cancelled.">
+      <span className="muted">n/a</span>
+    </Tip>
+  ) : (
+    <span className="trends-bar is-pair">
+      <Meter
+        label={`The slowest 5% of ${job.job} took ${duration(job.p95_s)} or more`}
+        value={(100 * job.p95_s) / top}
+        tone="neutral"
+      />
+      <span className="mono">
+        {duration(job.p50_s)} · {duration(job.p95_s)}
+      </span>
+    </span>
+  )
+
 const JobRows = ({ jobs }: { jobs: JobStat[] }) => {
   const top = Math.max(1, ...jobs.map((j) => j.p95_s))
   return (
@@ -54,7 +72,7 @@ const JobRows = ({ jobs }: { jobs: JobStat[] }) => {
           </Th>
           <Th
             className="tr-w-time"
-            tip="The first figure is the usual time: half of the runs took this long or less. The second is what the slowest 5% reach, and the bar shows it on one scale for every row."
+            tip="The first figure is the usual time: half of the times it passed or failed took this long or less. The second is what the slowest 5% reach, and the bar shows it on one scale for every row."
           >
             Usual and slowest 5%
           </Th>
@@ -88,16 +106,7 @@ const JobRows = ({ jobs }: { jobs: JobStat[] }) => {
               <Failed job={j} />
             </td>
             <td>
-              <span className="trends-bar is-pair">
-                <Meter
-                  label={`The slowest 5% of ${j.job} took ${duration(j.p95_s)} or more`}
-                  value={(100 * j.p95_s) / top}
-                  tone="neutral"
-                />
-                <span className="mono">
-                  {duration(j.p50_s)} · {duration(j.p95_s)}
-                </span>
-              </span>
+              <Took job={j} top={top} />
             </td>
             <td className="col-num mono tr-opt">{duration(j.queue_p50_s)}</td>
             <td className="col-num mono tr-opt">{Math.round(j.billed_min)}m</td>

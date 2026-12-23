@@ -95,8 +95,12 @@ export const RunRow = memo(({ repo, inside = false, ...r }: RunRowProps) => {
             {r.flow && !inside ? <span className="run-flow truncate">{r.flow}</span> : null}
             {r.branch ? <Chip icon="branch">{r.branch}</Chip> : null}
             {r.commit ? <Chip icon="commit">{r.commit}</Chip> : null}
-            {r.actor ? <span className="run-actor truncate">{r.actor}</span> : null}
-            {r.event ? <span className="run-event">{r.event}</span> : null}
+            {r.actor || r.event ? (
+              <span className="run-rest">
+                {r.actor ? <span>{r.actor}</span> : null}
+                {r.event ? <span className="run-event">{r.event}</span> : null}
+              </span>
+            ) : null}
           </span>
         </div>
       </Td>
@@ -104,7 +108,7 @@ export const RunRow = memo(({ repo, inside = false, ...r }: RunRowProps) => {
         <Td label="Repository" className="col-repo">
           <span className="dt-name">
             <RepoMark repo={repo} size="sm" />
-            <RouteLink to={href({ name: 'repo', repo, tab: 'runs' })}>
+            <RouteLink className="goes" to={href({ name: 'repo', repo, tab: 'runs' })}>
               <RepoName repo={repo} />
             </RouteLink>
           </span>

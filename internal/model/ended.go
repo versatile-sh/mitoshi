@@ -23,8 +23,8 @@ func EndedAt(ctx context.Context) time.Time {
 
 type stepsKey struct{}
 
-// WithoutSteps marks the reads under ctx as not about the steps of a job that goes on, so that their reader is told
-// when a job starts or ends and not at each step.
+// WithoutSteps marks the reads under ctx as not about what goes on inside a job or a run, so that their reader is told
+// when a job ends and when a run begins or ends, and not at each step.
 func WithoutSteps(ctx context.Context) context.Context {
 	return context.WithValue(ctx, stepsKey{}, true)
 }

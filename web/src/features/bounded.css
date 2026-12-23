@@ -62,6 +62,11 @@
 .run-lines td {
   block-size: calc(var(--row-height) + var(--space-4));
 }
+@container page (width < 40rem) {
+  .dt.run-lines th {
+    position: static;
+  }
+}
 .run-lines td:first-child {
   max-inline-size: 0;
 }

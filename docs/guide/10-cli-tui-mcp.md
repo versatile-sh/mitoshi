@@ -44,7 +44,7 @@ mitoshi <command> --help shows its flags. mitoshi version prints the version.
 
 `mitoshi <command> --help` (or `-h`, or `mitoshi help <command>`) shows examples to copy and the flags of one command, and exits 0. A wrong command, flag or argument prints one line that says what to type instead, and exits 2. Flags stand before or after the other words, as `--flag value` or `--flag=value`.
 
-Commands that read GitHub take the token from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then `gh auth token`.
+Commands that read GitHub take the token from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then `gh auth token`. The `gh` CLI keeps a token for each GitHub, and a command asks it only for the one of the GitHub that it reads: github.com, the one of `--api-url`, or in a job the one that GitHub Actions names in `GITHUB_API_URL`. The token goes into the requests to that GitHub and nowhere else.
 
 ## serve
 
@@ -71,7 +71,7 @@ mitoshi listening on http://127.0.0.1:7788
 | `--slow` | `15s` | With `--sync=background`, time between two readings of any other repository |
 | `--github-budget` | `20` | Percent of your hourly GitHub limit that Mitoshi may use; the rest is yours |
 | `--api-budget` | `3000` | Requests an hour that the repositories of `--discover` may cost; reading slows down to stay under it |
-| `--api-url` | `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
+| `--api-url` | `$GITHUB_API_URL`, else `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
 | `--store` | `file:$XDG_STATE_HOME/mitoshi/store` | Keep what was read in `memory`, `file:<folder>` or a `postgres://` address (also `MITOSHI_DATABASE_URL`) |
 | `--config` | | `mitoshi.yaml` or `.json` ([configuration](08-configuration.md)); without it, the one in this folder |
 | `--verbose` | `false` | Also print every request to the dashboard. Without it only warnings are printed |
@@ -90,7 +90,7 @@ When the port is taken, `serve` says if Mitoshi is already there, and `--addr 12
 |---|---|---|
 | `--repo` | | A repository to list, as `owner/name`; repeatable |
 | `--server` | | Read from the team server at this URL, with the session of `mitoshi login` |
-| `--api-url` | `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
+| `--api-url` | `$GITHUB_API_URL`, else `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
 
 With `--server https://mitoshi.example.com` and no `--repo` it lists the repositories the server shows to your account. Runs refresh every few seconds. If the server rejects the session, the error line says to run `mitoshi login --server URL` again.
 
@@ -154,7 +154,7 @@ The repository of a clone is the one that `gh repo set-default` chose, else the 
 | `--min-interface-coverage` | | Exit 3 when the browser tests used less than this percentage of the controls of the [interface](30-interface-and-accessibility.md#limits), or when the run does not tell |
 | `--max-new-a11y` | | Exit 3 when the run has more [new accessibility problems](30-interface-and-accessibility.md#limits) than this number, or when it does not tell |
 | `--server` | | Read the run from the team server at this URL, with the session of `mitoshi login`. `--comment`, `--status` and the two limits of the interface need GitHub and cannot be combined with it |
-| `--api-url` | `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
+| `--api-url` | `$GITHUB_API_URL`, else `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
 | `--config` | | Configuration file |
 
 ```sh
@@ -285,7 +285,7 @@ A list of quarantined tests that is empty skips nothing. Go, Jest, Vitest and `c
 |---|---|---|
 | `--server` | `$MITOSHI_SERVER`, else `http://127.0.0.1:7788` | The server on this machine that lists this connection |
 | `--no-report` | `false` | Do not tell that server about this connection |
-| `--api-url` | `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
+| `--api-url` | `$GITHUB_API_URL`, else `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
 
 Register it in your agent, for example:
 
@@ -406,7 +406,7 @@ Mitoshi v1.0.0 on linux/amd64
 | The store | Whether the folder can be written |
 | The address | Whether `serve` can have it, is already there, or meets another program. `--addr` tries another one |
 
-Exit status: `0` when nothing is wrong, `1` when something is, `2` for a usage error. `--api-url` asks a GitHub Enterprise Server.
+Exit status: `0` when nothing is wrong, `1` when something is, `2` for a usage error. `--api-url` asks a GitHub Enterprise Server. Without it the address in `GITHUB_API_URL` counts, else github.com.
 
 ## token
 
@@ -439,7 +439,7 @@ Every `serve` leaves its token in a file that only you can read, one for each po
 source <(mitoshi completion bash)
 ```
 
-Put that line into `~/.bashrc` to have it in every terminal. For zsh it is `source <(mitoshi completion zsh)` in `~/.zshrc`, after the line with `compinit`. For fish, write it once: `mitoshi completion fish > ~/.config/fish/completions/mitoshi.fish`. The script asks the program at each TAB, so it needs no change after an update. It reads nothing from GitHub.
+Put that line into `~/.bashrc` to have it in every terminal. For zsh it is `source <(mitoshi completion zsh)` in `~/.zshrc`, after the line with `compinit`. For fish, write it once: `mitoshi completion fish > ~/.config/fish/completions/mitoshi.fish`. The script asks the program at each TAB, so it needs no change after an update. It reads nothing from GitHub. The scripts for zsh and fish were not tried in those shells yet; the one for bash was.
 
 ## sample
 

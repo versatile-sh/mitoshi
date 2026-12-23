@@ -23,6 +23,9 @@ func MainLogout(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
 		return code
 	}
+	if wrong := fs.Missing("server"); wrong != "" {
+		return fs.Misuse(stderr, wrong)
+	}
 	base, err := remote.NormalizeServer(*server)
 	if err != nil {
 		say(stderr, "mitoshi logout:", err)
@@ -76,7 +79,12 @@ func MainToken(_ context.Context, args []string, stdout, stderr io.Writer) int {
 		say(stderr, "mitoshi token: no server of yours is on "+local.DefaultServer+". Start mitoshi serve, or give the address of the one you use with --server.")
 		return 1
 	}
-	c, err := remote.Open(*server, os.Getenv, os.UserHomeDir, time.Now())
+	base, err := remote.NormalizeServer(*server)
+	if err != nil {
+		say(stderr, "mitoshi token:", err)
+		return 2
+	}
+	c, err := remote.Open(base, os.Getenv, os.UserHomeDir, time.Now())
 	if err != nil {
 		say(stderr, "mitoshi token:", err)
 		return 1

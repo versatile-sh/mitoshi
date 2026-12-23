@@ -5,7 +5,7 @@ import { Chip } from './Chip'
 describe('Chip', () => {
   it('cuts a long name with an ellipsis and keeps the whole of it in the title', () => {
     const html = renderToStaticMarkup(<Chip icon="branch">feat/a-very-long-branch-name</Chip>)
-    expect(html).toContain('<span class="chip-text truncate" title="feat/a-very-long-branch-name">')
+    expect(html).toContain('<span data-tip="" class="chip-text truncate">feat/a-very-long-branch-name</span>')
   })
 
   it('shows the whole of a cut name in the tooltip when it can be removed', () => {

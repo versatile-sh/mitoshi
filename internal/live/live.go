@@ -147,25 +147,10 @@ type watch struct {
 	finishing    bool
 	news         int64
 	newsAt       time.Time
-	turns        int64
-	turnsTold    int64
-	turnedAt     time.Time
+	turns, ends  tally
 }
 
 func newWatch(key watchKey) *watch { return &watch{key: key, fetch: newTurn()} }
-
-type jobCounts struct {
-	done, total int
-	queueS      float64
-	maxQueueS   *float64
-	final       bool
-	waits       bool
-	until       time.Time
-}
-
-func countsOf(s model.RunSummary, final bool, until time.Time) jobCounts {
-	return jobCounts{done: s.JobsDone, total: s.JobsTotal, queueS: s.QueueS, maxQueueS: s.MaxQueueS, final: final, waits: waits(s.Conclusion), until: until}
-}
 
 func waits(c model.Conclusion) bool { return c == model.ConclusionActionRequired }
 
@@ -182,8 +167,10 @@ type repoState struct {
 	glance    bool
 	lookedAt  time.Time
 	listings  int
+	unkept    bool
 	attemptAt time.Time
 	cycleCh   chan struct{}
+	listed    chan struct{}
 	telling   map[string]bool
 	pulls     map[int]*pullLook
 
@@ -192,6 +179,7 @@ type repoState struct {
 	counts   map[model.RunRef]jobCounts
 	runs     []model.RunSummary
 	runsRev  int64
+	moves    tally
 	hasRuns  bool
 	syncedAt time.Time
 	subs     map[*sub]struct{}
@@ -210,6 +198,7 @@ type repoState struct {
 	lastErr     string
 	lastErrAt   time.Time
 	refused     refused
+	limited     time.Time
 	reconciled  time.Time
 	actions     int
 	actionsAt   time.Time
@@ -251,6 +240,8 @@ type Poller struct {
 	behind lookLine
 	soon   lookLine
 	reads  atomic.Int32
+
+	billing sync.Mutex
 
 	running bool
 	stopped bool
@@ -369,6 +360,7 @@ func (p *Poller) startLocked(r *repoState) {
 		defer p.loops.Done()
 		p.loop(ctx, r)
 	}()
+	p.loops.Go(func() { p.billAgain(ctx, r) })
 }
 
 // Follow starts polling repo and reports false when it is already followed; before Run it only registers the repository.
@@ -407,6 +399,7 @@ func (p *Poller) Unfollow(repo string) bool {
 		s.close()
 	}
 	r.subs = make(map[*sub]struct{})
+	r.endListLocked()
 	r.mu.Unlock()
 	return true
 }
@@ -540,7 +533,7 @@ func (p *Poller) demanded(r *repoState) int {
 	}
 	want := r.force
 	if !want && p.now().Sub(r.attemptAt) >= p.opt.MinGap {
-		want = !r.hasRuns
+		want = !r.hasRuns || !p.knownLocked(r)
 		for _, w := range r.watches {
 			want = want || !w.has && w.readers == 0
 		}
@@ -571,6 +564,7 @@ func (p *Poller) syncCycle(ctx context.Context, r *repoState, mode int, begun bo
 	r.syncing = false
 	close(r.cycleCh)
 	r.cycleCh = make(chan struct{})
+	r.endListLocked()
 	r.mu.Unlock()
 	return active
 }
@@ -713,7 +707,8 @@ func (p *Poller) cycle(ctx context.Context, r *repoState, mode int) bool {
 	if backoff || p.rateLow() || p.pace().Paused {
 		return false
 	}
-	if !p.gate(ctx, r, wake) {
+	first := p.listsFirst(r)
+	if !first && !p.gate(ctx, r, wake) {
 		return false
 	}
 	if mode == modeFull || mode == modeList {
@@ -721,6 +716,9 @@ func (p *Poller) cycle(ctx context.Context, r *repoState, mode int) bool {
 		r.mu.Lock()
 		r.reconciled = p.now()
 		r.mu.Unlock()
+	}
+	if first && !p.showsActions(ctx, r) {
+		return false
 	}
 	p.expire(r)
 	r.mu.Lock()
@@ -770,7 +768,7 @@ func (p *Poller) noteError(r *repoState, err error) {
 			reset = p.now().Add(rateBackoff)
 		}
 		r.mu.Lock()
-		r.until = reset
+		r.until, r.limited = reset, reset
 		r.mu.Unlock()
 		return
 	}
@@ -876,12 +874,9 @@ func (p *Poller) rowsOf(r *repoState, runs []model.Run) []model.RunSummary {
 	defer r.mu.Unlock()
 	rows := make([]model.RunSummary, 0, len(runs))
 	for _, run := range runs {
-		row := model.RunSummary{RunRef: run.RunRef, Number: run.Number, Workflow: run.Workflow, SHA: run.SHA, Status: run.Status, Conclusion: run.Conclusion, CreatedAt: run.CreatedAt}
-		if p.v != nil {
-			row = p.v.Summary(run)
-		}
-		if c, ok := r.counts[run.RunRef]; ok && row.JobsTotal == 0 {
-			row.JobsDone, row.JobsTotal, row.QueueS, row.MaxQueueS = c.done, c.total, c.queueS, c.maxQueueS
+		row := p.rowLocked(r, run)
+		if p.opt.Cache != nil && len(run.Jobs) > 0 {
+			p.rememberLocked(r, run, &row, run.Over(), p.now().Add(activeRecount))
 		}
 		rows = append(rows, row)
 	}
@@ -891,21 +886,23 @@ func (p *Poller) rowsOf(r *repoState, runs []model.Run) []model.RunSummary {
 func (p *Poller) storeRows(r *repoState, rows []model.RunSummary) bool {
 	r.mu.Lock()
 	same := r.hasRuns && slices.EqualFunc(rows, r.runs, sameRow)
+	r.movedLocked(rows)
+	r.endListLocked()
 	r.hasRuns, r.runs = true, rows
 	if same {
+		unkept := r.unkept
 		r.mu.Unlock()
+		if unkept {
+			p.keepRows(r, rows)
+		}
 		return false
 	}
 	r.runsRev = p.nextRunsRev(r, rows)
 	r.idle = 0
 	p.publish(r, p.event(model.EventRuns, r.runsRev, nil, rows))
 	r.mu.Unlock()
-	p.persist(kindRuns, r.name, rows)
+	p.keepRows(r, rows)
 	return true
-}
-
-func (r *repoState) remember(s model.RunSummary, final bool, until time.Time) {
-	r.counts[s.RunRef] = countsOf(s, final, until)
 }
 
 func (p *Poller) enrich(ctx context.Context, r *repoState, runs []model.Run) int {
@@ -961,7 +958,7 @@ func (p *Poller) uncounted(r *repoState, runs []model.Run) []model.Run {
 	defer r.mu.Unlock()
 	for _, run := range runs {
 		c, known := r.counts[run.RunRef]
-		if len(run.Jobs) > 0 || known && (c.final && c.waits == waits(run.Conclusion) || now.Before(c.until)) {
+		if len(run.Jobs) > 0 || known && (c.final && c.bill != nil && c.waits == waits(run.Conclusion) || now.Before(c.until)) {
 			continue
 		}
 		if out = append(out, run); len(out) == enrichPerCycle {
@@ -979,7 +976,12 @@ func (p *Poller) countJobs(ctx context.Context, r *repoState, run model.Run) err
 	if err != nil {
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		r.counts[run.RunRef] = jobCounts{until: p.now().Add(failedRecount)}
+		c := r.counts[run.RunRef]
+		if !c.final {
+			c = jobCounts{}
+		}
+		c.until = p.now().Add(failedRecount)
+		r.counts[run.RunRef] = c
 		return err
 	}
 	whole := got
@@ -1065,7 +1067,7 @@ func (p *Poller) fetchWatch(ctx context.Context, r *repoState, w *watch, mode in
 	if err != nil {
 		return err
 	}
-	restale, changed, news, turned := false, false, false, false
+	restale, changed, news, turned, ended := false, false, false, false, false
 	var settled, keep *model.RunView
 	var rows []model.RunSummary
 	r.mu.Lock()
@@ -1077,7 +1079,7 @@ func (p *Poller) fetchWatch(ctx context.Context, r *repoState, w *watch, mode in
 			keep = p.toKeepLocked(w)
 		}
 		if news {
-			turned = w.turnedLocked()
+			turned, ended = w.turns.take(), w.ends.take()
 		}
 		unread := w.unreadLocked(p.now())
 		w.finishing = w.finishing || unread
@@ -1086,14 +1088,14 @@ func (p *Poller) fetchWatch(ctx context.Context, r *repoState, w *watch, mode in
 			p.keepView(r.name, w.key, *keep)
 		}
 		if rows != nil {
-			p.persist(kindRuns, r.name, rows)
+			p.keepRows(r, rows)
 			p.tellList(r)
 		}
-		if turned {
-			p.tellCommit(r, run.SHA)
+		if turned || ended {
+			p.tellCommit(r, run.SHA, ended)
 		}
 		if news && shown {
-			p.tellView(r, w, turned)
+			p.tellView(r, w, ended)
 		}
 		if unread {
 			p.finishLater(r, w)
@@ -1126,8 +1128,8 @@ func (p *Poller) fetchWatch(ctx context.Context, r *repoState, w *watch, mode in
 		w.run = run
 	}
 	if p.v != nil {
-		row := p.v.Summary(run)
-		r.remember(row, run.Status == model.StatusCompleted, p.now().Add(activeRecount))
+		row := p.rowLocked(r, run)
+		p.rememberLocked(r, run, &row, run.Status == model.StatusCompleted && (fetched || len(run.Jobs) > 0 && wholeRow(row)), p.now().Add(activeRecount))
 		rows = p.retallyLocked(r, row, fetched)
 	}
 	if !run.Over() {
@@ -1212,7 +1214,7 @@ func (p *Poller) Runs(repo string) []model.RunSummary {
 func (p *Poller) held(r *repoState) []model.RunSummary {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if p.onDemand(r) && r.unlistedLocked(p.now()) {
+	if p.onDemand(r) && p.unlistedLocked(r) {
 		r.kickList = true
 		p.signal(r)
 	}
@@ -1294,7 +1296,7 @@ func (p *Poller) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
 	if id == 0 && wasDormant {
 		r.kickList, r.wake = true, true
 	}
-	if id == 0 && r.hasRuns {
+	if id == 0 && r.hasRuns && p.knownLocked(r) {
 		s.push(p.event(model.EventRuns, r.runsRev, nil, append([]model.RunSummary(nil), r.runs...)))
 	}
 	r.mu.Unlock()
@@ -1419,6 +1421,9 @@ func (p *Poller) Recompute() {
 	}
 	p.mu.RUnlock()
 	for _, r := range repos {
+		if _, moved := p.priceRows(r); moved {
+			p.tellList(r)
+		}
 		r.mu.Lock()
 		touched := false
 		for _, w := range r.watches {
