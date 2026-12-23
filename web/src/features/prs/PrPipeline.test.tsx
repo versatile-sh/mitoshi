@@ -141,12 +141,12 @@ describe('PrPipeline', () => {
       const out = draw(runs, { jobs: view })
       expect(out).toContain('ci #515')
       expect(out).toContain('Open run')
-      expect(out).toContain('portability-check (windows)')
+      expect(out).toContain('id="timeline"')
     })
     it('opens the job of the address beside them, on the same page', () => {
       const out = draw(runs, { jobs: view, at: { run: 515, job: failedJob } })
       expect(out).toContain('has-detail')
-      expect(out).toContain('id="job"')
+      expect(out).toContain('aria-label="Job portability-check (windows)"')
       expect(out).toContain('id="timeline"')
     })
     it('names the run around its jobs, so that a menu on one of them knows which run it is of', () => {
