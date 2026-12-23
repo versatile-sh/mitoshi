@@ -8,6 +8,9 @@ export type PaletteRow = Place & { item: PaletteItem }
 
 export type PaletteHead = Place & { text: string }
 
+/** The rows that are drawn before the list moves: more than the tallest card shows. */
+export const FIRST_ROWS = 20
+
 const byId = (a: PaletteRow, b: PaletteRow): number => (a.item.id < b.item.id ? -1 : 1)
 
 /** Where every result and every heading stands. The rows come in an order that never changes, so that a new ranking moves an element and never replaces it. */

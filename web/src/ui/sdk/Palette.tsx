@@ -27,7 +27,7 @@ import { DONE_MS, pause, why } from '../answer'
 import { Icon } from '../Icon'
 import { Kbd } from '../Kbd'
 import type { PaletteItem, PalettePlacement, PaletteProps } from '../Palette'
-import { piecesOf, rowsOf, type Place } from '../paletteRows'
+import { FIRST_ROWS, piecesOf, rowsOf, type Place } from '../paletteRows'
 import { useKept } from '../useKept'
 import './sdk.css'
 
@@ -129,6 +129,7 @@ const opensApart = (event: Event | undefined): boolean =>
   event instanceof MouseEvent && (event.ctrlKey || event.metaKey || event.shiftKey)
 
 const HEAD = '[data-slot="palette-head"]'
+const AHEAD = 4
 
 const heightIn = (list: Element, selector: string): number =>
   list.querySelector<HTMLElement>(selector)?.offsetHeight ?? 0
@@ -163,6 +164,8 @@ const Body = ({
   )
   const [picked, setPicked] = useState<{ among: Query; id: string } | null>(null)
   const [told, setTold] = useState<Told | null>(null)
+  const [moved, setMoved] = useState<Query | null>(null)
+  const drawn = moved === asked ? rows : rows.filter((r) => r.index < FIRST_ROWS)
   const typed = useRef(early)
   const field = useRef<HTMLInputElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -175,6 +178,7 @@ const Body = ({
   const reveal = (id: string): void => {
     const row = rows.find((r) => r.item.id === id)
     if (!row || !box.current || !list.current) return
+    if (row.index + AHEAD >= FIRST_ROWS) setMoved(asked)
     const { scrollTop, clientHeight } = box.current
     const size = heightIn(list.current, '[role="option"]')
     const head = heightIn(list.current, HEAD)
@@ -299,7 +303,14 @@ const Body = ({
           <Icon name="x" />
         </button>
       </div>
-      <div ref={box} data-slot="palette-results" data-typed={asked.whole === '' ? undefined : ''}>
+      <div
+        ref={box}
+        data-slot="palette-results"
+        data-typed={asked.whole === '' ? undefined : ''}
+        onScroll={(e) => {
+          if (e.currentTarget.scrollTop > 0) setMoved(asked)
+        }}
+      >
         <Typed value={turn}>
           <CommandList
             ref={list}
@@ -311,7 +322,7 @@ const Body = ({
                 {h.text}
               </span>
             ))}
-            {rows.map((row) => (
+            {drawn.map((row) => (
               <Row key={row.item.id} {...row} told={told?.id === row.item.id ? told : undefined} />
             ))}
           </CommandList>
