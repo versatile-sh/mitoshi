@@ -2,6 +2,18 @@
   --canvas: var(--raised);
   inline-size: min(40rem, calc(100dvw - var(--space-10)));
 }
+.run-sheet .drawer-head {
+  grid-template: 'titles tools close' / minmax(0, 1fr) auto auto;
+}
+.sheet-views > .job-views.job-views {
+  flex: 0 1 auto;
+  order: 0;
+}
+@container drawer (width < 28rem) {
+  .sheet-views > .job-views > .segmented-host > .segmented {
+    --seg-w: 4.5rem;
+  }
+}
 .sheet-actions {
   display: flex;
   flex-wrap: wrap;
