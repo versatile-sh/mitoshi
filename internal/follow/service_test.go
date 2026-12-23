@@ -258,6 +258,40 @@ func TestAnEndThatWasSeenButNotToldIsToldAfterARestart(t *testing.T) {
 	})
 }
 
+func TestAStopWaitsShortlyForTheMessageOnItsWayAndLeavesTheRestForTheNextStart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		st, slow := memoryStore(t), true
+		var told []string
+		send := func(ctx context.Context, sink string, _ Message) error {
+			if slow {
+				<-ctx.Done()
+				return ctx.Err()
+			}
+			told = append(told, sink)
+			return nil
+		}
+		h := &hub{run: lasting(time.Now(), time.Minute, 1, model.ConclusionSuccess)}
+		cfg := Config{Store: st, Look: h.look, Send: send}
+		s, stop := start(t, cfg)
+		mustFollow(t, s, ana, 1, "a", "b", "c")
+		pass(time.Minute + 6*time.Second)
+		if len(told) != 0 {
+			t.Fatalf("told %v too early", told)
+		}
+		began := time.Now()
+		stop()
+		if took := time.Since(began); took != Farewell {
+			t.Fatalf("the stop took %s, want %s", took, Farewell)
+		}
+		slow = false
+		start(t, cfg)
+		pass(time.Second)
+		if !slices.Equal(told, []string{"a", "b", "c"}) {
+			t.Fatalf("told %v after the next start, want each sink once", told)
+		}
+	})
+}
+
 func TestARefusedMessageIsTriedAgainAndThenLeftWithANote(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		out, tries := &sinks{}, map[string]int{}

@@ -39,7 +39,10 @@ func (s *Service) tell(ctx context.Context, t *tracked) {
 	last := now.Sub(st.SeenEndAt) >= tellFor
 	var again, lost []string
 	for _, sink := range waiting {
-		err := s.tellOne(context.WithoutCancel(ctx), t, st, sink, last)
+		if ctx.Err() != nil {
+			return
+		}
+		err := s.tellOne(ctx, t, st, sink, last)
 		switch {
 		case err == nil:
 		case last || errors.Is(err, ErrNoSink):
@@ -69,12 +72,14 @@ func (s *Service) tell(ctx context.Context, t *tracked) {
 }
 
 func (s *Service) tellOne(ctx context.Context, t *tracked, st model.FollowState, sink string, last bool) error {
-	mine, err := s.pass(t, sink, false, func() (bool, error) { return s.cfg.Store.TakeTell(ctx, t.repo, t.id, st.Attempt, sink) })
+	keep := context.WithoutCancel(ctx)
+	mine, err := s.pass(t, sink, false, func() (bool, error) { return s.cfg.Store.TakeTell(keep, t.repo, t.id, st.Attempt, sink) })
 	if err != nil || !mine || s.cfg.Now().Sub(st.EndedAt) > Keep {
 		return err
 	}
-	send, cancel := context.WithTimeout(ctx, sendPatience)
+	send, cancel := context.WithTimeout(keep, sendPatience)
 	defer cancel()
+	defer context.AfterFunc(ctx, func() { time.AfterFunc(Farewell, cancel) })()
 	if err = s.cfg.Send(send, sink, Message{Repo: t.repo, ID: t.id, State: st}); err == nil {
 		return nil
 	}
@@ -83,7 +88,7 @@ func (s *Service) tellOne(ctx context.Context, t *tracked, st model.FollowState,
 		return err
 	}
 	if _, back := s.pass(t, sink, true, func() (bool, error) {
-		return true, s.cfg.Store.GiveTell(ctx, t.repo, t.id, st.Attempt, sink)
+		return true, s.cfg.Store.GiveTell(keep, t.repo, t.id, st.Attempt, sink)
 	}); back != nil {
 		return back
 	}

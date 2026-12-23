@@ -16,6 +16,8 @@ const (
 	Limit = 20
 	// Keep is how long a run stays listed after its end was seen.
 	Keep = 24 * time.Hour
+	// Farewell is how long a message that is on its way may still take once Run has to end; after that it is left for the next Run.
+	Farewell = 2 * time.Second
 
 	maxText = 300
 )
