@@ -43,6 +43,7 @@ export type Chart = {
   ticks: number[]
   now: number | null
   critical: boolean
+  origin: number
 }
 
 const ms = (iso: string | null | undefined): number | null => {
@@ -81,7 +82,8 @@ const stepBars = (job: JobView, from: number, d: number, rel: (t: number) => num
   return out
 }
 
-export const buildChart = (view: RunView, d: number, withQueue: boolean): Chart => {
+/** The jobs of a run on one time axis, `d` seconds after it was reported; the rows of jobs that ended come from `before`, an earlier chart of the same report. */
+export const buildChart = (view: RunView, d: number, withQueue: boolean, before?: Chart): Chart => {
   const now = (ms(view.at) ?? 0) + d * 1000
   const running = jobs(view).some((j) => j.status !== 'completed')
   const raw = jobs(view).map((job) => {
@@ -115,19 +117,25 @@ export const buildChart = (view: RunView, d: number, withQueue: boolean): Chart 
   const end = Math.max(origin + 1000, ...ends)
   const rel = (t: number) => (t - origin) / 1000
   const rows = new Map<number, JobRow>()
-  for (const r of raw)
-    rows.set(r.job.id, {
-      job: r.job,
-      kind: r.kind,
-      critical: r.job.critical,
-      queue_s: queueOf(r.job, d),
-      queueFrom: rel(r.created),
-      queueTo: rel(r.queueTo),
-      runFrom: rel(r.runFrom),
-      runTo: rel(r.runTo),
-      etaTo: rel(r.etaTo),
-      steps: r.kind === 'ran' ? stepBars(r.job, rel(r.runFrom), d, rel) : [],
-    })
+  const known = before?.origin === origin ? before.rows : undefined
+  for (const r of raw) {
+    const ended = r.job.status === 'completed' ? known?.get(r.job.id) : undefined
+    rows.set(
+      r.job.id,
+      ended ?? {
+        job: r.job,
+        kind: r.kind,
+        critical: r.job.critical,
+        queue_s: queueOf(r.job, d),
+        queueFrom: rel(r.created),
+        queueTo: rel(r.queueTo),
+        runFrom: rel(r.runFrom),
+        runTo: rel(r.runTo),
+        etaTo: rel(r.etaTo),
+        steps: r.kind === 'ran' ? stepBars(r.job, rel(r.runFrom), d, rel) : [],
+      },
+    )
+  }
   const span = rel(end)
   return {
     rows,
@@ -135,6 +143,7 @@ export const buildChart = (view: RunView, d: number, withQueue: boolean): Chart 
     ticks: ticks(span),
     now: running ? rel(now) : null,
     critical: raw.some((r) => r.job.critical),
+    origin,
   }
 }
 
@@ -173,8 +182,8 @@ export const groupSpan = (chart: Chart, lane: Lane): Span | null => {
   }
 }
 
-/** The one line a row says on hover or focus: what the job did, how long it waited, its share of the run. */
-export const readout = (row: JobRow, d: number, wall: number): string => {
+/** The one line a row says on hover or focus: what the job did, how long it waited, its share of the run. Without `d` a job that still runs says no time, for one that counts beside it. */
+export const readout = (row: JobRow, d: number | null, wall: number): string => {
   switch (row.kind) {
     case 'skipped':
       return 'skipped'
@@ -185,9 +194,10 @@ export const readout = (row: JobRow, d: number, wall: number): string => {
     case 'waiting':
       return `waiting ${duration(row.queue_s)} for a runner`
     default: {
-      const share = shareOfRun(row.job, wall, d)
+      const share = shareOfRun(row.job, wall, d ?? 0)
+      const counts = d === null && row.job.status === 'in_progress'
       return [
-        `ran ${duration(jobDuration(row.job, d))}`,
+        counts ? '' : `ran ${duration(jobDuration(row.job, d ?? 0))}`,
         row.queue_s > 0 ? `queued ${duration(row.queue_s)}` : '',
         share > 0 ? `${Math.round(share)}% of run` : '',
       ]

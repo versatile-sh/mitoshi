@@ -45,7 +45,6 @@
 }
 .strip-piece.is-live {
   --piece: var(--live);
-  animation: breathe calc(10 * var(--duration-pulse)) ease-in-out infinite;
 }
 .strip-piece.is-left {
   --piece: var(--line);
@@ -88,11 +87,6 @@
 }
 [data-hits='hidden'] .strip-cache.is-hit {
   --tone: var(--muted);
-}
-@media (prefers-reduced-motion: reduce) {
-  .strip-piece.is-live {
-    animation: none;
-  }
 }
 .strip-legend {
   display: flex;

@@ -250,6 +250,19 @@
   font-style: normal;
   white-space: nowrap;
 }
+.tl-name.has-clock .tl-pick {
+  position: relative;
+  padding-inline-end: calc(var(--space-3) + 4.2em + var(--space-2));
+}
+.tl-pick > em.is-counting {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--space-3);
+  inline-size: 4.8em;
+  block-size: 1lh;
+  margin-block: auto;
+  text-align: end;
+}
 .tl-name[data-say='line'] .tl-pick {
   font-size: var(--text-micro);
 }
