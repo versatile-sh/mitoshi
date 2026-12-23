@@ -151,9 +151,21 @@ A list whose rows have more to say than fits in them answers a click where the c
 - What is open reads the same in both (`openRow.css`): the log lines of a failure on the whole width, the facts and the runs it failed under them. A run is named by its title, as a link, never by its id; six of them, then a button for older ones.
 - The only link that leaves the page says so: "Open the run".
 
+## Long lists
+
+A list that may hold more than thirty rows is drawn in steps, so the page answers at once and the browser still finds every row.
+
+- `useFirstRows(items, keyOf)` (`src/lib/firstRows.ts`) hands out the first 30 rows with the page and the others behind them, 200 at a time, each step after the browser has shown the one before. Rows that arrive later at the top are drawn at once.
+- What is not drawn yet keeps its room: the list says in `--row` how high one row is, and `roomFor(waiting)` leaves that much below, so the scrollbar does not jump. A row has `content-visibility: auto` with the same height as its guess.
+- A row is a `memo` component that takes plain values, not the object of the answer. The answer is a new object for every run that arrives, and a row that takes it would be drawn again each time.
+- `useDeferredValue` does nothing here: a page is itself drawn as a deferred value, and React does not defer twice.
+- Rows are held back by a button only where the page scrolls and something stands under the list.
+
 On a run, failures of one job form a fill grid with a 26rem minimum, so a lone failure takes the full width.
 
 ## Stacked tables
+
+`stack="lines"` is for a table whose cells say what they are without a label (runs, pull requests): a narrow row is a title and lines of plain facts, never a column of labels and values. The other tables take `stack`.
 
 A stacked table (`Table stack`, container `dt`) shows its header row only while its container is wider than 52rem. Below that every row folds into a card whose cells carry their own label, and the header row is hidden for sight (`position: absolute`, 1 px box, `clip-path`, `opacity: 0`) but stays in the accessibility tree. `opacity: 0` is what tells the layout audit that nothing of the header is shown, so its cells, sort buttons and tooltip anchors are never measured against a box nobody sees.
 
@@ -324,9 +336,9 @@ Insights, Failures, Logs, Repositories and Pull requests answer for every follow
 
 | Page: panel | Size | Behaviour |
 |---|---|---|
-| Insights: By impact | `fill`; `grow` without room | the ranked list, 50 rows at a time in a frame and 14 without room; the row of a list of several repositories names its repository and mounts its details when it is first opened |
+| Insights: By impact | `fill`; `grow` without room | the ranked list, every row in a frame and 14 without room; the row of a list of several repositories names its repository and mounts its details when it is first opened |
 | Insights: Savings by detector, Savings by repository | `fill` | two halves of the side column, at most eight bars each and a line for the rest; without room `m` and `grow` |
-| Failures: Causes, Failed runs | `fill`; `grow` without room | one panel with a switch, so the rows of both have the same columns: kind, repository, what failed, how often or when. 50 rows at a time in a frame, 14 without room, 300 at most |
+| Failures: Causes, Failed runs | `fill`; `grow` without room | one panel with a switch, so the rows of both have the same columns: kind, repository, what failed, how often or when. Up to 300 rows in a frame, 14 without room |
 | Failures: Over time | `fill`; `m` without room | failed runs stacked by kind and day, or a grid of weekday by hour whose cells filter the page |
 | Logs: Matching lines over time | `l` | the histogram of the query, above the frame |
 | Logs: Fields, Lines | `fill`; `grow` without room | the same two panels in a repository and in the fleet. The fleet opens with `level:error`, names the repository of a line without its owner and puts the day before the clock when the lines span more than one |
