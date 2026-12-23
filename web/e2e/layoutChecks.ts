@@ -58,7 +58,8 @@ export const layoutChecks = (): LayoutResult => {
     if (r.width <= 0 || r.height <= 0) return false
     const cs = getComputedStyle(el)
     if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false
-    if (cs.clip === 'rect(0px, 0px, 0px, 0px)' || (r.width <= 1 && r.height <= 1)) return false
+    if (cs.clip === 'rect(0px, 0px, 0px, 0px)' || cs.clipPath === 'inset(50%)') return false
+    if (r.width <= 1 && r.height <= 1) return false
     return el.checkVisibility({
       contentVisibilityAuto: true,
       opacityProperty: true,
@@ -166,8 +167,9 @@ export const layoutChecks = (): LayoutResult => {
     const gutter = Math.max(0, outer - el.clientWidth - borderLeft - borderRight)
     const bothEdges = cs.getPropertyValue('scrollbar-gutter').includes('both-edges')
     const leadingGutter = bothEdges ? gutter / 2 : cs.direction === 'rtl' ? gutter : 0
-    const right = r.left + borderLeft + leadingGutter + el.clientWidth
-    const bottom = r.top + (parseFloat(cs.borderTopWidth) || 0) + el.clientHeight
+    const scale = outer > 0 ? r.width / outer : 1
+    const right = r.left + (borderLeft + leadingGutter + el.clientWidth) * scale
+    const bottom = r.top + ((parseFloat(cs.borderTopWidth) || 0) + el.clientHeight) * scale
     let x = 0
     let y = 0
     for (const d of el.querySelectorAll('*')) {

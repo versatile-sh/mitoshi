@@ -23,6 +23,20 @@ test.describe('layoutChecks', () => {
     const result = await run(page, `<div id="content" class="shell-content">${wide}${tall}</div>`)
     expect(result.violations.map((v) => v.check)).toContain('frame-hscroll')
   })
+
+  const zoomed = (scale: number, inside: number) =>
+    `<div id="content" class="shell-content"><div style="transform:scale(${scale});transform-origin:0 0"><div class="box" style="inline-size:100px;block-size:40px;overflow:hidden"><div style="inline-size:${inside}px;block-size:20px"><b>it</b></div></div></div></div>`
+
+  test('what fits a box of a zoomed surface is not reported as cut', async ({ page }) => {
+    const result = await run(page, zoomed(1.5, 100))
+    expect(result.violations.filter((v) => v.check === 'clipped-content')).toEqual([])
+  })
+
+  test('what sticks out of a box is reported also where the surface is small', async ({ page }) => {
+    const result = await run(page, zoomed(0.5, 110))
+    expect(result.violations.map((v) => v.check)).toContain('clipped-content')
+  })
+
   test('screen-reader-only text is not reported as clipped', async ({ page }) => {
     const hidden =
       '<style>.visually-hidden{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}</style><ol style="display:flex"><li><span class="visually-hidden" style="display:block">Choose the owner of the repositories</span></li></ol>'

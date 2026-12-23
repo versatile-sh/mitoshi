@@ -25,6 +25,7 @@ const settingsTabs = ['general', 'display', 'data', 'detectors', 'cost', 'tokens
 const runTabs = [
   'summary',
   'jobs',
+  'canvas',
   'graph',
   'shards',
   'workflow',
@@ -469,6 +470,7 @@ export const pages: PageCase[] = [
       for (const summary of await page.locator('.pr-md-details > summary').all()) await summary.click()
     },
   },
+  { id: 'run-canvas-job', place: `/run/${RUN}?tab=canvas&job=155249746937` },
   { id: 'run-graph-job', place: `/run/${RUN}?tab=graph&job=155249746937` },
   { id: 'alerting-rules', place: '/alerting/rules' },
   { id: 'alerting-sinks', place: '/alerting/sinks' },
