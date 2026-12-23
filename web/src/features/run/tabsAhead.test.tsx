@@ -18,8 +18,12 @@ afterAll(stopSamples)
 describe('a tab of a run', () => {
   it('opens with its answer: artifacts', async () => {
     expect(drawn(<RunArtifacts run={run} />, '')).toMatch(placeholder)
-    const store = await readAhead(runTabs(run, 'github'))
+    const store = await readAhead(runTabs(run, 'github'), ['artifacts'])
     expect(drawn(<RunArtifacts run={run} />, '', store)).not.toMatch(placeholder)
+  })
+
+  it('costs GitHub nothing before somebody is about to open it', () => {
+    expect(runTabs(run, 'github')(createStore().getState()).map((a) => a.tab)).toEqual(['artifacts'])
   })
 
   it('asks for no artifacts of a run that has none on GitHub', () => {

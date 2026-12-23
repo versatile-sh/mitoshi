@@ -1,9 +1,10 @@
 import { weakMapMemoize } from '@reduxjs/toolkit'
 import { useMemo } from 'react'
-import { ahead, useAhead, type Needed } from '../../api/ahead'
+import { ahead, useAhead, type Aim, type Needed } from '../../api/ahead'
 import { api } from '../../api/api'
 import { useConfig } from '../../app/config'
 import { timeQuery, useTimeRange, type TimeRange } from '../../app/range'
+import type { RepoTab } from '../../app/route'
 import { useSearch } from '../../app/urlState'
 import { useVariables, type Variables } from '../../app/variables'
 import { useMedia } from '../../lib/media'
@@ -33,7 +34,9 @@ type Place = {
   beside: boolean
 }
 
-/** What the tabs of a repository ask for, with the log lines of the failure that stands open beside its list. */
+const on = (tab: RepoTab) => ({ tab })
+
+/** What the tabs of a repository ask for, with the log lines of the failure that stands open beside its list. The lists of runs and the failures cost no request to GitHub; the rest can, when nobody read it before. */
 export const repoTabs = ({ repo, time, org, vars, query, sample, beside }: Place): Needed => {
   const runs = ahead(fleetApi.endpoints.fleet, { repos: [repo] })
   const why = ahead(fleetFailuresApi.endpoints.failures, failuresArg(time, org))
@@ -41,23 +44,23 @@ export const repoTabs = ({ repo, time, org, vars, query, sample, beside }: Place
     ahead(api.endpoints.runs, { repo }),
     ...(tabsOf(repo).includes('prs')
       ? [
-          ahead(prsApi.endpoints.prsPage, pageOf(repo, 'open'), { ofGitHub: true }),
-          ahead(prsApi.endpoints.prCounts, { repo }, { ofGitHub: true }),
+          ahead(prsApi.endpoints.prsPage, pageOf(repo, 'open'), on('prs')),
+          ahead(prsApi.endpoints.prCounts, { repo }, on('prs')),
         ]
       : []),
     runs,
     why,
-    ahead(insightsApi.endpoints.findings, findingsArg(time, org, repo)),
+    ahead(insightsApi.endpoints.findings, findingsArg(time, org, repo), on('insights')),
     ahead(repoRunsApi.endpoints.repoRuns, { repo, ...timeQuery(time) }),
-    ahead(logsApi.endpoints.logSearch, logsArg(scopedQuery(query, vars), time, org)),
+    ahead(logsApi.endpoints.logSearch, logsArg(scopedQuery(query, vars), time, org), on('logs')),
   ]
   const logIn = weakMapMemoize((data: FleetData | undefined, report: FailuresReport | undefined) => {
     if (!data || !report || !beside) return null
     const rows = rowsOf(scopeRuns(data.runs, vars, sample ? null : time, Date.now()), report)
     const run = causesOf(rows)[0]?.rows[0]?.run
-    return run
-      ? ahead(diagnosisApi.endpoints.diagnosis, { repo: run.repo, id: run.id, attempt: run.attempt })
-      : null
+    if (!run) return null
+    const { id, attempt } = run
+    return ahead(diagnosisApi.endpoints.diagnosis, { repo: run.repo, id, attempt }, on('failures'))
   })
   return (state) => {
     const log = logIn(runs.answer(state).data, why.answer(state).data)
@@ -68,7 +71,7 @@ export const repoTabs = ({ repo, time, org, vars, query, sample, beside }: Place
 const nothing: Needed = () => []
 
 /** Keeps what the other tabs of a repository show ready while its page is open; the server holds nothing of one that nobody follows. */
-export const useTabsAhead = (repo: string): void => {
+export const useTabsAhead = (repo: string): Aim => {
   const known = useAllRepos().includes(repo)
   const time = useTimeRange()
   const org = useActiveOrg()
@@ -76,7 +79,7 @@ export const useTabsAhead = (repo: string): void => {
   const query = queryIn(useSearch())
   const sample = useConfig().mode === 'demo'
   const beside = useMedia(BESIDE)
-  useAhead(
+  return useAhead(
     useMemo(
       () => (known ? repoTabs({ repo, time, org, vars, query, sample, beside }) : nothing),
       [known, repo, time, org, vars, query, sample, beside],

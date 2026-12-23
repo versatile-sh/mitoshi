@@ -58,6 +58,13 @@ export const allowlist: Allow[] = [
       'The workflow file is the body of its panel: it scrolls both ways inside it and the head stays in view.',
   },
   {
+    file: 'src/features/run/workflow.css',
+    rule: 'contain-size',
+    selector: '.wf-lines',
+    reason:
+      'A block of 60 lines of a workflow file is not drawn while it is off screen. A line never wraps, so the height that stands in for the block is its own.',
+  },
+  {
     file: 'src/ui/parts.css',
     rule: 'min-height-zero',
     selector:
