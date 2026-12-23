@@ -13,6 +13,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CONFIG = "shinsoku.yml"
 LONG_AGO = 10**18
+EVENT = ("GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH", "GITHUB_BASE_REF", "GITHUB_HEAD_REF")
 
 
 def matches(glob, path):
@@ -48,8 +49,16 @@ def inputs(step):
 def tracked():
     """Returns the files of the repository, with a fresh index, so that git reads none of them while the command runs."""
     subprocess.check_call(["git", "read-tree", "HEAD"])
+    give_times()
     subprocess.check_call(["git", "update-index", "-q", "--refresh"])
     return subprocess.check_output(["git", "ls-files", "-z"], text=True).split("\0")[:-1]
+
+
+def give_times():
+    """Gives each file and folder of the repository a time made of its content: a test that asks for one gets the same in every checkout."""
+    for entry in subprocess.check_output(["git", "ls-tree", "-rtz", "HEAD"], text=True).split("\0")[:-1]:
+        kept, path = entry.split("\t")
+        os.utime(path, ns=(LONG_AGO, LONG_AGO + int(kept.split()[2][:14], 16)), follow_symlinks=False)
 
 
 def forget_reads(files):
@@ -67,9 +76,10 @@ def was_read(file):
 
 
 def run(command, folder):
-    """Runs a command in a folder, with a git that does not take a changed read time for a changed file."""
+    """Runs a command in a folder, the same way in a pull request and by hand, with a git that takes no new read time for a change."""
+    known = {name: value for name, value in os.environ.items() if name not in EVENT}
     quiet = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.trustctime", "GIT_CONFIG_VALUE_0": "false"}
-    return subprocess.run(command, cwd=folder, env={**os.environ, **quiet}, check=False).returncode
+    return subprocess.run(command, cwd=folder, env={**known, **quiet}, check=False).returncode
 
 
 def is_go_test(file):

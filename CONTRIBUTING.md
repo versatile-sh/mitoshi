@@ -80,6 +80,11 @@ A check on GitHub fails when it reads a file that its `inputs` do not name, and 
 `shinsoku.yml`. To run everything all the same, start the workflow by hand with `fresh`, or use
 `mise run ci-local -- --fresh`.
 
+The job `test` runs the Go tests with `vxtest`, which keeps the result of each package that passed. It takes the result again
+while the code, the tests, and the files and variables that they read are the same. The job fails when a test of the sources
+did not run. With `fresh`, and when there are fewer tests than before, `go test` runs them all as well, and both must say the
+same about each.
+
 ### The speed of the machine
 
 Both Lighthouse jobs measure the machine with one trial run and set the CPU multiplier of the phone from its

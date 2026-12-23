@@ -19,10 +19,12 @@ runs:
       with:
         path: parts
         pattern: "{plan,built,result-*,layout-shard-*,lighthouse-*}"
+    # download-artifact makes no folder for an artifact that is the only one: that is the plan, when no job got far enough for another.
     - name: Put the parts together
       shell: bash
       run: |
         shopt -s nullglob
+        [ -d parts/plan ] || { mv parts plan-only; mkdir parts; mv plan-only parts/plan; }
         echo "MACHINE=$(find parts -name machine -exec cat {} + | sort -u | paste -sd +)" >> "$GITHUB_ENV"
         mkdir -p .vtc/playwright web/lighthouse-runs docs/site/lighthouse-runs .shinsoku
         for shard in parts/layout-shard-*; do mv "$shard" ".vtc/playwright/${shard##*-}"; done

@@ -50,7 +50,7 @@ gates:
         outputs: []
 
       - id: test
-        run: tools/gate/reads.py test go test -race -count=1 ./...
+        run: tools/gate/reads.py test tools/gate/go-tests.py
         inputs:
           - "**/*.go"
           - "cmd/**"
@@ -74,6 +74,7 @@ gates:
           - docs/guide/27-end-to-end-tests.md
           - docs/guide/30-interface-and-accessibility.md
           - "examples/extensions/**"
+          - "**/.gitignore"
           - go.mod
           - go.sum
         outputs: []

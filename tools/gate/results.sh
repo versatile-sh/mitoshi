@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The results of the steps of shinsoku.yml, between the jobs and the runs of the CI. They live in .shinsoku/cache.
 # Usage: results.sh fetch             takes what the newest runs of this branch and of the default branch know
+#        results.sh go-tests          takes what vxtest kept in the newest run of this branch, or of the default branch
 #        results.sh plan              tells the workflow which steps need not run, in the output "reused"; ONLY names the jobs of a part
 #        results.sh run <steps...>    runs steps, or takes their results
 #        results.sh join <folders...> puts the results of other jobs together
@@ -10,23 +11,39 @@ cd "$(dirname "$0")/../.."
 cache=.shinsoku/cache
 export PATH=$PWD/.shinsoku:$PATH TURBO_CACHE_DIR=$cache/entries
 
+# Unpacks the newest artifact of a name from this branch, then the newest from a merged commit, at most as many as asked, into a folder each.
 # A run of a fork is never read, nor a run of another open branch: its author could plant a result.
-fetch() {
-  local api=repos/$GITHUB_REPOSITORY work merged artifacts id run branch
-  work=$(mktemp -d)
+take() {
+  local name=$1 most=$2 into=$3 api=repos/$GITHUB_REPOSITORY merged artifacts id run branch
   merged=$(gh api "$api/commits?per_page=100" --jq '[.[].sha]')
-  artifacts=$(gh api "$api/actions/artifacts?name=results&per_page=100" | jq -r --arg branch "$HEAD_BRANCH" --argjson merged "$merged" '
+  artifacts=$(gh api "$api/actions/artifacts?name=$name&per_page=100" | jq -r --arg branch "$HEAD_BRANCH" --argjson merged "$merged" --argjson most "$most" '
     [.artifacts | sort_by(.created_at) | reverse[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)] as $ours
     | [first($ours[] | select(.workflow_run.head_branch == $branch)), first($ours[] | select(.workflow_run.head_sha | IN($merged[])))]
-    | unique[] | "\(.id) \(.workflow_run.id) \(.workflow_run.head_branch)"')
+    | if .[0].id == .[1].id then .[:1] else . end
+    | .[:$most][] | "\(.id) \(.workflow_run.id) \(.workflow_run.head_branch)"')
   while read -r id run branch; do
     [ -n "$id" ] || continue
-    gh api "$api/actions/artifacts/$id/zip" > "$work/$id.zip"
-    unzip -q "$work/$id.zip" -d "$work/$id"
-    echo "results of run $run on $branch"
+    gh api "$api/actions/artifacts/$id/zip" > "$into/$id.zip"
+    unzip -q "$into/$id.zip" -d "$into/$id"
+    rm "$into/$id.zip"
+    echo "$name of run $run on $branch"
   done <<< "$artifacts"
-  rm -f "$work"/*.zip
+}
+
+fetch() {
+  local work
+  work=$(mktemp -d)
+  take results 2 "$work"
   join "$work"/*
+  rm -rf "$work"
+}
+
+go-tests() {
+  local work
+  work=$(mktemp -d)
+  take go-tests 1 "$work"
+  mkdir -p .shinsoku
+  mv "$work"/* .shinsoku/go-tests 2> /dev/null || echo "no run has kept results of the Go tests"
   rm -rf "$work"
 }
 

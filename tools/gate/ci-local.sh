@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs every job of .github/workflows/ci.yml on this machine, Lighthouse alone and last so scores are not skewed; never pushes.
 # Usage: ci-local.sh [--only a,b] [--skip a,b] [--fast] [--fresh] [--budget PCT]
-# A step of shinsoku.yml does not run again while its inputs are the same; --fresh runs it all the same.
+# A step of shinsoku.yml does not run again while its inputs are the same; --fresh runs it all the same, and checks vxtest with go test.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -18,7 +18,7 @@ while [ $# -gt 0 ]; do
     --only) only=$2; shift 2 ;;
     --skip) skip=$2; shift 2 ;;
     --fast) fast=1; shift ;;
-    --fresh) export TURBO_FORCE=true; shift ;;
+    --fresh) export TURBO_FORCE=true FRESH=true; shift ;;
     --budget) budget=$2; shift 2 ;;
     --run-job) run_one=$2; shift 2 ;;
     -h|--help) sed -n 2,4p "$0"; exit 0 ;;
@@ -94,6 +94,7 @@ job_check() {
 
 job_test() {
   still_web
+  PATH="$(tools/gate/tools.sh vxc):$PATH"
   step test
 }
 
