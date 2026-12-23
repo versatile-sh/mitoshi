@@ -2,6 +2,7 @@ import { Glob } from 'bun';
 import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { jobs } from './run';
 
 type Rule = { file: string; around: string; selector: string; body: string };
 
@@ -92,6 +93,11 @@ describe('the frame of the site', () => {
     const docs = rules.filter((rule) => rule.selector === '#nd-notebook-layout').map((rule) => rule.body).join('\n');
     expect(docs).toContain('--fd-layout-width: calc(var(--frame) + var(--space-2))');
     expect(docs).toContain('padding-inline: calc(var(--side) - var(--space-2)) var(--side)');
+  });
+
+  it('gives the rows of the run their height before they arrive', () => {
+    const drawn = rules.find((rule) => rule.selector === '.run-plot .rows' && !rule.around)!;
+    expect(drawn.body).toContain(`grid-template-rows: repeat(${jobs.length}, `);
   });
 
   it('is left only on a phone', () => {

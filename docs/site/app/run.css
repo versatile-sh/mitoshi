@@ -118,6 +118,7 @@
   min-height: 0;
 }
 .run-plot .rows {
+  grid-template-rows: repeat(10, minmax(var(--row, 2rem), 1fr));
   height: 100%;
 }
 .run-track {
@@ -182,7 +183,9 @@
   column-gap: var(--space-3);
 }
 .run-clock {
+  display: grid;
   font: 500 clamp(1.75rem, 1rem + 2vw, 3.25rem) / 1.1 var(--font-serif);
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
 }
 .run-button {
@@ -242,12 +245,12 @@
 }
 
 @supports (width: round(down, 1px, 1px)) {
+  .run-clock span,
+  .run-clock::before {
+    grid-area: 1 / 1;
+  }
   .run-clock span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    opacity: 0;
   }
   .run-clock::before {
     counter-reset: minute round(down, calc(var(--second) / 60), 1) second mod(var(--second), 60);

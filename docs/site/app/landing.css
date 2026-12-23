@@ -49,7 +49,6 @@
 @media (min-width: 62rem) {
   .hero-words {
     grid-template-columns: var(--col) minmax(0, 1fr);
-    align-items: end;
   }
   .hero h1 {
     font-size: min(var(--text-hero), var(--span) * 0.0595);
