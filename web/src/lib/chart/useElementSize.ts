@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { forgetSize, takeSize } from '../hold'
 
 export type Size = { w: number; h: number }
 
@@ -15,10 +16,13 @@ export const useElementSize = (): [Size, Measure] => {
       if (!entry) return
       const w = Math.round(entry.contentRect.width)
       const h = Math.round(entry.contentRect.height)
-      setSize((was) => (was.w === w && was.h === h ? was : { w, h }))
+      takeSize(ro, () => setSize((was) => (was.w === w && was.h === h ? was : { w, h })))
     })
     ro.observe(el)
-    return () => ro.disconnect()
+    return () => {
+      ro.disconnect()
+      forgetSize(ro)
+    }
   }, [])
   return [size, measure]
 }

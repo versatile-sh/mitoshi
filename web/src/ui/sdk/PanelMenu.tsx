@@ -8,9 +8,11 @@ import { Icon, type IconName } from '../Icon'
 import { Table } from '../Table'
 import type { OpenOnMount } from '../lazy'
 import type { PanelAction, PanelMenuProps } from '../PanelMenu'
+import { usePanelPlace } from '../PanelPlace'
 import { Segmented } from '../Segmented'
 import { SaveItems, TableItem, useChartTools, useNote } from './chartTools'
 import { Dialog } from './Dialog'
+import { actOnPlace, PlaceItems } from './PlaceItems'
 import { actOnSize, SizeItem } from './SizeItem'
 import './sdk.css'
 
@@ -89,6 +91,7 @@ export const PanelMenu = ({
   more = NO_ACTIONS,
   openOnMount = false,
 }: PanelMenuProps & OpenOnMount) => {
+  const place = usePanelPlace()
   const large = useLarge(id)
   const [inspect, setInspect] = useState(false)
   const [view, setView] = useState<InspectView>('data')
@@ -101,7 +104,7 @@ export const PanelMenu = ({
     void copyText(text).then((ok) => say(ok ? done : 'Copy failed'))
   }
   const act = (value: string) => {
-    if (actOnSize(id, large, value)) return
+    if (actOnPlace(place, value) || actOnSize(id, large, value)) return
     if (value === 'inspect') setInspect(true)
     else if (value === 'ai')
       copy(JSON.stringify({ panel: title, id, at: new Date().toISOString(), data }, null, 2), 'Copied for AI')
@@ -121,12 +124,13 @@ export const PanelMenu = ({
           <Icon name={note ? 'check' : 'more'} />
         </MenuTrigger>
         <MenuContent aria-label={`Actions of ${title}`} align="end">
+          <PlaceItems place={place} />
           {more.map((a) => (
             <Item key={a.label} value={a.label} icon={a.icon} disabled={a.disabled ?? false}>
               {a.label}
             </Item>
           ))}
-          <SizeItem id={id} panel={target} />
+          {place ? null : <SizeItem id={id} panel={target} />}
           <TableItem panel={target} />
           {hasData ? (
             <Item value="inspect" icon="code">
@@ -138,9 +142,11 @@ export const PanelMenu = ({
               Copy for AI
             </Item>
           ) : null}
-          <Item value="link" icon="link">
-            Share link
-          </Item>
+          {place ? null : (
+            <Item value="link" icon="link">
+              Share link
+            </Item>
+          )}
           <SaveItems panel={target} />
         </MenuContent>
       </Menu>

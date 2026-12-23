@@ -166,15 +166,6 @@ button.e2e-row-name {
 .e2e-line-error {
   color: var(--fg-soft);
 }
-@container page (max-width: 51.99rem) {
-  .e2e-split > .cell[data-panel-size='fill'],
-  .e2e-split > .cell[data-panel-size='fill'] > .cell-body {
-    --pad-end: var(--pad-card);
-    max-block-size: none;
-    overflow-y: visible;
-    scrollbar-gutter: auto;
-  }
-}
 .e2e-w-none {
   inline-size: 0;
 }
@@ -374,13 +365,33 @@ button.e2e-row-name {
   background: var(--skipped);
 }
 .e2e-one-body {
+  --page-stick: 0px;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  min-block-size: 0;
   overflow-x: clip;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.e2e-one-body:has(> .attempts) {
+  --page-stick: calc(var(--control-height) + var(--space-2));
+}
+#e2e-compare > .cell-head > .cell-actions > .popover {
+  flex: none;
+  max-inline-size: calc(100% - 8rem);
+}
+@media (max-width: 48rem) {
+  #e2e-compare > .cell-head:has(> .cell-actions > :only-child) {
+    flex-wrap: nowrap;
+  }
+  #e2e-compare > .cell-head > .cell-actions:has(> :only-child) {
+    order: 0;
+    flex: 1 0 7rem;
+    justify-content: flex-end;
+  }
+  #e2e-compare > .cell-head .segmented-picker {
+    justify-self: end;
+  }
 }
 .e2e-one-body .cell-body {
   padding-block-start: var(--space-1);

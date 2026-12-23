@@ -175,6 +175,7 @@ export const media = (over: Partial<E2EMedia> = {}): E2EMedia => ({
   name: 'screen.png',
   group: '',
   role: null,
+  composite: false,
   size_bytes: 10,
   inline: true,
   available: true,

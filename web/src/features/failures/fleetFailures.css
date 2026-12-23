@@ -104,41 +104,6 @@
 .fail-job > .muted::before {
   content: ', ';
 }
-.fail-runs {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--space-1);
-}
-.fail-runs > p {
-  margin: 0;
-  color: var(--muted);
-}
-.fail-runs > ul {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  border-block-start: 1px solid var(--line);
-  list-style: none;
-}
-.fail-runs > ul > li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
-  align-items: center;
-  gap: var(--space-3);
-  min-block-size: 2rem;
-  border-block-end: 1px solid var(--line);
-}
-.fail-runs > ul > li:hover {
-  background: none;
-}
-.fail-runs > ul > li > .muted {
-  font-size: var(--text-meta);
-  white-space: nowrap;
-}
-.fail-runs > .btn {
-  justify-self: start;
-}
 @container fleet-insights (max-width: 44rem) {
   .is-fleet .cause .ins-toggle {
     grid-template-columns: auto auto minmax(0, 1fr);
