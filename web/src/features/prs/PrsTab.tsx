@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { href, parseRoute, replaceHash, useHash } from '../../app/route'
 import { Button, Cell, ErrorState, Segmented, SearchField, Skeleton, Toolbar, useFirstLoad } from '../../ui'
 import { GuidedEmpty } from '../onboarding/empty'
@@ -73,7 +73,7 @@ export const PrsControls = (p: PrsPanelProps) => (
 
 /** The rows loaded so far and the button that appends the next older page. */
 export const PrsBody = (p: PrsPanelProps) => {
-  const rows = searchPrs(p.prs, p.search)
+  const rows = useMemo(() => searchPrs(p.prs, p.search), [p.prs, p.search])
   const searching = p.search.trim() !== ''
   const failed = p.error !== null && p.error !== undefined
   if (p.loading) return <Skeleton lines={8} />
@@ -103,7 +103,9 @@ export const PrsBody = (p: PrsPanelProps) => {
           <Button variant="secondary" onClick={p.onLoadMore} disabled={p.loadingMore}>
             {p.loadingMore ? 'Loading older pull requests' : 'Load older pull requests'}
           </Button>
-          {p.moreFailed ? <span role="alert">Older pull requests could not be loaded. Try again.</span> : null}
+          {p.moreFailed ? (
+            <span role="alert">Older pull requests could not be loaded. Try again.</span>
+          ) : null}
         </div>
       ) : null}
     </>
@@ -141,6 +143,7 @@ const PrsList = ({ repo, view, onView }: ListProps) => {
   const head: PrPage | undefined = newest.data
   const hasMore = tail ? tail.hasMore : (head?.has_more ?? false)
   const next = tail ? tail.next : head?.next
+  const prs = useMemo(() => joinPages(head?.prs ?? [], older), [head, older])
 
   const more = async (): Promise<void> => {
     if (next === undefined) return
@@ -162,7 +165,7 @@ const PrsList = ({ repo, view, onView }: ListProps) => {
       repo={repo}
       view={view}
       onView={onView}
-      prs={joinPages(head?.prs ?? [], older)}
+      prs={prs}
       counts={counts.data}
       hasMore={hasMore}
       loadingMore={loadingMore}
