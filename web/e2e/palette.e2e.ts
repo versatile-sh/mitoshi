@@ -27,6 +27,19 @@ const openPalette = async (page: Page, place = '/') => {
 
 const marked = (page: Page) => page.locator('[role="option"][data-highlighted]')
 
+/** Keeps a part of the code on its way until the returned function is called. */
+const holdCode = async (page: Page, file: RegExp): Promise<() => void> => {
+  let release = (): void => undefined
+  const free = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(file, async (route) => {
+    await free
+    await route.continue()
+  })
+  return () => release()
+}
+
 test.describe('command palette', () => {
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== '1280x720', 'one desktop size is enough for a results check')
@@ -83,14 +96,18 @@ test.describe('command palette', () => {
     await page.setViewportSize({ width: 320, height: 568 })
     await page.keyboard.type('keyboard')
     const row = page.getByRole('option').filter({ hasText: 'A date field that reads the keyboard' }).first()
-    await expect(row.locator(`${LABEL} mark`)).toHaveText('keyboard')
+    const marks = row.locator(`${LABEL} mark`)
+    await expect.poll(async () => (await marks.allTextContents()).join('')).toBe('keyboard')
     const room = await row.locator(LABEL).evaluate((label) => {
-      const mark = label.querySelector('mark')?.getBoundingClientRect()
+      const [first, last] = [label.querySelector('mark'), label.querySelector('mark:last-of-type')]
       const box = label.getBoundingClientRect()
-      return mark ? { left: mark.left - box.left, right: box.right - mark.right } : null
+      return {
+        left: (first?.getBoundingClientRect().left ?? 0) - box.left,
+        right: box.right - (last?.getBoundingClientRect().right ?? Infinity),
+      }
     })
-    expect(room?.left).toBeGreaterThan(0)
-    expect(room?.right).toBeGreaterThanOrEqual(-1)
+    expect(room.left).toBeGreaterThan(0)
+    expect(room.right).toBeGreaterThanOrEqual(-1)
   })
 
   test('is driven from the keyboard: the marked row is always in sight', async ({ page }) => {
@@ -108,14 +125,7 @@ test.describe('command palette', () => {
   })
 
   test('opens with what was typed before the app was there', async ({ page }) => {
-    let start = (): void => undefined
-    const started = new Promise<void>((resolve) => {
-      start = resolve
-    })
-    await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
-      await started
-      await route.continue()
-    })
+    const start = await holdCode(page, /\/assets\/index-[^/]+\.js$/)
     await page.goto(at('/'), { waitUntil: 'commit' })
     await page.locator('.boot').waitFor()
     await page.keyboard.press('Control+k')
@@ -153,16 +163,19 @@ test.describe('command palette', () => {
     await expect.poll(() => labels(page).then((l) => l[0])).toBe('Theme')
   })
 
-  test('opens the actions of the marked result with Tab and gives the focus back to the field', async ({
+  test('opens the actions of the marked result with Tab, also before their code is there, and gives the focus back to the field', async ({
     page,
   }) => {
-    const input = await openPalette(page)
+    const bring = await holdCode(page, /\/assets\/ContextHost-[^/]+\.js$/)
+    await page.goto(at('/'))
+    await page.getByRole('button', { name: 'Search or jump to' }).click()
     await page.keyboard.type('vtc')
     await expect.poll(() => labels(page).then((l) => l[0])).toBe('vtc')
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('menu')).toBeVisible()
+    bring()
+    await expect(page.getByRole('menuitem').first()).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('menu')).toHaveCount(0)
-    await expect(input).toBeFocused()
+    await expect(page.getByRole('combobox', { name: 'Command palette' })).toBeFocused()
   })
 })
