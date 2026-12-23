@@ -186,7 +186,7 @@ sinks:
 
 Delivery:
 
-- A run notifies when it completes, whether or not somebody has it open. A local `serve` reads GitHub on demand by default, and there only the runs somebody opens notify; `--sync background` reports every run.
+- A run notifies when it completes, whether or not somebody has it open. A local `serve` reads GitHub on demand by default, and there only the runs somebody opens notify; `--sync background` reports every run. How a [followed run](#followed-runs) ended is told in both modes.
 - Only runs that complete after the process started notify, each event once per sink and run attempt, so a restart does not replay history.
 - While the [GitHub budget](#a-completed-run) is low, a failed run nobody opened still notifies, with what GitHub's listing says of it. Its findings are then not read: the body carries `"findings_unread": true`, and `regression` and `finding:<severity>` send nothing for it.
 - Analysis never waits for a sink: events go to a bounded queue per sink and are dropped when it is full.

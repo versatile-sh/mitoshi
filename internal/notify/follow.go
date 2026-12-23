@@ -26,8 +26,8 @@ type FollowedRun struct {
 	Page         string    `json:"page,omitempty"`
 }
 
-// TellsEnd reports whether a sink can be chosen to hear how a run of repo ended: it takes the repository and opens no incident.
-func (s Spec) TellsEnd(repo string) bool { return !s.incidentType() && s.Takes(repo) }
+// TellsEnds reports whether a person can choose the sink to hear how a run ended, which is no incident.
+func (s Spec) TellsEnds() bool { return !s.incidentType() }
 
 // SendFollowed tells the sink called name how a followed run ended and waits until it was told.
 // ErrNoSink says that there is no such sink, or none that can be chosen for a run of this repository.
@@ -36,7 +36,7 @@ func (n *Notifier) SendFollowed(ctx context.Context, name string, run RunInfo, e
 		return ErrNoSink
 	}
 	list := n.current()
-	i := slices.IndexFunc(list, func(s *sink) bool { return s.name == name && s.spec.TellsEnd(run.Repo) })
+	i := slices.IndexFunc(list, func(s *sink) bool { return s.name == name && s.spec.TellsEnds() && s.spec.Takes(run.Repo) })
 	if i < 0 {
 		return ErrNoSink
 	}

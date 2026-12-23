@@ -2,6 +2,7 @@ package auth
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
@@ -66,8 +67,14 @@ func (s *Session) Login() string { return s.login }
 // Token is the GitHub token of the session.
 func (s *Session) Token() string { return s.token }
 
-// Provider is the id of the sign-in method that created the session.
-func (s *Session) Provider() string { return s.provider }
+// Person names who signed in, the same at every sign-in: the sign-in method and the subject there, or the login where there is no subject.
+func (s *Session) Person() string {
+	subject := s.sub
+	if subject == "" {
+		subject = strings.ToLower(s.login)
+	}
+	return s.provider + "\x00" + subject
+}
 
 // Sub is the identity provider subject of the session.
 func (s *Session) Sub() string { return s.sub }

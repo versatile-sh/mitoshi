@@ -415,8 +415,10 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 			return err
 		}
 	}
+	base := "http://" + localHost(ln.Addr().String())
+	follows := newFollows(followParts{store: lst, hub: hub, sinks: act.n, budget: pacer(gov), left: rate, base: base, zone: time.Local, log: log})
 	srv := New(Deps{
-		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate, Export: act.x, Branches: act.branches,
+		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate, Export: act.x, Branches: act.branches, Follows: follows,
 		Logger: log, LocalStore: lst, ExtraRepos: hub.Repos, E2E: browser,
 		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks, GitHub: ghStatus, Identity: identity,
 		HookClient: localHookClient(client), Answers: board, Outdated: outdated,
@@ -440,7 +442,6 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 		localDisc = d
 		go d.Run(ctx)
 	}
-	base := "http://" + localHost(ln.Addr().String())
 	hello := greeting{base: base, fragment: fragment, access: opt.AccessToken, repos: f.repos, account: localLogin, bare: !web.HasDashboard()}
 	if discovering {
 		hello.most, hello.owners = maxRepos, f.orgs
@@ -464,6 +465,7 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 	go hub.Run(ctx)
 	go browser.Work(ctx)
 	go act.settler.Run(ctx)
+	defer runFollows(ctx, follows)()
 	go srv.LearnDefaultBranches(ctx)
 	if orgs == nil && (token == "" || source == github.SourceGH) {
 		watch := &signInWatch{held: token, missing: func() bool { return client == nil || client.TokenRefused() }, file: github.AccountsFile(os.Getenv)}

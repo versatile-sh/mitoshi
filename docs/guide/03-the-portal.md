@@ -102,6 +102,14 @@ Open a test to see each attempt with its error and code, the steps with their ti
 
 A shard that left no report is named above the results, and a fact the report cannot tell reads "not available", never zero. Errors, steps and media need the `export` permission.
 
+### Follow a run
+
+**Follow**, on the head of a run that goes on, keeps the run in the menu under **Following** and tells you when it ends: on whatever page of the portal you are, and in the channels you switch on in the same place. A browser notification is one of them; the others are the [sinks](21-alerting.md#sinks) of the server, Slack and Teams among them. The message says how the run ended, how long it took, how many jobs failed and which one first, with a link to the run here and on GitHub.
+
+The server looks at a followed run by itself, also when no page is open and also when it otherwise reads GitHub only on demand. It asks about that run alone, every 15 seconds, more often around the expected end and less often when little is left of the requests GitHub allows. An answer without news does not count against that limit, and a page that shows the run shares the same reading. When nothing may be asked, the menu says until when.
+
+You can follow 20 runs at once. A run stays in the list for a day after its end, or until you remove it; when somebody runs it again, the new attempt is followed too. What you follow is yours alone and survives a restart of the server.
+
 ### Logs
 
 `GET /api/run/logs` serves a completed job's log (ANSI stripped, at most 5 MB, tail kept when longer). A job still running answers `not_ready` (409); the portal shows what the job is doing and checks again by itself.

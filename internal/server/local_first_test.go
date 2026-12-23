@@ -26,12 +26,12 @@ const (
 	pageWorkflow = "name: ci\non: pull_request\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: go test ./...\n"
 )
 
-// pageGitHub answers what the pages of one repository ask, and can stop to answer at all.
 type pageGitHub struct {
 	*httptest.Server
 
 	mu    sync.Mutex
 	title string
+	going bool
 	gate  chan struct{}
 	asked []string
 }
@@ -66,6 +66,12 @@ func (g *pageGitHub) rename(title string) {
 	g.title = title
 }
 
+func (g *pageGitHub) goOn(going bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.going = going
+}
+
 func (g *pageGitHub) times(path string) (n int) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -81,7 +87,7 @@ func (g *pageGitHub) serve(w http.ResponseWriter, r *http.Request) {
 	query, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 	g.mu.Lock()
 	g.asked = append(g.asked, r.URL.Path)
-	gate, title := g.gate, g.title
+	gate, title, going := g.gate, g.title, g.going
 	g.mu.Unlock()
 	if gate != nil {
 		select {
@@ -90,10 +96,10 @@ func (g *pageGitHub) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		g.mu.Lock()
-		title = g.title
+		title, going = g.title, g.going
 		g.mu.Unlock()
 	}
-	body, found := pageBody(r.URL.Path, string(query), title)
+	body, found := pageBody(r.URL.Path, string(query), title, going)
 	if !found {
 		http.NotFound(w, r)
 		return
@@ -108,18 +114,22 @@ func (g *pageGitHub) serve(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-func pageBody(path, query, title string) ([]byte, bool) {
+func pageBody(path, query, title string, going bool) ([]byte, bool) {
 	type obj = map[string]any
 	ended := time.Now().Add(-3 * time.Hour).UTC().Truncate(time.Hour)
 	started := ended.Add(-5 * time.Minute)
+	status, conclusion, completed := "completed", any("failure"), any(ended)
+	if going {
+		status, conclusion, completed = "in_progress", nil, nil
+	}
 	run := obj{
-		"id": 100, "name": "ci", "path": ".github/workflows/ci.yml", "workflow_id": 7, "head_branch": "feat", "head_sha": pageSHA,
-		"event": "pull_request", "status": "completed", "conclusion": "failure", "run_attempt": 1, "run_number": 1,
+		"id": 100, "name": "ci", "display_title": "one", "path": ".github/workflows/ci.yml", "workflow_id": 7, "head_branch": "feat", "head_sha": pageSHA,
+		"event": "pull_request", "status": status, "conclusion": conclusion, "run_attempt": 1, "run_number": 1,
 		"created_at": started, "run_started_at": started, "updated_at": ended, "html_url": "https://github.test/o/r/actions/runs/100",
 		"head_repository": obj{"full_name": "o/r"}, "head_commit": obj{"message": "one"},
 	}
-	step := obj{"name": "Run go test ./...", "number": 1, "status": "completed", "conclusion": "failure", "started_at": started, "completed_at": ended}
-	job := obj{"id": 11, "run_id": 100, "name": "test", "status": "completed", "conclusion": "failure", "started_at": started, "completed_at": ended, "steps": []any{step}}
+	step := obj{"name": "Run go test ./...", "number": 1, "status": status, "conclusion": conclusion, "started_at": started, "completed_at": completed}
+	job := obj{"id": 11, "run_id": 100, "name": "test", "status": status, "conclusion": conclusion, "started_at": started, "completed_at": completed, "steps": []any{step}}
 	check := obj{
 		"id": 11, "name": "test", "status": "completed", "conclusion": "failure", "started_at": started, "completed_at": ended,
 		"html_url": "https://github.test/o/r/actions/runs/100/job/11", "app": obj{"name": "GitHub Actions"},
@@ -178,13 +188,13 @@ type localServer struct {
 	stop func()
 }
 
-func serveFor(t *testing.T, github, storeDir string) *localServer {
+func serveFor(t *testing.T, github, storeDir string, more ...string) *localServer {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	out, errb := &lockedBuf{}, &lockedBuf{}
 	done := make(chan int, 1)
 	go func() {
-		done <- MainServe(ctx, []string{"--addr", "127.0.0.1:0", "--open=false", "--discover=false", "--repo", "o/r", "--sync", "on-demand", "--store", "file:" + storeDir, "--api-url", github}, out, errb)
+		done <- MainServe(ctx, append([]string{"--addr", "127.0.0.1:0", "--open=false", "--discover=false", "--repo", "o/r", "--sync", "on-demand", "--store", "file:" + storeDir, "--api-url", github}, more...), out, errb)
 	}()
 	s := &localServer{stop: sync.OnceFunc(func() {
 		cancel()
@@ -277,7 +287,6 @@ func openEveryPage(t *testing.T, s *localServer, round string) {
 	}
 }
 
-// anHourLater makes every answer of the store in dir an hour older, as if the server had been off for that long.
 func anHourLater(t *testing.T, dir string) {
 	t.Helper()
 	at, _ := json.Marshal(time.Now().Add(-time.Hour))
@@ -306,11 +315,16 @@ func anHourLater(t *testing.T, dir string) {
 	}
 }
 
-func TestEveryPageThatWasReadOnceIsAnsweredWithoutGitHub(t *testing.T) {
+func ownFolders(t *testing.T) {
+	t.Helper()
 	for _, dir := range []string{"XDG_STATE_HOME", "XDG_RUNTIME_DIR", "XDG_CACHE_HOME", "XDG_DATA_HOME"} {
 		t.Setenv(dir, t.TempDir())
 	}
 	t.Setenv("MITOSHI_TOKEN", "token")
+}
+
+func TestEveryPageThatWasReadOnceIsAnsweredWithoutGitHub(t *testing.T) {
+	ownFolders(t)
 	gh, dir := newPageGitHub(t), t.TempDir()
 	first := serveFor(t, gh.URL, dir)
 	first.refresh(t, "repo=o/r")

@@ -729,9 +729,10 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
+	follows := newFollows(followParts{store: st, hub: hub, sinks: act.n, budget: src.gov, left: src.rate, base: strings.TrimRight(cfg.PublicURL, "/"), shared: shared != nil, zone: time.UTC, log: log})
 	srv := New(Deps{
-		AuditStreams: streams,
-		Hub:          hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos, E2E: browser,
+		AuditStreams: streams, Follows: follows,
+		Hub: hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos, E2E: browser,
 		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: func(w io.Writer) { rt.WriteMetrics(w); streams.WriteMetrics(w) }, Discover: teamFind, HookClient: src.apiClient,
 		UserClient: func(token string) *github.Client { return github.NewClient(token, cfg.GitHub.APIURL) },
 		Answers:    board, Outdated: src.outdated,
@@ -766,6 +767,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 				var wg sync.WaitGroup
 				wg.Go(func() { _ = poller.Run(lctx) })
 				wg.Go(func() { hub.Run(lctx) })
+				wg.Go(func() { follows.Run(lctx) })
 				wg.Wait()
 				return nil
 			})
@@ -773,6 +775,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	} else {
 		go func() { _ = poller.Run(ctx) }()
 		go hub.Run(ctx)
+		defer runFollows(ctx, follows)()
 	}
 	go browser.Work(ctx)
 	go act.settler.Run(ctx)
