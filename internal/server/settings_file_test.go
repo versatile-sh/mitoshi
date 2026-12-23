@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -30,7 +31,7 @@ func fileOf(c *config.Config) func() (*config.Config, error) {
 func TestAFileReadBeforeASaveInThePageDoesNotUndoIt(t *testing.T) {
 	t.Parallel()
 	fk := &liveFake{}
-	s, _ := newSettingsServer(t, fk.hooks("mitoshi.yaml"), Options{Mode: core.ModeLocal})
+	s, _ := newSettingsServer(t, fk.hooks(filepath.Join(t.TempDir(), "mitoshi.yaml")), Options{Mode: core.ModeLocal})
 	ratio := func() float64 { return s.settings.Config().Thresholds["PAR001"]["ratio"] }
 	saved := make(chan int, 1)
 	save := func() {
