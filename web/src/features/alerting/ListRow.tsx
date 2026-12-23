@@ -5,6 +5,8 @@ export type ListRowProps = {
   /** The address that opens it beside the list. */
   to: string
   open: boolean
+  /** True for a thing that is switched off, whose name is then muted. */
+  off?: boolean
   mark?: ReactNode
   name: string
   /** An identifier after the name, in the code face. */
@@ -17,8 +19,8 @@ export type ListRowProps = {
 }
 
 /** One row of a list of Alerting: a click anywhere but on its own control opens the thing beside the list, and the list stays as it is. */
-export const ListRow = ({ to, open, mark, name, code, sub, end, control }: ListRowProps) => (
-  <li className={open ? 'al-row is-open' : 'al-row'}>
+export const ListRow = ({ to, open, off = false, mark, name, code, sub, end, control }: ListRowProps) => (
+  <li className={['al-row', open ? 'is-open' : '', off ? 'is-off' : ''].filter(Boolean).join(' ')}>
     {mark ? <span className="al-mark">{mark}</span> : null}
     <div className="al-row-text">
       <span className="al-row-top">

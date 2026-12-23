@@ -3,9 +3,8 @@ import { pendingPoll } from '../../../api/api'
 import type { RunView } from '../../../model/types'
 import type { RunCaches } from '../../performance/cacheUses'
 import { useRunCacheQuery } from '../../performance/runCacheApi'
-import { jobs } from '../derive'
 import { NO_GRAPH, type RunGraph } from './graph'
-import { useRunGraphQuery } from './graphApi'
+import { graphArg, useRunGraphQuery } from './graphApi'
 
 /** How long a picture waits for what it still has to learn of its run. */
 export const PATIENCE_MS = 600
@@ -18,7 +17,7 @@ export const useRunFacts = (view: RunView, withCaches = true): RunFacts => {
   const [pending, setPending] = useState(0)
   const [late, setLate] = useState(false)
   const key = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
-  const graph = useRunGraphQuery({ ...key, jobs: jobs(view).length })
+  const graph = useRunGraphQuery(graphArg(view))
   const caches = useRunCacheQuery(key, { ...pendingPoll(pending), skip: !withCaches })
   const left = caches.currentData?.pending ?? 0
   if (left !== pending) setPending(left)

@@ -137,18 +137,6 @@ export const allowlist: Allow[] = [
     reason: 'The help body is the scroller of a drawer exactly as tall as the screen.',
   },
   {
-    file: 'src/features/flaky/flaky.css',
-    rule: 'viewport-unit',
-    selector: '.fk-history',
-    reason: 'The test history is a drawer exactly as tall as the screen; its body scrolls inside.',
-  },
-  {
-    file: 'src/features/flaky/flaky.css',
-    rule: 'min-height-zero',
-    selector: '.fk-history > .fk-history-body',
-    reason: 'The history body is the scroller of a drawer exactly as tall as the screen.',
-  },
-  {
     file: 'src/features/logs/logs.css',
     rule: 'min-height-zero',
     selector: '.logs-pane',
@@ -168,6 +156,20 @@ export const allowlist: Allow[] = [
     selector: '.lg-row',
     reason:
       'Up to 1000 log rows render lazily; contain-intrinsic-block-size auto keeps the measured height after first paint.',
+  },
+  {
+    file: 'src/features/fleet/pick.css',
+    rule: 'contain-size',
+    selector: '.pick-list > li',
+    reason:
+      'Up to 300 rows beside a panel render lazily; contain-intrinsic-block-size auto keeps the measured height after first paint.',
+  },
+  {
+    file: 'src/features/runs/runs.css',
+    rule: 'negative-margin',
+    selector: '.dt.is-stack.runs-table td.col-main',
+    reason:
+      'The status of a run stands in the inset of its row, so the lines of facts start under the title and not under the icon.',
   },
   {
     file: 'src/features/prs/prs.css',
@@ -221,12 +223,6 @@ export const allowlist: Allow[] = [
     selector: '.shell-main',
     reason:
       'The app frame: lets the content row shrink to the viewport so #content scrolls instead of the document.',
-  },
-  {
-    file: 'src/shell/shell.css',
-    rule: 'clip-fixed-size',
-    selector: '.shell-side',
-    reason: 'The app frame: the sidebar column is exactly the viewport height and scrolls inside.',
   },
   {
     file: 'src/shell/shell.css',
@@ -348,13 +344,6 @@ export const allowlist: Allow[] = [
   },
   {
     file: 'src/ui/parts.css',
-    rule: 'negative-margin',
-    selector: '.section-nav',
-    reason:
-      'The sticky section bar runs edge to edge inside a padded panel body, so rows scrolling under it never show beside it; the same inline padding is added back.',
-  },
-  {
-    file: 'src/ui/parts.css',
     rule: 'clip-fixed-size',
     selector: '.dt.is-stack thead',
     reason: 'The stacked table hides its header row visually while keeping it for screen readers.',
@@ -443,5 +432,116 @@ export const allowlist: Allow[] = [
     rule: 'ragged-grid',
     selector: '.pol-form',
     reason: 'Form fields, not panels: a short last row of fields is the rhythm of a form.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'min-height-zero',
+    selector: '.page:has(.cell[data-large]), .page :has(.cell[data-large])',
+    reason:
+      'A maximised panel has the whole page for itself: it takes what is left under the top bar and scrolls inside.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'min-height-zero',
+    selector: '.page .cell[data-large]',
+    reason:
+      'A maximised panel has the whole page for itself: it takes what is left under the top bar and scrolls inside.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'min-height-zero',
+    selector: '.page .cell[data-large] > .cell-body',
+    reason:
+      'A maximised panel has the whole page for itself: it takes what is left under the top bar and scrolls inside.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'unbounded-panel',
+    selector: ".page .cell[data-panel-size='fill']",
+    reason: 'On a phone every panel shows all it has and only the page scrolls.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'unbounded-panel',
+    selector: '.page .cell > .cell-body',
+    reason: 'On a phone every panel shows all it has and only the page scrolls.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'min-height-zero',
+    selector: '.drawer-body',
+    reason: 'The body is the one scroller of a drawer as tall as the screen; its head stays in view.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'negative-margin',
+    selector: '.page-views > .tabs',
+    reason:
+      'The first tab starts at the left edge of the page: its own padding is taken back and nothing stands before it.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'contain-size',
+    selector: '.dt.is-stack tbody tr',
+    reason:
+      'A row off the screen keeps the height it had when it was last drawn (contain-intrinsic-block-size), so nothing moves.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'negative-margin',
+    selector: '.toast > .btn',
+    reason:
+      'The button of a message is taller than the first line it stands beside; it takes back the padding of the message, not the room of its text.',
+  },
+  {
+    file: 'src/ui/kit.css',
+    rule: 'clip-fixed-size',
+    selector: '.is-short > .section-tools .icon + .btn-label:last-child',
+    reason: 'On a phone the button shows its icon and the label stays for a screen reader.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'negative-margin',
+    selector: '.dialog-actions',
+    reason: 'The row of actions reaches the edges of the dialog; the same padding is added back inside it.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'min-height-zero',
+    selector: '.side-card',
+    reason: 'The menu scrolls inside its card on a low window, so the card below it stays in view.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'negative-margin',
+    selector: '.refresh > .popover > .popover-trigger',
+    reason: 'The two halves of one split button share the border between them.',
+  },
+  {
+    file: 'src/features/follow/follow.css',
+    rule: 'clip-fixed-size',
+    selector: '.follow-word',
+    reason: 'On a phone the button shows its icon and the word stays for a screen reader.',
+  },
+  {
+    file: 'src/features/settings/sheet.css',
+    rule: 'min-height-zero',
+    selector: '.page:has(> .st-body), .st-body, .st-body > .st-sheet',
+    reason:
+      'A section of Settings is as tall as the screen: its rows scroll inside their panel, so the head and the bar that saves stay in view.',
+  },
+  {
+    file: 'src/features/settings/sheet.css',
+    rule: 'clip-fixed-size',
+    selector: '.st-sheet.is-section > .cell > .cell-head > .cell-title',
+    reason:
+      'The tab and the path already show the name of the section; here it stays for a screen reader only.',
+  },
+  {
+    file: 'src/features/settings/sheet.css',
+    rule: 'contain-size',
+    selector: '.st-list > li',
+    reason:
+      'A list may hold a thousand repositories: a row off the screen is not drawn and keeps the height it had (contain-intrinsic-block-size), so nothing moves.',
   },
 ]

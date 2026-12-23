@@ -95,11 +95,11 @@ describe('PrsBody', () => {
 
   it('renders the appended older rows after the newest ones', () => {
     const prs = joinPages(
-      Array.from({ length: 100 }, (_, i) => pr(188 - i)),
-      Array.from({ length: 88 }, (_, i) => pr(88 - i)),
+      Array.from({ length: 20 }, (_, i) => pr(28 - i)),
+      Array.from({ length: 8 }, (_, i) => pr(8 - i)),
     )
     const html = renderToStaticMarkup(<PrsBody {...props({ prs, hasMore: false })} />)
-    expect(html).toContain('change 188')
+    expect(html).toContain('change 28')
     expect(html).toContain('change 1<')
   })
 })

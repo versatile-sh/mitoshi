@@ -5,6 +5,7 @@ import type { JobView, RunView } from '../../model/types'
 import { Badge, Cell, Empty, Icon, ShareBar, StatusIcon, Tip, Tooltip, capped, statusLook } from '../../ui'
 import { inRun } from '../context/target'
 import { Caret } from './Caret'
+import { shardLabel } from './jobFacts'
 import './parts.css'
 import {
   didRun,
@@ -211,7 +212,7 @@ const Group = ({
             <li key={j.id}>
               <JobRow
                 job={j}
-                label={`shard ${j.index ?? ''}`.trim()}
+                label={shardLabel(j)}
                 wall={wall}
                 drift={drift}
                 selected={j.id === selected}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { RunSummary } from '../../model/types'
-import { filterRuns, mergeRuns } from './filter'
+import { activeFirst, filterRuns, statusOptions } from './filter'
 
 const run = (over: Partial<RunSummary>): RunSummary => ({
   provider: 'github',
@@ -36,15 +36,42 @@ describe('filterRuns', () => {
   })
 })
 
-describe('mergeRuns', () => {
-  it('drops a run reported by two lists, keeps running first, then newest first', () => {
-    const old = run({ id: 1, created_at: '2026-12-01T00:00:00Z' })
-    const fresh = run({ id: 2, repo: 'o/s', created_at: '2026-12-10T00:00:00Z' })
-    const live = run({ id: 3, status: 'in_progress', conclusion: '', created_at: '2026-12-02T00:00:00Z' })
-    const ids = mergeRuns([
-      [old, live],
-      [fresh, old],
-    ]).map((r) => r.id)
-    expect(ids).toEqual([3, 2, 1])
+describe('matchesSearch', () => {
+  const runs = [
+    run({ id: 1, repo: 'o/shop', number: 318, sha: '9f3c2ab0c1' }),
+    run({ id: 2, repo: 'o/api', number: 7, sha: '1a7e5d3000' }),
+  ]
+
+  it('finds a run by its repository, its number and its commit', () => {
+    expect(filterRuns(runs, 'all', 'shop').map((r) => r.id)).toEqual([1])
+    expect(filterRuns(runs, 'all', '#318').map((r) => r.id)).toEqual([1])
+    expect(filterRuns(runs, 'all', '1a7e5d3').map((r) => r.id)).toEqual([2])
+  })
+
+  it('finds an update of Dependabot by the words of its row', () => {
+    const title = 'go_modules in /. - Update #18107'
+    expect(filterRuns([run({ workflow: 'Dependabot', title })], 'all', 'Go modules')).toHaveLength(1)
+  })
+})
+
+describe('statusOptions', () => {
+  it('says how many runs each choice shows', () => {
+    const runs = [run({}), run({ conclusion: 'failure' }), run({ status: 'queued', conclusion: '' })]
+    expect(statusOptions(runs).map((o) => o.label)).toEqual(['All', 'Running 1', 'Failed 1', 'Passed 1'])
+  })
+
+  it('keeps the place of the numbers before the first answer', () => {
+    expect(statusOptions(undefined).map((o) => o.label.length)).toEqual([3, 11, 10, 10])
+  })
+
+  it('leaves the numbers out of a narrow bar', () => {
+    expect(statusOptions([], true).map((o) => o.label)).toEqual(['All', 'Running', 'Failed', 'Passed'])
+  })
+})
+
+describe('activeFirst', () => {
+  it('puts what still runs before the rest and keeps their order', () => {
+    const runs = [run({ id: 1 }), run({ id: 2, status: 'in_progress', conclusion: '' }), run({ id: 3 })]
+    expect(activeFirst(runs).map((r) => r.id)).toEqual([2, 1, 3])
   })
 })

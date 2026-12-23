@@ -544,7 +544,7 @@ Anthropic requests never send `thinking`, `budget_tokens`, `temperature` or a fo
 
 `GET /api/config` returns `features` (`prs`, `logs`, `diagnosis`, `graph`; all true unless the file turns one off) and `dashboard.panels`.
 
-A panel has `id` (lowercase, unique), `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), optional `repo` (`owner/name`) and `span` (1 to 12, default 12). At most 50 panels.
+`dashboard.panels` is the board of the Dashboard tab of Home for everybody who has none of their own. A panel has `id` (lowercase, unique), `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), optional `repo` (`owner/name`) and `span` (1 to 12, default 12). At most 50 panels; the board shows the first 24. The panels fill rows of 12 columns, and the rows share the height of the window.
 
 ## Server platform keys
 

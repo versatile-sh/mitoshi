@@ -1,117 +1,72 @@
 import { useMemo, type ReactNode } from 'react'
-import { useRunsQuery } from '../../api/api'
-import { useConfig } from '../../app/config'
-import { useTimeRange } from '../../app/range'
 import { clearVariables, matchesRepo, useVariables } from '../../app/variables'
-import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { plural } from '../../lib/format'
+import { useMedia } from '../../lib/media'
+import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
-import { Button, Cell, ErrorState, Note, Page, SearchField, Segmented, Skeleton, Toolbar } from '../../ui'
-import { scopeRuns } from '../fleet/derive'
-import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
+import {
+  Button,
+  Cell,
+  ErrorState,
+  Note,
+  Page,
+  SearchField,
+  Segmented,
+  Skeleton,
+  Toolbar,
+  useFirstLoad,
+} from '../../ui'
+import { useFleetRuns } from '../fleet/api'
 import { pausedLine } from '../fleet/budget'
+import { NARROW_BAR } from '../fleet/room'
 import { useHalt } from '../fleet/useHalt'
-import { useRepoList } from '../fleet/api'
-import { filterRuns, mergeRuns, type StatusFilter } from './filter'
+import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
+import { activeFirst, matchesSearch, matchesStatus, statusOptions } from './filter'
 import { RunsOutOfRange } from './RunsOutOfRange'
 import { RunsTable } from './RunsTable'
 import { useRunsFilter } from './useRunsFilter'
 import './runs.css'
 
-const MAX_IN_FLIGHT = 6
-
-const statusOptions: { value: StatusFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'running', label: 'Running' },
-  { value: 'failed', label: 'Failed' },
-  { value: 'success', label: 'Passed' },
-]
-
-type RepoRuns = {
-  repo: string
-  runs: RunSummary[]
-  fetching: boolean
-  pending: boolean
-  failed: unknown
-  retry: () => void
+type RowsProps = {
+  waiting: boolean
+  runs: readonly RunSummary[]
+  inRange: number
+  all: RunSummary[]
+  unreachable: readonly string[]
+  failure: unknown
+  onRetry: () => void
+  onClear: () => void
 }
 
-type GatherProps = {
-  repos: string[]
-  slices: RepoRuns[]
-  children: (slices: RepoRuns[]) => ReactNode
-}
-
-const Gather = ({ repos, slices, children }: GatherProps) => {
-  const [repo, ...rest] = repos
-  const busy = slices.filter((s) => s.fetching).length
-  const query = useRunsQuery({ repo: repo ?? '' }, { skip: repo === undefined || busy >= MAX_IN_FLIGHT })
-  if (repo === undefined) return children(slices)
-  const failed = query.isError && query.data === undefined ? query.error : null
-  const slice: RepoRuns = {
-    repo,
-    runs: query.data ?? [],
-    fetching: query.isLoading,
-    pending: query.data === undefined && failed === null,
-    failed,
-    retry: () => void query.refetch(),
-  }
-  return (
-    <Gather repos={rest} slices={[...slices, slice]}>
-      {children}
-    </Gather>
-  )
-}
-
-type RowsProps = { slices: RepoRuns[]; status: StatusFilter; search: string; onClear: () => void }
-
-/** The merged runs of the repositories, held behind a skeleton until every repository has answered. */
-export const Rows = ({ slices, status, search, onClear }: RowsProps) => {
-  const { mode } = useConfig()
-  const vars = useVariables()
-  const time = useTimeRange()
-  const now = useNow(RELATIVE_TICK_MS)
-  const merged = useMemo(() => mergeRuns(slices.map((s) => s.runs)), [slices])
-  const scoped = scopeRuns(merged, { ...vars, repo: [] }, mode === 'demo' ? null : time, now)
-  const rows = filterRuns(scoped, status, search)
-  const failed = slices.filter((s) => s.failed !== null)
-  const waiting = slices.some((s) => s.pending)
+/** The runs of all repositories in one drawing: a skeleton until the last of them has answered, then the list, or why it is empty. */
+export const Rows = ({ waiting, runs, inRange, all, unreachable, failure, onRetry, onClear }: RowsProps) => {
+  const now = useNow(null)
+  if (waiting) return <Skeleton lines={8} />
+  if (failure !== null) return <ErrorState error={failure} onRetry={onRetry} />
   return (
     <>
-      {!waiting && failed.length > 0 && failed.length < slices.length ? (
+      {unreachable.length > 0 ? (
         <Note
           icon="alert"
           tone="danger"
           action={
-            <Button variant="ghost" onClick={() => failed.forEach((s) => s.retry())}>
+            <Button variant="ghost" onClick={onRetry}>
               Retry
             </Button>
           }
         >
-          {failed.length === 1 ? 'Runs of ' : `Runs of ${failed.length} repositories could not be loaded: `}
-          {failed.map((s) => s.repo).join(', ')}
-          {failed.length === 1 ? ' could not be loaded.' : '.'}
+          The runs of {unreachable.join(', ')} could not be loaded.
         </Note>
       ) : null}
-      {waiting ? (
-        <Skeleton lines={8} />
-      ) : rows.length > 0 ? (
-        <RunsTable runs={rows} showRepo />
-      ) : failed.length === slices.length && slices.length > 0 ? (
-        <ErrorState error={failed[0]?.failed} onRetry={() => failed.forEach((s) => s.retry())} />
-      ) : merged.length > 0 && scoped.length === 0 ? (
-        <RunsOutOfRange runs={merged} now={now} />
-      ) : merged.length > 0 ? (
+      {runs.length > 0 ? (
+        <RunsTable runs={runs} showRepo />
+      ) : all.length > 0 && inRange === 0 ? (
+        <RunsOutOfRange runs={all} now={now} />
+      ) : all.length > 0 ? (
         <GuidedEmpty
           title="No run matches the filters"
           why="No run in the selected time range fits this search, status and variables."
-          action={{
-            kind: 'button',
-            label: 'Clear the filters',
-            onClick: () => {
-              onClear()
-              clearVariables()
-            },
-          }}
+          action={{ kind: 'button', label: 'Clear the filters', onClick: onClear }}
         />
       ) : (
         <GuidedEmpty
@@ -126,15 +81,19 @@ export const Rows = ({ slices, status, search, onClear }: RowsProps) => {
 
 /** Recent workflow runs of every followed repository in one list, running first, then newest first. */
 export const FleetRunsPage = () => {
-  const all = useRepoList()
+  const { data, repos, runs: inRange, all, unreachable, isLoading, isError, error, refetch } = useFleetRuns()
+  const waiting = useFirstLoad(isLoading, data !== undefined)
   const { halt } = useHalt()
   const { status, search, setStatus, setSearch, clear } = useRunsFilter(null)
   const vars = useVariables()
-  const names = useMemo(() => all.filter((r) => matchesRepo(r, vars)), [all, vars])
+  const narrow = useMedia(NARROW_BAR)
+  const asked = useMemo(() => repos.filter((r) => matchesRepo(r, vars)), [repos, vars])
+  const found = useMemo(() => activeFirst(inRange.filter((r) => matchesSearch(r, search))), [inRange, search])
+  const runs = useMemo(() => found.filter((r) => matchesStatus(r, status)), [found, status])
 
   const body = (): ReactNode => {
-    if (all.length === 0) return <NoFollowedRepos />
-    if (names.length === 0)
+    if (repos.length === 0) return <NoFollowedRepos />
+    if (asked.length === 0)
       return (
         <GuidedEmpty
           title="No repository matches the variables"
@@ -149,9 +108,19 @@ export const FleetRunsPage = () => {
             {pausedLine(halt)}
           </Note>
         ) : null}
-        <Gather repos={names} slices={[]}>
-          {(slices) => <Rows slices={slices} status={status} search={search} onClear={clear} />}
-        </Gather>
+        <Rows
+          waiting={waiting}
+          runs={runs}
+          inRange={inRange.length}
+          all={all}
+          unreachable={unreachable}
+          failure={isError && data === undefined ? error : null}
+          onRetry={() => void refetch()}
+          onClear={() => {
+            clear()
+            clearVariables()
+          }}
+        />
       </>
     )
   }
@@ -161,11 +130,20 @@ export const FleetRunsPage = () => {
       <div className="page-body fill-grid">
         <Cell
           id="fleet-runs"
+          body="list"
           size="fill"
+          stale={isError && data !== undefined}
           title="Workflow runs"
           info="Recent runs of every followed repository in the selected time range. A repository that fails to load is named above the list and does not hide the others."
-          meta={`${names.length} ${names.length === 1 ? 'repository' : 'repositories'}`}
-          metaReserve="00 repositories"
+          data={runs}
+          meta={
+            data
+              ? found.length < inRange.length
+                ? `${found.length} of ${plural(inRange.length, 'run')}`
+                : `${plural(inRange.length, 'run')} in ${plural(asked.length, 'repository', 'repositories')}`
+              : undefined
+          }
+          metaReserve="000 runs in 00 repositories"
           actions={
             <Toolbar>
               <SearchField
@@ -174,7 +152,12 @@ export const FleetRunsPage = () => {
                 value={search}
                 onChange={setSearch}
               />
-              <Segmented label="Status" value={status} options={statusOptions} onChange={setStatus} />
+              <Segmented
+                label="Status"
+                value={status}
+                options={statusOptions(data ? found : undefined, narrow)}
+                onChange={setStatus}
+              />
             </Toolbar>
           }
         >
