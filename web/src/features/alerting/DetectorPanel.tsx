@@ -75,7 +75,7 @@ export const DetectorPanel = ({ d, editable, picked, onClose }: DetectorPanelPro
       {...(tunes ? { onSave: () => void save() } : {})}
       foot={
         <>
-          <TriedBand {...trying} />
+          <TriedBand {...trying} plain={informs && shown.length === 0} />
           {tunes ? (
             <SaveBar
               changes={changes}
