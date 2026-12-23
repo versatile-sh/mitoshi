@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -23,6 +24,7 @@ type world struct {
 	logs   map[int64]string
 
 	authored map[int]model.PRDetail
+	uploads  map[int64][]upload
 }
 
 func newWorld(repos []*simRepo, newest model.RunView, authored map[int]model.PRDetail) (*world, error) {
@@ -193,8 +195,12 @@ func (w *world) Deliveries(context.Context, time.Time, time.Time) ([]model.Deliv
 	return nil, nil
 }
 
-func (w *world) RunArtifacts(context.Context, string, int64) ([]model.Artifact, bool, error) {
-	return nil, false, nil
+func (w *world) RunArtifacts(_ context.Context, _ string, id int64) ([]model.Artifact, bool, error) {
+	var out []model.Artifact
+	for _, u := range w.uploads[id] {
+		out = append(out, u.Artifact)
+	}
+	return out, false, nil
 }
 
 func (w *world) WorkflowJobs(_ context.Context, run model.Run) ([]model.WorkflowJob, error) {
@@ -202,7 +208,7 @@ func (w *world) WorkflowJobs(_ context.Context, run model.Run) ([]model.Workflow
 	if !ok {
 		return nil, errUnknown
 	}
-	seen := map[string]bool{}
+	seen, ids := map[string]bool{}, map[string]string{}
 	var out []model.WorkflowJob
 	for _, j := range s.plan.flow.jobs {
 		name := j.name
@@ -212,8 +218,12 @@ func (w *world) WorkflowJobs(_ context.Context, run model.Run) ([]model.Workflow
 		if seen[name] {
 			continue
 		}
-		seen[name] = true
-		out = append(out, model.WorkflowJob{ID: name, Name: name, Needs: j.needs, TimeoutMinutes: j.timeout})
+		seen[name], ids[name] = true, cmp.Or(j.id, name)
+		needs := slices.Clone(j.needs)
+		for i, need := range needs {
+			needs[i] = cmp.Or(ids[need], need)
+		}
+		out = append(out, model.WorkflowJob{ID: ids[name], Name: name, Needs: needs, TimeoutMinutes: j.timeout})
 	}
 	return out, nil
 }
@@ -237,6 +247,9 @@ func (w *world) WorkflowText(_ context.Context, run model.Run) (string, error) {
 	s, ok := w.runs[run.ID]
 	if !ok {
 		return "", errUnknown
+	}
+	if s.plan.flow.text != "" {
+		return s.plan.flow.text, nil
 	}
 	var b strings.Builder
 	b.WriteString("name: " + run.Workflow + "\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\njobs:\n")

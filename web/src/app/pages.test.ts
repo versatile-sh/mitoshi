@@ -18,7 +18,7 @@ const sources = import.meta.glob<string>('../features/**/*.tsx', {
   eager: true,
 })
 
-const code = (hash: string) => codeOf(parseRoute(hash))
+const code = (at: string) => codeOf(parseRoute(at))
 
 describe('the code of a route', () => {
   it('has the tab it opens beside its page', () => {
@@ -32,8 +32,8 @@ describe('the code of a route', () => {
   })
 
   it('is one piece for a page that opens on its first tab', () => {
-    for (const hash of ['/run/acme/web/7/1', '/pr/acme/web/7', '/r/acme/web/overview', '/settings/general'])
-      expect(code(hash), hash).toHaveLength(1)
+    for (const at of ['/run/acme/web/7/1', '/pr/acme/web/7', '/r/acme/web/overview', '/settings/general'])
+      expect(code(at), at).toHaveLength(1)
   })
 })
 

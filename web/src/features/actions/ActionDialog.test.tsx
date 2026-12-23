@@ -1,6 +1,18 @@
+import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vite-plus/test'
-import { ActionNote, ConfirmView } from './ActionDialog'
+import { ActionDialog, ConfirmView } from './ActionDialog'
+import type { ActionStatus } from './types'
+
+vi.mock('../../ui', async (original) => ({
+  ...(await original<typeof import('../../ui')>()),
+  Dialog: ({ title, children }: { title: string; children: ReactNode }) => (
+    <section>
+      <h2>{title}</h2>
+      {children}
+    </section>
+  ),
+}))
 
 const noop = (): void => undefined
 
@@ -45,24 +57,44 @@ describe('ConfirmView', () => {
   })
 })
 
-describe('ActionNote', () => {
-  it('shows nothing without a status', () => {
-    expect(renderToStaticMarkup(<ActionNote status={null} onDismiss={noop} />)).toBe('')
+const asked = (status: ActionStatus | null): string =>
+  renderToStaticMarkup(
+    <ActionDialog
+      open
+      title="Cancel this run?"
+      confirm="Cancel run"
+      busy={false}
+      status={status}
+      onConfirm={noop}
+      onCancel={noop}
+    >
+      <p>It stops now.</p>
+    </ActionDialog>,
+  )
+
+describe('ActionDialog', () => {
+  it('asks while nothing was sent', () => {
+    expect(asked(null)).toContain('<h2>Cancel this run?</h2>')
+    expect(asked(null)).toContain('It stops now.')
   })
 
-  it('shows success and the demo note as information and an error as danger', () => {
-    const done = renderToStaticMarkup(
-      <ActionNote status={{ kind: 'done', message: 'Merged #7.' }} onDismiss={noop} />,
-    )
-    expect(done).toContain('tone-info')
-    expect(done).toContain('Merged #7.')
-    const demo = renderToStaticMarkup(
-      <ActionNote status={{ kind: 'demo', message: 'Demo: not sent.' }} onDismiss={noop} />,
-    )
-    expect(demo).toContain('Demo: not sent.')
-    const bad = renderToStaticMarkup(
-      <ActionNote status={{ kind: 'error', message: 'Merge blocked' }} onDismiss={noop} />,
-    )
-    expect(bad).toContain('tone-danger')
+  it('has what GitHub said in the place of the question, and only a way to close it', () => {
+    const html = asked({ kind: 'done', message: 'GitHub cancels ci #7.' })
+    expect(html).toContain('<h2>Sent to GitHub</h2>')
+    expect(html).toMatch(/role="status"[^>]*>GitHub cancels ci #7\./)
+    expect(html).not.toContain('It stops now.')
+    expect(html).not.toContain('type="submit"')
+    expect(html).toContain('Close')
+  })
+
+  it('says in the demo that nothing was sent', () => {
+    expect(asked({ kind: 'demo', message: 'This is the demo.' })).toContain('<h2>Not sent</h2>')
+  })
+
+  it('keeps the question over an error, so that it can be sent again', () => {
+    const html = asked({ kind: 'error', message: 'This run is too old.' })
+    expect(html).toContain('<h2>Cancel this run?</h2>')
+    expect(html).toMatch(/role="alert"[^>]*>This run is too old\./)
+    expect(html).toContain('type="submit"')
   })
 })

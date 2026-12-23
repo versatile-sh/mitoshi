@@ -15,6 +15,8 @@ export type LayoutCheck =
   | 'phantom-scrollbar'
   | 'prose-hscroll'
   | 'row-overlap'
+  | 'covered-readout'
+  | 'menu-off-title'
   | 'empty-band'
   | 'row-height-mismatch'
   | 'ignore-without-reason'
@@ -40,6 +42,7 @@ export type LayoutResult = {
  */
 export const layoutChecks = (): LayoutResult => {
   const TOL = 1.5
+  const MENU_OFF = 4
   const CONTAINERS =
     '.cell, .panel-row, .stat, .badge, .btn, .empty, .page-head, td, th, [role="tab"], [class*="-card"], [class*="-panel"], [class*="-cell"], [class*="-chip"]'
   const IGNORE = '[data-layout-ignore], .cv-stage, .cv-viewport, .cv-minimap, svg *, .skip-link'
@@ -478,6 +481,32 @@ export const layoutChecks = (): LayoutResult => {
           )
       }
     }
+  }
+
+  for (const readout of document.body.querySelectorAll('[data-tip], [title], [role="img"]')) {
+    if (readout.closest('.row-link') || readout.querySelector('.row-link')) continue
+    const box = visibleSet.has(readout) ? lineBoxes(readout)[0] : undefined
+    if (!box) continue
+    const hit = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2)
+    if (hit?.closest('.row-link') && !readout.contains(hit))
+      add(
+        'covered-readout',
+        readout,
+        box.right - box.left,
+        'lies under the link of its row, so nobody can read what it says under the pointer; give it the whole bind of Tooltip, or role="img"',
+      )
+  }
+
+  for (const menu of document.querySelectorAll<HTMLElement>('.panel-menu')) {
+    const title = menu.parentElement?.querySelector<HTMLElement>('.cell-title, .stat-title')
+    if (!title || !visible(menu) || !visible(title)) continue
+    const words = document.createRange()
+    words.selectNodeContents(title)
+    const line = words.getBoundingClientRect()
+    const box = menu.getBoundingClientRect()
+    const off = Math.abs((box.top + box.bottom) / 2 - (line.top + line.bottom) / 2)
+    if (off > MENU_OFF)
+      add('menu-off-title', menu, off, 'the menu of a panel does not stand on the line of its title')
   }
 
   const content = document.querySelector<HTMLElement>('#content, .shell-content')

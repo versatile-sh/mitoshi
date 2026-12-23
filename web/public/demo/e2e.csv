@@ -6,7 +6,7 @@ versatile-sh/vtc,50322550471,1,1113,ci,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4
 versatile-sh/vtc,50322550471,1,1113,ci,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,pr,2026-12-18T13:40:00Z,pytest,,junit,true,false,,,,,3,8,0,6,1,,1,,maria,linux,
 versatile-sh/vtc,50322550471,1,1113,ci,feat/vtc-shards,1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5,pr,2026-12-18T13:40:00Z,vitest,,jest-json,true,false,828,,,,4,9,0,7,1,,1,,maria,linux,
 versatile-sh/vtc,50322554219,1,1116,e2e,main,da4b9237bacccdf19c0760cab7aec4a8359010b0,default,2026-12-18T10:08:00Z,playwright,,junit,true,false,,"chromium, firefox",,,5,26,0,22,2,,2,,dev,linux,"'@checkout, @smoke"
-versatile-sh/shinsoku,50322554218,1,412,browser tests,feat/profile,84a516841ba77a5b4648de2cd0dfcb30ea46dbb4,pr,2026-12-17T20:08:00Z,cypress,16.6.0,cypress-results,false,false,21750,chrome,,,2,5,0,2,1,1,1,0,maria,linux,
+versatile-sh/shinsoku,50322554218,1,412,browser tests,feat/profile,84a516841ba77a5b4648de2cd0dfcb30ea46dbb4,pr,2026-12-17T20:08:00Z,cypress,16.6.0,cypress-results,false,false,36950,chrome,,,3,7,0,2,3,1,1,0,maria,linux,
 versatile-sh/vtc,50322551217,1,1115,e2e,fix/checkout,77de68daecd823babbb58edb1c8e14d7106e83bb,pr,2026-12-17T18:08:00Z,playwright,1.66.1,playwright-blob,false,false,46455,"chromium, firefox",3,,5,26,0,23,2,0,1,0,sam,linux,"'@checkout, @smoke"
 versatile-sh/vtc,50322550217,1,1114,e2e,main,1b6453892473a467d07372d45eb05abc2031647a,default,2026-12-17T11:08:00Z,playwright,1.66.1,playwright-blob,false,false,37812,"chromium, firefox",3,,5,26,0,23,2,0,1,0,maria,"linux, windows","'@checkout, @smoke"
 versatile-sh/vtc,50322548471,1,1111,ci,feat/vtc-shards,60ba272f3d959f9e7544d9763dc616f528edfa44,pr,2026-12-17T05:10:00Z,go,,go-test-json,false,false,11458,,,,5,14,0,11,1,1,1,,sam,linux,

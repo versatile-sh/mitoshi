@@ -2,7 +2,7 @@ import { href } from '../../app/route'
 import { isFailedItem } from '../../model/conclusion'
 import type { IconName } from '../../ui'
 import type { Gate } from '../actions/derive'
-import type { RunAsk } from '../actions/RunConfirm'
+import type { RunAsk } from '../actions/runQuestion'
 import { isSilentJob, isSilentStep } from '../joblog/api'
 import { isPipelineView, paneOf, resolveTab, type RunRoute } from '../run/tabs'
 import { githubOf, jobHref, logHref } from './addresses'
@@ -21,6 +21,12 @@ export type Act =
   | { kind: 'ask'; what: RunAsk | 'quarantine' | 'lift' }
   | { kind: 'favourite' }
   | { kind: 'follow'; on: boolean }
+
+/** What an item says once it has done what it promised; null for one that leads elsewhere or asks first. */
+export const doneOf = (act: Act): string | null => {
+  if (act.kind === 'copy') return 'Copied'
+  return act.kind === 'follow' && act.on ? 'Following' : null
+}
 
 export type Entry = {
   id: string

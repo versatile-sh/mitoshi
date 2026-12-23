@@ -272,6 +272,16 @@ func (f *Fleet) Held(repo string, id int64, attempt int) (model.RunView, bool) {
 	return model.RunView{}, false
 }
 
+// Known forwards the last view of one run, finished or not, from the poller that follows repo; it never reads GitHub.
+func (f *Fleet) Known(repo string, id int64, attempt int) (model.RunView, bool) {
+	if h, ok := f.hubFor(repo).(interface {
+		Known(repo string, id int64, attempt int) (model.RunView, bool)
+	}); ok {
+		return h.Known(repo, id, attempt)
+	}
+	return model.RunView{}, false
+}
+
 func (f *Fleet) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
 	return f.hubFor(repo).Subscribe(repo, id)
 }

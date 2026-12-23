@@ -29,15 +29,22 @@ const SLOW = 4
 /** What changes without a new layout. */
 const PAINT = new Set(['transform', 'opacity', 'fill', 'stroke', 'visibility', 'boxShadow', 'd'])
 
-/** Records every layout shift, also the ones right after a click that the browser would forgive, how many parts move at once, and of every movement how long it takes and what it changes. */
+type Moved = { node?: Node; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }
+
+/** Records every layout shift, also the ones right after a click that the browser would forgive, but not the tools of a head that only get more empty room at their start, how many parts move at once, and of every movement how long it takes and what it changes. */
 const watch = (page: Page) =>
   page.evaluate(() => {
     const seen: Seen = { shifts: [], longest: 0, most: 0, properties: [] }
     Object.assign(window, { seen })
     new PerformanceObserver((list) => {
       for (const e of list.getEntries()) {
-        const { value, sources } = e as PerformanceEntry & { value: number; sources: { node?: Node }[] }
-        const node = sources[0]?.node
+        const { value, sources } = e as PerformanceEntry & { value: number; sources: Moved[] }
+        const moved = sources.filter(({ node, previousRect: a, currentRect: b }) => {
+          const tools = node instanceof Element && node.matches('.cell-actions')
+          return !(tools && a.right === b.right && a.top === b.top && a.bottom === b.bottom)
+        })
+        if (moved.length === 0) continue
+        const node = moved[0]?.node
         const el = node instanceof Element ? node : node?.parentElement
         seen.shifts.push({ value, who: el?.outerHTML.slice(0, 160) ?? '' })
       }
@@ -77,25 +84,35 @@ const moving = (page: Page) =>
 
 const ghosts = (page: Page) => page.locator('[data-ghost]')
 
-type Frame = { fading: boolean; title: string; rolling: number; faint: string[] }
+type Frame = { fading: boolean; title: string; rolling: number; faint: string[]; left: number }
 
-/** Records every frame of a page change: which page has the title, whether the change still runs, and the figures that are not there whole. */
+/** Records every frame of a page change: which page has the title, whether it still fades in, the figures that are not there whole, and how much of another page stands beside it. */
 const watchOpening = (page: Page) =>
   page.evaluate(() => {
     const frames: Frame[] = []
     Object.assign(window, { frames })
     const whole = (el: Element | null): boolean =>
       el === null ||
-      el.id === 'content' ||
+      el.matches('.page') ||
       (Number(getComputedStyle(el).opacity) === 1 && whole(el.parentElement))
     const look = () => {
       frames.push({
-        fading: document.documentElement.hasAttribute('data-vt'),
+        fading: document.querySelector('#content .page')?.getAnimations()[0]?.playState === 'running',
         title: document.querySelector('#content h1')?.textContent ?? '',
         rolling: document.querySelectorAll('.roll-copy').length,
         faint: Array.from(document.querySelectorAll('#content .stat-figure'))
           .filter((f) => !whole(f))
           .map((f) => f.textContent),
+        left:
+          document.querySelectorAll('#content [data-ghost]').length +
+          document.querySelectorAll('#content .page').length -
+          1 +
+          document
+            .getAnimations()
+            .filter(
+              ({ effect }) =>
+                effect instanceof KeyframeEffect && effect.pseudoElement?.startsWith('::view-transition'),
+            ).length,
       })
       requestAnimationFrame(look)
     }
@@ -133,7 +150,7 @@ const crowd = (many: number) => (page: Page) =>
     ...body,
     repos: Array.from({ length: many }, (_, i) => ({
       ...body.repos[0],
-      repo: `versatile-sh/repository-${String((i * 7) % many).padStart(3, '0')}`,
+      repo: `versatile-sh/repository-${String((i * 7 + 3) % many).padStart(3, '0')}`,
       p50_duration_s: 60 + ((i * 37) % 900),
       running: 0,
       queued: 0,
@@ -156,6 +173,8 @@ type Change = {
   place: string
   prepare?: (page: Page) => Promise<unknown>
   act: (page: Page) => Promise<void>
+  /** Only rows that stay are on screen afterwards: they move, and nothing new fades in. */
+  staysOnly?: boolean
 }
 
 const changes: Change[] = [
@@ -175,15 +194,27 @@ const changes: Change[] = [
     name: 'a filter that hides rows',
     place: RUNS,
     act: choose('Status', 'Failed'),
+    staysOnly: true,
   },
-  { name: 'a search', place: RUNS, act: (p) => p.getByPlaceholder(/^Search runs/).fill('shard') },
+  {
+    name: 'a search',
+    place: RUNS,
+    act: async (p) => {
+      const field = p.getByPlaceholder(/^Search runs/)
+      const before = await field.boundingBox()
+      await field.fill('shard')
+      await expect(p.getByText(/^\d+ of \d+ runs$/)).toBeVisible()
+      expect(await field.boundingBox()).toEqual(before)
+    },
+    staysOnly: true,
+  },
   { name: 'another time range', place: HOME, act: (p) => pickRange(p, /7 days/) },
   { name: 'another tab of the settings', place: '/settings', act: (p) => p.getByRole('tab').nth(1).click() },
   {
     name: 'a filter of the repositories',
     place: REPOS,
     prepare: crowd(12),
-    act: (p) => p.getByPlaceholder(/^Search repositories/).fill('-01'),
+    act: (p) => p.getByLabel('Search repositories').fill('-01'),
   },
   {
     name: 'an insight that opens',
@@ -202,7 +233,7 @@ const changes: Change[] = [
   },
 ]
 
-const sort = (page: Page) => page.getByRole('button', { name: 'Median 7d', exact: true }).click()
+const sort = (page: Page) => page.getByRole('button', { name: 'Repository', exact: true }).click()
 
 const firstRow = (page: Page) => page.locator('tbody tr').first()
 
@@ -214,7 +245,7 @@ test.describe('movement', () => {
     await seed(page, 'light')
   })
 
-  for (const { name, place, prepare, act } of changes)
+  for (const { name, place, prepare, act, staysOnly } of changes)
     test(`moves without a shift, by paint alone and within a third of a second for ${name}`, async ({
       page,
     }) => {
@@ -228,7 +259,7 @@ test.describe('movement', () => {
       expect(shifts).toEqual([])
       expect(longest).toBeGreaterThan(0)
       expect(longest).toBeLessThanOrEqual(LONGEST_MS)
-      expect(properties).toContain('opacity')
+      expect(properties).toContain(staysOnly ? 'transform' : 'opacity')
       expect(properties.filter((p) => !PAINT.has(p) && !/color$/i.test(p))).toEqual([])
     })
 
@@ -251,27 +282,16 @@ test.describe('movement', () => {
     expect(frames.flatMap((f) => f.faint)).toEqual([])
   })
 
-  test('lets the old page leave in half of the time the new one takes', async ({ page }) => {
+  test('leaves nothing of the old page beside the new one', async ({ page }) => {
     await open(page, REPOS)
     await rest(page)
-    await page.evaluate(() => {
-      const times: Record<string, number> = {}
-      Object.assign(window, { times })
-      const look = () => {
-        for (const { effect } of document.getAnimations())
-          if (effect instanceof KeyframeEffect && effect.pseudoElement?.endsWith('(content)'))
-            times[effect.pseudoElement] = Number(effect.getComputedTiming().endTime)
-        requestAnimationFrame(look)
-      }
-      look()
-    })
+    await watchOpening(page)
     await menuItem(page, 'Runs').click()
     await expect(page.getByRole('heading', { name: 'Runs', exact: true })).toBeVisible()
     await rest(page)
-    const times = await page.evaluate(() => (window as unknown as { times: Record<string, number> }).times)
-    const leaves = times['::view-transition-old(content)'] ?? 0
-    expect(leaves).toBeGreaterThan(0)
-    expect(leaves * 2).toBeLessThanOrEqual(times['::view-transition-new(content)'] ?? 0)
+    const frames = await framesOf(page)
+    expect(frames.some((f) => f.title === 'Runs')).toBe(true)
+    expect(frames.filter((f) => f.left > 0)).toEqual([])
   })
 
   test('names the page that opens while its code is on the way', async ({ page }) => {
@@ -318,11 +338,11 @@ test.describe('movement', () => {
   })
 
   test('keeps a dialog whole while it fades out', async ({ page }) => {
-    await open(page, HOME)
+    await open(page, '/?tab=trends')
     await page.getByRole('button', { name: 'Menu of Run duration', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'View' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Run duration', exact: true })
-    await expect(dialog.locator('.chart-svg')).toBeVisible()
+    await page.getByRole('menuitem', { name: 'Show as table' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Run duration as a table', exact: true })
+    await expect(dialog.getByRole('table')).toBeVisible()
     await rest(page)
     const heights = page.evaluate(
       () =>
@@ -330,7 +350,7 @@ test.describe('movement', () => {
           const seen: number[] = []
           const look = () => {
             const box = document.querySelector<HTMLElement>('[role="dialog"]')
-            if (box) seen.push(box.offsetHeight)
+            if (box?.checkVisibility()) seen.push(box.offsetHeight)
             if (box) requestAnimationFrame(look)
             else done(seen)
           }
@@ -347,6 +367,7 @@ test.describe('movement', () => {
     await crowd(MANY)(page)
     await open(page, REPOS)
     await expect(page.locator('tbody tr')).not.toHaveCount(1)
+    await sort(page)
     await rest(page)
     const before = await firstRow(page).textContent()
     await watch(page)

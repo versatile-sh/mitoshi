@@ -239,7 +239,7 @@ describe('the view Interface of a run', () => {
     expect(words(out)).toContain('This run left no file about the interface')
     expect(out).toContain('30-interface-and-accessibility')
     expect(links(out)).toContainEqual(
-      expect.stringMatching(/^\?demo\/run\/versatile-sh\/vtc\/.*tool=interface$/),
+      expect.stringMatching(/^\/run\/versatile-sh\/vtc\/.*tool=interface&(?:amp;)?demo=$/),
     )
   })
 

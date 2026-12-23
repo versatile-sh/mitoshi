@@ -4,16 +4,19 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { Run } from '../../model/types'
 import type { ButtonProps } from '../../ui/Button'
 import type { PickerProps } from '../../ui/Picker'
-import type { ConfirmViewProps } from './ActionDialog'
+import { job, view } from '../run/testViews'
+import type { ActionDialogProps } from './ActionDialog'
 import type { Gate } from './derive'
 import { RunActions, RunButtons, RunMenuItems, type RunDialog } from './RunActions'
 import { PrButtons } from './PrActions'
+import { RunConfirm } from './RunConfirm'
+import type { RunAsk } from './runQuestion'
 import type { ActionStatus } from './types'
 
 const held = vi.hoisted(() => {
   const buttons: ButtonProps[] = []
   const pickers: PickerProps[] = []
-  const questions: ConfirmViewProps[] = []
+  const questions: ActionDialogProps[] = []
   const now: { runGate: Gate; status: ActionStatus | null } = { runGate: { mode: 'open' }, status: null }
   const run = vi.fn((_path: string, _body: unknown, _done: string) => Promise.resolve(true))
   return { buttons, pickers, questions, now, run, clear: vi.fn() }
@@ -42,19 +45,12 @@ vi.mock('../../ui', async (original) => {
 
 vi.mock('./ActionDialog', async (original) => {
   const real = await original<typeof import('./ActionDialog')>()
-  const ConfirmView = (props: ConfirmViewProps) => {
-    held.questions.push(props)
-    return real.ConfirmView(props)
-  }
   return {
     ...real,
-    ConfirmView,
-    ActionDialog: ({ title, open: _open, ...view }: ConfirmViewProps & { title: string; open: boolean }) => (
-      <section>
-        <h2>{title}</h2>
-        <ConfirmView {...view} />
-      </section>
-    ),
+    ActionDialog: (props: ActionDialogProps) => {
+      held.questions.push(props)
+      return <real.ActionDialog {...props} />
+    },
   }
 })
 
@@ -97,6 +93,18 @@ const menuHtml = (r: Run, gate: Gate): string =>
 
 const pageHtml = (r: Run): string => renderToStaticMarkup(<RunActions run={r} />)
 
+const ASKS: RunAsk[] = ['rerun', 'rerun-failed', 'cancel']
+
+const askHtml = (ask: RunAsk, onClose: () => void = noop): string =>
+  renderToStaticMarkup(
+    <RunConfirm
+      ask={ask}
+      run={run}
+      gh={{ busy: false, status: held.now.status, run: held.run }}
+      onClose={onClose}
+    />,
+  )
+
 const press = (text: string): void => {
   const button = held.buttons.find((b) => b.children === text && b.onClick)
   if (!button) throw new Error(`no button says ${text}`)
@@ -109,7 +117,7 @@ const choicesOf = (label: string): PickerProps => {
   return found
 }
 
-const questionOf = (confirm: string): ConfirmViewProps => {
+const questionOf = (confirm: string): ActionDialogProps => {
   const found = held.questions.find((q) => q.confirm === confirm)
   if (!found) throw new Error(`no question is confirmed with ${confirm}`)
   return found
@@ -227,47 +235,86 @@ describe('RunActions', () => {
     expect(held.run).not.toHaveBeenCalled()
   })
 
-  it('names the run and what will happen in every question', () => {
-    const html = pageHtml(run)
-    for (const title of [
-      'Run all jobs again?',
-      'Run the failed jobs again?',
-      'Cancel this run?',
-      'Run workflow',
-    ])
-      expect(html).toContain(`<h2>${title}</h2>`)
-    expect(html).toContain('of ci')
-    expect(html).toContain('ci.yml')
-    expect(html).toContain('audit log')
-  })
-
-  it('sends one request with the repository and the run once it is confirmed', () => {
-    pageHtml(run)
-    for (const q of held.questions) q.onConfirm()
-    expect(held.run.mock.calls.map(([path, body]) => [path, body])).toEqual([
-      ['github/runs/rerun', { repo: 'o/r', run_id: 42 }],
-      ['github/runs/rerun-failed', { repo: 'o/r', run_id: 42 }],
-      ['github/runs/cancel', { repo: 'o/r', run_id: 42 }],
-      ['github/workflows/dispatch', { repo: 'o/r', workflow: 'ci.yml', ref: 'fix/cache', inputs: {} }],
-    ])
-  })
-
-  it('sends nothing when the question is answered with no', () => {
-    pageHtml(run)
-    for (const q of held.questions) q.onCancel()
-    expect(held.run).not.toHaveBeenCalled()
-  })
-
   it('cannot start a workflow without a branch', () => {
     const { branch: _branch, ...loose } = run
     pageHtml(loose)
     expect(questionOf('Run workflow').disabled).toBe(true)
   })
 
+  it('starts the workflow on the branch of the run once it is confirmed', () => {
+    expect(pageHtml(run)).toContain('ci.yml')
+    expect(held.run).not.toHaveBeenCalled()
+    questionOf('Run workflow').onConfirm()
+    expect(held.run.mock.calls.map(([path, body]) => [path, body])).toEqual([
+      ['github/workflows/dispatch', { repo: 'o/r', workflow: 'ci.yml', ref: 'fix/cache', inputs: {} }],
+    ])
+  })
+
+  it('leaves what GitHub said to its questions and has no note beside the buttons', () => {
+    held.now.status = { kind: 'done', message: 'GitHub cancels ci.' }
+    const html = pageHtml(run)
+    expect(held.questions).toHaveLength(2)
+    expect(held.questions.every((q) => q.status === held.now.status)).toBe(true)
+    expect(html).not.toContain('banner')
+  })
+})
+
+describe('RunConfirm', () => {
+  it('names the run and what will happen in every question', () => {
+    const titles = ['Run all jobs again?', 'Run the failed jobs again?', 'Cancel this run?']
+    ASKS.forEach((ask, i) => {
+      const html = askHtml(ask)
+      expect(html).toContain(`<h2>${titles[i]}</h2>`)
+      expect(html).toContain('of ci')
+      expect(html).toContain('audit log')
+    })
+  })
+
+  it('sends nothing before the question is confirmed, nor when it is answered with no', () => {
+    const closed = vi.fn()
+    for (const ask of ASKS) askHtml(ask, closed)
+    expect(held.run).not.toHaveBeenCalled()
+    for (const q of held.questions) q.onCancel()
+    expect(closed).toHaveBeenCalledTimes(ASKS.length)
+    expect(held.run).not.toHaveBeenCalled()
+  })
+
+  it('sends one request with the repository and the run once it is confirmed', () => {
+    for (const ask of ASKS) askHtml(ask)
+    for (const q of held.questions) q.onConfirm()
+    expect(held.run.mock.calls.map(([path, body]) => [path, body])).toEqual([
+      ['github/runs/rerun', { repo: 'o/r', run_id: 42 }],
+      ['github/runs/rerun-failed', { repo: 'o/r', run_id: 42 }],
+      ['github/runs/cancel', { repo: 'o/r', run_id: 42 }],
+    ])
+  })
+
   it('shows what GitHub answered on an error, in the question so that it can be sent again', () => {
     held.now.status = { kind: 'error', message: 'This run is too old to run again.' }
-    pageHtml(run)
-    for (const q of held.questions) expect(q.error).toBe('This run is too old to run again.')
+    for (const ask of ASKS) {
+      const html = askHtml(ask)
+      expect(html).toMatch(/role="alert"[^>]*>This run is too old to run again\./)
+      expect(html).toContain('type="submit"')
+    }
+  })
+
+  it('names the failed jobs that run again, and counts the rest of a long list', () => {
+    const jobs = Array.from({ length: 7 }, (_, i) =>
+      job({ id: i, name: `shard ${i}`, conclusion: 'failure' }),
+    )
+    const html = renderToStaticMarkup(
+      <RunConfirm
+        ask="rerun-failed"
+        run={run}
+        view={view(jobs, 'completed')}
+        gh={{ busy: false, status: null, run: held.run }}
+        onClose={noop}
+      />,
+    )
+    expect(html).toContain('7 failed jobs')
+    expect(html).toContain('shard 4')
+    expect(html).not.toContain('shard 5')
+    expect(html).toContain('and 2 more')
   })
 })
 

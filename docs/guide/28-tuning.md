@@ -1,6 +1,6 @@
 # Tuning
 
-**Tuning** (`/tuning`, a view of **Performance**) answers two questions about a pipeline: where its time goes, and what to change next. It covers every followed repository until you choose one, and it follows the time range of the top bar. It reads and calculates; it never edits a workflow. Every suggestion ends in YAML for you to paste.
+**Tuning** (`#/tuning`, a view of **Performance**) answers two questions about a pipeline: where its time goes, and what to change next. It covers every followed repository until you choose one, and it follows the time range of the top bar. It reads and calculates; it never edits a workflow. Every suggestion ends in YAML for you to paste.
 
 | Tab | Use it to |
 |---|---|

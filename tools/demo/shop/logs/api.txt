@@ -1,0 +1,37 @@
+== Start the database
+##[group]Run docker compose up --wait database
+docker compose up --wait database
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+@0.7  Image postgres:17 Pulling
+@12.9  Image postgres:17 Pulled
+@13.2  Network web-shop_default Created
+@13.4  Container web-shop-database-1 Created
+@13.9  Container web-shop-database-1 Started
+@20.1  Container web-shop-database-1 Healthy
+
+== Run the API tests
+##[group]Run npm run test:api
+npm run test:api
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+@0.6 
+> web-shop@4.18.0 test:api
+> node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=reports/api-tests.xml "api/**/*.test.ts"
+
+
+== Save the report
+##[group]Run actions/upload-artifact@v5
+with:
+  name: api-tests
+  path: reports/api-tests.xml
+  if-no-files-found: warn
+  compression-level: 6
+##[endgroup]
+@0.3 With the provided path, there will be 1 file uploaded
+Artifact name is valid!
+Root directory input is valid!
+@0.8 Beginning upload of artifact content to blob storage
+@1.2 Uploaded bytes 3318
+Finished uploading artifact content to blob storage!
+@1.6 Artifact api-tests has been successfully uploaded! Final size is 3318 bytes.

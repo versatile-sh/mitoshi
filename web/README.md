@@ -24,7 +24,7 @@ pnpm dev
    pnpm --dir scripts/react-scan install --frozen-lockfile --ignore-scripts
    ```
 
-2. Start `pnpm dev` and open the page with `?scan`, for example `http://localhost:5173/r/acme/web?scan`. A toolbar appears in a corner of the page; without `?scan` nothing is loaded.
+2. Start `pnpm dev` and open the page with `?scan`, for example `http://localhost:5173/?scan#/r/acme/web`. A toolbar appears in a corner of the page; without `?scan` nothing is loaded.
 3. Do the thing you suspect (choose a repository with `b`, switch a tab) and read the outlines.
 
 What to look for:

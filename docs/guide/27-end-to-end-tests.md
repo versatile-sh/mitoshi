@@ -174,6 +174,36 @@ module.exports = defineConfig({
 - A spec file that does not compile has no tests, so it is shown as one failed test named after the file, with the error of the compiler and without a duration.
 - What Cypress does not report stays "not available": the error and the duration of each single attempt, the steps, and the worker. The run keeps the state of each attempt, so flaky tests are exact.
 
+### Compare screenshots in Cypress
+
+Cypress compares screenshots only with a plugin, and each plugin writes its pictures into a folder of its own. Upload that folder with the results: the test that failed then shows them side by side, one over the other behind a slider, or as the difference.
+
+| Plugin | Versions | Folder to upload |
+| --- | --- | --- |
+| `@simonsmith/cypress-image-snapshot` | 9 to 11 | `cypress/snapshots` |
+| `cypress-image-snapshot` | 3, 4 | `cypress/snapshots` |
+| `cypress-visual-regression` | 5, 6 | `cypress/snapshots` |
+| `cypress-image-diff-js` | 2 | `cypress-image-diff-screenshots` |
+| `cypress-image-diff-js` | 1 | `cypress-visual-screenshots` |
+| `@frsource/cypress-plugin-visual-regression-diff` | 3, 4 | `cypress/e2e/**/__image_snapshots__` |
+| `@pixsame/cypress-plugin-visual-regression-diff` | 1 | `cypress/e2e/**/__image_snapshots__` |
+
+```yaml
+      path: |
+        cypress/results
+        cypress/screenshots
+        cypress/videos
+        cypress/snapshots
+```
+
+- **Upload the whole folder**, with the baselines that are already in your repository. Mitoshi reads the artifacts of the run and nothing else; without the baseline it shows the other pictures and says which one is missing. When a visual test failed and none of its pictures came, its page names the folder to add.
+- **How a picture finds its test.** The plugins write no report, so Mitoshi goes by the folder of the spec file and by the name of the picture: the title of the test, or the name you give to the command when the error of the test has it. When two tests of a file could have made the same picture, it does not choose. Both show it and say that the report does not tell which one it is from.
+- **One file with three pictures.** The two `image-snapshot` plugins put the baseline, the difference and the new picture into one file. Mitoshi cuts it, also with `diffDirection: 'vertical'`. With `onlyDiff: true` the file holds the difference alone; the new picture is then missing, and the page says so.
+- **Several attempts.** `cypress-visual-regression` keeps the pictures of each attempt. The others write them again each time, so they stand with the last attempt that failed.
+- **Folders and names of your own.** The folders above are the defaults. Another place works too as long as the last folders keep their names, such as `base`, `actual` and `diff`; a template that changes the names of the files does not.
+
+These plugins are made and maintained by other people. Mitoshi reads the files they write and ships nothing of them.
+
 ### Record the steps of a Cypress test
 
 A screenshot shows how a test ended. A recording lets you [step through it](#replay-a-test): the page before and after each command, the console, the network and the source. The configuration above already keeps what the tests send; two things are left.
@@ -384,7 +414,7 @@ Artifacts whose name matches [`tests.artifact_globs`](../CONFIG.md#tests): by de
 
 A completed run is read once in the background and stored, whether or not somebody opens it, so its results stay after the artifact expires. A local `mitoshi serve` reads on demand by default, and there a run is stored when it is opened; `--sync background` stores every run. After a pause or a restart only the newest runs of the last six hours are caught up; an older one gets no alert and no export, and its tests are stored when somebody opens it. Nothing is read while the GitHub budget is low ([what a run costs](../CONFIG.md#a-completed-run)). The media do not: a screenshot, video or trace opens until GitHub deletes the artifact.
 
-A test has pictures only when the test tool saved them, and the lists mark each test that does. Both tools save them for a failure with the configuration above. For the tests that pass too, set `screenshot: 'on'` in Playwright, or call `cy.screenshot()` in Cypress; the artifact grows with every image.
+A test has pictures only when the test tool saved them, and the lists mark each test that does. Both tools save them for a failure with the configuration above. The pictures that a visual check compares come with the blob report of Playwright; Cypress needs [the folder of its plugin](#compare-screenshots-in-cypress). For the tests that pass too, set `screenshot: 'on'` in Playwright, or call `cy.screenshot()` in Cypress; the artifact grows with every image.
 
 ## How to read the results
 
@@ -490,7 +520,7 @@ Over the Timeline of a finished run stands what another number of machines would
 A badge shows how the tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on the **Results** view of **Tests** and press **Badge** over its **Runs**: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
 
 ```md
-[![Test results](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/tests/results/acme/shop)
+[![Test results](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/#/tests/results/acme/shop)
 ```
 
 | It says | When |

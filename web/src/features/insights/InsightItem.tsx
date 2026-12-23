@@ -7,7 +7,7 @@ import { Badge, Collapse, CopyButton, Icon, RepoName, RouteLink, SeverityBadge, 
 import { ago } from '../fleet/ago'
 import { Fact } from '../fleet/Fact'
 import { detailsOf } from '../run/insight'
-import { insightMarkdown, pageBase } from './copy'
+import { insightMarkdown } from './copy'
 import { costOf, fixOf, happenedOf, matterOf, readable, titleOf } from './explain'
 import { impactOf } from './impact'
 import { Confidence, FixBlock } from './parts'
@@ -40,7 +40,7 @@ const said = (f: Finding | null, ...keys: string[]): string =>
 /** Puts an insight on the clipboard as a prompt. */
 export const CopyInsight = ({ i }: { i: Insight }) => (
   <CopyButton
-    text={() => insightMarkdown(i, { base: pageBase() })}
+    text={() => insightMarkdown(i)}
     subject="this insight for AI"
     label="Copy for AI"
     variant="secondary"

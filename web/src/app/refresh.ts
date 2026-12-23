@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { QueryStatus } from '@reduxjs/toolkit/query'
-import { readAgain } from '../api/answers'
+import { readAgain, readShown } from '../api/answers'
 import { api, type RunKey } from '../api/api'
 import { useRepoList } from '../features/fleet/api'
 import { isLocalRepo } from '../features/fleet/derive'
@@ -96,7 +96,7 @@ export const syncAndRefetch = (
   calls: readonly RefreshCall[],
   asked = false,
 ): Promise<void> => {
-  const refetch = () => void dispatch(api.util.invalidateTags(['Live']))
+  const refetch = () => dispatch(readShown())
   const last = asked ? () => dispatch(readAgain('fresh')) : refetch
   if (config.sync === undefined) {
     last()
@@ -158,22 +158,38 @@ export const useLivePollMs = (base: number): number => {
   return isOnDemand(config) ? refreshMs[interval] : base
 }
 
-/** How often an open run that goes on is read where GitHub is read on demand; most of those reads come back unchanged and cost nothing. */
-const OPEN_RUN_MS = 15_000
+/** How often what is open and goes on is read where GitHub is read on demand; most of those reads come back unchanged and cost nothing. */
+const OPEN_MS = 15_000
+const JUST_READ_MS = 5_000
+
+const useWhileOpen = (repo: string, goesOn: boolean, read: () => void): void => {
+  const config = useConfig()
+  const alone = useRefresh(defaultRefresh(config)) === 'off'
+  const wanted = goesOn && alone && isOnDemand(config) && !isLocalRepo(repo)
+  useEffect(
+    function readWhileItGoesOn() {
+      return wanted ? whileSeen(read, OPEN_MS) : undefined
+    },
+    [wanted, read],
+  )
+}
 
 /** Keeps an open run that goes on current on a server that reads GitHub on demand: that run alone, while its tab is on screen, unless the person picked an interval for the whole page. */
 export const useOpenRun = ({ repo, id, attempt }: RunKey, goesOn: boolean): void => {
   const dispatch = useAppDispatch()
   const config = useConfig()
-  const alone = useRefresh(defaultRefresh(config)) === 'off'
-  const wanted = goesOn && alone && isOnDemand(config) && !isLocalRepo(repo)
-  useEffect(
-    () =>
-      wanted
-        ? whileSeen(() => void syncAndRefetch(dispatch, config, [{ repo, id, attempt }]), OPEN_RUN_MS)
-        : undefined,
-    [wanted, dispatch, config, repo, id, attempt],
+  const read = useCallback(
+    () => void syncAndRefetch(dispatch, config, [{ repo, id, attempt }]),
+    [dispatch, config, repo, id, attempt],
   )
+  useWhileOpen(repo, goesOn, read)
+}
+
+/** Keeps an open pull request whose checks go on current in the same way; the server asks GitHub behind each answer that the page reads again. */
+export const useOpenPull = (repo: string, goesOn: boolean): void => {
+  const dispatch = useAppDispatch()
+  const read = useCallback(() => dispatch(readShown(JUST_READ_MS)), [dispatch])
+  useWhileOpen(repo, goesOn, read)
 }
 
 const pendingKeys = (s: RootState): ReadonlySet<string> =>

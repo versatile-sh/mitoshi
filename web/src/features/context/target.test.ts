@@ -54,6 +54,13 @@ describe('thingAt', () => {
     expect(thingAt('/')).toMatchObject({ kind: 'page' })
   })
 
+  it('leaves out what every page has in common, which a link takes along when someone reaches for it', () => {
+    expect(thingAt('/runs?status=failed&range=7d&demo')).toEqual({
+      kind: 'page',
+      href: '/runs?status=failed',
+    })
+  })
+
   it('completes an address that names only a job of the run on screen', () => {
     const here = '/run/acme/shop/512/2?tab=canvas'
     expect(thingAt(inRun({ job: 7 }), here)).toEqual({

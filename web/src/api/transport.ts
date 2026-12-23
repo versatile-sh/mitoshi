@@ -22,8 +22,8 @@ const query = (params: Route['params']): string => {
 }
 
 const demoVariant = (...known: string[]): string => {
-  const run = new URLSearchParams(location.search).get('run') ?? ''
-  return known.includes(run) ? `-${run}` : ''
+  const asked = new URLSearchParams(location.search).get('demo') ?? ''
+  return known.includes(asked) ? `-${asked}` : ''
 }
 
 const e2eSamples: Readonly<Record<string, string>> = {
@@ -77,9 +77,11 @@ const ofRepository = new Set([
   'run/a11y',
 ])
 
+const ofShopRun = new Set(['run/cache', 'run/e2e/test'])
+
 const demoFolder = (path: string, params: Route['params']): string | undefined => {
-  if (!ofRepository.has(path)) return undefined
-  return demoFolders.find((name) => params?.repo === `versatile-sh/${name}`)
+  const name = demoFolders.find((folder) => params?.repo === `versatile-sh/${folder}`)
+  return ofRepository.has(path) || (name === 'web-shop' && ofShopRun.has(path)) ? name : undefined
 }
 
 const fileName = (text: string): string => text.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -88,7 +90,10 @@ const demoPath = ({ path, params }: Route): string => {
   const asked = (name: string, or = ''): string => String(params?.[name] ?? or)
   if (params?.format === 'csv') return `/demo/${path}${asked('list') && `/${asked('list')}`}.csv`
   const folder = demoFolder(path, params)
-  if (folder) return `/demo/fleet/${folder}/${path}.json`
+  if (folder) {
+    const test = path === 'run/e2e/test' ? `/${encodeURIComponent(asked('test'))}` : ''
+    return `/demo/fleet/${folder}/${path}${test}.json`
+  }
   const performance = performanceFile(path, params)
   if (performance) return performance
   switch (path) {

@@ -22,6 +22,12 @@ export type PanelHeadProps = {
   variant?: 'cell' | 'stat'
 }
 
+/** The most letters a title and what is said beside it have when both still fit on the first line of a phone, next to one control. */
+const ONE_LINE = 22
+
+const fitsBeside = (title: string, meta: ReactNode): boolean =>
+  (typeof meta === 'string' || typeof meta === 'number') && `${title}${meta}`.length <= ONE_LINE
+
 export const PanelHead = ({
   id,
   title,
@@ -39,7 +45,7 @@ export const PanelHead = ({
   return (
     <header className={variant === 'stat' ? 'stat-head' : 'cell-head'}>
       <Tooltip title={title}>
-        {({ onPointerEnter, onPointerLeave }) => (
+        {({ onPointerEnter, onPointerLeave, 'data-tip': tip }) => (
           <Title
             className={variant === 'stat' ? 'stat-title' : 'cell-title'}
             id={id ? `${id}-title` : undefined}
@@ -47,6 +53,7 @@ export const PanelHead = ({
               if (e.currentTarget.scrollWidth > e.currentTarget.clientWidth) onPointerEnter(e)
             }}
             onPointerLeave={onPointerLeave}
+            data-tip={tip}
           >
             {title}
           </Title>
@@ -63,9 +70,14 @@ export const PanelHead = ({
         </Tip>
       ) : null}
       {meta ? (
-        <span className="cell-meta">{meta}</span>
+        <span className={fitsBeside(title, meta) ? 'cell-meta is-beside' : 'cell-meta'}>{meta}</span>
       ) : metaReserve ? (
-        <span className="cell-meta is-reserved" aria-hidden="true">
+        <span
+          className={
+            fitsBeside(title, metaReserve) ? 'cell-meta is-reserved is-beside' : 'cell-meta is-reserved'
+          }
+          aria-hidden="true"
+        >
           {metaReserve}
         </span>
       ) : null}

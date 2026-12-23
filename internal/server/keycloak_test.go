@@ -173,7 +173,7 @@ func (k *keycloakRun) enter(t *testing.T, provider, name string) *testBrowser {
 	t.Helper()
 	b := k.browser(name + "-gh")
 	if p := k.signIn(t, b, provider, name); p.at.String() != k.public+"/" || p.code != http.StatusOK {
-		t.Fatalf("%s did not arrive: %d at %s#%s", name, p.code, p.at.Path, p.at.Fragment)
+		t.Fatalf("%s did not arrive: %d at %s, error %q", name, p.code, p.at.Path, p.at.Query().Get("error"))
 	}
 	return b
 }
@@ -404,15 +404,10 @@ func kcGroups(t *testing.T, k *keycloakRun) {
 
 func (k *keycloakRun) refusal(t *testing.T, p testPage) url.Values {
 	t.Helper()
-	route, query, _ := strings.Cut(p.at.Fragment, "?")
-	if !strings.HasPrefix(p.at.String(), k.public+"/#") || route != "/login" {
+	if !strings.HasPrefix(p.at.String(), k.public+"/login?") {
 		t.Fatalf("not at the sign-in page of Mitoshi: %d at %s", p.code, p.at.Path)
 	}
-	q, err := url.ParseQuery(query)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return q
+	return p.at.Query()
 }
 
 func kcOutside(t *testing.T, k *keycloakRun) {
@@ -525,7 +520,7 @@ func kcDisabled(t *testing.T, k *keycloakRun) {
 		t.Fatalf("a disabled person signs in from another browser: %v", got)
 	}
 	if strings.HasPrefix(p.at.String(), k.public) {
-		t.Fatalf("a disabled person came back from another browser: %d at %s#%s", p.code, p.at.Path, p.at.Fragment)
+		t.Fatalf("a disabled person came back from another browser: %d at %s, error %q", p.code, p.at.Path, p.at.Query().Get("error"))
 	}
 }
 

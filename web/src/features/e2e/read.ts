@@ -206,6 +206,7 @@ const media = (o: Json): E2EMedia => ({
   name: str(o['name']),
   group: str(o['group']),
   role: known(roles, o['role']),
+  composite: o['composite'] === true,
   size_bytes: num(o['size_bytes']),
   inline: o['inline'] === true,
   available: o['available'] === true,

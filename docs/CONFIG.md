@@ -59,7 +59,7 @@ dashboard:
     - { id: runs, type: runs, span: 8 }
     - { id: trend, type: trend, repo: acme/app, span: 4 }
 
-features: { prs: true, logs: true, diagnosis: true, graph: true }
+features: { prs: true, logs: true, diagnosis: true, graph: true, cards: true }
 
 repos: [acme/app]
 polling: { fast_s: 3, slow_s: 15, reconcile_s: 600, idle_max_s: 300, hook_window_s: 900, sync: on-demand }
@@ -206,7 +206,7 @@ Webhook body (`mitoshi/notify/1`):
 
 ```json
 "broken_tests":{"total":1,"tests":[{"id":"9f86d081884c7d659a2feaa0c55ad015","framework":"playwright","spec":"tests/pay.spec.ts",
-  "title":"checkout › pays by card","project":"chromium","url":"https://mitoshi.example.com/tests/results/acme/app/test/9f86d081884c7d659a2feaa0c55ad015",
+  "title":"checkout › pays by card","project":"chromium","url":"https://mitoshi.example.com/#/tests/results/acme/app/test/9f86d081884c7d659a2feaa0c55ad015",
   "failing_since":{"run_id":6,"attempt":1,"sha":"0a1b2c3d4e5f60718293a4b5c6d7e8f901234567","at":"2026-12-18T10:00:00Z"}}]}
 "flaky_rate":{"percent":22,"above":20,"flaky_runs":11,"runs":50,"total":1,"tests":[{"id":"...","framework":"playwright","spec":"...","title":"...","flaky_runs":9}]}
 ```
@@ -217,7 +217,7 @@ Webhook body (`mitoshi/notify/1`):
 
 ```json
 "followed":{"number":1117,"started_at":"2026-12-22T21:10:00Z","ended_at":"2026-12-22T21:31:40Z","duration_s":1300,"jobs_total":28,"jobs_failed":1,
-  "first_failure":"test (28), step Run the tests","page":"https://mitoshi.example.com/run/acme/app/50322554217/1"}
+  "first_failure":"test (28), step Run the tests","page":"https://mitoshi.example.com/#/run/acme/app/50322554217/1"}
 ```
 
 `first_failure` is there when a job failed, and `page` is the address of the run in this Mitoshi.
@@ -542,7 +542,9 @@ Anthropic requests never send `thinking`, `budget_tokens`, `temperature` or a fo
 
 ## dashboard and features
 
-`GET /api/config` returns `features` (`prs`, `logs`, `diagnosis`, `graph`; all true unless the file turns one off) and `dashboard.panels`.
+`GET /api/config` returns `features` (`prs`, `logs`, `diagnosis`, `graph`, `cards`; all true unless the file turns one off) and `dashboard.panels`.
+
+`features.cards` is the [card of a link](guide/03-the-portal.md#the-card-of-a-link): the words and the picture that a chat shows for a link to this server. With `false` the pages stay as they are for robots too, and every address under `/card/` is a `404`. A change needs no restart.
 
 `dashboard.panels` is the board of the Dashboard tab of Home for everybody who has none of their own. A panel has `id` (lowercase, unique), `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), optional `repo` (`owner/name`) and `span` (1 to 12, default 12). At most 50 panels; the board shows the first 24. The panels fill rows of 12 columns, and the rows share the height of the window.
 

@@ -1,14 +1,14 @@
 # Alerting
 
-Alerting answers two questions: what turns a run into a finding, and where findings are sent. Open it from the sidebar (`/alerting`). Rules and sinks are written, changed and removed on the page, by the people who may change the settings of the server; everybody else reads them. A change is saved in `mitoshi.yaml` (in the settings database of a team server that uses one) and is in force at once, also for the runs that are already there. You can also edit the file: it is followed while the server runs.
+Alerting answers two questions: what turns a run into a finding, and where findings are sent. Open it from the sidebar (`#/alerting`). Rules and sinks are written, changed and removed on the page, by the people who may change the settings of the server; everybody else reads them. A change is saved in `mitoshi.yaml` (in the settings database of a team server that uses one) and is in force at once, also for the runs that are already there. You can also edit the file: it is followed while the server runs.
 
 It has three tabs.
 
 ## Rules
 
-Your own rules come first, with **New rule**, then the ones of [extensions](31-extensions.md) and external programs, then every built-in detector by what it looks at: Duration, Sharding, Cache, Resources, Failures and Operations. Each has a switch, and says how many of the last 30 finished runs it flags. A built-in detector that waits for data says so (resource detectors need the [sampler](04-sampler-action.md)).
+The list holds everything that can raise a finding: your own rules first, then the ones of [extensions](31-extensions.md) and external programs, then every built-in detector by what it looks at: Duration, Sharding, Cache, Resources, Failures and Operations. Each has a switch, and says how many of the last 30 finished runs it flags. A built-in detector that waits for data says so (resource detectors need the [sampler](04-sampler-action.md)). What you click opens beside the list and has an address of its own, such as `#/alerting/rules?open=PAR001`.
 
-A rule flags a job, or a step, by any of these together: a part of its name, how it ended, how long it took, its share of the job, how long it waited, and its CPU and memory. While you write one, the form shows which of the last runs it would flag, before you save it. The same rule in the file:
+**New rule** stands at the end of the tabs and opens an empty form. A rule flags a job, or a step, when all that you fill in holds: its name, how it ended, how long it took, its share of the job, how long it waited, and its CPU and memory. While you write, the form shows which of the last runs it would flag, before you save it. The same rule in the file:
 
 ```yaml
 rules:
@@ -19,13 +19,13 @@ rules:
     action: "Run lint only on changed files"
 ```
 
-The numbers of the built-in detectors are in [Settings](23-settings.md), Detection, with the same preview. To alert on queue wait, tune **Queue wait** there (`QUE001`): it judges, inside one run, the p95 wait of the jobs of each runner label. It looks at one run at a time, so a pool that is slow only across many small runs shows in the Queue view of Trends, not as a finding. The detectors are described in [detectors and diagnosis](09-detectors-and-diagnosis.md).
+The numbers of a built-in detector are changed in the same place, beside the list and with the same preview; [Settings](23-settings.md), Detection, shows the ones of all detectors together. To alert on queue wait, tune **Queue wait p95** (`QUE001`): it judges, inside one run, the p95 wait of the jobs of each runner label. It looks at one run at a time, so a pool that is slow only across many small runs shows in the Queue view of Trends, not as a finding. The detectors are described in [detectors and diagnosis](09-detectors-and-diagnosis.md).
 
 ## Sinks
 
-The places that hear of a run, grouped by kind: **Slack**, **Microsoft Teams**, **Webhook** (signed JSON), **Generic JSON** (unsigned), the incident tools, and the ones of extensions. Each shows the events it sends, the host it posts to and its last message; the full address is never shown. **Send a test message** sends one now and says what came back.
+The places that hear of a run: **Slack**, **Microsoft Teams**, **Webhook** (signed JSON), **Generic JSON** (unsigned), the incident tools, and the ones of extensions. The list says when each one sends and what became of its last message. A sink opens beside the list, with the host it posts to; the full address is never shown. **Send a test message** sends one to the saved address and says what came back.
 
-**New sink** asks for the kind, the events and the address. On a local server you may paste the address: it is kept in a file of its own that only you can read, beside the configuration, and never written in `mitoshi.yaml`. On a team server you name a variable that starts with `MITOSHI_SINK_`, which the operator sets. In the file:
+**New sink** stands at the end of the tabs and asks for the kind, the address and the events. On a local server you may paste the address: it is kept in a file of its own that only you can read, beside the configuration, and never written in `mitoshi.yaml`. On a team server you name a variable that starts with `MITOSHI_SINK_`, which the operator sets. In the file:
 
 ```yaml
 sinks:
@@ -54,7 +54,7 @@ A run sends one message per event, with up to ten tests and a link to each when 
 
 ## Lately
 
-**What fired** lists the rules and detectors that flagged one of the last 30 finished runs, with the newest one. **What was sent** lists the last messages, with the answer of the endpoint, or why one failed or was dropped. Each process keeps its last 200 since its start.
+**Rules that fired** lists the rules and detectors that flagged one of the last 30 finished runs, with one mark for each run and the newest at the right. **Messages sent** lists the last messages, with the answer of the endpoint, or why one failed or was dropped. Each process keeps its last 200 since its start.
 
 ## Where the file is read
 

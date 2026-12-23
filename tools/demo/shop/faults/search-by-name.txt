@@ -1,0 +1,23 @@
+== tests/search.spec.ts:14:35
+Error: expect(locator).toHaveText(expected) failed
+
+Locator: getByRole('listitem').first()
+Expected: "Blue raincoat"
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toHaveText" getByRole('listitem').first() with timeout 5000ms
+  - waiting for getByRole('listitem').first()
+--
+  12 |     await page.getByRole('searchbox').press('Enter')
+  13 |
+> 14 |     await expect(results.first()).toHaveText('Blue raincoat')
+     |                                   ^
+  15 |   })
+  16 |
+  17 |   test('finds a product by its number', async ({ page }) => {
+
+== files
+attachment #1: screenshot (image/png)
+test-results/search-Search-finds-a-product-by-its-name{again}/test-failed-1.png

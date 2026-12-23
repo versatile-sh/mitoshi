@@ -1,6 +1,6 @@
 # CI cost
 
-**CI cost** (`/cost`, the Cost view of **Performance**) turns the finished runs of the selected time range into billed minutes and money: by day, by repository, workflow and runner class, for the month against its budget, and per merged pull request. It also says what part of the money bought nothing. For what to change, open [Tuning](28-tuning.md).
+**CI cost** (`#/cost`, the Cost view of **Performance**) turns the finished runs of the selected time range into billed minutes and money: by day, by repository, workflow and runner class, for the month against its budget, and per merged pull request. It also says what part of the money bought nothing. For what to change, open [Tuning](28-tuning.md).
 
 The page follows the time range and the organization of the top bar. It covers every repository you may read and never opens one on its own.
 

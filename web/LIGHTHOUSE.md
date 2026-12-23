@@ -16,7 +16,7 @@ The list below was built statically; the manual `ci` workflow is the measurement
 1. `mitoshi serve` (the dashboard listens on `http://127.0.0.1:7788`).
 2. Open the URL in Chrome, DevTools, Lighthouse tab.
 3. Mode Navigation, device Desktop then Mobile, categories Performance, Accessibility, Best practices, SEO; use an Incognito window so extensions do not skew the score.
-4. Run on Home and on a run page (`/run/<owner>/<repo>/<id>/0`).
+4. Run on Home and on a run page (`#/run/<owner>/<repo>/<id>/0`).
 
 SEO may report "blocked from indexing" on purpose.
 

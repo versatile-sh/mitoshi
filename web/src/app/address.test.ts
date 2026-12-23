@@ -23,6 +23,7 @@ describe('an address from before the paths', () => {
     ['/?q=level%3Aerror&range=7d#/logs?view=repeated', '/logs?view=repeated&q=level%3Aerror&range=7d'],
     ['/?q=level%3Aerror#/r/acme/web/logs', '/r/acme/web/logs?q=level%3Aerror'],
     ['/setup#/setup?token=abc', '/setup?token=abc'],
+    ['/#/runs?q=#69', '/runs?q=%2369'],
   ])('is written the way it is now: %s', async (before, now) => {
     const { browser } = await openAt(before)
     expect(browser.bar()).toBe(now)
@@ -38,8 +39,8 @@ describe('an address from before the paths', () => {
     expect((await openAt('/#/\\evil.example/x')).browser.bar()).toBe('/evil.example/x')
   })
 
-  it('opens the page in a tab that already runs', async () => {
-    const { browser, onPlace, place } = await openAt('/runs?demo')
+  it('opens the page in a tab that already runs, and takes nothing along that belongs to the page before', async () => {
+    const { browser, onPlace, place } = await openAt('/runs?status=failed&demo')
     const heard = vi.fn()
     onPlace(() => heard(place()))
     browser.follow('#/run/acme/web/12/1?tab=jobs')
@@ -49,15 +50,35 @@ describe('an address from before the paths', () => {
 })
 
 describe('an address of now', () => {
-  it('stays as it is, also with a part of the page behind the hash', async () => {
-    for (const address of ['/runs?status=failed&demo', '/run/acme/web/12/1?tab=jobs#content'])
+  it.each(['/runs?status=failed&demo', '/run/acme/web/12/1?tab=jobs#content'])(
+    'stays as it is, also with a part of the page behind the hash: %s',
+    async (address) => {
       expect((await openAt(address)).browser.bar()).toBe(address)
-  })
+    },
+  )
 
   it('has a place and a part every page has in common', async () => {
     const { place, shared } = await openAt('/runs?range=7d&status=failed&var-branch=main&q=a+b')
     expect(place()).toBe('/runs?status=failed&q=a+b')
     expect(shared()).toBe('?range=7d&var-branch=main')
+  })
+})
+
+describe('a place whose query is edited', () => {
+  it('keeps the page and the filters nobody touched', async () => {
+    const { editPlace } = await openAt('/')
+    expect(editPlace('/insights?severity=high&new=1', (q) => q.delete('new'))).toBe('/insights?severity=high')
+  })
+
+  it('has no question mark left behind the last filter', async () => {
+    const { editPlace } = await openAt('/')
+    expect(editPlace('/insights?new=1', (q) => q.delete('new'))).toBe('/insights')
+  })
+
+  it('reads a value back the way it was written', async () => {
+    const { editPlace, queryOf } = await openAt('/')
+    const next = editPlace('/failures', (q) => q.set('test', 'a & b = "c"?'))
+    expect(queryOf(next).get('test')).toBe('a & b = "c"?')
   })
 })
 

@@ -6,7 +6,7 @@ import { approx, usd } from '../../lib/format'
 import { useMedia } from '../../lib/media'
 import type { Finding, RunView, Severity } from '../../model/types'
 import { Cell, CopyButton, Empty, Icon, LinkButton, RouteLink, SeverityBadge, Tooltip } from '../../ui'
-import { findingMarkdown, findingsMarkdown, pageBase } from '../insights/copy'
+import { findingMarkdown, findingsMarkdown } from '../insights/copy'
 import { happenedOf } from '../insights/explain'
 import { detectorNames } from '../insights/types'
 import { Detail, STACKED } from './Detail'
@@ -20,7 +20,7 @@ import './findings.css'
 export const rankInsights = (view: RunView): Finding[] => (view.analysis.findings ?? []).toSorted(byImpact)
 
 /** One line per finding for a dashboard panel: severity, the title cut to one line, the saving; the full text opens in the tooltip and the row opens the Insights tab. */
-export const InsightBrief = ({ list, to }: { list: Finding[]; to: string }) => (
+export const InsightBrief = ({ list, to }: { list: Finding[]; to: (f: Finding) => string }) => (
   <div className="brief">
     <div className="brief-head" aria-hidden>
       <span>Severity</span>
@@ -36,7 +36,7 @@ export const InsightBrief = ({ list, to }: { list: Finding[]; to: string }) => (
             <SeverityBadge severity={f.severity} />
             <Tooltip title={title} description={happenedOf(f)}>
               {(bind) => (
-                <RouteLink to={to} {...bind} className="brief-title row-link clip">
+                <RouteLink to={to(f)} {...bind} className="brief-title row-link clip">
                   {title}
                 </RouteLink>
               )}
@@ -139,7 +139,7 @@ export const Insights = ({ view, route }: { view: RunView; route: RunRoute }) =>
         meta={gain}
         menu={{
           data: list,
-          ai: findingsMarkdown(list, run, { base: pageBase(), runs: 1 }, view.analysis.totals.saved_s ?? 0),
+          ai: findingsMarkdown(list, run, { runs: 1 }, view.analysis.totals.saved_s ?? 0),
         }}
       >
         {levelsOf(list).map((level) => (
@@ -169,7 +169,7 @@ export const Insights = ({ view, route }: { view: RunView; route: RunRoute }) =>
         actions={
           <>
             <CopyButton
-              text={() => findingMarkdown(open, run, { base: pageBase() })}
+              text={() => findingMarkdown(open, run)}
               subject="this insight for AI"
               label="Copy for AI"
             />

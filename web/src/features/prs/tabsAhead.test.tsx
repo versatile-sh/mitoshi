@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import pull from '../../../public/demo/pr/709.json'
-import type { AppStore } from '../../app/store'
+import { createStore, type AppStore } from '../../app/store'
 import { drawn, placeholder, readAhead, serveSamples, stopSamples } from '../../testing/samples'
 import { PrFiles } from './PrFiles'
 import { PrPipeline } from './PrPipeline'
@@ -20,7 +20,7 @@ let store: AppStore
 
 beforeAll(async () => {
   serveSamples()
-  store = await readAhead(prTabs(pr))
+  store = await readAhead(prTabs(pr), ['pipeline', 'files'])
 }, 30_000)
 
 afterAll(stopSamples)
@@ -34,6 +34,11 @@ describe('a tab of a pull request', () => {
   it('opens with its answer: pipeline, with the jobs of the run it picks', () => {
     expect(drawn(pipeline, `${at}?tab=pipeline`)).toMatch(placeholder)
     expect(drawn(pipeline, `${at}?tab=pipeline`, store)).not.toMatch(placeholder)
+  })
+
+  it('costs GitHub nothing before somebody is about to open it', () => {
+    for (const state of [createStore().getState(), store.getState()])
+      expect(prTabs(pr)(state).filter((a) => a.tab === null)).toEqual([])
   })
 
   it('knows the graph of that run, so that its jobs do not move once they are drawn', () => {

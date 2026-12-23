@@ -221,15 +221,16 @@ const DEMO_FILE: Record<E2EMedia['kind'], string> = {
   other: 'trace.zip',
 }
 
-const demoFile = (m: E2EMedia): string => {
-  if (m.role) return `${m.role}.webp`
+const demoFile = (repo: string, m: E2EMedia): string => {
+  if (repo === 'versatile-sh/web-shop') return `shop/${m.name.replace(/\.png$/, '.webp')}`
+  if (m.role) return m.composite ? 'composite.webp' : `${m.role}.webp`
   return m.name === 'full-page.png' ? 'full-page.webp' : DEMO_FILE[m.kind]
 }
 
-/** Where the bytes of one media item are served; sample data has one invented file per kind and role, and a tall one for a whole page. */
+/** Where the bytes of one media item are served; sample data has its own files for the shop, and one invented file per kind and role for every other run. */
 export const mediaUrl = (run: RunKey, m: E2EMedia): string => {
   const transport = currentTransport()
-  if (transport.mode === 'demo') return `/demo/media/${demoFile(m)}`
+  if (transport.mode === 'demo') return `/demo/media/${demoFile(run.repo, m)}`
   return transport.url({
     path: 'run/e2e/media',
     params: { repo: run.repo, id: run.id, attempt: run.attempt, media: m.id },

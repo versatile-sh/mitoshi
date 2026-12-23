@@ -70,19 +70,27 @@
   max-inline-size: 100%;
   block-size: var(--spark-height);
 }
-.sparkline > .spark-bar {
+.sparkline > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.sparkline:hover .spark-bar:not(.is-at) {
+  opacity: 0.45;
+}
+.sparkline .spark-bar {
   fill: var(--skipped);
 }
-.sparkline > .spark-bar.tone-ok {
+.sparkline .spark-bar.tone-ok {
   fill: var(--chart-passed);
 }
-.sparkline > .spark-bar.tone-danger {
+.sparkline .spark-bar.tone-danger {
   fill: var(--failure);
 }
-.sparkline > .spark-bar.tone-accent {
+.sparkline .spark-bar.tone-accent {
   fill: var(--running);
 }
-.sparkline > .spark-bar.tone-warn {
+.sparkline .spark-bar.tone-warn {
   fill: var(--warn);
 }
 .rollup {
@@ -835,29 +843,52 @@ h1.page-title {
     overflow-wrap: anywhere;
     white-space: normal;
   }
-  .cell-head .cell-meta {
+  .cell-head .cell-meta:not(.is-beside) {
     order: 1;
     flex-basis: 100%;
+    margin-block-start: calc(var(--space-1) * -1);
+  }
+  .cell-head:has(> .cell-actions > :is(.btn, .popover, .switch, .segmented-host)) .cell-meta {
+    margin-block-start: 0;
   }
   .cell-head .cell-actions {
     gap: var(--space-1);
   }
+  .cell-head .cell-actions:has(> .segmented-host.is-compact:only-child) {
+    flex: 1 1 8rem;
+  }
+  .cell-head .cell-actions > .segmented-host.is-compact:only-child {
+    flex: 1 1 0;
+  }
+  .cell-head .cell-actions > .segmented-host.is-compact:only-child > .segmented-picker {
+    justify-self: end;
+  }
   .cell-head
     .cell-actions:has(
-      > :not(.btn, a, .switch, .visually-hidden),
+      > :not(.btn, a, .switch, .popover:only-child, .segmented-host.is-compact:only-child, .visually-hidden),
       > :is(.btn, a):not(.btn-icon) ~ :is(.btn, a):not(.btn-icon)
     ) {
     order: 2;
     flex: 1 1 100%;
-    margin-inline-start: 0;
+    max-inline-size: none;
+    margin-inline: 0 calc(var(--pad-card) - var(--menu-room, var(--pad-card)));
   }
   .cell-head:has(
-      > .cell-actions > :not(.btn, a, .switch, .visually-hidden),
+      > .cell-actions
+        > :not(
+          .btn,
+          a,
+          .switch,
+          .popover:only-child,
+          .segmented-host.is-compact:only-child,
+          .visually-hidden
+        ),
       > .cell-actions > :is(.btn, a):not(.btn-icon) ~ :is(.btn, a):not(.btn-icon)
     )
     .cell-meta {
     order: 0;
     flex-basis: auto;
+    margin-block-start: 0;
   }
   .toolbar {
     justify-content: flex-start;
@@ -994,9 +1025,15 @@ a.row-link {
   position: relative;
 }
 :where(.dt tbody tr, li, article, .stat):where(:has(.row-link))
-  :where(.btn, a, button, label, input, select, [role='button']):not(.row-link) {
+  :where(.btn, a, button, label, input:not([role='switch']), select, [role='button']):not(.row-link) {
   position: relative;
   z-index: var(--z-float);
+}
+:where(.dt tbody tr, li, article, .stat):where(:has(.row-link))
+  :where([data-tip], [title], [role='img']):where(:not(.row-link, :has(.row-link))) {
+  position: relative;
+  z-index: var(--z-float);
+  cursor: pointer;
 }
 :where(.dt tbody tr, li, article, .stat):where(:hover:has(.row-link)) {
   background: var(--wash);
@@ -1118,6 +1155,7 @@ a.row-link {
     position: sticky;
     inset-block-start: var(--page-stick, 0px);
     z-index: var(--z-sticky);
+    background: var(--canvas);
   }
   .cell[data-panel-size='flow']:has(> .cell-head .segmented-host) > .cell-body {
     --bar-h: calc(var(--control-height) + var(--space-2) * 2 + 1px);
@@ -1552,13 +1590,21 @@ a.row-link {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--gutter-card);
 }
+.stat-tiles:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 @container page (max-width: 56rem) {
-  .stat-tiles {
+  .stat-tiles,
+  .stat-tiles:has(> :nth-child(3):last-child) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stat-tiles > :nth-child(odd):last-child {
+    grid-column: 1 / -1;
   }
 }
 @container page (max-width: 23rem) {
-  .stat-tiles {
+  .stat-tiles,
+  .stat-tiles:has(> :nth-child(3):last-child) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
