@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -229,9 +230,23 @@ func MarkRequired(checks []Check, names []string) {
 	}
 }
 
+func endedFirst(a, b Check) int {
+	switch {
+	case a.CompletedAt != nil && b.CompletedAt != nil:
+		return cmp.Or(a.CompletedAt.Compare(*b.CompletedAt), cmp.Compare(a.Name, b.Name))
+	case a.CompletedAt != nil:
+		return -1
+	case b.CompletedAt != nil:
+		return 1
+	}
+	return cmp.Compare(a.Name, b.Name)
+}
+
 // Rollup counts checks and derives the state: failure, running, pending, success, else neutral.
+// The required ones that failed stand in the order they ended, so a check that only waited for another one comes after it.
 func Rollup(checks []Check) CheckRollup {
 	r := CheckRollup{Total: len(checks), RequiredFailing: []string{}}
+	var red []Check
 	for _, c := range checks {
 		switch CheckState(c) {
 		case "success":
@@ -239,7 +254,7 @@ func Rollup(checks []Check) CheckRollup {
 		case "failure":
 			r.Failure++
 			if c.Required {
-				r.RequiredFailing = append(r.RequiredFailing, c.Name)
+				red = append(red, c)
 			}
 		case "running":
 			r.Running++
@@ -248,13 +263,16 @@ func Rollup(checks []Check) CheckRollup {
 		case "cancelled":
 			r.Cancelled++
 			if c.Required {
-				r.RequiredFailing = append(r.RequiredFailing, c.Name)
+				red = append(red, c)
 			}
 		default:
 			r.Skipped++
 		}
 	}
-	slices.Sort(r.RequiredFailing)
+	slices.SortStableFunc(red, endedFirst)
+	for _, c := range red {
+		r.RequiredFailing = append(r.RequiredFailing, c.Name)
+	}
 	switch {
 	case r.Failure > 0:
 		r.State = RollupFailure

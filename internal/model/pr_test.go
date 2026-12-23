@@ -2,7 +2,9 @@ package model
 
 import (
 	"reflect"
+	"slices"
 	"testing"
+	"time"
 )
 
 func check(name string, s Status, c Conclusion, required bool) Check {
@@ -48,6 +50,20 @@ func TestRollupCounts(t *testing.T) {
 				t.Fatalf("got %+v want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestTheRequiredCheckThatBrokeFirstIsNamedFirst(t *testing.T) {
+	t.Parallel()
+	at := func(minute int) *time.Time { return new(time.Date(2026, 12, 18, 15, minute, 0, 0, time.UTC)) }
+	red := func(name string, ended *time.Time) Check {
+		c := check(name, StatusCompleted, ConclusionFailure, true)
+		c.CompletedAt = ended
+		return c
+	}
+	got := Rollup([]Check{red("All checks", at(54)), red("Unknown", nil), red("Browser tests", at(53)), red("API tests", at(54))}).RequiredFailing
+	if want := []string{"Browser tests", "API tests", "All checks", "Unknown"}; !slices.Equal(got, want) {
+		t.Fatalf("failing = %q, want %q", got, want)
 	}
 }
 

@@ -547,6 +547,22 @@ describe('failingChecks', () => {
     )
     expect(out.map((c) => c.name)).toEqual(['a', 'b'])
   })
+
+  it('puts the check that broke first before the one that only waited for it', () => {
+    const red = (id: number, name: string, completed_at?: string): Check =>
+      check(id, name, { conclusion: 'failure', required: true, ...(completed_at ? { completed_at } : {}) })
+    const out = failingChecks(
+      detail({
+        checks: [
+          red(1, 'All checks', '2026-12-18T15:54:04Z'),
+          red(2, 'Browser tests', '2026-12-18T15:53:55Z'),
+          red(3, 'Never ended'),
+          red(4, 'Also open'),
+        ],
+      }),
+    )
+    expect(out.map((c) => c.name)).toEqual(['Browser tests', 'All checks', 'Also open', 'Never ended'])
+  })
 })
 
 describe('paging', () => {

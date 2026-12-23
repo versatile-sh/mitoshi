@@ -446,8 +446,13 @@ export const topFindings = (detail: PrDetail, limit: number): PrFinding[] =>
     )
     .slice(0, limit)
 
-/** Failing checks of the head commit, required ones first. */
+const endedAt = (c: Check): number => (c.completed_at ? Date.parse(c.completed_at) : Infinity)
+
+/** Failing checks of the head commit: required ones first, then in the order they ended, so one that only waited for another comes after it. */
 export const failingChecks = (detail: PrDetail): Check[] =>
   detail.checks
     .filter(isFailing)
-    .toSorted((a, b) => Number(b.required) - Number(a.required) || byName(a.name, b.name))
+    .toSorted(
+      (a, b) =>
+        Number(b.required) - Number(a.required) || endedAt(a) - endedAt(b) || byName(a.name, b.name),
+    )
