@@ -39,13 +39,6 @@ export const shortcutGroups = (mac: boolean): ShortcutGroup[] => {
       ],
     },
     {
-      title: 'Go to',
-      rows: Object.entries(PAGE_KEYS).flatMap(([key, id]) => {
-        const page = navPage(id)
-        return page ? [{ keys: ['g', key], text: page.label }] : []
-      }),
-    },
-    {
       title: 'Charts',
       rows: [
         either(['Left', 'Right'], 'Previous or next point'),
@@ -55,6 +48,13 @@ export const shortcutGroups = (mac: boolean): ShortcutGroup[] => {
     {
       title: 'Timeline and canvas',
       rows: [either(['+', '-'], 'Zoom in or out'), one('0', 'Fit the whole run')],
+    },
+    {
+      title: 'Go to',
+      rows: Object.entries(PAGE_KEYS).flatMap(([key, id]) => {
+        const page = navPage(id)
+        return page ? [{ keys: ['g', key], text: page.label }] : []
+      }),
     },
     {
       title: 'Test of a run',
