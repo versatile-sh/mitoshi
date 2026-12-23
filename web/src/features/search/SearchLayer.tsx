@@ -5,7 +5,7 @@ import { whenIdle } from '../../lib/idle'
 import { MOTION } from '../../lib/motion'
 import { part } from '../../lib/part'
 import { Boundary, Palette, useLinger } from '../../ui'
-import { holdKeys } from './early'
+import { holdKeys, takeKeys } from './early'
 
 const load = () => import('./Search')
 const Search = part(load, (m) => m.Search)
@@ -18,6 +18,20 @@ export const SearchLayer = () => {
   const typed = useCallback(() => early.current, [])
   const open = useAppSelector((s) => s.ui.paletteOpen)
   const shown = useLinger(open, MOTION.out)
+  const close = useCallback(() => dispatch(setPalette(false)), [dispatch])
+  const giveUp = (): void => {
+    close()
+    void Search.warm().catch(() => undefined)
+  }
+  useEffect(
+    function openWhatWasAskedBefore() {
+      takeKeys((text) => {
+        early.current = text
+        dispatch(setPalette(true))
+      })
+    },
+    [dispatch],
+  )
   useEffect(
     function bringTheSearch() {
       let stop: (() => void) | null = null
@@ -43,20 +57,21 @@ export const SearchLayer = () => {
     function keepWhatIsTyped() {
       if (!open) return undefined
       const stop = holdKeys(
+        early.current,
         (text) => {
           early.current = text
         },
-        () => dispatch(setPalette(false)),
+        close,
       )
       return () => {
         stop()
         early.current = ''
       }
     },
-    [open, dispatch],
+    [open, close],
   )
   return shown ? (
-    <Boundary fallback={null}>
+    <Boundary fallback={null} resetKey={open} onError={giveUp}>
       <Suspense fallback={null}>
         <Search typed={typed} />
       </Suspense>

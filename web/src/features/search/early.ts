@@ -9,9 +9,18 @@ export const withKey = (text: string, key: Key): string | null => {
   return key.key.length === 1 ? text + key.key : null
 }
 
-/** Between the shortcut and the first frame of the field the keys belong to the search already: they are kept for the field and never act on the page. */
-export const holdKeys = (onText: (text: string) => void, onClose: () => void): (() => void) => {
-  let text = ''
+/** Takes the keys over from the small script that hears them before the app is there. When they asked for the search, `onAsked` gets what was typed since. */
+export const takeKeys = (onAsked: (typed: string) => void): void => {
+  dispatchEvent(new CustomEvent('takekeys', { detail: onAsked }))
+}
+
+/** Between the shortcut and the first frame of the field the keys belong to the search already: they are kept for the field, after what was `typed` before, and never act on the page. */
+export const holdKeys = (
+  typed: string,
+  onText: (text: string) => void,
+  onClose: () => void,
+): (() => void) => {
+  let text = typed
   const onKey = (e: KeyboardEvent): void => {
     const field = document.querySelector<HTMLInputElement>(FIELD)
     if (field) {
