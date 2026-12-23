@@ -557,11 +557,12 @@ a.pr-fail-name:hover {
   display: grid;
   align-content: start;
   gap: var(--space-2);
-  min-block-size: calc(1.25rem * 6 + var(--space-2) * 2 + var(--control-height) + var(--space-2));
   min-inline-size: 0;
 }
+.pr-fail-body.is-waiting {
+  min-block-size: calc(1.25rem * 6 + var(--space-2) * 2 + var(--control-height) + var(--space-2));
+}
 .pr-fail-body.is-quiet {
-  min-block-size: 0;
   font-size: var(--text-label);
 }
 .pr-fail-cause {

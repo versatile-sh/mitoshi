@@ -62,7 +62,7 @@ const Excerpt = ({ check, attempt, repo }: { check: Check; attempt: number; repo
   )
   if (runId !== undefined && isLoading)
     return (
-      <div className="pr-fail-body">
+      <div className="pr-fail-body is-waiting">
         <Skeleton lines={3} />
       </div>
     )
