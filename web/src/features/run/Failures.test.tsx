@@ -153,7 +153,7 @@ describe('Failures', () => {
   it('has no link in the list: each answer opens beside it, and the control that leaves says where to', () => {
     const html = render({ data: read([test, lint, gate]) })
     expect(listOf(html)).not.toContain('<a ')
-    expect(panel(html, 'failure')).toMatch(/<a [^>]*tab=jobs[^>]*>.*?Open in Jobs/)
+    expect(panel(html, 'failure')).toMatch(/<a [^>]*tab=jobs[^>]*class="route-link goes"[^>]*>Open in Jobs</)
   })
 
   it('sets gates apart, and a gate shows the failures behind it instead of its log', () => {

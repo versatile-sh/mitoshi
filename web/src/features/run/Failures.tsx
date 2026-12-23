@@ -15,6 +15,7 @@ import {
   LinkButton,
   PanelSkeleton,
   RelativeTime,
+  RouteLink,
   Segmented,
   Skeleton,
 } from '../../ui'
@@ -223,10 +224,12 @@ const OpenFailure = ({ f, list, view, route, picked, onOpen }: OpenFailureProps)
       actions={
         pane === 'logs' ? undefined : (
           <>
-            <CopyButton text={() => failureMarkdown(f)} subject="this failure for AI" label="Copy for AI" />
             {job ? (
-              <LinkButton href={runHref(route, { tab: 'jobs', job: shown })}>Open in Jobs</LinkButton>
+              <RouteLink className="goes" to={runHref(route, { tab: 'jobs', job: shown })}>
+                Open in Jobs
+              </RouteLink>
             ) : null}
+            <CopyButton text={() => failureMarkdown(f)} subject="this failure for AI" label="Copy for AI" />
           </>
         )
       }
