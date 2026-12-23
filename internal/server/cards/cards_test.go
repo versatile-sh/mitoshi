@@ -35,7 +35,7 @@ func (a *anyRun) Known(repo string, id int64, _ int) (model.RunView, bool) {
 }
 
 func open(hub core.Hub) *Handlers {
-	return New(Config{Hub: hub, Open: func(repo string) bool { return repo != "acme/closed" }, On: func() bool { return true }, Local: true, Log: slog.New(slog.DiscardHandler), Now: time.Now})
+	return New(Config{Hub: hub, Open: func(repo string) bool { return repo != "acme/closed" }, On: func() bool { return true }, Judge: func(repo string, _ []model.RunSummary) model.RepoCard { return model.RepoCard{Repo: repo} }, Local: true, Log: slog.New(slog.DiscardHandler), Now: time.Now})
 }
 
 func get(h *Handlers, path string) *httptest.ResponseRecorder {
@@ -138,11 +138,11 @@ func TestTheRobotsOfLinkPreviews(t *testing.T) {
 func TestThePageOfAnAddress(t *testing.T) {
 	t.Parallel()
 	for path, want := range map[string]target{
-		"/run/acme/shop/42/1":        {repo: "acme/shop", id: 42, attempt: 1},
-		"/run/acme/next.js/42":       {repo: "acme/next.js", id: 42},
-		"/run/acme/shop/42/0":        {repo: "acme/shop", id: 42},
+		"/run/acme/shop/42/1":        {kind: ofRun, repo: "acme/shop", id: 42, attempt: 1},
+		"/run/acme/next.js/42":       {kind: ofRun, repo: "acme/next.js", id: 42},
+		"/run/acme/shop/42/0":        {kind: ofRun, repo: "acme/shop", id: 42},
 		"/run/acme/shop/42/1/jobs":   {},
-		"/run/acme/shop/42/1/":       {repo: "acme/shop", id: 42, attempt: 1},
+		"/run/acme/shop/42/1/":       {kind: ofRun, repo: "acme/shop", id: 42, attempt: 1},
 		"/run/acme/shop/42//":        {},
 		"/run/acme/shop//1":          {},
 		"/run/acme/shop/042x/1":      {},
@@ -152,6 +152,22 @@ func TestThePageOfAnAddress(t *testing.T) {
 		"//run/acme/shop/42/1":       {},
 		"/run/acme/../42/1":          {},
 		"/run/a/b/42/99999999999999": {},
+		"/pr/acme/shop/7":            {kind: ofPull, repo: "acme/shop", id: 7},
+		"/pr/acme/next.js/7/":        {kind: ofPull, repo: "acme/next.js", id: 7},
+		"/pr/acme/shop":              {},
+		"/pr/acme/shop/7/files":      {},
+		"/pr/acme/shop/-7":           {},
+		"/pr/acme/shop/0":            {},
+		"/pr/acme/shop/7.5":          {},
+		"/pr/acme/shop/99999999999":  {},
+		"/r/acme/shop":               {kind: ofRepo, repo: "acme/shop"},
+		"/r/acme/next.js":            {kind: ofRepo, repo: "acme/next.js"},
+		"/r/acme/shop/runs":          {kind: ofRepo, repo: "acme/shop", tab: "runs"},
+		"/r/acme/shop/Runs":          {},
+		"/r/acme/shop/runs/x":        {},
+		"/r/acme/shop/%22":           {},
+		"/r/acme":                    {},
+		"/r":                         {},
 		"/":                          {},
 		"":                           {},
 	} {

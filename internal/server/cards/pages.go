@@ -103,13 +103,20 @@ func (h *Handlers) Guest(w http.ResponseWriter, r *http.Request, page []byte) bo
 
 func pageOf(address string) target {
 	part := strings.Split(strings.TrimSuffix(strings.TrimPrefix(address, "/"), "/"), "/")
-	if len(part) == 4 {
-		part = append(part, "0")
+	var t target
+	ok := false
+	switch n := len(part); {
+	case part[0] == "run" && n == 4:
+		t, ok = runOf(part[1], part[2], part[3], "0")
+	case part[0] == "run" && n == 5:
+		t, ok = runOf(part[1], part[2], part[3], part[4])
+	case part[0] == "pr" && n == 4:
+		t, ok = pullOf(part[1], part[2], part[3])
+	case part[0] == "r" && n == 3:
+		t, ok = repoOf(part[1], part[2], "")
+	case part[0] == "r" && n == 4:
+		t, ok = repoOf(part[1], part[2], part[3])
 	}
-	if len(part) != 5 || part[0] != "run" {
-		return target{}
-	}
-	t, ok := runOf(part[1], part[2], part[3], part[4])
 	if !ok {
 		return target{}
 	}
@@ -122,7 +129,7 @@ func (h *Handlers) write(w http.ResponseWriter, r *http.Request, page []byte, t 
 	switch {
 	case base == "":
 	case s.own:
-		link, picture = base+t.path()+asked(r.URL.RawQuery), base+"/card"+t.path()+".png?v="+s.mark
+		link, picture = base+t.page()+asked(r.URL.RawQuery), base+t.picture()+"?v="+s.mark
 	default:
 		picture = base + "/card/mitoshi.png?v=" + s.mark
 	}
