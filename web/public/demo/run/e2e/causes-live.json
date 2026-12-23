@@ -1,10 +1,14 @@
 {
  "causes": [
   {
-   "id": "7d917b500a9e4bae",
+   "id": "a01b22884831e283",
    "framework": "playwright",
    "error": {
-    "message": "Error: expect(page).toHaveScreenshot(expected) failed"
+    "message": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  1284 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: home.png",
+    "stack": "Error: expect(page).toHaveScreenshot(expected) failed\n    at tests/home.visual.spec.ts:11:22",
+    "snippet": "  10 |   await page.goto('/')\n> 11 |   await expect(page).toHaveScreenshot('home.png')\n     |                      ^",
+    "file": "tests/home.visual.spec.ts",
+    "line": 11
    },
    "total": 1,
    "tests": [
@@ -23,10 +27,14 @@
    ]
   },
   {
-   "id": "f2208db89b375681",
+   "id": "bb8253d5d158fe64",
    "framework": "playwright",
    "error": {
-    "message": "Error: expect(locator).toHaveText(expected) failed"
+    "message": "Error: expect(locator).toHaveText(expected) failed\n\nLocator:  getByRole('status')\nExpected: \"Payment accepted\"\nReceived: \"Payment pending\"\nTimeout:  5000ms",
+    "stack": "Error: expect(locator).toHaveText(expected) failed\n    at tests/checkout.spec.ts:27:46",
+    "snippet": "  25 |     await test.step('Check the payment status', async () => {\n  26 |       await expect(page.getByRole('status')).toBeVisible()\n> 27 |       await expect(page.getByRole('status')).toHaveText('Payment accepted')\n     |                                              ^\n  28 |     })\n  29 |   })",
+    "file": "tests/checkout.spec.ts",
+    "line": 27
    },
    "total": 1,
    "tests": [

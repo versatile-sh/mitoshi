@@ -2,11 +2,11 @@
  "error": {
   "repo": "versatile-sh/shinsoku",
   "id": "6ca223b12faca12d",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "cypress"
   ],
-  "message": "AssertionError: Timed out retrying after <duration>: expected '<img.avatar>' to have attribute 'src'",
+  "message": "AssertionError: Timed out retrying after 4000ms: expected '<img.avatar>' to have attribute 'src'",
   "count": 21,
   "tests": 1,
   "runs": 7,

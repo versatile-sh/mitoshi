@@ -2,11 +2,11 @@
  "error": {
   "repo": "acme/api-gateway",
   "id": "4f9be157cbfe8d3b",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "java"
   ],
-  "message": "org.opentest4j.AssertionFailedError: expected: \u003c\u003ctime\u003e\u003e but was: \u003c\u003ctime\u003e\u003e",
+  "message": "org.opentest4j.AssertionFailedError: expected: \u003c2026-12-12T10:00:00Z\u003e but was: \u003c2026-12-12T09:59:58Z\u003e",
   "count": 2,
   "tests": 1,
   "runs": 2,

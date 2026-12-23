@@ -326,14 +326,15 @@ type E2ETestDetail struct {
 	SpecMedia   []E2EMedia   `json:"spec_media"`
 }
 
-// E2EFailureGroup is one cause shared by failed attempts: ID hashes the normalised first error under rule version Rule.
-// Message is that normalised text, untrusted, and empty when the caller may not read errors; Count is failed attempts, DurationMS their time, nil without times, Tests the affected test ids.
+// E2EFailureGroup is one cause shared by failed attempts: ID hashes the normalised first error under rule version Rule; Count is failed attempts, DurationMS their time, nil without times, Tests the affected test ids.
+// Message is the text of the failure of the first test and Others, by test id, the texts that differ from it; both are untrusted and empty when the caller may not read errors.
 type E2EFailureGroup struct {
-	ID      string   `json:"id"`
-	Rule    int      `json:"rule"`
-	Message string   `json:"message,omitempty"`
-	Count   int      `json:"count"`
-	Tests   []string `json:"tests"`
+	ID      string            `json:"id"`
+	Rule    int               `json:"rule"`
+	Message string            `json:"message,omitempty"`
+	Others  map[string]string `json:"others,omitempty"`
+	Count   int               `json:"count"`
+	Tests   []string          `json:"tests"`
 
 	DurationMS *int64 `json:"duration_ms"`
 }
