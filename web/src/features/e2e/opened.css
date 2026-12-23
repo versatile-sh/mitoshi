@@ -374,6 +374,7 @@ button.e2e-row-name {
   background: var(--skipped);
 }
 .e2e-one-body {
+  --page-stick: 0px;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
@@ -381,6 +382,19 @@ button.e2e-row-name {
   overflow-x: clip;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.e2e-one-body:has(> .attempts) {
+  --page-stick: calc(var(--control-height) + var(--space-2));
+}
+@media (max-width: 48rem) {
+  #e2e-compare > .cell-head:has(> .cell-actions > :only-child) {
+    flex-wrap: nowrap;
+  }
+  #e2e-compare > .cell-head > .cell-actions:has(> :only-child) {
+    order: 0;
+    flex: 1 0 7rem;
+    justify-content: flex-end;
+  }
 }
 .e2e-one-body .cell-body {
   padding-block-start: var(--space-1);

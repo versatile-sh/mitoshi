@@ -148,6 +148,7 @@ export type E2EMedia = {
   name: string
   group: string
   role: MediaRole | null
+  composite: boolean
   size_bytes: number
   inline: boolean
   available: boolean
