@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vite-plus/test'
-import few from '../../../public/demo/run/e2e/timeline-cypress.json'
 import sample from '../../../public/demo/run/e2e/timeline-machines.json'
 import partial from '../../../public/demo/run/e2e/timeline.json'
 import { forecastText, howText, noForecastText, someChoices, type Forecast } from './forecast'
@@ -58,7 +57,26 @@ describe('what another number of machines would change', () => {
     expect(forecastText(forecast({ duration_ms: 560_500 }))).toBe(
       '4 machines are enough: no other number is faster.',
     )
-    expect(forecastText(forecastOf(few))).toBe(
+    const short = forecast({
+      machines: 1,
+      best: 1,
+      duration_ms: 95_000,
+      machine_ms: 95_000,
+      model_ms: 95_000,
+      limit: {
+        machines: 2,
+        duration_ms: 18_320,
+        job: '',
+        spec: 'cypress/e2e/profile.cy.ts',
+        title: '',
+        tests: 0,
+      },
+      choices: [
+        { machines: 1, duration_ms: 95_000, machine_ms: 95_000 },
+        { machines: 2, duration_ms: 92_470, machine_ms: 168_250 },
+      ],
+    })
+    expect(forecastText(short)).toBe(
       '1 machine is enough: 2 would save 2.5s. More than 2 do not help: profile.cy.ts alone takes 18s.',
     )
   })

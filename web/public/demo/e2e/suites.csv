@@ -4,4 +4,4 @@ versatile-sh/vtc,pytest,17,10,,0.5882,,,,8,failed,2026-12-18T13:40:00Z
 acme/api-gateway,java,9,7,,0.7778,,7000,7000,7,failed,2026-12-18T13:40:00Z
 versatile-sh/vtc,go,17,7,5,0.4118,0.2941,3068,11506,14,failed,2026-12-18T13:40:00Z
 versatile-sh/vtc,vitest,17,3,,0.1765,,690,828,9,failed,2026-12-18T13:40:00Z
-versatile-sh/shinsoku,cypress,1,1,1,1,1,21750,21750,5,failed,2026-12-17T20:08:00Z
+versatile-sh/shinsoku,cypress,1,1,1,1,1,36950,36950,7,failed,2026-12-17T20:08:00Z

@@ -265,7 +265,7 @@ const (
 	E2EMediaEmbedded  = "embedded"
 )
 
-// E2EMedia describes one attachment; it never carries where the bytes live. Images with one Group are the parts of a visual comparison.
+// E2EMedia describes one attachment; it never carries where the bytes live. Images with one Group are a visual comparison, a Composite one may hold all of it.
 // Inline says the server may answer with a viewable type, anything else is a download; Replay that it opens the item step by step.
 type E2EMedia struct {
 	ID          string     `json:"id"`
@@ -273,6 +273,7 @@ type E2EMedia struct {
 	Name        string     `json:"name"`
 	Group       string     `json:"group,omitempty"`
 	Role        string     `json:"role,omitempty"`
+	Composite   bool       `json:"composite,omitempty"`
 	ContentType string     `json:"content_type,omitempty"`
 	SizeBytes   int64      `json:"size_bytes,omitempty"`
 	Inline      bool       `json:"inline"`

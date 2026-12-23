@@ -214,7 +214,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       {
         name: 'Pipeline, Timeline',
-        text: 'The jobs on one time axis, with the longest path marked and the time each one waited for a runner. Zoom in down to single seconds; open a matrix to see its jobs and a job to see its steps.',
+        text: 'The jobs on one time axis, with the longest path marked and the time each one waited for a runner. Zoom out, or press 0, until every row is on the screen; zoom in down to single seconds and the names of the steps. Open a matrix to see its jobs and a job to see its steps.',
       },
       {
         name: 'Jobs, List',

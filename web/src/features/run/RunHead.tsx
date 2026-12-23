@@ -59,6 +59,7 @@ const OUT = { className: 'goes', target: '_blank', rel: 'noreferrer' } as const
 /** Where a run comes from and what can be done with it, beside its name; the sign before the name is its state, and the line under the head how far it is. */
 export const RunHead = (props: RunHeadProps) => {
   const { run, analysis } = props.view
+  const isNewest = (props.attempts[0]?.attempt ?? run.attempt) <= run.attempt
   const pct = Math.round(overallPct(props.view))
   const line = runWorkflowLine(run)
   return (
@@ -102,7 +103,7 @@ export const RunHead = (props: RunHeadProps) => {
       actions={
         <>
           <FollowButton view={props.view} />
-          <RunActions run={run} />
+          <RunActions run={run} view={isNewest ? props.view : undefined} />
           <ExtensionLinks on="run" values={runValues(run)} />
           <CopyForAI analysis={analysis} />
         </>
