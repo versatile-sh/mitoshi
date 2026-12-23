@@ -30,7 +30,7 @@ type Arg = {
   read?: ReadMode | undefined
 }
 
-const raw = fetchBaseQuery({ baseUrl: './', headers: { accept: 'application/json' } })
+const raw = fetchBaseQuery({ headers: { accept: 'application/json' } })
 
 const TOO_MANY = 429
 const SERVER_ERROR = 500
