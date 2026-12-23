@@ -65,6 +65,7 @@ gates:
           - docs/config.schema.json
           - docs/guide/10-cli-tui-mcp.md
           - docs/guide/27-end-to-end-tests.md
+          - "**/.gitignore"
           - go.mod
           - go.sum
         outputs: []

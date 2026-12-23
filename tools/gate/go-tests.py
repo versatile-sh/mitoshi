@@ -2,8 +2,8 @@
 """Runs the Go tests with vxtest and the race detector, and fails when a test that the sources hold did not run.
 
 vxtest keeps the result of a package that passed, and takes it again while the program, its tests, and the files and variables
-that they read are the same. When FRESH is true, or when fewer tests ran than before, go test runs every test as well, and
-both must say the same.
+that they read are the same. When FRESH is true, or when there are fewer tests than before, go test runs every test as well:
+both must say the same about each, else the kept results are thrown away.
 """
 
 import datetime
@@ -24,14 +24,19 @@ TEST = re.compile(r"^func ((?:Test|Fuzz)(?![a-z])\w*)\(\w+ \*testing\.[TF]\)", r
 FILES = "{{range .%s}}{{$.ImportPath}}\t{{$.Dir}}/{{.}}\n{{end}}"
 
 
+def forget_results(but=None):
+    """Removes what vxtest kept, or all but one folder of it."""
+    for folder in KEPT.iterdir():
+        if folder.is_dir() and folder != but:
+            shutil.rmtree(folder)
+
+
 def results_of_this_week():
-    """Returns the folder for the results of this machine and week, without those of another one: a week is the limit of every result."""
+    """Returns the folder for the results of this image and week, and removes those of another one: no result lives longer than a week."""
     machine = subprocess.check_output(["tools/gate/machine.sh"], text=True)
     week = datetime.datetime.now(datetime.timezone.utc).strftime("%G-%V")
     folder = KEPT / hashlib.sha256(f"{machine}{week}".encode()).hexdigest()[:16]
-    for other in KEPT.iterdir():
-        if other.is_dir() and other != folder:
-            shutil.rmtree(other)
+    forget_results(but=folder)
     return folder
 
 
@@ -97,7 +102,10 @@ def main():
     if os.environ.get("FRESH") == "true" or len(said) < before:
         if len(said) < before:
             print(f"The run before had {before:,} tests, this one has {len(said):,}: go test runs them as well")
-        refuse(differences(said | {(one["package"], ""): one["outcome"] for one in packages}, go_test()))
+        if differ := differences(said | {(one["package"], ""): one["outcome"] for one in packages}, go_test()):
+            forget_results()
+            COUNT.write_text(str(before))
+            refuse(differ)
         line += "; go test says the same about each"
     print(line)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

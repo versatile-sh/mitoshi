@@ -73,9 +73,9 @@ A check on GitHub fails when it reads a file that its `inputs` do not name, and 
 `mise run ci-local -- --fresh`.
 
 The job `test` runs the Go tests with `vxtest`, which keeps the result of each package that passed. It takes the result again
-while the code, the tests, and the files and variables that they read are the same; a package whose tests start a program
-always runs. The job fails when a test of the sources did not run. With `fresh`, and when there are fewer tests than before,
-`go test` runs them all as well, and both must say the same about each.
+while the code, the tests, and the files and variables that they read are the same. The job fails when a test of the sources
+did not run. With `fresh`, and when there are fewer tests than before, `go test` runs them all as well, and both must say the
+same about each.
 
 ### The speed of the machine
 

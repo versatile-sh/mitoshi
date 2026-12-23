@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       fresh:
-        description: Run everything, take no result of an earlier run, and check vxtest with go test
+        description: Run everything again, and compare the results that vxtest kept with go test
         type: boolean
         default: false
       only:
