@@ -40,6 +40,7 @@ var (
 
 type world struct {
 	names []string
+	specs []flowSpec
 	flows map[string]flowSpec
 	runs  map[string][]model.Run
 	byID  map[int64]model.Run
@@ -61,9 +62,10 @@ func hexOf(parts ...string) string {
 
 func seconds(v float64) time.Duration { return time.Duration(v * float64(time.Second)) }
 
-func newWorld(lists map[string][]model.RunSummary, order []string, full model.RunView) *world {
+func newWorld(lists map[string][]model.RunSummary, order []string, full model.RunView, told flowSpec) *world {
 	w := &world{flows: map[string]flowSpec{}, runs: map[string][]model.Run{}, byID: map[int64]model.Run{}, level: map[string][]float64{}, full: full}
-	for _, f := range append(flows(), flowSpec{repo: rootRepo, name: "ci", since: 3, factor: 1.12, jobs: jobsOf(full)}) {
+	w.specs = append(flows(), told, flowSpec{repo: rootRepo, name: "ci", since: 3, factor: 1.12, jobs: jobsOf(full)})
+	for _, f := range w.specs {
 		w.flows[f.repo+"/"+f.name] = f
 	}
 	var all []model.Run
@@ -170,7 +172,7 @@ func (f flowSpec) legs(r model.Run) []placed {
 	var out []placed
 	for _, spec := range f.jobs {
 		for i := range max(1, len(spec.parts)) {
-			p := placed{spec: spec, name: spec.id, part: i, wait: float64(ownStart+rng.IntN(8)) * startOf(spec.labels), bad: -1}
+			p := placed{spec: spec, name: spec.called(), part: i, wait: float64(ownStart+rng.IntN(8)) * startOf(spec.labels), bad: -1}
 			if spec.parts != nil {
 				p.name += " (" + spec.parts[i] + ")"
 			}
@@ -191,7 +193,7 @@ func (f flowSpec) legs(r model.Run) []placed {
 						v *= spec.scale[i%len(spec.scale)]
 					}
 				}
-				if s.name == "Run npm ci" && f.misses > 0 && hit {
+				if f.misses > 0 && hit && spec.keeps(s) {
 					v *= hitShare
 				}
 				p.s = append(p.s, v)
@@ -211,6 +213,10 @@ func startOf(labels []string) float64 {
 	return map[string]float64{linux: 0.8, large: 2.2, macos: 3, windows: 1.4}[labels[0]] + 0.2
 }
 
+func (j jobSpec) keeps(s stepSpec) bool {
+	return s.name == "Run npm ci" || s.name == "Install packages" && j.needs != nil
+}
+
 func cacheStep(j jobSpec) int {
 	return slices.IndexFunc(j.steps, func(s stepSpec) bool { return strings.HasPrefix(s.name, "Restore the ") })
 }
@@ -225,13 +231,13 @@ func place(legs []placed) float64 {
 			p.skip = p.skip || skipped[n]
 		}
 		if p.skip {
-			skipped[p.spec.id] = true
+			skipped[p.spec.called()] = true
 			continue
 		}
 		if p.bad >= 0 {
-			skipped[p.spec.id] = true
+			skipped[p.spec.called()] = true
 		}
-		ends[p.spec.id] = max(ends[p.spec.id], p.end())
+		ends[p.spec.called()] = max(ends[p.spec.called()], p.end())
 		wall = max(wall, p.end())
 	}
 	return wall
@@ -376,7 +382,7 @@ func (w *world) facts(repo string) model.DeliveryFacts {
 }
 
 func deployOf(repo string, r model.Run, rng *rand.Rand) (model.Deployment, bool) {
-	env := map[string]string{owner + "web-shop": "production", owner + "docs-site": "github-pages"}[repo]
+	env := map[string]string{owner + shop: "production", owner + "docs-site": "github-pages"}[repo]
 	if env == "" || r.Conclusion != model.ConclusionSuccess || r.CompletedAt == nil {
 		return model.Deployment{}, false
 	}
@@ -401,9 +407,9 @@ func (w *world) Samples(_ context.Context, run model.Run) (map[int64][]model.Sam
 		if j.StartedAt == nil {
 			continue
 		}
-		id, _, _ := strings.Cut(j.Name, " (")
+		name, _, _ := strings.Cut(j.Name, " (")
 		flow := w.flows[strings.TrimPrefix(r.Repo, owner)+"/"+r.Workflow]
-		at := slices.IndexFunc(flow.jobs, func(s jobSpec) bool { return s.id == id && s.cores > 0 })
+		at := slices.IndexFunc(flow.jobs, func(s jobSpec) bool { return s.called() == name && s.cores > 0 })
 		if at < 0 {
 			continue
 		}
@@ -429,11 +435,20 @@ func (w *world) WorkflowJobs(_ context.Context, run model.Run) ([]model.Workflow
 	if !ok {
 		return nil, errUnknown
 	}
+	ids := map[string]string{}
+	for _, j := range flow.jobs {
+		ids[j.called()] = j.id
+	}
 	var out []model.WorkflowJob
 	for _, j := range flow.jobs {
-		if !slices.ContainsFunc(out, func(o model.WorkflowJob) bool { return o.ID == j.id }) {
-			out = append(out, model.WorkflowJob{ID: j.id, Name: j.id, Needs: j.needs})
+		if slices.ContainsFunc(out, func(o model.WorkflowJob) bool { return o.ID == j.id }) {
+			continue
 		}
+		one := model.WorkflowJob{ID: j.id, Name: j.called()}
+		for _, need := range j.needs {
+			one.Needs = append(one.Needs, ids[need])
+		}
+		out = append(out, one)
 	}
 	return out, nil
 }

@@ -31,9 +31,9 @@ const (
 	settings = `
 cost:
   budget:
-    monthly_usd: 360
+    monthly_usd: 300
     repos:
-      versatile-sh/web-shop: 90
+      versatile-sh/web-shop: 25
       versatile-sh/mobile-app: 120
 delivery:
   versatile-sh/orders-api: "workflow:release"
@@ -41,7 +41,7 @@ delivery:
 `
 )
 
-var order = []string{rootRepo, "vxc", "mitoshi", "shinsoku", "web-shop", "orders-api", "design-kit", "mobile-app", "docs-site"}
+var order = []string{rootRepo, "vxc", "mitoshi", "shinsoku", shop, "orders-api", "design-kit", "mobile-app", "docs-site"}
 
 func main() {
 	in := flag.String("in", "web/public/demo", "folder with the runs of the sample repositories")
@@ -78,7 +78,11 @@ func run(in, out string) error {
 		}
 		lists[name] = runs
 	}
-	g, err := newWriter(newWorld(lists, order, full), out)
+	told, err := shopFlow(in)
+	if err != nil {
+		return err
+	}
+	g, err := newWriter(newWorld(lists, order, full, told), out)
 	if err != nil {
 		return err
 	}
@@ -123,7 +127,7 @@ func (g *writer) all() {
 		}
 		g.deliveries(repo, name)
 	}
-	for _, f := range append(flows(), flowSpec{repo: rootRepo, name: "ci"}) {
+	for _, f := range g.w.specs {
 		g.json("trends/fleet/"+f.repo+"-"+f.name+".json", g.get("trends/fleet", "since", window, "repo", owner+f.repo, "workflow", f.name))
 		g.whatIf(f)
 	}
@@ -181,7 +185,7 @@ func (g *writer) whatIf(f flowSpec) {
 	for _, i := range got.Ideas {
 		sets = append(sets, i.Edits)
 	}
-	if f.repo == "web-shop" {
+	if f.repo == shop {
 		sets = append(sets, grid()...)
 	}
 	seen := map[string]bool{}
@@ -214,8 +218,8 @@ func (g *writer) whatIf(f flowSpec) {
 }
 
 func grid() (out [][]string) {
-	for _, shards := range []string{"", "shards:browser:3", "shards:browser:6", "shards:browser:8"} {
-		for _, runner := range []string{"", "runner:browser:linux", "runner:browser:linux-4-cores"} {
+	for _, shards := range []string{"", "shards:browser:2", "shards:browser:3", "shards:browser:4", "shards:browser:5"} {
+		for _, runner := range []string{"", "runner:browser:linux-4-cores", "runner:browser:linux-8-cores"} {
 			for _, undep := range []string{"", "undep:browser:build"} {
 				edits := slices.DeleteFunc([]string{shards, runner, undep}, func(e string) bool { return e == "" })
 				if len(edits) > 0 {
@@ -224,7 +228,7 @@ func grid() (out [][]string) {
 			}
 		}
 	}
-	return append(out, []string{"undep:build:install"}, []string{"drop:browser:Run%20npx%20playwright%20install%20--with-deps"})
+	return append(out, []string{"undep:build:install"}, []string{"drop:browser:Install%20the%20browser"})
 }
 
 func (g *writer) get(path string, params ...string) []byte {

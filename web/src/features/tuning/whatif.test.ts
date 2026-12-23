@@ -133,9 +133,20 @@ describe('lanesOf', () => {
     expect(more.at(-1)).toMatchObject({ id: 'new', now: null })
   })
   it('counts the machines of a job and keeps its first start and last end', () => {
-    const browser = lanesOf(model.today, null).find((l) => l.id === 'browser')
-    expect(browser?.now?.machines).toBe(4)
-    expect(browser?.now?.critical).toBe(true)
+    const { today } = model
+    const one = today?.legs.find((l) => l.job === 'browser')
+    if (!today || !one) throw new Error('no browser tests')
+    const of = (legs: typeof today.legs) =>
+      lanesOf({ ...today, legs: [...today.legs, ...legs] }, null).find((l) => l.id === 'browser')?.now
+    expect(of([])).toMatchObject({ machines: 1, critical: true })
+    const early = { ...one, startS: one.startS - 10, endS: one.endS - 200, critical: false }
+    const late = { ...one, startS: one.startS + 5, endS: one.endS + 60, critical: false }
+    expect(of([early, late])).toMatchObject({
+      machines: 3,
+      startS: early.startS,
+      endS: late.endS,
+      critical: true,
+    })
     expect(lanesOf(null, null)).toEqual([])
   })
 })

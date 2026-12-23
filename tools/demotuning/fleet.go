@@ -1,6 +1,9 @@
 package main
 
 import (
+	"cmp"
+	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -11,6 +14,7 @@ import (
 const (
 	owner    = "versatile-sh/"
 	rootRepo = "vtc"
+	shop     = "web-shop"
 	linux    = "ubuntu-latest"
 	large    = "ubuntu-latest-8-cores"
 	macos    = "macos-latest"
@@ -25,6 +29,7 @@ type stepSpec struct {
 
 type jobSpec struct {
 	id     string
+	name   string
 	labels []string
 	needs  []string
 	parts  []string
@@ -48,6 +53,8 @@ func job(id, command string, s float64, before ...stepSpec) jobSpec {
 	steps := append([]stepSpec{{"Set up job", 2}, {"Run actions/checkout@v5", 4}}, before...)
 	return jobSpec{id: id, labels: []string{linux}, steps: append(steps, stepSpec{"Run " + command, s}, stepSpec{"Post Run actions/checkout@v5", 1})}
 }
+
+func (j jobSpec) called() string { return cmp.Or(j.name, j.id) }
 
 func (j jobSpec) on(labels ...string) jobSpec { j.labels = labels; return j }
 
@@ -94,13 +101,6 @@ func flows() []flowSpec {
 			job("check", "go vet ./...", 24, golang(16)), job("test", "go test ./...", 88, golang(16)),
 			job("bench", "go test -bench . ./bench", 236, golang(4)).needing("test").on("self-hosted", "linux", bench),
 		}},
-		{repo: "web-shop", name: "ci", since: 4.5, factor: 1.08, misses: 4, jobs: []jobSpec{
-			job("install", "npm run build:icons", 6, node(74)...), job("lint", "npm run lint", 58, node(74)...), job("typecheck", "npx tsc --noEmit", 66, node(74)...),
-			job("unit", "npm test", 148, node(74)...).needing("install").split("1/3 2/3 3/3", 0.94, 1.08, 0.98),
-			job("build", "npm run build", 162, node(74)...).needing("install").sampled(4, 71, 58),
-			job("browser", "npm run test:browser", 300, node(74, browsers)...).needing("build").on(large).split("1/4 2/4 3/4 4/4", 0.66, 0.7, 1.98, 0.66).sampled(8, 17, 29),
-			job("preview", "npm run deploy:preview", 52, node(74)...).needing("build"),
-		}},
 		{repo: "orders-api", name: "ci", since: 4.2, factor: 1.34, jobs: []jobSpec{
 			job("build", "go build ./...", 54, golang(23)), job("unit", "go test ./...", 116, golang(23)),
 			job("integration", "go test -tags integration ./...", 318, golang(23), stepSpec{"Run docker compose up --wait", 41}).needing("build").split("postgres-16 postgres-17", 0.92, 1.06).sampled(4, 64, 93),
@@ -123,6 +123,41 @@ func flows() []flowSpec {
 	}
 }
 
+func shopFlow(in string) (flowSpec, error) {
+	var run model.RunView
+	var graph model.Graph
+	told := filepath.Join(in, "fleet", shop)
+	if err := errors.Join(readJSON(filepath.Join(told, "run.json"), &run), readJSON(filepath.Join(told, "run", "graph.json"), &graph)); err != nil {
+		return flowSpec{}, err
+	}
+	ids := map[string]string{}
+	for _, n := range graph.Nodes {
+		ids[n.Label] = n.ID
+	}
+	out := flowSpec{repo: shop, name: run.Run.Workflow, since: 4.5, factor: 1.04, misses: 4}
+	for _, j := range run.Jobs {
+		spec := jobSpec{id: ids[j.Name], name: j.Name, labels: j.Labels, needs: j.Needs, steps: stepsOf(j.Job)}
+		if spec.steps == nil {
+			spec.steps = []stepSpec{{"Set up job", 2}, {"Get the code", 3}, {"Get the build", 4}, {"Deploy the preview", 46}, {"Complete job", 1}}
+		}
+		if j.Footprint != nil {
+			spec = spec.sampled(4, j.Footprint.CPUAvg, j.Footprint.MemPeakPct)
+		}
+		out.jobs = append(out.jobs, spec)
+	}
+	return out, nil
+}
+
+func stepsOf(j model.Job) []stepSpec {
+	var out []stepSpec
+	for _, s := range j.Steps {
+		if s.StartedAt != nil && s.CompletedAt != nil {
+			out = append(out, stepSpec{s.Name, min(s.CompletedAt.Sub(*s.StartedAt).Seconds(), 1200)})
+		}
+	}
+	return out
+}
+
 func jobsOf(v model.RunView) []jobSpec {
 	needs := map[string]string{"test-shard": "test-plan", "race": "race-plan", "portability": "changes", "e2e-browsers": "changes", "test": "test-shard", "race-check": "race", "portability-check": "portability"}
 	var out []jobSpec
@@ -135,12 +170,7 @@ func jobsOf(v model.RunView) []jobSpec {
 		if need := needs[id]; need != "" {
 			spec.needs = []string{need}
 		}
-		for _, s := range j.Steps {
-			if s.StartedAt != nil && s.CompletedAt != nil {
-				spec.steps = append(spec.steps, stepSpec{s.Name, min(s.CompletedAt.Sub(*s.StartedAt).Seconds(), 1200)})
-			}
-		}
-		if len(spec.steps) > 0 {
+		if spec.steps = stepsOf(j.Job); len(spec.steps) > 0 {
 			out = append(out, spec)
 		}
 	}
@@ -174,7 +204,7 @@ func stores() map[string]storeSpec {
 		"vxc":        {[]cacheSpec{{"setup-go-Linux-x64-go-1.27.5-", 388, 4, 1, 20}, {"setup-go-Windows-x64-go-1.27.5-", 402, 3, 1, 26}, {"setup-go-macOS-arm64-go-1.27.5-", 377, 3, 0, 26}}, []artifactSpec{{"golden-diff", 3, 30, 9}}},
 		"mitoshi":    {[]cacheSpec{{"setup-go-Linux-x64-go-1.27.5-", 524, 5, 1, 16}, {"node-cache-Linux-x64-npm-", 143, 6, 2, 14}, {"browsers-linux-1.58-", 341, 2, 0, 70}}, []artifactSpec{{"layout-report", 74, 30, 5}, {"lighthouse", 9, 30, 5}}},
 		"shinsoku":   {[]cacheSpec{{"setup-go-Linux-x64-go-1.27.5-", 211, 2, 0, 40}}, []artifactSpec{{"bench", 1, 90, 12}}},
-		"web-shop":   {[]cacheSpec{{"node-cache-Linux-x64-npm-", 286, 14, 9, 8}, {"next-build-Linux-", 418, 9, 5, 9}, {"browsers-linux-1.58-", 341, 4, 2, 30}}, []artifactSpec{{"browser-report-1", 48, 90, 5}, {"browser-report-2", 51, 90, 5}, {"browser-report-3", 137, 90, 5}, {"browser-report-4", 46, 90, 5}, {"bundle", 22, 14, 6}}},
+		"web-shop":   {[]cacheSpec{{"packages-", 286, 14, 9, 8}, {"image-layers-", 418, 9, 5, 9}, {"browser-packages-", 341, 4, 2, 30}}, []artifactSpec{{"shop-build", 38, 90, 5}, {"browser-tests", 4, 90, 5}, {"unit-tests", 1, 90, 5}, {"api-tests", 1, 90, 5}}},
 		"orders-api": {[]cacheSpec{{"setup-go-Linux-x64-go-1.27.5-", 463, 5, 1, 17}, {"buildx-orders-", 690, 4, 3, 22}}, []artifactSpec{{"integration-logs", 11, 90, 5}, {"image", 184, 1, 7}}},
 		"design-kit": {[]cacheSpec{{"node-cache-Linux-x64-npm-", 121, 3, 1, 32}}, []artifactSpec{{"visual-diff", 33, 90, 14}}},
 		"mobile-app": {[]cacheSpec{{"gradle-", 1240, 4, 2, 30}, {"pods-macOS-", 612, 3, 1, 34}, {"node-cache-Linux-x64-npm-", 174, 3, 0, 40}}, []artifactSpec{{"app-release.apk", 88, 90, 16}, {"screens-phone", 121, 90, 16}, {"screens-tablet", 134, 90, 16}}},
