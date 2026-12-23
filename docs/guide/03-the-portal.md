@@ -72,19 +72,26 @@ Ten entries, in three groups. Pages that answer the same question share one entr
 
 ## A run
 
-Open a run from Runs. The header shows title, workflow, branch, elapsed time and ETA. Six tabs; the views of the jobs are a switch at the end of the tabs, and each has its own address:
+Open a run from Runs. The header shows title, workflow, branch, elapsed time and ETA. Seven tabs; the views of the pipeline and of the jobs are a switch at the end of the tabs, and each has its own address:
 
 | Tab | Content |
 |---|---|
 | **Summary** | Stat panels: wall time, queue, runner time and billed minutes (hosted list price, rounded up per job); with samples, CPU average and p95, memory peak, disk I/O wait and pressure; the job list; the top insights, worst first, each with now, ideal and the action. A button copies the analysis as JSON for an AI assistant |
+| **Pipeline**, Canvas | Every job as a box with its state, its name, its duration and one strip: the steps, each as wide as its share of the time and coloured by what it was spent on. Your work is blue, setup is grey, a cache hit is teal and a cache miss orange, a failure red; the legend names what is on screen, and its **Cache hit** button turns the colour of the hits on. A matrix is one box with a row for each job. Lines go to the jobs that wait for another one, the longest path in a stronger grey; hovering a box lights what comes before and after it. A box says how many caches hit or missed and how long the job waited for a runner. Click a box for its steps, logs and findings at the right, or a piece of a strip for the log of that step |
+| **Pipeline**, Timeline | The same jobs and colours on one time axis, the longest path marked by a line. The wait for a runner is a thin line before the bar, which **Waiting time** turns off. A matrix is one row with a line for each job until you open it, and a job opens to its steps. A run that goes on fills in place. Click a bar to open its step, or a row to open the job. `↑` `↓` move between the rows, `→` and `←` open and close, `Enter` opens the job and `Esc` closes it. The selected job and the open matrices are in the address |
 | **Jobs**, List | The job list on the left; on the right the steps with duration, percent of the job, progress, trend delta against history, saturation tag and, with samples, the footprint per step |
-| **Jobs**, Timeline | A timeline of the jobs on one shared time axis. Each bar is a job coloured by what its steps did (the legend names every colour), a red ring marks a failure, a hatched bar was cancelled, the black-outlined bars are the critical path that sets when the run ends, and the queue is a number beside the job or, with `Include queue`, a grey segment before the bar. Matrix jobs fold into one row that opens to its shards, a job opens to its steps, and a running job's bar grows live. Hover or focus a row to read its run, queue and share in place; click a bar, or press `Enter` on a row, to open the job detail with wall, queue, CPU, memory, steps, logs and findings. `↑` `↓` move between rows, `→` and `←` open and close, `Esc` closes the detail. The selected job and the open groups are in the address |
 | **Jobs**, Shards | Shown only for matrix groups: each group's slowest shard against the even split; unbalanced groups first |
 | **Jobs**, Workflow file | The YAML of the workflow at the commit the run used |
 | **Failures** | Failures cut out of the job logs with a hint each, delivery problems, and the raw log of the failed job; selecting a failure jumps to its log line |
 | **Insights** | Findings grouped as Fix first (critical, high), Worth a look (medium) and Good to know (low, info) |
 | **Tests** | The tests of the run, from the reports of any stack it uploaded, what its jobs told of their tests, and what the browser tests used of the [interface and its accessibility](30-interface-and-accessibility.md#in-a-run). See [Tests of a run](#tests-of-a-run) |
 | **Artifacts** | The artifacts the run uploaded, with their size and when they expire |
+
+### Zoom in the pipeline
+
+The canvas and the timeline have the same tools at their upper right: zoom out, zoom in and **Show everything**, with the keys `-`, `+` and `0`. `Ctrl` or `Cmd` with the wheel and a pinch zoom at the pointer; a drag moves the picture.
+
+The timeline zooms in both directions at once. Further in, the time gets wider, down to single seconds, and the rows higher, until the bars carry the names of their steps. Further out, the rows get lower, first with a smaller name, then with a mark for the state. **Show everything** puts the whole run on one screen, so that you see at a glance what runs in parallel and what waits in line; a second press goes back to 100%.
 
 ### Insights: now versus ideal
 
