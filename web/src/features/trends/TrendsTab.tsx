@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { setCompare, useCompare } from '../../app/compare'
 import { useConfig } from '../../app/config'
 import { useTimeRange } from '../../app/range'
@@ -20,6 +20,7 @@ import {
   Tip,
   useFirstLoad,
 } from '../../ui'
+import { useFade } from '../../ui/fade'
 import { ExportsBanner } from '../exports/ExportsBanner'
 import { ExtensionPanels } from '../extensions/ExtensionPanels'
 import { useExtensionParts } from '../extensions/parts'
@@ -345,8 +346,10 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
     )
   }
   const scrolls = view === 'queue' || view === 'extensions'
+  const root = useRef<HTMLDivElement>(null)
+  useFade(view, () => root.current?.lastElementChild)
   return (
-    <div className="fill-host tr-root">
+    <div ref={root} className="fill-host tr-root">
       <div className="tr-bar">
         <p className="tr-count">{first ? 'Reading the runs' : countOf(summary, cutOff)}</p>
         {mode === 'demo' ? null : <Compare comparison={comparison} />}
