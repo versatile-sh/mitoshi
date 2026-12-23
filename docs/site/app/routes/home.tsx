@@ -17,6 +17,7 @@ import { Broke } from '@/components/broke';
 import { Tests } from '@/components/tests';
 import { Enterprise } from '@/components/enterprise';
 import { Faq } from '@/components/faq';
+import { Close } from '@/components/close';
 import { faqPage, seo, softwareApplication } from '@/lib/seo';
 import { textOf } from '@/lib/text';
 import { languageOf, pathIn } from '../../src/languages';
@@ -49,6 +50,7 @@ export default function Home() {
         <Tests />
         <Enterprise />
         <Faq />
+        <Close />
       </main>
       <SiteFooter />
     </PageShell>
