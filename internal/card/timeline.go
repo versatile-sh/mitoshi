@@ -182,13 +182,13 @@ func timelineOf(v model.RunView, s state) (rows []row, total float64) {
 
 func (s state) tone() tone {
 	switch s {
-	case queued, waiting:
+	case queued, waiting, shaky:
 		return toneWait
-	case failed, expired:
+	case failed, expired, failing:
 		return toneFail
 	case running:
 		return toneLive
-	case stopped, skipped:
+	case stopped, skipped, closed, draft, opened, unknown:
 		return toneIdle
 	}
 	return toneWork

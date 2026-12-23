@@ -125,7 +125,7 @@ func (h *StaticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
-	if isPage(r.URL.Path) {
+	if IsPage(r.URL.Path) {
 		name = "index.html"
 	}
 	a, ok := h.load(name)
