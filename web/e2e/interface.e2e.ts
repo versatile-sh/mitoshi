@@ -8,7 +8,7 @@ import { REPO, RUN } from './pages'
 type Json = Record<string, unknown>
 
 const TESTS = `/run/${RUN}?tab=tests`
-const PULL = `/pr/${REPO}/712`
+const PULL = `/pr/${REPO}/712?tab=tests`
 const USED = `${TESTS}&tool=interface`
 const ACCESS = `${TESTS}&tool=accessibility`
 const MAP = `${USED}&page=${encodeURIComponent(VIEW)}`

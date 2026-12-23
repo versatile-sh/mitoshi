@@ -447,8 +447,8 @@ export const pages: PageCase[] = [
   ...runTests,
   ...issueMenus,
   ...e2ePages,
-  ...comparePages(RUN_TESTS, `/pr/${REPO}/712`),
-  ...interfacePages(RUN_TESTS, `/pr/${REPO}/712`, REPO),
+  ...comparePages(RUN_TESTS, `/pr/${REPO}/712?tab=tests`),
+  ...interfacePages(RUN_TESTS, `/pr/${REPO}/712?tab=tests`, REPO),
   ...replayPages(RUN_TESTS),
   { id: 'run-small', place: `/run/${RUN}`, query: 'demo=small' },
   { id: 'run-small-failures', place: `/run/${RUN}?tab=failures`, query: 'demo=small' },
@@ -462,6 +462,7 @@ export const pages: PageCase[] = [
     },
   },
   { id: 'pr-709-files', place: `/pr/${REPO}/709?tab=files` },
+  { id: 'pr-701-tests-none', place: `/pr/${REPO}/701?tab=tests` },
   {
     id: 'pr-704-notes',
     place: `/pr/${REPO}/704`,

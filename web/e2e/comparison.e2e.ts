@@ -4,7 +4,7 @@ import { at, placeOf } from './open'
 import { REPO, RUN } from './pages'
 
 const TESTS = `/run/${RUN}?tab=tests`
-const PULL = `/pr/${REPO}/712`
+const PULL = `/pr/${REPO}/712?tab=tests`
 
 const open = async (page: Page, place: string, query?: string) => {
   await page.goto(at(place, query))
@@ -26,7 +26,7 @@ test.describe('the comparison of browser tests', () => {
     page,
   }) => {
     await open(page, PULL)
-    const rows = page.locator('#pr-tests li')
+    const rows = page.locator('#pr-tests .pr-test')
     await expect(rows.first()).toContainText('matches the reference image')
     await rows.first().click({ position: { x: 20, y: 20 } })
     await expect(page.getByRole('heading', { name: 'matches the reference image' })).toBeVisible()
@@ -40,14 +40,14 @@ test.describe('the comparison of browser tests', () => {
       .find((c) => c.id === 'pr-tests-long')
       ?.mock?.(page)
     await open(page, PULL)
-    const rows = page.locator('#pr-tests li')
+    const rows = page.locator('#pr-tests .pr-test')
     await expect(rows).toHaveCount(6)
-    const more = page.getByRole('button', { name: 'Show 44 more tests' })
+    const more = page.getByRole('button', { name: '44 more tests' })
     await more.scrollIntoViewIfNeeded()
-    const before = await topOf(page, '#pr-tests li')
+    const before = await topOf(page, '#pr-tests .pr-test')
     await more.click()
     await expect(rows).toHaveCount(50)
-    expect(await topOf(page, '#pr-tests li')).toBe(before)
+    expect(await topOf(page, '#pr-tests .pr-test')).toBe(before)
     const fewer = page.getByRole('button', { name: 'Show fewer tests' })
     await expect(fewer).toHaveAttribute('aria-expanded', 'true')
     await fewer.press('Enter')
