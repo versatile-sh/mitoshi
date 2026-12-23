@@ -55,6 +55,19 @@ second half needs a Keycloak that you started, in `MITOSHI_TEST_KEYCLOAK_URL`; w
 `reproducible` builds the release archives of the last commit twice, in two folders and under two sets of settings, and compares
 the digests (`tools/release/reproduce.sh`). It reads commits only: what you did not commit is not in it.
 
+### A few jobs on GitHub
+
+To run some of the jobs without this machine, push the branch and call this from its folder:
+
+```sh
+tools/gate/on-github.sh test,web
+tools/gate/on-github.sh layout-integrity menu.e2e.ts palette.e2e.ts
+```
+
+It starts the workflow with `only`, waits for the end, and prints the address of each red job with the tests that failed
+in it. With files of `web/e2e`, `layout-integrity` runs these and no other, in every size, on two machines. Such a run has
+no `ci-ok`, so it never stands for the whole CI.
+
 ### A check that does not run again
 
 `shinsoku.yml` names the files that `test`, `cross`, `postgres`, `web`, `layout-integrity` and both Lighthouse jobs read.

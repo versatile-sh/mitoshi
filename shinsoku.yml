@@ -10,6 +10,8 @@ gates:
       - .github/workflows/ci.yml
       - ".github/actions/**"
       - "tools/gate/**"
+      - "!tools/gate/on-github.sh"
+      - "!tools/gate/failures.py"
     tools:
       - tools/gate/machine.sh
       - git ls-files --stage | grep -v ^100644
