@@ -4,7 +4,7 @@ import { startGithubServer } from './githubServer'
 const ONE = 'acme/api'
 const TWO = 'acme/web'
 
-const row = (page: Page, repo: string) => page.getByRole('row').filter({ hasText: repo })
+const row = (page: Page, repo: string) => page.getByRole('row', { name: repo })
 
 test.beforeEach(({}, info) => {
   test.skip(
@@ -90,7 +90,7 @@ test.describe('a server that follows nothing', () => {
   test('follows a repository from the page itself', async ({ page }) => {
     const github = await startGithubServer(page, {})
     await page.goto('/repos')
-    await page.getByRole('textbox', { name: 'Add by owner/repo' }).fill(ONE)
+    await page.getByRole('textbox', { name: 'Repository' }).fill(ONE)
     await page.getByRole('button', { name: 'Follow', exact: true }).click()
     await expect.poll(() => github.added).toEqual([ONE])
     github.repos.set(ONE, 'read')
