@@ -2,6 +2,8 @@
 
 Start with the guide. Each page is short and task oriented.
 
+In Brazilian Portuguese: [O que é o Mitoshi](pt-br/guide/01-what-is-mitoshi.md), [Começar na sua máquina](pt-br/guide/02-quick-start-local.md), [Começar com o time](pt-br/guide/20-quick-start-team.md) and [Perguntas frequentes](pt-br/guide/24-faq.md). `docs/pt-br/` holds each translation at the path of its English page.
+
 ## Guide
 
 | Page | Read it to |
