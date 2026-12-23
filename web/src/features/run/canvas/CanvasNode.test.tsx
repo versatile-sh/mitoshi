@@ -120,11 +120,12 @@ describe('CanvasNode', () => {
   })
 })
 
-describe('a matrix of many jobs', () => {
-  const many = (...failed: number[]): Partial<JobView>[] =>
-    Array.from({ length: 30 }, (_, i) => (failed.includes(i) ? { conclusion: 'failure' } : {}))
-  const rowsIn = (out: string) => out.match(/class="cv-leg"/g) ?? []
+const many = (...failed: number[]): Partial<JobView>[] =>
+  Array.from({ length: 30 }, (_, i) => (failed.includes(i) ? { conclusion: 'failure' } : {}))
 
+const rowsIn = (out: string) => out.match(/class="cv-leg"/g) ?? []
+
+describe('a matrix of many jobs', () => {
   it('is folded behind a box with their number, and looks like one job', () => {
     const out = draw(many())
     expect(out).toMatch(

@@ -3,6 +3,7 @@ import type { JobView } from '../../../model/types'
 import { job } from '../testViews'
 import { failedIn, faceOf, FEW, nodesWith, stripsIn, WHOLE } from './fold'
 import type { Box } from './plan'
+import { EACH } from './useFilling'
 
 const matrix = (jobs: number, over: (id: number) => Partial<JobView> = () => ({})): Box => ({
   id: 'test',
@@ -59,5 +60,11 @@ describe('the strips the nodes draw', () => {
 
   it('tell how many nodes hold the first of them, the one they end in included', () => {
     expect([1, 2, 4, 5, 6, 40].map((strips) => nodesWith(faces, strips))).toEqual([1, 2, 2, 3, 4, 4])
+  })
+
+  it('are those of one frame for a large open matrix, so that what stands after it does not wait for all its rows', () => {
+    const open = [matrix(256), matrix(1)].map((b) => faceOf(b, true))
+    expect(stripsIn(open)).toBe(EACH + 1)
+    expect(nodesWith(open, 2 * EACH)).toBe(2)
   })
 })

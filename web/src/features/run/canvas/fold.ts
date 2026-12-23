@@ -1,5 +1,6 @@
 import { isFailed } from '../derive'
 import type { Box, Leg } from './plan'
+import { EACH } from './useFilling'
 
 /** The most jobs a matrix shows one by one without being asked. */
 export const WHOLE = 16
@@ -25,9 +26,9 @@ export const faceOf = (box: Box, open: boolean): Face => {
 /** How many jobs of a folded matrix failed; none to tell of a box that shows all its jobs. */
 export const failedIn = (face: Face): number => (face.fold === 'shut' ? failed(face).length : 0)
 
-const stripsOf = ({ rows }: Face): number => Math.max(1, rows.length)
+const stripsOf = ({ rows }: Face): number => Math.min(EACH, Math.max(1, rows.length))
 
-/** How many strips the nodes draw together: one for each row, and one for a node without rows. */
+/** How many strips the nodes draw together: one for each row, and one for a node without rows; of a large open matrix only the first, since it fills itself and what stands after it need not wait. */
 export const stripsIn = (faces: readonly Face[]): number => faces.reduce((n, f) => n + stripsOf(f), 0)
 
 /** How many of the nodes hold the first so many strips. */

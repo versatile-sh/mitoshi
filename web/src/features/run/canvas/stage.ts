@@ -63,7 +63,8 @@ const partsIn = (world: HTMLElement, { layout, spots }: Picture): Part[] => {
   return [...world.querySelectorAll<HTMLElement>('[data-box], [data-leg]')].flatMap((el) => {
     const { box, leg } = el.dataset
     const at = box === undefined ? jobs.get(leg ?? '') : layout.boxes.get(box)
-    return at ? [{ el, x: at.x, y: at.y, width: at.width, height: at.height }] : []
+    const says = box === undefined ? 'rowDetail' : 'detail'
+    return at ? [{ el, says, x: at.x, y: at.y, width: at.width, height: at.height }] : []
   })
 }
 

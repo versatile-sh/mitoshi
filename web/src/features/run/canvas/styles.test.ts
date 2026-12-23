@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
+import { namesNothing, oneByOne, partsOf } from '../../../testing/selectors'
 
 const ours = import.meta.glob<string>(['./*.css', '../timeline.css'], {
   query: '?raw',
@@ -8,12 +9,9 @@ const ours = import.meta.glob<string>(['./*.css', '../timeline.css'], {
 
 const kit = import.meta.glob<string>('../../../ui/*.css', { query: '?raw', import: 'default', eager: true })
 
-const COMMA = /,(?![^()]*\))/
-
 const selectorsOf = (sheets: Record<string, string>): string[] =>
   Object.values(sheets)
-    .flatMap((css) => [...css.matchAll(/([^{};]+)\{/g)].flatMap((m) => (m[1] ?? '').split(COMMA)))
-    .map((s) => s.trim())
+    .flatMap((css) => [...css.matchAll(/([^{};]+)\{/g)].flatMap((m) => oneByOne(m[1] ?? '')))
     .filter((s) => /^[.#:]/.test(s))
 
 const namesIn = (selector: string): string[] =>
@@ -42,6 +40,20 @@ describe('the styles of the canvas and of the timeline', () => {
       return names.length > 0 && names.every((name) => shared.has(name))
     })
     expect(global).toEqual([])
+  })
+})
+
+describe('the rules for a level of detail', () => {
+  const levels = selectorsOf(ours).filter((s) =>
+    /data-(?:row-)?detail/.test(partsOf(s).slice(0, -1).join(' ')),
+  )
+
+  it('are read here', () => {
+    expect(levels.length).toBeGreaterThan(5)
+  })
+
+  it('name what they change: one for anything in a node restyles all the rows of a large matrix', () => {
+    expect(levels.filter(namesNothing)).toEqual([])
   })
 })
 

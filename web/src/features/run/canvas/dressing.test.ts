@@ -15,6 +15,7 @@ const part = (x: number, y: number): Part & { said: string[] } => {
     width: 100,
     height: 20,
     said,
+    says: 'detail',
     el: { dataset: {}, style: { setProperty: (_, value) => said.push(value) } },
   }
 }
@@ -95,6 +96,12 @@ describe('the text and the details of the canvas', () => {
     expect(detailsOf(parts)).toEqual(['names', 'all'])
     dress({ view: { ...far, x: -1400 }, room, rests: true })
     expect(detailsOf(parts)).toEqual(['names', 'names'])
+  })
+
+  it('are said by the row of a job under another name than by a node', () => {
+    const row: Part = { ...part(0, 0), says: 'rowDetail' }
+    drawnNear([row])
+    expect(row.el.dataset).toEqual({ rowDetail: 'all' })
   })
 
   it('are written once for one look', () => {

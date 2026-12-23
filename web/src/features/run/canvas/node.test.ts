@@ -128,26 +128,26 @@ describe('the size of a folded matrix', () => {
   })
 })
 
-describe('the columns of a large open matrix', () => {
-  const open = (name: string): Face =>
-    faceOf(
-      {
-        id: 'test',
-        name: 'test',
-        legs: Array.from({ length: 100 }, (_, i) => ({ job: job({ id: i + 1 }), name: `${name} ${i}` })),
-      },
-      true,
-    )
+const opened = (name: string): Face =>
+  faceOf(
+    {
+      id: 'test',
+      name: 'test',
+      legs: Array.from({ length: 100 }, (_, i) => ({ job: job({ id: i + 1 }), name: `${name} ${i}` })),
+    },
+    true,
+  )
 
+describe('the columns of a large open matrix', () => {
   it('are wider when the names of its jobs are long, so that they can be told apart', () => {
-    expect(columnWidth(open('freebsd go 1.26'))).toBeGreaterThan(columnWidth(open('linux')))
-    expect(legNameWidth(open('freebsd go 1.26'))).toBeGreaterThan(legNameWidth(open('linux')))
+    expect(columnWidth(opened('freebsd go 1.26'))).toBeGreaterThan(columnWidth(opened('linux')))
+    expect(legNameWidth(opened('freebsd go 1.26'))).toBeGreaterThan(legNameWidth(opened('linux')))
   })
 
   it('are as many as fill the node', () => {
-    const { width } = sizeOf(open('linux'), false)
-    expect(width / columnWidth(open('linux'))).toBe(4)
-    expect(sizeOf(open('linux'), false, 'down').width).toBeLessThan(width)
+    const { width } = sizeOf(opened('linux'), false)
+    expect(width / columnWidth(opened('linux'))).toBe(4)
+    expect(sizeOf(opened('linux'), false, 'down').width).toBeLessThan(width)
   })
 })
 

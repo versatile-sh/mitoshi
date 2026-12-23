@@ -276,33 +276,33 @@
 .cv-world[data-crowd] .spin {
   animation: none;
 }
-.cv-world [data-detail='all'] {
+.cv-world :is([data-detail='all'], [data-row-detail='all']) {
   --line-size: 6px;
 }
-.cv-world [data-detail='most'] {
+.cv-world :is([data-detail='most'], [data-row-detail='most']) {
   --line-size: 8px;
 }
-.cv-world [data-detail='names'] {
+.cv-world :is([data-detail='names'], [data-row-detail='names']) {
   --line-size: 11px;
 }
 .cv-node:is([data-detail='most'], [data-detail='names']) .strip-cache {
   padding-block: 0;
   line-height: 1.1;
 }
-[data-detail='most'] > .cv-leg {
+[data-row-detail='most'] > .cv-leg {
   grid-template-columns: calc(13px * var(--text)) calc(var(--leg-name) * var(--text)) minmax(0, 1fr);
 }
-[data-detail='names'] > .cv-leg {
+[data-row-detail='names'] > .cv-leg {
   grid-template-columns: minmax(0, 1fr);
 }
-:is([data-detail='most'], [data-detail='names']) > .cv-leg > em,
+:is([data-row-detail='most'], [data-row-detail='names']) > .cv-leg > em,
 .cv-node:is([data-detail='most'], [data-detail='names']) .cv-count,
-.cv-node[data-detail='names'] :is(.cv-head > em, .cv-notes > :not(.strip-cache.is-miss)),
+.cv-node[data-detail='names'] :is(.cv-head > em, .cv-notes > .strip-note:not(.is-miss)),
 .cv-node[data-detail='names'] .strip-word,
 .cv-node[data-detail='names'].is-shut :is(.strip, .cv-legs),
 .cv-notes.is-full .strip-word,
 .cv-node[data-detail='most'] .is-wait:not(:only-child) > .strip-word,
-[data-detail='names'] > .cv-leg > :is(.status-icon, .cv-leg-name) {
+[data-row-detail='names'] > .cv-leg > :is(.status-icon, .cv-leg-name) {
   display: none;
 }
 .cv-node[data-detail='names']:has(.strip-cache.is-miss) .cv-head {
