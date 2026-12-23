@@ -1,3 +1,4 @@
+import { memo, type MouseEvent } from 'react'
 import { useHash } from '../../app/route'
 import { useRunAnnotationsQuery, notesOf, type RunAnnotations } from './runExtrasApi'
 import { duration, plural, ratio } from '../../lib/format'
@@ -19,7 +20,7 @@ import {
   wallOf,
   type Lane,
 } from './derive'
-import { flipGroup, groupOpen, groupsOf, writeGroups } from './groups'
+import { flipInAddress, groupOpen, groupsOf } from './groups'
 
 /** Job list scope and selection; `preview` shows only the first `rows`, failed jobs before the others, and links to the whole list. */
 export type JobsListProps = {
@@ -32,6 +33,8 @@ export type JobsListProps = {
 }
 
 type Cols = { queue: number; time: string; share: number; skipped: boolean }
+
+const steady = (share: number): number => (share > 0 ? Math.max(0.1, Math.round(share)) : 0)
 
 const colsOf = (members: JobView[], wall: number, d: number): Cols => {
   const ran = members.filter(didRun)
@@ -49,17 +52,17 @@ const colsOf = (members: JobView[], wall: number, d: number): Cols => {
         : members.every((j) => j.conclusion === 'skipped')
           ? 'skipped'
           : '–',
-    share: slowest ? shareOfRun(slowest, wall, d) : 0,
+    share: slowest ? steady(shareOfRun(slowest, wall, d)) : 0,
     skipped: ran.length === 0,
   }
 }
 
-const Cells = ({ cols }: { cols: Cols }) => (
+const Cells = ({ queue, time, share, skipped }: Cols) => (
   <>
-    <span className="jc-q mono">{cols.queue > 0 ? duration(cols.queue) : '–'}</span>
-    <span className={`jc-t mono${cols.skipped ? ' is-muted' : ''}`}>{cols.time}</span>
+    <span className="jc-q mono">{queue > 0 ? duration(queue) : '–'}</span>
+    <span className={`jc-t mono${skipped ? ' is-muted' : ''}`}>{time}</span>
     <span className="jc-s">
-      <ShareBar value={cols.share} />
+      <ShareBar value={share} />
     </span>
   </>
 )
@@ -103,26 +106,18 @@ export const jobsMeta = (view: RunView, wall: number): string => {
     .join(' · ')
 }
 
-const JobRow = ({
-  job,
-  label,
-  wall,
-  drift,
-  selected,
-  onSelect,
-  notes = 0,
-}: {
+type JobRowProps = Cols & {
   job: JobView
   label: string
-  wall: number
-  drift: number
   selected: boolean
-  onSelect: (id: number) => void
-  notes?: number
-}) => (
+  notes: number
+}
+
+const JobRow = memo(({ job, label, selected, notes, ...cols }: JobRowProps) => (
   <Tooltip
     title={job.name}
     description={job.critical ? 'On the critical path: the run ends when these jobs end' : undefined}
+    whenCut={label === job.name && !job.critical}
   >
     {(bind) => (
       <button
@@ -130,12 +125,12 @@ const JobRow = ({
         {...bind}
         className={`job-row${selected ? ' is-selected' : ''}${didRun(job) ? '' : ' is-idle'}`}
         data-context={inRun({ job: job.id })}
+        data-job={job.id}
         aria-pressed={selected}
-        onClick={() => onSelect(job.id)}
       >
         <span className="job-name">
           <StatusIcon status={job.status} conclusion={job.conclusion} size={14} />
-          <span className="job-label">{label}</span>
+          <span className="job-label clip">{label}</span>
           {outcomeOf(job) ? <span className="job-outcome">{outcomeOf(job)}</span> : null}
           {job.critical ? (
             <span className="job-critical">
@@ -145,87 +140,60 @@ const JobRow = ({
           ) : null}
           <NoteCount n={notes} />
         </span>
-        <Cells cols={colsOf([job], wall, drift)} />
+        <Cells {...cols} />
       </button>
     )}
   </Tooltip>
-)
+))
+JobRow.displayName = 'JobRow'
 
-const Group = ({
-  lane,
-  open,
-  onToggle,
-  wall,
-  drift,
-  selected,
-  onSelect,
-  notes,
-}: {
-  lane: Lane
-  open: boolean
-  onToggle: () => void
-  wall: number
-  drift: number
-  selected: number | null
-  onSelect: (id: number) => void
-  notes: RunAnnotations | undefined
-}) => {
-  const look = groupLook(lane.jobs)
-  const unbalanced = lane.ratio !== undefined && !lane.balanced
-  return (
-    <li className="job-group">
-      <Tooltip
-        title={lane.label}
-        description={
-          unbalanced
-            ? `${lane.jobs.length} shards, the time is the slowest. It takes ${ratio(lane.ratio ?? 0)} the average: see Shards.`
-            : `${lane.jobs.length} shards, the time is the slowest.`
-        }
-      >
-        {(bind) => (
-          <button
-            type="button"
-            {...bind}
-            className="job-row is-group"
-            aria-expanded={open}
-            onClick={onToggle}
-          >
-            <span className="job-name">
-              <Caret open={open} />
-              <StatusIcon status={look.status} conclusion={look.conclusion} size={14} />
-              <span className="job-label">{lane.label}</span>
-              <span className="count-pill mono">{lane.jobs.length}</span>
-              {unbalanced ? (
-                <span className="job-flag">
-                  <Badge tone="warn">Unbalanced {ratio(lane.ratio ?? 0)}</Badge>
-                </span>
-              ) : null}
-              <NoteCount n={lane.jobs.reduce((n, j) => n + countOf(notes, j.id), 0)} />
-            </span>
-            <Cells cols={colsOf(lane.jobs, wall, drift)} />
-          </button>
-        )}
-      </Tooltip>
-      {open ? (
-        <ul className="job-members">
-          {lane.jobs.map((j) => (
-            <li key={j.id}>
-              <JobRow
-                job={j}
-                label={shardLabel(j)}
-                wall={wall}
-                drift={drift}
-                selected={j.id === selected}
-                onSelect={onSelect}
-                notes={countOf(notes, j.id)}
-              />
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </li>
-  )
-}
+type GroupHeadProps = Cols &
+  ReturnType<typeof groupLook> & {
+    group: string
+    label: string
+    count: number
+    unbalanced: number
+    open: boolean
+    notes: number
+  }
+
+const GroupHead = memo(
+  ({ group, label, count, status, conclusion, unbalanced, open, notes, ...cols }: GroupHeadProps) => (
+    <Tooltip
+      title={label}
+      description={
+        unbalanced > 0
+          ? `${count} shards, the time is the slowest. It takes ${ratio(unbalanced)} the average: see Shards.`
+          : `${count} shards, the time is the slowest.`
+      }
+    >
+      {(bind) => (
+        <button
+          type="button"
+          {...bind}
+          className="job-row is-group"
+          aria-expanded={open}
+          onClick={() => flipInAddress(group, open)}
+        >
+          <span className="job-name">
+            <Caret open={open} />
+            <StatusIcon status={status} conclusion={conclusion} size={14} />
+            <span className="job-label">{label}</span>
+            <span className="count-pill mono">{count}</span>
+            {unbalanced > 0 ? (
+              <span className="job-flag">
+                <Badge tone="warn">Unbalanced {ratio(unbalanced)}</Badge>
+              </span>
+            ) : null}
+            <NoteCount n={notes} />
+          </span>
+          <Cells {...cols} />
+        </button>
+      )}
+    </Tooltip>
+  ),
+)
+GroupHead.displayName = 'GroupHead'
 
 /** Selectable job timing list with grouped matrix rows and outcome coverage. */
 export const JobsList = ({ id, view, drift, selected, onSelect, preview }: JobsListProps) => {
@@ -239,8 +207,39 @@ export const JobsList = ({ id, view, drift, selected, onSelect, preview }: JobsL
   const limit = preview?.rows ?? Infinity
   const { rows: entries, hidden } = capped(every.length > limit ? failedFirst(every) : every, limit)
   const all = view.jobs ?? []
-  const open = (lane: Lane): boolean => groupOpen(groups, lane, selected)
-  const toggle = (lane: Lane): void => writeGroups(flipGroup(groups, lane.key, open(lane)))
+  const press = (e: MouseEvent<HTMLElement>) => {
+    const row = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-job]') : null
+    if (row) onSelect(Number(row.dataset['job']))
+  }
+  const row = (j: JobView, label: string) => (
+    <li key={j.id}>
+      <JobRow
+        job={j}
+        label={label}
+        selected={j.id === selected}
+        notes={countOf(notes, j.id)}
+        {...colsOf([j], wall, drift)}
+      />
+    </li>
+  )
+  const group = (lane: Lane) => {
+    const open = groupOpen(groups, lane, selected)
+    return (
+      <li key={lane.key} className="job-group">
+        <GroupHead
+          group={lane.key}
+          label={lane.label}
+          count={lane.jobs.length}
+          unbalanced={lane.balanced ? 0 : (lane.ratio ?? 0)}
+          open={open}
+          notes={lane.jobs.reduce((n, j) => n + countOf(notes, j.id), 0)}
+          {...groupLook(lane.jobs)}
+          {...colsOf(lane.jobs, wall, drift)}
+        />
+        {open ? <ul className="job-members">{lane.jobs.map((j) => row(j, shardLabel(j)))}</ul> : null}
+      </li>
+    )
+  }
   return (
     <Cell
       id={id}
@@ -281,35 +280,9 @@ export const JobsList = ({ id, view, drift, selected, onSelect, preview }: JobsL
               </Tip>
             </span>
           </div>
-          <ul className="jobs-list">
+          <ul className="jobs-list" onClick={press}>
             {entries.map((lane) =>
-              lane.jobs.length > 1 ? (
-                <Group
-                  key={lane.key}
-                  lane={lane}
-                  open={open(lane)}
-                  onToggle={() => toggle(lane)}
-                  wall={wall}
-                  drift={drift}
-                  selected={selected}
-                  onSelect={onSelect}
-                  notes={notes}
-                />
-              ) : (
-                lane.jobs.map((j) => (
-                  <li key={j.id}>
-                    <JobRow
-                      job={j}
-                      label={j.name}
-                      wall={wall}
-                      drift={drift}
-                      selected={j.id === selected}
-                      onSelect={onSelect}
-                      notes={countOf(notes, j.id)}
-                    />
-                  </li>
-                ))
-              ),
+              lane.jobs.length > 1 ? group(lane) : lane.jobs.map((j) => row(j, j.name)),
             )}
           </ul>
         </div>

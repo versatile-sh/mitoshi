@@ -32,11 +32,22 @@ export const groupsHash = (hash: string, groups: Groups): string => {
 
 export const writeGroups = (groups: Groups): void => replaceHash(groupsHash(location.hash, groups))
 
+/** Opens a closed group in the address, or closes an open one. */
+export const flipInAddress = (key: string, wasOpen: boolean): void =>
+  writeGroups(flipGroup(groupsOf(location.hash), key, wasOpen))
+
 /** A matrix group is open when forced open, or when it holds the selected or a failed job, unless forced shut. */
 export const groupOpen = (groups: Groups, lane: Lane, selected: number | null): boolean =>
   groups.shut.includes(lane.key)
     ? false
     : groups.open.includes(lane.key) || lane.jobs.some((j) => j.id === selected) || lane.jobs.some(isFailed)
+
+/** The overrides that keep the group of the `selected` job open, so that the list stays as it is when another job is picked. */
+export const keptOpen = (groups: Groups, all: readonly Lane[], selected: number | null): Groups => {
+  const lane = all.find((l) => l.jobs.length > 1 && l.jobs.some((j) => j.id === selected))
+  if (!lane || !groupOpen(groups, lane, selected) || groupOpen(groups, lane, null)) return groups
+  return { ...groups, open: [...groups.open, lane.key] }
+}
 
 /** The overrides after the reader flips one group away from its current state. */
 export const flipGroup = (groups: Groups, key: string, wasOpen: boolean): Groups => {
