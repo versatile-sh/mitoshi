@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/versatile-sh/mitoshi/internal/ahead"
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
@@ -23,7 +24,7 @@ func Whole(next http.Handler) http.Handler {
 			return
 		}
 		outer := r.Context()
-		ctx, end := ahead.Bind(outer)
+		ctx, end := ahead.Bind(github.WithHeld(outer))
 		*r = *r.WithContext(ctx)
 		defer func() {
 			end()

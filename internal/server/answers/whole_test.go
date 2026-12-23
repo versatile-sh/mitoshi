@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/versatile-sh/mitoshi/internal/ahead"
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/trail"
 )
@@ -28,7 +29,10 @@ func TestAnAnswerReadAheadIsWholeOrTheProblemNotHeld(t *testing.T) {
 		read  http.HandlerFunc
 		whole bool
 	}{
-		"everything is held": {whole: true, read: func(w http.ResponseWriter, _ *http.Request) {
+		"everything is held": {whole: true, read: func(w http.ResponseWriter, r *http.Request) {
+			if !github.HeldOnly(r.Context()) {
+				t.Error("a route that no page reads does not take what is held")
+			}
 			w.Header().Set("Cache-Control", "private, max-age=60")
 			w.Header().Set("X-Total", "2")
 			w.WriteHeader(http.StatusAccepted)
