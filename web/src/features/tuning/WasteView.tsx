@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { PerformanceRoute } from '../../app/performance'
 import { href, runHref } from '../../app/route'
 import { duration, pct, plural } from '../../lib/format'
-import { Cell, ClipLink, Segmented, Skeleton, Table, Td, Th, useFirstLoad } from '../../ui'
+import { Cell, ClipLink, RouteLink, Segmented, Skeleton, Table, Td, Th, useFirstLoad } from '../../ui'
 import { money } from '../cost/derive'
 import { ClipText } from '../fleet/ClipText'
 import { NothingInRange } from '../onboarding/empty'
@@ -170,7 +170,13 @@ export const WasteView = ({
           {kind === 'all' ? null : <p className="pf-note">{names[kind].why}</p>}
           <p className="pf-note">
             The changes that win this time back, with the YAML to paste, are under{' '}
-            <a href={href({ name: 'tuning', ...(route.only ? { only: route.only } : {}) })}>Next changes</a>.
+            <RouteLink
+              className="goes"
+              to={href({ name: 'tuning', ...(route.only ? { only: route.only } : {}) })}
+            >
+              Next changes
+            </RouteLink>
+            .
           </p>
           <Evidence lines={lines} />
         </div>

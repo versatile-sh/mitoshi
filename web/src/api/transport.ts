@@ -10,7 +10,7 @@ export type Params = Record<string, string | number | readonly string[] | undefi
 type Route = { path: string; params?: Params }
 
 /** What stands before the path of every request to the server. */
-export const API_ROOT = 'api/'
+export const API_ROOT = '/api/'
 
 const query = (params: Route['params']): string => {
   const q = new URLSearchParams()
@@ -86,61 +86,61 @@ const fileName = (text: string): string => text.replace(/[^A-Za-z0-9]+/g, '-').r
 
 const demoPath = ({ path, params }: Route): string => {
   const asked = (name: string, or = ''): string => String(params?.[name] ?? or)
-  if (params?.format === 'csv') return `demo/${path}${asked('list') && `/${asked('list')}`}.csv`
+  if (params?.format === 'csv') return `/demo/${path}${asked('list') && `/${asked('list')}`}.csv`
   const folder = demoFolder(path, params)
-  if (folder) return `demo/fleet/${folder}/${path}.json`
+  if (folder) return `/demo/fleet/${folder}/${path}.json`
   const performance = performanceFile(path, params)
   if (performance) return performance
   switch (path) {
     case 'runs':
-      return 'demo/runs.json'
+      return '/demo/runs.json'
     case 'run':
-      return `demo/run${demoVariant('small', 'live')}.json`
+      return `/demo/run${demoVariant('small', 'live')}.json`
     case 'run/samples':
-      return `demo/samples/${asked('job', '0')}.json`
+      return `/demo/samples/${asked('job', '0')}.json`
     case 'run/graph':
-      return `demo/graph${demoVariant('small', 'live')}.json`
+      return `/demo/graph${demoVariant('small', 'live')}.json`
     case 'run/diagnosis':
-      return `demo/diagnosis${demoVariant('small', 'live')}.json`
+      return `/demo/diagnosis${demoVariant('small', 'live')}.json`
     case 'run/logs':
-      return `demo/logs/${asked('job', '0')}.txt`
+      return `/demo/logs/${asked('job', '0')}.txt`
     case 'pr':
-      return `demo/pr/${asked('number', '0')}.json`
+      return `/demo/pr/${asked('number', '0')}.json`
     case 'pr/files':
     case 'pr/context':
     case 'pr/runs':
     case 'pr/e2e':
     case 'pr/interface':
-      return `demo/${path}-${asked('number', '0')}.json`
+      return `/demo/${path}-${asked('number', '0')}.json`
     case 'run/tests':
-      return `demo/run/tests${demoVariant('live')}.json`
+      return `/demo/run/tests${demoVariant('live')}.json`
     case 'run/e2e':
     case 'run/e2e/compare':
     case 'run/e2e/timeline':
     case 'run/e2e/causes':
-      return `demo/${path}${demoVariant('live') || e2eVariant(params?.id)}.json`
+      return `/demo/${path}${demoVariant('live') || e2eVariant(params?.id)}.json`
     case 'run/e2e/test':
-      return `demo/run/e2e/test/${encodeURIComponent(asked('test'))}.json`
+      return `/demo/run/e2e/test/${encodeURIComponent(asked('test'))}.json`
     case 'run/e2e/replay':
-      return `demo/${path}/${asked('media')}.json`
+      return `/demo/${path}/${asked('media')}.json`
     case 'run/e2e/replay/page':
-      return `demo/run/e2e/replay/${asked('media')}/page-${asked('n', '0')}.html`
+      return `/demo/run/e2e/replay/${asked('media')}/page-${asked('n', '0')}.html`
     case 'run/e2e/replay/frame':
-      return `demo/run/e2e/replay/${asked('media')}/frame-${asked('n', '0')}.jpg`
+      return `/demo/run/e2e/replay/${asked('media')}/frame-${asked('n', '0')}.jpg`
     case 'run/e2e/replay/source':
-      return `demo/run/e2e/replay/${asked('media')}/source-${asked('n', '0')}.json`
+      return `/demo/run/e2e/replay/${asked('media')}/source-${asked('n', '0')}.json`
     case 'run/interface/view':
-      return `demo/${path}/${fileName(asked('view')) || 'home'}.json`
+      return `/demo/${path}/${fileName(asked('view')) || 'home'}.json`
     case 'e2e/tests':
-      return `demo/e2e/tests-${asked('sort', 'failing')}.json`
+      return `/demo/e2e/tests-${asked('sort', 'failing')}.json`
     case 'e2e/errors/tests':
-      return `demo/e2e/errors/${encodeURIComponent(asked('error'))}.json`
+      return `/demo/e2e/errors/${encodeURIComponent(asked('error'))}.json`
     case 'e2e/history':
-      return `demo/e2e/history/${encodeURIComponent(asked('test'))}.json`
+      return `/demo/e2e/history/${encodeURIComponent(asked('test'))}.json`
     case 'trends':
-      return `demo/trends${demoVariant('small')}.json`
+      return `/demo/trends${demoVariant('small')}.json`
     default:
-      return `demo/${path}.json`
+      return `/demo/${path}.json`
   }
 }
 
@@ -178,7 +178,7 @@ export const detectMode = async (): Promise<AppConfig> => {
   if (asked.has('demo')) return demoConfig(asked)
   let res: Response
   try {
-    res = await fetch('api/config', {
+    res = await fetch('/api/config', {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(CONFIG_TIMEOUT_MS),
     })
