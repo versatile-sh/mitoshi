@@ -8,6 +8,7 @@ vtc=8aa177a659f33307eeea049728505ac4a214cf39
 vxc=0.6.1
 vxc_sums=22b9783ca34ab787fbd50a6219a68b9f9e636271b13591cfaea105a937ceedde
 govulncheck=v1.11.0
+lhci=0.15.1
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 store=${XDG_CACHE_HOME:-$HOME/.cache}/mitoshi/tools
@@ -16,6 +17,12 @@ from_source() {
   local into=$1 package=$2
   (cd "$into" && env -u GOOS -u GOARCH -u GOFLAGS GOWORK=off CGO_ENABLED=0 GOBIN="$into" GOTOOLCHAIN=auto \
     go install -trimpath -ldflags='-s -w' "$package") >&2
+}
+
+from_npm() {
+  local into=$1 package=$2 program=$3
+  npm install --prefix "$into" --no-audit --no-fund --ignore-scripts "$package" >&2
+  ln -s "node_modules/.bin/$program" "$into/$program"
 }
 
 vxc_release() {
@@ -44,6 +51,7 @@ for tool in "$@"; do
       make=(from_source "github.com/versatile-sh/go-lint/cmd/vlint@$pin")
       ;;
     govulncheck) pin=$govulncheck make=(from_source "golang.org/x/vuln/cmd/govulncheck@$govulncheck") ;;
+    lhci) pin=$lhci make=(from_npm "@lhci/cli@$lhci" lhci) ;;
     mitoshi)
       pin=$(sed -n 's|.*uses: versatile-sh/mitoshi/action@\([0-9a-f]\{40\}\).*|\1|p' "$root/.github/workflows/ci.yml" | head -n 1)
       make=(from_source "github.com/versatile-sh/mitoshi/cmd/mitoshi@$pin")

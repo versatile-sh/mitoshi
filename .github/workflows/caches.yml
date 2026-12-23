@@ -37,6 +37,8 @@ jobs:
             compile: go list -race -test -export ./... > /dev/null
           - build: release
             compile: tools/gate/cross.sh
+          - build: image
+            compile: CGO_ENABLED=0 go build -trimpath -buildvcs=false -o /dev/null ./cmd/mitoshi
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        names: [govulncheck vlint vxc, mitoshi, vtc]
+        names: [govulncheck vlint vxc, lhci, mitoshi, shinsoku, vtc]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -112,4 +114,3 @@ jobs:
         working-directory: web
         run: pnpm build
       - uses: ./.github/actions/browser
-      - uses: ./.github/actions/lhci

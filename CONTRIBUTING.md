@@ -45,7 +45,8 @@ mise run ci-local -- --skip lighthouse-site
 
 `--fast` skips `cross`, `reproducible` and both Lighthouse jobs. `layout-integrity` passes `PW_PORT` (a free port) and `PW_CHROMIUM`
 (the system Chromium) to Playwright; `web/playwright.config.ts` must read them, otherwise the job needs port 7788 free.
-Docker and Chromium must be installed.
+Docker and Chromium must be installed. The layout tests record no trace while they pass; those that fail run once more
+with a trace, which changes nothing about the result.
 
 `keycloak` runs the server and platform tests on a shared Postgres, then sign-in and sign-out against a real Keycloak. The
 second half needs a Keycloak that you started, in `MITOSHI_TEST_KEYCLOAK_URL`; without it the job says that it skipped it.
@@ -53,6 +54,20 @@ second half needs a Keycloak that you started, in `MITOSHI_TEST_KEYCLOAK_URL`; w
 
 `reproducible` builds the release archives of the last commit twice, in two folders and under two sets of settings, and compares
 the digests (`tools/release/reproduce.sh`). It reads commits only: what you did not commit is not in it.
+
+### A check that does not run again
+
+`shinsoku.yml` names the files that `test`, `cross`, `postgres`, `web`, `layout-integrity` and both Lighthouse jobs read.
+A check that passed does not run again while these files, the workflow, the tools and the image of the machine are the
+same: the job `plan` names the run that passed, and `ci-ok` accepts the job that was skipped. A failure is never kept, a
+new step is trusted after two runs that agree, and a result is used for a week at most. GitHub takes results of the same
+branch and of merged ones, never those of a fork; `ci-local` takes those of this machine.
+
+A check on GitHub fails when it reads a file that its `inputs` do not name, and prints the name of the file: add it to
+`shinsoku.yml`. To run everything all the same, start the workflow by hand with `fresh`, or use
+`mise run ci-local -- --fresh`.
+
+### The speed of the machine
 
 Both Lighthouse jobs measure the machine with one trial run and set the CPU multiplier of the phone from its
 `benchmarkIndex` (4 at 3260), so a slow runner and a fast one test the same phone (`.github/actions/lhci`).
