@@ -489,7 +489,8 @@ export const allowlist: Allow[] = [
   {
     file: 'src/ui/kit.css',
     rule: 'clip-fixed-size',
-    selector: '.is-short > .section-tools .icon + .btn-label:last-child',
+    selector:
+      ':is(.is-short > .section-tools, .is-short + .head-bar > .head-actions, .page-head > .page-actions) .icon + .btn-label:last-child',
     reason: 'On a phone the button shows its icon and the label stays for a screen reader.',
   },
   {
@@ -575,5 +576,12 @@ export const allowlist: Allow[] = [
     selector: '.st-list > li',
     reason:
       'A list may hold a thousand repositories: a row off the screen is not drawn and keeps the height it had (contain-intrinsic-block-size), so nothing moves.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'negative-margin',
+    selector: '.cell-head .cell-meta:not(.is-beside)',
+    reason:
+      'On a phone the count has a line of its own under the title and stands closer to it than two rows of a head; it covers nothing.',
   },
 ]

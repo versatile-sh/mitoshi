@@ -561,7 +561,7 @@ a.pr-fail-name:hover {
   min-inline-size: 0;
 }
 .pr-fail-body.is-quiet {
-  min-block-size: 0;
+  min-block-size: auto;
   font-size: var(--text-label);
 }
 .pr-fail-cause {
