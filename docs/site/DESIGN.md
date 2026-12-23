@@ -55,7 +55,7 @@ The colours that have the same name in `web/src/ui/tokens.css` have the same val
 - Controls: `--control-md`, and `--control-sm` for a small one. On a touch screen the buttons of the header and the entries of the menu are `--control-md` high.
 - Corners: `--radius-key` for a control, `--radius-panel` for the search window, `--radius-window` for a picture of the application, 0.25 rem for what stands inside one of them and for code inside a sentence. Panes, rows and bands have none.
 
-`src/frame.test.ts` reads the rules of the frame from the styles. `scripts/check-frame.ts` measures them in a browser at 1280, 1440, 1904 and 2560 pixels: every page begins under the logo and ends under the last button of the header, and no two texts lie on each other. Run it after a build, with Chrome or `BUN_CHROME_PATH`.
+`src/frame.test.ts` reads the rules of the frame from the styles. `scripts/check-frame.ts` measures them in a browser at 992, 1280, 1440, 1904 and 2560 pixels: every page begins under the logo and ends under the last button of the header, and no two texts lie on each other. Run it after a build, with Chrome or `BUN_CHROME_PATH`.
 
 ## Landing page
 
@@ -90,7 +90,7 @@ On a phone the name of a row stands above its bar.
 
 **Three panes in the frame.** The menu, the text and "On this page" meet at hairlines. The icons of the menu stand exactly under the logo, and the last pane ends under the last button of the header. The header spans all three. No pane floats, and none has a shadow.
 
-**One text edge.** The article is a grid with two areas, `full` and `text`. The text is at most 46 rem wide. Code, tables, pictures and rules are bands that span the whole pane between two hairlines, and what they hold starts at the left edge of the text.
+**One text edge.** The article is a grid with two areas, `full` and `text`. The text is at most 46 rem wide. Code, tables, pictures and rules are bands that span the whole pane between two hairlines, and what they hold starts at the left edge of the text. On a phone a picture keeps the margin of the text and gets a frame, so it never touches the edge of the screen.
 
 - **Code** is grey. Violet marks only what is run or called. The copy button stands in the margin at the right of the text. In a narrow pane it has a column of its own, so it never covers the code.
 - **Tables** have the widths of their columns before they are drawn. `src/table-widths.ts` counts them from the longest word and the amount of text of each column while the page is built, so a table never moves when its font arrives. A name in code never breaks: a table that is wider than its pane scrolls in its own band, which takes the keyboard focus.
@@ -118,7 +118,7 @@ English stands at the root and Brazilian Portuguese under `/pt-br`. Nobody is se
 One command takes every picture again, in both themes, for a wide window and for a phone: `bun run shots`. `README.md` has its options, and `app/lib/shot-files.ts` the address, the window and the part of each picture.
 
 - The pictures show the run that the page draws, so a figure in a picture is the one in the text. The sentence under the tabs says what the picture proves. Only the browser test comes from another run of the sample data.
-- A whole screen is taken at the size at which the page shows it, 1344 by 756 pixels at double density, so its text can be read. A phone gets a picture of a phone, never a small desktop.
+- A whole screen is taken at the size at which the page shows it, 1344 by 756 pixels at double density, so its text can be read. A picture in a guide is taken in a window as narrow as the pane of the text, for the same reason: one picture that can be read is worth more than two that cannot. A phone gets a picture of a phone, never a small desktop.
 - The frame is a hairline and `--radius-window`. No drawn title bar, no tilt, no glow, no shadow.
 - The page shows the picture of its theme. The first one of a view loads as it comes near, the others when a pointer or the focus reaches the tabs.
 - Until it is there, its place is a quiet field of the same size, never an empty gap.

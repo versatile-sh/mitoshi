@@ -3,15 +3,15 @@ import { guideShot } from '../app/lib/shot-files';
 
 describe('guideShot', () => {
   test('names the picture of a file as the guide writes it', () => {
-    expect(guideShot('/shots/canvas-dark-1632.webp')).toBe('canvas');
+    expect(guideShot('/shots/timeline-dark-1212.webp')).toBe('timeline');
   });
 
   test('names the picture of a file as the build writes it', () => {
-    expect(guideShot('/assets/test-dark-1632-C-Rc1wSQ.webp')).toBe('test');
+    expect(guideShot('/assets/timeline-dark-1212-C-Rc1wSQ.webp')).toBe('timeline');
   });
 
   test('leaves any other picture alone', () => {
     expect(guideShot('/assets/overview-dark-1632.webp')).toBeUndefined();
-    expect(guideShot('/shots/canvas-phone-dark-780.webp')).toBeUndefined();
+    expect(guideShot('/shots/timeline-phone-dark-780.webp')).toBeUndefined();
   });
 });

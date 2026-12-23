@@ -1,37 +1,39 @@
 # O que é o Mitoshi
 
-<!-- description: O que o Mitoshi mostra de uma execução do GitHub Actions, o que ele não faz e de onde vem cada informação. -->
+<!-- description: Um painel de código aberto para o GitHub Actions, que mostra por que uma execução demorou e por que ela falhou. -->
 
-O Mitoshi mostra uma execução do GitHub Actions enquanto ela roda e depois que ela termina. Você vê cada job e cada etapa com a parte do tempo que ocupou, a CPU, a memória e o disco que cada etapa usou, onde a máquina chegou ao limite, se as partes de uma matriz (os shards) estão equilibradas e se uma etapa melhorou ou piorou em relação às execuções anteriores. Os detectores transformam isso em achados, cada um com a evidência, a base de comparação e uma sugestão de correção.
+O Mitoshi mostra cada job e cada etapa de uma execução do GitHub Actions, enquanto ela roda e depois que termina: quanto tempo cada um levou, qual deles segurou os outros e quais linhas do log dizem o que quebrou.
 
-Ele não roda nada por você, não muda seus workflows e não escreve no GitHub, a não ser que você ligue um recurso que faça isso.
+Ele não roda nada por você, não muda seus workflows e não escreve nada no GitHub, a não ser que você ligue um recurso que faça isso.
+
+![Uma execução de uma loja online: dez jobs na mesma linha do tempo, e os testes de navegador ocupam a maior parte dela](../../site/public/shots/timeline-dark-1212.webp)
 
 ## O que você vê
 
-- Um painel ao vivo de execuções, jobs e etapas, com uma estimativa de progresso da etapa em andamento.
-- O uso de recursos por etapa, quando o [sampler](../../guide/04-sampler-action.md) roda no job.
-- Achados que comparam o **agora** com o **ideal** (por exemplo, o shard mais lento com uma divisão igual).
-- As falhas recortadas do log do job, com uma dica para cada uma.
-- Os mesmos dados em JSON, em Markdown, no resumo da etapa, em um comentário no pull request ou pelas [ferramentas MCP](../../guide/10-cli-tui-mcp.md).
+- **Para onde foi o tempo.** Cada job e cada etapa com a sua parte do tempo: o que rodou, o que esperou por uma máquina e o que veio do cache.
+- **Por que uma execução falhou.** As linhas do log que dizem o motivo, separadas do resto, com uma dica para cada falha.
+- **Achados.** Um achado é um aviso que diz o que está custando tempo e quanto dá para ganhar, com os números que mostram isso. Por exemplo: uma etapa ocupa 82% do job.
+- **Se melhorou ou piorou.** Cada etapa é comparada com as execuções anteriores.
+- **Testes que rodam em várias máquinas.** Uma suíte de testes longa costuma ser dividida entre várias máquinas, e a parte de cada máquina se chama shard. A execução espera pelo shard mais lento, então o Mitoshi mostra esse shard ao lado de uma divisão igual.
+- **CPU, memória e disco de cada etapa.** Quem mede é o [sampler](04-sampler-action.md), um programa pequeno que roda dentro do job.
 
-![Os jobs de uma execução e qual deles espera por qual](../../site/public/shots/canvas-dark-1632.webp)
-
-![Um teste que falhou ao lado da lista, com a imagem que ele esperava e a que apareceu](../../site/public/shots/test-dark-1632.webp)
+Tudo isso você também recebe em JSON, em Markdown, no resumo do job, em um comentário no pull request e, dentro de um agente de código, pelas [ferramentas MCP](../../guide/10-cli-tui-mcp.md).
 
 ## Modos
 
-| Modo | Comando | Precisa de |
+| Você quer | Comando | Precisa de |
 |---|---|---|
-| Consulta leve | `serve`, `watch`, `tui` | Um token do GitHub. Nada nos seus workflows. Execuções, jobs, etapas, a parte de cada uma no tempo, tendências, equilíbrio dos shards |
-| Avançado, com o sampler no job | `sample` (iniciado pela [action](../../guide/04-sampler-action.md)) | Uma etapa no seu workflow. Acrescenta CPU, memória, disco e pressão por etapa e o progresso dos testes ao vivo |
-| Execuções locais | `run` | Nada. Registra como execuções os comandos que você roda na sua máquina ([guia](../../guide/05-local-runs.md)) |
-| Servidor do time | `server` | Um arquivo de configuração, um lugar para guardar os dados e, se você quiser, uma GitHub App ([guia](../../guide/06-team-server.md)) |
+| Olhar as execuções a partir da sua própria máquina | `serve`, `watch`, `tui` | Um token do GitHub, e nada nos seus workflows |
+| Ver também o que cada etapa usou | `sample`, que a [action](04-sampler-action.md) inicia para você | Duas etapas no seu workflow. Elas acrescentam CPU, memória, disco e o andamento dos testes enquanto eles rodam |
+| Registrar o que você mesmo roda | `run` | Nada. Os comandos que você roda na sua máquina ficam guardados como execuções ([guia](05-local-runs.md)) |
+| Ter um só Mitoshi para o time | `server` | Um arquivo de configuração, um lugar para guardar os dados e, se você quiser, uma GitHub App ([guia](../../guide/06-team-server.md)) |
 
 ## Para onde ir agora
 
 | Você quer | Leia |
 |---|---|
-| Ver uma execução em cinco minutos | [02 Começar](02-quick-start-local.md) |
+| Ver suas próprias execuções em poucos minutos | [02 Começar](02-quick-start-local.md) |
+| Instalar para um time | [20 Começar (com o time)](20-quick-start-team.md) |
 | Entender cada página | [03 O painel](../../guide/03-the-portal.md) |
-| Usar com um time | [06 Servidor do time](../../guide/06-team-server.md) |
+| Saber o que uma palavra quer dizer | [14 Conceitos](../../guide/14-concepts.md) |
 | Ajustar ou ampliar os achados | [08 Configuração](../../guide/08-configuration.md), [09 Detectores](../../guide/09-detectors-and-diagnosis.md) |

@@ -1,35 +1,37 @@
 # What is Mitoshi
 
-Mitoshi shows a GitHub Actions run while it executes and after it ends: every job and step with its share of the job, the CPU, memory and disk each step used, where the runner saturated, how well matrix shards are balanced, and whether a step got better or worse against earlier runs. Detectors turn that into findings, each with its evidence, its baseline and a suggested fix.
+Mitoshi shows every job and every step of a GitHub Actions run, while the run goes and after it ends: how long each one took, which one held the others up, and which lines of the log say what broke.
 
-It does not run anything for you, change your workflows or write to GitHub unless you opt in to a feature that does.
+It runs nothing for you, does not change your workflows and writes nothing to GitHub, unless you turn on a feature that does.
+
+![One run of an online shop: ten jobs on one clock, and the browser tests take most of the time](../site/public/shots/timeline-dark-1212.webp)
 
 ## What you see
 
-- A live dashboard of runs, jobs and steps, with a progress estimate for the step under way.
-- Per-step resource use, when the [sampler](04-sampler-action.md) runs in the job.
-- Findings that compare **now** with **ideal** (for example the slowest shard against an even split).
-- Failures cut out of the job log, with a hint for each.
-- The same data as JSON, Markdown, a step summary, a pull request comment or [MCP tools](10-cli-tui-mcp.md).
+- **Where the time went.** Every job and step with its share of the time: what ran, what waited for a machine, what came from the cache.
+- **Why a run failed.** The lines of the log that say it, cut out of the rest, with a hint for each failure.
+- **Findings.** A finding is a notice that says what costs time and how much there is to gain, with the numbers behind it. For example: one step takes 82% of its job.
+- **Better or worse than before.** Each step is compared with earlier runs.
+- **Tests that run on several machines.** A long test suite is often split over several machines, and the part of each machine is called a shard. The run waits for the slowest shard, so Mitoshi shows it beside an even split.
+- **CPU, memory and disk of each step.** The [sampler](04-sampler-action.md) measures them. It is a small program that runs inside the job.
 
-![The jobs of a run and which one waits for which](../site/public/shots/canvas-dark-1632.webp)
-
-![A failed test beside the list, with the picture it expected and the one it got](../site/public/shots/test-dark-1632.webp)
+You also get all of it as JSON, as Markdown, in the summary of a job, in a comment on the pull request, and in a coding agent through [MCP tools](10-cli-tui-mcp.md).
 
 ## Modes
 
-| Mode | Command | Needs |
+| You want to | Command | It needs |
 |---|---|---|
-| Low-profile polling | `serve`, `watch`, `tui` | A GitHub token. Nothing in your workflows. Runs, jobs, steps, shares, trends, shard balance |
-| Expert, in-job sampler | `sample` (started by the [action](04-sampler-action.md)) | A step in your workflow. Adds CPU, memory, disk, pressure per step and live test progress |
-| Local runs | `run` | Nothing. Records commands you run on your machine as runs ([guide](05-local-runs.md)) |
-| Team server | `server` | A config file, storage and optionally a GitHub App ([guide](06-team-server.md)) |
+| Look at runs from your own machine | `serve`, `watch`, `tui` | A GitHub token, and nothing in your workflows |
+| See what each step used, too | `sample`, which the [action](04-sampler-action.md) starts for you | Two steps in your workflow. They add CPU, memory, disk and the progress of the tests while they run |
+| Record what you run yourself | `run` | Nothing. The commands you run on your machine are kept as runs ([guide](05-local-runs.md)) |
+| Have one Mitoshi for a team | `server` | A configuration file, a place to keep the data and, if you like, a GitHub App ([guide](06-team-server.md)) |
 
 ## Where to go next
 
 | You want to | Read |
 |---|---|
-| See a run in five minutes | [02 Quick start](02-quick-start-local.md) |
+| See your own runs in a few minutes | [02 Quick start](02-quick-start-local.md) |
+| Set it up for a team | [20 Quick start (team)](20-quick-start-team.md) |
 | Understand every page | [03 The portal](03-the-portal.md) |
-| Run it for a team | [06 Team server](06-team-server.md) |
-| Tune or extend findings | [08 Configuration](08-configuration.md), [09 Detectors](09-detectors-and-diagnosis.md) |
+| Look up a word | [14 Concepts](14-concepts.md) |
+| Tune or extend the findings | [08 Configuration](08-configuration.md), [09 Detectors](09-detectors-and-diagnosis.md) |

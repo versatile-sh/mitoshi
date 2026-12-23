@@ -1,4 +1,4 @@
-import { test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { shotFiles } from '../../docs/site/app/lib/shot-files'
 import { open, seed, settle, themes } from './open'
 
@@ -23,6 +23,7 @@ for (const theme of themes)
         await seed(page, theme, REMEMBERED)
         await open(page, file.place)
         await page.addStyleTag({ content: OUT_OF_SIGHT })
+        await expect(page.getByText(file.shows).filter({ visible: true }).first()).toBeVisible()
         await settle(page)
         await page.screenshot({ path: `${FOLDER}/${id}-${theme}.png`, clip: file.part })
       })

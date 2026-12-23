@@ -283,3 +283,11 @@ article > .prose {
   margin-block: var(--space-5) var(--space-2);
   border-block: var(--hairline) solid var(--line);
 }
+@media (max-width: 47.99rem) {
+  .prose > p:has(> .shot) {
+    grid-column: text;
+    overflow: clip;
+    border: var(--hairline) solid var(--line-strong);
+    border-radius: var(--radius-window);
+  }
+}

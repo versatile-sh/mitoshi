@@ -9,6 +9,8 @@ export default defineConfig({
   ...shared,
   testMatch: 'captures.ts',
   reporter: 'list',
+  timeout: 180_000,
+  expect: { timeout: 90_000 },
   use: { ...suite.use, deviceScaleFactor: 2, bypassCSP: true, ...(FROM ? { baseURL: FROM } : {}) },
   projects: [{ name: 'site' }],
   ...(FROM || !webServer ? {} : { webServer }),
