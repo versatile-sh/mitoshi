@@ -53,6 +53,10 @@ export const isWaiting = (j: JobView): boolean => !j.started_at && j.status !== 
 export const queueOf = (j: JobView, d: number): number =>
   j.conclusion === 'skipped' ? 0 : isWaiting(j) ? j.queue_s + d : j.queue_s
 
+/** The time all jobs waited for a runner, with the seconds since the report for each one that still waits. */
+export const totalQueue = (view: RunView, d: number): number =>
+  view.analysis.totals.queue_s + d * jobs(view).filter(isWaiting).length
+
 export const wallOf = (view: RunView, d: number): number =>
   view.run.status === 'completed' ? view.analysis.totals.wall_s || view.elapsed_s : view.elapsed_s + d
 

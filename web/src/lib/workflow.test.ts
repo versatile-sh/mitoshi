@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { askedWorkflow, DEPENDABOT, streamOf, underWorkflow, updateOf, workflowOf } from './workflow'
+import cases from './workflow.cases.json'
 
 const glob = 'npm_and_yarn in /examples/shared for glob - Update #1810799602'
 
@@ -39,6 +40,16 @@ describe('updateOf', () => {
   it('is nothing for the name of a workflow', () => {
     expect(updateOf('ci')).toBeNull()
     expect(updateOf(undefined)).toBeNull()
+  })
+
+  it('says of every name what the server says on the card of a link', () => {
+    expect(Object.keys(cases).length).toBeGreaterThan(10)
+    for (const [name, update] of Object.entries(cases))
+      expect([name, updateOf(name)?.text ?? null, workflowOf(name)]).toEqual([
+        name,
+        update,
+        update === null ? name : DEPENDABOT,
+      ])
   })
 })
 
