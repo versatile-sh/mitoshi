@@ -4,6 +4,7 @@ import { Fact } from '../settings/Setting'
 import { Group } from '../settings/Sheet'
 import { eventLabel, sinkBlurb, sinkLabel, sinkRepos } from './derive'
 import { FromExtension } from './FromExtension'
+import { sentence } from './sentence'
 import type { AlertSink } from './types'
 
 const About = ({ s }: { s: AlertSink }) => {
@@ -21,8 +22,6 @@ const About = ({ s }: { s: AlertSink }) => {
     </>
   )
 }
-
-const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** Why a sink sends nothing at all, for the one that cannot; nothing for one that works. */
 export const Trouble = ({ s }: { s: AlertSink }): ReactNode => {

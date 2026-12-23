@@ -113,14 +113,16 @@
   align-items: flex-start;
   gap: var(--space-1);
 }
-.al-said > .icon {
+.al-told {
+  display: flex;
   flex: none;
-  block-size: calc(var(--text-meta) * var(--leading-body));
+  align-items: center;
+  block-size: 1lh;
 }
-.al-said > .is-ok {
+.al-told.is-ok {
   color: var(--ok);
 }
-.al-said > .is-bad {
+.al-told.is-bad {
   color: var(--danger);
 }
 .al-list {
@@ -246,6 +248,52 @@
     inline-size: 100dvw;
   }
 }
-.al-nowrap {
-  white-space: nowrap;
+.al-lately {
+  --frame-cols: minmax(0, 3fr) minmax(0, 2fr);
+}
+.al-fired {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-2) var(--pad-card);
+  border-block-end: 1px solid var(--line);
+  font-size: var(--text-label);
+}
+.al-fired-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.al-fired-count {
+  align-self: start;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.al-fired-last {
+  align-self: start;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+@container al-list (min-width: 44rem) {
+  .al-fired {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) 6rem 9rem;
+    min-block-size: calc(var(--control-height) + var(--space-4) + 1px);
+  }
+  .al-fired > .al-fired-last {
+    grid-area: 1 / 2;
+    align-self: center;
+  }
+  .al-fired > .al-fired-count {
+    grid-area: 1 / 3;
+    align-self: center;
+  }
+}
+.al-rows.is-sent > .al-run {
+  border-block-end: 1px solid var(--line);
 }

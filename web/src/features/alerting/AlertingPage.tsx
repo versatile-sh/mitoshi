@@ -63,12 +63,7 @@ export const AlertingPage = ({ tab }: { tab: AlertingTab }) => {
           onChange={(t) => go(href({ name: 'alerting', tab: t }))}
         />
       </PageBars>
-      <div
-        className={tab === 'lately' ? 'page-body' : 'page-body fill-host'}
-        role="tabpanel"
-        id={ids.panel}
-        aria-labelledby={ids.tab}
-      >
+      <div className="page-body fill-host" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
         {isError && data === undefined ? (
           <Cell id="alerting-error" size="fill" title={label}>
             <ErrorState error={error} onRetry={() => void refetch()} />

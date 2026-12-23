@@ -1,3 +1,4 @@
+import { sentence } from './sentence'
 import { ruleNumbers, type RuleNumber, type RuleSpec, type RuleWhen } from './types'
 
 export const compares = ['>', '>=', '<', '<='] as const
@@ -54,7 +55,7 @@ export const endingOptions = (current: string): { value: string; text: string }[
 export const severities = ['critical', 'high', 'medium', 'low', 'info'] as const
 
 /** The name of a severity as a person reads it. */
-export const severityText = (severity: string): string => severity.charAt(0).toUpperCase() + severity.slice(1)
+export const severityText = sentence
 
 export type RuleDraft = {
   id: string
