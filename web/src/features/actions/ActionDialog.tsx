@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Banner, Button, Dialog, DialogActions } from '../../ui'
+import { Button, Dialog, DialogActions } from '../../ui'
 import type { ActionStatus } from './types'
 import './actions.css'
 
@@ -49,25 +49,31 @@ export const ConfirmView = ({
   </form>
 )
 
-export type ActionDialogProps = ConfirmViewProps & { open: boolean; title: string }
-
-/** A confirmation dialog around `ConfirmView`. */
-export const ActionDialog = ({ open, title, onCancel, ...view }: ActionDialogProps) => (
-  <Dialog open={open} onClose={onCancel} title={title}>
-    <ConfirmView {...view} onCancel={onCancel} />
-  </Dialog>
+const Answer = ({ children, onClose }: { children: ReactNode; onClose: () => void }) => (
+  <div className="gh-confirm">
+    <p role="status">{children}</p>
+    <DialogActions>
+      <Button variant="primary" autoFocus onClick={onClose}>
+        Close
+      </Button>
+    </DialogActions>
+  </div>
 )
 
-export type ActionNoteProps = { status: ActionStatus | null; onDismiss: () => void }
+export type ActionDialogProps = Omit<ConfirmViewProps, 'error'> & {
+  open: boolean
+  title: string
+  status: ActionStatus | null
+}
 
-/** The inline result of the last action: done and demo as information, an error as a danger banner. */
-export const ActionNote = ({ status, onDismiss }: ActionNoteProps) =>
-  status ? (
-    <Banner
-      tone={status.kind === 'error' ? 'danger' : 'info'}
-      icon={status.kind === 'done' ? 'check' : status.kind === 'demo' ? 'info' : 'alert'}
-      onDismiss={onDismiss}
-    >
-      {status.message}
-    </Banner>
-  ) : null
+/** A question before something is changed on GitHub. What GitHub said then stands in the same place: an error under the question, to send it again, and anything else instead of it. */
+export const ActionDialog = ({ open, title, status, onCancel, ...view }: ActionDialogProps) =>
+  status && status.kind !== 'error' ? (
+    <Dialog open={open} onClose={onCancel} title={status.kind === 'demo' ? 'Not sent' : 'Sent to GitHub'}>
+      <Answer onClose={onCancel}>{status.message}</Answer>
+    </Dialog>
+  ) : (
+    <Dialog open={open} onClose={onCancel} title={title}>
+      <ConfirmView {...view} error={status?.message ?? null} onCancel={onCancel} />
+    </Dialog>
+  )

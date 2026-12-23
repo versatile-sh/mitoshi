@@ -60,7 +60,7 @@ export const useActs = (): ((doing: Doing) => Promise<void> | undefined) => {
           const { what } = act
           if (thing.kind === 'test')
             return testOf({ thing, held }, reads).then((test) => ask(questionOf(thing.repo, test)))
-          if (run && what !== 'quarantine' && what !== 'lift') ask({ about: 'run', ask: what, run })
+          if (run && what !== 'quarantine' && what !== 'lift') ask({ about: 'run', ask: what, run, view })
           return undefined
         }
         case 'follow':

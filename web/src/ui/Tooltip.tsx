@@ -19,6 +19,7 @@ export type TooltipBind = {
   onFocus: (e: FocusEvent<HTMLElement>) => void
   onBlur: () => void
   'aria-description'?: string
+  'data-tip'?: ''
 }
 
 export type TooltipProps = {
@@ -78,5 +79,6 @@ export const Tooltip = ({
     },
     onBlur: () => closeNow(),
     ...(speech ? { 'aria-description': speech } : {}),
+    ...(disabled ? {} : { 'data-tip': '' }),
   })
 }
