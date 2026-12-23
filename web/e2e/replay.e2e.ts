@@ -240,7 +240,7 @@ test.describe('a hostile page in a replay', () => {
   test('is not served to a tab of its own', async ({ page }) => {
     await open(page, `${TEST}&retry=2&replay=0`)
     const address = await shown(page).getAttribute('src')
-    const answer = await page.goto(`/${address}`)
+    const answer = await page.goto(address ?? '')
     expect(answer?.status()).toBe(403)
     expect(answer?.headers()['content-type']).toContain('application/problem+json')
   })

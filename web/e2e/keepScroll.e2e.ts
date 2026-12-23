@@ -5,6 +5,7 @@ import { RUN } from './pages'
 const TEST = `/run/${RUN}?tab=tests&test=ea9c3f6d3e0c34f917334f1b7ab7a895`
 const INSIGHTS = `/run/${RUN}?tab=insights`
 const HEIGHT = 620
+const TWO_PANES = 'a wide window scrolls the list and the open insight, never the page'
 
 const open = async (page: Page, place: string) => {
   await page.goto(at(place))
@@ -78,25 +79,28 @@ test.describe('the scroll of the page', () => {
     }
   })
 
-  test('starts at the top of another tab and returns to its place on back', async ({ page }) => {
+  test('starts at the top of another tab and returns to its place on back', async ({ page }, info) => {
+    test.skip(info.project.name !== '390x844', TWO_PANES)
     await open(page, INSIGHTS)
-    await scrollToExactly(page, 400)
-    await page.evaluate((place) => (location.hash = place), `/run/${RUN}?tab=artifacts`)
+    await scrollToExactly(page, 300)
+    await page.getByRole('tab', { name: 'Artifacts' }).dispatchEvent('click')
     await expect.poll(() => offset(page)).toBe(0)
     await page.goBack()
-    await expect.poll(() => offset(page)).toBe(400)
+    await expect.poll(() => offset(page)).toBe(300)
   })
 
-  test('returns to its place when the reader scrolled and left within one frame', async ({ page }) => {
+  test('returns to its place when the reader scrolled and left within one frame', async ({ page }, info) => {
+    test.skip(info.project.name !== '390x844', TWO_PANES)
     await open(page, INSIGHTS)
-    await scrollToExactly(page, 200)
-    await page.evaluate((place) => {
-      document.getElementById('content')?.scrollTo({ top: 400, behavior: 'instant' })
-      location.hash = place
-    }, `/run/${RUN}?tab=artifacts`)
-    await expect(page.getByRole('tab', { name: 'Artifacts' })).toHaveAttribute('aria-selected', 'true')
+    await scrollToExactly(page, 100)
+    const artifacts = page.getByRole('tab', { name: 'Artifacts' })
+    await artifacts.evaluate((tab: HTMLElement) => {
+      document.getElementById('content')?.scrollTo({ top: 300, behavior: 'instant' })
+      tab.click()
+    })
+    await expect(artifacts).toHaveAttribute('aria-selected', 'true')
     await expect.poll(() => offset(page)).toBe(0)
     await page.goBack()
-    await expect.poll(() => offset(page)).toBe(400)
+    await expect.poll(() => offset(page)).toBe(300)
   })
 })
