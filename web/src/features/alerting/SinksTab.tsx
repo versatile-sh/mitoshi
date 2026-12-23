@@ -4,21 +4,22 @@ import { useConfig } from '../../app/config'
 import { href, replaceHash } from '../../app/route'
 import { plural } from '../../lib/format'
 import { useMedia } from '../../lib/media'
-import { useNow } from '../../lib/now'
-import { Badge, Cell, CodeBlock, Empty, Icon, Note, RelativeTime } from '../../ui'
+import { Badge, Cell, CodeBlock, Empty, Note } from '../../ui'
 import { SinkMark } from '../integrations/Brand'
 import { STACKED } from '../run/Detail'
 import { Fact } from '../settings/Setting'
 import { Group } from '../settings/Sheet'
 import { AddButton } from './AddButton'
 import { useRecentAlertsQuery } from './api'
+import { AsYaml } from './AsYaml'
 import { sinkLine } from './derive'
 import { ListRow } from './ListRow'
-import { newHref, openHref, useOpenAt } from './openAt'
+import { newHref, openHref, useOpenAt, useRowInView } from './openAt'
 import { Side } from './Side'
-import { AsYaml, SinkFacts } from './SinkFacts'
+import { SinkFacts } from './SinkFacts'
 import { firstRow, SinkPanel, useNewKind, useUnsavedSinks } from './SinkPanel'
-import { NOTHING_SENT, Said, SinkTest } from './SinkTest'
+import { NOTHING_SENT, SinkTest } from './SinkTest'
+import { Told } from './Told'
 import type { AlertingView, AlertSink, Delivery } from './types'
 import { useReason } from './useReason'
 
@@ -39,19 +40,9 @@ const slackWay = {
 }
 
 const Lately = ({ s, last, unsaved }: { s: AlertSink; last: Delivery | undefined; unsaved: boolean }) => {
-  const now = useNow(60_000)
   if (unsaved) return <span className="st-pending">Not saved</span>
   if (!s.enabled) return <Badge tone="warn">Not ready</Badge>
-  if (!last) return null
-  const sent = last.outcome === 'sent'
-  return (
-    <span className="al-said">
-      <Icon name={sent ? 'check' : 'x'} size={14} className={sent ? 'is-ok' : 'is-bad'} />
-      <span>
-        {sent ? 'Sent' : 'Failed'} <RelativeTime at={last.at} now={now} />
-      </span>
-    </span>
-  )
+  return last ? <Told d={last} short /> : null
 }
 
 type ReaderProps = {
@@ -78,7 +69,7 @@ const Reader = ({ s, last, why, may, picked, onClose, onSent }: ReaderProps) => 
         may ? (
           <SinkTest s={s} last={last} onSent={onSent} />
         ) : (
-          <Fact label="Last message">{last ? <Said d={last} /> : NOTHING_SENT}</Fact>
+          <Fact label="Last message">{last ? <Told d={last} /> : NOTHING_SENT}</Fact>
         )
       }
     />
@@ -117,6 +108,7 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
   const unsaved = useUnsavedSinks(view.sinks)
   const reason = useReason(view, TAB)
   const { sinks, edit } = view
+  useRowInView(at.id)
   const editable = edit !== undefined && reason === ''
   const none = sinks.length === 0
   const picked = sinks.find((s) => s.id === at.id)

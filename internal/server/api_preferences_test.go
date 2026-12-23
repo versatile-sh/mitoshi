@@ -127,6 +127,28 @@ func TestPreferencesRejectBadRequests(t *testing.T) {
 	}
 }
 
+func TestPreferencesKeepBoards(t *testing.T) {
+	t.Parallel()
+	const mine = `{"org":"o","favourites":[],"boards":{"open":"mine","list":[{"id":"mine","name":"Mine","root":{"dir":"row","size":1,"parts":[{"id":"a","panel":"cost","size":0.4},{"id":"b","panel":"repos","repo":"o/web","folded":true,"size":0.6}]}}]}}`
+	f := newSSOFixture(t)
+	alice := f.signIn(t, "alice", []string{"platform"}, "alice")
+	preferencesOf(t, f.putPreferences(alice, mine))
+	read := f.get(preferencesURL, alice)
+	if !strings.Contains(read.Body.String(), mine[len(`{"org":"o","favourites":[],`):len(mine)-1]) {
+		t.Fatalf("read back = %s", read.Body.String())
+	}
+	if p := preferencesOf(t, f.putPreferences(alice, sampleDoc)); p.Boards.Count() != 1 || p.Boards.Open != "mine" {
+		t.Fatalf("a client that knows no boards dropped them: %+v", p)
+	}
+	if p := preferencesOf(t, f.putPreferences(alice, `{"favourites":[],"boards":{"list":[]}}`)); p.Boards.Count() != 0 {
+		t.Fatalf("the boards were not removed: %+v", p)
+	}
+	bad := f.putPreferences(alice, `{"boards":{"list":[{"id":"mine","name":"","root":{"id":"a","panel":"cost","size":1}}]}}`)
+	if bad.Code != http.StatusUnprocessableEntity || !strings.Contains(bad.Body.String(), "boards.list[0].name") {
+		t.Fatalf("a board without a name: %d %s", bad.Code, bad.Body.String())
+	}
+}
+
 func TestPreferencesPutNeedsJSONAndAnAllowedOrigin(t *testing.T) {
 	t.Parallel()
 	f := newSSOFixture(t)

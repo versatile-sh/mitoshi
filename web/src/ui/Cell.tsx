@@ -1,7 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { panelParam } from '../lib/panelLink'
+import { panelParam, useLarge } from '../lib/panelLink'
 import { PanelHead, type SeeAll } from './PanelHead'
 import { PanelMenu, type PanelAction } from './PanelMenu'
+import { isLeftOut, usePanelPlace } from './PanelPlace'
+import { Restore, restoreOnEscape } from './Restore'
 import { RunPanelMenu, type PanelTools } from './RunPanelMenu'
 
 export type PanelSize = 's' | 'm' | 'l' | 'fill' | 'grow'
@@ -46,38 +48,52 @@ export const Cell = ({
   stale,
   busy,
   children,
-  id,
+  id: own,
 }: CellProps) => {
   const ref = useRef<HTMLElement>(null)
+  const place = usePanelPlace()
+  const id = place?.id ?? own
   const linked = id !== undefined && panelParam() === id
+  const large = useLarge(place ? undefined : id)
   useEffect(() => {
     if (linked) ref.current?.scrollIntoView({ block: 'nearest' })
   }, [linked])
+  if (isLeftOut(place, own)) return null
   const tools = id ? (
     menu ? (
       <RunPanelMenu id={id} title={title} target={ref} tools={menu} />
     ) : (
-      <PanelMenu id={id} title={title} target={ref} data={data} more={more}>
-        {children}
-      </PanelMenu>
+      <PanelMenu id={id} title={title} target={ref} data={data} more={more} />
     )
   ) : undefined
   return (
     <section
       ref={ref}
       id={id}
-      data-panel-size={size}
+      data-panel-size={place || large ? 'fill' : size}
       data-panel-reason={reason}
+      data-large={large ? '' : undefined}
+      onKeyDown={large ? restoreOnEscape : undefined}
       className={`cell cell-${span}${scroll ? ' cell-scroll' : ''}${linked ? ' is-linked' : ''}${busy ? ' is-busy' : ''}`}
       aria-labelledby={id ? `${id}-title` : undefined}
     >
       <PanelHead
         id={id}
         title={title}
+        about={place?.about}
         info={info}
         meta={meta}
         metaReserve={metaReserve}
-        actions={actions}
+        actions={
+          large ? (
+            <>
+              {actions}
+              <Restore panel={ref} />
+            </>
+          ) : (
+            actions
+          )
+        }
         seeAll={seeAll}
         menu={tools}
         stale={stale ?? false}

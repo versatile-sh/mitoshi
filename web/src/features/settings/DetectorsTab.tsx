@@ -6,32 +6,18 @@ import { Button, Switch } from '../../ui'
 import { refreshAlerting, useAlertEffectQuery } from '../alerting/api'
 import { categoryLabel } from '../alerting/derive'
 import { effectText } from '../alerting/effect'
-import { DraftBox, EffectBox } from '../alerting/Preview'
+import { TriedBox } from '../alerting/TriedRuns'
 import { categories, type Effect } from '../alerting/types'
-import { draftStore } from './drafts'
-import {
-  detectorPatch,
-  shownThresholds,
-  shownValue,
-  thresholdError,
-  thresholdText,
-  type DetectorDraft,
-  type DetectorRow,
-  type SettingsDoc,
-  type SettingsPatch,
-  type Threshold,
-} from './model'
+import { useTried } from '../alerting/useTried'
+import { informsOnly, shownThresholds, type DetectorRow, type SettingsDoc } from './model'
 import { OpenRow } from './OpenRow'
 import { SaveBar } from './SaveBar'
-import { NumberBox, Setting, Standing } from './Setting'
+import { Setting } from './Setting'
 import { useSettingAt } from './settingAnchor'
 import { Group, Sheet } from './Sheet'
+import { useThresholdDrafts, type DetectorPatch } from './thresholdDrafts'
+import { ThresholdRow } from './ThresholdRow'
 import { useSave } from './useSave'
-
-type Drafts = Record<string, DetectorDraft>
-type Patch = NonNullable<SettingsPatch['detectors']>
-
-const drafts = draftStore<Drafts>({})
 
 const OTHER = 'Other'
 
@@ -48,7 +34,7 @@ export const detectorGroups = (rows: readonly DetectorRow[]): { title: string; r
 }
 
 /** The change that puts every detector back on and every threshold to its default; empty when they all are. */
-export const resetPatch = (rows: readonly DetectorRow[]): Patch =>
+export const resetPatch = (rows: readonly DetectorRow[]): DetectorPatch =>
   Object.fromEntries(
     rows
       .filter((d) => !d.enabled || isCustom(d))
@@ -61,93 +47,37 @@ export const resetPatch = (rows: readonly DetectorRow[]): Patch =>
       ]),
   )
 
-const ThresholdRow = ({
-  d,
-  t,
-  text,
-  error,
-  disabled,
-  onText,
-}: {
+type TriedProps = {
   d: DetectorRow
-  t: Threshold
-  text: string | undefined
-  error: string | undefined
-  disabled: boolean
-  onText: (text: string | undefined) => void
-}) => {
-  const { unit, range } = thresholdText(t)
-  const saved = shownValue(t, t.value)
-  const standard = shownValue(t, t.default)
-  const shown = text ?? saved
-  const moved = text !== undefined && (text.trim() === '' ? standard : text.trim()) !== saved
-  const box = `number-${d.id}-${t.key}`
-  return (
-    <Setting
-      id={`${d.id}.${t.key}`}
-      label={t.label}
-      help={t.help}
-      htmlFor={box}
-      aside={
-        <Standing
-          error={error}
-          was={moved ? saved : undefined}
-          facts={`Default ${standard}, usual ${range}`}
-          custom={t.custom}
-          disabled={disabled}
-          onReset={() => onText(moved ? undefined : '')}
-        />
-      }
-    >
-      <NumberBox
-        id={box}
-        value={shown}
-        unit={unit}
-        step={t.integer ? 1 : 'any'}
-        invalid={Boolean(error)}
-        disabled={disabled}
-        onChange={onText}
-      />
-    </Setting>
-  )
+  change: Record<string, number | null> | undefined
+  wrong: boolean
 }
 
-const hasBudget = (d: DetectorRow, change: Record<string, number | null> | undefined): boolean =>
-  (change !== undefined && 'budget_usd' in change) ||
-  d.thresholds.some((t) => t.key === 'budget_usd' && t.value > 0)
-
-const Tried = ({
-  d,
-  effect,
-  change,
-}: {
-  d: DetectorRow
-  effect: Effect | undefined
-  change: Record<string, number | null> | undefined
-}) => (
-  <div className="st-row">
-    <div className="st-text">
-      <span className="st-name">On the last runs</span>
-      <span className="st-help">
-        {change ? 'With the numbers below, before you save them.' : 'With the numbers in force.'}
-      </span>
+const Tried = ({ d, change, wrong }: TriedProps) => {
+  const trying = useTried(d.id, change ? { detector: d.id, thresholds: change } : null, { wrong })
+  return (
+    <div className="st-row">
+      <div className="st-text">
+        <span className="st-name">On the last runs</span>
+        <span className="st-help">
+          {change ? 'With the numbers below, before you save them.' : 'With the numbers in force.'}
+        </span>
+      </div>
+      <div className="st-fact">
+        {informsOnly(d, change) ? (
+          'It informs on every run and never raises a finding.'
+        ) : (
+          <TriedBox {...trying} />
+        )}
+      </div>
     </div>
-    <div className="st-fact">
-      {d.describes && !hasBudget(d, change) ? (
-        'It informs on every run and never raises a finding.'
-      ) : change ? (
-        <DraftBox draft={{ detector: d.id, thresholds: change }} />
-      ) : effect ? (
-        <EffectBox effect={effect} counts={effect.detectors[d.id]} />
-      ) : null}
-    </div>
-  </div>
-)
+  )
+}
 
 const asideOf = (d: DetectorRow, on: boolean, effect: Effect | undefined, waiting: number): string => {
   const said = !on
     ? 'Off'
-    : d.describes && !hasBudget(d, undefined)
+    : informsOnly(d)
       ? 'Informs only'
       : effect && effect.runs.length > 0
         ? effectText(effect.detectors[d.id])
@@ -191,7 +121,7 @@ const ResetAll = ({ disabled, onReset }: { disabled: boolean; onReset: () => voi
 export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
   const dispatch = useAppDispatch()
   const saver = useSave()
-  const typed = drafts.use()
+  const numbers = useThresholdDrafts(doc.detectors, saver)
   const at = useSettingAt()?.split('.')[0]
   const [seen, setSeen] = useState<string | undefined>(undefined)
   const [open, setOpen] = useState<readonly string[]>([])
@@ -205,29 +135,9 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
     if (at && !open.includes(at)) setOpen([...open, at])
   }
   const locked = doc.writable ? '' : doc.readOnlyReason || 'This server is read only.'
-  const patch = detectorPatch(doc, typed)
-  const changesOf = (id: string): number => Object.keys(patch[id]?.thresholds ?? {}).length
-  const errorsOf = (d: DetectorRow): Record<string, string> =>
-    Object.fromEntries(
-      d.thresholds.flatMap((t) => {
-        const text = typed[d.id]?.thresholds[t.key]
-        const error =
-          (text === undefined ? '' : thresholdError(t, text)) ||
-          saver.errors[`detectors.${d.id}.thresholds.${t.key}`]
-        return error ? [[t.key, error]] : []
-      }),
-    )
-  const changes = doc.detectors.reduce((n, d) => n + changesOf(d.id), 0)
-  const wrongOf = (d: DetectorRow): number => Object.keys(errorsOf(d)).length
-  const wrong = doc.detectors.reduce((n, d) => n + wrongOf(d), 0)
-  const type = (id: string, key: string, text: string | undefined) => {
-    saver.touch(`detectors.${id}.thresholds.${key}`)
-    drafts.edit((all) => {
-      const { [key]: _, ...rest } = all[id]?.thresholds ?? {}
-      return { ...all, [id]: { thresholds: text === undefined ? rest : { ...rest, [key]: text } } }
-    })
-  }
-  const send = async (detectors: Patch): Promise<boolean> => {
+  const changes = numbers.changes(doc.detectors)
+  const wrong = numbers.wrong(doc.detectors)
+  const send = async (detectors: DetectorPatch): Promise<boolean> => {
     const ok = await saver.save({ detectors })
     if (ok) void refreshAlerting(dispatch)
     return ok
@@ -238,10 +148,10 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
     setFlip(null)
   }
   const save = async () => {
-    if (changes > 0 && wrong === 0 && (await send(patch))) drafts.clear()
+    if (changes > 0 && wrong === 0 && (await send(numbers.patch))) numbers.forget(doc.detectors)
   }
   const reset = async () => {
-    if (await send(resetPatch(doc.detectors))) drafts.clear()
+    if (await send(resetPatch(doc.detectors))) numbers.forget(doc.detectors)
   }
   const disabled = locked !== '' || saver.saving
   return (
@@ -259,7 +169,7 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
           {...(saver.problem ? { problem: saver.problem.detail || saver.problem.title } : {})}
           onDiscard={() => {
             saver.touch(...Object.keys(saver.errors))
-            drafts.clear()
+            numbers.forget(doc.detectors)
           }}
         />
       }
@@ -268,7 +178,8 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
         <Group key={g.title} title={g.title}>
           {g.rows.map((d) => {
             const on = flip?.id === d.id ? flip.on : d.enabled
-            const errors = errorsOf(d)
+            const errors = numbers.errors(d)
+            const wrongHere = numbers.wrong([d])
             const shown = shownThresholds(d)
             return (
               <OpenRow
@@ -291,25 +202,25 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
                   />
                 }
                 aside={
-                  wrongOf(d) > 0 ? (
+                  wrongHere > 0 ? (
                     <span className="st-bad" data-wrong>
-                      {plural(wrongOf(d), 'value')} cannot be saved
+                      {plural(wrongHere, 'value')} cannot be saved
                     </span>
                   ) : (
-                    asideOf(d, on, effect, changesOf(d.id))
+                    asideOf(d, on, effect, numbers.changes([d]))
                   )
                 }
               >
-                <Tried d={d} effect={effect} change={patch[d.id]?.thresholds} />
+                <Tried d={d} change={numbers.patch[d.id]?.thresholds} wrong={wrongHere > 0} />
                 {shown.map((t) => (
                   <ThresholdRow
                     key={t.key}
-                    d={d}
+                    of={d.id}
                     t={t}
-                    text={typed[d.id]?.thresholds[t.key]}
+                    text={numbers.typed(d.id, t)}
                     error={errors[t.key]}
                     disabled={disabled}
-                    onText={(text) => type(d.id, t.key, text)}
+                    onText={(text) => numbers.type(d.id, t.key, text)}
                   />
                 ))}
                 {shown.length === 0 ? (

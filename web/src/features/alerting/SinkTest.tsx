@@ -1,36 +1,9 @@
-import { useNow } from '../../lib/now'
 import { toProblem } from '../../lib/problem'
-import { Button, Icon, RelativeTime } from '../../ui'
+import { Button } from '../../ui'
 import { Setting } from '../settings/Setting'
 import { useTestSinkMutation } from './api'
+import { Told } from './Told'
 import type { AlertSink, Delivery } from './types'
-
-const answer = (d: Delivery): string => {
-  const said =
-    d.outcome === 'sent'
-      ? `answered ${d.status} in ${d.ms} ms`
-      : `${d.outcome === 'dropped' ? 'not sent' : 'failed'}${d.error ? `: ${d.error}` : ''}`
-  return `${said.charAt(0).toUpperCase()}${said.slice(1)}`
-}
-
-/** What became of a message, in one line with its time. */
-export const Said = ({ d }: { d: Delivery }) => {
-  const now = useNow(60_000)
-  const sent = d.outcome === 'sent'
-  return (
-    <span className="al-said">
-      <Icon
-        name={sent ? 'check' : 'x'}
-        size={14}
-        className={sent ? 'is-ok' : 'is-bad'}
-        label={sent ? 'Sent' : 'Failed'}
-      />
-      <span>
-        {answer(d)}, <RelativeTime at={d.at} now={now} />
-      </span>
-    </span>
-  )
-}
 
 export const NOTHING_SENT = 'Nothing was sent since the server started.'
 
@@ -68,7 +41,7 @@ export const SinkTest = ({ s, last, unsaved = false, onSent }: SinkTestProps) =>
           ) : shown ? (
             <>
               {shown.event === 'test' ? null : 'Last message: '}
-              <Said d={shown} />
+              <Told d={shown} />
             </>
           ) : (
             NOTHING_SENT

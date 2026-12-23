@@ -1,9 +1,24 @@
 import { api, currentTransport } from '../../api/api'
+import { asRecord, list } from '../../model/read'
+import { readThreshold } from '../settings/model'
 import type { AlertDraft, AlertingView, Delivery, DraftEffect, Effect, RecentAlerts } from './types'
+
+/** Reads the rules and the sinks, with the thresholds of the detectors as the settings have them. */
+export const readAlerting = (view: AlertingView): AlertingView => ({
+  ...view,
+  detectors: view.detectors.map((d) => ({
+    ...d,
+    describes: asRecord(d)['describes'] === true,
+    thresholds: list(asRecord(d)['thresholds']).map(readThreshold),
+  })),
+})
 
 const alertingApi = api.injectEndpoints({
   endpoints: (b) => ({
-    alerting: b.query<AlertingView, void>({ query: () => ({ path: 'alerting' }) }),
+    alerting: b.query<AlertingView, void>({
+      query: () => ({ path: 'alerting' }),
+      transformResponse: readAlerting,
+    }),
     recentAlerts: b.query<RecentAlerts, void>({ query: () => ({ path: 'alerting/recent' }) }),
     alertEffect: b.query<Effect, void>({ query: () => ({ path: 'alerting/effect' }) }),
     draftEffect: b.query<DraftEffect, AlertDraft>({
