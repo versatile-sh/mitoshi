@@ -69,7 +69,7 @@ const draw = (repo?: string): string =>
 const words = (html: string): string => html.replaceAll(/<[^>]*>/g, ' ').replaceAll(/\s+/g, ' ')
 
 const links = (html: string): string[] =>
-  [...html.matchAll(/href="(#[^"]*)"/g)].map(([, at = '']) => decodeURIComponent(at))
+  [...html.matchAll(/href="(\/[^"]*)"/g)].map(([, at = '']) => decodeURIComponent(at))
 
 beforeEach(() => {
   answers.scope.length = 0

@@ -498,7 +498,7 @@ const OF_THIS_SERVER = /^\/(?!\/)/
 
 /** Whether an address leads to a page of the app, and not to a file, to an answer of the server or away from it. */
 export const isPage = (address: string): boolean =>
-  OF_THIS_SERVER.test(address) && parseRoute(address).name !== 'notfound'
+  OF_THIS_SERVER.test(address) && parsePlace(address).name !== 'notfound'
 
 const prQuery = (f: PrFocus): string => {
   if (!f.tab) return ''
