@@ -23,6 +23,34 @@ func configOf(t *testing.T, src string) *config.Config {
 	return c
 }
 
+func fileOf(c *config.Config) func() (*config.Config, error) {
+	return func() (*config.Config, error) { return c, nil }
+}
+
+func TestAFileReadBeforeASaveInThePageDoesNotUndoIt(t *testing.T) {
+	t.Parallel()
+	fk := &liveFake{}
+	s, _ := newSettingsServer(t, fk.hooks("mitoshi.yaml"), Options{Mode: core.ModeLocal})
+	ratio := func() float64 { return s.settings.Config().Thresholds["PAR001"]["ratio"] }
+	saved := make(chan int, 1)
+	save := func() {
+		saved <- send(s.Handler(), http.MethodPatch, "/api/settings", `{"detectors":{"PAR001":{"thresholds":{"ratio":5}}}}`).Code
+	}
+	if _, err := s.settingsH.ApplyFile(t.Context(), func() (*config.Config, error) {
+		before := configOf(t, "thresholds: {PAR001: {ratio: 2}}\n")
+		go save()
+		for end := time.Now().Add(200 * time.Millisecond); len(saved) == 0 && time.Now().Before(end); {
+			time.Sleep(time.Millisecond)
+		}
+		return before, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if code := <-saved; code != http.StatusOK || ratio() != 5 {
+		t.Fatalf("the save answered %d and the ratio is %v, want the 5 of the page", code, ratio())
+	}
+}
+
 func TestAFileIsAppliedUnderTheStoredSettings(t *testing.T) {
 	t.Parallel()
 	store := settings.WithValidation(settings.NewMemory(time.Now), settingsapi.Validators(nil))
@@ -47,7 +75,7 @@ func TestAFileIsAppliedUnderTheStoredSettings(t *testing.T) {
 		{"thresholds: {PAR001: {ratio: 2}}\n", 2, []string{"thresholds", "polling"}},
 		{"", 4, []string{"thresholds"}},
 	} {
-		ch, err := s.settingsH.ApplyFile(t.Context(), configOf(t, c.file), nil)
+		ch, err := s.settingsH.ApplyFile(t.Context(), fileOf(configOf(t, c.file)))
 		if err != nil || ratio() != c.want || !slices.Equal(ch.Changed, c.keys) {
 			t.Fatalf("%q: ratio %v, changed %v, err %v", c.file, ratio(), ch.Changed, err)
 		}
@@ -72,7 +100,7 @@ func TestAFileTheProcessCannotFollowChangesNothing(t *testing.T) {
 	}
 	s, audit := newSettingsServer(t, hooks, Options{Mode: core.ModeLocal})
 	before := s.settings.Config()
-	if _, err := s.settingsH.ApplyFile(t.Context(), configOf(t, "repos: [o/second]\ndisable: [PAR001]\n"), nil); err == nil {
+	if _, err := s.settingsH.ApplyFile(t.Context(), fileOf(configOf(t, "repos: [o/second]\ndisable: [PAR001]\n"))); err == nil {
 		t.Fatal("no error")
 	}
 	if s.settings.Config() != before || len(fk.followed) != 0 || len(audit.auditActions()) != 0 {

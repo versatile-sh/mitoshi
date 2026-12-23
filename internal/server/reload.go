@@ -63,8 +63,11 @@ func (s *Server) followConfig(ctx context.Context, act *actions, force <-chan st
 }
 
 func (s *Server) readConfig(ctx context.Context, from config.Source) {
-	next, err := from.Open()
-	ch, err := s.settingsH.ApplyFile(ctx, next, err)
+	var next *config.Config
+	ch, err := s.settingsH.ApplyFile(ctx, func() (c *config.Config, err error) {
+		next, err = from.Open()
+		return next, err
+	})
 	if err != nil {
 		s.log.Warn("the configuration was not applied, the last good one stays", "err", err.Error())
 		return

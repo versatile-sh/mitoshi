@@ -83,14 +83,10 @@ type FileChange struct {
 	Flags   []FlagWins
 }
 
-// ApplyFile puts next, the configuration as its file says now, to work without a restart; the settings a database holds still win over it.
-// When err is set, or the process cannot follow next, the last configuration stays and the settings page says why.
-func (s *Handlers) ApplyFile(ctx context.Context, next *config.Config, err error) (FileChange, error) {
-	var ch FileChange
-	var follow, unfollow []string
-	if err == nil {
-		ch, follow, unfollow, err = s.Ctl.applyFile(ctx, next)
-	}
+// ApplyFile puts the configuration that open reads to work without a restart; nothing is saved in the page meanwhile, so a file from before a save never undoes it.
+// The settings a database holds still win. When open fails, or the process cannot follow the file, the last configuration stays and the settings page says why.
+func (s *Handlers) ApplyFile(ctx context.Context, open func() (*config.Config, error)) (FileChange, error) {
+	next, ch, follow, unfollow, err := s.Ctl.applyFile(ctx, open)
 	if err != nil {
 		s.Ctl.failed(err)
 		return FileChange{}, err
@@ -106,11 +102,13 @@ func (s *Handlers) catchUp(ctx context.Context) error {
 	if s.Ctl.db != nil || s.Ctl.h.Open == nil {
 		return nil
 	}
-	next, err := s.Ctl.h.Open()
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	_, err = s.ApplyFile(ctx, next, err)
+	_, err := s.ApplyFile(ctx, func() (*config.Config, error) {
+		next, err := s.Ctl.h.Open()
+		if errors.Is(err, os.ErrNotExist) {
+			return s.Ctl.file, nil
+		}
+		return next, err
+	})
 	return err
 }
 
@@ -182,11 +180,14 @@ func (c *Ctl) noteFile(next *config.Config) FileChange {
 	return ch
 }
 
-func (c *Ctl) applyFile(ctx context.Context, next *config.Config) (ch FileChange, follow, unfollow []string, err error) {
+func (c *Ctl) applyFile(ctx context.Context, open func() (*config.Config, error)) (next *config.Config, ch FileChange, follow, unfollow []string, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if next, err = open(); err != nil {
+		return nil, ch, nil, nil, err
+	}
 	if len(c.compare(next).Changed) == 0 {
-		return c.noteFile(next), nil, nil, nil
+		return next, c.noteFile(next), nil, nil, nil
 	}
 	eff := next
 	var versions map[string]int
@@ -195,13 +196,13 @@ func (c *Ctl) applyFile(ctx context.Context, next *config.Config) (ch FileChange
 		eff, versions, err = LoadSettings(rctx, c.db.store, next, c.db.env)
 		cancel()
 		if err != nil {
-			return ch, nil, nil, errors.New("the stored settings could not be read, so the file was not applied")
+			return nil, ch, nil, nil, errors.New("the stored settings could not be read, so the file was not applied")
 		}
 	}
 	eff = c.inForce(eff)
 	if c.h.Reconfigure != nil {
 		if err := c.h.Reconfigure(eff); err != nil {
-			return ch, nil, nil, err
+			return nil, ch, nil, nil, err
 		}
 	}
 	follow, unfollow = c.followFile(next)
@@ -212,7 +213,7 @@ func (c *Ctl) applyFile(ctx context.Context, next *config.Config) (ch FileChange
 		c.db.rebase(next, versions)
 	}
 	c.put(eff)
-	return c.noteFile(next), follow, unfollow, nil
+	return next, c.noteFile(next), follow, unfollow, nil
 }
 
 func (c *Ctl) followFile(next *config.Config) (follow, unfollow []string) {
