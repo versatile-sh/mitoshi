@@ -40,6 +40,7 @@ type EditLayerProps = {
   id: string
   title: string
   repo: string | undefined
+  isEverywhere: boolean
   stage: Stage
   isFolded: boolean
   oneColumn: boolean
@@ -50,6 +51,7 @@ export const EditLayer = memo(function EditLayer({
   id,
   title,
   repo,
+  isEverywhere,
   stage,
   isFolded,
   oneColumn,
@@ -108,7 +110,14 @@ export const EditLayer = memo(function EditLayer({
             />
           </>
         ) : null}
-        <PaneMenu id={id} title={title} repo={repo} isFolded={isFolded} oneColumn={oneColumn} />
+        <PaneMenu
+          id={id}
+          title={title}
+          repo={repo}
+          isEverywhere={isEverywhere}
+          isFolded={isFolded}
+          oneColumn={oneColumn}
+        />
       </span>
     </>
   )

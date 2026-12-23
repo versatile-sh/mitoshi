@@ -226,6 +226,50 @@ export const boardParts = {
     () => import('../features/board/panels/Home'),
     (m) => m.HomePanel,
   ),
+  trends: part(
+    () => import('../features/board/panels/Trends'),
+    (m) => m.TrendsPanel,
+  ),
+  failures: part(
+    () => import('../features/board/panels/Failures'),
+    (m) => m.FailuresPanel,
+  ),
+  queue: part(
+    () => import('../features/board/panels/Queue'),
+    (m) => m.QueuePanel,
+  ),
+  cost: part(
+    () => import('../features/board/panels/Cost'),
+    (m) => m.CostPanel,
+  ),
+  delivery: part(
+    () => import('../features/board/panels/Delivery'),
+    (m) => m.DeliveryPanel,
+  ),
+  tests: part(
+    () => import('../features/board/panels/Tests'),
+    (m) => m.TestsPanel,
+  ),
+  results: part(
+    () => import('../features/board/panels/Results'),
+    (m) => m.ResultsPanel,
+  ),
+  interface: part(
+    () => import('../features/board/panels/Interface'),
+    (m) => m.InterfacePanel,
+  ),
+  insights: part(
+    () => import('../features/board/panels/Insights'),
+    (m) => m.InsightsPanel,
+  ),
+  tuning: part(
+    () => import('../features/board/panels/Tuning'),
+    (m) => m.TuningPanel,
+  ),
+  extensions: part(
+    () => import('../features/board/panels/Extensions'),
+    (m) => m.ExtensionPanel,
+  ),
 }
 export const WorkflowFileView = part(
   () => import('../features/workflows/WorkflowFileView'),
@@ -290,7 +334,7 @@ const tabCode = (route: Route): Loaded[] => {
 const besideOf = (route: Route): Loaded[] => {
   switch (route.name) {
     case 'overview':
-      return [Dashboard, BoardActions, EditTools, ...Object.values(boardParts)]
+      return [Dashboard, BoardActions, EditTools, boardParts.home]
     case 'repo':
     case 'runs':
     case 'prs':

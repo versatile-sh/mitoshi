@@ -1,6 +1,6 @@
 import { memo, startTransition, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { MAX_PANES, panesOf, type Node } from '../../lib/board'
-import { createTurns } from '../../lib/turns'
+import { afterPause, createTurns } from '../../lib/turns'
 import {
   Button,
   Dialog,
@@ -13,13 +13,15 @@ import {
   tabIds,
   type PanelPlace,
 } from '../../ui'
-import { groups, matching, panelsOf, type GroupId, type Listed } from './catalog'
+import type { GroupId } from './catalog'
+import { matching, onlyOf, panelsOf, useGroups, type Listed } from './known'
 import { PanelBody } from './PanelBody'
 import { replaceDraft } from './session'
 import { added } from './steps'
 import './gallery.css'
 
 const BASE = 'board-gallery'
+const PASSED_BY_MS = 250
 
 const add = ({ id, title }: Listed): void =>
   replaceDraft(
@@ -27,7 +29,7 @@ const add = ({ id, title }: Listed): void =>
     () => `${title} added`,
   )
 
-const inTurn = createTurns()
+const inTurn = createTurns(undefined, afterPause(PASSED_BY_MS))
 
 const useTurn = (): boolean => {
   const [hasTurn, setTurn] = useState(false)
@@ -40,9 +42,12 @@ const useTurn = (): boolean => {
   return hasTurn
 }
 
-const Preview = ({ panel: { id, shape, draws } }: { panel: Listed }) => {
+const Preview = ({ panel: { id, shape, title, titled } }: { panel: Listed }) => {
   const isDrawn = useTurn()
-  const place = useMemo<PanelPlace>(() => ({ id: `gallery-${id}`, only: draws, actions: [] }), [id, draws])
+  const place = useMemo<PanelPlace>(
+    () => ({ id: `gallery-${id}`, only: onlyOf(id), title: titled ? undefined : title, actions: [] }),
+    [id, title, titled],
+  )
   return (
     <div className="board gallery-view" data-shape={shape} inert>
       {isDrawn ? (
@@ -105,6 +110,7 @@ const Shown = ({ root, said, onClose }: ShownProps) => {
   const times = useMemo(() => timesOf(root), [root])
   const count = panesOf(root).length
   const isFull = count >= MAX_PANES
+  const groups = useGroups()
   const ids = tabIds(BASE, group)
   return (
     <div className="gallery">

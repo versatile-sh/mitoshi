@@ -587,14 +587,7 @@ export const allowlist: Allow[] = [
   {
     file: 'src/features/board/board.css',
     rule: 'min-height-zero',
-    selector: '.board:not([data-column]) .board-content > :is(.cell, .stat, .ci-metrics)',
-    reason:
-      'A panel of the board is exactly as tall as its place, which never gets smaller than the least room of its kind; its body scrolls.',
-  },
-  {
-    file: 'src/features/board/board.css',
-    rule: 'min-height-zero',
-    selector: '.board-content > .ci-metrics, .board-pane .stat-tiles',
+    selector: '.board:not([data-column]) .board-content :is(.cell, .stat)',
     reason:
       'A panel of the board is exactly as tall as its place, which never gets smaller than the least room of its kind; its body scrolls.',
   },
@@ -616,6 +609,13 @@ export const allowlist: Allow[] = [
     rule: 'min-height-zero',
     selector: '.board-pane .stat > .spark',
     reason: 'The curve of a figure is a drawing without text that takes the height that is left.',
+  },
+  {
+    file: 'src/features/board/board.css',
+    rule: 'clip-fixed-size',
+    selector: '.board:not([data-column]) .cell-head > .cell-meta',
+    reason:
+      'What is said beside the title of a panel is left out whole when it has no room there: it moves to a second line, which is not shown.',
   },
   {
     file: 'src/features/board/gallery.css',

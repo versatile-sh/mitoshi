@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { Button, Cell, Empty, isModalOpen } from '../../ui'
 import { Board } from '../board/Board'
 import { EDIT_HELP } from '../board/EditLayer'
 import { useHomeBoard } from '../board/home'
+import { noteExtensions } from '../board/known'
 import { redraft, showGallery, undoDraft, useDraft } from '../board/session'
+import { useExtensionParts } from '../extensions/parts'
 import type { PanelSpec } from './types'
 
 const isTyped = (at: EventTarget | null): boolean =>
@@ -25,6 +27,16 @@ const useUndoKey = (on: boolean): void =>
     [on],
   )
 
+const useAddedPanels = (): void => {
+  const { panels } = useExtensionParts()
+  useLayoutEffect(
+    function noteTheAddedPanels() {
+      noteExtensions(panels)
+    },
+    [panels],
+  )
+}
+
 const Nothing = () => (
   <Cell title="Dashboard" size="fill">
     <Empty title="No panel yet">
@@ -43,6 +55,7 @@ export const Dashboard = ({ panels }: { panels: readonly PanelSpec[] }) => {
   const isEdited = draft !== null
   const shown = draft ? draft.root : root
   useUndoKey(isEdited)
+  useAddedPanels()
   return (
     <>
       {shown ? (

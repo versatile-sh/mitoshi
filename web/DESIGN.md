@@ -319,7 +319,9 @@ The Dashboard tab is a board (`src/features/board`): panels side by side that al
 - **Maximise** covers the board with one panel until Escape or Restore; a double click on its head does the same. **Minimise** leaves a bar with its name. A panel that is covered or minimised asks for no data (`Activity`).
 - **Under 52rem of width the board is one column**, two figures to a row, and only the page scrolls.
 - **A panel of a page is a panel of a board** through its place (`PanelPlaceProvider`): the `Cell` or `Stat` in it takes the name of the place, fills it, names the repository it is held to, and its menu starts with what the board does with it. A component that draws several panels draws the one that is meant. `HeldRepoProvider` lets every hook inside answer for that one repository.
-- **The catalogue** (`catalog.ts`) names every panel and the question it answers; `boardParts` in `src/app/pages.ts` holds the code that draws them, one piece for each page they come from.
+- **The catalogue** (`catalog.ts`) has every panel of the pages across repositories, each with a name that no other panel has and the question it answers; `known.ts` adds the ones of extensions. `boardParts` in `src/app/pages.ts` holds the code that draws them, one piece for each page they come from.
+- **A panel says which filter it does not follow** (`leftOutOf` in `catalog.ts`): the filter with a line through it stands in its head, and its tooltip names what is left out, so nobody takes its figures for the filtered ones.
+- **A bar of a ranking is a link on a board** when a tick on its own page would filter the list beside it, because that list is not here: it opens the page with the filter.
 - An age in a narrow column is `Age` (`5m`, `3h`, `2d` in a `time` element, spelled out for a screen reader).
 
 **Edit** is the one button at the end of the tabs. It changes what a press on a panel does, never where the panel is.
