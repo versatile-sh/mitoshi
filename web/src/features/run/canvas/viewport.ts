@@ -43,6 +43,13 @@ export const zoomAt = (v: View, at: { x: number; y: number }, factor: number, li
   return { x: at.x - ((at.x - v.x) * z) / v.z, y: at.y - ((at.y - v.y) * z) / v.z, z }
 }
 
+/** The view a share of the way from one to another. */
+export const between = (from: View, to: View, share: number): View => ({
+  x: from.x + (to.x - from.x) * share,
+  y: from.y + (to.y - from.y) * share,
+  z: from.z + (to.z - from.z) * share,
+})
+
 /** Moves a view back just enough that part of the picture stays on the stage. */
 export const heldView = (v: View, content: Area, stage: Area): View => {
   const w = content.width * v.z
@@ -68,6 +75,13 @@ export const revealView = (v: View, part: Rect, stage: Area, pad = 24): View => 
   const dy = shift(v.y + part.y * v.z, part.height * v.z, stage.height, pad)
   return dx === 0 && dy === 0 ? v : { x: v.x + dx, y: v.y + dy, z: v.z }
 }
+
+/** Whether a part of the picture, or a corner of it, is on the stage. */
+export const isSeen = (v: View, { x, y, width, height }: Rect, stage: Area): boolean =>
+  v.x + x * v.z < stage.width &&
+  v.y + y * v.z < stage.height &&
+  v.x + (x + width) * v.z > 0 &&
+  v.y + (y + height) * v.z > 0
 
 /** How much of a node can still be read at a scale: all of it, not the times of a matrix, or names and strips only. */
 export type Detail = 'all' | 'most' | 'names'
