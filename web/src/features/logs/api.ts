@@ -1,7 +1,8 @@
 import { api, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange, type TimeRange } from '../../app/range'
 import { useActiveOrg } from '../workspace/org'
-import { readLogSearch, type LogSearch } from './types'
+import { aroundIn, type LineAt } from './around'
+import { readAround, readLogLines, readLogSearch, type LinesAround, type LogSearch } from './types'
 
 export const LOG_LIMIT = 1000
 
@@ -17,10 +18,16 @@ export const logsApi = api.injectEndpoints({
       transformResponse: (body: unknown) => readLogSearch(body),
       providesTags: ['Live'],
     }),
+    linesAround: b.query<LinesAround, LineAt>({
+      query: (params) => ({ path: 'logs/around', params }),
+      transformResponse: (body: unknown, _, at) =>
+        Array.isArray(body) ? aroundIn(readLogLines(body), at) : readAround(body),
+      keepUnusedDataFor: 300,
+    }),
   }),
 })
 
-export const { useLogSearchQuery } = logsApi
+export const { useLinesAroundQuery, useLogSearchQuery } = logsApi
 
 /** What the lines of a query are asked with. */
 export const logsArg = (query: string, time: TimeRange, org: string): LogsArg => ({

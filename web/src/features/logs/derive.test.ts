@@ -286,6 +286,12 @@ describe('runOf', () => {
     expect(to).toContain('9')
     expect(to).not.toBe(runOf(line({ attempt: 1, job_id: 9 })))
   })
+
+  it('leads to the line in the log of the job where its number is known', () => {
+    expect(runOf(line({ job_id: 9, n: 88 }))).toMatch(/\?tab=jobs&job=9&line=88&pane=logs$/)
+    expect(runOf(line({ job_id: 9 }), 90)).toContain('line=90')
+    expect(runOf(line({ job_id: 9 }))).not.toContain('line=')
+  })
 })
 
 describe('splitFacet', () => {
