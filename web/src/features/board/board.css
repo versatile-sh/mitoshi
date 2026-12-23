@@ -22,7 +22,7 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
-  contain: size layout style;
+  contain: layout style;
   container: pane page / size;
 }
 .board[data-column] > .board-pane {
@@ -72,6 +72,9 @@
 }
 .board-line[data-dir='column'] {
   cursor: row-resize;
+}
+.board-line[data-crossing] {
+  cursor: move;
 }
 .board-line:is(:hover, [data-pulled])::after {
   opacity: 0.55;
@@ -133,7 +136,6 @@
     flex: 0 1 auto;
     max-inline-size: none;
     max-block-size: 1lh;
-    min-block-size: 0;
     overflow: hidden;
     white-space: normal;
     writing-mode: vertical-rl;
@@ -266,7 +268,6 @@
 }
 .board:not([data-column]) .board-content > .cell > .cell-body {
   flex: 1 1 0;
-  min-block-size: 0;
   max-block-size: 100%;
   overflow-y: auto;
 }
@@ -287,8 +288,10 @@
   flex: none;
   order: 0;
 }
-.board-pane .hm-chart {
+.board:not([data-column]) > .board-pane,
+.board:not([data-column]) > .board-pane .hm-chart {
   --chart-plot: 2.5rem;
+  --chart-plot-tall: 6rem;
 }
 .board-pr {
   color: var(--ok);
@@ -366,6 +369,9 @@
   }
 }
 
+.board-cancel {
+  min-inline-size: 7.75rem;
+}
 .board-drop {
   color: var(--danger);
 }
@@ -373,8 +379,13 @@
   margin-inline-end: var(--space-1);
   color: var(--muted);
 }
-@container main (max-width: 40rem) {
+@container main (max-width: 52rem) {
   .board-tools > .tip-anchor {
     display: none;
+  }
+}
+@container main (max-width: 40rem) {
+  .board-cancel {
+    min-inline-size: 0;
   }
 }
