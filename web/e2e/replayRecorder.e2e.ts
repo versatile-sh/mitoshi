@@ -79,6 +79,15 @@ const attemptsOf = async (page: Page): Promise<Part[]> => {
   return files
 }
 
+/** Makes the browser tell the times of its requests `ms` later, as it does on a busy machine. */
+const tellTimesLate = (ms: number) => {
+  globalThis.PerformanceObserver = class extends PerformanceObserver {
+    constructor(tell: PerformanceObserverCallback) {
+      super((list, observer) => void setTimeout(() => tell(list, observer), ms))
+    }
+  }
+}
+
 const runTest = async (page: Page, url: string, body: () => void, options?: object, retries = 0) => {
   await page.goto(`${url}/runner`)
   if (options) await page.evaluate((given) => MitoshiReplay.cypress(given), options)
@@ -148,6 +157,35 @@ test.describe('the recorder of a browser test', () => {
       const cart = lines.find((l) => l.type === 'request' && String(l['url']).endsWith('/api/cart'))
       expect(cart).toMatchObject({ status: 200, size: 169, timing: { tls: -1 } })
     }
+    site.close()
+  })
+
+  test('waits for the times of a request that come late', async ({ page }) => {
+    const site = await serveSite()
+    await page.addInitScript(tellTimesLate, 400)
+    await runTest(page, site.url, checkout, {})
+    const [file] = await attemptsOf(page)
+    const lines = linesOf(file?.text ?? '')
+    expect(askedIn(lines)).toEqual(expect.arrayContaining(['GET /api/cart', 'GET /api/offers']))
+    expect(repeated(askedIn(lines))).toEqual([])
+    const cart = lines.find((l) => l.type === 'request' && String(l['url']).endsWith('/api/cart'))
+    expect(cart).toMatchObject({ status: 200, size: 169 })
+    site.close()
+  })
+
+  test('takes the late times of a request it has told of for no other request', async ({ page }) => {
+    const site = await serveSite()
+    await page.addInitScript(tellTimesLate, 600)
+    await page.addInitScript({ content: `${await readFile(RECORDER, 'utf8')};MitoshiReplay.start()` })
+    await page.goto(`${site.url}/cart`)
+    await expect(page.locator('#items li')).toHaveCount(2)
+    const rest = () => page.evaluate(async () => (await MitoshiReplay.rest()) as Line[])
+    const first = askedIn(await rest())
+    await page.waitForTimeout(1_000)
+    const then = askedIn(await rest())
+    expect(first).toContain('GET /api/cart')
+    expect(then).toContain('GET /shop.css')
+    expect(repeated([...first, ...then])).toEqual([])
     site.close()
   })
 

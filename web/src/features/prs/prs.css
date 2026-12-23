@@ -156,6 +156,8 @@
 }
 .pr-wf-head :is(a, .route-link) {
   font-size: var(--text-meta);
+}
+.pr-wf-head :is(a, .route-link):not(.goes) {
   text-decoration: none;
 }
 .pr-wf-head :is(a, .route-link):hover {

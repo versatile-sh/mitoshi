@@ -57,6 +57,7 @@ export {
   type TextFieldType,
   type TextareaProps,
 } from './Field'
+export { firstField } from './firstField'
 export { NoAccess, type NoAccessProps } from './NoAccess'
 export { Delta, type DeltaProps } from './Delta'
 export { RepoName } from './RepoName'

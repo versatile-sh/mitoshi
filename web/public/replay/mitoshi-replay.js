@@ -13,6 +13,7 @@
     events: 2_000,
     drawing: 2_000_000,
     time: 8_000,
+    patience: 2_000,
   }
   const CARD = ['number', 'csc', 'exp', 'exp-month', 'exp-year', 'name'].map((part) => `cc-${part}`)
   const SECRET = [
@@ -138,6 +139,7 @@
     const masks = [].concat(options.mask ?? []).join(',')
     const events = []
     const calls = []
+    const untimed = []
     const own = new Map()
     const loaded = new Set()
     const asked = new Set()
@@ -214,7 +216,9 @@
       if (/^(fetch|xmlhttprequest)$/.test(entry.initiatorType)) {
         const mine = own.get(entry.name) ?? 0
         if (mine > 0) return void own.set(entry.name, mine - 1)
-        const call = calls.find((one) => one.url === entry.name && !one.timing)
+        const start = view.performance.timeOrigin + entry.startTime
+        const off = (one) => Math.abs(one.at - start)
+        const [call] = [...untimed, ...calls].filter((one) => one.url === entry.name && !one.timing).sort((a, b) => off(a) - off(b))
         if (call) return void Object.assign(call, { timing: timingOf(entry) }, sizesOf(entry))
       }
       push({
@@ -573,8 +577,10 @@
     }
 
     const news = (last = false) => {
-      const ready = calls.filter((call) => last || (call.done && (call.timing || now() - call.at - call.duration > 200)))
+      const ready = calls.filter((call) => last || (call.done && (call.timing || now() - call.at - call.duration > limits.patience)))
       for (const call of ready) calls.splice(calls.indexOf(call), 1)
+      untimed.push(...ready.filter((call) => !call.timing))
+      untimed.splice(0, untimed.length - limits.events)
       const requests = ready.map(({ done, ...call }) => ({ ...call, duration: call.duration ?? now() - call.at }))
       const lost = dropped > 0 ? [{ type: 'cut', part: 'console' }] : []
       dropped = 0

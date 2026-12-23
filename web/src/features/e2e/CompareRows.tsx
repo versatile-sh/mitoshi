@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { Badge, Button, Icon, Table, Td, Th, Tooltip, type Tone } from '../../ui'
 import { Caret } from '../run/Caret'
-import { amount, groupInfo, groupTitle, type GroupId, type TestGroup } from './compareDerive'
+import { amount, baseOf, groupInfo, groupTitle, type GroupId, type TestGroup } from './compareDerive'
 import type { ComparedTest, RunComparison } from './compareTypes'
 import { outcomeLabel, suiteOf } from './derive'
 import { marksOf, OutcomeIcon, PicturesMark, RowGo, TestLine, TestMarks, Took } from './parts'
@@ -50,7 +50,7 @@ const HereIcon = ({ test, quiet }: { test: ComparedTest; quiet: boolean }) =>
 
 const markedTest = (t: ComparedTest, group: GroupId) => ({
   broken: t.broken,
-  failure: t.failure === group ? null : t.failure,
+  failure: t.failure === group || (t.failure === 'unknown' && group === 'added') ? null : t.failure,
   flaky_reasons: group.startsWith('flaky')
     ? t.flaky_reasons.filter((r) => r !== 'retry_in_run')
     : t.flaky_reasons,
@@ -82,9 +82,10 @@ type RowProps = {
   open: boolean
   pictures: number
   places: Places
+  base: string
 }
 
-const ComparedRow = ({ test: t, group, to, open, pictures, places }: RowProps) => {
+const ComparedRow = ({ test: t, group, to, open, pictures, places, base }: RowProps) => {
   const marked = markedTest(t, group)
   const more = extras(t, group)
   return (
@@ -100,7 +101,7 @@ const ComparedRow = ({ test: t, group, to, open, pictures, places }: RowProps) =
             meta={[
               t.spec,
               t.project,
-              ...marksOf(marked)
+              ...marksOf(marked, base)
                 .slice(MARKS)
                 .map((m) => m.label),
             ]
@@ -109,7 +110,7 @@ const ComparedRow = ({ test: t, group, to, open, pictures, places }: RowProps) =
             error={t.error}
           >
             <span className="e2e-signs">
-              <TestMarks test={marked} max={MARKS} />
+              <TestMarks test={marked} base={base} max={MARKS} />
               {more.map((x) => (
                 <Badge key={x.label} tone="neutral" title={x.tip}>
                   {x.label}
@@ -140,7 +141,7 @@ type GroupProps = {
   size: number
   room: number
   onSize: (size: number) => void
-  branch: Pick<RunComparison, 'base_branch'>
+  branch: Pick<RunComparison, 'base_branch' | 'runs'>
   places: Places
   to: (t: ComparedTest) => string
   shown: string | undefined
@@ -233,6 +234,7 @@ const Group = ({ branch, places, to, shown, pictures, ...paged }: GroupProps) =>
                 open={t.id === shown && t.outcome !== null}
                 pictures={pictures(t.id)}
                 places={places}
+                base={baseOf(branch, t.framework)}
               />
             ))}
             <Rest {...paged} />

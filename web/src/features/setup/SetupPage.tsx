@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { withAsking } from '../../api/quiet'
+import { useConfig } from '../../app/config'
 import { serverRunning, useCreateManifestMutation, useSetupInfoQuery } from './api'
 import {
   checkNoteOf,
@@ -20,7 +21,11 @@ type Props = { token?: string; error?: string }
 
 /** The first-run setup page: reads where the server is in the setup, walks the person through the owner and the GitHub App, and hands the manifest to GitHub. */
 export const SetupPage = ({ token = '', error }: Props) => {
-  const info = useSetupInfoQuery({ token }, { skip: !token, selectFromResult: withAsking })
+  const { mode } = useConfig()
+  const info = useSetupInfoQuery(
+    { token },
+    { skip: !token || mode === 'local', selectFromResult: withAsking },
+  )
   const [create, creation] = useCreateManifestMutation()
   const { reset } = creation
   const [step, setStep] = useState<ActiveStep>('owner')
@@ -37,6 +42,7 @@ export const SetupPage = ({ token = '', error }: Props) => {
     return () => removeEventListener('pageshow', restore)
   }, [reset])
 
+  if (mode === 'local') return <SetupView kind="link" problem="elsewhere" />
   if (!token) return <SetupView kind="link" problem="missing" />
   if (info.isLoading || info.isUninitialized) return <SetupView kind="loading" />
   const data = info.data

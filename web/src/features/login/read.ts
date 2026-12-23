@@ -23,9 +23,10 @@ export const readProviders = (body: unknown): AuthProvider[] =>
 export type LoginSaid = { error?: string; reason?: string; provider?: string; request?: string }
 
 const errorText: Record<string, string> = {
-  login_failed: 'Sign-in did not finish. Try again, or pick another provider.',
-  no_access: 'You signed in, but no access binding matches this account. Ask an administrator to add one.',
-  link_refused: 'That GitHub account cannot be linked to this identity. Ask an administrator for help.',
+  login_failed: 'Sign-in did not finish. Try again. If it goes on, tell an administrator.',
+  no_access: 'You signed in, but nobody gave this account access yet. Ask an administrator for it.',
+  link_refused:
+    'That GitHub account cannot be linked to your company identity. Ask an administrator for help.',
 }
 
 const notSetUp = (p: string) =>

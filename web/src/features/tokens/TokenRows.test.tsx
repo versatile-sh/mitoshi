@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
 import { SecretNotice } from './SecretNotice'
-import { TokenTable } from './TokenTable'
+import { TokenRows } from './TokenRows'
 import type { ApiToken } from './types'
 
 const now = Date.parse('2026-12-19T00:00:00Z')
@@ -25,10 +25,16 @@ const token = (over: Partial<ApiToken>): ApiToken => ({
 
 const render = (tokens: ApiToken[], showOwner = false): string =>
   renderToStaticMarkup(
-    <TokenTable tokens={tokens} now={now} busy={false} showOwner={showOwner} onRevoke={() => {}} />,
+    <TokenRows
+      label="Tokens"
+      tokens={tokens}
+      now={now}
+      showOwner={showOwner}
+      onRevoke={() => Promise.resolve('')}
+    />,
   )
 
-describe('TokenTable', () => {
+describe('TokenRows', () => {
   it('shows scopes, the last four characters, last use and the life left, never a secret', () => {
     const html = render([token({})])
     expect(html).toContain('deploy')
@@ -40,25 +46,27 @@ describe('TokenTable', () => {
     expect(html).not.toContain('mts_')
   })
 
-  it('says All for a token with no repository limit and lists the limits otherwise', () => {
-    expect(render([token({})])).toContain('>All<')
-    expect(render([token({ repos: ['acme/*'] })])).toContain('acme/*')
+  it('says which repositories a token reaches', () => {
+    expect(render([token({})])).toContain('every repository')
+    expect(render([token({ repos: ['acme/*'] })])).toContain('only acme/*')
   })
 
-  it('shows Never for a token that was not used and offers revoke only while it is active', () => {
+  it('says that a token was never used and offers to revoke only an active one', () => {
     const html = render([token({ lastUsedAt: null }), token({ id: 'r', status: 'revoked', name: 'old' })])
-    expect(html).toContain('Never')
+    expect(html).toContain('Never used')
     expect(html).toContain('Revoked')
     expect(html.match(/aria-label="Revoke /g)).toHaveLength(1)
     expect(html).toContain('aria-label="Revoke deploy"')
   })
 
-  it('names the owner in the admin view, a service account with its prefix', () => {
-    const html = render([token({}), token({ id: 's', ownerKind: 'service', owner: 'ci-bot' })], true)
-    expect(html).toContain('>Owner<')
-    expect(html).toContain('alice')
-    expect(html).toContain('sa:ci-bot')
-    expect(render([token({})])).not.toContain('>Owner<')
+  it('names the owner only where the tokens of everyone stand', () => {
+    const mine = token({ owner: 'gh|1002/bruno-costa' })
+    const machine = token({ id: 's', ownerKind: 'service', owner: 'ci-bot' })
+    const html = render([mine, machine], true)
+    expect(html).toContain('bruno-costa')
+    expect(html).not.toContain('gh|1002')
+    expect(html).toContain('Service account ci-bot')
+    expect(render([mine])).not.toContain('bruno-costa')
   })
 })
 

@@ -1,5 +1,5 @@
 import { api, currentTransport } from '../../api/api'
-import { asRecord, list } from '../../model/read'
+import { asRecord, list, str } from '../../model/read'
 import { readThreshold } from '../settings/model'
 import type { AlertDraft, AlertingView, Delivery, DraftEffect, Effect, RecentAlerts } from './types'
 
@@ -9,6 +9,7 @@ export const readAlerting = (view: AlertingView): AlertingView => ({
   detectors: view.detectors.map((d) => ({
     ...d,
     describes: asRecord(d)['describes'] === true,
+    fixed: str(asRecord(d)['fixed']),
     thresholds: list(asRecord(d)['thresholds']).map(readThreshold),
   })),
 })

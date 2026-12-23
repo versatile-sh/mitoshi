@@ -5,7 +5,7 @@ import { settingsParts } from '../../app/pages'
 import { href, type SettingsTab } from '../../app/route'
 import { useMedia } from '../../lib/media'
 import { sessionOf } from '../../shell/session'
-import { Cell, NestedPages, Page, PageBars, SectionTabs, sectionOf, Skeleton, tabIds } from '../../ui'
+import { Page, PageBars, SectionTabs, sectionOf, tabIds } from '../../ui'
 import { STACKED } from '../run/Detail'
 import { useSettingsQuery } from './api'
 import { DetectorsTab } from './DetectorsTab'
@@ -28,16 +28,13 @@ const docTabs: Record<DocTab, (props: { doc: SettingsDoc }) => ReactNode> = {
   tokens: TokensTab,
 }
 
-const ownTabs: Partial<Record<SettingsTab, (props: object) => ReactNode>> = {
+const ownTabs: Record<Exclude<SettingsTab, DocTab>, (props: object) => ReactNode> = {
   display: DisplayTab,
   cost: settingsParts.cost,
   orgs: settingsParts.orgs,
   ai: settingsParts.ai,
   integrations: settingsParts.integrations,
   extensions: settingsParts.extensions,
-}
-
-const oldTabs: Partial<Record<SettingsTab, (props: object) => ReactNode>> = {
   access: settingsParts.access,
   policy: settingsParts.policy,
   audit: settingsParts.audit,
@@ -61,31 +58,43 @@ const FromServer = ({ tab }: { tab: DocTab }) => {
   )
 }
 
-const Closed = ({ tab, who }: { tab: SettingsTab; who: SettingsReader }) => (
-  <Notice
-    tab={tab}
-    title={
-      tab === 'ai' ? 'The assistant is not set up on this server' : 'Only an administrator can open this'
-    }
-    why={
-      tab === 'ai'
-        ? 'The person who runs the server turns it on in its configuration file, under ai. Then an administrator of the organization finds its settings here.'
-        : who.isLocal
-          ? 'It belongs to a team server, where people sign in with an account. On your own machine nobody signs in.'
-          : 'Ask an administrator of this server for the admin role, or for the change you need.'
-    }
-  />
-)
+const Closed = ({ tab, who }: { tab: SettingsTab; who: SettingsReader }) => {
+  if (tab === 'ai')
+    return (
+      <Notice
+        tab={tab}
+        title="The assistant is not set up on this server"
+        why="The person who runs the server turns it on in its configuration file, under ai. Then an administrator of the organization finds its settings here."
+        guide={{ label: 'How to turn it on', slug: '18-ai-assistant', at: 'turn-it-on' }}
+      />
+    )
+  if (who.isLocal)
+    return (
+      <Notice
+        tab={tab}
+        title="Only a team server has this"
+        why="There people sign in with an account. On your own machine nobody signs in, so there is nothing to set here."
+        guide={{ label: 'What a team server is', slug: '06-team-server' }}
+      />
+    )
+  return (
+    <Notice
+      tab={tab}
+      title="Only an administrator can open this"
+      why="Ask an administrator of this server for the admin role, or for the change you need."
+    />
+  )
+}
 
 const Body = ({ tab, who }: { tab: SettingsTab; who: SettingsReader }) => {
   if (!maySeeTab(settingsTabInfo(tab), who)) return <Closed tab={tab} who={who} />
   if (isDocTab(tab)) return <FromServer tab={tab} />
   const Own = ownTabs[tab]
-  return Own ? (
+  return (
     <Suspense fallback={<Notice tab={tab} loading />}>
       <Own />
     </Suspense>
-  ) : null
+  )
 }
 
 /** Settings of this server and this browser, one section per concern: each opens in the same layout and says why when the person may not use it. */
@@ -95,7 +104,6 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
   const sections = settingsSectionsFor(who, tab)
   const stacked = useMedia(STACKED)
   const ids = tabIds('settings', sectionOf(sections, tab))
-  const Old = maySeeTab(settingsTabInfo(tab), who) ? oldTabs[tab] : undefined
   return (
     <Page
       title="Settings"
@@ -114,25 +122,9 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
           }}
         />
       </PageBars>
-      {Old ? (
-        <div className="st-panel fill-host" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
-          <NestedPages value>
-            <Suspense
-              fallback={
-                <Cell title="Loading">
-                  <Skeleton lines={6} />
-                </Cell>
-              }
-            >
-              <Old />
-            </Suspense>
-          </NestedPages>
-        </div>
-      ) : (
-        <div className="st-body" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
-          <Body tab={tab} who={who} />
-        </div>
-      )}
+      <div className="st-body" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
+        <Body tab={tab} who={who} />
+      </div>
     </Page>
   )
 }

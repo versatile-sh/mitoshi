@@ -314,8 +314,7 @@
    "last_at": "2026-12-18T15:08:00.000Z",
    "last_run_id": 50322554217,
    "last_run_attempt": 1,
-   "mixed_commits": 2,
-   "quarantined": true
+   "mixed_commits": 2
   }
  ],
  "truncated": false

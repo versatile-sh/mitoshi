@@ -9,6 +9,7 @@ const report = (over: Partial<E2EReport> = {}): E2EReport => ({
   run_attempt: 1,
   runs: [e2eRun({ tests: [e2eTest({ id: 'pay' })] })],
   coverage: [],
+  base_branch: 'main',
   can_read_detail: true,
   jira: null,
   ...over,

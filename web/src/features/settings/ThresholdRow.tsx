@@ -13,6 +13,11 @@ export type ThresholdRowProps = {
   onText: (text: string | undefined) => void
 }
 
+/** What stands where the numbers of a detector would be when it has none: what it goes by, in the words of the server. */
+export const NothingToSet = ({ fixed }: { fixed: string }) => (
+  <p className="st-row muted">{['There is nothing to set.', fixed].filter(Boolean).join(' ')}</p>
+)
+
 /** One number of a detector with its unit, its default and the values that make sense. */
 export const ThresholdRow = ({ of, t, text, error, disabled, onText }: ThresholdRowProps) => {
   const { unit, range } = thresholdText(t)

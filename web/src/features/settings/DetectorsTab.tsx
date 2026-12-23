@@ -16,7 +16,7 @@ import { Setting } from './Setting'
 import { useSettingAt } from './settingAnchor'
 import { Group, Sheet } from './Sheet'
 import { useThresholdDrafts, type DetectorPatch } from './thresholdDrafts'
-import { ThresholdRow } from './ThresholdRow'
+import { NothingToSet, ThresholdRow } from './ThresholdRow'
 import { useSave } from './useSave'
 
 const OTHER = 'Other'
@@ -60,7 +60,11 @@ const Tried = ({ d, change, wrong }: TriedProps) => {
       <div className="st-text">
         <span className="st-name">On the last runs</span>
         <span className="st-help">
-          {change ? 'With the numbers below, before you save them.' : 'With the numbers in force.'}
+          {change
+            ? 'With the numbers below, before you save them.'
+            : shownThresholds(d).length > 0
+              ? 'With the numbers in force.'
+              : 'What it finds in them.'}
         </span>
       </div>
       <div className="st-fact">
@@ -223,9 +227,7 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
                     onText={(text) => numbers.type(d.id, t.key, text)}
                   />
                 ))}
-                {shown.length === 0 ? (
-                  <p className="st-row muted">It has no number to set: a failure is a failure.</p>
-                ) : null}
+                {shown.length === 0 ? <NothingToSet fixed={d.fixed} /> : null}
               </OpenRow>
             )
           })}

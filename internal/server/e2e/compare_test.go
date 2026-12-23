@@ -176,6 +176,10 @@ func TestTheComparisonAndTheFailureStatesAgree(t *testing.T) {
 			model.RunPull{}, []model.Run{runOn(1, "e2e", "push", "main", 1), runOn(2, "e2e", "push", "main", 2)},
 			map[int64]map[string]model.E2EOutcome{1: all(f), 2: all(model.E2ESkipped)}, []int64{1}, "a known, ", "main", 2,
 		},
+		"the default branch has other tests only": {
+			model.RunPull{}, []model.Run{runOn(1, "e2e", "push", "main", 1)},
+			map[int64]map[string]model.E2EOutcome{1: {"b": p}}, nil, "a unknown, ", "main", 1,
+		},
 		"nothing came before": {model.RunPull{}, nil, nil, nil, "a unknown, ", "main", 0},
 	} {
 		src := &hub{pull: c.pull, runs: c.runs}
@@ -203,6 +207,13 @@ func TestTheComparisonAndTheFailureStatesAgree(t *testing.T) {
 		}
 		if listed(got) != c.want || marks(rep) != c.want {
 			t.Errorf("%s: the comparison says %q, the tests %q, want %q", name, listed(got), marks(rep), c.want)
+		}
+		against := c.branch
+		if len(c.runs) == 0 {
+			against = ""
+		}
+		if rep.BaseBranch != against {
+			t.Errorf("%s: the tests are compared with %q, want %q", name, rep.BaseBranch, against)
 		}
 		if got.BaseBranch != c.branch || got.PullRequest != c.pull.Number || (c.base == 0) != (got.Runs[0].Base == nil) || (c.base != 0 && got.Runs[0].Base.RunID != c.base) {
 			t.Errorf("%s: comparison = %+v, base %+v", name, got, got.Runs[0].Base)

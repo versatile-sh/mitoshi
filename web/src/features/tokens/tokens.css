@@ -1,48 +1,5 @@
-.tk-stack {
-  display: grid;
-  gap: var(--space-4);
-  min-inline-size: 0;
-}
-.tk-form {
-  --fill-min: 14rem;
-  gap: var(--space-3);
-  align-items: start;
-}
-.tk-scopes {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-inline-size: 0;
-}
-.tk-scopes legend {
-  padding: 0;
-  font-size: var(--text-meta);
-}
-.tk-scope {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-}
-.tk-submit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-.tk-form > .tk-submit {
-  flex-basis: 100%;
-}
 .tk-hint {
   font-size: var(--text-meta);
-}
-.tk-nowrap {
-  white-space: nowrap;
-}
-.tk-top td {
-  vertical-align: top;
 }
 .tk-secret {
   align-items: start;
@@ -61,20 +18,4 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
   user-select: all;
-}
-.tk-table {
-  --dt-cols: minmax(10rem, 2fr) minmax(5rem, 1fr) minmax(8rem, 1.5fr) 6rem 6rem 11rem;
-  --col-gap: var(--space-4);
-}
-.tk-table.has-owner {
-  --dt-cols: minmax(9rem, 2fr) minmax(6rem, 1fr) minmax(5rem, 1fr) minmax(7rem, 1.5fr) 6rem 6rem 11rem;
-}
-.tk-acts {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-1);
-}
-.tk-mint {
-  display: grid;
-  gap: var(--space-2);
 }

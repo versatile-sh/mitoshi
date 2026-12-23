@@ -22,15 +22,17 @@
     {
       "provider": "github",
       "github_org": "versatile-sh",
-      "role": "viewer",
-      "repos": [
-        "demo-*"
-      ]
+      "role": "viewer"
     },
     {
       "provider": "github",
       "email_domain": "example.com",
-      "role": "maintainer"
+      "role": "maintainer",
+      "repos": [
+        "versatile-sh/web-shop",
+        "versatile-sh/orders-api",
+        "versatile-sh/mobile-app"
+      ]
     },
     {
       "provider": "idp",
@@ -40,6 +42,11 @@
         "versatile-sh/vtc"
       ],
       "without_github": true
+    },
+    {
+      "provider": "idp",
+      "group": "auditors",
+      "role": "auditor"
     }
   ],
   "users": [
@@ -49,16 +56,32 @@
       "email": "ana@example.com",
       "provider": "github",
       "roles": [
-        "admin"
+        "admin",
+        "maintainer",
+        "viewer"
       ],
       "grants": [
         {
           "role": "admin",
           "repos": [],
-          "source": "github_team versatile-sh/platform"
+          "source": "binding 1: github_team=versatile-sh/platform"
+        },
+        {
+          "role": "viewer",
+          "repos": [],
+          "source": "binding 2: github_org=versatile-sh"
+        },
+        {
+          "role": "maintainer",
+          "repos": [
+            "versatile-sh/web-shop",
+            "versatile-sh/orders-api",
+            "versatile-sh/mobile-app"
+          ],
+          "source": "binding 3: email_domain=example.com"
         }
       ],
-      "since": "2026-10-04T09:12:00Z"
+      "since": "2026-12-18T06:50:22Z"
     },
     {
       "login": "bruno",
@@ -66,22 +89,64 @@
       "email": "bruno@example.com",
       "provider": "github",
       "roles": [
-        "maintainer"
+        "maintainer",
+        "viewer"
       ],
       "grants": [
         {
+          "role": "viewer",
+          "repos": [],
+          "source": "binding 2: github_org=versatile-sh"
+        },
+        {
           "role": "maintainer",
           "repos": [
-            "demo-api"
+            "versatile-sh/web-shop",
+            "versatile-sh/orders-api",
+            "versatile-sh/mobile-app"
           ],
-          "source": "email_domain example.com"
+          "source": "binding 3: email_domain=example.com"
         }
       ],
-      "since": "2026-11-18T14:30:00Z"
+      "since": "2026-12-16T09:02:17Z"
+    },
+    {
+      "login": "dee",
+      "sub": "00u4d7k2",
+      "email": "dee@example.com",
+      "provider": "idp",
+      "roles": [
+        "auditor"
+      ],
+      "grants": [
+        {
+          "role": "auditor",
+          "repos": [],
+          "source": "binding 5: group=auditors"
+        }
+      ],
+      "since": "2026-12-17T07:44:09Z"
+    },
+    {
+      "login": "noor",
+      "sub": "gh|1003",
+      "email": "noor@example.org",
+      "provider": "github",
+      "roles": [
+        "viewer"
+      ],
+      "grants": [
+        {
+          "role": "viewer",
+          "repos": [],
+          "source": "binding 2: github_org=versatile-sh"
+        }
+      ],
+      "since": "2026-12-17T09:09:35Z"
     },
     {
       "login": "",
-      "sub": "00u8c1",
+      "sub": "00u8c1m9",
       "email": "carla@example.com",
       "provider": "idp",
       "roles": [
@@ -97,110 +162,18 @@
           "without_github": true
         }
       ],
-      "since": "2026-12-02T08:41:00Z",
+      "since": "2026-12-16T11:05:12Z",
       "without_github": true
     }
   ],
-  "policy": {
-    "roles": {
-      "viewer": [
-        "read_runs",
-        "read_samples",
-        "read_analysis"
-      ],
-      "maintainer": [
-        "read_runs",
-        "read_samples",
-        "read_analysis",
-        "export"
-      ],
-      "admin": [
-        "read_runs",
-        "read_samples",
-        "read_analysis",
-        "export",
-        "admin_audit"
-      ],
-      "auditor": [
-        "admin_audit"
-      ]
-    },
-    "rules": [
-      {
-        "id": "infra-platform-only",
-        "effect": "deny",
-        "subject": {
-          "not_groups": [
-            "platform"
-          ]
-        },
-        "resource": {
-          "repos": [
-            "infra-*",
-            "terraform-*"
-          ]
-        }
-      },
-      {
-        "id": "engineering",
-        "effect": "allow",
-        "subject": {
-          "roles": [
-            "maintainer"
-          ]
-        },
-        "resource": {
-          "owners": [
-            "versatile-sh"
-          ]
-        }
-      },
-      {
-        "id": "contractors-public-ci",
-        "effect": "allow",
-        "subject": {
-          "groups": [
-            "contractors"
-          ]
-        },
-        "resource": {
-          "owners": [
-            "versatile-sh"
-          ],
-          "topics": [
-            "public-ci"
-          ]
-        },
-        "actions": [
-          "read_runs",
-          "read_samples",
-          "read_analysis"
-        ]
-      },
-      {
-        "id": "audit-only",
-        "effect": "allow",
-        "subject": {
-          "roles": [
-            "auditor"
-          ]
-        },
-        "resource": {
-          "owners": [
-            "versatile-sh"
-          ]
-        }
-      }
-    ]
-  },
   "role_names": [
     "viewer",
     "maintainer",
     "admin",
     "auditor"
   ],
-  "editable": false,
-  "persistent": false,
-  "version": 1,
+  "editable": true,
+  "persistent": true,
+  "version": 5,
   "app_reads": true
 }

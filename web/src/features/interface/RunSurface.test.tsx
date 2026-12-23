@@ -154,7 +154,7 @@ describe('the view Interface of a run', () => {
     expect(said).toContain('of 3 new controls against run #7')
     expect(said).toContain('1 more linked, never opened')
     expect(said).toContain('2 new without a test · 1 of 4 used')
-    expect(said).toContain('/help · linked from Cart')
+    expect(said).toContain('Linked from Cart /help')
     expect(said).toContain('Header, navigation, tabs and other shared parts')
     expect(links(out)).toEqual(
       expect.arrayContaining([
@@ -259,6 +259,7 @@ describe('a view on its map', () => {
     run_attempt: 1,
     runs: [e2eRun({ tests: [e2eTest({ id: 't1' })] })],
     coverage: [],
+    base_branch: '',
     can_read_detail: true,
     jira: null,
   }

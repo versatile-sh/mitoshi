@@ -138,11 +138,8 @@ export const ViewList = ({ views, shared, unopened, open, to, toShared }: ViewLi
                 name={viewTitle(u.view)}
                 to={null}
                 tip={tipOf(u.view, linkedFrom(u))}
-                place={
-                  <>
-                    <span className="mono">{u.view}</span> · {linkedFrom(u)}
-                  </>
-                }
+                place={linkedFrom(u)}
+                code={u.view}
               />
             ))}
           </tbody>
