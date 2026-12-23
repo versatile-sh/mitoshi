@@ -792,7 +792,7 @@ mark[data-slot='palette-match'] {
 [data-slot='palette-key'] .kbd {
   color: var(--fg-soft);
 }
-@media (pointer: coarse) {
+@media (hover: none), (pointer: coarse) {
   [data-slot='palette-foot'],
   [data-slot='palette-close'] > .kbd {
     display: none;
