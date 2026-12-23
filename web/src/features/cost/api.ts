@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
 import { useVariables } from '../../app/variables'
+import { askedWorkflow } from '../../lib/workflow'
 import { useActiveOrg } from '../workspace/org'
 import { readCost, type CostReport } from './types'
 
@@ -38,7 +39,7 @@ export const useCost = () => {
     ...timeQuery(time),
     org,
     repo: only(vars.repo),
-    workflow: only(vars.workflow),
+    workflow: askedWorkflow(vars.workflow),
     ref: only(vars.ref),
   }
   const [pending, setPending] = useState(0)
@@ -47,7 +48,7 @@ export const useCost = () => {
   if (reported !== pending) setPending(reported)
   const unnarrowed = [
     vars.repo.length > 1 ? 'repository' : '',
-    vars.workflow.length > 1 ? 'workflow' : '',
+    vars.workflow.length > 0 && arg.workflow === undefined ? 'workflow' : '',
     vars.ref.length > 1 ? 'branch type' : '',
     vars.branch.length > 0 ? 'branch' : '',
     vars.event.length > 0 ? 'event' : '',

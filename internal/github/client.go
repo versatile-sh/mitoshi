@@ -372,7 +372,6 @@ type readResult struct {
 	news  *atomic.Bool
 }
 
-// firstToTell reports whether nobody told yet that the read found a held piece changed; the calls that share one read tell it once.
 func (r readResult) firstToTell() bool { return r.news != nil && r.news.CompareAndSwap(false, true) }
 
 func (r readResult) outcome() trail.Outcome {

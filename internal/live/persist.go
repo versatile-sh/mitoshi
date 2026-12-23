@@ -19,7 +19,6 @@ const (
 	keepEvery   = 30 * time.Second
 )
 
-// storedView is a view as the store has it: with the diagnosis, which is no part of the answer about a run.
 type storedView struct {
 	model.RunView
 	Diagnosis *model.Diagnosis `json:"diagnosis,omitempty"`
@@ -57,10 +56,9 @@ func (p *Poller) loadAt(kind, key string, v any) (time.Time, bool) {
 	return e.At, err == nil && ok && json.Unmarshal(e.Body, v) == nil
 }
 
-// toKeepLocked returns the view of w when the store should have it: a finished one as soon as it is final, one that goes on every 30 seconds.
 func (p *Poller) toKeepLocked(w *watch) *model.RunView {
 	now := p.now()
-	if p.opt.Cache == nil || !w.has || !w.done && (w.run.Status == model.StatusCompleted || now.Sub(w.keptAt) < keepEvery) {
+	if p.opt.Cache == nil || !w.has || !w.done && (w.run.Over() || now.Sub(w.keptAt) < keepEvery) {
 		return nil
 	}
 	w.keptAt = now
@@ -75,7 +73,6 @@ func (p *Poller) keepView(repo string, k watchKey, v model.RunView) {
 	}
 }
 
-// storeView gives the store the view of an attempt. A diagnosis that misses a job stays out, so that it is made again.
 func (p *Poller) storeView(repo string, v model.RunView) {
 	kept := storedView{RunView: v}
 	if d := v.Diagnosis; d != nil && !d.Partial {
@@ -84,7 +81,6 @@ func (p *Poller) storeView(repo string, v model.RunView) {
 	p.persist(kindView, viewKey(repo, watchKey{v.Run.ID, v.Run.Attempt}), kept)
 }
 
-// loadView takes the view of an attempt from the store, and says when it was put there.
 func (p *Poller) loadView(repo string, k watchKey) (model.RunView, time.Time, bool) {
 	var kept storedView
 	at, ok := p.loadAt(kindView, viewKey(repo, k), &kept)
@@ -93,17 +89,16 @@ func (p *Poller) loadView(repo string, k watchKey) (model.RunView, time.Time, bo
 	return v, at, ok
 }
 
-// finishedView takes the view of an attempt from the store when the attempt had ended by then.
 func (p *Poller) finishedView(repo string, k watchKey) (model.RunView, bool) {
 	v, _, ok := p.loadView(repo, k)
-	if !ok || v.Run.Status != model.StatusCompleted {
+	if !ok || !v.Run.Over() {
 		return model.RunView{}, false
 	}
 	return v, true
 }
 
 func settledRow(s model.RunSummary) bool {
-	return s.Status == model.StatusCompleted && s.Conclusion != "" && s.JobsTotal > 0
+	return s.Status == model.StatusCompleted && s.Conclusion != "" && (s.JobsTotal > 0 || waits(s.Conclusion))
 }
 
 func (p *Poller) warm(r *repoState) {
@@ -126,15 +121,13 @@ func (p *Poller) warm(r *repoState) {
 	r.runsRev++
 	for _, row := range rows {
 		if settledRow(row) {
-			r.counts[row.RunRef] = jobCounts{done: row.JobsDone, total: row.JobsTotal, queueS: row.QueueS, final: true}
+			r.counts[row.RunRef] = countsOf(row, true, time.Time{})
 		}
 	}
 }
 
-// unsureLocked is true for the view of an attempt, zero for the latest one, that comes from the store and may have changed since: the run went on, or there may be a newer attempt.
 func (w *watch) unsureLocked(attempt int) bool { return w.stored && (!w.done || attempt == 0) }
 
-// heldView returns the view of an attempt from w without a question; one that is unsure only with old.
 func (p *Poller) heldView(r *repoState, w *watch, attempt int, old bool) (model.RunView, bool) {
 	r.mu.Lock()
 	has, unsure, view := w.has, w.unsureLocked(attempt), w.view
@@ -145,7 +138,6 @@ func (p *Poller) heldView(r *repoState, w *watch, attempt int, old bool) (model.
 	return p.warmView(r, w, old)
 }
 
-// warmView takes the view of w from the store. One that is unsure is taken only while the poller runs and can look at it again.
 func (p *Poller) warmView(r *repoState, w *watch, old bool) (model.RunView, bool) {
 	attempts := []int{w.key.attempt}
 	if w.key.attempt == 0 {
@@ -157,7 +149,7 @@ func (p *Poller) warmView(r *repoState, w *watch, old bool) (model.RunView, bool
 			continue
 		}
 		v, at, ok := p.loadView(r.name, watchKey{w.key.id, attempt})
-		ended := v.Run.Status == model.StatusCompleted
+		ended := v.Run.Over()
 		unsure := !ended || w.key.attempt == 0
 		if !ok || unsure && (!old || p.life() == nil) {
 			continue

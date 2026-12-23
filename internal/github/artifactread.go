@@ -202,12 +202,16 @@ func (s *storage) open(ctx context.Context, path string, size int64) (zipfetch.F
 			return nil, err
 		}
 	}
+	return s.spool(ctx, path, MaxE2EArtifact)
+}
+
+func (s *storage) spool(ctx context.Context, path string, limit int64) (zipfetch.File, error) {
 	resp, err := s.get(ctx, path, "")
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	return zipfetch.Spool(resp.Body, MaxE2EArtifact)
+	return zipfetch.Spool(resp.Body, limit)
 }
 
 // OpenArtifact opens an artifact of repo for ranged reads; the caller closes it.
