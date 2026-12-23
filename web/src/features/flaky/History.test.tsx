@@ -42,7 +42,7 @@ describe('commitsOf', () => {
       seen({ run_id: 3, status: 'failed', flip: true }),
       seen({ run_id: 2, sha: 'ffff', branch: 'feat/x' }),
     ])
-    expect(groups.map((g) => [g.sha, g.branch, g.both, g.runs.map((r) => r.run_id)])).toEqual([
+    expect(groups.map((g) => [g.sha, g.branch, g.both, g.runs.map((r) => r.id)])).toEqual([
       ['a1b2c3d4e5', 'main', true, [4, 3]],
       ['ffff', 'feat/x', false, [2]],
     ])
@@ -54,15 +54,15 @@ describe('commitsOf', () => {
 })
 
 describe('Commits', () => {
-  it('names a commit once and tells its runs apart', () => {
+  it('names a commit once and a run once, with both of its results', () => {
     const out = draw([
       seen({ run_id: 51, attempt: 2, flip: true }),
       seen({ run_id: 51, status: 'failed', flip: true }),
     ])
     expect(out.match(/a1b2c3d/g)).toHaveLength(1)
     expect(out).toContain('Failed and passed')
-    expect(out).toContain('attempt 1')
-    expect(out).toContain('attempt 2')
+    expect(out.match(/class="fk-run"/g)).toHaveLength(1)
+    expect(out).toContain('failed, then passed · attempt 2')
   })
 
   it('says of a test that passed on a retry inside one run just that', () => {

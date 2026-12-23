@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { flakyShares, flipPct, flipTone, historyPoints, impactOf, observationsOf, testKey } from './derive'
+import {
+  flakyShares,
+  flipPct,
+  flipTone,
+  historyPoints,
+  impactOf,
+  observationsOf,
+  runsOf,
+  testKey,
+} from './derive'
 import type { FlakyTest, Observation } from './types'
 
 const obs = (run_id: number, status: Observation['status'], flip = false): Observation => ({
@@ -33,14 +42,28 @@ describe('flipTone', () => {
   })
 })
 
+describe('runsOf', () => {
+  it('counts a run once when one attempt or report failed and another passed', () => {
+    const again = { ...obs(7, 'passed', true), attempt: 2 }
+    expect(runsOf([again, obs(7, 'failed', true), obs(6, 'error')])).toMatchObject([
+      { id: 7, attempt: 2, outcome: 'flaky' },
+      { id: 6, attempt: 1, outcome: 'failed' },
+    ])
+  })
+
+  it('keeps the browser projects of one run apart', () => {
+    expect(runsOf([inProject(7, 'chromium'), inProject(7, 'firefox')])).toHaveLength(2)
+  })
+})
+
 describe('historyPoints', () => {
-  describe('with newest-first observations', () => {
-    it('returns the bars oldest first with a tone per outcome', () => {
-      const pts = historyPoints([obs(3, 'passed'), obs(2, 'failed', true), obs(1, 'skipped')])
-      expect(pts.map((p) => p.tone)).toEqual(['neutral', 'danger', 'ok'])
-      expect(pts[1]?.label).toContain('flipped')
-      expect(pts[1]?.value).toBeGreaterThan(pts[2]?.value ?? 0)
-    })
+  it('returns the bars oldest first with a tone per outcome', () => {
+    const pts = historyPoints(
+      runsOf([obs(4, 'passed'), obs(3, 'passed'), obs(3, 'failed'), obs(2, 'failed'), obs(1, 'skipped')]),
+    )
+    expect(pts.map((p) => p.tone)).toEqual(['neutral', 'danger', 'warn', 'ok'])
+    expect(pts[2]?.label).toContain('failed, then passed')
+    expect(pts[1]?.value).toBeGreaterThan(pts[3]?.value ?? 0)
   })
 })
 
@@ -91,11 +114,9 @@ describe('flakyShares', () => {
 
 describe('impactOf', () => {
   describe('with failed, errored and passing runs', () => {
-    it('counts the failed and errored ones out of all', () => {
-      expect(impactOf([obs(1, 'failed'), obs(2, 'passed'), obs(3, 'error'), obs(4, 'skipped')])).toEqual({
-        failed: 2,
-        total: 4,
-      })
+    it('counts the runs that ended failed, not one that passed in the end', () => {
+      const seen = [obs(1, 'failed'), obs(2, 'passed'), obs(2, 'failed'), obs(3, 'error'), obs(4, 'skipped')]
+      expect(impactOf(runsOf(seen))).toEqual({ failed: 2, total: 4 })
     })
   })
 

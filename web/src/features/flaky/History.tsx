@@ -17,15 +17,28 @@ import {
 } from '../../ui'
 import { OutcomeIcon } from '../e2e/parts'
 import { useFlakyHistoryQuery } from './api'
-import { commitsOf, historyPoints, impactOf, observationsOf, type FlakyCommit } from './derive'
+import {
+  commitsOf,
+  historyPoints,
+  impactOf,
+  observationsOf,
+  runsOf,
+  type FlakyCommit,
+  type FlakyRun,
+} from './derive'
 import { quarantineText } from './quarantine'
-import type { FlakyTest, Observation } from './types'
+import type { FlakyTest } from './types'
 import type { ReactNode } from 'react'
 
 const TREND_RUNS = 6
 
-const aboutRun = (o: Observation, test: FlakyTest): string =>
-  [`attempt ${o.attempt || 1}`, runIdLabel(o.run_id), test.project ? '' : o.project]
+const aboutRun = (run: FlakyRun, test: FlakyTest): string =>
+  [
+    run.outcome === 'flaky' ? 'failed, then passed' : '',
+    run.attempt > 1 ? `attempt ${run.attempt}` : '',
+    runIdLabel(run.id),
+    test.project ? '' : run.project,
+  ]
     .filter(Boolean)
     .join(' · ')
 
@@ -35,26 +48,26 @@ type CommitsProps = { test: FlakyTest; commits: readonly FlakyCommit[]; now: num
 export const Commits = ({ test, commits, now }: CommitsProps) => (
   <div className="fk-commits">
     {commits.map((c) => (
-      <section key={c.sha || c.runs[0]?.run_id} className="fk-commit">
+      <section key={c.sha || c.runs[0]?.id} className="fk-commit">
         <h3 className="fk-commit-head">
           <span className="mono">{shortSha(c.sha) || 'No commit'}</span>
           {c.branch ? <span className="fk-branch clip">{c.branch}</span> : null}
           {c.flip ? <Badge tone="warn">{c.both ? 'Failed and passed' : 'Passed on a retry'}</Badge> : null}
         </h3>
         <ul>
-          {c.runs.map((o) => (
-            <li key={`${o.run_id}-${o.attempt}-${o.project ?? ''}`} className="fk-run">
-              <OutcomeIcon outcome={o.status === 'error' ? 'failed' : o.status} />
+          {c.runs.map((run) => (
+            <li key={`${run.id}-${run.project}`} className="fk-run">
+              <OutcomeIcon outcome={run.outcome} />
               <span className="fk-run-id">
                 <RouteLink
                   className="row-link"
-                  to={runHref({ repo: test.repo, id: o.run_id, attempt: o.attempt }, { tab: 'tests' })}
+                  to={runHref({ repo: test.repo, id: run.id, attempt: run.attempt }, { tab: 'tests' })}
                 >
-                  {o.workflow || 'Run'}
+                  {run.workflow || 'Run'}
                 </RouteLink>
-                <span className="fk-run-about">{aboutRun(o, test)}</span>
+                <span className="fk-run-about">{aboutRun(run, test)}</span>
               </span>
-              <span className="fk-run-at mono">{o.at ? <RelativeTime at={o.at} now={now} /> : null}</span>
+              <span className="fk-run-at mono">{run.at ? <RelativeTime at={run.at} now={now} /> : null}</span>
             </li>
           ))}
         </ul>
@@ -76,7 +89,8 @@ export const History = ({ test, actions, onClose }: HistoryProps) => {
     ...timeQuery(time),
   })
   const seen = data ? observationsOf(test, data.observations) : []
-  const impact = data ? impactOf(seen) : null
+  const runs = runsOf(seen)
+  const impact = data ? impactOf(runs) : null
   return (
     <Drawer open onClose={onClose} label={`History of ${test.name}`} side="end" className="fk-drawer">
       <div className="drawer-frame">
@@ -114,9 +128,9 @@ export const History = ({ test, actions, onClose }: HistoryProps) => {
           {isLoading ? <Skeleton lines={6} /> : null}
           {isError && data === undefined ? <ErrorState error={error} onRetry={() => void refetch()} /> : null}
           {data && seen.length === 0 ? <Empty title="No run of this test in this time range" /> : null}
-          {seen.length < TREND_RUNS ? null : (
+          {runs.length < TREND_RUNS ? null : (
             <div className="fk-trend">
-              <Sparkline points={historyPoints(seen)} label={`Outcomes of ${test.name}, oldest first`} />
+              <Sparkline points={historyPoints(runs)} label={`Outcomes of ${test.name}, oldest first`} />
             </div>
           )}
           {seen.length === 0 ? null : <Commits test={test} commits={commitsOf(seen)} now={now} />}

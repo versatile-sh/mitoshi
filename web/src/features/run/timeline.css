@@ -456,11 +456,6 @@
     background: var(--canvas);
   }
 }
-@container tl (width < 64rem) {
-  .tl-name .strip-word {
-    display: none;
-  }
-}
 @container tl (max-width: 36rem) {
   .tl-stage {
     --tl-usual: 2.75rem;

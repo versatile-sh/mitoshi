@@ -1,5 +1,6 @@
 import { runIdLabel } from '../../lib/runName'
 import type { ShareDatum, SparkPoint, Tone } from '../../ui'
+import type { Outcome } from '../e2e/types'
 import type { FlakyReport, FlakyTest, Observation } from './types'
 
 /** The flip rate as a whole percent, with a floor of 1 so a rare flip never reads as zero. */
@@ -10,47 +11,88 @@ export const flipTone = (rate: number): Tone => (rate >= 0.5 ? 'danger' : rate >
 
 const isFailure = (o: Observation): boolean => o.status === 'failed' || o.status === 'error'
 
-/** Sparkline bars of the observations, oldest first: failures tall and red, passes short and green. */
-export const historyPoints = (obs: readonly Observation[], max = 40): SparkPoint[] =>
-  obs
+const grouped = <T>(all: readonly T[], keyOf: (one: T) => string): T[][] => {
+  const groups = new Map<string, T[]>()
+  for (const one of all) {
+    const key = keyOf(one)
+    const group = groups.get(key)
+    if (group) group.push(one)
+    else groups.set(key, [one])
+  }
+  return [...groups.values()]
+}
+
+/** A run a test was seen in, with one result for all its attempts and reports: `flaky` when it both failed and passed there. */
+export type FlakyRun = {
+  id: number
+  attempt: number
+  workflow: string
+  project: string
+  at: string
+  outcome: Outcome
+}
+
+const outcomeOf = (seen: readonly Observation[]): Outcome => {
+  const passed = seen.some((o) => o.status === 'passed')
+  if (seen.some(isFailure)) return passed ? 'flaky' : 'failed'
+  return passed ? 'passed' : 'skipped'
+}
+
+/** The runs of the observations, in the order they come, each once however many attempts or reports it left. */
+export const runsOf = (obs: readonly Observation[]): FlakyRun[] =>
+  grouped(obs, (o) => `${o.run_id} ${o.project ?? ''}`).flatMap((seen) => {
+    const [newest] = seen
+    return newest
+      ? [
+          {
+            id: newest.run_id,
+            attempt: Math.max(...seen.map((o) => o.attempt || 1)),
+            workflow: newest.workflow,
+            project: newest.project ?? '',
+            at: newest.at,
+            outcome: outcomeOf(seen),
+          },
+        ]
+      : []
+  })
+
+const barOf: Record<Outcome, { value: number; tone: Tone; words: string }> = {
+  failed: { value: 2, tone: 'danger', words: 'failed' },
+  flaky: { value: 2, tone: 'warn', words: 'failed, then passed' },
+  passed: { value: 1, tone: 'ok', words: 'passed' },
+  skipped: { value: 1, tone: 'neutral', words: 'skipped' },
+  not_run: { value: 1, tone: 'neutral', words: 'not run' },
+}
+
+/** Sparkline bars of the runs, oldest first: a run that failed is tall, one that only passed is short. */
+export const historyPoints = (runs: readonly FlakyRun[], max = 40): SparkPoint[] =>
+  runs
     .slice(0, max)
     .toReversed()
-    .map((o) => {
-      const failed = isFailure(o)
-      return {
-        value: failed ? 2 : 1,
-        tone: failed ? 'danger' : o.status === 'passed' ? 'ok' : 'neutral',
-        label: `run ${runIdLabel(o.run_id)}: ${o.status}${o.flip ? ' (flipped on its commit)' : ''}`,
-      }
+    .map((run) => {
+      const { value, tone, words } = barOf[run.outcome]
+      return { value, tone, label: `run ${runIdLabel(run.id)}: ${words}` }
     })
 
 export type Impact = { failed: number; total: number }
 
-/** How many of the observed runs failed or errored, out of all the runs the test was seen in. */
-export const impactOf = (obs: readonly Observation[]): Impact => ({
-  failed: obs.filter(isFailure).length,
-  total: obs.length,
+/** How many of the runs ended with the test failed, out of all the runs it was seen in. */
+export const impactOf = (runs: readonly FlakyRun[]): Impact => ({
+  failed: runs.filter((run) => run.outcome === 'failed').length,
+  total: runs.length,
 })
 
-export type FlakyCommit = { sha: string; branch: string; flip: boolean; both: boolean; runs: Observation[] }
+export type FlakyCommit = { sha: string; branch: string; flip: boolean; both: boolean; runs: FlakyRun[] }
 
 /** The observations by commit, in the order they come: a commit that both failed and passed is what makes a test flaky. Without a sha, a run stands alone. */
-export const commitsOf = (obs: readonly Observation[]): FlakyCommit[] => {
-  const groups = new Map<string, Observation[]>()
-  for (const o of obs) {
-    const key = o.sha || `run ${o.run_id}`
-    const runs = groups.get(key)
-    if (runs) runs.push(o)
-    else groups.set(key, [o])
-  }
-  return [...groups.values()].map((runs) => ({
-    sha: runs[0]?.sha ?? '',
-    branch: runs[0]?.branch ?? '',
-    flip: runs.some((o) => o.flip),
-    both: runs.some(isFailure) && runs.some((o) => o.status === 'passed'),
-    runs,
+export const commitsOf = (obs: readonly Observation[]): FlakyCommit[] =>
+  grouped(obs, (o) => o.sha || `run ${o.run_id}`).map((seen) => ({
+    sha: seen[0]?.sha ?? '',
+    branch: seen[0]?.branch ?? '',
+    flip: seen.some((o) => o.flip),
+    both: outcomeOf(seen) === 'flaky',
+    runs: runsOf(seen),
   }))
-}
 
 /** One row per test and browser project: the same test under two projects is two rows. */
 export const testKey = (t: Pick<FlakyTest, 'repo' | 'suite' | 'name' | 'project'>): string =>
