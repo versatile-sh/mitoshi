@@ -7,6 +7,12 @@ on:
         description: Run everything, and take no result of an earlier run
         type: boolean
         default: false
+      only:
+        description: Run only these jobs and what they need, such as test,web. Such a run has no ci-ok
+        type: string
+      specs:
+        description: With layout-integrity in only, run these files of web/e2e and no other, such as menu.e2e.ts palette.e2e.ts
+        type: string
   pull_request:
     types: [labeled]
 
@@ -14,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && github.event.label.name != 'ci' && github.run_id || 'asked' }}
+  group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && github.event.label.name != 'ci' && github.run_id || inputs.only || 'asked' }}${{ inputs.specs }}
   cancel-in-progress: true
 
 jobs:
@@ -31,6 +37,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: The jobs and files that were asked for exist
+        if: inputs.only || inputs.specs
+        env:
+          ONLY: ${{ inputs.only }}
+          SPECS: ${{ inputs.specs }}
+        run: |
+          read -r -a specs <<< "$SPECS"
+          tools/gate/asked.sh "$ONLY" "${specs[@]}"
       - uses: ./.github/actions/tools
         with:
           names: shinsoku
@@ -46,6 +60,8 @@ jobs:
           }
       - name: Choose what runs
         id: plan
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           tools/gate/results.sh plan
           cp "$(command -v shinsoku)" .shinsoku/
@@ -59,7 +75,7 @@ jobs:
             !.shinsoku/cache/digests
 
   check:
-    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
+    if: (github.event_name != 'pull_request' || github.event.label.name == 'ci') && contains(format(',{0},', inputs.only || 'check'), ',check,')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -92,7 +108,7 @@ jobs:
 
   test:
     needs: plan
-    if: ${{ !contains(needs.plan.outputs.reused, '"test"') }}
+    if: contains(format(',{0},', inputs.only || 'test'), ',test,') && !contains(needs.plan.outputs.reused, '"test"')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -119,7 +135,7 @@ jobs:
 
   cross:
     needs: plan
-    if: ${{ !contains(needs.plan.outputs.reused, '"cross"') }}
+    if: contains(format(',{0},', inputs.only || 'cross'), ',cross,') && !contains(needs.plan.outputs.reused, '"cross"')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -135,7 +151,7 @@ jobs:
 
   postgres:
     needs: plan
-    if: ${{ !contains(needs.plan.outputs.reused, '"postgres"') }}
+    if: contains(format(',{0},', inputs.only || 'postgres'), ',postgres,') && !contains(needs.plan.outputs.reused, '"postgres"')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -176,7 +192,7 @@ jobs:
 
   web:
     needs: plan
-    if: ${{ !contains(needs.plan.outputs.reused, '"web"') }}
+    if: contains(format(',{0},', inputs.only || 'web'), ',web,') && !contains(needs.plan.outputs.reused, '"web"')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -189,7 +205,7 @@ jobs:
           step: web
 
   build:
-    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
+    if: (github.event_name != 'pull_request' || github.event.label.name == 'ci') && (contains(format(',{0},', inputs.only || 'build'), ',build,') || contains(format(',{0},', inputs.only), ',layout-integrity,'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -220,8 +236,15 @@ jobs:
           path: .vtc
       - name: Plan the layout suite
         id: plan
+        env:
+          SPECS: ${{ inputs.specs }}
         run: |
-          vtc playwright plan layout --shards "$(sed -n 's/^ *shards: //p' vtc.yml)"
+          shards=$(sed -n 's/^ *shards: //p' vtc.yml)
+          if [ -n "$SPECS" ]; then
+            shards=2
+            yq -i '.gates.ci.steps[0] |= (.split.args = [strenv(SPECS) | split(" ") | .[] | select(. != "") | "e2e/" + .] | .run += " " + (.split.args | join(" ")))' vtc.yml
+          fi
+          vtc playwright plan layout --shards "$shards"
           cp .vtc/playwright-plan.json "$(command -v vtc)" built/
           echo "shards=$(jq -c '[range(.plan.shards | length)]' built/playwright-plan.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -232,7 +255,7 @@ jobs:
 
   layout-integrity:
     needs: [plan, build]
-    if: ${{ !contains(needs.plan.outputs.reused, '"layout-integrity"') }}
+    if: contains(format(',{0},', inputs.only || 'layout-integrity'), ',layout-integrity,') && !contains(needs.plan.outputs.reused, '"layout-integrity"')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -275,7 +298,7 @@ jobs:
           if-no-files-found: ignore
 
   image:
-    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
+    if: (github.event_name != 'pull_request' || github.event.label.name == 'ci') && (contains(format(',{0},', inputs.only || 'image'), ',image,') || contains(format(',{0},', inputs.only), ',lighthouse-portal,'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -304,7 +327,7 @@ jobs:
 
   lighthouse-portal:
     needs: [plan, image]
-    if: ${{ !contains(needs.plan.outputs.reused, '"lighthouse-portal"') }}
+    if: contains(format(',{0},', inputs.only || 'lighthouse-portal'), ',lighthouse-portal,') && !contains(needs.plan.outputs.reused, '"lighthouse-portal"')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -355,7 +378,7 @@ jobs:
 
   lighthouse-site:
     needs: plan
-    if: ${{ !contains(needs.plan.outputs.reused, '"lighthouse-site"') }}
+    if: contains(format(',{0},', inputs.only || 'lighthouse-site'), ',lighthouse-site,') && !contains(needs.plan.outputs.reused, '"lighthouse-site"')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -399,9 +422,24 @@ jobs:
           path: docs/site/lighthouse-runs
           if-no-files-found: ignore
 
+  judge:
+    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.only && !(inputs.specs && inputs.only == 'layout-integrity') }}
+    needs: [plan, check, test, cross, postgres, web, build, layout-integrity, image, lighthouse-portal, lighthouse-site]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/judge
+        with:
+          needs: ${{ toJSON(needs) }}
+          only: ${{ inputs.only }}
+          specs: ${{ inputs.specs }}
+
   ci-ok:
-    name: ${{ (github.event_name != 'pull_request' || github.event.label.name == 'ci') && 'ci-ok' || 'ci was not asked for' }}
-    if: always() && (github.event_name != 'pull_request' || github.event.label.name == 'ci')
+    name: ${{ !inputs.only && !inputs.specs && (github.event_name != 'pull_request' || github.event.label.name == 'ci') && 'ci-ok' || 'the whole ci was not asked for' }}
+    if: always() && !inputs.only && !inputs.specs && (github.event_name != 'pull_request' || github.event.label.name == 'ci')
     needs: [plan, check, test, cross, postgres, web, build, layout-integrity, image, lighthouse-portal, lighthouse-site]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -428,61 +466,7 @@ jobs:
         if: always()
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: ./.github/actions/judge
         if: always()
         with:
-          path: parts
-          pattern: "{plan,built,result-*,layout-shard-*,lighthouse-*}"
-      - name: put the parts together
-        if: always()
-        run: |
-          shopt -s nullglob
-          echo "MACHINE=$(find parts -name machine -exec cat {} + | sort -u | paste -sd +)" >> "$GITHUB_ENV"
-          mkdir -p .vtc/playwright web/lighthouse-runs docs/site/lighthouse-runs .shinsoku
-          for shard in parts/layout-shard-*; do mv "$shard" ".vtc/playwright/${shard##*-}"; done
-          for part in parts/lighthouse-portal-*; do cp -r "$part/lighthouse-runs/." web/lighthouse-runs/; done
-          for part in parts/lighthouse-site-*; do cp -r "$part/." docs/site/lighthouse-runs/; done
-          mv parts/plan/shinsoku .shinsoku/
-          chmod +x .shinsoku/shinsoku parts/*/vtc
-          tools/gate/results.sh join parts/plan/cache parts/result-*
-      - uses: ./.github/actions/node
-        if: always()
-      - uses: ./.github/actions/tools
-        if: always()
-        with:
-          names: lhci
-      - name: every layout test ran once, and the pages meet their budget
-        if: always()
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: |
-          read -r -a measured <<< "$(jq -r '["layout-integrity", "lighthouse-portal", "lighthouse-site"] - (.plan.outputs.reused | fromjson) | join(" ")' <<< "$NEEDS")"
-          [ ${#measured[@]} = 0 ] || tools/gate/results.sh run "${measured[@]}"
-      - name: the times of the layout tests
-        if: needs.layout-integrity.result == 'success'
-        run: parts/built/vtc playwright times merge .vtc/playwright/* --out .vtc/playwright-times.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: needs.layout-integrity.result == 'success'
-        with:
-          name: layout-times
-          include-hidden-files: true
-          path: .vtc/playwright-times.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: results
-          retention-days: 7
-          include-hidden-files: true
-          path: |
-            .shinsoku/cache
-            !.shinsoku/cache/digests
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: reports
-          include-hidden-files: true
-          path: |
-            .vtc/layout-junit.xml
-            web/lighthouse-report
-            docs/site/lighthouse-report
-          if-no-files-found: ignore
+          needs: ${{ toJSON(needs) }}

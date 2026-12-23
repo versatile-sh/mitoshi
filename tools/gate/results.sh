@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The results of the steps of shinsoku.yml, between the jobs and the runs of the CI. They live in .shinsoku/cache.
 # Usage: results.sh fetch             takes what the newest runs of this branch and of the default branch know
-#        results.sh plan              tells the workflow which steps need not run, in the output "reused"
+#        results.sh plan              tells the workflow which steps need not run, in the output "reused"; ONLY names the jobs of a part
 #        results.sh run <steps...>    runs steps, or takes their results
 #        results.sh join <folders...> puts the results of other jobs together
 set -euo pipefail
@@ -57,7 +57,8 @@ join() {
 
 plan() {
   local steps line id decision key
-  steps=$(shinsoku run --dry=json | jq -c '[.cache.steps[] | select(.id | IN("program", "dashboard") | not)]')
+  steps=$(shinsoku run --dry=json | jq -c --arg only "${ONLY:-}" '
+    [.cache.steps[] | select(.id | (IN("program", "dashboard") | not) and ($only == "" or IN($only | split(",")[])))]')
   echo "reused=$(jq -c '[.[] | select(.decision == "served") | .id]' <<< "$steps")" >> "$GITHUB_OUTPUT"
   while read -r id decision key; do
     case "$decision" in
