@@ -435,7 +435,7 @@ jobs:
           if-no-files-found: ignore
 
   judge:
-    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.only && !(inputs.specs && inputs.only == 'layout-integrity') }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (contains(inputs.only, 'lighthouse') || contains(inputs.only, 'layout-integrity') && !inputs.specs) }}
     needs: [plan, check, test, cross, postgres, web, build, layout-integrity, image, lighthouse-portal, lighthouse-site]
     runs-on: ubuntu-latest
     timeout-minutes: 10
