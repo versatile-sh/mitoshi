@@ -21,6 +21,12 @@
   color: var(--muted);
   font-size: var(--text-meta);
 }
+@container hm-body (max-width: 26rem) {
+  .pf-name {
+    display: grid;
+    gap: 0;
+  }
+}
 .pf-note {
   max-inline-size: var(--measure);
   margin: 0;

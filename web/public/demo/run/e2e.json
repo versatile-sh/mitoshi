@@ -811,6 +811,7 @@
    "count": 1
   }
  ],
+ "base_branch": "main",
  "can_read_detail": true,
  "jira": {
   "site": "https://jira.example.com",

@@ -1,7 +1,10 @@
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
-import { describe, expect, it } from 'vite-plus/test'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import accessBody from '../../../public/demo/admin/access.json'
+import complianceBody from '../../../public/demo/admin/compliance.json'
+import policyBody from '../../../public/demo/admin/policy/rules.json'
 import integrationsBody from '../../../public/demo/integrations.json'
 import webhooksBody from '../../../public/demo/integrations/webhooks.json'
 import settingsBody from '../../../public/demo/settings.json'
@@ -10,11 +13,18 @@ import orgsBody from '../../../public/demo/settings/orgs.json'
 import { parseRoute, type SettingsTab } from '../../app/route'
 import { ConfigProvider } from '../../app/config'
 import { createStore } from '../../app/store'
+import { AccessBody } from '../access/AccessPage'
+import { readAccess } from '../access/read'
+import { AuditPage } from '../audit/AuditPage'
+import { ComplianceBody } from '../compliance/CompliancePage'
+import { readCompliance } from '../compliance/read'
 import { ExtensionsBody } from '../extensions/ExtensionsTab'
 import { extension, extensionsDoc } from '../extensions/testData'
 import { IntegrationsBody } from '../integrations/IntegrationsPage'
 import { readIntegrations } from '../integrations/read'
 import { readWebhooks } from '../integrations/webhooks'
+import { readPolicyView } from '../policy/governance'
+import { PolicyBody } from '../policy/PolicyPage'
 import { AiForm } from './AiTab'
 import { readAiDoc } from './aiModel'
 import { CostTable } from './CostTab'
@@ -48,6 +58,10 @@ const ai = must(
 
 const saver = { save: () => {}, saving: false, saved: false, error: undefined, reload: () => {} }
 
+beforeEach(() =>
+  vi.stubGlobal('location', { pathname: '/', search: '', hostname: 'localhost', href: 'http://localhost/' }),
+)
+
 const sections: [SettingsTab, ReactElement][] = [
   ['general', <RepositoriesTab key="general" doc={doc} />],
   ['display', <DisplayTab key="display" />],
@@ -65,6 +79,17 @@ const sections: [SettingsTab, ReactElement][] = [
     />,
   ],
   ['extensions', <ExtensionsBody key="extensions" doc={extensionsDoc(extension({}))} locked="" />],
+  [
+    'access',
+    <AccessBody
+      key="access"
+      access={must(readAccess(accessBody))}
+      saver={{ save: () => {}, saving: false, saved: '', problem: '' }}
+    />,
+  ],
+  ['policy', <PolicyBody key="policy" policy={must(readPolicyView(policyBody))} />],
+  ['audit', <AuditPage key="audit" />],
+  ['compliance', <ComplianceBody key="compliance" c={must(readCompliance(complianceBody))} />],
 ]
 
 const html = (section: ReactElement): string =>

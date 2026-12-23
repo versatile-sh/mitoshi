@@ -67,7 +67,9 @@ describe('Insights', () => {
     it('has no link in the list: the answer opens beside it, and the control that leaves says where to', () => {
       const html = render(run([queue]))
       expect(panel(html, 'findings').replace(/<p class="finding-gaps">.*?<\/p>/, '')).not.toContain('<a ')
-      expect(panel(html, 'finding')).toMatch(/<a [^>]*tab=jobs[^>]*step=4[^>]*>.*?Open in Jobs/)
+      expect(panel(html, 'finding')).toMatch(
+        /<a [^>]*tab=jobs[^>]*step=4[^>]*class="route-link goes"[^>]*>Open in Jobs</,
+      )
     })
 
     it('has one button for AI, on the open insight: the whole list is copied from its menu', () => {
@@ -97,7 +99,7 @@ describe('Insights', () => {
     const chain = finding({
       id: 'C',
       detector: 'PAR002',
-      title: 'Critical path: 2 jobs set the run end',
+      title: 'Longest path: 2 jobs set the run end',
       target: 'run',
       action: { kind: 'shorten_critical_path', text: 'Shorten the chain.' },
       untrusted: { path: 'build > ci-ok' },

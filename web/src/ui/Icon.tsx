@@ -65,6 +65,7 @@ export type IconName =
   | 'refresh'
   | 'plus'
   | 'filter'
+  | 'filter-off'
   | 'chevron'
   | 'x-circle'
   | 'spark'
@@ -240,6 +241,7 @@ const paths: Record<IconName, ReactNode> = {
   fit: <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />,
   bolt: <path d="M8.8 1.8L3.8 9h3.6l-.4 5.2L12.2 7H8.4z" />,
   filter: <path d="M2.5 3.5h11l-4.2 5v4l-2.6 1v-5z" />,
+  'filter-off': <path d="M7 3.5h6.5l-3.2 3.8M5.2 6.7l1.5 1.8v5l2.6-1V10M2.5 2.5l11 11" />,
   commit: <path d={`${ring(8, 8, 2.5)}M1.5 8h4M10.5 8h4`} />,
   spark: (
     <path d="M7 2.5l1.2 3.3 3.3 1.2-3.3 1.2L7 11.5 5.8 8.2 2.5 7l3.3-1.2zM12.5 10.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z" />

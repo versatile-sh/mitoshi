@@ -16,7 +16,7 @@ import {
   type Side,
 } from '../../lib/board'
 import { pulled, type Laid } from '../../lib/boardLayout'
-import { isFigure } from './catalog'
+import { isFigure } from './known'
 
 const NEAR = 0.001
 const NOTCHES = 24

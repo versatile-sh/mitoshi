@@ -36,7 +36,7 @@ export type StatProps = {
 /** One figure with its title, what it means, an optional small chart and an optional link. A card with a `spark` keeps the room of the chart while nothing was measured, so a row of cards has one shape from the first paint. */
 export const Stat = ({
   id: own,
-  title,
+  title: named,
   info,
   value,
   words,
@@ -54,6 +54,7 @@ export const Stat = ({
   const ref = useRef<HTMLElement>(null)
   const place = usePanelPlace()
   const id = place?.id ?? own
+  const title = place?.title ?? named
   const linked = panelParam() === id
   const tools = place ? (menu ?? {}) : off ? undefined : menu
   const shown = words ?? value ?? '–'
@@ -70,6 +71,7 @@ export const Stat = ({
         id={id}
         title={title}
         about={place?.about}
+        leavesOut={place?.leavesOut}
         info={info}
         variant="stat"
         menu={tools ? <RunPanelMenu id={id} title={title} target={ref} tools={tools} /> : undefined}

@@ -217,6 +217,13 @@ describe('RunMenuItems', () => {
     expect(menuHtml(bare, open)).not.toContain('Run workflow')
   })
 
+  it('ends with what the page adds', () => {
+    const html = renderToStaticMarkup(
+      <RunMenuItems run={run} gate={open} onOpen={noop} close={noop} more={() => <a>Service logs</a>} />,
+    )
+    expect(html.indexOf('Service logs')).toBeGreaterThan(html.indexOf('Run workflow'))
+  })
+
   it('greys out what the role cannot do and keeps the way to GitHub', () => {
     const html = menuHtml({ ...run, url: 'https://github.com/o/r/actions/runs/42' }, locked)
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>[^]*?Run workflow/)

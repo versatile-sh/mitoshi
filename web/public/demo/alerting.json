@@ -75,6 +75,7 @@
       "title": "Critical path",
       "summary": "Names the chain of jobs that sets the end of the run; speeding up a job off that chain saves nothing.",
       "describes": true,
+      "fixed": "Every run has such a chain, and this detector only names it.",
       "needs": [
         "jobs"
       ],
@@ -521,6 +522,7 @@
       "category": "resources",
       "title": "CPU saturation",
       "summary": "Flags jobs whose CPU stayed pinned, where a bigger runner or more parallelism would shorten them.",
+      "fixed": "Its limit is two samples in a row with the CPU at 90% or more, or with work that waits for the CPU 20% of the time.",
       "needs": [
         "jobs",
         "samples"
@@ -554,6 +556,7 @@
       "category": "resources",
       "title": "Memory pressure",
       "summary": "Flags jobs that came close to running out of memory, which risks swapping and killed processes.",
+      "fixed": "Its limit is two samples in a row with the memory at 90% or more, or with work that waits for memory 10% of the time. A process killed for lack of memory always counts.",
       "needs": [
         "jobs",
         "samples"
@@ -587,6 +590,7 @@
       "category": "resources",
       "title": "I/O bound",
       "summary": "Flags jobs that waited on disk or network more than they computed.",
+      "fixed": "Its limit is two samples in a row in which the step waits for disk or network 20% of the time.",
       "needs": [
         "jobs",
         "samples"
@@ -797,6 +801,7 @@
       "category": "failures",
       "title": "Test failure",
       "summary": "Reports failed tests found in the job logs.",
+      "fixed": "Every failed test counts, except one in quarantine. One that passed on a re-run is a flaky failure.",
       "needs": [],
       "state": "active",
       "enabled": true,
@@ -827,6 +832,7 @@
       "category": "failures",
       "title": "Lint failure",
       "summary": "Reports lint errors found in the job logs.",
+      "fixed": "Every lint error it finds counts.",
       "needs": [],
       "state": "active",
       "enabled": true,
@@ -857,6 +863,7 @@
       "category": "failures",
       "title": "Build failure",
       "summary": "Reports compile and build errors found in the job logs.",
+      "fixed": "Every build error it finds counts.",
       "needs": [],
       "state": "active",
       "enabled": true,
@@ -887,6 +894,7 @@
       "category": "failures",
       "title": "Infrastructure failure",
       "summary": "Reports runner shutdowns, lost communication, full disks and out-of-memory kills.",
+      "fixed": "Every failure of this kind counts.",
       "needs": [],
       "state": "disabled",
       "enabled": false,
@@ -917,6 +925,7 @@
       "category": "failures",
       "title": "Dependency or network failure",
       "summary": "Reports failed downloads, registry errors and rate limits.",
+      "fixed": "Every failure of this kind counts.",
       "needs": [],
       "state": "active",
       "enabled": true,
@@ -947,6 +956,7 @@
       "category": "failures",
       "title": "Permission or secret failure",
       "summary": "Reports denied access, bad credentials and missing secrets.",
+      "fixed": "Every failure of this kind counts.",
       "needs": [],
       "state": "active",
       "enabled": true,
@@ -977,6 +987,7 @@
       "category": "failures",
       "title": "Flaky failure",
       "summary": "Reports failures that passed on a re-run of the same commit.",
+      "fixed": "Every failure that passed on a re-run counts, except of a test in quarantine.",
       "needs": [],
       "state": "active",
       "enabled": true,
@@ -1007,6 +1018,7 @@
       "category": "ops",
       "title": "Webhook delivery",
       "summary": "Flags webhook deliveries that failed or never arrived, which leaves runs missing from the dashboard.",
+      "fixed": "Every delivery that failed counts, and so does an event that started no run within 10 minutes.",
       "needs": [],
       "state": "active",
       "enabled": true,
@@ -1037,6 +1049,7 @@
       "category": "ops",
       "title": "Runner availability",
       "summary": "Flags runs queued for too long or a runner that went offline.",
+      "fixed": "Its limit is 10 minutes of waiting for a runner.",
       "needs": [],
       "state": "active",
       "enabled": true,

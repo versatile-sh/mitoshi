@@ -6,7 +6,7 @@
   padding: var(--space-1) var(--pad-card) var(--space-1) calc(var(--pad-card) + 1.5rem);
   color: var(--muted);
   font-size: var(--text-meta);
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 8rem) 6rem 4rem;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 8rem) 9rem 4rem;
 }
 .pr-test-text,
 .pr-test-tip,

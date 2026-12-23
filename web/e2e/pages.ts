@@ -425,8 +425,24 @@ const e2ePages: PageCase[] = [
 
 const repoTabs = ['overview', 'runs', 'workflows', 'prs', 'insights', 'failures', 'logs', 'trends']
 
+const DASHBOARD = '/?tab=dashboard'
+
+const editDashboard = async (page: Page) => {
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Add a panel' }).waitFor()
+}
+
+const openGallery = async (page: Page) => {
+  await editDashboard(page)
+  await page.getByRole('button', { name: 'Add a panel' }).click()
+  await page.getByRole('dialog', { name: 'Add a panel' }).waitFor()
+}
+
 export const pages: PageCase[] = [
   { id: 'fleet-home', place: '/' },
+  { id: 'fleet-dashboard', place: DASHBOARD },
+  { id: 'fleet-dashboard-edit', place: DASHBOARD, prepare: editDashboard },
+  { id: 'fleet-dashboard-gallery', place: DASHBOARD, prepare: openGallery },
   { id: 'repositories', place: '/repos' },
   ...['runs', 'prs', 'flaky', 'profile', 'e2e', 'queue', 'cost'].map((name) => ({
     id: `fleet-${name}`,

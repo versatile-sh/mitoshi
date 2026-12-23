@@ -59,7 +59,6 @@ describe('readCompliance', () => {
 describe('summaries', () => {
   it('shortens a commit id', () => {
     expect(shortCommit('abcdef0123456789')).toBe('abcdef012345')
-    expect(shortCommit('')).toBe('–')
   })
 
   it('lists the leading licences and the unlicensed count', () => {

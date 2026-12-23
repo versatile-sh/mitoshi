@@ -1,12 +1,14 @@
-.st-panel {
-  --st-card-max: 48rem;
-  gap: var(--gutter-card);
-  min-inline-size: 0;
-}
-.st-panel > .cell {
-  max-inline-size: var(--st-card-max);
-}
 @container page (max-width: 48rem) {
+  .tabs:has(> #settings-tab-ai) {
+    gap: 0;
+    padding-inline-start: calc(var(--gutter-page) - var(--space-2));
+  }
+  .tabs:has(> #settings-tab-ai) > .tab {
+    padding-inline: var(--space-2);
+  }
+  .tabs:has(> #settings-tab-ai) > .tab.is-active::after {
+    inset-inline: var(--space-2);
+  }
   .page-bars .section-tools:has(> .search-trigger) {
     flex-wrap: nowrap;
   }

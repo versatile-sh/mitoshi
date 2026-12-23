@@ -58,7 +58,7 @@ describe('readable', () => {
     expect(readable('a job waited 60 s or more')).toBe('a job waited 60 s or more')
   })
   it('counts one job as a job', () => {
-    expect(readable('Critical path: 1 jobs set the run end')).toBe('Critical path: 1 job set the run end')
+    expect(readable('Longest path: 1 jobs set the run end')).toBe('Longest path: 1 job set the run end')
     expect(readable('11 jobs waited')).toBe('11 jobs waited')
   })
   it('says counters and signs in words', () => {

@@ -8,6 +8,7 @@ const detector = (over: Partial<AlertDetector> & { id: string }): AlertDetector 
   title: over.id,
   summary: '',
   describes: false,
+  fixed: '',
   needs: [],
   state: 'active',
   enabled: true,

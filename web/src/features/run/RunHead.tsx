@@ -1,8 +1,9 @@
-import { ExtensionLinks } from '../extensions/ExtensionLinks'
+import { ExtensionItems, ExtensionLinks } from '../extensions/ExtensionLinks'
 import { runValues } from '../extensions/read'
 import { baselineOf, type Attempt } from './attempts'
 import { shortSha } from '../../lib/format'
 import { branchWeb, commitWeb } from '../../lib/githubWeb'
+import { useMedia } from '../../lib/media'
 import { runName, runWorkflowLine } from '../../lib/runName'
 import type { RunView } from '../../model/types'
 import { Button, Chip, HeadBar, Picker } from '../../ui'
@@ -54,6 +55,8 @@ const Attempts = ({ view, attempts, baseline, onCompare, onAttempt }: RunHeadPro
   )
 }
 
+const PHONE = '(max-width: 40rem)'
+
 const OUT = { className: 'goes', target: '_blank', rel: 'noreferrer' } as const
 
 /** Where a run comes from and what can be done with it, beside its name; the sign before the name is its state, and the line under the head how far it is. */
@@ -62,6 +65,8 @@ export const RunHead = (props: RunHeadProps) => {
   const isNewest = (props.attempts[0]?.attempt ?? run.attempt) <= run.attempt
   const pct = Math.round(overallPct(props.view))
   const line = runWorkflowLine(run)
+  const added = { on: 'run', values: runValues(run) } as const
+  const phone = useMedia(PHONE)
   return (
     <HeadBar
       title={runName(run)}
@@ -103,8 +108,12 @@ export const RunHead = (props: RunHeadProps) => {
       actions={
         <>
           <FollowButton view={props.view} />
-          <RunActions run={run} view={isNewest ? props.view : undefined} />
-          <ExtensionLinks on="run" values={runValues(run)} />
+          <RunActions
+            run={run}
+            view={isNewest ? props.view : undefined}
+            more={phone ? (close) => <ExtensionItems {...added} onSelect={close} /> : undefined}
+          />
+          {phone ? null : <ExtensionLinks {...added} />}
           <CopyForAI analysis={analysis} />
         </>
       }

@@ -33,6 +33,10 @@ export const showSetting = (row: HTMLElement): void => {
     })
 }
 
+/** The ref of an answer that arrives under its form: scrolls as little as it takes to have it in view. */
+export const showAnswer = (answer: HTMLElement | null): void =>
+  answer?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
+
 /** Goes to a setting, and shows its row again when the address names it already. */
 export const openSetting = (setting: Pick<SettingEntry, 'tab' | 'id'>): void => {
   const to = settingHref(setting)

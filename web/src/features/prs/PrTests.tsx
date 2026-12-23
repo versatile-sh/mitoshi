@@ -32,7 +32,7 @@ import {
 } from '../e2e/compareDerive'
 import { pullForAI } from '../e2e/compareForAI'
 import type { ComparedTest, PullTests, RunComparison, ToolComparison } from '../e2e/compareTypes'
-import { ms, suiteOf, titleOf } from '../e2e/derive'
+import { ms, notOn, suiteOf, titleOf } from '../e2e/derive'
 import { OutcomeIcon, setUpReports } from '../e2e/parts'
 import type { Outcome } from '../e2e/types'
 import { listText, stackName } from '../e2e/stacks'
@@ -49,13 +49,13 @@ const MOST = 50
 const INFO =
   'Each run of the latest commit against the newest earlier run of the same workflow with test reports on the base branch. A test opens in its run.'
 
-const mark: Partial<Record<GroupId, { label: string; tone: Tone }>> = {
-  new: { label: 'New', tone: 'danger' },
-  unknown: { label: 'No history', tone: 'neutral' },
-  flaky_new: { label: 'Newly flaky', tone: 'warn' },
-  known: { label: 'Known', tone: 'neutral' },
-  quarantined: { label: 'Quarantined', tone: 'neutral' },
-  fixed: { label: 'Fixed', tone: 'ok' },
+const mark: Partial<Record<GroupId, { label: (base: string) => string; tone: Tone }>> = {
+  new: { label: () => 'New', tone: 'danger' },
+  unknown: { label: notOn, tone: 'neutral' },
+  flaky_new: { label: () => 'Newly flaky', tone: 'warn' },
+  known: { label: () => 'Known', tone: 'neutral' },
+  quarantined: { label: () => 'Quarantined', tone: 'neutral' },
+  fixed: { label: () => 'Fixed', tone: 'ok' },
 }
 
 type Listed = { test: ComparedTest; outcome: Outcome; group: GroupId }
@@ -122,8 +122,8 @@ const Tallies = ({ tool }: { tool: ToolComparison }) => {
   ))
 }
 
-const TestRow = ({ test: t, outcome, group, to }: Listed & { to: string }) => {
-  const badge = mark[group]
+const TestRow = ({ test: t, outcome, group, to, base }: Listed & { to: string; base: string }) => {
+  const label = mark[group]?.label(base)
   const suite = suiteOf(t)
   return (
     <li className="pr-test">
@@ -152,7 +152,7 @@ const TestRow = ({ test: t, outcome, group, to }: Listed & { to: string }) => {
         <span className="pr-test-where muted clip">{[suite, t.project].filter(Boolean).join(' · ')}</span>
       </span>
       <span className="pr-test-project muted clip">{t.project}</span>
-      <span>{badge ? <Badge tone={badge.tone}>{badge.label}</Badge> : null}</span>
+      <span>{label ? <Badge tone={mark[group]?.tone ?? 'neutral'}>{label}</Badge> : null}</span>
       <span className="fold-row-time mono">{t.duration_ms === null ? '–' : ms(t.duration_ms)}</span>
     </li>
   )
@@ -193,6 +193,7 @@ const Tests = ({ c, tool }: { c: RunComparison; tool: ToolComparison }) => {
             <TestRow
               key={row.test.id}
               {...row}
+              base={tool.base ? c.base_branch : ''}
               to={runHref(at, { tab: 'tests', tests: { ...compare, test: row.test.id } })}
             />
           ))}

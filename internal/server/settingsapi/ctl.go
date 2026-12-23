@@ -275,7 +275,7 @@ func (c *Ctl) detectors(cfg *config.Config) []detectorView {
 	infos := detect.Describe()
 	out := make([]detectorView, 0, len(infos))
 	for _, d := range infos {
-		dv := detectorView{ID: d.ID, Name: d.Name, Category: d.Category, Summary: d.Summary, Samples: d.Samples, Describes: d.Describes, Enabled: !off[d.ID], Thresholds: make([]thresholdView, 0, len(d.Thresholds))}
+		dv := detectorView{ID: d.ID, Name: d.Name, Category: d.Category, Summary: d.Summary, Samples: d.Samples, Describes: d.Describes, Fixed: d.Fixed, Enabled: !off[d.ID], Thresholds: make([]thresholdView, 0, len(d.Thresholds))}
 		for _, t := range d.Thresholds {
 			v, custom := c.effective(cfg, d.ID, t.Key, t.Default)
 			dv.Thresholds = append(dv.Thresholds, thresholdView{ThresholdInfo: t, Value: v, Custom: custom})

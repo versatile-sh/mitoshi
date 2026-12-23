@@ -1,6 +1,6 @@
 import { neighbour, paneOf, rectsOf, type Node, type Side } from '../../lib/board'
 import { pct } from '../../lib/format'
-import { panelOf } from './catalog'
+import { panelOf } from './known'
 
 const beyond: Record<Side, string> = {
   left: 'left of',

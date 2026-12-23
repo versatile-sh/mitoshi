@@ -262,16 +262,24 @@ func TestAFailedCheckIsNotRepeatedWithinTheGap(t *testing.T) {
 	clock.add(time.Hour)
 	gh.set(branches, page{status: http.StatusBadGateway})
 	gh.take()
-	for range 3 {
+	read := func() {
+		t.Helper()
 		if got := c.text(WithStale(t.Context()), branches); got != "one" {
 			t.Fatalf("read = %q while GitHub fails", got)
 		}
-		if len(c.told) == 0 && len(gh.take()) == 0 {
-			continue
-		}
-		if got := c.next(t); got.found != trail.Failed {
-			t.Fatalf("told %+v", got)
-		}
+	}
+	read()
+	if got := c.next(t); got.found != trail.Failed {
+		t.Fatalf("told %+v", got)
+	}
+	if asked := gh.take(); len(asked) == 0 {
+		t.Fatal("the check never asked GitHub")
+	}
+	for range 3 {
+		read()
+	}
+	for c.pending() {
+		time.Sleep(time.Millisecond)
 	}
 	if asked := gh.take(); len(asked) != 0 {
 		t.Fatalf("asked %v again within the gap", asked)

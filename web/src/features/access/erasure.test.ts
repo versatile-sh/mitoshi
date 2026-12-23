@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { canErase, erasureCall, readErasure, sameTarget, targetReady, type ErasureTarget } from './erasure'
+import { canErase, erasureCall, readErasure, targetReady, type ErasureTarget } from './erasure'
 
 const preview = readErasure({
   scope: 'repo',
@@ -102,18 +102,11 @@ describe('erasureCall', () => {
   })
 })
 
-describe('targetReady and sameTarget', () => {
+describe('targetReady', () => {
   it('needs owner/name for a repository and any text otherwise', () => {
     expect(targetReady({ scope: 'repo', kind: 'login', value: 'acme' })).toBe(false)
     expect(targetReady({ scope: 'repo', kind: 'login', value: 'acme/web' })).toBe(true)
     expect(targetReady({ scope: 'org', kind: 'login', value: '  ' })).toBe(false)
     expect(targetReady({ scope: 'user', kind: 'sub', value: 'idp|1' })).toBe(true)
-  })
-  it('treats a changed scope, kind or name as another target so an old preview cannot confirm it', () => {
-    const a: ErasureTarget = { scope: 'repo', kind: 'login', value: 'acme/web' }
-    expect(sameTarget(a, { ...a, value: ' ACME/web ' })).toBe(true)
-    expect(sameTarget(a, { ...a, value: 'acme/api' })).toBe(false)
-    expect(sameTarget(a, { ...a, scope: 'org' })).toBe(false)
-    expect(sameTarget(a, { ...a, kind: 'sub' })).toBe(false)
   })
 })

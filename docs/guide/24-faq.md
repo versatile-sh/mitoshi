@@ -4,6 +4,9 @@ Short answers, each with the page that holds the detail. For an error message, s
 
 ## Using Mitoshi
 
+**Do I have to sign in?**
+Not on your own machine: `mitoshi serve` asks for no account and no password. When it may act on GitHub or answers other machines, it prints a link that lets one browser in for 30 days. Only a [team server](06-team-server.md) whose administrator added a way to sign in has a sign-in page. See [authentication and access](07-auth-and-access.md).
+
 **Do I have to change my workflows?**
 No. Local mode reads the GitHub API with your token and shows durations, shard balance, trends and failures with nothing added to a workflow. Add the [sampler](04-sampler-action.md) only when you want CPU, memory and disk per step.
 

@@ -12,6 +12,7 @@ export type PanelHeadProps = {
   id?: string | undefined
   title: string
   about?: string | undefined
+  leavesOut?: string | undefined
   info?: ReactNode
   meta?: ReactNode
   metaReserve?: string | undefined
@@ -32,6 +33,7 @@ export const PanelHead = ({
   id,
   title,
   about,
+  leavesOut,
   info,
   meta,
   metaReserve,
@@ -63,6 +65,11 @@ export const PanelHead = ({
         <span className="panel-about">
           <RepoName repo={about} />
         </span>
+      ) : null}
+      {leavesOut ? (
+        <Tip tip={leavesOut} placement="below" align="start">
+          <Icon name="filter-off" size={14} label="Not filtered" />
+        </Tip>
       ) : null}
       {info ? (
         <Tip tip={info} placement="below" align="start">

@@ -157,6 +157,21 @@
 .search-field input::placeholder {
   color: var(--muted);
 }
+.search-field input::-webkit-search-cancel-button {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 45%, currentcolor 45% 55%, transparent 55%) center / 0.625rem 0.625rem
+      no-repeat,
+    linear-gradient(-45deg, transparent 45%, currentcolor 45% 55%, transparent 55%) center / 0.625rem 0.625rem
+      no-repeat;
+  color: var(--muted);
+  cursor: pointer;
+}
+.search-field input::-webkit-search-cancel-button:hover {
+  color: var(--fg);
+}
 .search-trigger {
   font-family: inherit;
   text-align: start;
@@ -608,6 +623,9 @@
     z-index: var(--z-sticky);
     background: var(--canvas);
   }
+  .shell-content:has(> .page > .page-bars > .section-tabs) {
+    scroll-padding-block-start: calc(var(--control-height) + var(--space-3));
+  }
   .head-name:not(.is-short) {
     position: static;
     inline-size: auto;
@@ -882,6 +900,9 @@ h1.page-title {
 @media (max-width: 48rem) {
   .cell-head {
     column-gap: var(--space-2);
+  }
+  .cell-head:has(> .cell-meta) {
+    padding-block: var(--space-2);
   }
   .cell-head > .cell-title {
     max-inline-size: calc(100% - var(--space-10) * 2);

@@ -40,7 +40,8 @@ const measures = [
 
 type Measure = (typeof measures)[number]['value']
 
-const Hours = ({ plan }: { plan: ReturnType<typeof useQueuePlan> }) => {
+/** The wait by hour of the week. */
+export const Hours = ({ plan }: { plan: ReturnType<typeof useQueuePlan> }) => {
   const { data, isLoading, isError } = plan
   const first = useFirstLoad(isLoading, data !== undefined)
   const [measure, setMeasure] = useState<Measure>('p95')
@@ -88,7 +89,8 @@ const Hours = ({ plan }: { plan: ReturnType<typeof useQueuePlan> }) => {
 const limitText = (c: Capacity | undefined): string =>
   c?.source === 'online' ? 'Runners online' : 'Most seen at once'
 
-const Load = ({
+/** The jobs that ran and waited over time, against how many can run at once. */
+export const Load = ({
   repo,
   label,
   capacity,
@@ -251,6 +253,68 @@ const Curve = ({ c, target }: { c: Capacity; target: number }) => {
   )
 }
 
+type TargetsProps = {
+  capacity: Capacity[]
+  first: boolean
+  target: number
+  open: string | undefined
+  hrefOf: (label: string) => string
+  onTarget: (target: number) => void
+}
+
+/** How many runners of each label would have kept the target. */
+export const Targets = ({ capacity, first, target, open, hrefOf, onTarget }: TargetsProps) => (
+  <Cell
+    id="queue-needs"
+    title="Runners for a target"
+    size="flow"
+    reason="At most twelve labels are listed, so the panel is as tall as its rows."
+    info="How many runners of each label would have kept the p95 wait of the range at or under the target. The jobs are replayed in the order they came, each with the time it took."
+    data={capacity}
+    actions={
+      <Segmented
+        label="Longest p95 wait"
+        value={String(target)}
+        options={targets.map((t) => ({ value: String(t), label: duration(t) }))}
+        onChange={(v) => onTarget(Number(v))}
+      />
+    }
+  >
+    {first ? (
+      <Skeleton lines={5} />
+    ) : capacity.length === 0 ? (
+      <NothingInRange
+        title="No job to replay"
+        why="The plan needs jobs that started inside the selected time range."
+      />
+    ) : (
+      <Needs capacity={capacity} target={target} open={open} hrefOf={hrefOf} />
+    )}
+  </Cell>
+)
+
+type OthersProps = { open: Capacity | undefined; first: boolean; target: number }
+
+/** The wait that fewer or more runners of one label would have had. */
+export const Others = ({ open, first, target }: OthersProps) => (
+  <Cell
+    id="queue-curve"
+    title={open ? `With other numbers of ${open.label}` : 'With other numbers of runners'}
+    size="flow"
+    reason="At most ten numbers of runners are drawn, so the panel is as tall as its bars."
+    info="The p95 wait the same jobs would have had with fewer or more runners of the chosen label."
+    data={open?.curve}
+  >
+    {first ? (
+      <Skeleton lines={5} />
+    ) : open ? (
+      <Curve c={open} target={target} />
+    ) : (
+      <NothingInRange title="No label to show" why="Choose a longer time range." />
+    )}
+  </Cell>
+)
+
 /** The wait by hour of the week, the load against the limit, and how many runners would have kept a target the reader picks. */
 export const PlanPanels = ({ route }: { route: QueueRoute }) => {
   const plan = useQueuePlan(route.only)
@@ -276,49 +340,15 @@ export const PlanPanels = ({ route }: { route: QueueRoute }) => {
         onLabel={(label) => go(at({ label }))}
       />
       <div className="pf-grid is-tables">
-        <Cell
-          id="queue-needs"
-          title="Runners for a target"
-          size="flow"
-          reason="At most twelve labels are listed, so the panel is as tall as its rows."
-          info="How many runners of each label would have kept the p95 wait of the range at or under the target. The jobs are replayed in the order they came, each with the time it took."
-          data={capacity}
-          actions={
-            <Segmented
-              label="Longest p95 wait"
-              value={String(target)}
-              options={targets.map((t) => ({ value: String(t), label: duration(t) }))}
-              onChange={(v) => replacePlace(href({ ...route, target: Number(v) }))}
-            />
-          }
-        >
-          {first ? (
-            <Skeleton lines={5} />
-          ) : capacity.length === 0 ? (
-            <NothingInRange
-              title="No job to replay"
-              why="The plan needs jobs that started inside the selected time range."
-            />
-          ) : (
-            <Needs capacity={capacity} target={target} open={open?.label} hrefOf={(label) => at({ label })} />
-          )}
-        </Cell>
-        <Cell
-          id="queue-curve"
-          title={open ? `With other numbers of ${open.label}` : 'With other numbers of runners'}
-          size="flow"
-          reason="At most ten numbers of runners are drawn, so the panel is as tall as its bars."
-          info="The p95 wait the same jobs would have had with fewer or more runners of the chosen label."
-          data={open?.curve}
-        >
-          {first ? (
-            <Skeleton lines={5} />
-          ) : open ? (
-            <Curve c={open} target={target} />
-          ) : (
-            <NothingInRange title="No label to show" why="Choose a longer time range." />
-          )}
-        </Cell>
+        <Targets
+          capacity={capacity}
+          first={first}
+          target={target}
+          open={open?.label}
+          hrefOf={(label) => at({ label })}
+          onTarget={(v) => replacePlace(at({ target: v }))}
+        />
+        <Others open={open} first={first} target={target} />
       </div>
     </>
   )

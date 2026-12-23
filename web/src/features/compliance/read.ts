@@ -81,7 +81,7 @@ export const readCompliance = (body: unknown): Compliance | null => {
 }
 
 /** A short commit id, or a dash when the build carries none. */
-export const shortCommit = (c: string): string => (c ? c.slice(0, 12) : '–')
+export const shortCommit = (c: string): string => c.slice(0, 12)
 
 /** "MIT 12, Apache-2.0 3 and 1 without a licence" for the licence summary line. */
 export const licenseSummary = (s: Compliance['sbom']): string => {

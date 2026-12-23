@@ -1,212 +1,98 @@
-[
-  {
-    "t": "2026-12-17T15:20:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "login",
-    "target": "idp",
-    "detail": "ok issuer=idp.example.com"
-  },
-  {
-    "t": "2026-12-17T15:21:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "link",
-    "target": "ana-dev",
-    "detail": "ok first link"
-  },
-  {
-    "t": "2026-12-17T15:28:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "read_runs",
-    "target": "versatile-sh/vtc",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-17T15:29:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "read_analysis",
-    "target": "versatile-sh/vtc",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-17T16:30:00Z",
-    "actor": "sub-19be53/cy-contractor",
-    "action": "login",
-    "target": "idp",
-    "detail": "ok issuer=idp.example.com"
-  },
-  {
-    "t": "2026-12-17T16:31:00Z",
-    "actor": "sub-19be53/cy-contractor",
-    "action": "login_failed",
-    "target": "cy-contractor",
-    "detail": "failed reason=account link required"
-  },
-  {
-    "t": "2026-12-17T16:32:00Z",
-    "actor": "sub-19be53/cy-contractor",
-    "action": "link",
-    "target": "cy-contractor",
-    "detail": "ok"
-  },
-  {
-    "t": "2026-12-17T16:40:00Z",
-    "actor": "sub-19be53/cy-contractor",
-    "action": "read_runs",
-    "target": "versatile-sh/vtc",
-    "detail": "deny rule=default-deny reason=no matching allow rule"
-  },
-  {
-    "t": "2026-12-17T16:42:00Z",
-    "actor": "sub-19be53/cy-contractor",
-    "action": "read_runs",
-    "target": "versatile-sh/public-docs",
-    "detail": "allow rule=contractors-public-ci reason=topic public-ci"
-  },
-  {
-    "t": "2026-12-17T16:43:00Z",
-    "actor": "sub-19be53/cy-contractor",
-    "action": "export",
-    "target": "versatile-sh/public-docs",
-    "detail": "deny rule=default-deny reason=action export not granted"
-  },
-  {
-    "t": "2026-12-17T19:10:00Z",
-    "actor": "sub-77c0d2/bob-ops",
-    "action": "login",
-    "target": "idp",
-    "detail": "ok issuer=idp.example.com"
-  },
-  {
-    "t": "2026-12-17T19:12:00Z",
-    "actor": "sub-77c0d2/bob-ops",
-    "action": "read_runs",
-    "target": "versatile-sh/infra-network",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-17T19:13:00Z",
-    "actor": "sub-77c0d2/bob-ops",
-    "action": "read_samples",
-    "target": "versatile-sh/infra-network",
-    "detail": "deny rule=infra-platform-only reason=user is not in group platform"
-  },
-  {
-    "t": "2026-12-17T21:00:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "logout",
-    "target": "ana-dev",
-    "detail": "ok"
-  },
-  {
-    "t": "2026-12-18T01:20:00Z",
-    "actor": "system",
-    "action": "webhook_purge",
-    "target": "versatile-sh/vtc",
-    "detail": "ok event=repository removed 3 cache entries"
-  },
-  {
-    "t": "2026-12-18T03:20:00Z",
-    "actor": "system",
-    "action": "scim_deprovision",
-    "target": "sub-c91d04",
-    "detail": "ok sessions=1"
-  },
-  {
-    "t": "2026-12-18T05:20:00Z",
-    "actor": "sub-a02e77/dee-audit",
-    "action": "login",
-    "target": "idp",
-    "detail": "ok issuer=idp.example.com"
-  },
-  {
-    "t": "2026-12-18T05:22:00Z",
-    "actor": "sub-a02e77/dee-audit",
-    "action": "link",
-    "target": "dee-audit",
-    "detail": "ok"
-  },
-  {
-    "t": "2026-12-18T05:23:00Z",
-    "actor": "sub-a02e77/dee-audit",
-    "action": "audit_read",
-    "target": "versatile-sh",
-    "detail": "allow rule=audit-only reason=role auditor"
-  },
-  {
-    "t": "2026-12-18T05:30:00Z",
-    "actor": "sub-a02e77/dee-audit",
-    "action": "read_runs",
-    "target": "versatile-sh/vtc",
-    "detail": "deny rule=default-deny reason=role auditor grants admin_audit only"
-  },
-  {
-    "t": "2026-12-18T10:20:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "login",
-    "target": "idp",
-    "detail": "ok issuer=idp.example.com"
-  },
-  {
-    "t": "2026-12-18T10:22:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "read_runs",
-    "target": "versatile-sh/vtc",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-18T10:23:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "read_samples",
-    "target": "versatile-sh/vtc",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-18T10:25:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "export",
-    "target": "versatile-sh/vtc",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-18T12:20:00Z",
-    "actor": "sub-77c0d2/bob-ops",
-    "action": "link_refused",
-    "target": "bob-ops",
-    "detail": "refused login already linked to another subject"
-  },
-  {
-    "t": "2026-12-18T13:20:00Z",
-    "actor": "sub-77c0d2/bob-ops",
-    "action": "read_runs",
-    "target": "versatile-sh/vtc",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-18T13:45:00Z",
-    "actor": "sub-a02e77/dee-audit",
-    "action": "audit_read",
-    "target": "_system",
-    "detail": "allow rule=audit-only reason=role auditor"
-  },
-  {
-    "t": "2026-12-18T14:40:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "read_runs",
-    "target": "versatile-sh/vtc",
-    "detail": "allow rule=engineering reason=role maintainer on owner versatile-sh"
-  },
-  {
-    "t": "2026-12-18T15:08:00Z",
-    "actor": "system",
-    "action": "webhook_purge",
-    "target": "versatile-sh/vtc",
-    "detail": "ok event=member removed 1 cache entry"
-  },
-  {
-    "t": "2026-12-18T15:16:00Z",
-    "actor": "sub-4f21a9/ana-dev",
-    "action": "logout",
-    "target": "ana-dev",
-    "detail": "ok"
-  }
-]
+{
+  "entries": [
+    {"seq": 4875, "tenant": "versatile-sh", "t": "2026-12-18T15:43:14Z", "actor": "gh|1001/ana", "action": "read_analysis", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=4e80123671b0701f ip=203.0.113.24", "decision": "allow", "prev": "47068d00602977643caec1fa8e8d8af1ffae55d6fd4d2b844451fc1bd8023d0b", "hash": "a6ebc98fd88c8f8c802a68870238d10549b9468046e5730616d8283561847923"},
+    {"seq": 4874, "tenant": "versatile-sh", "t": "2026-12-18T15:42:13Z", "actor": "gh|1001/ana", "action": "read_analysis", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=7b392a699a24f3d4 ip=203.0.113.24", "decision": "allow", "prev": "26de381b10ca87ed96dc4d139521a3a1e353069aa0114ef91fef94d5586874c7", "hash": "47068d00602977643caec1fa8e8d8af1ffae55d6fd4d2b844451fc1bd8023d0b"},
+    {"seq": 4873, "tenant": "versatile-sh", "t": "2026-12-18T15:41:12Z", "actor": "gh|1001/ana", "action": "read_analysis", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=39d242a64567ba47 ip=203.0.113.24", "decision": "allow", "prev": "7e44f14b45337e679f1dae2bbb5c60f3463592b3dbcb36e9e9b97fff39a2120c", "hash": "26de381b10ca87ed96dc4d139521a3a1e353069aa0114ef91fef94d5586874c7"},
+    {"seq": 4872, "tenant": "versatile-sh", "t": "2026-12-18T15:40:11Z", "actor": "gh|1001/ana", "action": "read_analysis", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=0191556019d60ee3 ip=203.0.113.24", "decision": "allow", "prev": "5f3776c608784c924ae5a842ef64b29f39cb19dc157f2b6fc7a37b5cfbe2e16b", "hash": "7e44f14b45337e679f1dae2bbb5c60f3463592b3dbcb36e9e9b97fff39a2120c"},
+    {"seq": 929, "tenant": "_system", "t": "2026-12-18T15:12:59Z", "actor": "gh|1001/ana", "action": "erasure.user.done", "target": "user:5be1c0", "detail": "rows=41 req=56c4dc3120983c4e ip=203.0.113.24", "prev": "ae72ef182d1cefa72299c2e5886c7c5420064ccdbddc17ce82e7b29ed8d278ea", "hash": "0046f0099fcfc00204767c2ff93da4a1289812b2079f5620cba39748867bc05a"},
+    {"seq": 928, "tenant": "_system", "t": "2026-12-18T15:12:58Z", "actor": "gh|1001/ana", "action": "erasure.user.start", "target": "user:5be1c0", "detail": "rows=41 req=47c67a3365449434 ip=203.0.113.24", "prev": "194e85e076e0fbd3faa4df1d08045d8d4de95f93a7dbb89316744c1b68bdb83f", "hash": "ae72ef182d1cefa72299c2e5886c7c5420064ccdbddc17ce82e7b29ed8d278ea"},
+    {"seq": 927, "tenant": "_system", "t": "2026-12-18T15:12:03Z", "actor": "gh|1001/ana", "action": "erasure.user.preview", "target": "user:5be1c0", "detail": "rows=41 req=680660d428258c3d ip=203.0.113.24", "prev": "d47a33b6dee54502dfaf3e58ce718dd76009226a9bcb7a12f4b9c460c965134f", "hash": "194e85e076e0fbd3faa4df1d08045d8d4de95f93a7dbb89316744c1b68bdb83f"},
+    {"seq": 4871, "tenant": "versatile-sh", "t": "2026-12-18T14:20:34Z", "actor": "gh|1001/ana", "action": "github.pr.merge.done", "target": "versatile-sh/mitoshi#pr:861", "detail": "req=bb3321ee970a891c ip=203.0.113.24", "prev": "459ba7fbb57e8a5b56657156614f338ea5171025165ea0a544bd69882895e3e0", "hash": "5f3776c608784c924ae5a842ef64b29f39cb19dc157f2b6fc7a37b5cfbe2e16b"},
+    {"seq": 4870, "tenant": "versatile-sh", "t": "2026-12-18T14:20:32Z", "actor": "gh|1001/ana", "action": "github.pr.merge", "target": "versatile-sh/mitoshi#pr:861", "detail": "req=9dafe43777129d43 ip=203.0.113.24", "prev": "9582e1c605af825d300862d58f8eb895a3b0ab536dd898d62d0634d543d7ce69", "hash": "459ba7fbb57e8a5b56657156614f338ea5171025165ea0a544bd69882895e3e0"},
+    {"seq": 4869, "tenant": "versatile-sh", "t": "2026-12-18T14:20:31Z", "actor": "gh|1001/ana", "action": "act_github", "target": "versatile-sh/mitoshi", "detail": "allow rule=engineering reason=allowed by rule req=a3c4cd51b7aea322 ip=203.0.113.24", "decision": "allow", "prev": "e0dc79cbd9e7505237c748056d04b1f58b5483632a56d59eebc8aeb676be79b6", "hash": "9582e1c605af825d300862d58f8eb895a3b0ab536dd898d62d0634d543d7ce69"},
+    {"seq": 4868, "tenant": "versatile-sh", "t": "2026-12-18T13:47:11Z", "actor": "00u8c1m9", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow via=github-app rule=testers reason=allowed by rule req=d7775d2ef2e06582 ip=198.51.100.88", "name": "carla@example.com", "decision": "allow", "prev": "c83f465123b69b2a0809d3707b9362b98617d3d0fcd06f3c67ab575079781290", "hash": "e0dc79cbd9e7505237c748056d04b1f58b5483632a56d59eebc8aeb676be79b6"},
+    {"seq": 4867, "tenant": "versatile-sh", "t": "2026-12-18T13:46:10Z", "actor": "00u8c1m9", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow via=github-app rule=testers reason=allowed by rule req=bd2086c5e98b0208 ip=198.51.100.88", "name": "carla@example.com", "decision": "allow", "prev": "a4ab59e7c8ef06161dbaa476471a7859a5521b29bf3b7041f49fcb3c43b5b915", "hash": "c83f465123b69b2a0809d3707b9362b98617d3d0fcd06f3c67ab575079781290"},
+    {"seq": 4866, "tenant": "versatile-sh", "t": "2026-12-18T13:45:09Z", "actor": "00u8c1m9", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow via=github-app rule=testers reason=allowed by rule req=c7f60735b2deb220 ip=198.51.100.88", "name": "carla@example.com", "decision": "allow", "prev": "28abc886c6b3493ec55b23f37dea6cb34fadc356f015a8bcd1099070e3f59655", "hash": "a4ab59e7c8ef06161dbaa476471a7859a5521b29bf3b7041f49fcb3c43b5b915"},
+    {"seq": 926, "tenant": "_system", "t": "2026-12-18T12:00:16Z", "actor": "gh|1001/ana", "action": "access.revoke", "target": "tom", "detail": "sessions=1 req=65e0a9725d85b08c ip=203.0.113.24", "prev": "0313e02601503549167047e7d1292dfd27cc2c93ff266e202b925a848ee909a1", "hash": "d47a33b6dee54502dfaf3e58ce718dd76009226a9bcb7a12f4b9c460c965134f"},
+    {"seq": 4865, "tenant": "versatile-sh", "t": "2026-12-18T11:13:06Z", "actor": "gh|1002/bruno", "action": "read_runs", "target": "versatile-sh/infra-live", "detail": "deny rule=infra-platform-only reason=denied by rule req=c46bca22ed2120cb ip=203.0.113.31", "decision": "deny", "prev": "a4d25c05134abcd7ba03653940e3913d3004b725f334ebb4d8af8f8fb7a2d1b7", "hash": "28abc886c6b3493ec55b23f37dea6cb34fadc356f015a8bcd1099070e3f59655"},
+    {"seq": 4864, "tenant": "versatile-sh", "t": "2026-12-18T11:12:25Z", "actor": "gh|1002/bruno", "action": "read_runs", "target": "versatile-sh/infra-live", "detail": "deny rule=infra-platform-only reason=denied by rule req=3ec40a3a39437e19 ip=203.0.113.31", "decision": "deny", "prev": "5327be746c6efb7681fcdacabf1a186018a879f1cb1915b8970a89d4fd71d045", "hash": "a4d25c05134abcd7ba03653940e3913d3004b725f334ebb4d8af8f8fb7a2d1b7"},
+    {"seq": 925, "tenant": "_system", "t": "2026-12-18T10:31:37Z", "actor": "gh|1001/ana", "action": "settings.update", "target": "settings", "detail": "retention before=30a1b2c4 after=9e77c1d0 req=34c874155c2db3f3 ip=203.0.113.24", "prev": "ee50c959554300f1ce6deeb7d5b82cb096634dc0d9cd4fe4230fad255f1f041f", "hash": "0313e02601503549167047e7d1292dfd27cc2c93ff266e202b925a848ee909a1"},
+    {"seq": 4863, "tenant": "versatile-sh", "t": "2026-12-18T09:03:12Z", "actor": "gh|1003/noor", "action": "read_samples", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=56155a75f8582671 ip=198.51.100.7", "decision": "allow", "prev": "08469240e317ea637ef9f68a40e9266ee3215bc46ab76fce51484c0512928a09", "hash": "5327be746c6efb7681fcdacabf1a186018a879f1cb1915b8970a89d4fd71d045"},
+    {"seq": 4862, "tenant": "versatile-sh", "t": "2026-12-18T08:20:52Z", "actor": "gh|1002/bruno", "action": "github.cancel.done", "target": "versatile-sh/mobile-app#run:50320789377", "detail": "req=809cacb91651689c ip=203.0.113.31", "prev": "bff6958178c8b252beef8a803e76c907be274f4b636fe7c681e6cd1d2920f6c8", "hash": "08469240e317ea637ef9f68a40e9266ee3215bc46ab76fce51484c0512928a09"},
+    {"seq": 4861, "tenant": "versatile-sh", "t": "2026-12-18T08:20:50Z", "actor": "gh|1002/bruno", "action": "github.cancel", "target": "versatile-sh/mobile-app#run:50320789377", "detail": "req=e2b5aa0c02ee46e3 ip=203.0.113.31", "prev": "1cd1c924df8a4f052475cfc1a96f9c92c1fe0386ecb86f4d6829336c218843ae", "hash": "bff6958178c8b252beef8a803e76c907be274f4b636fe7c681e6cd1d2920f6c8"},
+    {"seq": 4860, "tenant": "versatile-sh", "t": "2026-12-18T08:20:49Z", "actor": "gh|1002/bruno", "action": "act_github", "target": "versatile-sh/mobile-app", "detail": "allow rule=engineering reason=allowed by rule req=492a6188de8e4179 ip=203.0.113.31", "decision": "allow", "prev": "a7d9a5c30f0a67bf24c9147e7fdc63cd8ad185a3efb61e509502634f83d5841d", "hash": "1cd1c924df8a4f052475cfc1a96f9c92c1fe0386ecb86f4d6829336c218843ae"},
+    {"seq": 4859, "tenant": "versatile-sh", "t": "2026-12-18T08:16:07Z", "actor": "gh|1002/bruno", "action": "read_runs", "target": "versatile-sh/mobile-app", "detail": "allow rule=engineering reason=allowed by rule req=b7bf12d023e5684b ip=203.0.113.31", "decision": "allow", "prev": "727d613fd2643950d19f653544519e9224edbc4d1b3bd168151c0b773301cbb4", "hash": "a7d9a5c30f0a67bf24c9147e7fdc63cd8ad185a3efb61e509502634f83d5841d"},
+    {"seq": 4858, "tenant": "versatile-sh", "t": "2026-12-18T08:15:06Z", "actor": "gh|1002/bruno", "action": "read_runs", "target": "versatile-sh/mobile-app", "detail": "allow rule=engineering reason=allowed by rule req=79027dd636981fd6 ip=203.0.113.31", "decision": "allow", "prev": "9feb7132301b18393e575c5854a77696e36478782928bbba66db580b548a7c80", "hash": "727d613fd2643950d19f653544519e9224edbc4d1b3bd168151c0b773301cbb4"},
+    {"seq": 4857, "tenant": "versatile-sh", "t": "2026-12-18T07:17:32Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=7d85c04137c9a185 ip=203.0.113.24", "decision": "allow", "prev": "5a7c6190c6b319b59bdbe6d7d34902c91cbea4b049f1ebbf1100b31a98c037f1", "hash": "9feb7132301b18393e575c5854a77696e36478782928bbba66db580b548a7c80"},
+    {"seq": 4856, "tenant": "versatile-sh", "t": "2026-12-18T07:15:28Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=8e9db13b7cee0ee6 ip=203.0.113.24", "decision": "allow", "prev": "f150ba11f0739f5a918900eef7c59b583e7e28befb9bc52297a504fa5e4a4a0c", "hash": "5a7c6190c6b319b59bdbe6d7d34902c91cbea4b049f1ebbf1100b31a98c037f1"},
+    {"seq": 4855, "tenant": "versatile-sh", "t": "2026-12-18T07:13:24Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=455172e72bded02b ip=203.0.113.24", "decision": "allow", "prev": "98fe859d34cc75cf711f9b06b40aec117f0093218e7bd4ac6bb9843c38d3a90e", "hash": "f150ba11f0739f5a918900eef7c59b583e7e28befb9bc52297a504fa5e4a4a0c"},
+    {"seq": 4854, "tenant": "versatile-sh", "t": "2026-12-18T07:11:20Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=6ecafce80cd0b96a ip=203.0.113.24", "decision": "allow", "prev": "bd434ed8a3e6439cba2a136296c911f7a48429fb6096f26a5ecfbc0f543fb046", "hash": "98fe859d34cc75cf711f9b06b40aec117f0093218e7bd4ac6bb9843c38d3a90e"},
+    {"seq": 4853, "tenant": "versatile-sh", "t": "2026-12-18T07:09:16Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=6a291621fb4decf2 ip=203.0.113.24", "decision": "allow", "prev": "185f8fd9112d37c47377ebcecc75d8df9ee3c487b790895619c4f012b2ef1952", "hash": "bd434ed8a3e6439cba2a136296c911f7a48429fb6096f26a5ecfbc0f543fb046"},
+    {"seq": 4852, "tenant": "versatile-sh", "t": "2026-12-18T07:07:12Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=f5700c5f44a3b5a8 ip=203.0.113.24", "decision": "allow", "prev": "f86abbdb5626bc34703948bfd0f971c9c2d0de4ad04b985140a9dc4a2815190b", "hash": "185f8fd9112d37c47377ebcecc75d8df9ee3c487b790895619c4f012b2ef1952"},
+    {"seq": 4851, "tenant": "versatile-sh", "t": "2026-12-18T07:05:08Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=b8b934e551308bef ip=203.0.113.24", "decision": "allow", "prev": "f9e6b1d9e1d11d6de0bf69f87b4901724cdf663319049d0a82a5085bba7fc6fa", "hash": "f86abbdb5626bc34703948bfd0f971c9c2d0de4ad04b985140a9dc4a2815190b"},
+    {"seq": 4850, "tenant": "versatile-sh", "t": "2026-12-18T07:03:04Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=a456870905adc642 ip=203.0.113.24", "decision": "allow", "prev": "e7ab638ddc5bdf7f6b6a57e56edee4eeed5da762e6d96eb9b365813f4ad7a2e0", "hash": "f9e6b1d9e1d11d6de0bf69f87b4901724cdf663319049d0a82a5085bba7fc6fa"},
+    {"seq": 4849, "tenant": "versatile-sh", "t": "2026-12-18T07:01:00Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=aaf710af8b6ba1ce ip=203.0.113.24", "decision": "allow", "prev": "9230059239acebfb9476ac063f54ec9ab3c38a8809bdf1c61e28969e79e77dd2", "hash": "e7ab638ddc5bdf7f6b6a57e56edee4eeed5da762e6d96eb9b365813f4ad7a2e0"},
+    {"seq": 4848, "tenant": "versatile-sh", "t": "2026-12-18T06:58:56Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=cb5dea0473159bba ip=203.0.113.24", "decision": "allow", "prev": "f665aeaee5d71238f5606ab7d103ad1be5759e7a0ff43161be634ecd186b3c58", "hash": "9230059239acebfb9476ac063f54ec9ab3c38a8809bdf1c61e28969e79e77dd2"},
+    {"seq": 4847, "tenant": "versatile-sh", "t": "2026-12-18T06:56:52Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=a9d99c9155f87ab8 ip=203.0.113.24", "decision": "allow", "prev": "5b6a2cc3c2a5f046227ef74845c2449adf761582fee76cf655ee31fdfb3f5233", "hash": "f665aeaee5d71238f5606ab7d103ad1be5759e7a0ff43161be634ecd186b3c58"},
+    {"seq": 4846, "tenant": "versatile-sh", "t": "2026-12-18T06:54:48Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=6d6b116e57479ef8 ip=203.0.113.24", "decision": "allow", "prev": "cf060463e1ec1420a6e97f0219658633e9bfa16943bd021bad25bb40bbe321f8", "hash": "5b6a2cc3c2a5f046227ef74845c2449adf761582fee76cf655ee31fdfb3f5233"},
+    {"seq": 4845, "tenant": "versatile-sh", "t": "2026-12-18T06:52:44Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=4f74e71db8f77a26 ip=203.0.113.24", "decision": "allow", "prev": "98e4de7573f3010882dd35412cda8b91169c44c103fb442852e0db12d8c59ec5", "hash": "cf060463e1ec1420a6e97f0219658633e9bfa16943bd021bad25bb40bbe321f8"},
+    {"seq": 4844, "tenant": "versatile-sh", "t": "2026-12-18T06:50:40Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=6412fd703e730d1a ip=203.0.113.24", "decision": "allow", "prev": "46d4c02ef99bd86b4cadeb8964b6a29c06616e4d8f90cb2bf64dd845c998ceaf", "hash": "98e4de7573f3010882dd35412cda8b91169c44c103fb442852e0db12d8c59ec5"},
+    {"seq": 924, "tenant": "_system", "t": "2026-12-18T06:50:22Z", "actor": "gh|1001/ana", "action": "login", "target": "ana", "detail": "provider=github req=72dd17617dec1e4f ip=203.0.113.24", "prev": "33d3f06d906fbb0f40015e3efc6065f110ecbadf5f0de0253b802211b34f9dff", "hash": "ee50c959554300f1ce6deeb7d5b82cb096634dc0d9cd4fe4230fad255f1f041f"},
+    {"seq": 4843, "tenant": "versatile-sh", "t": "2026-12-18T04:00:03Z", "actor": "sa:nightly-report", "action": "export", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule via=token token=tok_7k2m req=3609900c3e837354 ip=203.0.113.5", "decision": "allow", "prev": "a7d69a182d52bf35653ac26ef6a9a4b1ea79333d966fb1c97228e4914cf845e1", "hash": "46d4c02ef99bd86b4cadeb8964b6a29c06616e4d8f90cb2bf64dd845c998ceaf"},
+    {"seq": 923, "tenant": "_system", "t": "2026-12-18T03:00:04Z", "actor": "system", "action": "retention.sweep", "target": "retention", "detail": "rows=1297 outcome=ok", "prev": "30299d5aecca0d307ed503cff7a1d288a4c80d2fff3fbbdfa76bc258a8e11fee", "hash": "33d3f06d906fbb0f40015e3efc6065f110ecbadf5f0de0253b802211b34f9dff"},
+    {"seq": 4842, "tenant": "versatile-sh", "t": "2026-12-17T16:04:52Z", "actor": "gh|1002/bruno", "action": "flaky.quarantine", "target": "versatile-sh/web-shop", "detail": "suite=\"checkout\" test=\"pays with a saved card\" until=2027-01-14 req=66bf2ff52b85eda7 ip=203.0.113.31", "prev": "fe7be7801abe41a40fee0386d77c297e98b582eb97776a73fb23b82179ae80bf", "hash": "a7d69a182d52bf35653ac26ef6a9a4b1ea79333d966fb1c97228e4914cf845e1"},
+    {"seq": 922, "tenant": "_system", "t": "2026-12-17T13:19:20Z", "actor": "anonymous", "action": "webhook.denied", "target": "", "detail": "reason=bad_signature req=0d97c74448ca80ad ip=192.0.2.77", "prev": "7b5edd79ca268930ec0a277d6fc8027e509d862793f4ff3ee3f185714cdc3943", "hash": "30299d5aecca0d307ed503cff7a1d288a4c80d2fff3fbbdfa76bc258a8e11fee"},
+    {"seq": 921, "tenant": "_system", "t": "2026-12-17T13:17:20Z", "actor": "anonymous", "action": "webhook.denied", "target": "", "detail": "reason=bad_signature req=ffd46b9b25976424 ip=192.0.2.77", "prev": "336147ea5c254cacbb04a32c129fb4f8e4a3b0fabc0f5671cc809de2ef9d1d57", "hash": "7b5edd79ca268930ec0a277d6fc8027e509d862793f4ff3ee3f185714cdc3943"},
+    {"seq": 920, "tenant": "_system", "t": "2026-12-17T13:15:20Z", "actor": "anonymous", "action": "webhook.denied", "target": "", "detail": "reason=bad_signature req=6810f8c11b24e9ee ip=192.0.2.77", "prev": "fb3899f691af90ef5e4c7b4db5e548343a5bd1c3a0af953de85d4dabab75c542", "hash": "336147ea5c254cacbb04a32c129fb4f8e4a3b0fabc0f5671cc809de2ef9d1d57"},
+    {"seq": 919, "tenant": "_system", "t": "2026-12-17T11:21:48Z", "actor": "gh|1001/ana", "action": "token.create", "target": "tok_7k2m", "detail": "name=\"nightly export\" owner=service:nightly-report scopes=read repos=all expires=2027-03-17 req=fe6aa7d39dd19b51 ip=203.0.113.24", "prev": "942b5508c9dfcbada2510dd38199777c1f07b2abc2f2ec5b1d6ad54df84ff32a", "hash": "fb3899f691af90ef5e4c7b4db5e548343a5bd1c3a0af953de85d4dabab75c542"},
+    {"seq": 918, "tenant": "_system", "t": "2026-12-17T11:21:05Z", "actor": "gh|1001/ana", "action": "serviceaccount.create", "target": "nightly-report", "detail": "role=viewer repos=all req=0891318cd1b5d27b ip=203.0.113.24", "prev": "e066b3bc57e9fce301b09a9d2bd3c0833f720106ed6802bee31f7c66b9653e22", "hash": "942b5508c9dfcbada2510dd38199777c1f07b2abc2f2ec5b1d6ad54df84ff32a"},
+    {"seq": 917, "tenant": "_system", "t": "2026-12-17T11:19:44Z", "actor": "gh|1001/ana", "action": "access.bindings.replace", "target": "access", "detail": "before=4 after=5 digest=0c4be1f7 req=10c2498324f0ba60 ip=203.0.113.24", "prev": "cbbda29488c56897b12da86e1a4f3c01ecccedffeae95e2224ccb2c06880c1e8", "hash": "e066b3bc57e9fce301b09a9d2bd3c0833f720106ed6802bee31f7c66b9653e22"},
+    {"seq": 4841, "tenant": "versatile-sh", "t": "2026-12-17T10:21:31Z", "actor": "gh|1007/tom", "action": "read_runs", "target": "versatile-sh/mobile-app", "detail": "allow rule=engineering reason=allowed by rule req=022a9a47f2fd5dc6 ip=203.0.113.40", "decision": "allow", "prev": "de0af69a0fb8a49cd7a2918aaab60fb934b44ad595c79eb624161227dcc7c53a", "hash": "fe7be7801abe41a40fee0386d77c297e98b582eb97776a73fb23b82179ae80bf"},
+    {"seq": 4840, "tenant": "versatile-sh", "t": "2026-12-17T10:20:30Z", "actor": "gh|1007/tom", "action": "read_runs", "target": "versatile-sh/mobile-app", "detail": "allow rule=engineering reason=allowed by rule req=b113fe8b4ac3ca60 ip=203.0.113.40", "decision": "allow", "prev": "df261fd6bef388d7b8277f6ccff3f53ad9e5e342a759904a5b410dd7342a3bbe", "hash": "de0af69a0fb8a49cd7a2918aaab60fb934b44ad595c79eb624161227dcc7c53a"},
+    {"seq": 916, "tenant": "_system", "t": "2026-12-17T10:20:18Z", "actor": "gh|1007/tom", "action": "login", "target": "tom", "detail": "provider=github req=08934fdbfb22d9b5 ip=203.0.113.40", "prev": "30fd62cf9ead6a10285f193b0998060a7d7f4833569bd3f067b97996fc0318a9", "hash": "cbbda29488c56897b12da86e1a4f3c01ecccedffeae95e2224ccb2c06880c1e8"},
+    {"seq": 915, "tenant": "_system", "t": "2026-12-17T10:02:00Z", "actor": "scim", "action": "scim.user.create", "target": "2f6b1c", "detail": "userName=\"tom@example.com\"", "prev": "d7803751e73ab5dc6cd2aef89f178e768f22ea46a709fe1dfb2b4b4ec7b73355", "hash": "30fd62cf9ead6a10285f193b0998060a7d7f4833569bd3f067b97996fc0318a9"},
+    {"seq": 4839, "tenant": "versatile-sh", "t": "2026-12-17T09:31:17Z", "actor": "gh|1003/noor", "action": "github.pr.approve.done", "target": "versatile-sh/orders-api#pr:318", "detail": "req=c1e1de7c95d07ff0 ip=198.51.100.7", "prev": "27799849d3a1118707062decd00aa1dfe9e59c0828ab32a0184669750b5d6add", "hash": "df261fd6bef388d7b8277f6ccff3f53ad9e5e342a759904a5b410dd7342a3bbe"},
+    {"seq": 4838, "tenant": "versatile-sh", "t": "2026-12-17T09:31:15Z", "actor": "gh|1003/noor", "action": "github.pr.approve", "target": "versatile-sh/orders-api#pr:318", "detail": "req=5a72c289e51a76f5 ip=198.51.100.7", "prev": "2a3d2642b6177df648226048dbc513048109a40d278890cded7924335d4794a6", "hash": "27799849d3a1118707062decd00aa1dfe9e59c0828ab32a0184669750b5d6add"},
+    {"seq": 4837, "tenant": "versatile-sh", "t": "2026-12-17T09:31:14Z", "actor": "gh|1003/noor", "action": "act_github", "target": "versatile-sh/orders-api", "detail": "allow rule=engineering reason=allowed by rule req=4ef4a17e14a40133 ip=198.51.100.7", "decision": "allow", "prev": "50892675911ffcbc081d4b6ac164b9c9827d4d0fe900a47828468ce8740a4248", "hash": "2a3d2642b6177df648226048dbc513048109a40d278890cded7924335d4794a6"},
+    {"seq": 4836, "tenant": "versatile-sh", "t": "2026-12-17T09:14:55Z", "actor": "gh|1003/noor", "action": "read_runs", "target": "versatile-sh/orders-api", "detail": "allow rule=engineering reason=allowed by rule req=1ecef3767a62fa3c ip=198.51.100.7", "decision": "allow", "prev": "2b11a4b0f6be4fa2d3ba3a08e7040172b2b3040455016ec8eff30aa0d8b18fa5", "hash": "50892675911ffcbc081d4b6ac164b9c9827d4d0fe900a47828468ce8740a4248"},
+    {"seq": 4835, "tenant": "versatile-sh", "t": "2026-12-17T09:13:54Z", "actor": "gh|1003/noor", "action": "read_runs", "target": "versatile-sh/orders-api", "detail": "allow rule=engineering reason=allowed by rule req=221f9a50c06d2647 ip=198.51.100.7", "decision": "allow", "prev": "b499f1e1a1caff15a4fa649cc5cdebfb554276240348e830b51d507168889418", "hash": "2b11a4b0f6be4fa2d3ba3a08e7040172b2b3040455016ec8eff30aa0d8b18fa5"},
+    {"seq": 4834, "tenant": "versatile-sh", "t": "2026-12-17T09:12:53Z", "actor": "gh|1003/noor", "action": "read_runs", "target": "versatile-sh/orders-api", "detail": "allow rule=engineering reason=allowed by rule req=13818a69aba745e9 ip=198.51.100.7", "decision": "allow", "prev": "1951bb7c1ef475a21815780269a6b095af1a4dcf3f2445960b29cd53e8b222a1", "hash": "b499f1e1a1caff15a4fa649cc5cdebfb554276240348e830b51d507168889418"},
+    {"seq": 4833, "tenant": "versatile-sh", "t": "2026-12-17T09:11:52Z", "actor": "gh|1003/noor", "action": "read_runs", "target": "versatile-sh/orders-api", "detail": "allow rule=engineering reason=allowed by rule req=cfa3cad2675a8dfb ip=198.51.100.7", "decision": "allow", "prev": "3631ad9b4820ff75fb1bea2a362e7b843b73e9f518e858cf15e4d3f21448a676", "hash": "1951bb7c1ef475a21815780269a6b095af1a4dcf3f2445960b29cd53e8b222a1"},
+    {"seq": 4832, "tenant": "versatile-sh", "t": "2026-12-17T09:10:51Z", "actor": "gh|1003/noor", "action": "read_runs", "target": "versatile-sh/orders-api", "detail": "allow rule=engineering reason=allowed by rule req=071d676a8c51ff99 ip=198.51.100.7", "decision": "allow", "prev": "0c8dbdc9ed68fc3f408614ca5af0fefc0e6e9c75c72d045a8964347a7c37d941", "hash": "3631ad9b4820ff75fb1bea2a362e7b843b73e9f518e858cf15e4d3f21448a676"},
+    {"seq": 4831, "tenant": "versatile-sh", "t": "2026-12-17T09:09:50Z", "actor": "gh|1003/noor", "action": "read_runs", "target": "versatile-sh/orders-api", "detail": "allow rule=engineering reason=allowed by rule req=83f060ae12c34826 ip=198.51.100.7", "decision": "allow", "prev": "7925caa8bb93b70bdf0b121bbdb7ec03685fee925f29aa48ac2ab53cd50e6a3d", "hash": "0c8dbdc9ed68fc3f408614ca5af0fefc0e6e9c75c72d045a8964347a7c37d941"},
+    {"seq": 914, "tenant": "_system", "t": "2026-12-17T09:09:35Z", "actor": "gh|1003/noor", "action": "login", "target": "noor", "detail": "provider=idp req=e8b0711c614944e4 ip=198.51.100.7", "prev": "43f1db26426e6e9b1d2c12af73b5d9be8d5e27e8427b8aaeb02c19b40394146a", "hash": "d7803751e73ab5dc6cd2aef89f178e768f22ea46a709fe1dfb2b4b4ec7b73355"},
+    {"seq": 913, "tenant": "_system", "t": "2026-12-17T09:08:47Z", "actor": "anonymous", "action": "login.failed", "target": "", "detail": "provider=idp reason=sign_in_too_old req=d9adf9692493551c ip=192.0.2.77", "prev": "b393cc44e83439be55d6bdafdda41be54ed4cc71d19fa84fe81ccebab1303c93", "hash": "43f1db26426e6e9b1d2c12af73b5d9be8d5e27e8427b8aaeb02c19b40394146a"},
+    {"seq": 4830, "tenant": "versatile-sh", "t": "2026-12-17T07:55:10Z", "actor": "00u4d7k2/dee", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "deny rule=default-deny reason=no rule allows this req=03cf34d8312517d0 ip=198.51.100.12", "decision": "deny", "prev": "29d91270f17029254d2f24bda690bc340bcce04acfcc899a388403be72b6d79a", "hash": "7925caa8bb93b70bdf0b121bbdb7ec03685fee925f29aa48ac2ab53cd50e6a3d"},
+    {"seq": 912, "tenant": "_system", "t": "2026-12-17T07:52:41Z", "actor": "00u4d7k2/dee", "action": "audit.export", "target": "audit", "detail": "format=csv tenants=versatile-sh,_system req=734be76a2615d387 ip=198.51.100.12", "prev": "7e5963498e164abbc88eee98223560348d0b8fd34da2fa1f1cf210d46032ba35", "hash": "b393cc44e83439be55d6bdafdda41be54ed4cc71d19fa84fe81ccebab1303c93"},
+    {"seq": 911, "tenant": "_system", "t": "2026-12-17T07:44:20Z", "actor": "00u4d7k2/dee", "action": "admin_audit", "target": "_system", "detail": "allow rule=audit-only reason=allowed by rule req=977fe822c58d20a4 ip=198.51.100.12", "decision": "allow", "prev": "ceaeb7b576af93483e9c6a11bf1cce56565e06e77aaccce1debdee93f1c6070b", "hash": "7e5963498e164abbc88eee98223560348d0b8fd34da2fa1f1cf210d46032ba35"},
+    {"seq": 4829, "tenant": "versatile-sh", "t": "2026-12-17T07:44:20Z", "actor": "00u4d7k2/dee", "action": "admin_audit", "target": "versatile-sh", "detail": "allow rule=audit-only reason=allowed by rule req=f49877f4c9afbf98 ip=198.51.100.12", "decision": "allow", "prev": "79ce3afa73dcf5f602da671c6a350623fe16316d846a7468b4757c5790e0ba40", "hash": "29d91270f17029254d2f24bda690bc340bcce04acfcc899a388403be72b6d79a"},
+    {"seq": 910, "tenant": "_system", "t": "2026-12-17T07:44:09Z", "actor": "00u4d7k2/dee", "action": "login", "target": "dee", "detail": "provider=idp req=ab000ed877545b55 ip=198.51.100.12", "prev": "b0c4b27369b2113877779f06f69a5176f9b885e3d1e5b0f52be9bb2170215314", "hash": "ceaeb7b576af93483e9c6a11bf1cce56565e06e77aaccce1debdee93f1c6070b"},
+    {"seq": 909, "tenant": "_system", "t": "2026-12-17T03:00:04Z", "actor": "system", "action": "retention.sweep", "target": "retention", "detail": "rows=1310 outcome=ok", "prev": "62c5fba89f6b7b5b66d73f22eca5621a8505739f89a891e5aed25eef0691090e", "hash": "b0c4b27369b2113877779f06f69a5176f9b885e3d1e5b0f52be9bb2170215314"},
+    {"seq": 908, "tenant": "_system", "t": "2026-12-16T15:40:33Z", "actor": "gh|1001/ana", "action": "extension.switch", "target": "log-search", "detail": "enabled=true digest=57d1c0aa req=bef47e766a95f023 ip=203.0.113.24", "prev": "44fb6c74c6169c14e55f35996162c6450d3d5a95a5de9b23d5a95c2e34040bfb", "hash": "62c5fba89f6b7b5b66d73f22eca5621a8505739f89a891e5aed25eef0691090e"},
+    {"seq": 4828, "tenant": "versatile-sh", "t": "2026-12-16T11:09:43Z", "actor": "00u8c1m9", "action": "read_runs", "target": "versatile-sh/orders-api", "detail": "deny rule=default-deny reason=no rule allows this req=44f932385637ee73 ip=198.51.100.88", "name": "carla@example.com", "decision": "deny", "prev": "460bc500f9a887f6171b9779a0b41975e900d06a0973f1382ef3e00eea4aa8b4", "hash": "79ce3afa73dcf5f602da671c6a350623fe16316d846a7468b4757c5790e0ba40"},
+    {"seq": 4827, "tenant": "versatile-sh", "t": "2026-12-16T11:09:02Z", "actor": "00u8c1m9", "action": "read_runs", "target": "versatile-sh/orders-api", "detail": "deny rule=default-deny reason=no rule allows this req=acacb6ca9e2b9deb ip=198.51.100.88", "name": "carla@example.com", "decision": "deny", "prev": "b8eccabacf0e60c675820a90f90c5cb519204cd85d038e6e104a12c2d96304f8", "hash": "460bc500f9a887f6171b9779a0b41975e900d06a0973f1382ef3e00eea4aa8b4"},
+    {"seq": 4826, "tenant": "versatile-sh", "t": "2026-12-16T11:07:32Z", "actor": "00u8c1m9", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow via=github-app rule=testers reason=allowed by rule req=dd33261bd5eceb4f ip=198.51.100.88", "name": "carla@example.com", "decision": "allow", "prev": "0066ec71c5a8bbe0c53b59acc1124be0f11da308ef4aed78f87880f6860767c1", "hash": "b8eccabacf0e60c675820a90f90c5cb519204cd85d038e6e104a12c2d96304f8"},
+    {"seq": 4825, "tenant": "versatile-sh", "t": "2026-12-16T11:06:31Z", "actor": "00u8c1m9", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow via=github-app rule=testers reason=allowed by rule req=51524fbf3c5d6839 ip=198.51.100.88", "name": "carla@example.com", "decision": "allow", "prev": "89a2204b97256f60a113a477917f784bf911e4f8fab1bbb38bf9050474d95fa9", "hash": "0066ec71c5a8bbe0c53b59acc1124be0f11da308ef4aed78f87880f6860767c1"},
+    {"seq": 4824, "tenant": "versatile-sh", "t": "2026-12-16T11:05:30Z", "actor": "00u8c1m9", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow via=github-app rule=testers reason=allowed by rule req=0e4176e5e89316c1 ip=198.51.100.88", "name": "carla@example.com", "decision": "allow", "prev": "704f4495b90bb1a05b486251e489ddefd332688ce6ea304e4425c475b72ff3d0", "hash": "89a2204b97256f60a113a477917f784bf911e4f8fab1bbb38bf9050474d95fa9"},
+    {"seq": 907, "tenant": "_system", "t": "2026-12-16T11:05:12Z", "actor": "00u8c1m9", "action": "login", "target": "", "detail": "provider=idp access=without-github req=8ffacf546b026f82 ip=198.51.100.88", "name": "carla@example.com", "prev": "2a4a568bdb5c070bca728ae042226e1ad7a9c2bff22a54b574a6999109b2913d", "hash": "44fb6c74c6169c14e55f35996162c6450d3d5a95a5de9b23d5a95c2e34040bfb"},
+    {"seq": 906, "tenant": "_system", "t": "2026-12-16T10:11:52Z", "actor": "gh|1001/ana", "action": "settings.sink.test", "target": "slack-1", "detail": "outcome=ok status=200 req=5758e77aa52abde5 ip=203.0.113.24", "prev": "efa1d8df5b601c0632e579be4a34ed3272910749dd6306d2408a4ad055b227d4", "hash": "2a4a568bdb5c070bca728ae042226e1ad7a9c2bff22a54b574a6999109b2913d"},
+    {"seq": 905, "tenant": "_system", "t": "2026-12-16T10:11:26Z", "actor": "gh|1001/ana", "action": "settings.update", "target": "settings", "detail": "sinks.slack-1 before=1f0c77e2 after=88a3d410 req=64d8349c05a0ad08 ip=203.0.113.24", "prev": "0feee60b1180363e796d6d00cd959cb8689e5037f3f3892aac42f05f076791e3", "hash": "efa1d8df5b601c0632e579be4a34ed3272910749dd6306d2408a4ad055b227d4"},
+    {"seq": 4823, "tenant": "versatile-sh", "t": "2026-12-16T09:14:11Z", "actor": "gh|1002/bruno", "action": "github.rerun_failed.done", "target": "versatile-sh/web-shop#run:50312025401", "detail": "req=2125dbdbc6d8608d ip=203.0.113.31", "prev": "8c35d7c4e57aea27b7494cb4f4fb5c9b88330e934c2fbd723415605a7fbd7f81", "hash": "704f4495b90bb1a05b486251e489ddefd332688ce6ea304e4425c475b72ff3d0"},
+    {"seq": 4822, "tenant": "versatile-sh", "t": "2026-12-16T09:14:09Z", "actor": "gh|1002/bruno", "action": "github.rerun_failed", "target": "versatile-sh/web-shop#run:50312025401", "detail": "req=9ae18464dcae797c ip=203.0.113.31", "prev": "148085d6b3fb8b25047e6a04d8ce02b479a631a4d5a4ad37160ca804a31b5acb", "hash": "8c35d7c4e57aea27b7494cb4f4fb5c9b88330e934c2fbd723415605a7fbd7f81"},
+    {"seq": 4821, "tenant": "versatile-sh", "t": "2026-12-16T09:14:08Z", "actor": "gh|1002/bruno", "action": "act_github", "target": "versatile-sh/web-shop", "detail": "allow rule=engineering reason=allowed by rule req=e2502d171625f528 ip=203.0.113.31", "decision": "allow", "prev": "514911ef7839bbea34724cc43196fa6b3cb78cf846f0416d9f4ae44cd42d0566", "hash": "148085d6b3fb8b25047e6a04d8ce02b479a631a4d5a4ad37160ca804a31b5acb"},
+    {"seq": 4820, "tenant": "versatile-sh", "t": "2026-12-16T09:05:33Z", "actor": "gh|1002/bruno", "action": "read_runs", "target": "versatile-sh/web-shop", "detail": "allow rule=engineering reason=allowed by rule req=4c63792986a10e79 ip=203.0.113.31", "decision": "allow", "prev": "060a0370a0eae0a83155eb68efbae11e318319e8450e64577c5c03e461674b85", "hash": "514911ef7839bbea34724cc43196fa6b3cb78cf846f0416d9f4ae44cd42d0566"},
+    {"seq": 4819, "tenant": "versatile-sh", "t": "2026-12-16T09:04:32Z", "actor": "gh|1002/bruno", "action": "read_runs", "target": "versatile-sh/web-shop", "detail": "allow rule=engineering reason=allowed by rule req=d393f58085bde4fd ip=203.0.113.31", "decision": "allow", "prev": "a82f0a7effe33fb3a714db54709886a13fa34657bdd0a3d421d5f1c773649560", "hash": "060a0370a0eae0a83155eb68efbae11e318319e8450e64577c5c03e461674b85"},
+    {"seq": 4818, "tenant": "versatile-sh", "t": "2026-12-16T09:03:31Z", "actor": "gh|1002/bruno", "action": "read_runs", "target": "versatile-sh/web-shop", "detail": "allow rule=engineering reason=allowed by rule req=2129add06601adce ip=203.0.113.31", "decision": "allow", "prev": "41e562c3671ecd7c3de261195d70f6214ee482d669aaaea33adc77b625dad5ce", "hash": "a82f0a7effe33fb3a714db54709886a13fa34657bdd0a3d421d5f1c773649560"},
+    {"seq": 4817, "tenant": "versatile-sh", "t": "2026-12-16T09:02:30Z", "actor": "gh|1002/bruno", "action": "read_runs", "target": "versatile-sh/web-shop", "detail": "allow rule=engineering reason=allowed by rule req=d90635bd56c9fac1 ip=203.0.113.31", "decision": "allow", "prev": "4c9ff6604b2dafcc2ef6fd23db0ef89882fdcd0e9421f586bccbf0da0d7d63c5", "hash": "41e562c3671ecd7c3de261195d70f6214ee482d669aaaea33adc77b625dad5ce"},
+    {"seq": 904, "tenant": "_system", "t": "2026-12-16T09:02:17Z", "actor": "gh|1002/bruno", "action": "login", "target": "bruno", "detail": "provider=github req=a824587dea15ab8e ip=203.0.113.31", "prev": "0ccc8235cef7113673a6ffa84bda2a7848919573c78a354629c551c2d4e2452c", "hash": "0feee60b1180363e796d6d00cd959cb8689e5037f3f3892aac42f05f076791e3"},
+    {"seq": 4816, "tenant": "versatile-sh", "t": "2026-12-16T08:36:40Z", "actor": "gh|1001/ana", "action": "read_analysis", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=8946c481f1bfd9ad ip=203.0.113.24", "decision": "allow", "prev": "1f15e829af216c5e61094faf45d8f6e73c224b42fba1c9dc2da8ce1a351f1d17", "hash": "4c9ff6604b2dafcc2ef6fd23db0ef89882fdcd0e9421f586bccbf0da0d7d63c5"},
+    {"seq": 4815, "tenant": "versatile-sh", "t": "2026-12-16T08:33:07Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=d49bb2edd59e2d7e ip=203.0.113.24", "decision": "allow", "prev": "0ed3e07a0d4005fbd8713b82a6f90ada555c47aaf110f7a810278f0463426723", "hash": "1f15e829af216c5e61094faf45d8f6e73c224b42fba1c9dc2da8ce1a351f1d17"},
+    {"seq": 4814, "tenant": "versatile-sh", "t": "2026-12-16T08:32:06Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=076daa07749ea374 ip=203.0.113.24", "decision": "allow", "prev": "1ab19a906e9080a299c29b72ba9ba0f642cf7b335a7b59c1f631a977dd201ebf", "hash": "0ed3e07a0d4005fbd8713b82a6f90ada555c47aaf110f7a810278f0463426723"},
+    {"seq": 4813, "tenant": "versatile-sh", "t": "2026-12-16T08:31:05Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=fe53a3874e0ce698 ip=203.0.113.24", "decision": "allow", "prev": "dedb1547ed2bc73b9e77a105bd05f61d8eab062ba720f1fecf67799bd496e1fc", "hash": "1ab19a906e9080a299c29b72ba9ba0f642cf7b335a7b59c1f631a977dd201ebf"},
+    {"seq": 4812, "tenant": "versatile-sh", "t": "2026-12-16T08:30:04Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=d2be038545ec6e30 ip=203.0.113.24", "decision": "allow", "prev": "00a08fb906300e59371990dcabcd95dbdf2b1adaa9b184f338691c6123d28dc0", "hash": "dedb1547ed2bc73b9e77a105bd05f61d8eab062ba720f1fecf67799bd496e1fc"},
+    {"seq": 4811, "tenant": "versatile-sh", "t": "2026-12-16T08:29:03Z", "actor": "gh|1001/ana", "action": "read_runs", "target": "versatile-sh/vtc", "detail": "allow rule=engineering reason=allowed by rule req=0e3cc730d9c08262 ip=203.0.113.24", "decision": "allow", "prev": "495408f7bfd6a28be1cef87d269da28d120874b174ec18b772c32ce59fbe2415", "hash": "00a08fb906300e59371990dcabcd95dbdf2b1adaa9b184f338691c6123d28dc0"},
+    {"seq": 903, "tenant": "_system", "t": "2026-12-16T08:28:51Z", "actor": "gh|1001/ana", "action": "login", "target": "ana", "detail": "provider=github req=c84a09757ebaad3d ip=203.0.113.24", "prev": "eb1a2bfa2be16dd71080d81306782c593fb671e86c012f63f92e33980fae7e35", "hash": "0ccc8235cef7113673a6ffa84bda2a7848919573c78a354629c551c2d4e2452c"},
+    {"seq": 902, "tenant": "_system", "t": "2026-12-16T03:00:04Z", "actor": "system", "action": "retention.sweep", "target": "retention", "detail": "rows=1284 outcome=ok", "prev": "de4b4506e00d3269fecd5694fad31c243cf39e4f8d6ebc169d5fc950b99169f9", "hash": "eb1a2bfa2be16dd71080d81306782c593fb671e86c012f63f92e33980fae7e35"}
+  ],
+  "more": false
+}

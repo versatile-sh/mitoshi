@@ -19,6 +19,14 @@ const ruleOf = (selector: string): string => {
   return kit.slice(at, kit.indexOf('}', at))
 }
 
+describe('the head of a Cell', () => {
+  it('underlines a link, never a box', () => {
+    const links = kit.match(/\.cell-actions > :is\(a[^{,]*, \.route-link\)[^{,\s]*/g) ?? []
+    expect(links.length).toBeGreaterThan(0)
+    for (const link of links) expect(link).toContain(':is(a, .route-link):not(.btn)')
+  })
+})
+
 describe('Cell size', () => {
   it('is bounded when nothing is said: the default size is the largest', () => {
     const out = html(<Cell title="Runs">x</Cell>)
@@ -81,6 +89,15 @@ describe('Cell see all', () => {
 
   it('draws no actions area when there is nothing to put in it', () => {
     expect(html(<Cell title="Runs">rows</Cell>)).not.toContain('cell-actions')
+  })
+
+  it('keeps its foot under the body and inside the panel', () => {
+    const out = html(
+      <Cell title="Prices" foot={<div className="bar">Save</div>}>
+        rows
+      </Cell>,
+    )
+    expect(out).toMatch(/<div class="cell-body">rows<\/div><div class="bar">Save<\/div><\/section>$/)
   })
 })
 

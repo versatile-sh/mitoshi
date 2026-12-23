@@ -1,3 +1,6 @@
 repo,error,framework,test,spec,project,title,runs,first_at,last_at,last_run_id,last_run_attempt
-versatile-sh/vtc,a01b22884831e283,playwright,3894cdafc802da9e7090e580471f10a5,tests/home.visual.spec.ts,chromium,Home page > matches the reference image,7,2026-12-16T07:08:00Z,2026-12-18T15:08:00Z,50322554217,1
-versatile-sh/vtc,a01b22884831e283,playwright,9af62171011002e372658e276785e2c5,tests/home.visual.spec.ts,firefox,Home page > matches the reference image,5,2026-12-13T02:08:00Z,2026-12-17T18:08:00Z,50322551217,1
+versatile-sh/vtc,ef9adea13749f740,playwright,aaa1924d6627fa866625c774842c18fa,tests/cart.spec.ts,chromium,Cart > keeps the items after sign in,5,2026-12-13T02:08:00Z,2026-12-17T18:08:00Z,50322551217,1
+versatile-sh/vtc,ef9adea13749f740,playwright,2d543a551e691b0f9c10bf9ad89cd84d,tests/checkout.spec.ts,firefox,Checkout > guest > creates an account at the end,5,2026-12-13T02:08:00Z,2026-12-17T18:08:00Z,50322551217,1
+versatile-sh/vtc,ef9adea13749f740,playwright,fc5c9bdaefde11513a43ef97fad19616,tests/orders.spec.ts,chromium,Orders > downloads the invoice,5,2026-12-13T02:08:00Z,2026-12-17T18:08:00Z,50322551217,1
+versatile-sh/vtc,ef9adea13749f740,playwright,8b1fd3428a68704bc8f87b8fc4e5f682,tests/sign-in.spec.ts,chromium,Sign in > rejects a wrong password,5,2026-12-13T02:08:00Z,2026-12-17T18:08:00Z,50322551217,1
+versatile-sh/vtc,ef9adea13749f740,playwright,d56c49664bc60037daaf78046333d44d,tests/cart.spec.ts,firefox,Cart > keeps the items after sign in,2,2026-12-14T06:08:00Z,2026-12-16T21:08:00Z,50322548217,1

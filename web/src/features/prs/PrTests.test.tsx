@@ -97,7 +97,18 @@ describe('the tests of a pull request', () => {
     expect(words(draw(pullTests([], { not_read: 2 })))).toContain('2 runs of it could not be looked into.')
   })
 
-  it('come with what broke first, then what has no history, is newly flaky, was broken or is fixed', () => {
+  it('say of a failure that the base has no such test, and nothing when there is no base', () => {
+    const lone = changed({
+      failed: { new: null, known: null, unknown: delta([failure('c', 'unknown')]), fixed: null },
+      flaky: { new: null, known: null, unknown: null, gone: null },
+    })
+    expect(words(draw(one(lone)))).toContain('Not on main')
+    const without = words(draw(one({ ...lone, base: null, no_base: 'no_run' })))
+    expect(without).toContain('unknown c')
+    expect(without).not.toMatch(/Not on|No history/)
+  })
+
+  it('come with what broke first, then what the base does not have, is newly flaky, was broken or is fixed', () => {
     const html = draw(one(changed()))
     const at = ['new a', 'unknown c', 'flaky e', 'known b', 'fixed d'].map((name) => html.indexOf(name))
     expect(at).not.toContain(-1)
