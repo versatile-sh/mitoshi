@@ -11,7 +11,7 @@
 :is(#run-canvas, #timeline) > .cell-head > .cell-actions {
   flex: none;
   order: 0;
-  margin-inline-start: auto;
+  margin-inline: auto 0;
 }
 @container headline (max-width: 7rem) {
   :is(#run-canvas, #timeline) > .cell-head > .cell-meta > * {
@@ -19,14 +19,11 @@
   }
 }
 @container page (max-width: 36rem) {
-  :is(#run-canvas, .pane-graph > #timeline) > .cell-head > :is(.cell-title, .cell-meta) {
+  :is(#run-canvas, #timeline) > .cell-head > :is(.cell-title, .cell-meta) {
     display: none;
   }
   :is(#run-canvas, #timeline) > .cell-head > .cell-actions {
     flex: 1 1 auto;
-  }
-  :is(#run-canvas, .pane-graph > #timeline) > .cell-head > .cell-actions {
-    margin-inline-end: 0;
   }
   :is(#run-canvas, #timeline) > .cell-head .zoom-tools {
     margin-inline-start: auto;

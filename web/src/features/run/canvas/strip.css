@@ -38,6 +38,7 @@
   --piece: var(--danger);
   min-inline-size: 5px;
   block-size: 100%;
+  padding-block: calc(0.5rem - 2px);
 }
 .strip-piece.is-live {
   --piece: var(--live);
