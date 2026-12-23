@@ -137,7 +137,7 @@ func aheadPages(of e2eIDs) []aheadPage {
 		{route: "/api/repo/workflows", path: "?repo=o/r"},
 		{route: "/api/github/actions", path: "?repo=o/r"},
 		{route: "/api/stream", path: "?repo=o/r", never: "a stream waits for what comes"},
-		{route: "/api/follows"}, {route: "/api/retention"}, {route: "/api/settings"}, {route: "/api/settings/versions"}, {route: "/api/settings/cost"},
+		{route: "/api/follows"}, {route: "/api/retention"}, {route: "/api/settings", moves: "body.tokens.github body.data.caches"}, {route: "/api/settings/versions"}, {route: "/api/settings/cost"},
 		{route: "/api/settings/orgs"}, {route: "/api/extensions"}, {route: "/api/integrations", moves: "body.sources"}, {route: "/api/integrations/webhooks"},
 		{route: "/api/me/preferences"}, {route: "/api/github/budget"},
 		{route: "/api/assistant/conversations"}, {route: "/api/assistant/conversations/{id}", at: "/api/assistant/conversations/none"},
@@ -250,7 +250,8 @@ func (p aheadPage) otherThan(before, got, after map[string]string) string {
 	maps.Copy(all, after)
 	var out []string
 	for _, at := range slices.Sorted(maps.Keys(all)) {
-		if moves := p.moves != "" && strings.HasPrefix(at, p.moves); !moves && before[at] == after[at] && got[at] != before[at] {
+		moves := slices.ContainsFunc(strings.Fields(p.moves), func(part string) bool { return strings.HasPrefix(at, part) })
+		if !moves && before[at] == after[at] && got[at] != before[at] {
 			out = append(out, fmt.Sprintf("%s = %.80q, not %.80q", at, got[at], before[at]))
 		}
 	}
