@@ -300,4 +300,5 @@ Cancel anything still queued (`gh run list -R "$REPO" --status queued`). The art
 - The out-of-memory case is a kill by signal, so it proves the classification, not the memory sampler under real pressure (`Memory alloc` does that).
 - `lint-fail` and `tsc-fail` prove the parsers on real output formats, not the tools themselves.
 - Windows runners, GitHub Enterprise Server and GitHub App delivery failures are out of scope.
+- The comparison pictures of the [Cypress plugins](guide/27-end-to-end-tests.md#compare-screenshots-in-cypress) are proven with the folders and names from the documentation of each plugin (`internal/e2ereport/visual_test.go`), not yet with a run on GitHub. Such a run needs one visual test that fails for each plugin, with its folder uploaded beside `cypress/results`; every test must then open with its own three pictures.
 - Nothing of this has been executed yet: the checks, workflows and thresholds are written against the code and the docs. The first run decides which expectations need adjusting.

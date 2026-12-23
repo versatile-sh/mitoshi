@@ -189,7 +189,7 @@ export const ContextHost = () => {
   const askAbout = async (what: Asked, thing: Thing): Promise<void> => {
     if (thing.kind === 'test') ask(questionOf(thing.repo, await testOf({ thing, held: facts }, reads)))
     else if (facts.run && what !== 'quarantine' && what !== 'lift')
-      ask({ about: 'run', ask: what, run: facts.run })
+      ask({ about: 'run', ask: what, run: facts.run, view: facts.view })
   }
 
   const onAct = (id: string): Promise<void> | undefined => {

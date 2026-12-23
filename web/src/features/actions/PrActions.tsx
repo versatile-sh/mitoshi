@@ -3,7 +3,7 @@ import { shortSha } from '../../lib/format'
 import { Button, Field, Picker, Textarea, Tip } from '../../ui'
 import { rollupSummary } from '../prs/derive'
 import type { PrSummary } from '../prs/types'
-import { ActionDialog, ActionNote } from './ActionDialog'
+import { ActionDialog } from './ActionDialog'
 import { approveBlock, MERGE_LABELS, mergeBlock, mergeCaution, type Gate } from './derive'
 import type { MergeMethod } from './types'
 import { useGitHubActions } from './useGitHubActions'
@@ -22,7 +22,15 @@ export type PrButtonsProps = {
 const isMethod = (v: string, methods: MergeMethod[]): v is MergeMethod => methods.some((m) => m === v)
 
 /** The pull request buttons: Approve and Merge with its methods; hidden when the feature is off, disabled with a reason when the role, the draft state or failing checks forbid it. */
-export const PrButtons = ({ pr, gate, methods, canApprove = true, canMerge = true, onApprove, onMerge }: PrButtonsProps) => {
+export const PrButtons = ({
+  pr,
+  gate,
+  methods,
+  canApprove = true,
+  canMerge = true,
+  onApprove,
+  onMerge,
+}: PrButtonsProps) => {
   if (gate.mode === 'hidden') return null
   const locked = gate.mode === 'locked'
   const approveWhy = locked ? gate.reason : approveBlock(pr)
@@ -72,11 +80,12 @@ export const PrActions = ({ pr }: { pr: PrSummary }) => {
     gh.clear()
     setOpen(d)
   }
-  const send = async (path: 'github/pr/approve' | 'github/pr/merge', body: Record<string, unknown>, done: string): Promise<void> => {
-    if (await gh.run(path, body, done)) close()
+  const approve = async (): Promise<void> => {
+    const body = { ...target, ...(comment.trim() ? { body: comment.trim() } : {}) }
+    if (await gh.run('github/pr/approve', body, `Approved #${pr.number} at ${shortSha(pr.head_sha)}.`))
+      setComment('')
   }
   const target = { repo: pr.repo, number: pr.number, sha: pr.head_sha }
-  const error = gh.status?.kind === 'error' ? gh.status.message : null
   const caution = mergeCaution(pr)
   const method = open?.kind === 'merge' ? open.method : null
   return (
@@ -90,21 +99,14 @@ export const PrActions = ({ pr }: { pr: PrSummary }) => {
         onApprove={() => ask({ kind: 'approve' })}
         onMerge={(m) => ask({ kind: 'merge', method: m })}
       />
-      <ActionNote status={open ? null : gh.status} onDismiss={gh.clear} />
       <ActionDialog
         open={open?.kind === 'approve'}
         title="Approve this pull request"
         confirm="Approve"
         busy={gh.busy}
-        error={error}
+        status={gh.status}
         onCancel={close}
-        onConfirm={() =>
-          void send(
-            'github/pr/approve',
-            { ...target, ...(comment.trim() ? { body: comment.trim() } : {}) },
-            `Approved #${pr.number} at ${shortSha(pr.head_sha)}.`,
-          )
-        }
+        onConfirm={() => void approve()}
       >
         <p>
           Approve #{pr.number} at commit <span className="mono">{shortSha(pr.head_sha)}</span>. If the branch
@@ -119,11 +121,11 @@ export const PrActions = ({ pr }: { pr: PrSummary }) => {
         title="Merge this pull request"
         confirm={method ? MERGE_LABELS[method] : 'Merge'}
         busy={gh.busy}
-        error={error}
+        status={gh.status}
         onCancel={close}
         onConfirm={() =>
           method
-            ? void send('github/pr/merge', { ...target, method }, `Merged #${pr.number} into ${pr.base}.`)
+            ? void gh.run('github/pr/merge', { ...target, method }, `Merged #${pr.number} into ${pr.base}.`)
             : undefined
         }
       >

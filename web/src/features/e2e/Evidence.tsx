@@ -7,14 +7,12 @@ import {
   Cell,
   CodeBlock,
   Empty,
-  ImageCompare,
   KeyValueList,
   LinkButton,
   MediaViewer,
   Note,
   tabIds,
   type AttemptItem,
-  type CompareImage,
   type KeyValueItem,
   type MediaItem,
 } from '../../ui'
@@ -27,8 +25,8 @@ import {
   ranOn,
   splitMedia,
   whyUnavailable,
-  type Comparison,
 } from './derive'
+import { Comparisons } from './Comparisons'
 import { mediaUrl } from './e2eApi'
 import { replayHref } from '../replay/entry'
 import { ErrorBlock } from './ErrorBlock'
@@ -38,31 +36,11 @@ import { fullReportFor, unitHead } from './stacks'
 import { rowsAboveFailure } from './stepPath'
 import { Steps } from './Steps'
 import type { E2EAttempt, E2EMedia, E2ERun, E2ETest } from './types'
+import { visualOf } from './visual'
 
 const BASE = 'attempt'
 const TRACE_FILE = 'trace.zip'
 const WIDE_ERROR = 40
-
-const compareImage = (run: RunKey, m: E2EMedia | null): CompareImage | null =>
-  m === null
-    ? null
-    : { name: m.name, src: mediaUrl(run, m), ...(m.available ? {} : { off: whyUnavailable(m) }) }
-
-const Compared = ({ run, c }: { run: RunKey; c: Comparison }) => (
-  <ImageCompare
-    label={`Screenshot comparison ${c.id}`}
-    expected={compareImage(run, c.expected)}
-    actual={compareImage(run, c.actual)}
-    diff={compareImage(run, c.diff)}
-    actions={
-      c.actual?.available ? (
-        <LinkButton href={mediaUrl(run, c.actual)} icon="download" download={c.actual.name}>
-          Actual image
-        </LinkButton>
-      ) : undefined
-    }
-  />
-)
 
 const FileRow = ({ run, file, replay }: { run: RunKey; file: E2EMedia; replay: string }) => {
   const trace = file.kind === 'trace'
@@ -271,6 +249,7 @@ export type EvidenceProps = {
 /** The attempts of a test, when it had several, and the one on screen. A panel is drawn only for what the attempt has: the error over the steps and the pictures over the details, or the pictures in the wide column when there are no steps. */
 export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt }: EvidenceProps) => {
   const attempt = attempts[at]
+  const shared = splitMedia(specMedia).views
   if (!attempt || isIdle(test, attempts)) {
     const why = whyNoAttempt(test, report)
     return (
@@ -278,16 +257,17 @@ export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt
         <Cell id="e2e-facts" title="Attempts" size="grow">
           <Empty title={why.title}>{why.text}</Empty>
         </Cell>
-        <Pictures run={run} media={specMedia} />
+        <Pictures run={run} media={shared} />
       </div>
     )
   }
   const several = attempts.length > 1
-  const { comparisons, views, files } = splitMedia(attempt.media)
+  const { views, files } = splitMedia(attempt.media)
+  const visual = visualOf(test.framework, attempt, specMedia)
   const told = { run: report, test, attempts, specMedia }
   const said = [absentText(told), ...missedText(told, attempt)].filter(Boolean)
   const ids = tabIds(BASE, String(at))
-  const seen = [...views, ...specMedia]
+  const seen = [...views, ...shared]
   const hasMedia = seen.length > 0
   const hasSteps = attempt.steps.length > 0
   const errors = attempt.errors.length > 0 ? <Errors attempt={attempt} /> : null
@@ -325,24 +305,7 @@ export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt
         {...(several ? { role: 'tabpanel', id: ids.panel, 'aria-labelledby': ids.tab } : {})}
         key={at}
       >
-        {comparisons.length > 0 ? (
-          <Cell
-            id="e2e-compare"
-            title="Screenshot comparison"
-            {...(comparisons.length > 1
-              ? { size: 'l', meta: plural(comparisons.length, 'image') }
-              : {
-                  size: 'flow',
-                  reason: 'The two images of a comparison stay whole, also one above the other on a phone.',
-                })}
-          >
-            <div className="e2e-media">
-              {comparisons.map((c) => (
-                <Compared key={c.id} run={run} c={c} />
-              ))}
-            </div>
-          </Cell>
-        ) : null}
+        <Comparisons run={run} titles={test.title_path} visual={visual} />
         {alone ? errors : null}
         {hasSteps ? (
           <div className="e2e-panels has-steps">
