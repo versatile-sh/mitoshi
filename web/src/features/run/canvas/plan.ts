@@ -75,13 +75,6 @@ export const planOf = (jobs: readonly JobView[], graph: RunGraph): Plan => {
   return { boxes: [...members].map(([id, of]) => boxOf(id, of)), links: withoutShortcuts(links) }
 }
 
-/** How many of the boxes hold the first so many jobs. */
-export const boxesWith = (boxes: readonly Box[], jobs: number): number => {
-  let seen = 0
-  const last = boxes.findIndex((b) => (seen += b.legs.length) >= jobs)
-  return last < 0 ? boxes.length : last + 1
-}
-
 /** Every box before and after one box, itself included. */
 export const chainOf = (links: readonly GraphEdge[], id: string): ReadonlySet<string> => {
   const chain = new Set<string>()

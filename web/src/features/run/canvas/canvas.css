@@ -7,7 +7,7 @@
 .cv-stage {
   position: relative;
   flex: 1 1 var(--panel-list);
-  overflow: hidden;
+  overflow: clip;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -148,6 +148,52 @@
   font-size: calc(var(--text-meta) * var(--text));
   line-height: 1.2;
 }
+.cv-node.has-fold {
+  display: grid;
+  grid-template-columns: auto minmax(0, auto) auto minmax(0, 1fr) auto;
+  align-content: start;
+  column-gap: calc(var(--space-2) * var(--text));
+}
+.has-fold > :not(.cv-fold),
+.has-fold > .cv-job > * {
+  grid-column: 1 / -1;
+}
+.has-fold > .cv-job,
+.has-fold .cv-head {
+  display: grid;
+  grid-template-columns: subgrid;
+}
+.has-fold > .cv-job {
+  grid-row: 1;
+}
+.has-fold .cv-head > em {
+  grid-column: -2;
+}
+.cv-fold {
+  grid-area: 1 / 3;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+  block-size: calc(1.375rem * min(var(--text), 1.3));
+  margin-block-start: calc(17px - 0.6875rem * min(var(--text), 1.3));
+  padding: 0 0.3em 0 0.5em;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-key);
+  background: var(--control);
+  color: var(--fg-soft);
+  font-family: inherit;
+  font-size: calc(var(--text-meta) * var(--text));
+  line-height: 1;
+  cursor: pointer;
+}
+.cv-fold:hover {
+  background: var(--control-hover);
+}
+.cv-fold svg {
+  inline-size: 1.15em;
+  block-size: 1.15em;
+}
 .cv-head em,
 .cv-leg em {
   flex: none;
@@ -168,6 +214,9 @@
   font-size: min(20px, calc(var(--text-meta) * var(--text)));
   line-height: 1;
 }
+.cv-notes.is-full {
+  gap: calc(var(--space-2) * min(var(--text), 1.2));
+}
 .cv-notes svg {
   inline-size: 1em;
   block-size: 1em;
@@ -186,7 +235,6 @@
 .cv-legs {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
 }
 .cv-leg {
   display: grid;
@@ -207,13 +255,23 @@
   background: var(--accent-soft);
 }
 .cv-leg-name {
+  display: flex;
+  gap: 0.3em;
   min-inline-size: 0;
   overflow: hidden;
   color: var(--fg-soft);
   font-size: calc(var(--text-meta) * var(--text));
   line-height: 1.2;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+.cv-leg-start,
+.cv-leg-end {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cv-leg-start {
+  flex-shrink: 999;
 }
 .cv-world[data-crowd] .spin {
   animation: none;
@@ -241,7 +299,9 @@
 .cv-node:is([data-detail='most'], [data-detail='names']) .cv-count,
 .cv-node[data-detail='names'] :is(.cv-head > em, .cv-notes > :not(.strip-cache.is-miss)),
 .cv-node[data-detail='names'] .strip-word,
+.cv-node[data-detail='names'].is-shut :is(.strip, .cv-legs),
 .cv-notes.is-full .strip-word,
+.cv-node[data-detail='most'] .is-wait:not(:only-child) > .strip-word,
 [data-detail='names'] > .cv-leg > :is(.status-icon, .cv-leg-name) {
   display: none;
 }
@@ -266,6 +326,11 @@
 }
 .cv-leg .strip-piece:not(.is-fail, .is-miss) {
   min-inline-size: 1.5px;
+}
+.cv-node[data-detail='names'].is-shut > .cv-fold {
+  grid-area: 1 / 1 / auto / -1;
+  justify-self: start;
+  margin: 36px 0 0 10px;
 }
 [data-keyboard-focus].cv-job:focus-visible,
 [data-keyboard-focus].cv-leg:focus-visible {

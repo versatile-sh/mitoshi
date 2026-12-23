@@ -17,8 +17,8 @@ const caches: CacheCount = {
   firstHit: { job: 8, step: 4 },
 }
 
-const notes = (always?: boolean): string =>
-  renderToStaticMarkup(<CacheNotes caches={caches} nameOf={(id) => `job ${id}`} always={always ?? false} />)
+const notes = (always?: boolean, of = caches): string =>
+  renderToStaticMarkup(<CacheNotes caches={of} nameOf={(id) => `job ${id}`} always={always ?? false} />)
 
 const textOf = (html: string): string => html.replaceAll(/<[^>]*>/g, ' ').replaceAll(/\s+/g, ' ')
 
@@ -89,5 +89,9 @@ describe('CacheNotes', () => {
 
   it('keeps them where their room is there anyway', () => {
     expect(notes(true)).toContain('is-hit')
+  })
+
+  it('never says that nothing hit where the hits only made room for something else', () => {
+    expect(notes(true, { ...caches, hit: 0 })).not.toContain('is-hit')
   })
 })

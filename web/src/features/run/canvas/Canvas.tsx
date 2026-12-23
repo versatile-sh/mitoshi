@@ -15,17 +15,20 @@ import { usePrefs } from '../../../lib/prefs'
 import { Cell, Empty } from '../../../ui'
 import { ClipText } from '../../fleet/ClipText'
 import { drift, jobs } from '../derive'
+import { flipGroup, writeGroups } from '../groups'
 import { CanvasNode } from './CanvasNode'
+import { faceOf, nodesWith, stripsIn } from './fold'
 import { headlineOf } from './headline'
 import { layoutOf, type Flow, type Gaps, type Layout } from './layout'
 import { marksOf } from './legend'
 import { Legend } from './Legend'
-import { isArrow, jobTowards, spotsOf } from './moves'
+import { isArrow, jobTowards, spotOf, spotsOf } from './moves'
 import { isMoving, keepsNotes, longestOf, nodePieces, sizeOf } from './node'
 import { PieceTips } from './PieceTips'
-import { boxesWith, NO_PLAN, planOf, type Box } from './plan'
+import { NO_PLAN, planOf, type Box } from './plan'
 import { createStage } from './stage'
 import { cacheCount, stepOfPiece } from './strip'
+import { useAddressGroups } from './useAddressGroups'
 import { useFilling } from './useFilling'
 import { useRunFacts } from './useRunFacts'
 import { wirePaths } from './wires'
@@ -67,7 +70,7 @@ export type JobCanvasProps = {
   onPick: (job: number, step?: number) => void
 }
 
-/** The jobs of a run as a graph to move around in: what ran before what, where the time went and what the caches did. */
+/** The jobs of a run as a graph to move around in: what ran before what, where the time went and what the caches did. A large matrix is folded until the address says it is open. */
 export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
   const all = jobs(view)
   const { graph, caches, ready } = useRunFacts(view)
@@ -76,23 +79,31 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
   const flow = useExternalStore(stage.flow)
   const { cacheHits } = usePrefs()
 
+  const groups = useAddressGroups()
+
   const plan = useMemo(() => (ready ? planOf(view.jobs ?? [], graph) : NO_PLAN), [ready, view.jobs, graph])
+  const folded = useMemo(() => plan.boxes.map((b) => faceOf(b, false)), [plan])
+  const opened = useMemo(() => plan.boxes.map((b) => faceOf(b, true)), [plan])
+  const faces = useMemo(
+    () => folded.map((f, i) => (groups.open.includes(f.id) ? (opened[i] ?? f) : f)),
+    [folded, opened, groups],
+  )
   const layout = useMemo(
     () =>
       flow === null
         ? NOTHING
         : layoutOf(
-            plan.boxes.map((b) => sizeOf(b, keepsNotes(b, caches), flow)),
+            faces.map((f) => sizeOf(f, keepsNotes(f, caches), flow)),
             plan.links,
             GAPS[flow],
             flow,
           ),
-    [plan, caches, flow],
+    [plan, faces, caches, flow],
   )
-  const spots = useMemo(() => spotsOf(plan.boxes, layout), [plan, layout])
+  const spots = useMemo(() => spotsOf(faces, layout), [faces, layout])
   const live = useMemo(() => new Set(plan.boxes.filter(isMoving).map((b) => b.id)), [plan])
   const running = plan.boxes.flatMap((b) => b.legs).filter((l) => l.job.status === 'in_progress').length
-  const drawn = boxesWith(plan.boxes, useFilling(ready && flow !== null ? all.length : 0))
+  const drawn = nodesWith(faces, useFilling(flow === null ? 0 : stripsIn(faces)))
   const crit = useMemo(
     () => new Set(plan.boxes.filter((b) => b.legs.some((l) => l.job.critical)).map((b) => b.id)),
     [plan],
@@ -113,9 +124,9 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
   const marks = useMemo(() => {
     const path = layout.wires.some((w) => crit.has(w.to) && [...w.from].some((id) => crit.has(id)))
     return marksOf(
-      plan.boxes.flatMap((b) => {
-        const longest = longestOf(b, 0)
-        return b.legs.flatMap((l) => nodePieces(b, l.job, caches, 0, longest))
+      faces.flatMap((f) => {
+        const longest = longestOf(f, 0)
+        return f.legs.flatMap((l) => nodePieces(f, l.job, caches, 0, longest))
       }),
       [
         ...(path && layout.wires.length > 1 ? (['crit'] as const) : []),
@@ -124,7 +135,7 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
           : []),
       ],
     )
-  }, [plan, layout, caches, crit])
+  }, [plan, faces, layout, caches, crit])
 
   useLayoutEffect(
     function layThePicture() {
@@ -134,17 +145,15 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
   )
   useLayoutEffect(
     function keepThePickInSight() {
-      stage.hold(picked !== null)
-      const spot = spots.find((s) => s.job === picked)
-      if (spot) stage.reveal(spot)
+      stage.pick(picked, spotOf(picked, faces, spots))
     },
-    [stage, picked, spots],
+    [stage, picked, faces, spots],
   )
 
-  const stop = picked ?? at ?? spots[0]?.job ?? null
+  const stop = (spotOf(picked ?? at, faces, spots) ?? spots[0])?.job ?? null
 
   const pieceOf = (id: number, key: number) => {
-    const box = plan.boxes.find((b) => b.legs.some((l) => l.job.id === id))
+    const box = faces.find((f) => f.legs.some((l) => l.job.id === id))
     const job = box?.legs.find((l) => l.job.id === id)?.job
     if (!box || !job) return undefined
     return nodePieces(box, job, caches, drift(view, Date.now())).find((p) => p.key === key)
@@ -152,6 +161,12 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
 
   const press = (e: MouseEvent<HTMLElement>) => {
     if (!(e.target instanceof Element)) return
+    const fold = e.target.closest<HTMLElement>('[data-fold]')?.dataset.fold
+    if (fold !== undefined) {
+      stage.keep(fold)
+      writeGroups(flipGroup(groups, fold, groups.open.includes(fold)))
+      return
+    }
     const job = e.target.closest<HTMLElement>('[data-job]')
     if (!job) return
     const id = Number(job.dataset.job)
@@ -165,7 +180,7 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
     e.preventDefault()
     const next = jobTowards(id, e.key, spots, plan.links)
     setAt(next)
-    ;[...e.currentTarget.querySelectorAll<HTMLElement>(`button[data-job="${next}"]`)]
+    ;[...e.currentTarget.querySelectorAll<HTMLElement>(`button[data-job="${next}"]:not([data-fold])`)]
       .at(-1)
       ?.focus({ preventScroll: true })
   }
@@ -234,7 +249,7 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
                 <path className="cv-wire" data-chain />
               </svg>
               <ul className="cv-nodes" aria-label="Jobs in the order they run">
-                {plan.boxes.map((b, i) => {
+                {faces.map((b, i) => {
                   const place = layout.boxes.get(b.id)
                   return place ? (
                     <CanvasNode
@@ -246,6 +261,7 @@ export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
                       picked={picked !== null && b.legs.some((l) => l.job.id === picked) ? picked : null}
                       stop={stop !== null && b.legs.some((l) => l.job.id === stop) ? stop : null}
                       after={after.get(b.id) ?? ''}
+                      grown={stage.dress}
                       bare={i >= drawn}
                     />
                   ) : null

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { job } from '../testViews'
 import { NO_GRAPH, readRunGraph, type RunGraph } from './graph'
-import { boxesWith, chainOf, planOf, withoutShortcuts } from './plan'
+import { chainOf, planOf, withoutShortcuts } from './plan'
 
 const node = (id: string, jobs: number[], group = '') => ({ id, jobs, group })
 const edge = (from: string, to: string) => ({ from, to })
@@ -28,11 +28,6 @@ describe('the plan of a canvas', () => {
     const { boxes } = planOf(shards, graph)
     expect(boxes.map((b) => b.name)).toEqual(['build', 'test', 'gate'])
     expect(boxes[1]?.legs.map((l) => l.name)).toEqual(['2', '10'])
-  })
-
-  it('knows how many boxes hold the first jobs, the one they end in included', () => {
-    const { boxes } = planOf(shards, graph)
-    expect([1, 2, 3, 4, 40].map((jobs) => boxesWith(boxes, jobs))).toEqual([1, 2, 2, 3, 3])
   })
 
   it('draws one link between two boxes and leaves out the one another way implies', () => {

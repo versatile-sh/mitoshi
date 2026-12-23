@@ -1,12 +1,11 @@
 import type { JobView } from '../../model/types'
+import { FEW } from './canvas/fold'
 import type { Box } from './canvas/plan'
 import { groupSpan, orderedLanes, type Chart, type JobRow, type StepBar } from './chart'
 import { isFailed, type Lane } from './derive'
 import type { Groups } from './groups'
 
 const ROW_MOST = 40
-
-const FEW = 8
 
 const PAD = 12
 

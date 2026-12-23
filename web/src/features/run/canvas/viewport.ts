@@ -76,6 +76,13 @@ export const revealView = (v: View, part: Rect, stage: Area, pad = 24): View => 
   return dx === 0 && dy === 0 ? v : { x: v.x + dx, y: v.y + dy, z: v.z }
 }
 
+/** The view in which a part of the picture that moved stands on the stage where it stood. */
+export const stayView = (v: View, from: Pick<Rect, 'x' | 'y'>, to: Pick<Rect, 'x' | 'y'>): View => ({
+  x: v.x + (from.x - to.x) * v.z,
+  y: v.y + (from.y - to.y) * v.z,
+  z: v.z,
+})
+
 /** Whether a part of the picture, or a corner of it, is on the stage. */
 export const isSeen = (v: View, { x, y, width, height }: Rect, stage: Area): boolean =>
   v.x + x * v.z < stage.width &&

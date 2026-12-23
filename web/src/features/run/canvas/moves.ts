@@ -1,7 +1,7 @@
+import type { Face } from './fold'
 import type { GraphEdge } from './graph'
 import type { Layout } from './layout'
-import { HEAD, LEG, NODE_WIDTH } from './node'
-import type { Box } from './plan'
+import { columnWidth, HEAD, LEG, speaker } from './node'
 import type { Rect } from './viewport'
 
 export type Spot = Rect & { job: number; box: string }
@@ -12,30 +12,37 @@ const arrows: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft'
 
 export const isArrow = (key: string): key is Arrow => arrows.has(key)
 
-/** Where each job stands on the canvas: a node of its own, or its row in the node of its matrix. */
-export const spotsOf = (boxes: readonly Box[], layout: Layout): Spot[] =>
-  boxes.flatMap((box) => {
-    const at = layout.boxes.get(box.id)
-    if (!at) return []
-    if (box.legs.length === 1)
-      return box.legs.map((l) => ({
-        job: l.job.id,
-        box: box.id,
-        x: at.x,
-        y: at.y,
-        width: at.width,
-        height: at.height,
-      }))
-    const rows = Math.ceil(box.legs.length / Math.round(at.width / NODE_WIDTH))
-    return box.legs.map((l, i) => ({
+/** Where each job that can be seen stands on the canvas: its row in the node of its matrix, or a whole node when it is alone or stands for a folded matrix. */
+export const spotsOf = (faces: readonly Face[], layout: Layout): Spot[] =>
+  faces.flatMap((face) => {
+    const at = layout.boxes.get(face.id)
+    const lead = speaker(face)
+    if (!at || !lead) return []
+    if (face.rows.length === 0)
+      return [{ job: lead.id, box: face.id, x: at.x, y: at.y, width: at.width, height: at.height }]
+    const width = columnWidth(face)
+    const lines = Math.ceil(face.rows.length / Math.round(at.width / width))
+    return face.rows.map((l, i) => ({
       job: l.job.id,
-      box: box.id,
-      x: at.x + Math.floor(i / rows) * NODE_WIDTH,
-      y: at.y + HEAD + (i % rows) * LEG,
-      width: NODE_WIDTH,
+      box: face.id,
+      x: at.x + Math.floor(i / lines) * width,
+      y: at.y + HEAD + (i % lines) * LEG,
+      width,
       height: LEG,
     }))
   })
+
+/** The spot of a job, or one of the matrix that is folded over it. */
+export const spotOf = (
+  job: number | null,
+  faces: readonly Face[],
+  spots: readonly Spot[],
+): Spot | undefined => {
+  const own = spots.find((s) => s.job === job)
+  if (own) return own
+  const around = faces.find((f) => f.legs.some((l) => l.job.id === job))
+  return around && spots.find((s) => s.box === around.id)
+}
 
 const middle = (s: Spot): number => s.y + s.height / 2
 

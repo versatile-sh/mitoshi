@@ -16,6 +16,7 @@ import {
   limitsOf,
   revealView,
   STEP,
+  stayView,
   zoomAt,
   type Area,
   type Rect,
@@ -34,9 +35,14 @@ export type Stage = {
   flow: ExternalStore<Flow | null>
   attach: (host: HTMLElement | null) => (() => void) | undefined
   lay: (next: Picture) => void
+  /** Leaves this box where it is on the screen when the next picture comes, whatever grows or shrinks with it. */
+  keep: (box: string) => void
   /** Lights the box under the pointer or the focus with all that leads to it and follows from it. */
   light: (box: string | null) => void
-  hold: (on: boolean) => void
+  /** Brings the picked job in sight when it is picked, and again when the room for the picture changes, until the reader moves the picture. */
+  pick: (job: number | null, at: Rect | undefined) => void
+  /** Gives the rows that were drawn since the last picture the text and the details of the zoom. */
+  dress: () => void
   zoom: (direction: 1 | -1) => void
   fit: () => void
   reveal: (part: Rect) => void
@@ -77,10 +83,12 @@ export const createStage = (): Stage => {
   let gap = 0
   let placed = false
   let moved = false
-  let held = false
+  let held: number | null = null
   let soft = false
   let wanted: Rect | null = null
   let lit: string | null = null
+  let kept: string | null = null
+  let shown: number | null = null
   let goal: View | null = null
   let moving = false
   let painted = 0
@@ -172,13 +180,30 @@ export const createStage = (): Stage => {
       .querySelector('[data-chain]')
       ?.setAttribute('d', chain ? chainPath(picture.layout.wires, chain) : '')
   }
+  const settle = (el: HTMLElement): void => {
+    cancelAnimationFrame(painted)
+    delete el.dataset.settled
+    painted = requestAnimationFrame(() => {
+      painted = requestAnimationFrame(() => (el.dataset.settled = ''))
+    })
+  }
+  const stay = (before: Layout): boolean => {
+    if (kept === null || !host) return false
+    const from = before.boxes.get(kept)
+    const to = picture.layout.boxes.get(kept)
+    kept = null
+    if (!from || !to) return false
+    settle(host)
+    move(stayView(goal ?? view, from, to))
+    return true
+  }
   const resized = (): void => {
     const before = room
     const first = !placed
     measure()
     if (first) fit(false)
     else if (before.width === room.width && before.height === room.height) return
-    else if (moved || held) {
+    else if (moved || held !== null) {
       dress()
       spread()
     } else fit(soft)
@@ -197,9 +222,7 @@ export const createStage = (): Stage => {
       veil = el.querySelector<HTMLElement>('[data-veil]')
       placed = false
       room = rooms.recall(el) ?? NONE
-      painted = requestAnimationFrame(() => {
-        painted = requestAnimationFrame(() => (el.dataset.settled = ''))
-      })
+      settle(el)
       const observer = new ResizeObserver(resized)
       observer.observe(el)
       const stopHands = listenHands(el, {
@@ -235,24 +258,42 @@ export const createStage = (): Stage => {
       }
     },
     lay: (next) => {
-      const { width, height } = picture.layout
+      const before = picture.layout
+      const { width, height } = before
+      const grew = width !== next.layout.width || height !== next.layout.height
       picture = next
       if (world) dressing.know(partsIn(world, next))
-      if (!moved && (width !== next.layout.width || height !== next.layout.height)) fit()
-      else dress()
+      if (!(grew && stay(before))) {
+        if (!moved && grew) fit()
+        else dress()
+      }
       if (lit !== null) light()
+    },
+    keep: (box) => {
+      kept = box
     },
     light: (box) => {
       if (box === lit) return
       lit = box
       light()
     },
-    hold: (on) => {
-      if (held && !on) {
+    pick: (job, at) => {
+      if (held !== null && job === null) {
         soft = true
         wanted = null
+        shown = null
       }
-      held = on
+      held = job
+      if (job === null || !at) return
+      if (shown !== job) {
+        shown = job
+        wanted = at
+        bring()
+      } else if (wanted) wanted = at
+    },
+    dress: () => {
+      if (world) dressing.know(partsIn(world, picture))
+      dress()
     },
     zoom,
     fit: () => fit(),
