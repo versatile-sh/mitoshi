@@ -5,7 +5,7 @@ import { href, runHref } from '../../app/route'
 import { approx, usd } from '../../lib/format'
 import { useMedia } from '../../lib/media'
 import type { Finding, RunView, Severity } from '../../model/types'
-import { Cell, CopyButton, Empty, Icon, LinkButton, RouteLink, SeverityBadge, Tooltip } from '../../ui'
+import { Cell, CopyButton, Empty, Icon, RouteLink, SeverityBadge, Tooltip } from '../../ui'
 import { inRun } from '../context/target'
 import { findingMarkdown, findingsMarkdown } from '../insights/copy'
 import { happenedOf } from '../insights/explain'
@@ -176,14 +176,10 @@ export const Insights = ({ view, route }: { view: RunView; route: RunRoute }) =>
         onClose={() => replacePlace(href(withFinding(route)))}
         actions={
           <>
-            <CopyButton
-              text={() => findingMarkdown(open, run)}
-              subject="this insight for AI"
-              label="Copy for AI"
-            />
             {open.job_id ? (
-              <LinkButton
-                href={runHref(route, {
+              <RouteLink
+                className="goes"
+                to={runHref(route, {
                   tab: 'jobs',
                   job: open.job_id,
                   ...(open.step ? { step: open.step } : {}),
@@ -191,8 +187,13 @@ export const Insights = ({ view, route }: { view: RunView; route: RunRoute }) =>
                 })}
               >
                 Open in Jobs
-              </LinkButton>
+              </RouteLink>
             ) : null}
+            <CopyButton
+              text={() => findingMarkdown(open, run)}
+              subject="this insight for AI"
+              label="Copy for AI"
+            />
           </>
         }
       >

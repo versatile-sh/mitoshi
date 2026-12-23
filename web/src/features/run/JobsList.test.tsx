@@ -35,6 +35,9 @@ const render = (all: JobView[], preview?: JobsListProps['preview']): string =>
 
 const rowsOf = (html: string): string[] => html.match(/<button[^>]*job-row[^>]*>/g) ?? []
 
+const hasRemark = (over: Parameters<typeof job>[0]): boolean =>
+  rowsOf(render([job({ id: 1, name: 'build', ...over })])).some((row) => row.includes('aria-description='))
+
 describe('JobsList', () => {
   describe('as the master list of the Jobs tab', () => {
     const html = render(jobs)
@@ -55,8 +58,8 @@ describe('JobsList', () => {
       expect(render([job({ id: 1, conclusion: 'cancelled' })])).toContain('>Cancelled</span>')
     })
 
-    it('says critical path in words, not with a dot alone', () => {
-      expect(html.match(/>critical path</g)).toHaveLength(1)
+    it('says longest path in words, not with a dot alone', () => {
+      expect(html.match(/>longest path</g)).toHaveLength(1)
     })
 
     it('has one row per job and the header outside the list', () => {
@@ -64,12 +67,14 @@ describe('JobsList', () => {
       expect(html).toContain('class="jobs-head"')
     })
 
-    it('names a cut job in the kit tooltip, never in a native title on the row', () => {
-      for (const row of rowsOf(html)) {
-        expect(row).not.toContain('title=')
-        expect(row).toContain('aria-description=')
-      }
+    it('never names a job in a native title on the row, also when its name is cut', () => {
+      for (const row of rowsOf(html)) expect(row).not.toContain('title=')
       expect(html).toContain('a-job-name-that-is-longer-than-its-column-can-hold-on-one-line</span>')
+    })
+
+    it('has a remark on a row only where it tells more than the row does', () => {
+      expect(hasRemark({ critical: false })).toBe(false)
+      expect(hasRemark({ critical: true })).toBe(true)
     })
   })
 

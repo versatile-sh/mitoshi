@@ -17,7 +17,7 @@ export const StepHead = ({ section, place, errors, open, onToggle }: StepHeadPro
   const { step, title } = section
   const full = step?.name.trim() ?? title
   return (
-    <Tooltip title={full} align="start" disabled={full === title}>
+    <Tooltip title={full} align="start" whenCut>
       {(bind) => (
         <button
           {...bind}
@@ -29,7 +29,7 @@ export const StepHead = ({ section, place, errors, open, onToggle }: StepHeadPro
         >
           <Caret open={open} />
           {step ? <StatusIcon status={step.status} conclusion={step.conclusion} size={14} /> : null}
-          <span className="log-head-title">{title}</span>
+          <span className="log-head-title clip">{title}</span>
           <span className="log-head-meta">
             {errors > 0 ? `${errorsLabel(errors)} · ` : ''}
             {linesLabel(section.to - section.from)}

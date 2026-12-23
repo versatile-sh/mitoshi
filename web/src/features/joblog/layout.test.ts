@@ -4,13 +4,18 @@ import {
   anchorNotes,
   breaksOf,
   buildRows,
+  marksOf,
   nextIn,
   offsetsOf,
   rowAt,
+  scrollFor,
   searchLines,
+  seenAt,
+  type Hold,
   type Metrics,
 } from './layout'
 import { parseLog } from './parse'
+import type { LogLine, ParsedLog } from './types'
 
 const note = (over: Partial<Annotation>): Annotation => ({
   job_id: 1,
@@ -99,12 +104,92 @@ describe('the place of a row', () => {
   })
 })
 
+const line = (n: number, section: number): LogLine => ({
+  n,
+  text: `line ${n}`,
+  level: 'plain',
+  failing: false,
+  section,
+})
+
+const twoSteps: ParsedLog = {
+  lines: Array.from({ length: 200 }, (_, i) => line(i + 1, i < 100 ? 0 : 1)),
+  sections: [
+    { index: 0, title: 'build', from: 0, to: 100 },
+    { index: 1, title: 'test', from: 100, to: 200 },
+  ],
+}
+
+const FRAME = 300
+
+const laidOut = (isOpen: (section: number) => boolean) => {
+  const built = buildRows({ parsed: twoSteps, isOpen, heads: true, anchored: new Map(), loose: [] })
+  const offsets = offsetsOf(built.rows, twoSteps.lines, { cpl: 80, lineH: 20, headH: 32, wrap: true })
+  const place = (hold: Hold) => scrollFor(hold, built, offsets, twoSteps.lines, FRAME)
+  return { built, offsets, place }
+}
+
+describe('what a reader sees first', () => {
+  const { built, offsets } = laidOut(() => true)
+
+  it('is the head of a step or a line, with how far it stands from the top of the frame', () => {
+    expect(seenAt(built, offsets, 0)).toEqual({ section: 0, y: 0 })
+    expect(seenAt(built, offsets, 70)).toEqual({ line: 1, y: -13 })
+  })
+
+  it('is what follows the empty band between two rows', () => {
+    expect(seenAt(built, offsets, 33)).toEqual({ line: 0, y: 4 })
+  })
+})
+
+describe('where a log is scrolled to', () => {
+  const both = laidOut(() => true)
+
+  it('shows a line that is asked for a third of the way down', () => {
+    expect(both.place({ line: 50 })).toBe(37 + 50 * 20 - FRAME / 3)
+  })
+
+  it('stays within what can be scrolled', () => {
+    expect(both.place({ line: 1 })).toBe(0)
+    expect(both.place({ line: 199 })).toBe(2 * (32 + 10 + 2000) - FRAME)
+  })
+
+  it('keeps the row that is seen first where it is when another step opens or closes', () => {
+    const before = 2042 + 37 + 40 * 20
+    const seen = seenAt(both.built, both.offsets, before + 7)
+    expect(both.place(seen ?? {})).toBe(before + 7)
+    expect(laidOut((s) => s === 1).place(seen ?? {})).toBe(before + 7 - 2010)
+  })
+
+  it('shows the head of a step whose lines were closed', () => {
+    expect(laidOut((s) => s === 0).place({ line: 150, y: -5 })).toBe(2042 + 32 - FRAME)
+    expect(laidOut((s) => s === 1).place({ line: 50, y: -5 })).toBe(0)
+  })
+
+  it('has no place for a line that is not there', () => {
+    expect(both.place({ line: 900 })).toBeNull()
+  })
+})
+
+describe('the marks beside the scroll bar', () => {
+  it('stand where the lines are, or at the head of a step that is closed, each place once', () => {
+    const { built, offsets } = laidOut((s) => s === 0)
+    expect(marksOf([0, 1, 50, 150, 160], built, offsets, twoSteps.lines)).toEqual([2, 2.5, 50, 98.5])
+    expect(marksOf([], built, offsets, twoSteps.lines)).toEqual([])
+  })
+})
+
 describe('searchLines', () => {
   const { lines } = parseLog('PASS a\nfail b\npass c\n')
 
   it('ignores case and waits for two letters', () => {
     expect(searchLines(lines, 'pass')).toEqual([0, 2])
     expect(searchLines(lines, 'p')).toEqual([])
+  })
+
+  it('reads the log once for the same words', () => {
+    expect(searchLines(lines, 'pass')).toBe(searchLines(lines, ' PASS '))
+    expect(searchLines(lines, 'fail')).toEqual([1])
   })
 })
 

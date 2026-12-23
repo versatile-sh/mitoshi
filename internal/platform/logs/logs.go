@@ -61,13 +61,21 @@ func LevelOf(text string) string {
 	return model.LevelInfo
 }
 
-// LineTime reads the RFC 3339 timestamp GitHub prefixes to a raw log line and returns fallback when there is none.
-func LineTime(raw string, fallback time.Time) time.Time {
+func cutTime(raw string) (time.Time, string) {
 	i := strings.IndexByte(raw, ' ')
 	if i < 20 || i > 34 || raw[i-1] != 'Z' {
-		return fallback
+		return time.Time{}, raw
 	}
-	if t, err := time.Parse(time.RFC3339Nano, raw[:i]); err == nil {
+	t, err := time.Parse(time.RFC3339Nano, raw[:i])
+	if err != nil {
+		return time.Time{}, raw
+	}
+	return t, raw[i+1:]
+}
+
+// LineTime reads the RFC 3339 timestamp GitHub prefixes to a raw log line and returns fallback when there is none.
+func LineTime(raw string, fallback time.Time) time.Time {
+	if t, _ := cutTime(raw); !t.IsZero() {
 		return t
 	}
 	return fallback

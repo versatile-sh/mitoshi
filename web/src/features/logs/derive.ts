@@ -5,6 +5,7 @@ import { pad } from '../../model/read'
 import type { TimeBucket } from '../../lib/chart/buckets'
 import { bucketSize, dayLabel, floorTo, zoneOffset } from '../../lib/chart/chartKit'
 import type { TimeSeriesProps } from '../../lib/chart'
+import { inRun } from '../context/target'
 import { parseQuery, type Field, type Term } from './query'
 import type { FacetCount, HistogramBucket, LogLine } from './types'
 
@@ -145,15 +146,13 @@ export const extent = (lines: LogLine[]): { from: number; to: number } => {
 
 export const lineKey = (l: LogLine): string => `${l.t}|${l.run_id}|${l.attempt}|${l.job}|${l.step}|${l.text}`
 
-/** The address of the job a line came from. */
-export const runOf = (line: LogLine): string =>
-  href({
-    name: 'run',
-    repo: line.repo,
-    id: line.run_id,
-    attempt: line.attempt,
-    ...(line.job_id === undefined ? {} : { job: line.job_id }),
-  })
+/** The address of the job a line came from, or of the line in the log of that job where its number is known. */
+export const runOf = (line: LogLine, n = line.n): string => {
+  const run = { repo: line.repo, id: line.run_id, attempt: line.attempt }
+  const job = line.job_id
+  if (job === undefined) return href({ name: 'run', ...run })
+  return n ? inRun({ job, line: n }, run) : href({ name: 'run', ...run, job })
+}
 
 /** A line as people read it: without the marker GitHub puts before an error, a warning or a group. */
 export const readable = (text: string): string => text.replace(/^##\[[a-z]{1,20}\]/, '')

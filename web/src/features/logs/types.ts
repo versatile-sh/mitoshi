@@ -2,9 +2,10 @@ import { isRecord } from '../../lib/record'
 
 export type LogLevel = 'info' | 'warn' | 'error'
 
-/** One CI log line of `GET /api/logs?query=&since=&until=&limit=`. */
+/** One CI log line of `GET /api/logs?query=&since=&until=&limit=`; `n` is its number in the log, where the search read the log itself. */
 export type LogLine = {
   t: string
+  n?: number
   repo: string
   workflow: string
   run_id: number
@@ -32,6 +33,7 @@ export const isLogLine = (v: unknown): v is LogLine =>
   typeof v['step'] === 'string' &&
   isLevel(v['level']) &&
   typeof v['text'] === 'string' &&
+  (v['n'] === undefined || typeof v['n'] === 'number') &&
   (v['job_id'] === undefined || typeof v['job_id'] === 'number')
 
 /** Keeps the valid lines of a response body; anything else is dropped. */
@@ -101,5 +103,23 @@ export const readLogSearch = (body: unknown): LogSearch => {
     histogram: Array.isArray(o['histogram']) ? o['histogram'].filter(isBucket) : [],
     fields: readFields(o['fields']),
     coverage: readCoverage(o['coverage']),
+  }
+}
+
+export type NumberedLine = { n: number; text: string }
+
+/** The answer of `GET /api/logs/around`: some lines of a job log in their order, and the numbers of the ones written at the moment asked for. */
+export type LinesAround = { from: number; to: number; lines: NumberedLine[] }
+
+const isNumbered = (v: unknown): v is NumberedLine =>
+  isRecord(v) && typeof v['n'] === 'number' && typeof v['text'] === 'string'
+
+export const readAround = (body: unknown): LinesAround => {
+  const o = isRecord(body) ? body : {}
+  const n = (k: string): number => (typeof o[k] === 'number' ? o[k] : 0)
+  return {
+    from: n('from'),
+    to: n('to'),
+    lines: Array.isArray(o['lines']) ? o['lines'].filter(isNumbered) : [],
   }
 }

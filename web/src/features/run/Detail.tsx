@@ -9,7 +9,6 @@ export const STACKED = '(width < 56.5rem)'
 export type DetailProps = {
   id: string
   title: string
-  meta?: ReactNode
   views?: ReactNode
   tools?: ReactNode
   actions?: ReactNode
@@ -24,7 +23,6 @@ export type DetailProps = {
 export const Detail = ({
   id,
   title,
-  meta,
   views,
   tools,
   actions,
@@ -37,7 +35,7 @@ export const Detail = ({
   useMedia(STACKED) ? (
     <Drawer open={picked} onClose={onClose} label={title} side="end" className="run-sheet">
       <div className="drawer-frame">
-        <DrawerHead title={title} sub={meta} actions={views ? undefined : tools} onClose={onClose} />
+        <DrawerHead title={title} actions={views ? undefined : tools} onClose={onClose} />
         {views ? (
           <div className="sheet-views">
             {views}
@@ -55,7 +53,6 @@ export const Detail = ({
       {...(closes ? {} : { id, menu: { data } })}
       size="fill"
       title={title}
-      meta={meta}
       actions={
         <>
           {views}

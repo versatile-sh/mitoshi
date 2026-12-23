@@ -78,6 +78,12 @@ export const onlyStep = (parsed: ParsedLog, step: number): ParsedLog => {
   return { lines, sections: [{ ...s, index: 0, from: 0, to: lines.length }] }
 }
 
+/** How many errors each step reports; what a step that passed says about errors is its normal output. */
+export const errorsIn = (sections: readonly LogSection[], lines: readonly LogLine[]): number[] =>
+  sections.map((s) =>
+    passed(s.step) ? 0 : lines.slice(s.from, s.to).filter((l) => l.level === 'error').length,
+  )
+
 export const indexOfLine = (lines: readonly LogLine[], n: number): number => {
   let lo = 0
   let hi = lines.length - 1

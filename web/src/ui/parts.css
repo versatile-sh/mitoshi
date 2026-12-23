@@ -172,6 +172,9 @@
 .search-field input::-webkit-search-cancel-button:hover {
   color: var(--fg);
 }
+.search-field input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
 .search-trigger {
   font-family: inherit;
   text-align: start;
@@ -891,15 +894,25 @@ h1.page-title {
   }
 }
 .cell-actions:has(.toolbar) {
-  flex: 1 1 20rem;
+  flex: 1 1 auto;
   min-inline-size: 0;
 }
 .cell-actions:has(.toolbar) > .toolbar {
   flex: 1;
 }
+@media (min-width: 48.01rem) {
+  .toolbar > .search-field {
+    flex: 1 1 10rem;
+    inline-size: 10rem;
+    max-inline-size: var(--search-width);
+  }
+}
 @media (max-width: 48rem) {
   .cell-head {
     column-gap: var(--space-2);
+  }
+  .cell-head:has(> .cell-meta) {
+    padding-block: var(--space-2);
   }
   .cell-head > .cell-title {
     max-inline-size: calc(100% - var(--space-10) * 2);

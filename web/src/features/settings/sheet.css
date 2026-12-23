@@ -624,6 +624,11 @@ label.st-row {
     scrollbar-width: thin;
   }
 }
+@container st (min-width: 100rem) {
+  .st-list .st-row.is-who {
+    grid-template-columns: minmax(0, 34rem) minmax(0, 1fr) 9rem var(--st-act);
+  }
+}
 @container st (max-width: 84rem) {
   .st-sheet :is(.cell-body, .drawer-body, .st-foot) > * {
     --st-side: 12rem;

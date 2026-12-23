@@ -162,7 +162,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       {
         name: 'Lines',
-        text: 'All that match over time, errors apart, and under it the newest lines. Repeated joins the loaded lines that say the same thing, whatever their numbers, times and ids. Choose a line to read it whole, with its job and its step.',
+        text: 'All that match over time, errors apart, and under it the newest lines. Repeated joins the loaded lines that say the same thing, whatever their numbers, times and ids. Choose a line to read it among the lines before and after it, with its job and its step.',
       },
       {
         name: 'Fields',
@@ -419,7 +419,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       {
         name: 'Lines',
-        text: 'All that match over time, errors apart, and under it the newest lines. Repeated joins the loaded lines that say the same thing, whatever their numbers, times and ids. Choose a line to read it whole, with its job and its step.',
+        text: 'All that match over time, errors apart, and under it the newest lines. Repeated joins the loaded lines that say the same thing, whatever their numbers, times and ids. Choose a line to read it among the lines before and after it, with its job and its step.',
       },
       {
         name: 'Fields',

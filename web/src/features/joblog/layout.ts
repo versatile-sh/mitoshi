@@ -87,6 +87,37 @@ export const rowAt = (offsets: Float64Array, y: number): number => {
   return Math.max(0, lo)
 }
 
+/** What stays where the reader sees it while the rows around it change: a line or the head of a step, `y` below the top of the frame. Without `y` it stands a third of the way down. */
+export type Hold = { line?: number; section?: number; y?: number }
+
+/** What is seen first in a frame that is scrolled to `top`. */
+export const seenAt = (built: Built, offsets: Float64Array, top: number): Hold | null => {
+  const at = rowAt(offsets, top)
+  const i = built.rows[at]?.kind === 'gap' ? at + 1 : at
+  const row = built.rows[i]
+  if (!row || row.kind === 'gap') return null
+  if (row.kind === 'head') return { section: row.section, y: (offsets[i] ?? 0) - top }
+  return { line: row.idx, y: (offsets[built.rowOfLine[row.idx] ?? i] ?? 0) - top }
+}
+
+/** Where a frame of the height `h` is scrolled to so that `hold` keeps its place; the head of a step stands in for a line that it hides. */
+export const scrollFor = (
+  hold: Hold,
+  { rows, rowOfLine, rowOfSection }: Built,
+  offsets: Float64Array,
+  lines: readonly LogLine[],
+  h: number,
+): number | null => {
+  const line = hold.line === undefined ? -1 : (rowOfLine[hold.line] ?? -1)
+  const section = hold.section ?? lines[hold.line ?? -1]?.section
+  const row = line >= 0 || section === undefined ? line : (rowOfSection[section] ?? -1)
+  if (row < 0) return null
+  const hidden = hold.line !== undefined && line < 0
+  const y = hidden ? 0 : (hold.y ?? h / 3)
+  const end = Math.max(0, (offsets[rows.length] ?? 0) - h)
+  return Math.round(Math.min(end, Math.max(0, (offsets[row] ?? 0) - y)))
+}
+
 export type Part = { section: number; rows: number[] }
 
 /** The rows in view, step by step, so that the head of a step can stay while its lines pass under it. */
@@ -123,11 +154,19 @@ export const anchorNotes = (
   return { anchored, loose }
 }
 
-export const searchLines = (lines: readonly LogLine[], query: string): number[] => {
+type Search = { q: string; hits: readonly number[] }
+
+const lastSearch = new WeakMap<readonly LogLine[], Search>()
+
+/** The lines that contain `query`, without regard to case; asked again for the same words it answers with the same list. */
+export const searchLines = (lines: readonly LogLine[], query: string): readonly number[] => {
   const q = query.trim().toLowerCase()
   if (q.length < 2) return []
+  const last = lastSearch.get(lines)
+  if (last?.q === q) return last.hits
   const hits: number[] = []
   for (let i = 0; i < lines.length; i++) if ((lines[i]?.text.toLowerCase() ?? '').includes(q)) hits.push(i)
+  lastSearch.set(lines, { q, hits })
   return hits
 }
 
@@ -137,6 +176,20 @@ export const nextIn = (list: readonly number[], here: number, dir: 1 | -1): numb
     ? (list.find((x) => x > here) ?? list[0] ?? -1)
     : (list.findLast((x) => x < here) ?? list.at(-1) ?? -1)
 
-export const bucketed = (ys: readonly number[], buckets: number): number[] => [
-  ...new Set(ys.map((y) => Math.round(y * buckets))),
-]
+/** Where the lines of `list` stand in the whole log, in half percents and each place once: the marks beside the scroll bar. */
+export const marksOf = (
+  list: readonly number[],
+  { rows, rowOfLine, rowOfSection }: Built,
+  offsets: Float64Array,
+  lines: readonly LogLine[],
+): number[] => {
+  const total = offsets[rows.length] ?? 0
+  if (total === 0) return []
+  const marks = new Set<number>()
+  for (const idx of list) {
+    const line = rowOfLine[idx] ?? -1
+    const row = line >= 0 ? line : (rowOfSection[lines[idx]?.section ?? -1] ?? 0)
+    marks.add(Math.round(((offsets[row] ?? 0) / total) * 200) / 2)
+  }
+  return [...marks]
+}

@@ -109,6 +109,8 @@ const demoPath = ({ path, params }: Route): string => {
       return `/demo/diagnosis${demoVariant('small', 'live')}.json`
     case 'run/logs':
       return `/demo/logs/${asked('job', '0')}.txt`
+    case 'logs/around':
+      return '/demo/logs.json'
     case 'pr':
       return `/demo/pr/${asked('number', '0')}.json`
     case 'pr/files':

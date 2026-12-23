@@ -43,6 +43,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/run/samples` | Runner samples of one job |
 | `GET /api/run/analysis` | The analysis as JSON, or `format=md` or `format=prompt` |
 | `GET /api/run/logs` | The log of a completed job, as text |
+| `GET /api/logs`, `GET /api/logs/around` | Search of the job logs the server has, and the lines before and after one of them |
 | `GET /api/run/cache` | What each step did with a cache: a hit, a partial hit, a miss or a save, with its key, size and time |
 | `GET /api/run/diagnosis` | Failures, annotations and delivery issues |
 | `GET /api/run/graph` | Jobs and `needs:` edges of a run |
