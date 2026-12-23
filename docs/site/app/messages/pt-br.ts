@@ -70,14 +70,14 @@ export const ptBr: Messages = {
   },
   hero: {
     title: 'Saiba por que sua pipeline demora e por que ela falhou.',
-    lead: 'O Mitoshi é um painel de código aberto para as execuções do GitHub Actions, na sua máquina ou no seu servidor.',
+    lead: 'O Mitoshi é um painel de código aberto para o GitHub Actions, na sua máquina ou no seu servidor.',
     start: 'Começar',
     deploy: 'Instalar para o time',
     copy: 'Copiar o comando de instalação',
     platforms: 'Linux e macOS.',
-    slow: (time: string) => `Foi *lenta* porque os testes de navegador rodaram sozinhos por ${time}.`,
+    slow: (time: string) => `Foi *lenta*: os testes de navegador rodaram sozinhos por ${time}.`,
     rest: (time: string) => `Todo o resto já estava pronto aos ${time}.`,
-    failed: (broken: number, all: number) => `*Falhou* porque ${broken} de ${all} testes de navegador ${broken === 1 ? 'quebrou' : 'quebraram'}.`,
+    failed: (broken: number, all: number) => `*Falhou*: ${broken} de ${all} testes de navegador ${broken === 1 ? 'quebrou' : 'quebraram'}.`,
     broke: 'Pagar com um cartão salvo não funcionou.',
   },
   run: {
