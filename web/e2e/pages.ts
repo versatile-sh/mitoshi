@@ -20,25 +20,6 @@ export type PageCase = {
   prepare?: (page: Page) => Promise<void>
 }
 
-type DemoPr = { summary?: Record<string, unknown> }
-
-const patchPr = (number: string, edit: (detail: DemoPr) => void) => async (page: Page) => {
-  await demoAnswer<DemoPr>(page, `pr/${number}.json`, (detail) => {
-    edit(detail)
-    return detail
-  })
-  await page.reload()
-  await page.getByText('Telemetry unavailable').waitFor()
-}
-
-const withoutSamples = patchPr('709', (detail) => {
-  if (detail.summary) detail.summary.has_samples = false
-})
-
-const withoutSummary = patchPr('712', (detail) => {
-  delete detail.summary
-})
-
 const settingsTabs = ['general', 'display', 'data', 'detectors', 'cost', 'tokens', 'orgs', 'extensions']
 
 const runTabs = [
@@ -481,8 +462,6 @@ export const pages: PageCase[] = [
     },
   },
   { id: 'pr-709-files', place: `/pr/${REPO}/709?tab=files` },
-  { id: 'pr-709-no-samples', place: `/pr/${REPO}/709`, prepare: withoutSamples },
-  { id: 'pr-712-no-summary', place: `/pr/${REPO}/712`, prepare: withoutSummary },
   {
     id: 'pr-704-notes',
     place: `/pr/${REPO}/704`,

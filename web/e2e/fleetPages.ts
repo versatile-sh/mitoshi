@@ -104,7 +104,7 @@ const someReposUnread = (page: Page) =>
 
 const openLine = async (page: Page) => {
   await page.locator('.lg-head').first().click()
-  await page.locator('.lg-detail').first().waitFor()
+  await page.locator('.open-row').first().waitFor()
 }
 
 const openRow = async (page: Page) => {

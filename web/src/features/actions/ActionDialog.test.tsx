@@ -57,22 +57,22 @@ describe('ConfirmView', () => {
   })
 })
 
-describe('ActionDialog', () => {
-  const asked = (status: ActionStatus | null): string =>
-    renderToStaticMarkup(
-      <ActionDialog
-        open
-        title="Cancel this run?"
-        confirm="Cancel run"
-        busy={false}
-        status={status}
-        onConfirm={noop}
-        onCancel={noop}
-      >
-        <p>It stops now.</p>
-      </ActionDialog>,
-    )
+const asked = (status: ActionStatus | null): string =>
+  renderToStaticMarkup(
+    <ActionDialog
+      open
+      title="Cancel this run?"
+      confirm="Cancel run"
+      busy={false}
+      status={status}
+      onConfirm={noop}
+      onCancel={noop}
+    >
+      <p>It stops now.</p>
+    </ActionDialog>,
+  )
 
+describe('ActionDialog', () => {
   it('asks while nothing was sent', () => {
     expect(asked(null)).toContain('<h2>Cancel this run?</h2>')
     expect(asked(null)).toContain('It stops now.')

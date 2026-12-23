@@ -1,0 +1,15 @@
+{
+ "available": true,
+ "review_decision": "REVIEW_REQUIRED",
+ "mergeable": "MERGEABLE",
+ "merge_state": "BLOCKED",
+ "closing": [],
+ "reviews": [],
+ "body": "## Why\n\nPeople who come back type the same card number every time. With this change they pay with a card they saved before.\n\n## What changes\n\n- The checkout lists the saved cards and asks only for the security code.\n- The payment service looks up the number of a saved card by itself.\n\n## How it was checked\n\n- [x] Unit tests of the list of cards\n- [ ] Browser tests of the checkout\n",
+ "labels": [],
+ "commits": 4,
+ "additions": 40,
+ "deletions": 3,
+ "changed_files": 5,
+ "created_at": "2026-12-17T12:45:40Z"
+}

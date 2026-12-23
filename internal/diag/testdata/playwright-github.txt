@@ -1,0 +1,144 @@
+##[error]  1) [desktop] › tests/look.spec.ts:5:1 › keeps the look of the page @visual ───────────────────────
+    Error: expect(page).toHaveScreenshot(expected) failed
+
+      28800 pixels (ratio 0.04 of all image pixels) are different.
+
+      Snapshot: page.png
+
+    Call log:
+      - Expect "toHaveScreenshot(page.png)" with timeout 2000ms
+        - verifying given screenshot expectation
+      - taking page screenshot
+        - disabled all CSS animations
+      - waiting for fonts to load...
+      - fonts loaded
+      - 28800 pixels (ratio 0.04 of all image pixels) are different.
+      - waiting 100ms before taking screenshot
+      - taking page screenshot
+        - disabled all CSS animations
+      - waiting for fonts to load...
+      - fonts loaded
+      - captured a stable screenshot
+      - 28800 pixels (ratio 0.04 of all image pixels) are different.
+
+
+      5 | test('keeps the look of the page @visual', async ({ page }) => {
+      6 |   await page.goto(`file://${join(__dirname, '..', 'page.html')}?box=${env.BOX ?? 'seagreen'}`)
+    > 7 |   await expect(page).toHaveScreenshot('page.png', { timeout: 2000 })
+        |                      ^
+      8 | })
+      9 |
+        at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/look.spec.ts:7:22
+##[error]  1) [desktop] › tests/look.spec.ts:5:1 › keeps the look of the page @visual ───────────────────────
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+    Error: expect(page).toHaveScreenshot(expected) failed
+
+      28800 pixels (ratio 0.04 of all image pixels) are different.
+
+      Snapshot: page.png
+
+    Call log:
+      - Expect "toHaveScreenshot(page.png)" with timeout 2000ms
+        - verifying given screenshot expectation
+      - taking page screenshot
+        - disabled all CSS animations
+      - waiting for fonts to load...
+      - fonts loaded
+      - 28800 pixels (ratio 0.04 of all image pixels) are different.
+      - waiting 100ms before taking screenshot
+      - taking page screenshot
+        - disabled all CSS animations
+      - waiting for fonts to load...
+      - fonts loaded
+      - captured a stable screenshot
+      - 28800 pixels (ratio 0.04 of all image pixels) are different.
+
+
+      5 | test('keeps the look of the page @visual', async ({ page }) => {
+      6 |   await page.goto(`file://${join(__dirname, '..', 'page.html')}?box=${env.BOX ?? 'seagreen'}`)
+    > 7 |   await expect(page).toHaveScreenshot('page.png', { timeout: 2000 })
+        |                      ^
+      8 | })
+      9 |
+        at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/look.spec.ts:7:22
+##[error]  2) [desktop] › tests/shop.spec.ts:13:3 › shop › shows the total › read the total ─────────────────
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  locator('#total')
+    Expected: "42"
+    Received: "41"
+    Timeout:  500ms
+
+    Call log:
+      - Expect "toHaveText" locator('#total') with timeout 500ms
+      - waiting for locator('#total')
+        6 × locator resolved to <span id="total">41</span>
+          - unexpected value "41"
+
+
+      18 |     })
+      19 |     await test.step('read the total', async () => {
+    > 20 |       await expect(p.locator('#total')).toHaveText('42', { timeout: 500 })
+         |                                         ^
+      21 |     })
+      22 |   })
+      23 |
+        at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/shop.spec.ts:20:41
+        at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/shop.spec.ts:19:5
+##[error]  2) [desktop] › tests/shop.spec.ts:13:3 › shop › shows the total › read the total ─────────────────
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  locator('#total')
+    Expected: "42"
+    Received: "41"
+    Timeout:  500ms
+
+    Call log:
+      - Expect "toHaveText" locator('#total') with timeout 500ms
+      - waiting for locator('#total')
+        6 × locator resolved to <span id="total">41</span>
+          - unexpected value "41"
+
+
+      18 |     })
+      19 |     await test.step('read the total', async () => {
+    > 20 |       await expect(p.locator('#total')).toHaveText('42', { timeout: 500 })
+         |                                         ^
+      21 |     })
+      22 |   })
+      23 |
+        at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/shop.spec.ts:20:41
+        at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/shop.spec.ts:19:5
+##[error]  3) [desktop] › tests/shop.spec.ts:24:3 › shop › finds the item on a retry ────────────────────────
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  locator('#count')
+    Expected: "9"
+    Received: "0"
+    Timeout:  300ms
+
+    Call log:
+      - Expect "toHaveText" locator('#count') with timeout 300ms
+      - waiting for locator('#count')
+        6 × locator resolved to <span id="count">0</span>
+          - unexpected value "0"
+
+
+      24 |   test('finds the item on a retry', async ({ page: p }, info) => {
+      25 |     await p.goto(page)
+    > 26 |     await expect(p.locator('#count')).toHaveText(info.retry ? '0' : '9', { timeout: 300 })
+         |                                       ^
+      27 |   })
+      28 |
+      29 |   test('knows that the discount is wrong', async ({ page: p }) => {
+        at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/shop.spec.ts:26:39
+##[notice]  2 failed
+    [desktop] › tests/look.spec.ts:5:1 › keeps the look of the page @visual ────────────────────────
+    [desktop] › tests/shop.spec.ts:13:3 › shop › shows the total ───────────────────────────────────
+  1 flaky
+    [desktop] › tests/shop.spec.ts:24:3 › shop › finds the item on a retry ─────────────────────────
+  1 skipped
+  6 passed (8.5s)
