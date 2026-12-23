@@ -151,9 +151,21 @@ A list whose rows have more to say than fits in them answers a click where the c
 - What is open reads the same in both (`openRow.css`): the log lines of a failure on the whole width, the facts and the runs it failed under them. A run is named by its title, as a link, never by its id; six of them, then a button for older ones.
 - The only link that leaves the page says so: "Open the run".
 
+## Long lists
+
+A list that may hold more than thirty rows is drawn in steps, so the page answers at once and the browser still finds every row.
+
+- `useFirstRows(items, keyOf)` (`src/lib/firstRows.ts`) hands out the first 30 rows with the page and the others behind them, 200 at a time, each step after the browser has shown the one before. Rows that arrive later at the top are drawn at once.
+- What is not drawn yet keeps its room: the list says in `--row` how high one row is, and `roomFor(waiting)` leaves that much below, so the scrollbar does not jump. A row has `content-visibility: auto` with the same height as its guess.
+- A row is a `memo` component that takes plain values, not the object of the answer. The answer is a new object for every run that arrives, and a row that takes it would be drawn again each time.
+- `useDeferredValue` does nothing here: a page is itself drawn as a deferred value, and React does not defer twice.
+- Rows are held back by a button only where the page scrolls and something stands under the list.
+
 On a run, failures of one job form a fill grid with a 26rem minimum, so a lone failure takes the full width.
 
 ## Stacked tables
+
+`stack="lines"` is for a table whose cells say what they are without a label (runs, pull requests): a narrow row is a title and lines of plain facts, never a column of labels and values. The other tables take `stack`.
 
 A stacked table (`Table stack`, container `dt`) shows its header row only while its container is wider than 52rem. Below that every row folds into a card whose cells carry their own label, and the header row is hidden for sight (`position: absolute`, 1 px box, `clip-path`, `opacity: 0`) but stays in the accessibility tree. `opacity: 0` is what tells the layout audit that nothing of the header is shown, so its cells, sort buttons and tooltip anchors are never measured against a box nobody sees.
 
@@ -257,9 +269,15 @@ A pull request page answers one question first: can it merge, and if not, why.
 - Files changed is a two-pane split: a file tree (WAI-ARIA tree, a filter, status glyph and +/- per file) beside the diffs in tree order, each pane scrolling on its own with sticky file headers. A click scrolls to the diff; the active file follows the scroll. Under a 52rem panel the tree opens in a drawer from a "Files" button. Panel controls (Files, Collapse all) sit in the panel header, never in a toolbar row inside the body.
 - The list grids give the title `minmax(0, 1fr)`, the repository at most 11rem, Updated 5.5rem and Checks 13rem; the checks cell is one line of bar and count, plus one clipped line naming failing required checks.
 
-## Alerting rules
+## Alerting
 
-A rule is a row of three columns: the id (4.5rem, monospace), the text (`1fr`: title and state, a summary of at most `--measure`, the parameters) and the actions (`auto`: the YAML snippet toggle, aligned to the end), with `--space-4` between columns. The snippet opens under the text and the actions, across the last two columns. Under 40rem the row is one column: id, text, then the toggle at the end. Under the text sit the strip of the last runs with its sentence (`EffectBox`) and what can be done with the row; the switch is part of the state. A form of a rule or a sink is a `Dialog` with its preview at the end, so nothing under it moves.
+Rules and Sinks are a list with what is open beside it (`.al-frame`, 2 to 3), and the open thing is changed right there: no dialog, and no second page for the thresholds.
+
+- **A row** (`ListRow`) is a name, its id, one state or one figure, and the switch where there is one. A click anywhere opens it, and the switch works without opening it. Where the list is under 36rem the id and the figure stand under the name, so they never squeeze it.
+- **Everything that raises a finding is one list**: the rules of this server first, then what extensions and programs add, then the detectors by category. The search reads names, ids, headings, descriptions and conditions, and every word of it has to hold.
+- **The open thing** (`Side`) has the rows of a Settings form. A person who cannot change it reads the same rows as facts, and the page says once why. The address names it (`?open=`, `?new=1`). In one column it is a sheet over the list, and only once a person picked it.
+- **What a rule says about the last runs stays in view** while the form scrolls: `TriedBand` stands over the bar that saves, one sentence and the strip, both of the height they have when there is nothing to say. It follows what is typed. A mark is a run, the newest at the right: filled, it is flagged; outlined, it could not be judged; ringed, the draft changes it.
+- What was typed and not saved is marked on its row of the list, and it waits there while another one is open.
 
 ## Settings tabs
 
@@ -335,17 +353,17 @@ Insights, Failures, Logs, Repositories and Pull requests answer for every follow
 - **The kinds of failure keep one colour each** (`failKindColor`), the ones a job of that kind has elsewhere: tests, build and lint as in the timeline of a run. Neutral grey is for what nobody can blame on a kind: other causes and runs not read yet.
 - **CSV** (`saveCsv`) and **Copy all for AI** take the list as it is filtered.
 
-| Page: panel                                          | Size                                | Behaviour                                                                                                                                                                                                                                                                                                                      |
-| ---------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Insights: By impact                                  | `fill`; `grow` without room         | the ranked list, 50 rows at a time in a frame and 14 without room; the row of a list of several repositories names its repository and mounts its details when it is first opened                                                                                                                                               |
-| Insights: Savings by detector, Savings by repository | `fill`                              | two halves of the side column, at most eight bars each and a line for the rest; without room `m` and `grow`                                                                                                                                                                                                                    |
-| Failures: Causes, Failed runs                        | `fill`; `grow` without room         | one panel with a switch, so the rows of both have the same columns: kind, repository, what failed, how often or when. 50 rows at a time in a frame, 14 without room, 300 at most                                                                                                                                               |
-| Failures: Over time                                  | `fill`; `m` without room            | failed runs stacked by kind and day, or a grid of weekday by hour whose cells filter the page                                                                                                                                                                                                                                  |
-| Logs: Matching lines over time                       | `l`                                 | the histogram of the query, above the frame                                                                                                                                                                                                                                                                                    |
-| Logs: Fields, Lines                                  | `fill`; `grow` without room         | the same two panels in a repository and in the fleet. The fleet opens with `level:error`, names the repository of a line without its owner and puts the day before the clock when the lines span more than one                                                                                                                 |
-| Failures: What fails most                            | `fill`; `grow` without room         | at most eight bars for jobs, steps or tests; the panel's table has the rest                                                                                                                                                                                                                                                    |
-| Repositories: Followed repositories                  | `fill`; `grow` without room         | one row for each repository, 100 at a time in a frame and 20 without room, 300 at most. The number of runs has a column of its own and the bars of every row stand on the same slots (`RunBars`), so two rows can be compared; what is running is said under the bars. Under 61rem the trend goes, under 52rem a row is a card |
-| Repositories: Runs over time, Slow and fragile       | `fill`; `m` and `grow` without room | beside the list from 84rem, else in one row under it. `Slow and fragile` (`Scatter` with `named`) needs three repositories to compare; one or two show the duration over time instead. Neither is narrowed by the filters of the list                                                                                          |
+| Page: panel | Size | Behaviour |
+|---|---|---|
+| Insights: By impact | `fill`; `grow` without room | the ranked list, every row in a frame and 14 without room; the row of a list of several repositories names its repository and mounts its details when it is first opened |
+| Insights: Savings by detector, Savings by repository | `fill` | two halves of the side column, at most eight bars each and a line for the rest; without room `m` and `grow` |
+| Failures: Causes, Failed runs | `fill`; `grow` without room | one panel with a switch, so the rows of both have the same columns: kind, repository, what failed, how often or when. Up to 300 rows in a frame, 14 without room |
+| Failures: Over time | `fill`; `m` without room | failed runs stacked by kind and day, or a grid of weekday by hour whose cells filter the page |
+| Logs: Matching lines over time | `l` | the histogram of the query, above the frame |
+| Logs: Fields, Lines | `fill`; `grow` without room | the same two panels in a repository and in the fleet. The fleet opens with `level:error`, names the repository of a line without its owner and puts the day before the clock when the lines span more than one |
+| Failures: What fails most | `fill`; `grow` without room | at most eight bars for jobs, steps or tests; the panel's table has the rest |
+| Repositories: Followed repositories | `fill`; `grow` without room | one row for each repository, 100 at a time in a frame and 20 without room, 300 at most. The number of runs has a column of its own and the bars of every row stand on the same slots (`RunBars`), so two rows can be compared; what is running is said under the bars. Under 61rem the trend goes, under 52rem a row is a card |
+| Repositories: Runs over time, Slow and fragile | `fill`; `m` and `grow` without room | beside the list from 84rem, else in one row under it. `Slow and fragile` (`Scatter` with `named`) needs three repositories to compare; one or two show the duration over time instead. Neither is narrowed by the filters of the list |
 
 ## The menu and the tabs
 
@@ -357,7 +375,7 @@ A menu is read many times a day, so it is short, it names questions and it never
 - **A view is still a page.** It keeps its address, its help and its breadcrumb, and the command palette lists it under its full name (`label`, "Queue time"). The switch uses the short one (`short`, "Queue").
 - **A count in the menu asks for attention now**: the runs in progress and the failures. A total that is only information (repositories, open pull requests, findings) belongs on its page.
 - **At most seven tabs on a page.** Views of the same thing are one tab with a switch at the end of the strip (`SectionTabs`): the pipeline of a run as a canvas or a timeline; the jobs of a run as a list, shards or the workflow file; the runs of a repository, all of them or by workflow; the pages of a Settings tab. The strip has one height with and without a switch, so the panel under it does not move. On a narrow page the switch goes under the strip.
-- **A switch without room is a picker.** When the segments no longer fit, `Segmented` and `SectionNav` give way to the `Picker` of the kit with the chosen one on its button, so the list looks and works like every other one (`SegmentHost`). No option is cut off, and no native select stands outside a form.
+- **A switch without room is a picker.** When the segments no longer fit, `Segmented` gives way to the `Picker` of the kit with the chosen one on its button, so the list looks and works like every other one (`SegmentHost`). No option is cut off, and no native select stands outside a form.
 
 ## Names and click targets
 

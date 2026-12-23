@@ -15,7 +15,7 @@ import { MoreLine } from '../../overview/MoreLine'
 import { placeOf } from '../../overview/NeedsAttention'
 import type { FleetView } from '../../overview/useFleetView'
 import { useElapsed } from '../../runs/elapsed'
-import { mergeRuns } from '../../runs/filter'
+import { activeFirst } from '../../runs/filter'
 
 const MOST = { room: 25, narrow: 6 }
 
@@ -44,7 +44,7 @@ const Row = ({ run }: { run: RunSummary }) => {
 /** The runs of the range one after another: the ones that are going, then the newest. */
 export const RecentRuns = ({ fleet }: { fleet: FleetView }) => {
   const repo = useScopeRepo()
-  const newest = useMemo(() => mergeRuns([fleet.runs]), [fleet.runs])
+  const newest = useMemo(() => activeFirst(fleet.runs), [fleet.runs])
   const room = useMedia('(min-width: 64rem)')
   const { rows, hidden } = capped(newest, room ? MOST.room : MOST.narrow)
   const to = href(repo ? { name: 'repo', repo, tab: 'runs' } : { name: 'runs' })

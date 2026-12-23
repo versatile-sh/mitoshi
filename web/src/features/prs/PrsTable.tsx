@@ -1,18 +1,13 @@
-import { useState } from 'react'
-import { href } from '../../app/route'
-import { relative } from '../../lib/format'
-import { useNow } from '../../lib/now'
-import { Chip, ClipLink, Icon, RepoName, SortButton, Table, Td, Th, Tip } from '../../ui'
-import { RepoMark } from '../fleet/RepoMark'
-import { DEFAULT_PR_SORT, sortPrs, toggleSort, type PrSort, type PrSortKey } from './derive'
-import { PrRollup, PrStateBadge } from './PrBits'
+import { useMemo, useState } from 'react'
+import { roomFor, useFirstRows } from '../../lib/firstRows'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { SortButton, Table, Th } from '../../ui'
+import { DEFAULT_PR_SORT, prKey, sortPrs, toggleSort, type PrSort, type PrSortKey } from './derive'
+import { PrRow, rowOf } from './PrRow'
 import type { PrSummary } from './types'
 import '../run/parts.css'
 
-export type PrsTableProps = { prs: PrSummary[]; showRepo?: boolean; truncated?: ReadonlySet<string> }
-
-/** Notice for a repository whose open pull requests reached the server limit. */
-export const TRUNCATED_NOTE = 'Showing the 100 most recent open pull requests'
+export type PrsTableProps = { prs: readonly PrSummary[]; showRepo?: boolean }
 
 const MAIN_KEYS: { key: PrSortKey; label: string }[] = [
   { key: 'title', label: 'Title' },
@@ -20,15 +15,17 @@ const MAIN_KEYS: { key: PrSortKey; label: string }[] = [
   { key: 'author', label: 'Author' },
 ]
 
-/** Pull requests with the state of their checks; `showRepo` adds the repository column for a list that spans repositories, and `truncated` names repositories whose list hit the server limit. */
-export const PrsTable = ({ prs, showRepo = false, truncated }: PrsTableProps) => {
-  const now = useNow(60_000)
+/** Pull requests with the state of their checks; `showRepo` adds the repository column for a list that spans repositories. Hand in the same array while nothing changed. */
+export const PrsTable = ({ prs, showRepo = false }: PrsTableProps) => {
+  const now = useNow(RELATIVE_TICK_MS)
   const [sort, setSort] = useState<PrSort>(DEFAULT_PR_SORT)
   const dirOf = (key: PrSortKey) => (sort.key === key ? sort.dir : null)
   const mainActive = MAIN_KEYS.some((k) => k.key === sort.key)
-  const sorted = sortPrs(prs, sort)
+  const sorted = useMemo(() => sortPrs(prs, sort), [prs, sort])
+  const mixed = useMemo(() => prs.some((p) => p.state !== 'open'), [prs])
+  const { rows, waiting } = useFirstRows(sorted, prKey)
   return (
-    <Table className={showRepo ? 'prs-table has-repo' : 'prs-table'} density="default" sticky stack>
+    <Table className={showRepo ? 'prs-table has-repo' : 'prs-table'} sticky stack="lines">
       <thead>
         <tr>
           <Th
@@ -71,50 +68,9 @@ export const PrsTable = ({ prs, showRepo = false, truncated }: PrsTableProps) =>
           </Th>
         </tr>
       </thead>
-      <tbody>
-        {sorted.map((p) => (
-          <tr key={`${p.repo}#${p.number}`}>
-            <Td className="col-pr col-main">
-              <div className="row-text">
-                <ClipLink
-                  className="row-title row-link"
-                  tip={p.title}
-                  to={href({ name: 'pr', repo: p.repo, number: p.number })}
-                >
-                  {p.title}
-                </ClipLink>
-                <span className="row-meta">
-                  <PrStateBadge pr={p} />
-                  <span className="mono">#{p.number}</span>
-                  <span>{p.author}</span>
-                  <Tip tip={`${p.branch} → ${p.base}`}>
-                    <Chip icon="branch">
-                      {p.branch}
-                      <Icon name="arrow-right" size={12} />
-                      {p.base}
-                    </Chip>
-                  </Tip>
-                </span>
-              </div>
-            </Td>
-            {showRepo ? (
-              <Td label="Repository" className="col-repo">
-                <span className="dt-name pr-repo">
-                  <RepoMark repo={p.repo} size="sm" />
-                  <ClipLink to={href({ name: 'repo', repo: p.repo, tab: 'overview' })} tip={p.repo}>
-                    <RepoName repo={p.repo} />
-                  </ClipLink>
-                </span>
-                {truncated?.has(p.repo) ? <span className="row-meta muted">{TRUNCATED_NOTE}</span> : null}
-              </Td>
-            ) : null}
-            <Td label="Updated" className="col-num mono muted">
-              {relative(p.updated_at, now)}
-            </Td>
-            <Td label="Checks" className="col-checks">
-              <PrRollup checks={p.checks} />
-            </Td>
-          </tr>
+      <tbody style={roomFor(waiting)}>
+        {rows.map((p) => (
+          <PrRow key={prKey(p)} {...rowOf(p, now)} showRepo={showRepo} showState={mixed} />
         ))}
       </tbody>
     </Table>

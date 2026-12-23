@@ -83,21 +83,16 @@ export type IconName =
   | 'fit'
   | 'bolt'
 
+const ring = (x: number, y: number, r: number): string =>
+  `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`
+
+const branches = ring(4.5, 3.5, 1.5) + ring(4.5, 12.5, 1.5)
+
 const paths: Record<IconName, ReactNode> = {
   check: <path d="M3.5 8.5l3 3 6-7" />,
   x: <path d="M4 4l8 8M12 4l-8 8" />,
-  clock: (
-    <>
-      <circle cx="8" cy="8" r="5.5" />
-      <path d="M8 5v3.2l2 1.3" />
-    </>
-  ),
-  slash: (
-    <>
-      <circle cx="8" cy="8" r="5.5" />
-      <path d="M4.2 11.8l7.6-7.6" />
-    </>
-  ),
+  clock: <path d={`${ring(8, 8, 5.5)}M8 5v3.2l2 1.3`} />,
+  slash: <path d={`${ring(8, 8, 5.5)}M4.2 11.8l7.6-7.6`} />,
   skip: <path d="M4 4l5 4-5 4zM11.5 4v8" />,
   'arrow-left': <path d="M13 8H3.5M7.5 4L3.5 8l4 4" />,
   'arrow-up': <path d="M8 13V3.5M4 7.5l4-4 4 4" />,
@@ -140,14 +135,7 @@ const paths: Record<IconName, ReactNode> = {
   ),
   alert: <path d="M8 2.5l6 10.5H2zM8 6.5v3M8 11.2v.3" />,
   flag: <path d="M3.5 14V2.5M3.5 3h8l-2 3 2 3h-8" />,
-  branch: (
-    <>
-      <circle cx="4.5" cy="3.5" r="1.5" />
-      <circle cx="4.5" cy="12.5" r="1.5" />
-      <circle cx="11.5" cy="5.5" r="1.5" />
-      <path d="M4.5 5v6M11.5 7c0 2.5-7 1.5-7 4" />
-    </>
-  ),
+  branch: <path d={`${branches}${ring(11.5, 5.5, 1.5)}M4.5 5v6M11.5 7c0 2.5-7 1.5-7 4`} />,
   'arrow-right': <path d="M3 8h9.5M8.5 4l4 4-4 4" />,
   pr: (
     <>
@@ -252,12 +240,7 @@ const paths: Record<IconName, ReactNode> = {
   fit: <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />,
   bolt: <path d="M8.8 1.8L3.8 9h3.6l-.4 5.2L12.2 7H8.4z" />,
   filter: <path d="M2.5 3.5h11l-4.2 5v4l-2.6 1v-5z" />,
-  commit: (
-    <>
-      <circle cx="8" cy="8" r="2.5" />
-      <path d="M1.5 8h4M10.5 8h4" />
-    </>
-  ),
+  commit: <path d={`${ring(8, 8, 2.5)}M1.5 8h4M10.5 8h4`} />,
   spark: (
     <path d="M7 2.5l1.2 3.3 3.3 1.2-3.3 1.2L7 11.5 5.8 8.2 2.5 7l3.3-1.2zM12.5 10.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z" />
   ),
@@ -312,11 +295,6 @@ export const Icon = ({ name, size = 16, label, className }: IconProps) => (
     width={size}
     height={size}
     viewBox="0 0 16 16"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={1.5}
-    strokeLinecap="round"
-    strokeLinejoin="round"
     role={label ? 'img' : undefined}
     aria-label={label}
     aria-hidden={label ? undefined : true}

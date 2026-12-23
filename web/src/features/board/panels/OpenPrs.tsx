@@ -10,8 +10,8 @@ import { useHalt } from '../../fleet/useHalt'
 import { Age } from '../../overview/Age'
 import { useOverview } from '../../overview/api'
 import { MoreLine } from '../../overview/MoreLine'
-import { mergeOpenPrs } from '../../prs/derive'
-import { GatherPrs, type RepoPrs } from '../../prs/GatherPrs'
+import { useOpenPrsQuery } from '../../prs/api'
+import { prKey } from '../../prs/derive'
 import { NoOpenPrs } from '../../prs/NoOpenPrs'
 import type { PrSummary } from '../../prs/types'
 import { busiestWithPrs, checksOf } from './openPrs'
@@ -49,24 +49,19 @@ const Row = ({ pr }: { pr: PrSummary }) => {
   )
 }
 
-type RowsProps = { slices: readonly RepoPrs[]; open: number; to: string }
+type RowsProps = { prs: readonly PrSummary[]; open: number; to: string }
 
-const Rows = ({ slices, open, to }: RowsProps) => {
-  const all = mergeOpenPrs(slices.map((s) => s.prs))
+const Rows = ({ prs, open, to }: RowsProps) => {
   const room = useMedia('(min-width: 64rem)')
-  const { rows } = capped(all, room ? MOST_ROWS.room : MOST_ROWS.narrow)
-  const failed = slices.filter((s) => s.failed !== null)
-  if (rows.length === 0 && slices.some((s) => s.pending)) return <Skeleton lines={5} />
-  if (rows.length === 0 && failed.length > 0)
-    return <ErrorState error={failed[0]?.failed} onRetry={() => failed.forEach((s) => s.retry())} />
+  const { rows } = capped(prs, room ? MOST_ROWS.room : MOST_ROWS.narrow)
   return (
     <>
       <ul className="hm-list" aria-label="Open pull requests">
         {rows.map((pr) => (
-          <Row key={`${pr.repo}#${pr.number}`} pr={pr} />
+          <Row key={prKey(pr)} pr={pr} />
         ))}
       </ul>
-      <MoreLine hidden={Math.max(open, all.length) - rows.length} to={to} />
+      <MoreLine hidden={Math.max(open, prs.length) - rows.length} to={to} />
     </>
   )
 }
@@ -79,7 +74,8 @@ export const OpenPrs = () => {
   const vars = useVariables()
   const { gap } = useHalt()
   const cards = useMemo(() => (data?.repos ?? []).filter((r) => matchesRepo(r.repo, vars)), [data, vars])
-  const asked = useMemo(() => busiestWithPrs(cards, MOST_REPOS), [cards])
+  const repos = useMemo(() => busiestWithPrs(cards, MOST_REPOS).toSorted(), [cards])
+  const prs = useOpenPrsQuery({ repos }, { skip: repos.length === 0 })
   const open = sum(cards.map((r) => r.open_prs))
   const to = href(repo ? { name: 'repo', repo, tab: 'prs' } : { name: 'prs' })
   return (
@@ -96,10 +92,14 @@ export const OpenPrs = () => {
         <Skeleton lines={5} />
       ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : asked.length === 0 ? (
+      ) : repos.length === 0 ? (
         <NoOpenPrs gap={gap} />
+      ) : prs.data ? (
+        <Rows prs={prs.data.prs} open={open} to={to} />
+      ) : prs.isError ? (
+        <ErrorState error={prs.error} onRetry={() => void prs.refetch()} />
       ) : (
-        <GatherPrs repos={asked}>{(slices) => <Rows slices={slices} open={open} to={to} />}</GatherPrs>
+        <Skeleton lines={5} />
       )}
     </Cell>
   )
