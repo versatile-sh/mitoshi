@@ -131,7 +131,7 @@ export const screenTabEntries = (route: Route, view: RunView | undefined): Entry
 export const settingEntriesOf = (who: SettingsReader, doc: SettingsDoc | null | undefined): Entry[] =>
   settingEntries(who, doc).map((setting) => {
     const { label, icon } = settingsTabInfo(setting.tab)
-    const entry = entryOf({
+    return entryOf({
       id: `setting:${setting.tab}:${setting.id ?? ''}`,
       label: setting.label,
       detail: line('Settings', setting.id ? label : null),
@@ -139,9 +139,9 @@ export const settingEntriesOf = (who: SettingsReader, doc: SettingsDoc | null | 
       kind: 'Setting',
       to: settingHref(setting),
       about: setting.words,
+      behind: Number(setting.id !== undefined),
       onSelect: () => openSetting(setting),
     })
-    return setting.id ? { ...entry, behind: 1 } : entry
   })
 
 const LOGS = href({ name: 'pick', tab: 'logs' })

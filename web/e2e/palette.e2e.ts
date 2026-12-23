@@ -16,6 +16,7 @@ const labels = (page: Page): Promise<string[]> =>
 
 const openPalette = async (page: Page, hash = '#/') => {
   await page.goto(`/?demo${hash}`)
+  await page.getByRole('button', { name: 'Search or jump to' }).waitFor()
   await page.waitForLoadState('networkidle')
   await page.keyboard.press('Control+k')
   const input = page.getByRole('combobox', { name: 'Command palette' })

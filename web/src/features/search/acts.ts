@@ -90,7 +90,7 @@ const actEntries = (
   held: Held,
   groups: readonly Group[],
   { org, act }: Reach,
-  near: number,
+  { near, behind }: Pick<Entry, 'near' | 'behind'>,
 ): Entry[] => {
   const called = calledBy(thing, held, org)
   return groups.flatMap(({ entries, note }) =>
@@ -105,6 +105,7 @@ const actEntries = (
           kind: 'Action',
           names: own(ALSO, id),
           about: line(called, held.run ? runName(held.run) : null, held.run?.branch),
+          behind,
           ...(disabled ? { disabled } : {}),
           ...(done === null ? {} : { done }),
           ...(what.kind === 'go' ? { to: what.to } : {}),
@@ -138,7 +139,7 @@ export const screenActs = (reach: Reach): Entry[] =>
     const held = heldFor(reach.queries, named)
     const thing = ofAttempt(named, held.view?.run.attempt)
     const groups = only(menuOf(thing, factsOf(thing, held, reach)), (id) => !OPENS.has(id))
-    return actEntries(thing, held, groups, reach, HERE - depth)
+    return actEntries(thing, held, groups, reach, { near: HERE - depth, behind: 0 })
   })
 
 const mayAct = (run: KnownRun): boolean =>
@@ -155,7 +156,7 @@ export const runActs = (reach: Reach): Entry[] => {
       if (!thing) return []
       const held: Held = { run, origin: run, follow: followOf(reach.known, run) }
       const groups = only(menuOf(thing, factsOf(thing, held, reach)), (id) => OF_A_LISTED_RUN.has(id))
-      return actEntries(thing, held, groups, reach, 0).map((entry) => ({ ...entry, behind: 1 }))
+      return actEntries(thing, held, groups, reach, { near: 0, behind: 1 })
     })
 }
 

@@ -22,7 +22,10 @@ export const holdKeys = (onText: (text: string) => void, onClose: () => void): (
     if (next === null && e.key !== 'Escape') return
     e.preventDefault()
     e.stopImmediatePropagation()
-    if (next === null) return onClose()
+    if (next === null) {
+      onClose()
+      return
+    }
     text = next
     onText(text)
   }

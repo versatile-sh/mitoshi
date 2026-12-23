@@ -11,7 +11,7 @@ const fitsOf = (entries: Iterable<Entry>, query: Query, loose: boolean): { fits:
   for (const entry of entries) {
     const cost = scoreOf(query, entry.text, loose)
     if (cost === null) others.push(entry)
-    else fits.push({ entry, cost: cost === 0 ? 0 : cost + (entry.behind ?? 0) })
+    else fits.push({ entry, cost: cost === 0 ? 0 : cost + entry.behind })
   }
   return { fits, others }
 }
