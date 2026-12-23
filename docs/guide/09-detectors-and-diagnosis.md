@@ -52,7 +52,7 @@ A run nobody opened is listed but not analysed, because reading its jobs costs G
 
 ## Diagnosis
 
-Diagnosis turns a failed job into a list of failures. Mitoshi downloads the log of a completed job (the tail when over 5 MB), cuts it into steps and runs one parser per tool: `go test`, `go build`, jest and vitest, Playwright, pytest, JUnit, golangci-lint, eslint, oxlint, tsc, npm, pnpm, yarn, docker and generic runner, GitHub, git and registry rules. If none matches, the exit code of the last `##[error]` line classifies the step.
+Diagnosis turns a failed job into a list of failures. Mitoshi downloads the log of a completed job (the tail when over 5 MB), cuts it into steps and runs one parser per tool: `go test`, `go build`, jest and vitest, Playwright, Cypress, pytest, JUnit, golangci-lint, eslint, oxlint, tsc, npm, pnpm, yarn, docker and generic runner, GitHub, git and registry rules. If none matches, the exit code of the last `##[error]` line classifies the step.
 
 Failure kinds: `test`, `lint`, `build`, `timeout`, `cancelled`, `infra`, `dependency`, `permission`, `gate`, `unknown`. A failure of a test an admin quarantined carries `quarantined`, is shown apart and raises no finding. Each failure carries a stable id, tool, title, file and line when known, an excerpt of at most 30 lines, its line in the job log, a hint with the command to reproduce, and `flaky`.
 
