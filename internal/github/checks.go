@@ -58,6 +58,15 @@ func normalizeCheckStatus(s string) model.Status {
 	return model.StatusQueued
 }
 
+func convertChecks(list []wireCheck, now time.Time) (out []model.Check) {
+	for _, w := range list {
+		if !strings.HasPrefix(w.Name, samplerPrefix) {
+			out = append(out, convertCheck(w, now))
+		}
+	}
+	return out
+}
+
 func convertCheck(w wireCheck, now time.Time) model.Check {
 	c := model.Check{
 		ID: w.ID, Name: w.Name, App: w.App.Name, Status: normalizeCheckStatus(w.Status),
@@ -160,12 +169,7 @@ func (p *prSource) Checks(ctx context.Context, repo, sha, base string) ([]model.
 		if err := json.Unmarshal(body, &page); err != nil {
 			return errors.New("github: decoding check runs failed")
 		}
-		for _, w := range page.CheckRuns {
-			if strings.HasPrefix(w.Name, samplerPrefix) {
-				continue
-			}
-			out = append(out, convertCheck(w, now))
-		}
+		out = append(out, convertChecks(page.CheckRuns, now)...)
 		return nil
 	})
 	if err != nil {
