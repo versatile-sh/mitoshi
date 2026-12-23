@@ -715,14 +715,19 @@
 [data-slot='drawer-content'] .side-card.is-foot {
   border-block-start: 1px solid var(--line);
 }
-@media (max-height: 44rem) {
+@media (max-height: 52rem) {
   .sidebar {
     --nav-row: 1.875rem;
-    --nav-head: 0px;
+    --nav-head: 1.5rem;
   }
   .nav-group + .nav-group {
     --nav-between: var(--space-1);
     margin-block-start: var(--space-1);
+  }
+}
+@media (max-height: 44rem) {
+  .sidebar {
+    --nav-head: 0px;
   }
 }
 
