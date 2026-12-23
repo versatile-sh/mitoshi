@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { toProblem } from '../../lib/problem'
 import { ErrorState, SearchField, Skeleton } from '../../ui'
+import { problemIn } from '../settings/AskFirst'
 import { Group } from '../settings/Sheet'
 import { useAdminRevokeTokenMutation, useAdminTokensQuery } from './api'
-import { TokenTable } from './TokenTable'
+import { TokenRows } from './TokenRows'
 import type { ApiToken } from './types'
 import { unavailable } from './unavailable'
 import './tokens.css'
@@ -26,7 +26,7 @@ export const tokensNamed = (tokens: readonly ApiToken[], query: string): ApiToke
 export const AllTokens = () => {
   const now = useNow(MINUTE_MS)
   const { data, isLoading, isError, error, refetch } = useAdminTokensQuery()
-  const [revoke, revoking] = useAdminRevokeTokenMutation()
+  const [revoke] = useAdminRevokeTokenMutation()
   const [query, setQuery] = useState('')
   if (isError && unavailable(error)) return null
   const tokens = data?.tokens ?? []
@@ -52,11 +52,6 @@ export const AllTokens = () => {
           }
         : {})}
     >
-      {revoking.error ? (
-        <p className="st-row field-error" role="alert">
-          {toProblem(revoking.error).detail || 'The token was not revoked.'}
-        </p>
-      ) : null}
       {!data ? (
         <div className="st-blank">
           {isLoading ? <Skeleton lines={3} /> : <ErrorState error={error} onRetry={() => void refetch()} />}
@@ -64,12 +59,12 @@ export const AllTokens = () => {
       ) : shown.length === 0 ? (
         <p className="st-row muted">{tokens.length === 0 ? 'Nobody has a token.' : 'No token fits that.'}</p>
       ) : (
-        <TokenTable
+        <TokenRows
+          label="Tokens of everyone"
           tokens={shown}
           now={now}
-          busy={revoking.isLoading}
           showOwner
-          onRevoke={(id) => void revoke(id)}
+          onRevoke={async (id) => problemIn(await revoke(id), 'The token was not revoked.')}
         />
       )}
     </Group>

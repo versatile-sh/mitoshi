@@ -65,6 +65,16 @@ export const withLine = (draft: LinesDraft, line: Line, now: BindingRow | null):
   return { ...draft, edits: same ? others : { ...others, [line.key]: now } }
 }
 
+/** True for a new line that does not say yet who it is about. */
+export const isUnfinished = (line: Line): boolean => line.saved === null && line.now?.value.trim() === ''
+
+/** What a save did, with the numbers of the new lines, which stand at the end of the list. */
+export const savedText = (total: number, added: number): string => {
+  const place =
+    added === 0 ? '' : added === 1 ? ` as line ${total}` : ` as lines ${total - added + 1} to ${total}`
+  return `Saved${place}. People who are signed in get their new role within minutes.`
+}
+
 /** True for a line that saving would change. */
 export const isEdited = (line: Line): boolean => line.now !== line.saved
 

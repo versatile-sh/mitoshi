@@ -3,8 +3,9 @@ import { actionsText, actionText, reachText, roleMay, roleName, ruleText, source
 
 describe('the words of Access', () => {
   it('names the line a role came from, and leaves another source as it is', () => {
-    expect(sourceText('binding 4: group=testers')).toBe('Group testers')
-    expect(sourceText('binding 1: github_team=acme/platform')).toBe('GitHub team acme/platform')
+    expect(sourceText('binding 4: group=testers')).toBe('the group testers')
+    expect(sourceText('binding 3: email_domain=acme.com')).toBe('the email domain acme.com')
+    expect(sourceText('binding 1: github_team=acme/platform')).toBe('the GitHub team acme/platform')
     expect(sourceText('policy group ops')).toBe('policy group ops')
     expect(sourceText('binding 1: constructor=x')).toBe('binding 1: constructor=x')
   })
@@ -12,7 +13,9 @@ describe('the words of Access', () => {
   it('says how far a role reaches', () => {
     expect(reachText([])).toBe('every repository')
     expect(reachText(['acme/*'])).toBe('only acme/*')
-    expect(reachText(['a/b', 'c/d'])).toBe('2 patterns')
+    expect(reachText(['a/b', 'c/d'])).toBe('2 repositories')
+    expect(reachText(['a/*', 'c-*'])).toBe('2 patterns')
+    expect(reachText(['a/b', 'c/d', 'e/*'])).toBe('2 repositories and 1 pattern')
   })
 
   it.each([

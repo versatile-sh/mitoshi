@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { useConfig } from '../../app/config'
 import { plural } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
-import { toProblem } from '../../lib/problem'
 import { sessionOf } from '../../shell/session'
-import { Badge, Button, RelativeTime, SearchField, Tip } from '../../ui'
-import { Group, useLocked } from '../settings/Sheet'
+import { Badge, RelativeTime, SearchField } from '../../ui'
+import { AskFirst, problemIn } from '../settings/AskFirst'
+import { Group } from '../settings/Sheet'
 import { useRevokeSessionsMutation } from './api'
-import type { GrantRow, ProviderRow, UserRow } from './types'
-import { reachText, roleName, roleTone, sourceText } from './words'
+import { Grants } from './Grants'
+import type { ProviderRow, UserRow } from './types'
 
 const SEARCH_FROM = 8
 
@@ -23,92 +23,48 @@ export const peopleNamed = (users: readonly UserRow[], query: string): UserRow[]
   })
 }
 
-const Grant = ({ g }: { g: GrantRow }) => (
-  <li>
-    <Badge tone={roleTone(g.role)}>{roleName(g.role)}</Badge> for {reachText(g.repos)}, from{' '}
-    {sourceText(g.source)}
-  </li>
-)
-
-const SignOut = ({ u, self }: { u: UserRow; self: boolean }) => {
-  const [asking, setAsking] = useState(false)
-  const [revoke, revoking] = useRevokeSessionsMutation()
-  const locked = useLocked()
-  const who = nameOf(u)
-  const problem = revoking.error ? toProblem(revoking.error) : null
-  if (asking && !locked)
-    return (
-      <span className="ac-acts">
-        <Button
-          disabled={revoking.isLoading}
-          onClick={() =>
-            void revoke(u.login ? { login: u.login } : { sub: u.sub }).then(() => setAsking(false))
-          }
-        >
-          {revoking.isLoading ? 'Signing out' : self ? 'Sign myself out' : 'Sign out now'}
-        </Button>
-        <Button variant="ghost" disabled={revoking.isLoading} onClick={() => setAsking(false)}>
-          Keep
-        </Button>
-      </span>
-    )
-  const button = (
-    <Button
-      variant="ghost"
-      disabled={locked !== ''}
-      aria-label={`Sign ${who} out`}
-      onClick={() => setAsking(true)}
-    >
-      Sign out
-    </Button>
-  )
-  return (
-    <span className="ac-acts">
-      {problem ? (
-        <span className="field-error" role="alert">
-          {problem.detail || problem.title}
-        </span>
-      ) : null}
-      {locked ? <Tip tip={locked}>{button}</Tip> : button}
-    </span>
-  )
-}
-
 type PersonProps = { u: UserRow; provider: string; self: boolean; now: number }
 
-const Person = ({ u, provider, self, now }: PersonProps) => (
-  <li>
-    <div className="st-row ac-person">
-      <div className="st-text">
-        <span className="st-name">
-          {nameOf(u)} {self ? <Badge tone="neutral">You</Badge> : null}
+const Person = ({ u, provider, self, now }: PersonProps) => {
+  const [revoke] = useRevokeSessionsMutation()
+  const about = [u.login && u.email ? u.email : '', provider, u.withoutGitHub ? 'no GitHub account' : '']
+  return (
+    <li>
+      <div className="st-row is-who">
+        <div className="st-text">
+          <span className="st-name">
+            {nameOf(u)} {self ? <Badge tone="neutral">You</Badge> : null}
+          </span>
+          <span className="st-help">{about.filter(Boolean).join(', ')}</span>
+        </div>
+        {u.grants.length > 0 ? (
+          <Grants grants={u.grants} className="st-lines st-says" />
+        ) : (
+          <span className="st-says">No role from a line, only what the policy allows</span>
+        )}
+        <span className="st-when">
+          {u.since ? (
+            <span>
+              Signed in <RelativeTime at={u.since} now={now} />
+            </span>
+          ) : null}
         </span>
-        <span className="st-help">
-          {[u.login && u.email ? u.email : '', provider, u.withoutGitHub ? 'no GitHub account' : '']
-            .filter(Boolean)
-            .join(', ')}
-        </span>
+        <AskFirst
+          label="Sign out"
+          name={`Sign ${nameOf(u)} out`}
+          sure={self ? 'Sign myself out' : 'Sign out now'}
+          doing="Signing out"
+          onDo={async () =>
+            problemIn(
+              await revoke(u.login ? { login: u.login } : { sub: u.sub }),
+              'The person was not signed out.',
+            )
+          }
+        />
       </div>
-      {u.grants.length > 0 ? (
-        <ul className="st-lines ac-grants">
-          {u.grants.map((g) => (
-            <Grant key={`${g.role} ${g.source}`} g={g} />
-          ))}
-        </ul>
-      ) : (
-        <span className="ac-grants">No role from a line, only what the policy allows</span>
-      )}
-      <span className="ac-since">
-        {u.since ? (
-          <>
-            Signed in <RelativeTime at={u.since} now={now} />
-          </>
-        ) : null}
-      </span>
-      <SignOut u={u} self={self} />
-    </div>
-  </li>
-)
+    </li>
+  )
+}
 
 /** Who is signed in now, the role each person got and from where, and the way to sign one out. */
 export const People = ({ users, providers }: { users: UserRow[]; providers: ProviderRow[] }) => {

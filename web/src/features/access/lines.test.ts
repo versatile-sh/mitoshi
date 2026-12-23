@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { isEdited, lineProblem, linesOf, noEdits, savedAs, withLine } from './lines'
+import { isEdited, isUnfinished, lineProblem, linesOf, noEdits, savedAs, savedText, withLine } from './lines'
 import type { BindingRow } from './types'
 
 const row = (over: Partial<BindingRow> = {}): BindingRow => ({
@@ -58,10 +58,28 @@ describe('the lines of a draft', () => {
     expect(linesOf([row()], draft).filter(isEdited)).toHaveLength(0)
   })
 
+  it('knows a new line that nobody filled in from one that was emptied', () => {
+    const draft = { ...noEdits, added: [row({ value: ' ' }), row({ value: 'acme/new' })] }
+    const emptied = withLine(draft, nth(linesOf(saved, draft), 2), row({ value: '' }))
+    expect(linesOf(saved, emptied).map(isUnfinished)).toEqual([true, false, false, false])
+  })
+
   it('tells two equal lines apart', () => {
     const twice = [row(), row()]
     const draft = withLine(noEdits, nth(linesOf(twice, noEdits), 1), null)
     expect(linesOf(twice, draft).map((l) => l.now === null)).toEqual([false, true])
+  })
+})
+
+describe('what a save says', () => {
+  it.each([
+    ['a change', 4, 0, 'Saved.'],
+    ['one new line', 6, 1, 'Saved as line 6.'],
+    ['several new lines', 7, 3, 'Saved as lines 5 to 7.'],
+  ])('names the place of the new lines after %s', (_, total, added, text) => {
+    expect(savedText(total, added)).toBe(
+      `${text} People who are signed in get their new role within minutes.`,
+    )
   })
 })
 

@@ -5,10 +5,12 @@ import { Choice } from '../settings/Choice'
 import { InlineForm } from '../settings/InlineForm'
 import { OpenRow } from '../settings/OpenRow'
 import { Fact, Setting } from '../settings/Setting'
+import { showAnswer } from '../settings/settingAnchor'
 import { useLocked } from '../settings/Sheet'
 import { useResolveQuery } from './api'
+import { Grants } from './Grants'
 import type { ProviderRow, Resolution, ResolveArgs } from './types'
-import { actionText, reachText, roleName, roleTone, ruleText, sourceText } from './words'
+import { actionText, ruleText } from './words'
 
 const blank = (provider: string): ResolveArgs => ({
   provider,
@@ -41,28 +43,18 @@ const boxes: readonly Box[] = [
 export const saysWho = (a: ResolveArgs): boolean =>
   [a.login, a.email, a.group, a.team, a.org].some((v) => v.trim() !== '')
 
-const Roles = ({ found }: { found: Resolution }) =>
-  found.grants.length === 0 ? (
-    'No line fits, so this person gets no role.'
-  ) : (
-    <ul className="st-lines">
-      {found.grants.map((g) => (
-        <li key={`${g.role} ${g.source}`}>
-          <Badge tone={roleTone(g.role)}>{roleName(g.role)}</Badge> for {reachText(g.repos)}, from{' '}
-          {sourceText(g.source)}
-        </li>
-      ))}
-    </ul>
-  )
-
 /** What the server found for a person: the roles with their lines, and what each action would answer in one repository. */
 export const Found = ({ found, repo }: { found: Resolution; repo: string }) => (
   <>
     <Fact label="Role" note={found.note}>
-      <Roles found={found} />
+      {found.grants.length === 0 ? (
+        'No line fits, so this person gets no role.'
+      ) : (
+        <Grants grants={found.grants} />
+      )}
     </Fact>
     {found.decisions.length > 0 ? (
-      <Fact label={<span className="mono">{repo}</span>} help="What the policy answers there.">
+      <Fact wide label={<span className="mono">{repo}</span>} help="What the policy answers there.">
         <ul className="st-lines">
           {found.decisions.map((d) => (
             <li key={d.action} className="ac-answer">
@@ -133,7 +125,7 @@ export const CheckPerson = ({ providers }: { providers: ProviderRow[] }) => {
         ))}
       </InlineForm>
       {asked && currentData ? (
-        <div role="status">
+        <div role="status" className="st-answer" ref={showAnswer}>
           <Found found={currentData} repo={asked.repo.trim()} />
         </div>
       ) : null}

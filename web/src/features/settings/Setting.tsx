@@ -85,14 +85,16 @@ export type FactProps = {
   label: ReactNode
   help?: ReactNode
   note?: ReactNode
+  /** The value needs the whole row, such as a list with columns; it stands under the name. */
+  wide?: boolean
   children: ReactNode
 }
 
 /** Something the server says and nobody changes here: its name, its value and a note. */
-export const Fact = ({ id, label, help, note, children }: FactProps) => {
+export const Fact = ({ id, label, help, note, wide = false, children }: FactProps) => {
   const row = useShownSetting(id ?? '')
   return (
-    <div ref={row} className="st-row" {...(id ? { id: settingId(id) } : {})}>
+    <div ref={row} className={wide ? 'st-row is-wide' : 'st-row'} {...(id ? { id: settingId(id) } : {})}>
       <Text label={label} help={help} />
       <div className="st-fact">
         {children}

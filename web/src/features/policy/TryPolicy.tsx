@@ -6,6 +6,7 @@ import { Choice } from '../settings/Choice'
 import { InlineForm } from '../settings/InlineForm'
 import { OpenRow } from '../settings/OpenRow'
 import { Fact, Setting } from '../settings/Setting'
+import { showAnswer } from '../settings/settingAnchor'
 import { useLocked } from '../settings/Sheet'
 import { usePolicyCheckMutation } from './api'
 import { checkBody, checkMissing, policyActions, type CheckInput, type CheckResult } from './governance'
@@ -127,7 +128,7 @@ export const TryPolicy = () => {
         </Setting>
       </InlineForm>
       {data ? (
-        <div role="status">
+        <div role="status" className="st-answer" ref={showAnswer}>
           <Answer result={data} />
         </div>
       ) : null}

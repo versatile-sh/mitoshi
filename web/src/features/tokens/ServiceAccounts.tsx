@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { plural } from '../../lib/format'
 import { toProblem } from '../../lib/problem'
 import { Badge, Button, ErrorState, Input, Skeleton } from '../../ui'
-import { reachText, roleMay, roleName, roleTone } from '../access/words'
+import { Reach } from '../access/Reach'
+import { roleMay, roleName, roleTone } from '../access/words'
+import { AskFirst, problemIn } from '../settings/AskFirst'
 import { Choice } from '../settings/Choice'
 import { InlineForm } from '../settings/InlineForm'
 import { OpenRow } from '../settings/OpenRow'
@@ -123,14 +125,14 @@ const AccountFields = ({ roles, taken, account, onDone }: AccountFieldsProps) =>
   )
 }
 
-type Doing = 'token' | 'change' | 'remove' | null
+type Doing = 'token' | 'change' | null
 
 const Account = ({ account, roles }: { account: ServiceAccount; roles: readonly string[] }) => {
   const [open, setOpen] = useState(false)
   const [doing, setDoing] = useState<Doing>(null)
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null)
   const [mint, minting] = useCreateAccountTokenMutation()
-  const [remove, removing] = useDeleteServiceAccountMutation()
+  const [remove] = useDeleteServiceAccountMutation()
   const row = `account-${account.name}`
   const flip = (what: Doing) => () => {
     minting.reset()
@@ -153,7 +155,9 @@ const Account = ({ account, roles }: { account: ServiceAccount; roles: readonly 
       aside={
         <>
           <Badge tone={roleTone(account.role)}>{roleName(account.role)}</Badge>
-          <span>{reachText(account.repos)}</span>
+          <span>
+            for <Reach repos={account.repos} />
+          </span>
         </>
       }
     >
@@ -183,30 +187,14 @@ const Account = ({ account, roles }: { account: ServiceAccount; roles: readonly 
       {doing === 'change' ? (
         <AccountFields roles={roles} taken={[]} account={account} onDone={() => setDoing(null)} />
       ) : null}
-      <Setting
-        id={`${row}-remove`}
-        label="Delete the account"
-        help="Its tokens stop at once."
-        aside={
-          removing.error ? (
-            <span className="field-error" role="alert">
-              {problemOf(removing.error, 'The account was not deleted.')}
-            </span>
-          ) : null
-        }
-      >
-        {doing === 'remove' ? (
-          <>
-            <Button disabled={removing.isLoading} onClick={() => void remove(account.name)}>
-              {removing.isLoading ? 'Deleting' : 'Delete it now'}
-            </Button>
-            <Button variant="ghost" disabled={removing.isLoading} onClick={() => setDoing(null)}>
-              Keep
-            </Button>
-          </>
-        ) : (
-          <Button onClick={flip('remove')}>Delete</Button>
-        )}
+      <Setting id={`${row}-remove`} label="Delete the account" help="Its tokens stop at once.">
+        <AskFirst
+          label="Delete"
+          name={`Delete ${account.name}`}
+          sure="Delete it now"
+          doing="Deleting"
+          onDo={async () => problemIn(await remove(account.name), 'The account was not deleted.')}
+        />
       </Setting>
     </OpenRow>
   )

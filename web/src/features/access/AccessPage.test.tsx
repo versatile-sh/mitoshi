@@ -41,7 +41,7 @@ const access = (over: Partial<Access> = {}): Access => ({
   ...over,
 })
 
-const saver = { save: () => {}, saving: false, saved: false, problem: '' }
+const saver = { save: () => {}, saving: false, saved: '', problem: '' }
 
 const page = (doc: Partial<Access>, config: AppConfig = { mode: 'local', repos: [] }): string =>
   renderToStaticMarkup(
@@ -87,6 +87,14 @@ describe('the people who are signed in', () => {
     expect(html).toContain('carla@acme.com')
     expect(html).toContain('Company SSO, no GitHub account')
     expect(html).toContain('aria-label="Sign carla@acme.com out"')
+  })
+
+  it('show how far a role reaches, with the names under the pointer', () => {
+    const repos = ['acme/site', 'acme/api', 'acme/docs']
+    const grant = { role: 'viewer', repos, source: 'binding 1: group=testers', withoutGitHub: false }
+    const html = page({ users: [person({ grants: [grant] })] })
+    expect(html).toContain('3 repositories')
+    expect(html).toContain('aria-description="acme/site, acme/api, acme/docs"')
   })
 
   it('can be signed out on a server, and not in the demo, which says why', () => {

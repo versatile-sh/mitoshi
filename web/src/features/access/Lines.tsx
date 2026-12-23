@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { href } from '../../app/route'
 import { plural } from '../../lib/format'
-import { Badge, Button, Input, RouteLink, Switch, Tip } from '../../ui'
+import { Badge, Button, Input, RouteLink, Switch } from '../../ui'
 import { Choice } from '../settings/Choice'
 import { OpenRow } from '../settings/OpenRow'
 import { Fact, Setting } from '../settings/Setting'
+import { settingRow, showSetting } from '../settings/settingAnchor'
 import { Group, useLocked } from '../settings/Sheet'
-import { isEdited, lineProblem, withLine, type Line, type LinesDraft } from './lines'
+import { isEdited, isUnfinished, lineProblem, withLine, type Line, type LinesDraft } from './lines'
 import { mayOpen } from './opening'
+import { Reach } from './Reach'
 import { bindingKinds } from './read'
 import type { Access, BindingKind, BindingRow } from './types'
-import { kindText, reachText, roleMay, roleName, roleTone, whoText } from './words'
+import { kindText, roleMay, roleName, roleTone, whoText } from './words'
 
 const TITLE = 'Who may read what'
 
@@ -24,22 +26,15 @@ const reposOf = (text: string): string[] =>
 
 const sameList = (a: readonly string[], b: readonly string[]): boolean => a.join('\n') === b.join('\n')
 
-const Gives = ({ row }: { row: BindingRow }) => {
-  const reach = reachText(row.repos)
-  return (
-    <>
-      <Badge tone={roleTone(row.role)}>{roleName(row.role)}</Badge>
-      {row.repos.length > 1 ? (
-        <Tip tip={row.repos.join(', ')}>
-          <span>{reach}</span>
-        </Tip>
-      ) : (
-        <span>{reach}</span>
-      )}
-      {row.withoutGitHub ? <span>without a GitHub account</span> : null}
-    </>
-  )
-}
+const Gives = ({ row }: { row: BindingRow }) => (
+  <>
+    <Badge tone={roleTone(row.role)}>{roleName(row.role)}</Badge>
+    <span>
+      for <Reach repos={row.repos} />
+    </span>
+    {row.withoutGitHub ? <span>without a GitHub account</span> : null}
+  </>
+)
 
 type LineProps = {
   line: Line
@@ -62,6 +57,7 @@ const State = ({ line, problem, onUndo }: { line: Line; problem: string; onUndo:
         {undo}
       </>
     )
+  if (isUnfinished(line)) return <span className="st-pending">New, not filled in</span>
   if (problem) return <span className="field-error">{problem}</span>
   if (line.saved && isEdited(line))
     return (
@@ -86,12 +82,15 @@ const Fields = ({
   const problem = lineProblem(now, access)
   const set = (patch: Partial<BindingRow>) => onChange({ ...now, ...patch })
   const openable = mayOpen(now.kind, access.providers.find((p) => p.id === now.provider)?.kind ?? '')
-  const said = (at: string) =>
-    problem?.at === at ? (
+  const said = (at: string) => {
+    if (problem?.at !== at) return null
+    if (isUnfinished(line)) return <span>{problem.text}</span>
+    return (
       <span className="field-error" data-wrong>
         {problem.text}
       </span>
-    ) : null
+    )
+  }
   return (
     <>
       {access.providers.length > 1 || problem?.at === 'provider' ? (
@@ -186,7 +185,7 @@ const providerName = (access: Access, id: string): string =>
 
 const ReadLine = ({ row, access }: { row: BindingRow; access: Access }) => (
   <Fact label={whoText(row)} help={`Signs in with ${providerName(access, row.provider)}`}>
-    <span className="ac-gives">
+    <span className="st-gives">
       <Gives row={row} />
     </span>
   </Fact>
@@ -220,6 +219,11 @@ const blank = (access: Access): BindingRow => ({
   repos: [],
   withoutGitHub: false,
 })
+
+const showNewLine = (): void => {
+  const row = settingRow('line-new-0-value')
+  if (row) showSetting(row)
+}
 
 export type LinesProps = {
   access: Access
@@ -280,6 +284,7 @@ export const Lines = ({ access, lines, draft, onChange }: LinesProps) => {
           onClick={() => {
             onChange({ ...draft, added: [blank(access), ...draft.added] })
             setOpen('new-0')
+            requestAnimationFrame(showNewLine)
           }}
         >
           New line

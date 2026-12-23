@@ -1,15 +1,27 @@
+import { useState } from 'react'
+import { replacePlace } from '../../app/address'
 import { isNotFound, toProblem } from '../../lib/problem'
 import { draftStore } from '../settings/drafts'
 import { useLock } from '../settings/lock'
 import { Notice } from '../settings/Notice'
 import { SaveBar } from '../settings/SaveBar'
+import { settingHref } from '../settings/settingIndex'
 import { Group, Sheet } from '../settings/Sheet'
 import { AllTokens } from '../tokens/AllTokens'
 import { ServiceAccounts } from '../tokens/ServiceAccounts'
 import { useAccessQuery, useSaveBindingsMutation } from './api'
 import { CheckPerson } from './CheckPerson'
 import { Erase } from './Erase'
-import { isEdited, lineProblem, linesOf, noEdits, savedAs, type LinesDraft } from './lines'
+import {
+  isEdited,
+  isUnfinished,
+  lineProblem,
+  linesOf,
+  noEdits,
+  savedAs,
+  savedText,
+  type LinesDraft,
+} from './lines'
 import { Lines } from './Lines'
 import { People } from './People'
 import { Providers } from './Providers'
@@ -20,16 +32,18 @@ const drafts = draftStore<LinesDraft>(noEdits)
 
 type Saver = {
   saving: boolean
-  saved: boolean
+  /** What the last save did; empty before the first one. */
+  saved: string
   problem: string
-  save: (rows: BindingRow[], version: number) => void
+  save: (rows: BindingRow[], version: number, added: number) => void
 }
 
 /** The section once its answer is here. */
 export const AccessBody = ({ access, saver }: { access: Access; saver: Saver }) => {
   const draft = drafts.use()
   const lines = linesOf(access.bindings, draft)
-  const wrong = lines.filter((l) => lineProblem(l.now, access) !== null).length
+  const unfinished = lines.filter(isUnfinished).length
+  const wrong = lines.filter((l) => !isUnfinished(l) && lineProblem(l.now, access) !== null).length
   return (
     <Sheet
       tab="access"
@@ -39,13 +53,12 @@ export const AccessBody = ({ access, saver }: { access: Access; saver: Saver }) 
           <SaveBar
             changes={lines.filter(isEdited).length}
             wrong={wrong}
+            missing={unfinished > 0 ? 'Fill in the new line to save it' : ''}
             saving={saver.saving}
             problem={saver.problem}
-            {...(saver.saved
-              ? { saved: 'Saved. People who are signed in get their new role within minutes.' }
-              : {})}
+            saved={saver.saved}
             {...(access.persistent ? {} : { rest: 'Kept in memory: lost when the server restarts' })}
-            onSave={() => saver.save(savedAs(lines), access.version)}
+            onSave={() => saver.save(savedAs(lines), access.version, draft.added.length)}
             onDiscard={drafts.clear}
           />
         ) : undefined
@@ -70,6 +83,7 @@ const CLASH = /changed by someone else/
 export const AccessPage = () => {
   const { data, isLoading, isError, error, refetch } = useAccessQuery()
   const [save, state] = useSaveBindingsMutation()
+  const [sent, setSent] = useState({ total: 0, added: 0 })
   if (isLoading) return <Notice tab="access" loading />
   if (isError && isNotFound(error))
     return (
@@ -87,16 +101,21 @@ export const AccessPage = () => {
       access={data}
       saver={{
         saving: state.isLoading,
-        saved: state.isSuccess,
+        saved: state.isSuccess ? savedText(sent.total, sent.added) : '',
         problem: clash
           ? 'Somebody else changed the lines, and these are the new ones. Yours are kept: look at them and save again.'
           : problem
             ? problem.detail || problem.title
             : '',
-        save: (rows, version) => {
+        save: (rows, version, added) => {
+          setSent({ total: rows.length, added })
           void save({ rows, version }).then((res) => {
-            if (!('error' in res)) drafts.clear()
-            else if (CLASH.test(toProblem(res.error).detail)) void refetch()
+            if ('error' in res) {
+              if (CLASH.test(toProblem(res.error).detail)) void refetch()
+              return
+            }
+            drafts.clear()
+            if (added > 0) replacePlace(settingHref({ tab: 'access', id: `line-${rows.length - added + 1}` }))
           })
         },
       }}

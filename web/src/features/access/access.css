@@ -1,32 +1,3 @@
-.st-list .st-row.ac-person {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) 9rem auto;
-  padding-block: var(--space-2);
-}
-.ac-grants {
-  display: grid;
-  gap: var(--space-1);
-  min-inline-size: 0;
-  color: var(--fg-soft);
-  font-size: var(--text-label);
-  overflow-wrap: anywhere;
-}
-.ac-gives {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-}
-.ac-since {
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
-.ac-acts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-1) var(--space-2);
-}
 .ac-answer {
   display: grid;
   grid-template-columns: 5rem 14rem minmax(0, 1fr);
@@ -52,22 +23,6 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   text-align: end;
-}
-@container st (max-width: 84rem) {
-  .st-list .st-row.ac-person {
-    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) 7rem auto;
-  }
-}
-@container st (max-width: 60rem) {
-  .st-list .st-row.ac-person {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .ac-person > .ac-acts {
-    grid-area: 1 / 2;
-  }
-  .ac-person > :is(.ac-grants, .ac-since) {
-    grid-column: 1 / -1;
-  }
 }
 @container st (max-width: 40rem) {
   .ac-answer {

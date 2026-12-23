@@ -84,7 +84,7 @@ const sections: [SettingsTab, ReactElement][] = [
     <AccessBody
       key="access"
       access={must(readAccess(accessBody))}
-      saver={{ save: () => {}, saving: false, saved: false, problem: '' }}
+      saver={{ save: () => {}, saving: false, saved: '', problem: '' }}
     />,
   ],
   ['policy', <PolicyBody key="policy" policy={must(readPolicyView(policyBody))} />],

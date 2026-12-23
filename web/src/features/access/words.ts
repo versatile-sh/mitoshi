@@ -1,3 +1,4 @@
+import { plural } from '../../lib/format'
 import { own } from '../../lib/own'
 import type { Tone } from '../../ui'
 import type { BindingKind, BindingRow } from './types'
@@ -81,19 +82,25 @@ export const actionsText = (all: readonly string[]): string =>
 
 const isKind = (kind: string): kind is BindingKind => Object.hasOwn(kindText, kind)
 
-/** Where a role came from, by the name that its line has in the list. */
+/** Where a role came from, for the end of a sentence, such as "the group testers". */
 export const sourceText = (source: string): string => {
   const [, kind = '', value = ''] = /^binding \d+: ([a-z_]+)=(.*)$/.exec(source) ?? []
-  return isKind(kind) ? whoText({ kind, value }) : source
+  if (!isKind(kind)) return source
+  const who = whoText({ kind, value })
+  return `the ${who.startsWith('GitHub') ? who : `${who.slice(0, 1).toLowerCase()}${who.slice(1)}`}`
 }
 
-/** Which repositories a line or a role reaches; an empty list is every one. */
-export const reachText = (repos: readonly string[]): string =>
-  repos.length === 0
-    ? 'every repository'
-    : repos.length === 1
-      ? `only ${repos[0] ?? ''}`
-      : `${repos.length} patterns`
+/** Which repositories a line or a role reaches; an empty list is every one, and a name with a star is a pattern. */
+export const reachText = (repos: readonly string[]): string => {
+  if (repos.length === 0) return 'every repository'
+  if (repos.length === 1) return `only ${repos[0] ?? ''}`
+  const patterns = repos.filter((r) => r.includes('*')).length
+  const named = repos.length - patterns
+  return [
+    ...(named > 0 ? [plural(named, 'repository', 'repositories')] : []),
+    ...(patterns > 0 ? [plural(patterns, 'pattern')] : []),
+  ].join(' and ')
+}
 
 const ownRules: Record<string, string> = {
   'default-deny': 'No rule allows this',
