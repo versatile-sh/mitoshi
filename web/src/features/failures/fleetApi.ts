@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { api, pendingPoll } from '../../api/api'
-import { timeQuery, useTimeRange } from '../../app/range'
+import { timeQuery, useTimeRange, type TimeRange } from '../../app/range'
 import { matchesRepo, useVariables } from '../../app/variables'
 import { useFleetRuns, useRepoList } from '../fleet/api'
 import { useActiveOrg } from '../workspace/org'
@@ -9,7 +9,7 @@ import { readFailures, type FailuresReport } from './report'
 
 type FailuresArg = { since: string; until?: string; org: string }
 
-const fleetFailuresApi = api.injectEndpoints({
+export const fleetFailuresApi = api.injectEndpoints({
   endpoints: (b) => ({
     failures: b.query<FailuresReport, FailuresArg>({
       query: (params) => ({ path: 'failures', params }),
@@ -21,11 +21,14 @@ const fleetFailuresApi = api.injectEndpoints({
 
 const { useFailuresQuery } = fleetFailuresApi
 
+/** What the report of why runs failed is asked with. */
+export const failuresArg = (time: TimeRange, org: string): FailuresArg => ({ ...timeQuery(time), org })
+
 const useFailuresReport = (skip: boolean) => {
   const time = useTimeRange()
   const org = useActiveOrg()
   const [waiting, setWaiting] = useState(0)
-  const answer = useFailuresQuery({ ...timeQuery(time), org }, { skip, ...pendingPoll(waiting) })
+  const answer = useFailuresQuery(failuresArg(time, org), { skip, ...pendingPoll(waiting) })
   const left = (answer.data?.reading ?? 0) + (answer.data?.pending ?? 0)
   if (left !== waiting) setWaiting(left)
   return { answer, report: answer.data, left }

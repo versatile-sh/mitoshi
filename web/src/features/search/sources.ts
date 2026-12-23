@@ -3,7 +3,7 @@ import type { AppDispatch } from '../../app/store'
 import { readAs } from '../../lib/reads'
 import { readCaps } from '../actions/api'
 import { isLocalRepo } from '../fleet/derive'
-import { readOpenPrs } from '../prs/api'
+import { prsApi } from '../prs/api'
 import type { Known } from './known'
 
 /** From how many repositories the search reads what no page has read yet. */
@@ -23,12 +23,15 @@ export const readMissing = async (
 ): Promise<boolean> => {
   const withRuns = new Set(runs.map((run) => run.repo))
   const withPrs = new Set(prs.map((pr) => pr.repo))
+  const withoutPrs = repos.filter((repo) => !withPrs.has(repo))
   const [first] = repos
   const reads = readAs('held', (): Promise<unknown>[] => [
     ...repos
       .filter((repo) => !withRuns.has(repo))
       .map((repo) => dispatch(api.endpoints.runs.initiate({ repo }, once)).unwrap()),
-    ...repos.filter((repo) => !withPrs.has(repo)).map((repo) => dispatch(readOpenPrs(repo))),
+    ...(withoutPrs.length === 0
+      ? []
+      : [dispatch(prsApi.endpoints.openPrs.initiate({ repos: withoutPrs }, once)).unwrap()]),
     ...(first === undefined || caps.has(first) ? [] : [dispatch(readCaps(first))]),
   ])
   const answers = await Promise.allSettled(reads)

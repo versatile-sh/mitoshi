@@ -115,4 +115,4 @@ delivery:
 
 ## Dashboard and features
 
-`dashboard.panels` lays out Home. A panel has a lowercase unique `id`, a `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), an optional `repo` (`owner/name`) and a `span` of 1 to 12 (default 12); at most 50 panels. `features` turns pages off: `prs`, `logs`, `diagnosis`, `graph`, all true by default.
+`dashboard.panels` lays out the **Dashboard** tab of Home for everybody. The panels fill rows of 12 columns from left to right and share the height of the window, figures in low rows, so the page never scrolls; without any, the tab shows a layout of its own. A panel has a lowercase unique `id`, a `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), an optional `repo` (`owner/name`) and a `span` of 1 to 12 (default 12); at most 50 panels. `features` turns pages off: `prs`, `logs`, `diagnosis`, `graph`, all true by default.

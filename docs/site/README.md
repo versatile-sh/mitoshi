@@ -25,6 +25,8 @@ Run them from `docs/site/`.
 
 The build ends with five checks that fail it: the patches are applied, no internal link is broken, every docs page has its sidebar, the client bundle holds no `process` reference, and the landing page repeats no claim held back in the claims policy (`scripts/check-claims.ts`). The same check only warns for the docs, which mirror the repository sources.
 
+`bun scripts/check-shift.ts` runs after the build and needs Chrome (`BUN_CHROME_PATH` names another one). It sends the pages that Lighthouse measures and the blog in small pieces, lets the browser draw every piece, and fails when what is already on the screen moves more than `lighthouserc.json` allows. Lighthouse sees such a move only in the runs that draw at an unlucky moment.
+
 ## Layout
 
 | Path | Holds |

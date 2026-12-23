@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -31,8 +32,22 @@ func requestBudget(status func(context.Context) github.Status, gov *github.Gover
 			return RequestBudget{}
 		}
 		spent := gov.Snapshot()
-		return RequestBudget{Rate: rate, Share: &RequestShare{Percent: spent.Percent, Limit: rate.Limit * spent.Percent / 100, Spent: spent.Spent}}
+		now := newestRate(*rate, spent)
+		return RequestBudget{Rate: &now, Share: &RequestShare{Percent: spent.Percent, Limit: now.Limit * spent.Percent / 100, Spent: spent.Spent}}
 	}
+}
+
+const sameHour = 30 * time.Second
+
+func newestRate(probed github.RateStatus, seen github.BudgetStatus) github.RateStatus {
+	switch {
+	case seen.Limit <= 0 || seen.Remaining < 0 || probed.Reset.After(seen.Reset.Add(sameHour)):
+		return probed
+	case seen.Reset.After(probed.Reset.Add(sameHour)):
+		return github.RateStatus{Limit: seen.Limit, Remaining: seen.Remaining, Reset: seen.Reset.UTC()}
+	}
+	probed.Remaining = min(probed.Remaining, seen.Remaining)
+	return probed
 }
 
 func (s *Server) handleBudget(w http.ResponseWriter, r *http.Request) {

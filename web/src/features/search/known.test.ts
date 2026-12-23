@@ -50,7 +50,7 @@ describe('what the app has read', () => {
       answers(
         ['run', view(7, 1)],
         ['prs', [prSummary({ number: 4, title: 'old', updated_at: '2026-12-01T00:00:00Z' })]],
-        ['openPrs', [prSummary({ number: 4, title: 'new', updated_at: '2026-12-02T00:00:00Z' })]],
+        ['openPrs', { prs: [prSummary({ number: 4, title: 'new', updated_at: '2026-12-02T00:00:00Z' })] }],
         ['overview', { repos: [{ repo: 'acme/web', health: 'failing' }] }],
       ),
     )

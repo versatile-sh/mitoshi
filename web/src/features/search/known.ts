@@ -47,7 +47,7 @@ const runsIn: Readonly<Record<string, Rows>> = {
 
 const prsIn: Readonly<Record<string, Rows>> = {
   prs: rows,
-  openPrs: rows,
+  openPrs: (data) => rows(at(data, 'prs')),
   prsPage: (data) => rows(at(data, 'prs')),
   pr: (data) => [at(data, 'pr')],
 }

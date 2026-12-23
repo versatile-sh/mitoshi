@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from 'react'
+import { memo, useId, useState, type ReactNode } from 'react'
+import { roomFor, useFirstRows } from '../../lib/firstRows'
 import { duration, plural, shortSha } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { runName, runWorkflowLine } from '../../lib/runName'
@@ -118,7 +119,7 @@ export const saidOf = (row: FailedRow): string => {
 export type FailedRunItemProps = { row: FailedRow; one?: boolean; defaultOpen?: boolean }
 
 /** One failed run as a line of the shape of a cause, which opens in place to the log lines of each reason and the facts of the run. */
-export const FailedRunItem = ({ row, one = false, defaultOpen = false }: FailedRunItemProps) => {
+export const FailedRunItem = memo(({ row, one = false, defaultOpen = false }: FailedRunItemProps) => {
   const now = useNow(RELATIVE_TICK_MS)
   const [open, setOpen] = useState(defaultOpen)
   const [opened, setOpened] = useState(defaultOpen)
@@ -170,13 +171,21 @@ export const FailedRunItem = ({ row, one = false, defaultOpen = false }: FailedR
       </Collapse>
     </li>
   )
-}
+})
+FailedRunItem.displayName = 'FailedRunItem'
 
 /** Failed runs as rows of the same shape as the causes: kind, repository, what was built and why it failed, workflow and age. */
-export const FailedRuns = ({ rows, one = false }: { rows: FailedRow[]; one?: boolean }) => (
-  <ol className={one ? 'ins-list is-fleet is-one' : 'ins-list is-fleet'} aria-label="Failed runs">
-    {rows.map((row) => (
-      <FailedRunItem key={runKey(row)} row={row} one={one} />
-    ))}
-  </ol>
-)
+export const FailedRuns = ({ rows, one = false }: { rows: readonly FailedRow[]; one?: boolean }) => {
+  const { rows: drawn, waiting } = useFirstRows(rows, runKey)
+  return (
+    <ol
+      className={one ? 'ins-list is-fleet is-one' : 'ins-list is-fleet'}
+      style={roomFor(waiting)}
+      aria-label="Failed runs"
+    >
+      {drawn.map((row) => (
+        <FailedRunItem key={runKey(row)} row={row} one={one} />
+      ))}
+    </ol>
+  )
+}

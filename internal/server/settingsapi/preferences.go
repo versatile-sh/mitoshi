@@ -144,6 +144,9 @@ func (s *Handlers) handlePreferencesPut(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteProblem(w, r, http.StatusInternalServerError, "preferences could not be read")
 		return
 	}
+	if next.Boards == nil {
+		next.Boards = prev.Boards
+	}
 	before, after := preferencesDigest(prev), preferencesDigest(next)
 	if found && before == after {
 		w.Header().Set("Cache-Control", "no-store")
@@ -161,7 +164,8 @@ func (s *Handlers) handlePreferencesPut(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteProblem(w, r, http.StatusInternalServerError, "preferences could not be saved")
 		return
 	}
-	detail := "favourites=" + strconv.Itoa(len(next.Favourites)) + " before_digest=" + before + " after_digest=" + after
+	detail := "favourites=" + strconv.Itoa(len(next.Favourites)) + " boards=" + strconv.Itoa(next.Boards.Count()) +
+		" before_digest=" + before + " after_digest=" + after
 	if !s.G.Required(w, r, ctx, o.actor, "preferences.update", "preferences", detail) {
 		return
 	}

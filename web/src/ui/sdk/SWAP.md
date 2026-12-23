@@ -1,6 +1,6 @@
 # UI SDK in the kit: final state
 
-The kit exports in `web/src/ui/index.ts` keep their names and props. Nine of them are now thin shims whose implementation is a UI SDK wrapper in this folder, fetched only when the user shows intent. The rest stay in-house because the SDK costs more than it is worth on the first load.
+The kit exports in `web/src/ui/index.ts` keep their names and props. Those in the table are thin shims whose implementation is a UI SDK wrapper in this folder, fetched only when the user shows intent. The rest stay in-house because the SDK costs more than it is worth on the first load.
 
 ## What is swapped
 
@@ -16,6 +16,8 @@ The kit exports in `web/src/ui/index.ts` keep their names and props. Nine of the
 | `Combobox`, `ComboOption`                             | `sdk/Combobox`     | focus of the field                                            |
 | `PanelMenu` (used by `Cell`)                          | `sdk/PanelMenu`    | same, or at once when the URL names the panel (`?viewPanel=`) |
 | `RunPanelMenu`, `PanelTools` (used by `Cell`, `Stat`) | `sdk/RunPanelMenu` | same                                                          |
+| `Filters` (used by `VariablesBar`)                    | `sdk/Filters`      | same                                                          |
+| `ContextMenu` (used by `features/context`)            | `sdk/ContextMenu`  | first right click                                             |
 
 `ui/lazy.tsx` holds the two helpers. `lazyOverlay` renders nothing until `open` is true, then mounts the lazy implementation and keeps it mounted so the exit animation can play. `lazyTrigger` renders a static trigger (same classes, same size, so no layout shift) until a click, then mounts the implementation already open (`openOnMount`). Hover, focus and touch only prefetch the chunk, so a focused trigger never loses focus to a swap; the SDK's own focus rules take over once the overlay opens.
 
@@ -44,7 +46,7 @@ Every one of them pulls the SDK core into the first load, far over the 5 KB budg
 | After                                                         | 150,941                   |
 | All wrappers static in the entry (rejected, measured earlier) | +128 KB over the baseline |
 
-Initial CSS gzip fell from 13,295 to 12,041 bytes. The SDK stylesheet (`sdk.css`, about 2.4 KB gzip) loads with the first overlay chunk. `vite.config.ts` has a `ui` group so the kit modules stay in one shared chunk instead of splitting into many small ones (that split alone cost +4.6 KB).
+Initial CSS gzip fell from 13,295 to 12,041 bytes. The SDK stylesheet (`sdk.css`, about 2.4 KB gzip) is part of the first bundle (`main.tsx`) since 2026-12-21: a stylesheet that arrives with the first overlay makes the browser style the whole page again at the click. For the same reason `registerOverlayProperties()` (`properties.ts`) registers the custom properties of the overlays while the page is still empty; the SDK would register them at the first use. `vite.config.ts` has a `ui` group so the kit modules stay in one shared chunk instead of splitting into many small ones (that split alone cost +4.6 KB).
 
 ## Behaviour that differs from the in-house version
 
@@ -63,7 +65,7 @@ Initial CSS gzip fell from 13,295 to 12,041 bytes. The SDK stylesheet (`sdk.css`
 
 ## Cascade
 
-`sdk.css` starts with `@import '@ui-sdk/core/layer.css'`, which declares the `ui-sdk` layer so our un-layered CSS always wins. Do not import `@ui-sdk/core/web.css`. Each implementation imports `./sdk.css`; Vite emits it once.
+`sdk.css` starts with `@import '@ui-sdk/core/layer.css'`, which declares the `ui-sdk` layer so our un-layered CSS always wins. Do not import `@ui-sdk/core/web.css`. `main.tsx` imports it for the first bundle and each implementation imports `./sdk.css` too, so a test of one alone has its rules; Vite emits it once.
 
 ## Not verified
 

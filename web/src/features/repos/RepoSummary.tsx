@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { href } from '../../app/route'
 import { duration, pct } from '../../lib/format'
 import { useNow } from '../../lib/now'
+import { runName } from '../../lib/runName'
 import { isFailedConclusion } from '../../model/conclusion'
 import { Badge, ClipLink, Delta, RouteLink, Sparkline, StatusIcon, Tip, RelativeTime } from '../../ui'
 import { rateTone } from '../fleet/derive'
@@ -34,9 +35,9 @@ const LastRun = ({ card }: { card: RepoCardData }) => {
       <ClipLink
         className="repo-last-title"
         to={href({ name: 'run', repo: last.repo, id: last.id, attempt: last.attempt })}
-        tip={last.title || last.workflow}
+        tip={runName(last)}
       >
-        {last.title || last.workflow}
+        {runName(last)}
       </ClipLink>
       <span className="muted mono repo-last-time">
         <RelativeTime at={last.created_at} now={now} />

@@ -1,12 +1,4 @@
-import {
-  categories,
-  type AlertDetector,
-  type AlertingView,
-  type AlertSink,
-  type Category,
-  type DetectorState,
-  type SinkKind,
-} from './types'
+import { type AlertDetector, type AlertSink, type Category, type DetectorState, type SinkKind } from './types'
 
 export const categoryLabel: Record<Category, string> = {
   duration: 'Duration',
@@ -15,16 +7,6 @@ export const categoryLabel: Record<Category, string> = {
   resources: 'Resources',
   failures: 'Failures',
   ops: 'Operations',
-}
-
-export const categoryBlurb: Record<Category, string> = {
-  duration: 'Where a run spends its time: the critical path, slow steps, queue wait, setup and regressions.',
-  sharding: 'Parallel jobs that wait on one slow shard, and work repeated across jobs.',
-  cache: 'Cache steps that cost more than they save.',
-  resources: 'Runners that sit idle or run out of CPU, memory or I/O. These need the sampler step.',
-  failures:
-    'Why a run failed, read from the job logs: tests, lint, build, infrastructure, network and secrets.',
-  ops: 'Cost budgets and the health of webhooks and runners.',
 }
 
 export const sinkLabel: Record<SinkKind, string> = {
@@ -94,23 +76,8 @@ export const sinkLine = (s: Pick<AlertSink, 'kind' | 'on' | 'repos' | 'repos_hid
   return `${sinkLabel[s.kind]}, ${when}${about}`
 }
 
-export type RuleSection = Category | 'yours'
-
-export type SectionOption = { value: RuleSection; label: string; count: number }
-
 export const inCategory = (detectors: AlertDetector[], category: Category): AlertDetector[] =>
   detectors.filter((d) => d.category === category)
-
-export const sectionAnchor = (section: RuleSection): string => `rules-${section}`
-
-/** The segments of the Rules tab, one per section of the list: each category that has detectors, then the user's own items. */
-export const sectionOptions = (view: AlertingView): SectionOption[] => {
-  const own = view.rules.length + view.external.length
-  const cats = categories
-    .map((c) => ({ value: c, label: categoryLabel[c], count: inCategory(view.detectors, c).length }))
-    .filter((o) => o.count > 0)
-  return [{ value: 'yours', label: 'Yours', count: own }, ...cats]
-}
 
 export const stateLabel: Record<DetectorState, { text: string; tip: string }> = {
   active: { text: 'Active', tip: 'The detector runs on every analysed run.' },

@@ -222,7 +222,7 @@ const DEMO_FILE: Record<E2EMedia['kind'], string> = {
 }
 
 const demoFile = (m: E2EMedia): string => {
-  if (m.role) return `${m.role}.webp`
+  if (m.role) return m.composite ? 'composite.webp' : `${m.role}.webp`
   return m.name === 'full-page.png' ? 'full-page.webp' : DEMO_FILE[m.kind]
 }
 

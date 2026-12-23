@@ -33,52 +33,72 @@ const run = (over: Partial<RunSummary>): RunSummary => ({
   ...over,
 })
 
-const slice = (repo: string, runs: RunSummary[], pending: boolean) => ({
-  repo,
-  runs,
-  fetching: pending,
-  pending,
-  failed: null as unknown,
-  retry: () => {},
-})
+type Props = Parameters<typeof Rows>[0]
 
-const render = (slices: ReturnType<typeof slice>[]): string =>
-  renderToStaticMarkup(
+const render = (over: Partial<Props>): string => {
+  const runs = over.runs ?? []
+  return renderToStaticMarkup(
     <Provider store={createStore()}>
-      <Rows slices={slices} status="all" search="" onClear={() => {}} />
+      <Rows
+        waiting={false}
+        runs={runs}
+        inRange={runs.length}
+        all={[...runs]}
+        unreachable={[]}
+        failure={null}
+        onRetry={() => {}}
+        onClear={() => {}}
+        {...over}
+      />
     </Provider>,
   )
+}
+
+const update = (id: number, name: string): RunSummary =>
+  run({ id, workflow: 'Dependabot', title: `${name} - Update #${id}` })
 
 describe('FleetRunsPage rows', () => {
   describe('while a repository has not answered', () => {
-    const html = render([slice('o/a', [run({ repo: 'o/a' })], false), slice('o/b', [], true)])
+    const html = render({ waiting: true, unreachable: ['o/a'], runs: [run({})] })
 
     it('shows the skeleton, so late runs never push the visible rows down', () => {
       expect(html).toContain('class="skeleton"')
+      expect(html).not.toContain('<tr')
     })
 
     it('names no failed repository yet, so the note cannot push the skeleton down', () => {
-      const failing = render([
-        { ...slice('o/a', [], false), failed: new Error('boom') },
-        slice('o/b', [], true),
-        slice('o/c', [], false),
-      ])
-      expect(failing).not.toContain('could not be loaded')
-    })
-
-    it('shows no row yet', () => {
-      expect(html).not.toContain('<tr')
+      expect(html).not.toContain('could not be loaded')
     })
   })
 
   describe('once every repository has answered', () => {
     it('shows the rows', () => {
-      const html = render([
-        slice('o/a', [run({ repo: 'o/a' })], false),
-        slice('o/b', [run({ repo: 'o/b', id: 2 })], false),
-      ])
+      const html = render({ runs: [run({ repo: 'o/a' }), run({ repo: 'o/b', id: 2 })] })
       expect(html).toContain('<tr')
       expect(html).not.toContain('class="skeleton"')
+    })
+
+    it('names the repository that failed above the runs of the others', () => {
+      const html = render({ unreachable: ['o/b'], runs: [run({ repo: 'o/a' })] })
+      expect(html).toContain('The runs of o/b could not be loaded.')
+      expect(html).toContain('<tr')
+    })
+
+    it('puts the updates of Dependabot in one repository on one line that opens', () => {
+      const html = render({ runs: [update(1, 'pip in /.'), update(2, 'npm_and_yarn in /web')] })
+      expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*><b>Dependabot<\/b> 2 updates/)
+      expect(html).toContain('npm, pip')
+      expect(html).not.toContain('npm in /web')
+    })
+  })
+
+  describe('with a long list', () => {
+    const runs = Array.from({ length: 80 }, (_, i) => run({ id: i + 1 }))
+    const html = render({ runs })
+
+    it('draws the first rows at once and keeps the room of the others', () => {
+      expect(html.match(/<tr/g)).toHaveLength(31)
+      expect(html).toContain('<tbody style="padding-block-end:calc(50 * var(--row))"')
     })
   })
 })

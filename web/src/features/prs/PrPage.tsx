@@ -276,7 +276,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
   const context: PrContext | undefined = ctx.data ?? (ctx.isError ? UNAVAILABLE : undefined)
   const head = useHead({ repo: route.repo, number: route.number }, data, context)
   useTabsAhead(data?.pr)
-  const view: PrView = route.tab ?? 'overview'
+  const view: PrView = route.tab === 'pipeline' || route.tab === 'files' ? route.tab : 'overview'
   const ids = tabIds(BASE, view)
   const onTab = (v: PrView) =>
     navigate(

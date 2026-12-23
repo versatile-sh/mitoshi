@@ -45,7 +45,7 @@ A right click on a run, a job, a step, a line of a log, a test, a pull request, 
 
 Point at a chart to read it, or focus it and use the arrow keys; `Esc` leaves. The charts of a page that cover the same time show the same moment together. In a chart with a legend, press an entry to take it out of the plot and again to bring it back.
 
-The menu at the right of a panel head opens the panel large, copies its data for an AI assistant or copies a link to it. A panel with a chart also has:
+The menu at the right of a panel head gives the panel the whole page (**Maximise**; Escape or **Restore** puts it back), copies its data for an AI assistant or copies a link to it. A panel with a chart also has:
 
 | Entry | What you get |
 |---|---|
@@ -70,7 +70,7 @@ Ten entries, in three groups. Pages that answer the same question share one entr
 
 | Entry | What it shows |
 |---|---|
-| **Home** | Tiles for runs, failure rate, median duration, queue time and cost in the time range, and for the default branch (success rate and green or red now), time to green and runs in flight; a note on how far Grafana and OTLP export reaches when exports are on; **Needs attention**, one row for each workflow and branch that is still failing with how many runs failed in a row and since when, then what has passed since; runs by result, failure rate and run duration (median with a band up to p95) over time; the health of six repositories, the slowest workflows, how durations spread, and the hours of the week in which runs start (from a range of one week and 50 runs). **Dashboard** switches to the panels you configure under `dashboard.panels` ([config](08-configuration.md#dashboard-and-features)) |
+| **Home** | Tiles for runs, failure rate, median duration, queue time and cost in the time range, and for the default branch (success rate and green or red now), time to green and runs in flight; a note on how far Grafana and OTLP export reaches when exports are on; **Needs attention**, one row for each workflow and branch that is still failing with how many runs failed in a row and since when, then what has passed since; runs by result, failure rate and run duration (median with a band up to p95) over time; the health of six repositories, the slowest workflows, how durations spread, and the hours of the week in which runs start (from a range of one week and 50 runs). **Dashboard** is a board of panels that always fills the window: pull the line between two panels to share their room anew, maximise a panel (Escape brings the others back) or minimise it to a bar. It starts as the operator laid it out under `dashboard.panels` ([config](08-configuration.md#dashboard-and-features)), else with the failure rate, the queue wait, the cost, what fails now, the slowest workflows and the open pull requests |
 | **Repositories** | The state of every followed repository, worst first, with the reason in words: which workflow broke the default branch and since when, or how many runs failed lately. Each row draws its runs over the time range with the failed ones in red, the success rate over 7 days, how long its main workflow takes and whether it got slower, and the last run. The tiles count what is failing, needs attention or gets slower, and narrow the list; a chart sets every repository by duration and failed runs, so the slow and fragile ones stand at the top right. **CSV** saves the list as it is filtered |
 | **Pull requests** | Pull requests with the state of their checks, wall time and resources. A pull request page lists its workflows, what the change did to the [tests](27-end-to-end-tests.md#what-a-change-did), top findings and failing checks. When nothing ran on the latest commit, it says why and opens the last run. Its **Pipeline** tab has the runs of the branch, commit by commit, beside the jobs of the selected run on a time axis. Its **Files changed** tab shows the diff; above 1,000 lines only the rows near the screen are in the page, so the find of your browser sees only those, and **Filter files** still covers every file name. Disabled by `features.prs: false` |
 | **Runs**, CI | Workflow runs of every followed repository, or of one repository from its Runs tab, live, newest first, with duration and a trend against earlier runs, jobs done and findings |
@@ -91,19 +91,26 @@ Ten entries, in three groups. Pages that answer the same question share one entr
 
 ## A run
 
-Open a run from Runs. The header shows title, workflow, branch, elapsed time and ETA. Six tabs; the views of the jobs are a switch at the end of the tabs, and each has its own address:
+Open a run from Runs. The header shows title, workflow, branch, elapsed time and ETA. Seven tabs; the views of the pipeline and of the jobs are a switch at the end of the tabs, and each has its own address:
 
 | Tab | Content |
 |---|---|
 | **Summary** | Stat panels: wall time, queue, runner time and billed minutes (hosted list price, rounded up per job); with samples, CPU average and p95, memory peak, disk I/O wait and pressure; the job list; the top insights, worst first, each with now, ideal and the action. A button copies the analysis as JSON for an AI assistant |
+| **Pipeline**, Canvas | Every job as a box with its state, its name, its duration and one strip: the steps, each as wide as its share of the time and coloured by what it was spent on. Your work is blue, setup is grey, a cache hit is teal and a cache miss orange, a failure red; the legend names what is on screen, and its **Cache hit** button turns the colour of the hits on. A matrix is one box with a row for each job. Lines go to the jobs that wait for another one, the longest path in a stronger grey; hovering a box lights what comes before and after it. A box says how many caches hit or missed and how long the job waited for a runner. Click a box for its steps, logs and findings at the right, or a piece of a strip for the log of that step |
+| **Pipeline**, Timeline | The same jobs and colours on one time axis, the longest path marked by a line. The wait for a runner is a thin line before the bar, which **Waiting time** turns off. A matrix is one row with a line for each job until you open it, and a job opens to its steps. A run that goes on fills in place. Click a bar to open its step, or a row to open the job. `↑` `↓` move between the rows, `→` and `←` open and close, `Enter` opens the job and `Esc` closes it. The selected job and the open matrices are in the address |
 | **Jobs**, List | The job list on the left; on the right the steps with duration, percent of the job, progress, trend delta against history, saturation tag and, with samples, the footprint per step |
-| **Jobs**, Timeline | A timeline of the jobs on one shared time axis. Each bar is a job coloured by what its steps did (the legend names every colour), a red ring marks a failure, a hatched bar was cancelled, the black-outlined bars are the critical path that sets when the run ends, and the queue is a number beside the job or, with `Include queue`, a grey segment before the bar. Matrix jobs fold into one row that opens to its shards, a job opens to its steps, and a running job's bar grows live. Hover or focus a row to read its run, queue and share in place; click a bar, or press `Enter` on a row, to open the job detail with wall, queue, CPU, memory, steps, logs and findings. `↑` `↓` move between rows, `→` and `←` open and close, `Esc` closes the detail. The selected job and the open groups are in the address |
 | **Jobs**, Shards | Shown only for matrix groups: each group's slowest shard against the even split; unbalanced groups first |
 | **Jobs**, Workflow file | The YAML of the workflow at the commit the run used |
 | **Failures** | Failures cut out of the job logs with a hint each, delivery problems, and the raw log of the failed job; selecting a failure jumps to its log line |
 | **Insights** | Findings grouped as Fix first (critical, high), Worth a look (medium) and Good to know (low, info) |
 | **Tests** | The tests of the run, from the reports of any stack it uploaded, what its jobs told of their tests, and what the browser tests used of the [interface and its accessibility](30-interface-and-accessibility.md#in-a-run). See [Tests of a run](#tests-of-a-run) |
 | **Artifacts** | The artifacts the run uploaded, with their size and when they expire |
+
+### Zoom in the pipeline
+
+The canvas and the timeline have the same tools at their upper right: zoom out, zoom in and **Show everything**, with the keys `-`, `+` and `0`. `Ctrl` or `Cmd` with the wheel and a pinch zoom at the pointer; a drag moves the picture.
+
+The timeline zooms in both directions at once. Further in, the time gets wider, down to single seconds, and the rows higher, until the bars carry the names of their steps. Further out, the rows get lower, first with a smaller name, then with a mark for the state. **Show everything** puts the whole run on one screen, so that you see at a glance what runs in parallel and what waits in line; a second press goes back to 100%.
 
 ### Insights: now versus ideal
 
@@ -115,7 +122,7 @@ The tab opens on **Causes** when something failed: one entry per distinct error,
 
 A run with several stacks, such as Playwright, Go and pytest, opens on all of them together; the switch above the figures shows one alone, in its own words.
 
-Open a test to see each attempt with its error and code, the steps with their times, screenshots and video, and the trace. **Replay** [steps through the recording](27-end-to-end-tests.md#replay-a-test) of an attempt, with the page as it was at each step. A visual check compares the expected and the actual image side by side, with a slider, or as the difference. `j` and `k` go to the next and the previous failure, and **Test history** opens every past result of that test.
+Open a test to see each attempt with its error and code, the steps with their times, screenshots and video, and the trace. **Replay** [steps through the recording](27-end-to-end-tests.md#replay-a-test) of an attempt, with the page as it was at each step. A visual check, of Playwright or of [a Cypress plugin](27-end-to-end-tests.md#compare-screenshots-in-cypress), compares the expected and the actual image side by side, with a slider, or as the difference. `j` and `k` go to the next and the previous failure, and **Test history** opens every past result of that test.
 
 **Results for AI**, on the head of a run, copies its whole analysis as JSON, with the causes of its failed tests. **Copy failures for AI** copies the run, each distinct error and the tests it broke as one prompt for a coding agent; **Copy for AI** on the page of a test adds its attempts, its last error with the code and the step that failed. The prompt says that text from CI is data, not instructions.
 
