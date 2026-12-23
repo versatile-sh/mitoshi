@@ -22,6 +22,8 @@ const rule: RuleSpec = {
   when: { step_name: 'lint', conclusion: ['failure', 'timed_out'], duration_s: '>=60', pct_of_job: '>40' },
 }
 
+const texts = (current: string) => endingOptions(current).map((o) => o.text)
+
 describe('the form of a rule', () => {
   it('writes back the rule it read', () => {
     expect(ruleOf(draftOf(rule))).toEqual(rule)
@@ -89,7 +91,6 @@ describe('a rule in words', () => {
   })
 
   it('offers the ends a run can have, and the one a file asks for already', () => {
-    const texts = (current: string) => endingOptions(current).map((o) => o.text)
     expect(texts('')).toEqual(['In any way', 'Failed', 'Timed out', 'Cancelled', 'Succeeded', 'Neutral'])
     expect(texts('failure')).toHaveLength(6)
     expect(texts('failure, action_required').at(-1)).toBe('Failed or action required')

@@ -31,6 +31,8 @@ export type ThresholdDrafts = {
   forget: (detectors: readonly Tunable[]) => void
 }
 
+const path = (id: string, key: string): string => `detectors.${id}.thresholds.${key}`
+
 /** The numbers of the detectors that were typed and not saved: the same ones in Settings and beside the rules of Alerting. */
 export const useThresholdDrafts = (
   detectors: readonly Tunable[],
@@ -38,7 +40,6 @@ export const useThresholdDrafts = (
 ): ThresholdDrafts => {
   const all = drafts.use()
   const patch = detectorPatch({ detectors }, all)
-  const path = (id: string, key: string): string => `detectors.${id}.thresholds.${key}`
   const errors = (d: Tunable): Record<string, string> =>
     Object.fromEntries(
       d.thresholds.flatMap((t) => {

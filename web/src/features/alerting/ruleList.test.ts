@@ -48,7 +48,9 @@ const view: AlertingView = {
 }
 
 const shown = (query: string) =>
-  findEntries(entryGroups(view), query).map((g) => [g.title, ...g.entries.map((e) => e.id)])
+  findEntries(entryGroups(view), query).map((g) => [g.title].concat(g.entries.map((e) => e.id)))
+
+const read = (detectors: unknown) => readAlerting(Object.assign({}, view, { detectors })).detectors[0]
 
 describe('the list of what raises a finding', () => {
   it('starts with the rules of this server, then what others bring, then the detectors by category', () => {
@@ -76,8 +78,6 @@ describe('the list of what raises a finding', () => {
 })
 
 describe('readAlerting', () => {
-  const read = (detectors: unknown) => readAlerting({ ...view, detectors } as AlertingView).detectors[0]
-
   it('reads the thresholds of a detector as the settings have them', () => {
     expect(read([{ id: 'A', thresholds: [{ key: 'ratio', value: 2 }] }])?.thresholds[0]).toMatchObject({
       key: 'ratio',

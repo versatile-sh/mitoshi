@@ -8,7 +8,7 @@ export const readAlerting = (view: AlertingView): AlertingView => ({
   ...view,
   detectors: view.detectors.map((d) => ({
     ...d,
-    describes: d.describes === true,
+    describes: asRecord(d)['describes'] === true,
     thresholds: list(asRecord(d)['thresholds']).map(readThreshold),
   })),
 })
