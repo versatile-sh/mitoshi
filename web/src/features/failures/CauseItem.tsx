@@ -1,6 +1,6 @@
 import { memo, useId, useState, type ReactNode } from 'react'
 import { linkTo } from '../../app/address'
-import { href, runHref } from '../../app/route'
+import { href } from '../../app/route'
 import { plural, relative } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
@@ -26,6 +26,7 @@ import {
   causeName,
   failKindLabel,
   failKindTone,
+  failuresOf,
   fileInRepo,
   runKey,
   type CauseRow,
@@ -132,7 +133,7 @@ const RunRows = ({ c, now }: { c: CauseRow; now: number }) => {
           <li key={runKey(r)}>
             <ClipLink
               className="row-link"
-              to={runHref({ repo: r.run.repo, id: r.run.id, attempt: r.run.attempt }, { tab: 'failures' })}
+              to={failuresOf(r.run)}
               tip={
                 <span className="ln-tip">
                   <span>{runName(r.run)}</span>
@@ -217,7 +218,7 @@ export const CauseItem = memo(({ c, one = false, defaultOpen = false }: CauseIte
   }
   return (
     <li className="ins cause">
-      <h3 className="ins-title">
+      <h3 className="ins-title" data-context={newest ? failuresOf(newest.run) : undefined}>
         <Tooltip title={cause.title} disabled={open}>
           {(bind) => (
             <button
