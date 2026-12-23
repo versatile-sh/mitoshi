@@ -9,6 +9,7 @@ const cause = (over: Partial<Cause> = {}): Cause => ({
   id: 'c1',
   framework: 'playwright',
   message: 'expect(locator).toBeVisible() failed',
+  own: {},
   age: 'new',
   more: 0,
   tests: [
@@ -46,6 +47,32 @@ describe('causesForAI', () => {
     expect(second).toContain(
       '- Cart › adds (tests/cart.spec.ts): flaky (it failed, then passed on a retry of the same run)',
     )
+  })
+
+  it('gives a test whose error says something else its own words', () => {
+    const [first] = cause().tests
+    const other = e2eTest({
+      id: 'b',
+      title_path: ['Cart', 'adds'],
+      spec: 'a.ts',
+      line: 0,
+      project: '',
+      outcome: 'failed',
+    })
+    const text = causesForAI(
+      [
+        cause({
+          message: 'expected 5 to be 6',
+          own: { b: 'expected 4 to be 6\nin a.ts' },
+          tests: [first!, other],
+        }),
+      ],
+      [tool],
+      { repo: 'o/r' },
+      page,
+    )
+    expect(text).toMatch(/\n- Cart › adds \(a\.ts\): failed.*, expected 4 to be 6 in a\.ts$/)
+    expect(text.match(/expected 5 to be 6/g)).toHaveLength(1)
   })
 
   it('says so when the tests failed without a message', () => {

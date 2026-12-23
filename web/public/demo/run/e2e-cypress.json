@@ -219,8 +219,8 @@
    "failure_groups": [
     {
      "id": "6ca223b12faca12d",
-     "rule": 2,
-     "message": "AssertionError: Timed out retrying after <duration>: expected '<img.avatar>' to have attribute 'src'",
+     "rule": 3,
+     "message": "AssertionError: Timed out retrying after 4000ms: expected '<img.avatar>' to have attribute 'src'",
      "count": 1,
      "tests": [
       "d878d56625f0375c46785f8a2136db04"
@@ -229,8 +229,8 @@
     },
     {
      "id": "96c3720aa60ee675",
-     "rule": 2,
-     "message": "Image was 3.71% different from saved snapshot with <n> different pixels.\nSnapshot: shows the new prices",
+     "rule": 3,
+     "message": "Image was 3.71% different from saved snapshot with 37990 different pixels.\nSnapshot: shows the new prices",
      "count": 1,
      "tests": [
       "7d5ac5fdf4f8a6699862a8ba36847f05"
@@ -239,8 +239,8 @@
     },
     {
      "id": "e2eafb7476138866",
-     "rule": 2,
-     "message": "The 'home' image is different. Threshold limit of '0.01' exceeded: '0.<n>'",
+     "rule": 3,
+     "message": "The 'home' image is different. Threshold limit of '0.01' exceeded: '0.037'",
      "count": 1,
      "tests": [
       "54cbd51f5e90328ae67f1f275cbe5471"

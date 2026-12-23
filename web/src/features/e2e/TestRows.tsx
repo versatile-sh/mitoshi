@@ -165,7 +165,7 @@ const CauseName = ({ message }: { message: string }) => {
 
 const NO_MESSAGE = 'Failed without an error message'
 
-/** The causes of a run: a cause with one test is that test with its error under it, and one with many is the error once with the tests it broke under it. */
+/** The causes of a run: a cause with one test is that test with its error under it, and one with many is the error of the first with the tests it broke under it, each with its own text where that differs. */
 export const CauseRows = ({ causes, ...link }: { causes: readonly Cause[] } & Listed) => {
   const [whole, setWhole] = useState<ReadonlySet<string>>(new Set())
   const { parts, rows } = causesInPage(causes, whole)
@@ -201,7 +201,7 @@ export const CauseRows = ({ causes, ...link }: { causes: readonly Cause[] } & Li
                   key={t.id}
                   test={plain(t)}
                   places={places}
-                  {...(shared ? { age: c.age } : { error: c.message || NO_MESSAGE })}
+                  {...(shared ? { age: c.age, error: c.own[t.id] } : { error: c.message || NO_MESSAGE })}
                   {...link}
                 />
               ))}

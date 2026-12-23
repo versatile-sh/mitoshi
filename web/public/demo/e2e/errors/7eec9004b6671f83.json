@@ -2,11 +2,11 @@
  "error": {
   "repo": "versatile-sh/vtc",
   "id": "7eec9004b6671f83",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "playwright"
   ],
-  "message": "TimeoutError: locator.click: Timeout <duration> exceeded.\nwaiting for getByRole('button', { name: 'Apply' })",
+  "message": "TimeoutError: locator.click: Timeout 5000ms exceeded.\nwaiting for getByRole('button', { name: 'Apply' })",
   "count": 17,
   "tests": 2,
   "runs": 7,

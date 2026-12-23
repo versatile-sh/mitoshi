@@ -2,11 +2,11 @@
  "error": {
   "repo": "versatile-sh/vtc",
   "id": "7243b9e1dd437a2a",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "vitest"
   ],
-  "message": "AssertionError: expected \u003cvalue\u003e to be 2 // Object.is equality\nin totals.test.ts",
+  "message": "AssertionError: expected 3 to be 2 // Object.is equality",
   "count": 1,
   "tests": 1,
   "runs": 1,

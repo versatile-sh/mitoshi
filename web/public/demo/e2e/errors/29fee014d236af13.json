@@ -2,11 +2,11 @@
  "error": {
   "repo": "versatile-sh/vtc",
   "id": "29fee014d236af13",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "go"
   ],
-  "message": "waited \u003cduration\u003e before the second try, want at most \u003cduration\u003e",
+  "message": "waited 1.02s before the second try, want at most 1s",
   "count": 7,
   "tests": 1,
   "runs": 7,

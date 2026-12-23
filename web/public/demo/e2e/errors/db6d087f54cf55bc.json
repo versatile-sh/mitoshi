@@ -2,11 +2,11 @@
  "error": {
   "repo": "versatile-sh/shinsoku",
   "id": "db6d087f54cf55bc",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "cypress"
   ],
-  "message": "AssertionError: Timed out retrying after <duration>: Expected to find element: `[data-test=result]`, but never found it.",
+  "message": "AssertionError: Timed out retrying after 4000ms: Expected to find element: `[data-test=result]`, but never found it.",
   "count": 17,
   "tests": 2,
   "runs": 7,
