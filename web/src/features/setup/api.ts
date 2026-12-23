@@ -10,12 +10,12 @@ import {
 } from './read'
 
 /** `GET`: where the server is in the first-run setup; answers with the setup state for the token on the link. */
-export const SETUP_STATE_PATH = 'setup'
+export const SETUP_STATE_PATH = '/setup'
 
 /** `POST`: asks the server for the GitHub App manifest of the chosen owner. */
-export const SETUP_MANIFEST_PATH = 'api/setup/manifest'
+export const SETUP_MANIFEST_PATH = '/api/setup/manifest'
 
-const DEMO_STATE_PATH = 'demo/setup.json'
+const DEMO_STATE_PATH = '/demo/setup.json'
 
 export type ManifestRequest = { token: string; ownerType: OwnerType; owner: string }
 

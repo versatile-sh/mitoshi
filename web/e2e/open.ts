@@ -39,8 +39,15 @@ export const settle = async (page: Page) => {
   )
 }
 
+/** The address of a page of the demo; `query` is what it has in common with every page, such as a time range. */
+export const at = (hash: string, query = ''): string =>
+  `/?${['demo', query].filter(Boolean).join('&')}${hash}`
+
+/** What the address bar says about the page on screen. */
+export const hashOf = (page: Page) => page.evaluate(() => location.hash)
+
 /** Opens an address of the demo and waits for it to settle. */
 export const open = async (page: Page, hash: string, query?: string) => {
-  await page.goto(`/?demo${query ? `&${query}` : ''}${hash}`)
+  await page.goto(at(hash, query))
   await settle(page)
 }
