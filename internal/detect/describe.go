@@ -34,7 +34,7 @@ type ThresholdInfo struct {
 }
 
 // DetectorInfo describes one catalog detector and its tunables, with MinSavingKey first.
-// Samples marks one that reads the samples of the runner, Describes one that says something about every run and not only about those that stand out.
+// Samples marks one that reads the samples of the runner, Describes one that says something about every run and not only about those that stand out, and Fixed says what one without a number to set goes by.
 type DetectorInfo struct {
 	ID         string          `json:"id"`
 	Name       string          `json:"name"`
@@ -42,6 +42,7 @@ type DetectorInfo struct {
 	Summary    string          `json:"summary"`
 	Samples    bool            `json:"samples,omitempty"`
 	Describes  bool            `json:"describes,omitempty"`
+	Fixed      string          `json:"fixed,omitempty"`
 	Thresholds []ThresholdInfo `json:"thresholds"`
 }
 
@@ -115,6 +116,22 @@ var abouts = map[string]about{
 	"VTC001":  {CategoryDuration, "vtc hint", "Reports the bottlenecks vtc found in its own run, read from the run records of the sampler artifact.", true, nil},
 }
 
+var fixed = map[string]string{
+	"PAR002":  "Every run has such a chain, and this detector only names it.",
+	"RES002":  "Its limit is two samples in a row with the CPU at 90% or more, or with work that waits for the CPU 20% of the time.",
+	"RES003":  "Its limit is two samples in a row with the memory at 90% or more, or with work that waits for memory 10% of the time. A process killed for lack of memory always counts.",
+	"RES004":  "Its limit is two samples in a row in which the step waits for disk or network 20% of the time.",
+	"FAIL001": "Every failed test counts, except one in quarantine. One that passed on a re-run is a flaky failure.",
+	"FAIL002": "Every lint error it finds counts.",
+	"FAIL003": "Every build error it finds counts.",
+	"FAIL004": "Every failure of this kind counts.",
+	"FAIL005": "Every failure of this kind counts.",
+	"FAIL006": "Every failure of this kind counts.",
+	"FAIL007": "Every failure that passed on a re-run counts, except of a test in quarantine.",
+	"OPS001":  "Every delivery that failed counts, and so does an event that started no run within 10 minutes.",
+	"OPS002":  "Its limit is 10 minutes of waiting for a runner.",
+}
+
 func aboutOf(id string) about {
 	if a, ok := abouts[id]; ok {
 		return a
@@ -176,7 +193,7 @@ func DescribeOne(id string) DetectorInfo {
 	a := aboutOf(id)
 	floor := savingScale.info(MinSavingKey)
 	floor.Max, floor.Idle = 1e9, !a.saves
-	out := DetectorInfo{ID: id, Name: a.name, Category: a.category, Summary: a.summary, Describes: id == "PAR002" || id == "CST001", Thresholds: []ThresholdInfo{floor}}
+	out := DetectorInfo{ID: id, Name: a.name, Category: a.category, Summary: a.summary, Describes: id == "PAR002" || id == "CST001", Fixed: fixed[id], Thresholds: []ThresholdInfo{floor}}
 	for _, t := range tunables[id] {
 		s, ok := a.scales[t.key]
 		if !ok {

@@ -32,6 +32,8 @@ type ChartProps = {
   onFilter: (next: Partial<FailFilter>) => void
 }
 
+type MostProps = Omit<ChartProps, 'runs'> & { toOf?: (id: string) => string }
+
 /** The failed runs of the page by day and kind, or by the hour of the week they happen at. */
 export const OverTime = ({ runs, rows, filter, loading, room, onFilter }: ChartProps) => {
   const time = useTimeRange()
@@ -105,8 +107,8 @@ export const OverTime = ({ runs, rows, filter, loading, room, onFilter }: ChartP
   )
 }
 
-/** The jobs, steps or tests behind most of the failed runs of the page. */
-export const Most = ({ rows, filter, loading, room, onFilter }: ChartProps) => {
+/** The jobs, steps or tests behind most of the failed runs. A tick filters the page; with `toOf` each is a link instead. */
+export const Most = ({ rows, filter, loading, room, onFilter, toOf }: MostProps) => {
   const { timezone } = usePrefs()
   const ranked = useMemo(
     () => mostOf(filterRows(rows, filter, timezone, 'most'), filter.by),
@@ -149,7 +151,7 @@ export const Most = ({ rows, filter, loading, room, onFilter }: ChartProps) => {
         <RankBars
           label={`Failed runs by ${noun}`}
           kind="count"
-          rows={drawn}
+          rows={toOf ? drawn.map((r) => Object.assign({ to: toOf(r.id) }, r)) : drawn}
           picked={filter.most ? [filter.most] : []}
           onPick={(id) => onFilter({ most: id === filter.most ? '' : id })}
         />

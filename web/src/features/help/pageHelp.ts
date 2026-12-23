@@ -612,20 +612,46 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   },
   access: {
     title: 'Access',
-    summary: 'Who may read which repository (team server, administrators).',
+    summary: 'Who is signed in, who gets which role, and the accounts and tokens of machines.',
     panels: [
-      { name: 'Roles', text: 'The roles the policy defines.' },
       {
-        name: 'Rules',
-        text: 'Which role may do what on which repository. Without a rule every request is denied.',
+        name: 'Signed in now',
+        text: 'Every person with their role and the line it came from. A sign-out ends all of their sessions at once.',
+      },
+      {
+        name: 'Who may read what',
+        text: 'Each line gives a role to a team, an organization, a group or an email domain. GitHub and the policy still have to agree.',
+      },
+      {
+        name: 'Check a person',
+        text: 'The role somebody would get and what they may do in a repository, before they ever sign in.',
+      },
+      {
+        name: 'Service accounts',
+        text: 'A name for a script or a robot, with a role and tokens of its own. Its tokens never do more than the role.',
+      },
+      {
+        name: 'Erase',
+        text: 'Counts what is kept about a person, a repository or an organization, and deletes it once you typed its name.',
       },
     ],
   },
   audit: {
     title: 'Audit log',
-    summary: 'Who read what and who signed in (team server, administrators).',
+    summary: 'Who did what on this server, day by day, for administrators and auditors.',
     panels: [
-      { name: 'Events', text: 'Decisions and sign-ins, newest first. Search by text or pick a kind.' },
+      {
+        name: 'Events',
+        text: 'One sentence for each thing that was done, the newest first. The same thing done again within ten minutes stands on one line. A line opens on the person, the action, the target and the hash, each with a button that copies it.',
+      },
+      {
+        name: 'Filter',
+        text: 'By who did it, what they did, to which repository or setting, the answer and the days. Reading the log is an event too, so it waits for Show.',
+      },
+      {
+        name: 'Nothing was changed',
+        text: 'Every entry holds the hash of the one before it. The foot says whether they still fit together, and downloads what the filter shows.',
+      },
     ],
   },
   settings: {
@@ -657,18 +683,33 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   },
   policy: {
     title: 'Policy',
-    summary: 'The access policy of this server: roles and the rules that grant them.',
+    summary: 'The rules this server decides by. They stand in its policy file and are read here.',
     panels: [
       {
-        name: 'Rules',
-        text: 'Which role may do what on which repository. Without a rule every request is denied.',
+        name: 'Ask the policy',
+        text: 'What it would answer for a person and a repository, also made up ones, and which rule decides.',
       },
+      {
+        name: 'Rules',
+        text: 'Who may do what, and where. A rule that refuses wins over all that allow, and what no rule allows is refused.',
+      },
+      { name: 'Roles', text: 'What each role may do, and which groups of the sign-in provider give it.' },
     ],
   },
   compliance: {
     title: 'Compliance',
-    summary: 'The controls that apply to this server and whether each one holds.',
-    panels: [{ name: 'Controls', text: 'Each control with its current status and the evidence behind it.' }],
+    summary: 'What this server was built from, for a person who has to approve it.',
+    panels: [
+      {
+        name: 'This build',
+        text: 'Its version, its commit and whether a signed statement says how it was built.',
+      },
+      {
+        name: 'What is inside',
+        text: 'The list of parts (SBOM) a release carries, their licences, and every library with its version.',
+      },
+      { name: 'Check it yourself', text: 'The documents a reviewer asks for, and how to verify a release.' },
+    ],
   },
   integrations: {
     title: 'Integrations',

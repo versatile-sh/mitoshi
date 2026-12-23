@@ -11,7 +11,7 @@ const costWindowApi = api.injectEndpoints({
       transformResponse: readCostWindow,
       providesTags: ['Live'],
     }),
-    costMonth: b.query<CostMonth, { org: string }>({
+    costMonth: b.query<CostMonth, { org: string; repo?: string }>({
       query: (params) => ({ path: 'cost/month', params }),
       transformResponse: readCostMonth,
       providesTags: ['Live'],
@@ -25,9 +25,9 @@ const noCostYet = (w: CostWindow): boolean => w.reads.pending + w.coverage.pendi
 
 const noMonthYet = (m: CostMonth): boolean => m.reads.pending + m.coverage.pending > 0 && m.soFar === 0
 
-/** What every run of the selected range cost, by day. */
-export const useCostWindow = () => {
-  const arg = useWindowArg()
+/** What every run of the selected range cost, by day, or every run of one repository. */
+export const useCostWindow = (repo?: string) => {
+  const arg = useWindowArg(repo)
   const { options, report } = usePending()
   const result = useCostWindowQuery(arg, options)
   const d = result.data
@@ -35,11 +35,11 @@ export const useCostWindow = () => {
   return { ...untilRead(result, noCostYet), arg }
 }
 
-/** The calendar month so far, its forecast and its budget. */
-export const useCostMonth = () => {
+/** The calendar month so far, its forecast and its budget, or those of one repository. */
+export const useCostMonth = (repo?: string) => {
   const org = useActiveOrg()
   const { options, report } = usePending()
-  const result = useCostMonthQuery({ org }, options)
+  const result = useCostMonthQuery({ org, ...(repo ? { repo } : {}) }, options)
   report((result.data?.reads.pending ?? 0) + (result.data?.coverage.pending ?? 0))
   return untilRead(result, noMonthYet)
 }

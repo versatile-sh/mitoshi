@@ -62,6 +62,10 @@ export const branchName = (c: Pick<RunComparison, 'base_branch'>): string =>
 export const groupInfo = (id: GroupId, c: Pick<RunComparison, 'base_branch'>): string =>
   info[id](branchName(c))
 
+/** The branch that the tests of a tool were compared with; empty when the tool has no base there. */
+export const baseOf = (c: Pick<RunComparison, 'base_branch' | 'runs'>, framework: Framework): string =>
+  c.runs.some((t) => t.framework === framework && t.base) ? c.base_branch : ''
+
 /** The base run by name, `main #1116`, or the branch alone when the number is not known. */
 export const baseName = (c: Pick<RunComparison, 'base_branch'>, base: CompareBase): string =>
   base.run_number > 0 ? `${branchName(c)} #${base.run_number}` : branchName(c)

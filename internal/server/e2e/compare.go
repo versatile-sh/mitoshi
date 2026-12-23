@@ -62,10 +62,7 @@ func (s *Service) target(ctx context.Context, run model.Run) e2ebase.Target {
 	return t
 }
 
-func (s *Service) earlier(ctx context.Context, run model.Run, to *e2ebase.Target, tests []string) ([]model.E2ETestFact, error) {
-	if to == nil {
-		to = new(s.target(ctx, run))
-	}
+func (s *Service) earlier(ctx context.Context, run model.Run, to e2ebase.Target, tests []string) ([]model.E2ETestFact, error) {
 	w := to.Window(run)
 	w.Workflow, w.Tests, w.Runs, w.Whole = run.Workflow, tests, compareRuns, true
 	own, _, err := s.store.E2EFacts(ctx, run.Repo, w)
@@ -78,6 +75,19 @@ func (s *Service) earlier(ctx context.Context, run model.Run, to *e2ebase.Target
 	}
 	other, _, err := s.store.E2EFacts(ctx, run.Repo, w)
 	return append(own, other...), err
+}
+
+func (s *Service) comparedWith(ctx context.Context, run model.Run, to e2ebase.Target, facts []model.E2ETestFact) (string, error) {
+	if len(facts) > 0 {
+		return to.Branch, nil
+	}
+	w := to.Window(run)
+	w.Runs = 1
+	runs, _, err := s.store.E2ERuns(ctx, run.Repo, w)
+	if err != nil || len(runs) == 0 {
+		return "", err
+	}
+	return to.Branch, nil
 }
 
 func (s *Service) changes(ctx context.Context, repo string, pull int) *e2estats.Changes {
@@ -118,7 +128,7 @@ func (s *Service) Compare(ctx context.Context, run model.Run) (model.E2EComparis
 		return model.E2EComparison{}, late(ctx, err)
 	}
 	run, rep = f.Inspect(ctx, run, rep, rep.Runs...)
-	if err := s.annotate(ctx, run, &to, e2ebase.TestsOf(rep)); err != nil {
+	if _, err := s.annotate(ctx, run, &to, e2ebase.TestsOf(rep)); err != nil {
 		return model.E2EComparison{}, late(ctx, err)
 	}
 	out := e2ebase.Compare(run, rep, to, bases, s.changes(ctx, run.Repo, to.Pull))

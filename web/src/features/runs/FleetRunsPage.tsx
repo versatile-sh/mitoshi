@@ -65,7 +65,7 @@ export const Rows = ({ waiting, runs, inRange, all, unreachable, failure, onRetr
       ) : all.length > 0 ? (
         <GuidedEmpty
           title="No run matches the filters"
-          why="No run in the selected time range fits this search, status and variables."
+          why="No run in the selected time range fits this search, status and filters."
           action={{ kind: 'button', label: 'Clear the filters', onClick: onClear }}
         />
       ) : (
@@ -96,9 +96,9 @@ export const FleetRunsPage = () => {
     if (asked.length === 0)
       return (
         <GuidedEmpty
-          title="No repository matches the variables"
-          why="The repository variable excludes every followed repository."
-          action={{ kind: 'button', label: 'Clear the variables', onClick: clearVariables }}
+          title="No repository matches the filters"
+          why="The repository filter leaves out every followed repository."
+          action={{ kind: 'button', label: 'Clear the filters', onClick: clearVariables }}
         />
       )
     return (

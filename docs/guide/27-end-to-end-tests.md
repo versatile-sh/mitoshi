@@ -424,7 +424,7 @@ A test has pictures only when the test tool saved them, and the lists mark each 
 | Flaky | It failed and then passed in the same run. The same test in two shards or two browsers is never flaky for that |
 | Mixed | It failed and passed in different runs, or run attempts, of one commit. A separate sign from flaky |
 | Not run | It was planned and never executed, for example because a hook failed or the run stopped. Not the same as skipped. A spec file that a shard never started, because vtc stopped after `max-failures`, is listed as not run with that reason; its tests are not known, so they are in no total |
-| New, known, unknown | The newest earlier result of this test on the base branch passed, failed, or does not exist |
+| New, Known, Not on main | The newest earlier result of this test on the base branch, here `main`, passed, failed, or does not exist. While that branch has no results at all, a failure has none of the three |
 | Broken | At least the last two runs on the base branch failed after one that passed |
 | Quarantined | It failed, and somebody took it out of the verdict: the failure is shown and counted, and turns nothing red. **Quarantine ended** marks one whose last day is over, so its failure counts again |
 

@@ -26,12 +26,14 @@ export type CellProps = PanelSizing & {
   body?: 'tile' | 'list' | 'chart'
   stale?: boolean
   busy?: boolean
+  /** A bar under the body that stays in view: what is so now, and what can be done about it. */
+  foot?: ReactNode
   children: ReactNode
   id?: string
 }
 
 export const Cell = ({
-  title,
+  title: named,
   meta,
   metaReserve,
   info,
@@ -47,12 +49,14 @@ export const Cell = ({
   body,
   stale,
   busy,
+  foot,
   children,
   id: own,
 }: CellProps) => {
   const ref = useRef<HTMLElement>(null)
   const place = usePanelPlace()
   const id = place?.id ?? own
+  const title = place?.title ?? named
   const linked = id !== undefined && panelParam() === id
   const large = useLarge(place ? undefined : id)
   useEffect(() => {
@@ -81,6 +85,7 @@ export const Cell = ({
         id={id}
         title={title}
         about={place?.about}
+        leavesOut={place?.leavesOut}
         info={info}
         meta={meta}
         metaReserve={metaReserve}
@@ -99,6 +104,7 @@ export const Cell = ({
         stale={stale ?? false}
       />
       <div className={body ? `cell-body cell-body-${body}` : 'cell-body'}>{children}</div>
+      {foot}
     </section>
   )
 }

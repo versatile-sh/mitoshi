@@ -248,7 +248,8 @@ func (s *Service) report(ctx context.Context, run model.Run) (model.E2ERunReport
 	if err != nil {
 		return model.E2ERunReport{}, nil, err
 	}
-	return rep, rec, s.annotate(ctx, run, nil, e2ebase.TestsOf(rep))
+	rep.BaseBranch, err = s.annotate(ctx, run, nil, e2ebase.TestsOf(rep))
+	return rep, rec, err
 }
 
 func (s *Service) raw(ctx context.Context, run model.Run) (model.E2ERunReport, error) {
@@ -286,7 +287,7 @@ func (s *Service) recorded(ctx context.Context, run model.Run) (model.E2ERunRepo
 	return rep, rec, nil
 }
 
-func (s *Service) annotate(ctx context.Context, run model.Run, to *e2ebase.Target, tests []*model.E2ETest) error {
+func (s *Service) annotate(ctx context.Context, run model.Run, to *e2ebase.Target, tests []*model.E2ETest) (branch string, err error) {
 	var failed, all []string
 	for _, t := range tests {
 		all = append(all, t.ID)
@@ -295,10 +296,15 @@ func (s *Service) annotate(ctx context.Context, run model.Run, to *e2ebase.Targe
 		}
 	}
 	var base, commit []model.E2ETestFact
-	var err error
 	if s.store != nil && len(failed) > 0 {
-		if base, err = s.earlier(ctx, run, to, failed); err != nil {
-			return err
+		if to == nil {
+			to = new(s.target(ctx, run))
+		}
+		if base, err = s.earlier(ctx, run, *to, failed); err != nil {
+			return "", err
+		}
+		if branch, err = s.comparedWith(ctx, run, *to, base); err != nil {
+			return "", err
 		}
 	}
 	if s.store != nil && len(all) > 0 && run.SHA != "" {
@@ -307,12 +313,12 @@ func (s *Service) annotate(ctx context.Context, run model.Run, to *e2ebase.Targe
 			w.Tests = all
 		}
 		if commit, _, err = s.store.E2EFacts(ctx, run.Repo, w); err != nil {
-			return err
+			return "", err
 		}
 	}
 	e2estats.Annotate(run.RunRef, tests, base, commit)
 	s.quarantine(ctx, run.Repo).Mark(tests)
-	return nil
+	return branch, nil
 }
 
 func (s *Service) detail(ctx context.Context, run model.Run, id string) (model.E2ETestDetail, bool, error) {
@@ -333,7 +339,7 @@ func (s *Service) Test(ctx context.Context, run model.Run, id string) (model.E2E
 	if err != nil || !ok {
 		return model.E2ETestDetail{}, false, err
 	}
-	if err := s.annotate(ctx, run, nil, []*model.E2ETest{&d.Test}); err != nil {
+	if _, err := s.annotate(ctx, run, nil, []*model.E2ETest{&d.Test}); err != nil {
 		return model.E2ETestDetail{}, false, err
 	}
 	d.Attempts, d.SpecMedia = slices.Clone(d.Attempts), s.present(d.SpecMedia)

@@ -157,6 +157,21 @@
 .search-field input::placeholder {
   color: var(--muted);
 }
+.search-field input::-webkit-search-cancel-button {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 45%, currentcolor 45% 55%, transparent 55%) center / 0.625rem 0.625rem
+      no-repeat,
+    linear-gradient(-45deg, transparent 45%, currentcolor 45% 55%, transparent 55%) center / 0.625rem 0.625rem
+      no-repeat;
+  color: var(--muted);
+  cursor: pointer;
+}
+.search-field input::-webkit-search-cancel-button:hover {
+  color: var(--fg);
+}
 .search-trigger {
   font-family: inherit;
   text-align: start;
@@ -608,6 +623,9 @@
     z-index: var(--z-sticky);
     background: var(--canvas);
   }
+  .shell-content:has(> .page > .page-bars > .section-tabs) {
+    scroll-padding-block-start: calc(var(--control-height) + var(--space-3));
+  }
   .head-name:not(.is-short) {
     position: static;
     inline-size: auto;
@@ -864,6 +882,13 @@ h1.page-title {
 }
 .toolbar .segmented {
   max-inline-size: 100%;
+}
+@media (min-width: 48.01rem) {
+  .toolbar > .search-field {
+    flex: 1 1 10rem;
+    min-inline-size: 8rem;
+    max-inline-size: var(--search-width);
+  }
 }
 .cell-actions:has(.toolbar) {
   flex: 1 1 auto;

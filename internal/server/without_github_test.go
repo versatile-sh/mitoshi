@@ -331,6 +331,53 @@ func TestAnAuditorNeedsNoGitHubWhenTheBindingSaysSo(t *testing.T) {
 	}
 }
 
+func TestTheLogNamesWhoHasOnlyAnID(t *testing.T) {
+	t.Parallel()
+	f := newOpenFixture(t, testersOpenWeb,
+		rbac.Binding{Provider: auth.LegacyIDPID, Group: "platform", Role: "admin"},
+		rbac.Binding{Provider: auth.LegacyIDPID, Group: "audit", Role: "auditor", WithoutGitHub: true})
+	tess, _ := f.arrive(t, "tess", "testers")
+	admin := f.signIn(t, "ada", []string{"platform"}, "ada")
+	auditor, _ := f.arrive(t, "otto", "audit")
+	f.status(t, tess, map[string]int{"/api/runs?repo=o/web": http.StatusOK})
+	seen := func(c *http.Cookie, actor string) string {
+		t.Helper()
+		rec := f.get("/api/admin/audit?tenant=o&action=read_runs&actor="+actor, c)
+		var page struct {
+			Entries []struct{ Actor, Name string }
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &page); rec.Code != http.StatusOK || err != nil {
+			t.Fatalf("audit = %d %s", rec.Code, rec.Body)
+		}
+		return fmt.Sprint(page.Entries)
+	}
+	for _, tc := range []struct {
+		who         string
+		reader      *http.Cookie
+		actor, want string
+	}{
+		{"an administrator reads the address", admin, "tess", "[{tess tess@corp.example}]"},
+		{"an administrator finds it", admin, "TESS@corp", "[{tess tess@corp.example}]"},
+		{"an auditor reads the id alone", auditor, "tess", "[{tess }]"},
+		{"an auditor cannot search for the address", auditor, "tess@corp", "[]"},
+	} {
+		if got := seen(tc.reader, tc.actor); got != tc.want {
+			t.Errorf("%s: %s, want %s", tc.who, got, tc.want)
+		}
+	}
+	for name, c := range map[string]struct {
+		query, want string
+	}{
+		"holds what the page shows": {"&actor=tess@corp", "tess,read_runs"},
+		"never holds the address":   {"", "tess,read_runs"},
+	} {
+		rec := f.get("/api/admin/audit/export?tenant=o&action=read_runs"+c.query, admin)
+		if body := rec.Body.String(); rec.Code != http.StatusOK || !strings.Contains(body, c.want) || strings.Contains(body, "corp.example") {
+			t.Errorf("the export %s: %d %s", name, rec.Code, body)
+		}
+	}
+}
+
 func (f *openFixture) putBindings(c *http.Cookie, list ...rbac.Binding) *httptest.ResponseRecorder {
 	body, _ := json.Marshal(map[string]any{"bindings": list})
 	return do(f.h, http.MethodPut, "/api/admin/access/bindings", func(r *http.Request) {

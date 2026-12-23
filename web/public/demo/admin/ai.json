@@ -2,10 +2,14 @@
   "tenant": "",
   "version": 1,
   "setting": {
-    "enabled": false,
-    "provider": "",
-    "model": "",
-    "classes": [],
+    "enabled": true,
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5",
+    "classes": [
+      "run_metadata",
+      "findings",
+      "diagnostics"
+    ],
     "budgets": {
       "user_day_micro_usd": 0,
       "tenant_day_micro_usd": 0
@@ -17,17 +21,26 @@
     "enabled": true,
     "providers": [
       {
-        "id": "local",
-        "kind": "ollama",
-        "locality": "local",
+        "id": "anthropic",
+        "kind": "anthropic",
+        "locality": "external",
         "models": [
-          "llama3.1"
+          "claude-sonnet-5-5",
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "id": "cluster",
+        "kind": "openai_compat",
+        "locality": "private",
+        "models": [
+          "qwen3-coder"
         ]
       }
     ],
     "default": {
-      "provider": "local",
-      "model": "llama3.1"
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5"
     },
     "budgets": {
       "user_day_micro_usd": 2000000,
@@ -43,7 +56,10 @@
   },
   "classes": [
     "run_metadata",
-    "job_logs"
+    "findings",
+    "diagnostics",
+    "log_excerpts",
+    "samples"
   ],
   "retention_days": {
     "default": 30,

@@ -1,237 +1,167 @@
-import { useState, type FormEvent } from 'react'
-import {
-  Badge,
-  Button,
-  Cell,
-  ChipList,
-  ErrorState,
-  NoAccess,
-  Page,
-  SelectField,
-  Skeleton,
-  Table,
-  TextField,
-} from '../../ui'
+import { useState } from 'react'
+import { href } from '../../app/route'
+import { plural } from '../../lib/format'
 import { isNotFound } from '../../lib/problem'
-import { usePolicyCheckMutation, usePolicyViewQuery } from './api'
-import {
-  checkBody,
-  policyActions,
-  type CheckInput,
-  type CheckResult,
-  type PolicyRuleView,
-  type PolicyView,
-} from './governance'
+import { sessionOf } from '../../shell/session'
+import { useConfig } from '../../app/config'
+import { Badge, Button, RouteLink, SearchField } from '../../ui'
+import { actionsText, actionText, roleMay, roleName, roleTone } from '../access/words'
+import { openHelp } from '../help/helpStore'
+import { useLock } from '../settings/lock'
+import { Notice } from '../settings/Notice'
+import { Fact } from '../settings/Setting'
+import { Group, Sheet } from '../settings/Sheet'
+import { usePolicyViewQuery } from './api'
+import { rulesNamed, type PolicyRuleView, type PolicyView } from './governance'
+import { TryPolicy } from './TryPolicy'
 import './policy.css'
-import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
-const Rules = ({ rules }: { rules: PolicyRuleView[] }) =>
-  rules.length === 0 ? (
-    <GuidedEmpty
-      title="No rules"
-      why="Without a rule every request is denied."
-      action={docsAction('AUTHZ.md', 'Read how rules work', '#policy-file')}
-    />
-  ) : (
-    <Table sticky="wide">
-      <thead>
-        <tr>
-          <th scope="col">Order</th>
-          <th scope="col">Rule</th>
-          <th scope="col">Effect</th>
-          <th scope="col">Subject</th>
-          <th scope="col">Resource</th>
-          <th scope="col">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rules.map((r, i) => (
-          <tr key={r.id} className="pol-top">
-            <td className="mono">{i + 1}</td>
-            <td className="mono">{r.id}</td>
-            <td>
-              <Badge tone={r.effect === 'deny' ? 'danger' : 'ok'}>{r.effect}</Badge>
-            </td>
-            <td>
-              <ChipList values={r.subject} empty="Any" />
-            </td>
-            <td>
-              <ChipList values={r.resource} empty="Any" />
-            </td>
-            <td>
-              <ChipList
-                values={r.actions}
-                empty={r.effect === 'deny' ? 'All actions' : 'Actions of the roles'}
-              />
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </Table>
-  )
+const SEARCH_FROM = 8
 
-const Roles = ({ policy }: { policy: PolicyView }) =>
-  policy.roles.length === 0 ? (
-    <GuidedEmpty
-      title="No roles"
-      why="The policy maps no group to a role."
-      action={docsAction('AUTHZ.md', 'Read how roles work', '#policy-file')}
-    />
-  ) : (
-    <Table>
-      <thead>
-        <tr>
-          <th scope="col">Role</th>
-          <th scope="col">Identity groups</th>
-          <th scope="col">Grants</th>
-        </tr>
-      </thead>
-      <tbody>
-        {policy.roles.map((r) => (
-          <tr key={r.name} className="pol-top">
-            <td className="mono">{r.name}</td>
-            <td>
-              <ChipList values={r.groups} empty="No group maps here" />
-            </td>
-            <td>
-              <ChipList values={r.grants} empty="Nothing" />
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </Table>
-  )
+const ReadHow = ({ children }: { children: string }) => (
+  <Button
+    variant="ghost"
+    className="st-back"
+    onClick={() => openHelp({ view: 'guide', guide: '07-auth-and-access' })}
+  >
+    {children}
+  </Button>
+)
 
-const initial: CheckInput = {
-  login: '',
-  email: '',
-  groups: '',
-  action: 'read_runs',
-  owner: '',
-  name: '',
-  topics: '',
-  visibility: 'private',
-}
-
-const Verdict = ({ result }: { result: CheckResult }) => (
-  <div className="pol-verdict" role="status">
-    <Badge tone={result.allow ? 'ok' : 'danger'}>{result.allow ? 'Allowed' : 'Denied'}</Badge>
-    <span>
-      by <span className="mono">{result.rule}</span>
-      {result.reason ? <span className="muted"> · {result.reason}</span> : null}
-    </span>
-    {result.roles.length > 0 ? (
-      <span className="muted">
-        roles from groups: <span className="mono">{result.roles.join(', ')}</span>
-      </span>
-    ) : null}
-    {result.matched ? (
-      <span className="muted">
-        matched rule: {result.matched.effect}, subject {result.matched.subject.join('; ') || 'any'}
-      </span>
-    ) : null}
+const Conditions = ({ label, all, none }: { label: string; all: readonly string[]; none: string }) => (
+  <div>
+    <dt>{label}</dt>
+    {all.length === 0 ? <dd>{none}</dd> : all.map((text) => <dd key={text}>{text}</dd>)}
   </div>
 )
 
-const DryRun = () => {
-  const [input, setInput] = useState(initial)
-  const [check, { data, isLoading, isError, error, reset }] = usePolicyCheckMutation()
-  const set = (patch: Partial<CheckInput>) => {
-    reset()
-    setInput((i) => ({ ...i, ...patch }))
-  }
-  const run = (e: FormEvent) => {
-    e.preventDefault()
-    void check(checkBody(input))
-  }
+const RuleRow = ({ rule, at }: { rule: PolicyRuleView; at: number }) => {
+  const denies = rule.effect === 'deny'
   return (
-    <form className="pol-form" onSubmit={run} aria-label="Policy dry run">
-      <TextField label="Login" value={input.login} onChange={(login) => set({ login })} />
-      <TextField
-        label="Email"
-        value={input.email}
-        onChange={(email) => set({ email })}
-        placeholder="ana@corp.example"
-      />
-      <TextField
-        label="Groups (comma separated)"
-        value={input.groups}
-        onChange={(groups) => set({ groups })}
-      />
-      <SelectField
-        label="Action"
-        value={input.action}
-        options={policyActions.map((x) => ({ value: x, label: x }))}
-        onChange={(action) => set({ action })}
-      />
-      <TextField label="Owner" value={input.owner} onChange={(owner) => set({ owner })} />
-      <TextField label="Repository" value={input.name} onChange={(name) => set({ name })} />
-      <TextField
-        label="Topics (comma separated)"
-        value={input.topics}
-        onChange={(topics) => set({ topics })}
-      />
-      <SelectField
-        label="Visibility"
-        value={input.visibility}
-        options={['private', 'internal', 'public'].map((x) => ({ value: x, label: x }))}
-        onChange={(visibility) => set({ visibility })}
-      />
-      <div className="pol-run">
-        <Button type="submit" variant="primary" disabled={isLoading}>
-          Check
-        </Button>
-        {isError ? <ErrorState error={error} /> : data ? <Verdict result={data} /> : null}
+    <li>
+      <div className="st-row po-rule">
+        <div className="st-text">
+          <span className="st-name po-name">
+            <span className="mono">{rule.id}</span>
+            <Badge tone={denies ? 'danger' : 'neutral'}>{denies ? 'Refuses' : 'Allows'}</Badge>
+          </span>
+          <span className="st-help">Rule {at} of the file</span>
+        </div>
+        <dl className="po-parts">
+          <Conditions label="Who" all={rule.who} none="Everyone who is signed in" />
+          <Conditions label="Where" all={rule.where} none="Every repository" />
+          <Conditions
+            label="What"
+            all={rule.actions.map(actionText)}
+            none={!denies && rule.byRole ? 'What the role may do' : 'Everything'}
+          />
+        </dl>
       </div>
-    </form>
+    </li>
   )
 }
 
-/** The policy as the server loaded it, read only, with a dry run that never changes anything. */
+const Rules = ({ rules }: { rules: readonly PolicyRuleView[] }) => {
+  const [query, setQuery] = useState('')
+  const shown = rulesNamed(rules, query)
+  const count = plural(rules.length, 'rule')
+  return (
+    <Group
+      id="rules"
+      title="Rules"
+      note={
+        query.trim()
+          ? `${shown.length} of ${count}`
+          : 'A rule that refuses wins over all that allow. What no rule allows is refused.'
+      }
+      {...(rules.length >= SEARCH_FROM
+        ? {
+            tools: (
+              <SearchField
+                label="Search the rules"
+                placeholder="Search by name, role or owner"
+                value={query}
+                onChange={setQuery}
+              />
+            ),
+          }
+        : {})}
+    >
+      {rules.length === 0 ? (
+        <p className="st-row muted">
+          <span>
+            There is none, so everything is refused. <ReadHow>Read how to write one</ReadHow>
+          </span>
+        </p>
+      ) : shown.length === 0 ? (
+        <p className="st-row muted">No rule fits that.</p>
+      ) : (
+        <ul className="st-list" aria-label="Rules">
+          {shown.map(({ rule, at }) => (
+            <RuleRow key={rule.id} rule={rule} at={at} />
+          ))}
+        </ul>
+      )}
+    </Group>
+  )
+}
+
+const Roles = ({ policy, admin }: { policy: PolicyView; admin: boolean }) => (
+  <Group
+    id="roles"
+    title="Roles"
+    note={
+      <>
+        A group of the sign-in provider gives a role, and so does a line of Access.{' '}
+        {admin ? (
+          <RouteLink className="goes" to={href({ name: 'settings', tab: 'access' })}>
+            Open Access
+          </RouteLink>
+        ) : null}
+      </>
+    }
+  >
+    {policy.roles.map((r) => (
+      <Fact
+        key={r.name}
+        label={<Badge tone={roleTone(r.name)}>{roleName(r.name)}</Badge>}
+        help={roleMay(r.name)}
+        note={actionsText(r.grants)}
+      >
+        {r.groups.length > 0
+          ? `Given to ${r.groups.length === 1 ? 'the group' : 'the groups'} ${r.groups.join(', ')}.`
+          : 'No group gives it.'}
+      </Fact>
+    ))}
+  </Group>
+)
+
+/** The section once its answer is here. */
+export const PolicyBody = ({ policy }: { policy: PolicyView }) => {
+  const { isAdmin } = sessionOf(useConfig())
+  return (
+    <Sheet tab="policy" locked={useLock()}>
+      <Group title="Try it">
+        <TryPolicy />
+      </Group>
+      <Rules rules={policy.rules} />
+      <Roles policy={policy} admin={isAdmin} />
+    </Sheet>
+  )
+}
+
+/** The policy as the server read it from its file: its rules in their order, its roles, and a way to ask it. Nothing is changed here. */
 export const PolicyPage = () => {
   const { data, isLoading, isError, error, refetch } = usePolicyViewQuery()
-  return (
-    <Page
-      title="Policy"
-      subtitle="Access rules as code. Deny by default; a matching deny rule wins; the order is the order in the file."
-      width="wide"
-    >
-      {isLoading ? (
-        <Cell title="Rules">
-          <Skeleton lines={6} />
-        </Cell>
-      ) : isError && isNotFound(error) ? (
-        <NoAccess cell="Rules" what="the policy" need="Reading the policy" roles="admin or auditor" />
-      ) : isError || !data ? (
-        <Cell title="Rules">
-          <ErrorState error={error} onRetry={() => void refetch()} />
-        </Cell>
-      ) : (
-        <>
-          <Cell
-            id="policy-dry-run"
-            size="flow"
-            reason="The form is part of this page, which scrolls."
-            title="Dry run"
-            info="Evaluates the loaded policy for a made-up subject and repository. The server records the check but changes nothing."
-          >
-            <DryRun />
-          </Cell>
-          <Cell
-            id="policy-rules"
-            size="flow"
-            reason="The rules are the content of this page, which scrolls."
-            title="Rules"
-            meta={`${data.rules.length}`}
-            data={data.rules}
-          >
-            <Rules rules={data.rules} />
-          </Cell>
-          <Cell id="policy-roles" size="grow" title="Roles" data={data.roles}>
-            <Roles policy={data} />
-          </Cell>
-        </>
-      )}
-    </Page>
-  )
+  if (isLoading) return <Notice tab="policy" loading />
+  if (isError && isNotFound(error))
+    return (
+      <Notice
+        tab="policy"
+        title="Only an administrator or an auditor can open this"
+        why="Ask an administrator of this server for one of the two roles."
+      />
+    )
+  if (isError || !data) return <Notice tab="policy" error={error} onRetry={() => void refetch()} />
+  return <PolicyBody policy={data} />
 }

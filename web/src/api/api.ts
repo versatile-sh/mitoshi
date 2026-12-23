@@ -108,7 +108,7 @@ export const api = createApi({
     refresh: b.mutation<RepoSync[], { repos: string[]; run?: Omit<RunKey, 'repo'>; asked?: boolean }>({
       query: ({ repos, run, asked }) => ({
         path: 'refresh',
-        method: 'POST',
+        method: transport.mode === 'demo' ? 'GET' : 'POST',
         params: { repo: repos.join(','), ...run },
         read: asked ? 'fresh' : undefined,
       }),

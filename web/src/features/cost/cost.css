@@ -31,6 +31,9 @@
   justify-content: space-between;
   gap: var(--space-3);
 }
+.cost-list-head > .mono {
+  white-space: nowrap;
+}
 .cost-list-foot {
   display: flex;
   flex-wrap: wrap;
@@ -42,7 +45,4 @@
 .budget-form {
   display: grid;
   gap: var(--space-4);
-}
-.budget-form > .field {
-  max-inline-size: 24rem;
 }

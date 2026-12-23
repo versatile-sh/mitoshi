@@ -26,6 +26,7 @@ import {
   isAside,
   ms,
   notableText,
+  notOn,
   outcomeLabel,
   outcomeTone,
   suiteOf,
@@ -323,18 +324,22 @@ export const ResultBar = ({ totals, carried = 0, quiet = false }: ResultBarProps
 
 type Mark = { label: string; tone: Tone; tip: string }
 
-const ageMark: Record<FailureAge, Mark> = {
-  new: { label: 'New', tone: 'danger', tip: 'The newest earlier result on the base branch passed.' },
-  known: {
-    label: 'Known',
-    tone: 'neutral',
-    tip: 'It already failed in the newest earlier result on the base branch.',
-  },
-  unknown: {
-    label: 'No history',
-    tone: 'neutral',
-    tip: 'The newest runs of the base branch have no result of this test.',
-  },
+const ageMarks = (age: FailureAge, base: string): Mark[] => {
+  const branch = base || 'the base branch'
+  const tip = `The newest earlier result on ${branch} passed.`
+  if (age === 'new') return [{ label: 'New', tone: 'danger', tip }]
+  if (age === 'known')
+    return [
+      {
+        label: 'Known',
+        tone: 'neutral',
+        tip: `It already failed in the newest earlier result on ${branch}.`,
+      },
+    ]
+  const label = notOn(base)
+  return label
+    ? [{ label, tone: 'neutral', tip: `The newest runs of ${base} have no result of this test.` }]
+    : []
 }
 
 const signMark: Record<FlakySign, Mark> = {
@@ -368,10 +373,10 @@ const asideMark = (q: Quarantine): Mark => ({
   tip: quarantineText(q),
 })
 
-/** The marks of a test beside its result, most urgent first: a quarantine, the age of a failure, broken, each flaky sign on its own, a run on several machines, an expected failure and a result from an earlier attempt of the run. */
-export const marksOf = (t: Marked): Mark[] => [
+/** The marks of a test beside its result, most urgent first: a quarantine, the age of a failure, broken, each flaky sign on its own, a run on several machines, an expected failure and a result from an earlier attempt of the run. `base` is the branch that the failures were compared with, empty without one. */
+export const marksOf = (t: Marked, base = ''): Mark[] => [
   ...(t.quarantine ? [asideMark(t.quarantine)] : []),
-  ...(t.failure ? [ageMark[t.failure]] : []),
+  ...(t.failure ? ageMarks(t.failure, base) : []),
   ...(t.broken
     ? [
         {
@@ -417,12 +422,21 @@ const MarkBadge = ({ label, tone, tip }: Mark) => (
   </Badge>
 )
 
-/** Says if a failure is new, already known or has nothing to be compared with. */
-export const AgeBadge = ({ age }: { age: FailureAge }) => <MarkBadge {...ageMark[age]} />
+/** Says if a failure is new, already known or of a test that `base` does not have; nothing when there is no base to compare with. */
+export const AgeBadge = ({ age, base }: { age: FailureAge; base: string }) =>
+  ageMarks(age, base).map((m) => <MarkBadge key={m.label} {...m} />)
 
 /** The marks of a test as badges; past `max` one badge counts the rest and its tooltip names them. */
-export const TestMarks = ({ test, max = Infinity }: { test: Marked; max?: number }) => {
-  const marks = marksOf(test)
+export const TestMarks = ({
+  test,
+  base = '',
+  max = Infinity,
+}: {
+  test: Marked
+  base?: string
+  max?: number
+}) => {
+  const marks = marksOf(test, base)
   const rest = marks.slice(max)
   return (
     <>
