@@ -411,3 +411,27 @@
     white-space: normal;
   }
 }
+@container hm-body (max-width: 21rem) {
+  .hm-table .hm-last {
+    display: none;
+  }
+  .hm-list > li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .hm-list .hm-where {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .hm-state {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 2;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+  }
+}
+@container hm-body (max-width: 15rem) {
+  .hm-table .hm-fail {
+    display: none;
+  }
+}
