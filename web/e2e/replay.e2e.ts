@@ -232,7 +232,7 @@ test.describe('a hostile page in a replay', () => {
       await page.keyboard.press('Tab')
       expect(await holder(page)).not.toBe('IFRAME')
     }
-    await page.locator('h1').click()
+    await page.locator('.crumb[aria-current]').click()
     await page.keyboard.press('ArrowLeft')
     await expect(chosen(page)).toContainText('Expect "toBeVisible"')
   })
