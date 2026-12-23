@@ -4,5 +4,7 @@
 /.ci-local/
 /.vtc/
 /built/
+/parts/
+/.shinsoku/
 lighthouse-runs/
 lighthouse-report/

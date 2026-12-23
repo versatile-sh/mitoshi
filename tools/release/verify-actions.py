@@ -36,7 +36,7 @@ def tag_commit(repo, tag):
 
 pins = set()
 own = set()
-files = [*Path(".github/workflows").glob("*.y*ml"), *Path("action").rglob("action.y*ml")]
+files = [*Path(".github").rglob("*.y*ml"), *Path("action").rglob("action.y*ml")]
 for path in files:
     for number, line in enumerate(path.read_text().splitlines(), 1):
         step = re.match(r"^\s*(?:-\s*)?uses:\s*(.*)$", line)
