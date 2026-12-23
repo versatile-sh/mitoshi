@@ -114,7 +114,7 @@ const Head = ({ c, tool, state }: { c: RunComparison; tool?: ToolComparison; sta
     <h3 className="pr-wf-name">{c.workflow || 'Workflow'}</h3>
     {tool ? <span className="pr-test-line">{stackName(tool.framework)}</span> : null}
     <RouteLink
-      className="mono muted"
+      className="mono goes"
       to={runHref({ repo: c.repo, id: c.run_id, attempt: c.run_attempt }, { tab: 'tests' })}
     >
       run {c.run_number > 0 ? `#${c.run_number}` : runIdLabel(c.run_id)}
@@ -174,6 +174,7 @@ const Against = ({ c, tool, now }: { c: RunComparison; tool: ToolComparison; now
     <p className="pr-test-line muted">
       {groupsOf(tool).length === 0 && isWhole(tool) ? 'No difference from' : 'Compared with'}{' '}
       <RouteLink
+        className="goes"
         to={runHref(
           { repo: c.repo, id: base.run_id, attempt: base.run_attempt },
           { tab: 'tests', tests: { tool: tool.framework } },
@@ -220,7 +221,9 @@ const Tests = ({ c, tool }: { c: RunComparison; tool: ToolComparison }) => {
       <p className="pr-test-line muted">
         {restOf(groups)}
         {cut > 0 ? `${plural(cut, 'more test')} ${cut === 1 ? 'is' : 'are'} not listed. ` : ''}
-        <RouteLink to={runHref(at, { tab: 'tests', tests: compare })}>Open the comparison</RouteLink>
+        <RouteLink className="goes" to={runHref(at, { tab: 'tests', tests: compare })}>
+          Open the comparison
+        </RouteLink>
       </p>
     </>
   )
