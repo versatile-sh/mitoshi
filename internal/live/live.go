@@ -130,6 +130,7 @@ type watch struct {
 	readers      int
 	lookedAt     time.Time
 	askedAt      time.Time
+	personAt     time.Time
 	glancedAt    time.Time
 	wholeAt      time.Time
 	keptAt       time.Time
@@ -956,16 +957,19 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 	return p.fetchWatch(ctx, r, w, mode)
 }
 
+func (p *Poller) lately(at time.Time) bool { return !at.IsZero() && p.now().Sub(at) < p.opt.MinGap }
+
 func (p *Poller) fetchWatch(ctx context.Context, r *repoState, w *watch, mode int) error {
 	if p.v == nil {
 		return errors.New("live: no engine")
 	}
 	r.mu.Lock()
 	asked, look := mode == modeAsk, mode == modeLook && w.key.attempt == 0
+	person := github.Asked(ctx)
 	light := mode == modeLight || mode == modeWatch && p.now().Sub(w.lastFetch) < watchSafety
 	skip := w.done && !w.dirty && !look || w.has && (mode == modeFirst || mode == modeKnown)
 	if asked {
-		skip = w.has && !w.askedAt.IsZero() && p.now().Sub(w.askedAt) < p.opt.MinGap
+		skip = w.has && (p.lately(w.personAt) || !person && p.lately(w.askedAt))
 	}
 	if skip && !(w.has && p.outdated(w.view)) {
 		r.mu.Unlock()
@@ -973,7 +977,7 @@ func (p *Poller) fetchWatch(ctx context.Context, r *repoState, w *watch, mode in
 	}
 	run, ended := w.run, w.done
 	fetched := !skip && (asked || look || !w.done || !w.has)
-	if fetched && !asked && w.has && !w.stale && (light || w.pushed) || asked && p.now().Sub(w.glancedAt) < p.opt.MinGap {
+	if fetched && !asked && w.has && !w.stale && (light || w.pushed) || asked && (p.lately(w.glancedAt) || p.lately(w.askedAt)) {
 		fetched = false
 	}
 	pushed, known, whole := w.pushed, w.has && run.Status != model.StatusCompleted, w.wholeAt
@@ -1041,6 +1045,9 @@ func (p *Poller) fetchWatch(ctx context.Context, r *repoState, w *watch, mode in
 	}
 	if asked {
 		w.askedAt = p.now()
+	}
+	if asked && person {
+		w.personAt = w.askedAt
 	}
 	if !w.pushed {
 		w.run = run
@@ -1165,6 +1172,10 @@ func (p *Poller) watchFor(r *repoState, id int64, attempt int) *watch {
 // View returns the view of a run and marks it watched. What was read before, also by an earlier process, is returned at once and looked at behind the answer;
 // only a run that was never read, or a context made with github.WithAsk, waits for GitHub.
 func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
+	return p.viewOf(ctx, repo, id, attempt, github.Asked(ctx))
+}
+
+func (p *Poller) viewOf(ctx context.Context, repo string, id int64, attempt int, now bool) (model.RunView, error) {
 	r := p.repo(repo)
 	if r == nil {
 		return model.RunView{}, errors.New("live: repository not polled")
@@ -1173,13 +1184,13 @@ func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (
 		return model.RunView{}, errors.New("live: no source")
 	}
 	w := p.viewWatch(r, id, attempt)
-	v, held := p.heldView(r, w, attempt, github.HeldFirst(ctx) || github.Asked(ctx))
-	if held && !github.Asked(ctx) {
+	v, held := p.heldView(r, w, attempt, now || github.HeldFirst(ctx))
+	if held && !now {
 		v = p.remake(ctx, r, w, v)
 		p.lookBehind(ctx, r, w, attempt)
 		return v, nil
 	}
-	if err := p.readView(ctx, r, w); err != nil && !held {
+	if err := p.readView(ctx, r, w, now); err != nil && !held {
 		return model.RunView{}, err
 	}
 	r.mu.Lock()
@@ -1187,7 +1198,7 @@ func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (
 	view, at := w.view, w.lastFetch
 	r.mu.Unlock()
 	if overtaken {
-		return p.View(ctx, repo, id, attempt)
+		return p.viewOf(ctx, repo, id, attempt, now)
 	}
 	trail.Used(ctx, viewPiece(r.name, w.key), at)
 	return view, nil

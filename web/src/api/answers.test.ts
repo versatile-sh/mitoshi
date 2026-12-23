@@ -206,6 +206,20 @@ describe('a person who refreshes', () => {
   })
 })
 
+describe('a run that is read again', () => {
+  it('says whether a person asked for it or a timer', async () => {
+    const store = createStore()
+    answers['refresh'] = () => ({ body: [] })
+    const arg = { repos: ['o/a'], run: { id: 7, attempt: 1 } }
+    await store.dispatch(api.endpoints.refresh.initiate({ ...arg, asked: true }))
+    await store.dispatch(api.endpoints.refresh.initiate(arg))
+    expect(seen).toEqual([
+      { path: 'refresh', read: 'fresh' },
+      { path: 'refresh', read: null },
+    ])
+  })
+})
+
 describe('the demo', () => {
   it('asks its files as they are', async () => {
     setTransport(createTransport('demo'))

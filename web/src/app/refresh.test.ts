@@ -95,11 +95,16 @@ describe('syncAndRefetch', () => {
     expect(calls()).toEqual([[], ['o/a', 'o/b'], ['o/c']])
   })
 
-  it('names the run whose page is refreshed', async () => {
+  it('names the run whose page is refreshed, and says whether a person asked', async () => {
     const calls = asked()
     const run = { repo: 'o/a', id: 7, attempt: 0 }
     await syncAndRefetch(createStore().dispatch, { sync: 'on-demand' }, [run], true)
-    expect(calls()).toEqual([{ repos: ['o/a'], run: { id: 7, attempt: 0 } }])
+    await syncAndRefetch(createStore().dispatch, { sync: 'on-demand' }, [run])
+    const sent = { repos: ['o/a'], run: { id: 7, attempt: 0 } }
+    expect(calls()).toEqual([
+      { ...sent, asked: true },
+      { ...sent, asked: false },
+    ])
   })
 
   it('lets a person who refreshes wait for the timer, and the timer join whatever goes on', async () => {

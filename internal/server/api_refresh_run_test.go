@@ -12,16 +12,18 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/answers"
 )
 
 type runRefreshHub struct {
 	refreshHub
-	runs []string
-	err  error
+	runs   []string
+	person bool
+	err    error
 }
 
-func (h *runRefreshHub) RefreshRun(_ context.Context, repo string, id int64, attempt int) (model.RunView, error) {
-	h.runs = append(h.runs, fmt.Sprintf("%s#%d/%d", repo, id, attempt))
+func (h *runRefreshHub) RefreshRun(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
+	h.runs, h.person = append(h.runs, fmt.Sprintf("%s#%d/%d", repo, id, attempt)), github.Asked(ctx)
 	return model.RunView{}, h.err
 }
 
@@ -43,6 +45,13 @@ func TestRefreshOfARunAsksForThatRunAlone(t *testing.T) {
 	}
 	if !slices.Equal(hub.runs, []string{"o/a#7/2"}) || len(hub.asked) != 0 {
 		t.Errorf("asked for the runs %v and the repositories %v, want the run alone", hub.runs, hub.asked)
+	}
+	if hub.person {
+		t.Error("a request that does not say so was taken for a person who pressed refresh")
+	}
+	do(h, http.MethodPost, "/api/refresh?repo=o/a&id=7&attempt=2", func(r *http.Request) { r.Header.Set(answers.Header, answers.Fresh) })
+	if len(hub.runs) != 2 || !hub.person {
+		t.Errorf("a person who pressed refresh: %v, for a person %v", hub.runs, hub.person)
 	}
 }
 

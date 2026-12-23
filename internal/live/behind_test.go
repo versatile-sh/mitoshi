@@ -679,7 +679,7 @@ func TestAPersonWhoRefreshesARunWaitsForGitHubAndOnlyForThatRun(t *testing.T) {
 	b.view(t, 8, 1)
 	src.take()
 	refresh := func() (model.Run, error) {
-		v, err := b.RefreshRun(context.Background(), repo, 8, 1)
+		v, err := b.RefreshRun(github.WithAsk(context.Background()), repo, 8, 1)
 		return v.Run, err
 	}
 	src.set(attemptOf(8, 1, model.StatusCompleted, clock.Now().Add(-2*settledAfter)))

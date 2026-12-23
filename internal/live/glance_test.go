@@ -41,6 +41,7 @@ type fakeHub struct {
 	asked  map[string]int
 	billed int
 	status int
+	denied string
 	takes  time.Duration
 	base   string
 }
@@ -164,6 +165,8 @@ func (h *fakeHub) RoundTrip(req *http.Request) (*http.Response, error) {
 	switch {
 	case h.status != 0:
 		status, body = h.status, []byte(`{"message":"no"}`)
+	case h.denied == kind:
+		status, body = http.StatusForbidden, []byte(`{"message":"Resource not accessible by personal access token"}`)
 	case req.Header.Get("If-None-Match") == tag:
 		status, body = http.StatusNotModified, nil
 	}
@@ -459,6 +462,31 @@ func TestARefreshRightAfterALookReadsTheRunNoSecondTime(t *testing.T) {
 		}
 		if asked, _, _ := h.counts(); asked["jobs"] != 1 {
 			t.Fatalf("asked %v, want the jobs once", asked)
+		}
+	})
+}
+
+func TestATimerLeavesWhatGitHubRefusedAloneAndAPersonAsksAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newFakeHub(busy(time.Now(), 40*time.Minute, 4, 5, model.ConclusionSuccess))
+		h.denied = "checks"
+		p := onDemand(t, h)
+		p.Refresh(t.Context(), seenRepo)
+		h.forget()
+		openPage(t, p)
+		time.Sleep(29*time.Minute + 2*time.Second)
+		synctest.Wait()
+		if asked, _, _ := h.counts(); asked["checks"] > 3 || asked["jobs"] < 110 {
+			t.Fatalf("a page open for half an hour asked %v, want the samples it may not read once in ten minutes", asked)
+		}
+		h.forget()
+		for range 2 {
+			if _, err := p.RefreshRun(github.WithAsk(t.Context()), seenRepo, seenRun, 1); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if asked, _, _ := h.counts(); asked["checks"] != 1 || asked["jobs"] != 0 {
+			t.Fatalf("two clicks right after the timer asked %v, want the refused samples once and the jobs of the timer", asked)
 		}
 	})
 }
