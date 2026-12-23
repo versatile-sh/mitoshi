@@ -27,11 +27,11 @@ The [badge](27-end-to-end-tests.md#a-badge-for-a-readme) of a repository is the 
 
 ## The card of a link
 
-The [card](03-the-portal.md#the-card-of-a-link) that a link shows in a chat is public: a robot without a login reads it, and everybody in the chat sees it. It names a run only on a server where nobody needs a login or the [one-time URL](07-auth-and-access.md#sharing-a-local-server) to read that run.
+The [card](03-the-portal.md#the-card-of-a-link) that a link shows in a chat is public: a robot without a login reads it, and everybody in the chat sees it. It names a run, a pull request or a repository only on a server where nobody needs a login or the [one-time URL](07-auth-and-access.md#sharing-a-local-server) to read it.
 
-- Everywhere else, and for a repository or a run that does not exist, the page and the picture are the general ones, byte for byte, and nothing is looked up to decide it.
+- Everywhere else, and for what does not exist, the page and the picture are the general ones, byte for byte, and nothing is looked up to decide it.
 - The robot of a chat never uses up a one-time URL that somebody sent there.
-- Titles, branches and names of jobs come from CI. They are cut, freed of control characters and escaped before they stand in the page, and the picture is drawn by Mitoshi itself, with its own fonts.
+- Titles, branches and names of jobs come from GitHub. They are cut, freed of control characters and escaped before they stand in the page, and the picture is drawn by Mitoshi itself, with its own fonts.
 - A card never calls GitHub.
 - `features: { cards: false }` turns cards off.
 
