@@ -6,7 +6,7 @@ import { plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { toProblem } from '../../lib/problem'
 import type { AppConfig } from '../../model/types'
-import { Badge, Button, CopyButton, RelativeTime } from '../../ui'
+import { Badge, Button, CopyButton, RelativeTime, RouteLink } from '../../ui'
 import { useGithubActionsQuery } from '../actions/api'
 import { useClearServerCacheMutation, useRawConfigQuery } from './api'
 import { draftStore } from './drafts'
@@ -441,9 +441,9 @@ const SignIn = () => {
       ) : (
         <>
           With an account.{' '}
-          <a className="goes" href={settingHref({ tab: 'access', id: 'providers' })}>
+          <RouteLink className="goes" to={settingHref({ tab: 'access', id: 'providers' })}>
             Ways to sign in
-          </a>
+          </RouteLink>
         </>
       )}
     </Fact>
