@@ -3,6 +3,7 @@ import { MOTION, prefersReducedMotion } from '../../../lib/motion'
 import { isModalOpen } from '../../../ui'
 import { listenHands, listenZoomKeys } from './gestures'
 import type { Flow } from './layout'
+import { createRooms } from './rooms'
 import {
   detailAt,
   dotPatch,
@@ -35,9 +36,13 @@ const NONE: Area = { width: 0, height: 0 }
 
 const NARROW = 832
 
+const rooms = createRooms<Area>()
+
+let lastFlow: Flow = 'across'
+
 export const createStage = (): Stage => {
   const { zooming, tell } = createZooming()
-  const flow = createExternalStore<Flow>('across')
+  const flow = createExternalStore(lastFlow)
   let host: HTMLElement | null = null
   let world: HTMLElement | null = null
   let dots: HTMLElement | null = null
@@ -50,6 +55,7 @@ export const createStage = (): Stage => {
   let moved = false
   let held = false
   let soft = false
+  let wanted: Rect | null = null
   let text = 0
   let gliding: ReturnType<typeof setTimeout> | undefined
   let painted = 0
@@ -57,8 +63,11 @@ export const createStage = (): Stage => {
   const measure = (): void => {
     if (!host) return
     room = { width: host.clientWidth, height: host.clientHeight }
-    const frame = host.closest('.panel-frame') ?? host
-    if (frame.clientWidth > 0) flow.set(frame.clientWidth < NARROW ? 'down' : 'across')
+    const { clientWidth } = host.closest('.panel-frame') ?? host
+    if (clientWidth === 0) return
+    lastFlow = clientWidth < NARROW ? 'down' : 'across'
+    flow.set(lastFlow)
+    rooms.keep(host, room)
   }
   const said = (): Zooming => {
     const { least, most } = limitsOf(picture, room)
@@ -108,22 +117,31 @@ export const createStage = (): Stage => {
     place(fitView(picture, room), glide && host?.dataset.settled !== undefined)
     placed = true
   }
-  const keep = (next: View, glide: boolean): void => place(heldView(next, picture, room), glide)
+  const move = (next: View, glide = false): void => {
+    moved = true
+    wanted = null
+    place(heldView(next, picture, room), glide)
+  }
+  const bring = (): void => {
+    if (!wanted || !placed || !ready()) return
+    const next = revealView(view, wanted, room)
+    if (next !== view) place(next, host?.dataset.settled !== undefined)
+  }
 
   const zoom = (direction: 1 | -1): void => {
-    moved = true
     const at = { x: room.width / 2, y: room.height / 2 }
-    keep(zoomAt(view, at, direction > 0 ? STEP : 1 / STEP, limitsOf(picture, room)), true)
+    move(zoomAt(view, at, direction > 0 ? STEP : 1 / STEP, limitsOf(picture, room)), true)
   }
   const resized = (): void => {
     const before = room
+    const first = !placed
     measure()
-    if (!placed) fit(false)
-    else if (before.width !== room.width || before.height !== room.height) {
-      if (moved || held) spread()
-      else fit(soft)
-      soft = false
-    }
+    if (first) fit(false)
+    else if (before.width === room.width && before.height === room.height) return
+    else if (moved || held) spread()
+    else fit(soft)
+    soft = false
+    bring()
   }
 
   return {
@@ -136,7 +154,7 @@ export const createStage = (): Stage => {
       dots = el.querySelector<HTMLElement>('[data-dots]')
       placed = false
       text = 0
-      measure()
+      room = rooms.recall(el) ?? NONE
       painted = requestAnimationFrame(() => {
         painted = requestAnimationFrame(() => (el.dataset.settled = ''))
       })
@@ -145,17 +163,12 @@ export const createStage = (): Stage => {
       const stopHands = listenHands(el, {
         pan: (dx, dy) => {
           const v = standing()
-          moved = true
-          keep({ x: v.x + dx, y: v.y + dy, z: v.z }, false)
+          move({ x: v.x + dx, y: v.y + dy, z: v.z })
         },
-        zoom: (factor, at) => {
-          moved = true
-          keep(zoomAt(standing(), at, factor, limitsOf(picture, room)), false)
-        },
+        zoom: (factor, at) => move(zoomAt(standing(), at, factor, limitsOf(picture, room))),
         scroll: (dx, dy) => {
           const v = standing()
-          moved = true
-          keep({ x: v.x - dx, y: v.y - dy, z: v.z }, false)
+          move({ x: v.x - dx, y: v.y - dy, z: v.z })
           return true
         },
         moving: (on) => {
@@ -182,15 +195,17 @@ export const createStage = (): Stage => {
       if (!moved) fit()
     },
     hold: (on) => {
-      if (held && !on) soft = true
+      if (held && !on) {
+        soft = true
+        wanted = null
+      }
       held = on
     },
     zoom,
     fit: () => fit(),
     reveal: (part) => {
-      measure()
-      const next = revealView(view, part, room)
-      if (next !== view) place(next, true)
+      wanted = part
+      bring()
     },
   }
 }
