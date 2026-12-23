@@ -58,6 +58,13 @@ export const allowlist: Allow[] = [
       'The workflow file is the body of its panel: it scrolls both ways inside it and the head stays in view.',
   },
   {
+    file: 'src/features/run/workflow.css',
+    rule: 'contain-size',
+    selector: '.wf-lines',
+    reason:
+      'A block of 60 lines of a workflow file is not drawn while it is off screen. A line never wraps, so the height that stands in for the block is its own.',
+  },
+  {
     file: 'src/ui/parts.css',
     rule: 'min-height-zero',
     selector:
@@ -176,12 +183,6 @@ export const allowlist: Allow[] = [
     rule: 'negative-margin',
     selector: '.pr-compact',
     reason: 'A compact list that runs edge to edge inside a padded card; rows carry the padding back.',
-  },
-  {
-    file: 'src/features/run/timeline.css',
-    rule: 'contain-size',
-    selector: '.tl-name:not(.is-group)',
-    reason: 'Hundreds of rows render lazily; the zoom gives every row its height, never what is in it.',
   },
   {
     file: 'src/features/run/run.css',

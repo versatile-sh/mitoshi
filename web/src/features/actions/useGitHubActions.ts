@@ -14,7 +14,7 @@ export type GitHubActions = {
   run: (path: ActionPath, body: ActionBody, done: string) => Promise<boolean>
 }
 
-const DEMO_NOTE = 'Demo: not sent. Nothing was changed on GitHub.'
+const DEMO_NOTE = 'This is the demo: nothing was changed on GitHub.'
 
 /** The capabilities of one repository and a sender that audits nothing itself: the server does. In the demo nothing is sent. */
 export const useGitHubActions = (repo: string, methods = false): GitHubActions => {

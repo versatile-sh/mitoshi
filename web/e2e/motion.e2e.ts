@@ -318,11 +318,11 @@ test.describe('movement', () => {
   })
 
   test('keeps a dialog whole while it fades out', async ({ page }) => {
-    await open(page, HOME)
+    await open(page, '#/?tab=trends')
     await page.getByRole('button', { name: 'Menu of Run duration', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'View' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Run duration', exact: true })
-    await expect(dialog.locator('.chart-svg')).toBeVisible()
+    await page.getByRole('menuitem', { name: 'Show as table' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Run duration as a table', exact: true })
+    await expect(dialog.getByRole('table')).toBeVisible()
     await rest(page)
     const heights = page.evaluate(
       () =>

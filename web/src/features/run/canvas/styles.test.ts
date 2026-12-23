@@ -21,6 +21,13 @@ const namesIn = (selector: string): string[] =>
     .map((m) => m[1] ?? '')
     .filter((name) => !/^(?:is|has)-/.test(name))
 
+const bodyOf = (selector: string): string => {
+  for (const css of Object.values(ours))
+    for (const [, name = '', body = ''] of css.matchAll(/([^{};]+)\{([^{}]*)\}/g))
+      if (name.trim() === selector) return body
+  return ''
+}
+
 describe('the styles of the canvas and of the timeline', () => {
   const shared = new Set(selectorsOf(kit).flatMap(namesIn))
 
@@ -35,5 +42,16 @@ describe('the styles of the canvas and of the timeline', () => {
       return names.length > 0 && names.every((name) => shared.has(name))
     })
     expect(global).toEqual([])
+  })
+})
+
+describe('what a zoom or a clock writes again and again', () => {
+  it.each([
+    ['the level beside the zoom tools', '.zoom-level'],
+    ['the names of the moments on the axis', '.tl-ticks'],
+    ['the rows with their height', '.tl-rows'],
+    ['the time of a job that runs', '.tl-pick > em.is-counting'],
+  ])('is out of the flow, where the boxes around it would lay out every row once more: %s', (_, selector) => {
+    expect(bodyOf(selector)).toMatch(/position: absolute;/)
   })
 })
