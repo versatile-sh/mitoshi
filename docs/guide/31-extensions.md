@@ -2,7 +2,7 @@
 
 An extension is a folder with a file `extension.yaml`. It adds something to Mitoshi without a change of its code and without a restart: put the folder in the directory of extensions and it works a few seconds later, change it and the new version takes over, take it away and nothing of it stays.
 
-Open **Settings**, Connections, **Extensions** (`#/settings/extensions`) to see what is installed, what each one did lately and what is wrong with one that does not load.
+Open **Settings**, Connections, **Extensions** (`#/settings/extensions`) to see what is installed. Each extension is a row with a switch and what it adds; a click opens it, with what it did since the server started, the digest of its files and, for one that does not load, what is wrong and where.
 
 ## What an extension can add
 
@@ -56,12 +56,12 @@ Its findings carry the name of the extension: `slow-install:INSTALL001`. The key
 
 | What you see | What it means |
 |---|---|
-| **Works** | This version is in force |
+| No word, only what it adds | This version is in force |
 | **Broken** | This version has a mistake, named with its file and line. The last version that was right stays in force |
 | **Refused** | The operator does not allow it: it runs a program and `programs` is `false`, or its digest is not the pinned one |
 | **Off** | Somebody switched it off here. It stays off, also when its folder is replaced |
 
-The page looks again by itself. **Read again** looks at the folder at once.
+The server looks at the folder every few seconds. **Read it now** looks at once.
 
 ## A test reader
 

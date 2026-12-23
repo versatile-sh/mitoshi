@@ -25,6 +25,16 @@ The [badge](27-end-to-end-tests.md#a-badge-for-a-readme) of a repository is the 
 - A request never calls GitHub, and a result is kept for a minute, so many requests for one badge cost a single read of the store.
 - The runs of pull requests do not count. A workflow that runs on the default branch and tests the code of a pull request there (`workflow_run`, `issue_comment`) does count: leave it out by naming another workflow in the address.
 
+## The card of a link
+
+The [card](03-the-portal.md#the-card-of-a-link) that a link shows in a chat is public: a robot without a login reads it, and everybody in the chat sees it. It names a run only on a server where nobody needs a login or the [one-time URL](07-auth-and-access.md#sharing-a-local-server) to read that run.
+
+- Everywhere else, and for a repository or a run that does not exist, the page and the picture are the general ones, byte for byte, and nothing is looked up to decide it.
+- The robot of a chat never uses up a one-time URL that somebody sent there.
+- Titles, branches and names of jobs come from CI. They are cut, freed of control characters and escaped before they stand in the page, and the picture is drawn by Mitoshi itself, with its own fonts.
+- A card never calls GitHub.
+- `features: { cards: false }` turns cards off.
+
 ## Documents
 
 | Document | For |
