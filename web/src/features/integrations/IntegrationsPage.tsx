@@ -21,7 +21,7 @@ const POLL_MS = 15_000
 const Sinks = ({ sinks }: { sinks: IntegrationsDoc['sinks'] }) => {
   const silent = sinks.filter((s) => !s.urlConfigured).length
   return (
-    <Fact id="sinks" label="Sinks" help="Slack, email and other places that hear of a run.">
+    <Fact id="sinks" label="Sinks" help="Slack, Microsoft Teams and other places that hear of a run.">
       {sinks.length === 0 ? (
         <>
           None, so nothing is sent.{' '}
