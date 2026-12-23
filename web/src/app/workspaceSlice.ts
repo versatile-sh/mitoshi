@@ -74,6 +74,10 @@ export const workspaceSlice = createSlice({
       s.prefs = flipFavourite(s.prefs, a.payload)
       touch(s)
     },
+    setBoards: (s, a: PayloadAction<Record<string, unknown>>) => {
+      s.prefs.boards = a.payload
+      touch(s)
+    },
     syncStarted: (s) => {
       s.sync = 'saving'
     },
@@ -88,10 +92,10 @@ export const workspaceSlice = createSlice({
   },
 })
 
-export const { hydrate, setRemote, setOrg, toggleFavourite, syncStarted, syncSaved, syncFailed } =
+export const { hydrate, setRemote, setOrg, toggleFavourite, setBoards, syncStarted, syncSaved, syncFailed } =
   workspaceSlice.actions
 
-export const savesPreferences = [hydrate, setOrg, toggleFavourite] as const
+export const savesPreferences = [hydrate, setOrg, toggleFavourite, setBoards] as const
 
 export const selectFavourite = (s: { workspace: WorkspaceState }, repo: string): boolean =>
   s.workspace.prefs.favourites.some((r) => r.toLowerCase() === repo.toLowerCase())
