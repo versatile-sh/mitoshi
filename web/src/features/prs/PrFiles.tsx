@@ -11,11 +11,18 @@ import { filesTotals, filesUrl, startsCollapsed, tooLong } from './files'
 import type { PrFile, PrSummary } from './types'
 import './files.css'
 
-const plural = (n: number): string => `${n} ${n === 1 ? 'file' : 'files'}`
+const count = new Intl.NumberFormat('en-US')
+
+const metaOf = (files: PrFile[]): string => {
+  const { additions, deletions } = filesTotals(files)
+  return `${count.format(files.length)} ${files.length === 1 ? 'file' : 'files'} · +${count.format(additions)} −${count.format(deletions)}`
+}
 
 const SCROLL_LOCK_MS = 1200
 
 const FAR_SCREENS = 3
+
+const scrollsItself = (el: HTMLElement): boolean => getComputedStyle(el).overflowY !== 'visible'
 
 const reduced = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -128,7 +135,6 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
   const files = treeOrder(data?.files ?? [])
   const shown = filterFiles(files, filter)
   const shownKey = shown.map((f) => f.filename).join('\n')
-  const totals = filesTotals(files)
   const setAll = (open: boolean) => setOverrides(new Map(files.map((f) => [f.filename, open])))
   const toggle = useCallback(
     (f: PrFile, open: boolean) => setOverrides((prev) => new Map(prev).set(f.filename, open)),
@@ -148,12 +154,11 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
     setOverrides((prev) => (prev.get(filename) === true ? prev : new Map(prev).set(filename, true)))
     setActive(filename)
     setDrawer(false)
-    const scroller = diffs.current
-    const section = scroller?.querySelector<HTMLElement>(`#${CSS.escape(fileAnchor(filename))}`)
-    if (!scroller || !section) return
+    const section = diffs.current?.querySelector<HTMLElement>(`#${CSS.escape(fileAnchor(filename))}`)
+    if (!section) return
     lockUntil.current = performance.now() + SCROLL_LOCK_MS
-    const far = Math.abs(section.offsetTop - scroller.scrollTop) > FAR_SCREENS * scroller.clientHeight
-    scroller.scrollTo({ top: section.offsetTop, behavior: far || reduced() ? 'auto' : 'smooth' })
+    const far = Math.abs(section.getBoundingClientRect().top) > FAR_SCREENS * innerHeight
+    section.scrollIntoView({ block: 'start', behavior: far || reduced() ? 'auto' : 'smooth' })
   }
 
   useEffect(
@@ -174,7 +179,7 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
           const name = top?.getAttribute('data-file')
           if (name) setActive(name)
         },
-        { root, rootMargin: '0px 0px -88% 0px', threshold: 0 },
+        { root: scrollsItself(root) ? root : null, rootMargin: '0px 0px -88% 0px', threshold: 0 },
       )
       for (const el of root.querySelectorAll('[data-file]')) io.observe(el)
       return () => io.disconnect()
@@ -204,8 +209,8 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
       id="pr-files"
       size="fill"
       title="Files changed"
-      meta={data ? `${plural(files.length)} · +${totals.additions} −${totals.deletions}` : undefined}
-      metaReserve="000 files · +00000 −00000"
+      meta={data ? metaOf(files) : undefined}
+      metaReserve="000 files · +00,000 −00,000"
       info="Every file this pull request changes at its latest commit, with the diff and syntax colors. The tree beside it lists the files by folder; a long file starts collapsed."
       actions={
         files.length > 0 ? (

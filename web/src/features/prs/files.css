@@ -2,15 +2,12 @@
   --diff-line-size: calc(var(--text-label) * var(--leading-body));
   --diff-hunk-size: calc(var(--text-meta) * var(--leading-body) + 2 * var(--space-1));
   display: grid;
-  gap: var(--space-3);
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
 }
 .file {
   min-inline-size: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-key);
-  background: var(--raised);
+  border-block-end: 1px solid var(--line);
 }
 .file-head {
   margin: 0;
@@ -23,9 +20,8 @@
   gap: var(--space-3);
   inline-size: 100%;
   min-block-size: var(--control-height);
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--pad-card);
   border: 0;
-  border-radius: var(--radius-key);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -33,15 +29,13 @@
   cursor: pointer;
 }
 .file-toggle:hover {
-  background: var(--sunken);
+  background: var(--wash);
 }
 .file-toggle[data-keyboard-focus]:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 .file.is-open > .file-head > .file-toggle {
-  border-end-start-radius: 0;
-  border-end-end-radius: 0;
   border-block-end: 1px solid var(--line);
 }
 .file-name {
@@ -81,7 +75,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--pad-card);
 }
 .diff-scroll {
   min-inline-size: 0;
@@ -137,6 +131,7 @@
   user-select: none;
 }
 .diff-code {
+  inline-size: 100%;
   padding-inline-end: var(--space-4);
   white-space: pre;
 }
@@ -166,6 +161,7 @@
   display: flex;
   flex-direction: column;
   padding: 0;
+  scrollbar-gutter: auto;
 }
 .files-split {
   display: grid;
@@ -184,7 +180,7 @@
 }
 .files-tree-search {
   flex: none;
-  padding: var(--space-3);
+  padding: var(--space-2) var(--pad-card);
   border-block-end: 1px solid var(--line);
 }
 .files-tree-search .search-field {
@@ -193,26 +189,26 @@
 }
 .files-tree-scroll {
   flex: 1 1 auto;
-  padding: var(--space-2);
+  padding-block: var(--space-1);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.files-tree-scroll > .skeleton,
+.files-diffs > .skeleton,
+.files-diffs > .note {
+  margin: var(--pad-card);
 }
 .files-diffs {
   position: relative;
   min-inline-size: 0;
-  padding: var(--pad-card);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 .files-diffs .file.is-near > .file-head {
   position: sticky;
-  inset-block-start: calc(var(--pad-card) * -1);
+  inset-block-start: 0;
   z-index: var(--z-raise);
-  border-radius: var(--radius-key) var(--radius-key) 0 0;
-  background: var(--raised);
-}
-.files-diffs .file {
-  scroll-margin-block-start: var(--pad-card);
+  background: var(--canvas);
 }
 .files-tree-toggle {
   display: none;
@@ -226,6 +222,20 @@
   }
   .files-tree-toggle {
     display: inline-flex;
+  }
+  .files-diffs {
+    overflow-y: visible;
+  }
+  .files-diffs .file {
+    scroll-margin-block-start: var(--files-stick, 0);
+  }
+  .files-diffs .file.is-near > .file-head {
+    inset-block-start: var(--files-stick, 0);
+  }
+}
+@media (max-width: 48rem) {
+  .files {
+    --files-stick: calc(var(--control-height) + var(--space-3) + 1px);
   }
 }
 
@@ -241,8 +251,7 @@
   gap: var(--space-2);
   min-block-size: var(--control-height);
   min-inline-size: 0;
-  padding-inline: calc(var(--space-2) + var(--tree-indent)) var(--space-2);
-  border-radius: var(--radius-key);
+  padding-inline: calc(var(--pad-card) + var(--tree-indent)) var(--pad-card);
   color: var(--fg-soft);
   font-size: var(--text-label);
   cursor: pointer;
@@ -258,10 +267,10 @@
 }
 .tree-row.is-file.is-active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--fg);
 }
 .tree-row.is-file {
-  padding-inline-start: calc(var(--space-2) + var(--tree-indent) + var(--space-4) + var(--space-2));
+  padding-inline-start: calc(var(--pad-card) + var(--tree-indent) + var(--space-4) + var(--space-2));
 }
 .tree-row > .icon {
   flex: none;
@@ -301,7 +310,7 @@
 }
 .tree-empty {
   margin: 0;
-  padding: var(--space-3);
+  padding: var(--space-3) var(--pad-card);
   font-size: var(--text-label);
 }
 
