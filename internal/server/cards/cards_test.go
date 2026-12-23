@@ -93,6 +93,7 @@ func TestAPictureThatCannotBeDrawnNowSaysWhenToAskAgain(t *testing.T) {
 		for i := range drawAtOnce {
 			wg.Go(func() { get(h, "/card/run/acme/shop/"+string(rune('1'+i))+"/1.png") })
 		}
+		time.Sleep(time.Second)
 		synctest.Wait()
 		start := time.Now()
 		rec := get(h, "/card/run/acme/shop/9/1.png")
