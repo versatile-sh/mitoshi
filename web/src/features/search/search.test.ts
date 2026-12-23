@@ -23,7 +23,7 @@ const act = (label: string, n: number) =>
 
 const row = (over: Partial<Source>, text: string) => searchOf(source(over))(text)[0]
 
-const off = (n: number) =>
+const impossible = (n: number) =>
   entryOf({
     id: `act:off:${n}`,
     label: 'Run failed jobs again',
@@ -164,14 +164,14 @@ describe('why a result is there', () => {
 
 describe('an action that is not possible here', () => {
   it('is told once, after everything that can be opened or done', () => {
-    const list = found({ otherActs: [off(1), off(2), off(3)], known: known({ runs }) }, 'run')
+    const list = found({ otherActs: [impossible(1), impossible(2), impossible(3)], known: known({ runs }) }, 'run')
     expect(list.filter((id) => id.startsWith('act:'))).toEqual(['act:off:1'])
     expect(list.at(-1)).toBe('act:off:1')
     expect(list.length).toBeGreaterThan(3)
   })
 
   it('does not take a row from the runs on which it is possible', () => {
-    const otherActs = [off(1), act('Run failed jobs again', 7), act('Run failed jobs again', 8)]
+    const otherActs = [impossible(1), act('Run failed jobs again', 7), act('Run failed jobs again', 8)]
     expect(found({ otherActs }, 'failed jobs')).toEqual([
       'act:Run failed jobs again:7',
       'act:Run failed jobs again:8',

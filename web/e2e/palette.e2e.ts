@@ -91,9 +91,12 @@ test.describe('command palette', () => {
   })
 
   test('opens with what was typed before the app was there', async ({ page }) => {
-    const app = Promise.withResolvers<void>()
+    let start = (): void => undefined
+    const started = new Promise<void>((resolve) => {
+      start = resolve
+    })
     await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
-      await app.promise
+      await started
       await route.continue()
     })
     await page.goto(at('/'), { waitUntil: 'commit' })
@@ -101,7 +104,7 @@ test.describe('command palette', () => {
     await page.keyboard.press('Control+k')
     await page.keyboard.type('vtcx')
     await page.keyboard.press('Backspace')
-    app.resolve()
+    start()
     await expect(page.getByRole('combobox', { name: 'Command palette' })).toHaveValue('vtc')
     await expect.poll(() => labels(page).then((l) => l[0])).toBe('vtc')
   })
