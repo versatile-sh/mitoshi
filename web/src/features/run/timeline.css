@@ -13,7 +13,7 @@
   flex-direction: column;
 }
 .tl-stage {
-  --tl-names: clamp(15rem, 24cqw, 18rem);
+  --tl-names: max(clamp(15rem, 24cqw, 18rem), min(var(--tl-side), 38cqw, 26rem));
   --tl-head: 1.75rem;
   --tl-usual: 1.875rem;
   position: relative;
@@ -214,26 +214,40 @@
   font-weight: 600;
 }
 .tl-count {
+  flex: none;
   color: var(--muted);
 }
 .tl-what {
-  display: grid;
+  display: flex;
   flex: 1 1 0;
-  grid-template-columns: minmax(0, max-content) auto auto;
   align-items: center;
-  justify-content: start;
   gap: var(--space-1) var(--space-2);
   min-inline-size: 0;
 }
 .tl-notes {
   display: flex;
+  flex: 0 10000 auto;
   gap: var(--space-1);
 }
 .tl-notes:empty {
   display: none;
 }
+.tl-notes > .strip-cache {
+  flex: 0 1 auto;
+}
+.tl-name:not([data-two]) .strip-figure {
+  flex-wrap: wrap;
+  justify-content: center;
+  block-size: 1.25em;
+  overflow: clip;
+}
+.tl-name:not([data-two]) .strip-figure > svg {
+  block-size: 1.25em;
+}
 .tl-name[data-two] .tl-what {
+  display: grid;
   grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr);
+  justify-content: start;
 }
 .tl-name[data-two] .tl-notes {
   grid-area: 2 / 1 / auto / -1;
@@ -270,6 +284,7 @@
   block-size: 12px;
 }
 .tl-name[data-say='line'] .strip-cache {
+  flex: none;
   inline-size: 6px;
   block-size: 6px;
   padding: 0;

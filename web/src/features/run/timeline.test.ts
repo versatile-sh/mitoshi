@@ -14,10 +14,35 @@ import {
   tabStopOf,
   topsOf,
   usualRow,
+  widthOfNames,
 } from './timeline'
 import { job, view } from './testViews'
 
 const NO_GRAPH = { nodes: [], edges: [] }
+
+const namesOf = (...names: string[]): number =>
+  widthOfNames(
+    planOf(
+      names.map((name, i) => job({ id: i + 1, name })),
+      NO_GRAPH,
+    ).boxes,
+  )
+
+describe('widthOfNames', () => {
+  it('has room for the longest name of all, whichever row it is in', () => {
+    expect(namesOf('lint', 'Browser tests', 'build')).toBe(namesOf('Browser tests'))
+    expect(namesOf('Browser tests')).toBeGreaterThan(namesOf('lint'))
+  })
+
+  it('is the same with a matrix open and folded: its own name with the number of its jobs, or that of a job in it', () => {
+    expect(namesOf('portability-check (a)', 'portability-check (b)')).toBeGreaterThan(
+      namesOf('portability-check'),
+    )
+    expect(namesOf('e2e (a long name of a browser)', 'e2e (b)')).toBeGreaterThan(
+      namesOf('a long name of a browser'),
+    )
+  })
+})
 
 const step = (n: number, duration_s: number) => ({
   number: n,

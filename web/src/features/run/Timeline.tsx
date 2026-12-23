@@ -48,6 +48,7 @@ import {
   stopsOf,
   stretchOf,
   tabStopOf,
+  widthOfNames,
   type Entry,
 } from './timeline'
 import './parts.css'
@@ -164,10 +165,9 @@ export const Timeline = ({
   const count = (view.jobs ?? []).length
   const { graph, caches, ready } = useRunFacts(view, withCaches)
 
-  const { boxes } = useMemo(
-    () => (ready ? planOf(view.jobs ?? [], graph) : NO_PLAN),
-    [ready, view.jobs, graph],
-  )
+  const plan = useMemo(() => planOf(view.jobs ?? [], graph), [view.jobs, graph])
+  const { boxes } = ready ? plan : NO_PLAN
+  const side = useMemo(() => widthOfNames(plan.boxes), [plan])
   const momentAt = useMemo(() => momentsOf(view, caches, withQueue), [view, caches, withQueue])
   const { chart, strips } = useMemo(() => momentAt(0), [momentAt])
   const rows = [...chart.rows.values()]
@@ -336,6 +336,8 @@ export const Timeline = ({
             {(tips) => (
               <div
                 className="tl-stage"
+                data-side={side}
+                style={{ ['--tl-side' as string]: `${side}px` }}
                 ref={stage.attach}
                 onClick={press}
                 onKeyDown={(e) => moveOn(e, entries, (key) => flushSync(() => setRemembered(key)))}

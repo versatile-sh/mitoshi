@@ -3,8 +3,9 @@ import { createRooms, type Standing } from './rooms'
 import stage from './stage.ts?raw'
 import timeStage from './timeStage.ts?raw'
 
-const standingIn = (place: string | null): Standing => ({
+const standingIn = (place: string | null, side?: string): Standing => ({
   closest: () => (place === null ? null : { className: place }),
+  dataset: { side },
 })
 
 describe('the rooms that surfaces remember', () => {
@@ -14,6 +15,13 @@ describe('the rooms that surfaces remember', () => {
     rooms.keep(standingIn('panel-frame has-detail'), 600)
     expect(rooms.recall(standingIn('panel-frame'))).toBe(900)
     expect(rooms.recall(standingIn('panel-frame has-detail'))).toBe(600)
+  })
+
+  it('knows nothing of a surface that leaves more of its place to the names beside it', () => {
+    const rooms = createRooms<number>()
+    rooms.keep(standingIn('panel-frame', '240'), 900)
+    expect(rooms.recall(standingIn('panel-frame', '240'))).toBe(900)
+    expect(rooms.recall(standingIn('panel-frame', '310'))).toBeUndefined()
   })
 
   it('knows nothing of a place nobody stood in', () => {

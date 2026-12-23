@@ -11,6 +11,14 @@ const PAD = 12
 
 const STEP_SHARE = 0.7
 
+const LETTER = 6.5
+
+const BESIDE_NAME = 162
+
+const BESIDE_COUNT = 22
+
+const NEST = 12
+
 type Base = { key: string }
 
 /** A stretch of time in seconds from the start of the chart. */
@@ -44,6 +52,18 @@ export type EntryOptions = { groups: Groups; steps: ReadonlySet<number> }
 export const groupKey = ({ key }: Pick<Lane, 'key'>): string => `g:${key}`
 
 export const jobKey = (id: number): string => `j:${id}`
+
+/** The width in pixels that the column of the names asks for: the longest name in full with a cache note and a time beside it, whether its matrix is open or not. */
+export const widthOfNames = (boxes: readonly Box[]): number => {
+  const widths = boxes.flatMap(({ name, legs }) => {
+    const nest = legs.length > 1 ? NEST : 0
+    return [
+      ...(nest > 0 ? [name.length * LETTER + BESIDE_COUNT] : []),
+      ...legs.map((l) => l.name.length * LETTER + nest),
+    ]
+  })
+  return Math.ceil(BESIDE_NAME + widths.reduce((most, w) => Math.max(most, w), 0))
+}
 
 export const stepKey = (job: number, step: number): string => `s:${job}:${step}`
 
