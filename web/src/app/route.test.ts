@@ -37,7 +37,7 @@ describe('parseRoute', () => {
   it('defaults the attempt to the latest', () => {
     expect(parseRoute('/run/o/r/9')).toEqual({ name: 'run', repo: 'o/r', id: 9, attempt: 0 })
   })
-  it('reads the job of a run route from the hash query', () => {
+  it('reads the job of a run route from the address', () => {
     expect(parseRoute('/run/o/r/9/1?job=44')).toEqual({
       name: 'run',
       repo: 'o/r',
@@ -135,7 +135,7 @@ describe('parseRoute', () => {
 })
 
 describe('the setup route', () => {
-  it('reads the token and the error code of the hash query', () => {
+  it('reads the token and the error code of the address', () => {
     expect(parseRoute('/setup?token=abc&error=exchange_failed')).toEqual({
       name: 'setup',
       token: 'abc',
@@ -153,9 +153,9 @@ describe('the setup route', () => {
     expect(parseRoute(href(route))).toEqual(route)
   })
 
-  it('does not throw on a hostile setup hash', () => {
-    for (const hash of ['/setup?token=%', '/setup/%E0%A4%A?token=x', '/setup?token=%00']) {
-      expect(() => parseRoute(hash)).not.toThrow()
+  it('does not throw on a hostile setup address', () => {
+    for (const at of ['/setup?token=%', '/setup/%E0%A4%A?token=x', '/setup?token=%00']) {
+      expect(() => parseRoute(at)).not.toThrow()
     }
   })
 })
@@ -178,7 +178,6 @@ describe('repository scope', () => {
     expect(parseRoute('/insights/o/r')).toEqual({ name: 'repo', repo: 'o/r', tab: 'insights' })
   })
   it('opens the pull requests of every repository for /prs with no repository', () => {
-    expect(parseRoute('/prs')).toEqual({ name: 'prs' })
     expect(parseRoute('/prs')).toEqual({ name: 'prs' })
   })
   it('opens the speed of the tests of every repository for /tests/speed and of one with its name', () => {
@@ -209,22 +208,22 @@ describe('repository scope', () => {
     }
   })
   it('keeps the filters of a fleet page in its address', () => {
-    for (const hash of [
+    for (const at of [
       '/insights?severity=high&new=1',
       '/failures?kind=test',
       '/prs?state=ready',
       '/repos?health=failing&sort=runs',
     ]) {
-      expect(href(parseRoute(hash))).toBe(hash)
-      expect(canonicalPlace(hash)).toBe(hash)
+      expect(href(parseRoute(at))).toBe(at)
+      expect(canonicalPlace(at)).toBe(at)
     }
     expect(parseRoute('/insights?new=1')).toEqual({ name: 'pick', tab: 'insights', query: 'new=1' })
     expect(parseRoute('/pulls?state=ready')).toEqual({ name: 'prs', query: 'state=ready' })
     expect(parseRoute('/failures/o/r?kind=test')).toEqual({ name: 'repo', repo: 'o/r', tab: 'failures' })
   })
-  it('never lands a sidebar page on a repository when the hash has none', () => {
-    for (const hash of ['/insights', '/failures', '/logs', '/trends', '/pipelines', '/prs', '/runs'])
-      expect(repoOf(parseRoute(hash))).toBeNull()
+  it('never lands a sidebar page on a repository when the address has none', () => {
+    for (const at of ['/insights', '/failures', '/logs', '/trends', '/pipelines', '/prs', '/runs'])
+      expect(repoOf(parseRoute(at))).toBeNull()
   })
 })
 
@@ -232,8 +231,8 @@ describe('the results of the test suites', () => {
   it('open the fleet for the bare address and never a repository, whatever tab it asks for', () => {
     expect(parseRoute('/tests')).toEqual({ name: 'e2e' })
     expect(href({ name: 'e2e' })).toBe('/tests')
-    for (const hash of ['/tests', '/tests', '/tests/', ...e2eTabs.map((t) => `/tests?tab=${t}`)])
-      expect(repoOf(parseRoute(hash)), hash).toBeNull()
+    for (const at of ['/tests', '/tests/', ...e2eTabs.map((t) => `/tests?tab=${t}`)])
+      expect(repoOf(parseRoute(at)), at).toBeNull()
   })
 
   it('round-trip each section, for the fleet and for a repository, and write nothing for the overview', () => {
@@ -295,7 +294,7 @@ describe('the results of the test suites', () => {
 
   it('ignore a section they do not know and refuse an address that names no page', () => {
     expect(parseRoute('/tests?tab=nope')).toEqual({ name: 'e2e' })
-    for (const hash of [
+    for (const at of [
       '/tests/nope',
       '/tests/results/o',
       '/tests/results/o/r/nope',
@@ -303,8 +302,8 @@ describe('the results of the test suites', () => {
       '/tests/results/o/r/test/a/b',
       '/e2e/o',
     ]) {
-      expect(parseRoute(hash).name, hash).toBe('notfound')
-      expect(canonicalPlace(hash), hash).toBe(hash)
+      expect(parseRoute(at).name, at).toBe('notfound')
+      expect(canonicalPlace(at), at).toBe(at)
     }
   })
 
@@ -427,7 +426,7 @@ describe('run focus', () => {
   })
 })
 
-describe('view state in the hash', () => {
+describe('view state in the address', () => {
   it('reads the shard groups of a run', () => {
     expect(parseRoute('/run/o/r/9/1?tab=graph&open=a&open=b&shut=c')).toEqual({
       name: 'run',
@@ -464,7 +463,7 @@ describe('view state in the hash', () => {
     expect(parseRoute('/r/o/r/prs?state=nope')).toEqual({ name: 'repo', repo: 'o/r', tab: 'prs' })
     expect(parseRoute('/r/o/r/logs?state=closed')).toEqual({ name: 'repo', repo: 'o/r', tab: 'logs' })
   })
-  it('keeps the selected workflow and its view in the hash of the workflows tab', () => {
+  it('keeps the selected workflow and its view in the address of the workflows tab', () => {
     const wf = '.github/workflows/ci.yml'
     const link = href({ name: 'repo', repo: 'o/r', tab: 'workflows', workflow: wf, view: 'file' })
     expect(link).toBe('/r/o/r/workflows?wf=.github%2Fworkflows%2Fci.yml&view=file')
@@ -563,15 +562,15 @@ describe('repoOf and scopeRepoOf', () => {
   })
 })
 
-describe('hostile hashes', () => {
-  it.each(['/r/org/repo%', '/r/org/%E0%A4%A', '/run/o/r/%zz', '/%'])('does not throw on %s', (hash) => {
-    expect(() => parseRoute(hash)).not.toThrow()
+describe('hostile addresses', () => {
+  it.each(['/r/org/repo%', '/r/org/%E0%A4%A', '/run/o/r/%zz', '/%'])('does not throw on %s', (at) => {
+    expect(() => parseRoute(at)).not.toThrow()
   })
 
   it.each(['/constructor', '/__proto__', '/toString', '/admin/constructor', '/admin/__proto__'])(
     'sends %s to the not found page',
-    (hash) => {
-      expect(parseRoute(hash).name).toBe(hash.startsWith('/admin') ? 'overview' : 'notfound')
+    (at) => {
+      expect(parseRoute(at).name).toBe(at.startsWith('/admin') ? 'overview' : 'notfound')
     },
   )
 
@@ -581,18 +580,15 @@ describe('hostile hashes', () => {
 })
 
 describe('run and pull request numbers', () => {
-  it.each(['/run/o/r/0', '/run/o/r/-4', '/run/o/r/1e3', '/run/o/r/1.5', '/pr/o/r/0'])(
-    'refuses %s',
-    (hash) => {
-      expect(parseRoute(hash).name).toBe('notfound')
-    },
-  )
+  it.each(['/run/o/r/0', '/run/o/r/-4', '/run/o/r/1e3', '/run/o/r/1.5', '/pr/o/r/0'])('refuses %s', (at) => {
+    expect(parseRoute(at).name).toBe('notfound')
+  })
 
   it('treats a negative attempt as the latest', () => {
     expect(parseRoute('/run/o/r/9/-2')).toMatchObject({ id: 9, attempt: 0 })
   })
 
-  it('returns the same object for the same hash', () => {
+  it('returns the same object for the same place', () => {
     expect(parseRoute('/run/o/r/9')).toBe(parseRoute('/run/o/r/9'))
   })
 })
@@ -618,8 +614,7 @@ describe('canonicalPlace', () => {
     )
   })
   it('leaves a current link alone', () => {
-    for (const hash of [
-      '',
+    for (const at of [
       '/',
       '/runs',
       '/r/o/r/runs',
@@ -629,11 +624,11 @@ describe('canonicalPlace', () => {
       '/run/o/r/9/1?tab=canvas&job=5&step=3',
       '/run/o/r/9/1?tab=jobs',
     ])
-      expect(canonicalPlace(hash)).toBe(hash)
+      expect(canonicalPlace(at)).toBe(at)
   })
   it('is a fixed point: a rewritten link is current', () => {
-    for (const hash of ['/pipelines', '/r/o/r/pipelines', '/run/o/r/9/1?tab=pipeline&job=5'])
-      expect(canonicalPlace(canonicalPlace(hash))).toBe(canonicalPlace(hash))
+    for (const at of ['/pipelines', '/r/o/r/pipelines', '/run/o/r/9/1?tab=pipeline&job=5'])
+      expect(canonicalPlace(canonicalPlace(at))).toBe(canonicalPlace(at))
   })
 })
 

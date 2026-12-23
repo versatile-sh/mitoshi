@@ -64,6 +64,20 @@ export const placeOf = (address: string): string => {
   return join(path, own)
 }
 
+/** The path of a place, such as `/run/acme/web/12/1`. */
+export const pathOf = (to: string): string => cut(to).path
+
+/** The query of a place, to read. */
+export const queryOf = (to: string): URLSearchParams => new URLSearchParams(cut(to).own)
+
+/** A place with its query edited; an empty query leaves no question mark behind. */
+export const editPlace = (to: string, edit: (q: URLSearchParams) => void): string => {
+  const { path, own, shared: said } = cut(to)
+  const q = new URLSearchParams(own)
+  edit(q)
+  return join(path, q.toString(), said)
+}
+
 /** The whole address of a place: it keeps what every page has in common, except where `to` says so itself. */
 export const addressOf = (to: string): string => {
   const asked = cut(to)

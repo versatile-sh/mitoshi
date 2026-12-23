@@ -61,6 +61,24 @@ describe('an address of now', () => {
   })
 })
 
+describe('a place whose query is edited', () => {
+  it('keeps the page and the filters nobody touched', async () => {
+    const { editPlace } = await openAt('/')
+    expect(editPlace('/insights?severity=high&new=1', (q) => q.delete('new'))).toBe('/insights?severity=high')
+  })
+
+  it('has no question mark left behind the last filter', async () => {
+    const { editPlace } = await openAt('/')
+    expect(editPlace('/insights?new=1', (q) => q.delete('new'))).toBe('/insights')
+  })
+
+  it('reads a value back the way it was written', async () => {
+    const { editPlace, queryOf } = await openAt('/')
+    const next = editPlace('/failures', (q) => q.set('test', 'a & b = "c"?'))
+    expect(queryOf(next).get('test')).toBe('a & b = "c"?')
+  })
+})
+
 describe('the address of another place', () => {
   it('keeps what every page has in common, except where it says so itself', async () => {
     const { addressOf } = await openAt('/runs?status=failed&range=7d&demo')

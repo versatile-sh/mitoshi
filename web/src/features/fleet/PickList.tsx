@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
+import { editPlace } from '../../app/address'
 import { usePlace } from '../../app/route'
 import { RouteLink, Tooltip } from '../../ui'
 import { OPEN } from './pick'
-import { editPlace } from './usePlaceQuery'
 import './pick.css'
 
 /** One row: its title on two lines at most, what else to know under it, a mark at its start and its figures at its end. */
@@ -46,7 +46,7 @@ const Row = ({ item, picked, to }: { item: PickItem; picked: boolean; to: string
 
 /** A list whose rows open in the panel beside it. Each row is a link, so the address keeps the choice and a new tab opens on it. */
 export const PickList = ({ label, items, picked }: PickListProps) => {
-  const hash = usePlace()
+  const at = usePlace()
   return (
     <ul className="pick-list" aria-label={label}>
       {items.map((item) => (
@@ -54,7 +54,7 @@ export const PickList = ({ label, items, picked }: PickListProps) => {
           key={item.key}
           item={item}
           picked={item.key === picked}
-          to={editPlace(hash, (q) => q.set(OPEN, item.key))}
+          to={editPlace(at, (q) => q.set(OPEN, item.key))}
         />
       ))}
     </ul>

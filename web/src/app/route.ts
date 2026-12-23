@@ -1,6 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
 import { own } from '../lib/own'
-import { place } from './address'
+import { onPlace, pathOf, place, queryOf, rewrite, settleWith } from './address'
 import { performanceHref, performanceRoute, type PerformanceRoute } from './performance'
 import { LAST_REPO_KEY, readStored, writeStored } from './persist'
 import { replayFocus, replayQuery, type ReplayFocus } from './replayFocus'
@@ -30,7 +30,7 @@ export const testViews = ['causes', 'compare', 'specs', 'tests', 'timeline'] as 
 /** What the Tests tab of a run shows; without one it opens on the failure causes when something failed, else on the specs. */
 export type TestView = (typeof testViews)[number]
 
-/** The filters of the Tests tab, each kept in the hash query; an empty filter is not written. */
+/** The filters of the Tests tab, each kept in the address; an empty filter is not written. */
 export type TestFilter = {
   outcome?: string[]
   project?: string[]
@@ -43,7 +43,7 @@ export type TestFilter = {
 export type TestsFocus = TestFilter &
   SurfaceFocus & { tool?: string; view?: TestView; test?: string; retry?: number; replay?: ReplayFocus }
 
-/** Timeline selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
+/** Timeline selection and shard groups in the address: `open` and `shut` are the groups forced open or closed. */
 export type RunFocus = LogFocus & {
   tab?: RunTab
   vs?: number
@@ -54,18 +54,18 @@ export type RunFocus = LogFocus & {
 }
 
 export const prTabs = ['pipeline', 'files'] as const
-/** The sections of a pull request page after its overview, kept in the hash query. */
+/** The sections of a pull request page after its overview, kept in the address. */
 export type PrTab = (typeof prTabs)[number]
 
 export const prFilters = ['closed', 'all'] as const
-/** The pull request list filter kept in the hash of the prs tab; the open list is the default and is not written. */
+/** The pull request list filter kept in the address of the prs tab; the open list is the default and is not written. */
 export type PrFilter = (typeof prFilters)[number]
 
 export const runStatuses = ['running', 'failed', 'success'] as const
 /** The status a runs list is filtered to; the unfiltered list is the default and is not written. */
 export type RunStatus = (typeof runStatuses)[number]
 
-/** The filter of a runs list kept in the hash query: `status` and the search text `q`. */
+/** The filter of a runs list kept in the address: `status` and the search text `q`. */
 export type RunsView = { status?: RunStatus; q?: string }
 
 export const settingsSections = ['integrations', 'access', 'audit', 'policy', 'compliance'] as const
@@ -87,7 +87,7 @@ export const settingsTabs = [
 export type SettingsTab = (typeof settingsTabs)[number]
 
 export const integrationKeys = ['mcp', 'clients', 'tools', 'github', 'sources', 'sinks'] as const
-/** The integration whose detail sheet is open, kept in the hash query of the integrations page as `open`. */
+/** The integration whose detail sheet is open, kept in the address of the integrations page as `open`. */
 export type IntegrationKey = (typeof integrationKeys)[number]
 
 export const repoTabs = [
@@ -125,7 +125,7 @@ export const homeTabs = ['trends', 'health', 'breakdown', 'dashboard', 'extensio
 export type HomeTab = (typeof homeTabs)[number]
 
 export const resultFilters = ['framework', 'branch', 'project', 'tag', 'os', 'actor'] as const
-/** What the results are narrowed to, each in the hash query under the name the API has for it; an empty filter is not written. */
+/** What the results are narrowed to, each in the address under the name the API has for it; an empty filter is not written. */
 export type ResultFilter = { [K in (typeof resultFilters)[number]]?: string }
 
 export const flakyBands = ['often', 'sometimes', 'rarely'] as const
@@ -158,15 +158,6 @@ export type Route =
   | { name: 'pick'; tab: PickTab; query?: string }
   | { name: 'rules' }
   | { name: 'sinks' }
-
-const splitHash = (hash: string): { path: string; query: URLSearchParams } => {
-  const raw = hash.replace(/^\/?/, '')
-  const at = raw.indexOf('?')
-  return {
-    path: at === -1 ? raw : raw.slice(0, at),
-    query: new URLSearchParams(at === -1 ? '' : raw.slice(at + 1)),
-  }
-}
 
 const safeDecode = (part: string): string => {
   try {
@@ -358,9 +349,11 @@ const runTabParam = (v: string | null): string | null => (v === 'pipeline' ? 'ca
 
 const isPickTab = (v: string): v is PickTab => pickTabs.some((t) => t === v)
 
-const parseHash = (hash: string): Route => {
-  const { path, query } = splitHash(hash)
-  const parts = path.split('/').filter(Boolean).map(safeDecode)
+const partsOf = (to: string): string[] => pathOf(to).split('/').filter(Boolean)
+
+const parsePlace = (to: string): Route => {
+  const query = queryOf(to)
+  const parts = partsOf(to).map(safeDecode)
   const head = parts[0] ?? ''
   if (head === 'run' && parts.length >= 4) {
     const id = positive(parts[3] ?? null)
@@ -471,13 +464,13 @@ const parseHash = (hash: string): Route => {
   return tab === null ? { name: 'overview' } : { name: 'overview', tab }
 }
 
-let last: { hash: string; route: Route } | null = null
+let last: { at: string; route: Route } | null = null
 
-/** Parses a location hash; repeated calls with the same input return the same object. */
-export const parseRoute = (hash: string): Route => {
-  if (last && last.hash === hash) return last.route
-  const route = parseHash(hash)
-  last = { hash, route }
+/** The route a place names; repeated calls with the same place return the same object. */
+export const parseRoute = (at: string): Route => {
+  if (last && last.at === at) return last.route
+  const route = parsePlace(at)
+  last = { at, route }
   return route
 }
 
@@ -648,73 +641,56 @@ const legacyHeads = new Set([
   'audit',
 ])
 
-/** The current form of a link written before a rename, or the hash itself when it is already current. */
-export const canonicalPlace = (hash: string): string => {
-  const { path, query } = splitHash(hash)
-  const parts = path.split('/').filter(Boolean)
+/** The current form of a place written before a rename, or the place itself when it is already current. */
+export const canonicalPlace = (at: string): string => {
+  const parts = partsOf(at)
   const head = parts[0] ?? ''
   const legacy =
     legacyHeads.has(head) ||
     (head === 'r' && parts[3] === 'pipelines') ||
     (head === 'tests' && parts[1] === 'results' && parts.length === 2) ||
-    (head === 'run' && query.get('tab') === 'pipeline')
-  const route = parseRoute(hash)
-  return legacy && route.name !== 'notfound' ? href(route) : hash
+    (head === 'run' && queryOf(at).get('tab') === 'pipeline')
+  const route = parseRoute(at)
+  return legacy && route.name !== 'notfound' ? href(route) : at
 }
 
 let lastRepo = readStored(LAST_REPO_KEY) ?? ''
 
 const settle = (): void => {
-  const hash = place()
-  const repo = repoOf(parseRoute(hash))
+  const at = place()
+  const repo = repoOf(parseRoute(at))
   if (repo && repo !== lastRepo) {
     lastRepo = repo
     writeStored(LAST_REPO_KEY, repo)
   }
-  const next = canonicalPlace(hash)
-  if (next !== hash) history.replaceState(history.state, '', `${location.pathname}${location.search}${next}`)
+  const next = canonicalPlace(at)
+  if (next !== at) rewrite(next)
 }
 
-const hearers = new Set<() => void>()
-
-if (typeof window !== 'undefined') {
-  settle()
-  addEventListener('hashchange', () => {
-    settle()
-    for (const hear of hearers) hear()
-  })
-}
-
-/** Every reader of the address hears of a change in the same event, so React draws them all at once. */
-const subscribe = (hear: () => void) => {
-  hearers.add(hear)
-  return () => {
-    hearers.delete(hear)
-  }
-}
+if (typeof window !== 'undefined') settleWith(settle)
 
 const READ = 4
-let read: readonly { hash: string; route: Route }[] = []
+let read: readonly { at: string; route: Route }[] = []
 
-/** The route of a hash, read once for everybody: the same hash gives the same object. */
-export const routeOf = (hash: string): Route => {
-  const known = read.find((r) => r.hash === hash)
+/** The route of a place, read once for everybody: the same place gives the same object. */
+export const routeOf = (at: string): Route => {
+  const known = read.find((r) => r.at === at)
   if (known) return known.route
-  const route = parseRoute(hash)
-  read = [{ hash, route }, ...read.slice(0, READ - 1)]
+  const route = parseRoute(at)
+  read = [{ at, route }, ...read.slice(0, READ - 1)]
   return route
 }
 
-const ShownHash = createContext<string | null>(null)
+const ShownPlace = createContext<string | null>(null)
 
-/** Holds the hash the page tree renders, so a page keeps one route while the next page loads. */
-export const ShownPlaceProvider = ShownHash.Provider
+/** Holds the place the page tree renders, so a page keeps one route while the next page loads. */
+export const ShownPlaceProvider = ShownPlace.Provider
 
 /** True while the page on screen renders the address in the bar, false for the instant a deferred render still lags behind it. */
 export const useAddressShown = (): boolean => {
-  const shown = useContext(ShownHash)
+  const shown = useContext(ShownPlace)
   return useSyncExternalStore(
-    subscribe,
+    onPlace,
     () => shown === null || shown === place(),
     () => true,
   )
@@ -722,32 +698,32 @@ export const useAddressShown = (): boolean => {
 
 /** The same question for a part of the page, asked while it is drawn: it is drawn again anyway once the page has caught up, so it does not listen. */
 export const useCaughtUp = (): boolean => {
-  const shown = useContext(ShownHash)
+  const shown = useContext(ShownPlace)
   return shown === null || shown === place()
 }
 
-/** The location hash; inside a page, the one that page renders, whatever the bar says meanwhile. */
+/** The place in the address bar; inside a page, the one that page renders, whatever the bar says meanwhile. */
 export const usePlace = (): string => {
-  const shown = useContext(ShownHash)
+  const shown = useContext(ShownPlace)
   return useSyncExternalStore(
-    subscribe,
+    onPlace,
     () => shown ?? place(),
-    () => shown ?? '',
+    () => shown ?? '/',
   )
 }
 
-/** The route of the location hash. */
+/** The route of the place on screen. */
 export const useRoute = (): Route => routeOf(usePlace())
 
 /** One fact of the route, such as the page it names: its reader is drawn again only when that fact changes. */
 export const useRouteFact = <T extends string | number | boolean | null | undefined>(
   factOf: (route: Route) => T,
 ): T => {
-  const shown = useContext(ShownHash)
+  const shown = useContext(ShownPlace)
   return useSyncExternalStore(
-    subscribe,
+    onPlace,
     () => factOf(routeOf(shown ?? place())),
-    () => factOf(routeOf(shown ?? '')),
+    () => factOf(routeOf(shown ?? '/')),
   )
 }
 
@@ -755,11 +731,3 @@ export const useScopeRepo = (): string | null => useRouteFact(scopeRepoOf)
 
 export const runHref = (r: { repo: string; id: number; attempt: number }, focus: RunFocus = {}): string =>
   href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt, ...focus })
-
-/** Rewrites the hash without a history entry and wakes every hash reader. */
-export const replacePlace = (next: string): void => {
-  if (next === place()) return
-  const oldURL = location.href
-  history.replaceState(history.state, '', `${location.pathname}${location.search}${next}`)
-  dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: location.href }))
-}

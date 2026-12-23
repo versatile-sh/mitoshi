@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { openBrowser } from './address.fixture'
 import { loadVersion, lookForVersion, scriptOf, versionStore, whenPaused } from './version'
 
 const page = (script: string): string =>
@@ -17,7 +18,7 @@ describe('the script a page starts with', () => {
 describe('a tab that looks for a newer version', () => {
   let served = ''
   let onScreen = '/assets/index-A.js'
-  const reload = vi.fn()
+  let browser = {} as ReturnType<typeof openBrowser>
 
   beforeEach(() => {
     const kept = new Map<string, string>()
@@ -31,11 +32,9 @@ describe('a tab that looks for a newer version', () => {
       querySelectorAll: () => [],
     })
     vi.stubGlobal('fetch', () => Promise.resolve(new Response(served)))
-    vi.stubGlobal('location', { pathname: '/runs', search: '', reload })
-    vi.stubGlobal('history', { pushState: vi.fn() })
+    browser = openBrowser('/runs?range=7d')
     onScreen = '/assets/index-A.js'
     versionStore.set(null)
-    reload.mockClear()
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -58,8 +57,14 @@ describe('a tab that looks for a newer version', () => {
     onScreen = '/assets/index-B.js'
     served = page('index-A.js')
     await lookForVersion()
-    expect(reload).toHaveBeenCalledTimes(1)
+    expect(browser.reload).toHaveBeenCalledTimes(1)
     expect(versionStore.get()).toBeNull()
+  })
+
+  it('opens it at the page the reader goes to', () => {
+    loadVersion('/assets/index-B.js', '/logs')
+    expect(browser.assign.mock.calls).toEqual([['/logs?range=7d']])
+    expect(browser.reload).not.toHaveBeenCalled()
   })
 })
 

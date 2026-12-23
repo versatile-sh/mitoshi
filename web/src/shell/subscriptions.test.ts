@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import app from '../app/App.tsx?raw'
-import route from '../app/route.ts?raw'
-import urlState from '../app/urlState.ts?raw'
+import address from '../app/address.ts?raw'
 import repoHeader from '../features/scope/RepoHeader.tsx?raw'
 import shell from './Shell.tsx?raw'
 import sidebar from './Sidebar.tsx?raw'
@@ -14,12 +13,12 @@ import shellTop from './ShellTop.tsx?raw'
 
 describe('what the frame subscribes to', () => {
   it('hears of a new address once for all its readers, so one click draws the screen once', () => {
-    expect(route.match(/addEventListener\('hashchange'/g)).toHaveLength(1)
-    expect(urlState.match(/addEventListener\('popstate'/g)).toHaveLength(1)
+    expect(address.match(/addEventListener\('popstate'/g)).toHaveLength(1)
+    expect(address.match(/addEventListener\('hashchange'/g)).toHaveLength(1)
   })
 
   it('reads of the address only single facts, and leaves the rest to the page', () => {
-    const whole = /use(?:Hash|Route|PageAddress)\(\)/
+    const whole = /use(?:Place|Route|PageAddress)\(\)/
     for (const part of [shell, topBar, sidebar, sidebarNav, sidebarFooter]) expect(part).not.toMatch(whole)
   })
 
