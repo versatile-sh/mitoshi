@@ -40,7 +40,6 @@ const triggerId = 'find-a-setting'
 /** The search over every setting; choosing one opens its section and shows its row. */
 export const Finder = () => {
   const [shown, setShown] = useState(false)
-  const [near, setNear] = useState(false)
   const { isAdmin, adminAi, mode } = sessionOf(useConfig())
   const { data } = useSettingsQuery()
   const wide = useViewport() !== 'narrow'
@@ -57,13 +56,12 @@ export const Finder = () => {
         placeholder={PLACEHOLDER}
         aria-haspopup="dialog"
         aria-expanded={shown}
-        onPointerEnter={() => setNear(true)}
-        onFocus={() => setNear(true)}
+        onPointerEnter={Palette.preload}
+        onFocus={Palette.preload}
         onClick={() => setShown((was) => !was)}
       />
       <Palette
         open={shown}
-        warm={near}
         onClose={() => setShown(false)}
         label={PLACEHOLDER}
         placeholder="Name of a setting, or what it does"

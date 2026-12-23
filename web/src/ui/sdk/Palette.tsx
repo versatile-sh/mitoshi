@@ -3,6 +3,7 @@ import {
   memo,
   startTransition,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -364,12 +365,22 @@ const Body = ({
 const pressedInside = (selector: string, target: EventTarget | null | undefined): boolean =>
   target instanceof Node && (document.querySelector(selector)?.contains(target) ?? false)
 
+/** Closed for the first moment: a popover of the kit takes the keyboard when it opens, and never when it is mounted open. */
+const useOpensOnceMounted = (open: boolean): boolean => {
+  const [mounted, setMounted] = useState(false)
+  useEffect(function letItOpen() {
+    setMounted(true)
+  }, [])
+  return open && mounted
+}
+
 const Floating = ({ open, placement, ...body }: PaletteProps & { placement: PalettePlacement }) => {
+  const shown = useOpensOnceMounted(open)
   const sheet = placement.kind === 'sheet'
   const anchor = placement.kind === 'anchored' ? placement.to : null
   return (
     <FloatingRoot
-      open={open}
+      open={shown}
       presentation={sheet ? 'sheet' : 'popover'}
       {...(sheet ? {} : { modal: 'trap-focus' as const })}
       onOpenChange={(next, details) => {
