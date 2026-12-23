@@ -632,10 +632,17 @@
   border-block-start: 1px solid var(--line);
 }
 .pr-fail-list {
-  --fill-min: 24rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+@container page (min-width: 68rem) {
+  .pr-fail-list:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .pr-fail {
   display: grid;
@@ -676,10 +683,7 @@ a.pr-fail-name:hover {
   min-inline-size: 0;
 }
 .pr-fail-body.is-quiet {
-  align-content: center;
-  padding: var(--space-3);
-  border-radius: var(--radius-key);
-  background: var(--sunken);
+  min-block-size: 0;
   font-size: var(--text-label);
 }
 .pr-fail-cause {
