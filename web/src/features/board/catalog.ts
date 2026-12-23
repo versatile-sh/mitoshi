@@ -62,6 +62,9 @@ export const panels: Readonly<Record<string, PanelInfo>> = catalog
 /** The panel of an id, or undefined when this version of Mitoshi has none. */
 export const panelOf = (id: string): PanelInfo | undefined => own(panels, id)
 
+/** The id the code of a panel draws it with, which a placeholder or an error in its place must have too. */
+export const drawnAs = (id: string): string => panelOf(id)?.draws ?? id
+
 export const isFigure = (p: Pane): boolean => panelOf(p.panel)?.shape === 'figure'
 
 const least: Record<Shape, Room> = {

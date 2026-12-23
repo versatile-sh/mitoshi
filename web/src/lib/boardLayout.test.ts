@@ -133,7 +133,11 @@ describe('a line that is pulled', () => {
 
   it('is known before the board has a size', () => {
     for (const n of [board, folded(board, 'b', true), folded(folded(board, 'e', true), 'f', true), pane('a')])
-      expect(seamsOf(n).map((s) => s.id).toSorted()).toEqual(
+      expect(
+        seamsOf(n)
+          .map((s) => s.id)
+          .toSorted(),
+      ).toEqual(
         laidOut(n, room, measures)
           .lines.map((l) => l.id)
           .toSorted(),

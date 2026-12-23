@@ -53,9 +53,7 @@ describe('the board of an operator', () => {
   it('draws a figure for each metric', () => {
     const metrics = ['running', 'failed_24h', 'success_rate_7d', 'p50_duration', 'open_prs']
     const board = boardOfConfig(metrics.map((metric) => ({ id: metric, type: 'stat', metric, span: 2 })))
-    expect(board && panesOf(board).map((p) => panelOf(p.panel)?.shape)).toEqual(
-      metrics.map(() => 'figure'),
-    )
+    expect(board && panesOf(board).map((p) => panelOf(p.panel)?.shape)).toEqual(metrics.map(() => 'figure'))
   })
 
   it('shows the first panels of a configuration that has more than a board holds', () => {

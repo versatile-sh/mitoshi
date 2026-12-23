@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test'
-import type { RepoCardData } from '../../overview/types'
 import type { CheckRollup } from '../../prs/types'
 import { busiestWithPrs, checksOf } from './openPrs'
 
-const card = (repo: string, open_prs: number, created_at?: string) =>
-  ({ repo, open_prs, ...(created_at ? { last_run: { created_at } } : {}) }) as RepoCardData
+const card = (repo: string, open_prs: number, created_at?: string) => ({
+  repo,
+  open_prs,
+  ...(created_at ? { last_run: { created_at } } : {}),
+})
 
 const checks = (over: Partial<CheckRollup>): CheckRollup => ({
   total: 4,

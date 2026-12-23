@@ -1,4 +1,4 @@
-import { useMemo, type ComponentType } from 'react'
+import { createElement, useMemo, type ComponentType } from 'react'
 import { matchesRepo, useVariables } from '../../../app/variables'
 import { own } from '../../../lib/own'
 import { Cell, Stat, useFirstLoad } from '../../../ui'
@@ -16,7 +16,7 @@ import { useFleetView, type FleetView } from '../../overview/useFleetView'
 import { WhenRunsStart } from '../../overview/WhenRunsStart'
 import { SlowAndFragile } from '../../repos/RepoCharts'
 import { TrendTiles } from '../../trends/TrendTiles'
-import { panelOf } from '../catalog'
+import { drawnAs, panelOf } from '../catalog'
 import { OpenPrs } from './OpenPrs'
 import { RecentRuns } from './RecentRuns'
 
@@ -26,9 +26,7 @@ const FigureOfRange = ({ panel }: PanelProps) => {
   const { tiles, failed } = useTiles()
   const info = panelOf(panel)
   if (failed && info)
-    return (
-      <Stat id={panel} title={info.title} info={info.asks} off="The runs could not be read." />
-    )
+    return <Stat id={drawnAs(panel)} title={info.title} info={info.asks} off="The runs could not be read." />
   return <TrendTiles {...tiles} />
 }
 
@@ -54,7 +52,7 @@ const BusyHours = ({ fleet }: { fleet: FleetView }) => <WhenRunsStart fleet={fle
 
 const ofFleet = (Draw: ComponentType<{ fleet: FleetView }>): ComponentType<PanelProps> =>
   function OfFleet() {
-    return <Draw fleet={useFleetView()} />
+    return createElement(Draw, { fleet: useFleetView() })
   }
 
 const drawn: Readonly<Record<string, ComponentType<PanelProps>>> = {
@@ -87,6 +85,6 @@ const drawn: Readonly<Record<string, ComponentType<PanelProps>>> = {
 
 /** The panels of Home, each alone in its place on a board. */
 export const HomePanel = ({ panel }: PanelProps) => {
-  const Draw = own(drawn, panel)
-  return Draw ? <Draw panel={panel} /> : null
+  const draw = own(drawn, panel)
+  return draw ? createElement(draw, { panel }) : null
 }

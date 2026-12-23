@@ -22,16 +22,16 @@ Approved by the owner on 2026-12-22. A screen that breaks one of these is a defe
 
 Eight categorical slots, `--viz-1` to `--viz-8`, stepped separately for each theme. A kind of step reads its color through `--kind-<kind>`, which is an alias of one slot, so a chart never names a hex.
 
-| Slot | Kind | Light | Dark |
-| --- | --- | --- | --- |
-| `--viz-1` | setup | `#2e78ad` oklch(55% 0.110 244) | `#639df6` oklch(70% 0.145 259) |
+| Slot      | Kind     | Light                          | Dark                           |
+| --------- | -------- | ------------------------------ | ------------------------------ |
+| `--viz-1` | setup    | `#2e78ad` oklch(55% 0.110 244) | `#639df6` oklch(70% 0.145 259) |
 | `--viz-2` | checkout | `#673cc3` oklch(49% 0.198 292) | `#814bc0` oklch(53% 0.177 302) |
-| `--viz-3` | cache | `#939400` oklch(64% 0.141 110) | `#b69902` oklch(69% 0.141 95) |
-| `--viz-4` | install | `#03a19b` oklch(64% 0.110 190) | `#05b4b5` oklch(70% 0.118 195) |
-| `--viz-5` | build | `#ae630b` oklch(57% 0.130 61) | `#a2560f` oklch(53% 0.125 56) |
-| `--viz-6` | test | `#786efc` oklch(62% 0.204 282) | `#2e6df0` oklch(57% 0.208 263) |
-| `--viz-7` | lint | `#913183` oklch(48% 0.161 334) | `#b768a0` oklch(62% 0.123 339) |
-| `--viz-8` | upload | `#338550` oklch(55% 0.115 152) | `#1c7b49` oklch(52% 0.117 155) |
+| `--viz-3` | cache    | `#939400` oklch(64% 0.141 110) | `#b69902` oklch(69% 0.141 95)  |
+| `--viz-4` | install  | `#03a19b` oklch(64% 0.110 190) | `#05b4b5` oklch(70% 0.118 195) |
+| `--viz-5` | build    | `#ae630b` oklch(57% 0.130 61)  | `#a2560f` oklch(53% 0.125 56)  |
+| `--viz-6` | test     | `#786efc` oklch(62% 0.204 282) | `#2e6df0` oklch(57% 0.208 263) |
+| `--viz-7` | lint     | `#913183` oklch(48% 0.161 334) | `#b768a0` oklch(62% 0.123 339) |
+| `--viz-8` | upload   | `#338550` oklch(55% 0.115 152) | `#1c7b49` oklch(52% 0.117 155) |
 
 The ninth kind, `other`, has no hue: it is a hatch of `--muted` (`--kind-other`), so it can never be mistaken for a slot.
 
@@ -50,15 +50,15 @@ CPU uses ink (`--chart-cpu`). Memory and balanced shards use teal (`--chart-mem`
 
 Color says what a step was. The state of the job is said by shape, never by color alone.
 
-| State | Drawing | Token |
-| --- | --- | --- |
-| Failed | 2 px ring with a 1 px gap, red duration, a cross in the row | `--bar-fail` (`--danger`) |
-| Cancelled | diagonal hatch cut into the bar, dashed outline | `--muted` |
-| Running | sheen, a 2 px head at the live edge, the dashed remaining time | `--running` |
-| Queued | amber lead segment, or the number left of the bar | `--bar-queue` |
-| Skipped, not started | a text note, no bar | `--skipped` |
-| Critical path | 2 px outline, drawn outside the failure ring when both apply | `--accent-line` |
-| Matrix group | thin summary bar with end caps in the accent ink, never grey; red when a shard failed | `--accent-line`, `--bar-fail` |
+| State                | Drawing                                                                               | Token                         |
+| -------------------- | ------------------------------------------------------------------------------------- | ----------------------------- |
+| Failed               | 2 px ring with a 1 px gap, red duration, a cross in the row                           | `--bar-fail` (`--danger`)     |
+| Cancelled            | diagonal hatch cut into the bar, dashed outline                                       | `--muted`                     |
+| Running              | sheen, a 2 px head at the live edge, the dashed remaining time                        | `--running`                   |
+| Queued               | amber lead segment, or the number left of the bar                                     | `--bar-queue`                 |
+| Skipped, not started | a text note, no bar                                                                   | `--skipped`                   |
+| Critical path        | 2 px outline, drawn outside the failure ring when both apply                          | `--accent-line`               |
+| Matrix group         | thin summary bar with end caps in the accent ink, never grey; red when a shard failed | `--accent-line`, `--bar-fail` |
 
 The queue series of a trend (`--chart-queue`) uses the same amber as the lead segment. The failure ring keeps its own red to stay distinguishable from the step colors under simulated color blindness. A step kind is never a flat grey: `other` is a hatch.
 
@@ -66,28 +66,28 @@ The queue series of a trend (`--chart-queue`) uses the same amber as the lead se
 
 A page never draws a chart of its own. It picks the form that answers the question of the reader from `src/lib/chart`, and gives it data and a color. The forms share one frame, axis, tooltip, legend and keyboard, so a chart learned on one page is read on every other.
 
-| The question | Form | Not for |
-| --- | --- | --- |
-| How did a measure go, and how far does it spread? | `TimeSeries form="line"`, with a `band` from the median up to p95 | two measures of different units: those are two charts |
-| How much was it all together, over time? | `TimeSeries form="area"` | more than one series: areas hide each other |
-| How many, or what share, in each interval? | `TimeSeries form="bars"` | more than three series side by side |
-| What was a total made of, over time? | `TimeSeries form="stack"`, the part that needs attention on the baseline, where heights compare | more than five parts |
-| When does it happen? | `HeatGrid`: weekday by hour, job by day | reading an exact value: the readout and the table say it |
-| How is one measure spread? | `Histogram`, its edges named at one even step | fewer than about 20 values: a table says more |
-| Which ones stand out in two measures at once? | `Scatter` | a ranking |
-| Where does it all go, over many parts in two levels? | `Treemap`, for values that are sizes: money, minutes, bytes | rates and medians, which do not add up |
-| Which are the worst? | `RankBars`: one line per row, the name cut before the figures and whole in its tooltip, one bar each, a short `note` beside the value | an order that has no meaning |
-| What share of one whole? | `Donut` for up to five parts, `ShareStack` and `Meter` in a row or a card | change over time |
-| Which way does a figure go? | `Trendline` or `Sparkline` beside the figure, without an axis | a value that must be read |
+| The question                                         | Form                                                                                                                                  | Not for                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| How did a measure go, and how far does it spread?    | `TimeSeries form="line"`, with a `band` from the median up to p95                                                                     | two measures of different units: those are two charts    |
+| How much was it all together, over time?             | `TimeSeries form="area"`                                                                                                              | more than one series: areas hide each other              |
+| How many, or what share, in each interval?           | `TimeSeries form="bars"`                                                                                                              | more than three series side by side                      |
+| What was a total made of, over time?                 | `TimeSeries form="stack"`, the part that needs attention on the baseline, where heights compare                                       | more than five parts                                     |
+| When does it happen?                                 | `HeatGrid`: weekday by hour, job by day                                                                                               | reading an exact value: the readout and the table say it |
+| How is one measure spread?                           | `Histogram`, its edges named at one even step                                                                                         | fewer than about 20 values: a table says more            |
+| Which ones stand out in two measures at once?        | `Scatter`                                                                                                                             | a ranking                                                |
+| Where does it all go, over many parts in two levels? | `Treemap`, for values that are sizes: money, minutes, bytes                                                                           | rates and medians, which do not add up                   |
+| Which are the worst?                                 | `RankBars`: one line per row, the name cut before the figures and whole in its tooltip, one bar each, a short `note` beside the value | an order that has no meaning                             |
+| What share of one whole?                             | `Donut` for up to five parts, `ShareStack` and `Meter` in a row or a card                                                             | change over time                                         |
+| Which way does a figure go?                          | `Trendline` or `Sparkline` beside the figure, without an axis                                                                         | a value that must be read                                |
 
 **A measure has one color on every page**, so a reader knows the chart before the title.
 
-| Measure | Color |
-| --- | --- |
-| Duration | `--viz-1`, its band the same color at a low strength |
-| Failures and the failure rate | `--failure` |
-| Waiting for a runner | `--chart-queue` |
-| Cost | `--chart-mem` |
+| Measure                                 | Color                                                                                               |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Duration                                | `--viz-1`, its band the same color at a low strength                                                |
+| Failures and the failure rate           | `--failure`                                                                                         |
+| Waiting for a runner                    | `--chart-queue`                                                                                     |
+| Cost                                    | `--chart-mem`                                                                                       |
 | Runs by how they ended (`resultSeries`) | from the baseline up `--failure`, `--muted` for cancelled or skipped, `--chart-passed`, `--running` |
 
 Passed runs are most of every stack, so their green is a soft one (`--chart-passed`, the success green at 55% on the panel) and the failures stand out. The order is not free: it keeps neighbours at least 15 apart in OKLab (x100) in normal vision and 6 under protanopia and deuteranopia, which failed beside passed is not. `src/ui/palette.test.ts` holds it. The 2 px gap, the legend and the readout carry what color cannot.
@@ -114,19 +114,19 @@ The menu offers **Show as table**, **Download picture** (PNG and SVG) and **Down
 
 What is new on a page fades in where it stands, and nothing else moves unless its movement says something: this row went there, this block made room. No movement is something to look at, and none is measured: a click must never pay for an effect. The kit does it, so a page is built from the parts of the kit and has no animation of its own.
 
-| What changes | What moves | Part of the kit |
-| --- | --- | --- |
-| The page | The new page fades in, whole in its first frame. Nothing of the old one is kept or copied | `fadeIn` (`src/ui/fade.ts`) |
-| The code of a page or a tab that is still on the way | The one on screen stays and can be used until the new one is here (`go`, `src/app/navigate.ts`). Code comes while the browser is idle (`src/app/warm.ts`), so this is rare | `part` (`src/lib/part.ts`) |
-| A tab, a view, an attempt, a filter | What was swapped fades in; the mark of the strip slides to the new choice | `useFade`, `useSlide` in `Tabs`, `Segmented`, `AttemptStrip` |
-| The item of the menu | The active mark slides to it | `useSlide` |
-| Something that opens, closes or grows | Its content fades, and the blocks under it glide to their new place | `Collapse`, `glideUnder` |
-| The order or the rows of a list | A row that stays glides, a new one fades in, one that left fades out | `Table`, and `useFlip` for any other list |
-| A figure | Its digits roll, up for more and down for less, when it changes on a page that stands. On a page that opens, and for a first value, it is just there | `Stat` |
-| The data of a chart | The marks rise once, by a rule of the stylesheet, then go from the old value to the new one | the chart forms, `Donut`, `Trendline`, `ShareStack`, `Meter` |
-| A placeholder that becomes content | It is not seen for its first 120 ms, so what is here already never blinks; what takes its place fades in | `Skeleton`, `placeholder` |
-| A dialog, a drawer, a menu | It fades in and out where it was called, and keeps its content until it is gone | the overlays |
-| A run that goes on | Only the clock, the bar of a running job and the counts, each by itself (`src/features/run/Moving.tsx`) | `useNow` |
+| What changes                                         | What moves                                                                                                                                                                 | Part of the kit                                              |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| The page                                             | The new page fades in, whole in its first frame. Nothing of the old one is kept or copied                                                                                  | `fadeIn` (`src/ui/fade.ts`)                                  |
+| The code of a page or a tab that is still on the way | The one on screen stays and can be used until the new one is here (`go`, `src/app/navigate.ts`). Code comes while the browser is idle (`src/app/warm.ts`), so this is rare | `part` (`src/lib/part.ts`)                                   |
+| A tab, a view, an attempt, a filter                  | What was swapped fades in; the mark of the strip slides to the new choice                                                                                                  | `useFade`, `useSlide` in `Tabs`, `Segmented`, `AttemptStrip` |
+| The item of the menu                                 | The active mark slides to it                                                                                                                                               | `useSlide`                                                   |
+| Something that opens, closes or grows                | Its content fades, and the blocks under it glide to their new place                                                                                                        | `Collapse`, `glideUnder`                                     |
+| The order or the rows of a list                      | A row that stays glides, a new one fades in, one that left fades out                                                                                                       | `Table`, and `useFlip` for any other list                    |
+| A figure                                             | Its digits roll, up for more and down for less, when it changes on a page that stands. On a page that opens, and for a first value, it is just there                       | `Stat`                                                       |
+| The data of a chart                                  | The marks rise once, by a rule of the stylesheet, then go from the old value to the new one                                                                                | the chart forms, `Donut`, `Trendline`, `ShareStack`, `Meter` |
+| A placeholder that becomes content                   | It is not seen for its first 120 ms, so what is here already never blinks; what takes its place fades in                                                                   | `Skeleton`, `placeholder`                                    |
+| A dialog, a drawer, a menu                           | It fades in and out where it was called, and keeps its content until it is gone                                                                                            | the overlays                                                 |
+| A run that goes on                                   | Only the clock, the bar of a running job and the counts, each by itself (`src/features/run/Moving.tsx`)                                                                    | `useNow`                                                     |
 
 - **Time.** `--duration-leave` (110 ms) for what makes room for something else, half of the time of what comes, so two texts are never readable one over the other and the place is never empty; `--duration-out` (150 ms) for what closes, `--duration-in` (160 ms) for what answers the pointer, `--duration-settle` (220 ms) for what comes or glides, `--duration-morph` (300 ms) for the marks of a chart. Nothing takes more than 320 ms. `MOTION` and `EASE` of `src/lib/motion.ts` are the same values for a movement that code starts. Only a mark that means "this is under way" runs longer, in a loop, and it goes when the thing ends: a spinner, the dot and the bar of a live run, the line of a fetch.
 - **A page at rest costs next to nothing.** One iteration of a loop holds at least ten rounds, because the browser tells React about the end of each and that wakes the page (`src/ui/endless.test.ts`). A time in words is read again once a minute, and an answer that says the same as before draws nothing (`src/api/quiet.ts`).
@@ -167,14 +167,14 @@ A panel (`Cell`) is bounded. Its head stays in view and its body scrolls inside 
 
 Bounded is not light: every row a panel scrolls past is still in the page. The diffs of a pull request with more than 1,000 rows (`WHOLE_ROWS`) keep only the rows within two screens of the reader (`useNearView`, `src/lib/useNearView.ts`), and the rest hold their exact height, so nothing moves. Shorter ones stay whole, so the find of the browser sees every line. `web/e2e/bigPullRequest.e2e.ts` limits the page to 20,000 elements with 300 files and 47,850 lines.
 
-| Size | Body maximum | Token | Use |
-| --- | --- | --- | --- |
-| `s` | 16rem | `--panel-max-s` | one list of six rows, a few tiles |
-| `m` | 24rem | `--panel-max-m` | a chart with its axis and readout, a list with a filter |
-| `l` (default) | 32rem | `--panel-max-l` | a long list, a table, a form |
-| `fill` | the screen, to the bottom | `--panel-list` floor | the main panel of a page that fits the screen: it takes what is left, to the bottom even when empty or short, and scrolls inside when the content is longer |
-| `grow` | none | none | the last panel of a page that scrolls: all of its content, and at least to the bottom of the screen |
-| `flow` | none | none | the content of its page; needs `reason`, a sentence of 8 characters or more |
+| Size          | Body maximum              | Token                | Use                                                                                                                                                         |
+| ------------- | ------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `s`           | 16rem                     | `--panel-max-s`      | one list of six rows, a few tiles                                                                                                                           |
+| `m`           | 24rem                     | `--panel-max-m`      | a chart with its axis and readout, a list with a filter                                                                                                     |
+| `l` (default) | 32rem                     | `--panel-max-l`      | a long list, a table, a form                                                                                                                                |
+| `fill`        | the screen, to the bottom | `--panel-list` floor | the main panel of a page that fits the screen: it takes what is left, to the bottom even when empty or short, and scrolls inside when the content is longer |
+| `grow`        | none                      | none                 | the last panel of a page that scrolls: all of its content, and at least to the bottom of the screen                                                         |
+| `flow`        | none                      | none                 | the content of its page; needs `reason`, a sentence of 8 characters or more                                                                                 |
 
 - The cap is on the **body**, never on the section. The head and the border are extra, and the body minimums (`--panel-tile` 4.5rem, `--panel-list` 16rem, `--panel-chart` 12rem) are never taller than `--panel-max-s`, so a minimum can not push a panel past its own cap (`src/ui/Cell.test.tsx` holds it). A `size="s"` list panel is exactly 16rem of body in every state: loading, empty, error and full.
 - An unspecified panel is `l`. Pass `size` only to go smaller. A chart body is the plot, the axis, the readout and the padding (about 16rem with the 11rem plot), so a chart panel takes `m` or the default, never `s`. A page that wants more than 32rem splits the panel or pages the list; it does not lift the cap.
@@ -335,17 +335,17 @@ Insights, Failures, Logs, Repositories and Pull requests answer for every follow
 - **The kinds of failure keep one colour each** (`failKindColor`), the ones a job of that kind has elsewhere: tests, build and lint as in the timeline of a run. Neutral grey is for what nobody can blame on a kind: other causes and runs not read yet.
 - **CSV** (`saveCsv`) and **Copy all for AI** take the list as it is filtered.
 
-| Page: panel | Size | Behaviour |
-|---|---|---|
-| Insights: By impact | `fill`; `grow` without room | the ranked list, 50 rows at a time in a frame and 14 without room; the row of a list of several repositories names its repository and mounts its details when it is first opened |
-| Insights: Savings by detector, Savings by repository | `fill` | two halves of the side column, at most eight bars each and a line for the rest; without room `m` and `grow` |
-| Failures: Causes, Failed runs | `fill`; `grow` without room | one panel with a switch, so the rows of both have the same columns: kind, repository, what failed, how often or when. 50 rows at a time in a frame, 14 without room, 300 at most |
-| Failures: Over time | `fill`; `m` without room | failed runs stacked by kind and day, or a grid of weekday by hour whose cells filter the page |
-| Logs: Matching lines over time | `l` | the histogram of the query, above the frame |
-| Logs: Fields, Lines | `fill`; `grow` without room | the same two panels in a repository and in the fleet. The fleet opens with `level:error`, names the repository of a line without its owner and puts the day before the clock when the lines span more than one |
-| Failures: What fails most | `fill`; `grow` without room | at most eight bars for jobs, steps or tests; the panel's table has the rest |
-| Repositories: Followed repositories | `fill`; `grow` without room | one row for each repository, 100 at a time in a frame and 20 without room, 300 at most. The number of runs has a column of its own and the bars of every row stand on the same slots (`RunBars`), so two rows can be compared; what is running is said under the bars. Under 61rem the trend goes, under 52rem a row is a card |
-| Repositories: Runs over time, Slow and fragile | `fill`; `m` and `grow` without room | beside the list from 84rem, else in one row under it. `Slow and fragile` (`Scatter` with `named`) needs three repositories to compare; one or two show the duration over time instead. Neither is narrowed by the filters of the list |
+| Page: panel                                          | Size                                | Behaviour                                                                                                                                                                                                                                                                                                                      |
+| ---------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Insights: By impact                                  | `fill`; `grow` without room         | the ranked list, 50 rows at a time in a frame and 14 without room; the row of a list of several repositories names its repository and mounts its details when it is first opened                                                                                                                                               |
+| Insights: Savings by detector, Savings by repository | `fill`                              | two halves of the side column, at most eight bars each and a line for the rest; without room `m` and `grow`                                                                                                                                                                                                                    |
+| Failures: Causes, Failed runs                        | `fill`; `grow` without room         | one panel with a switch, so the rows of both have the same columns: kind, repository, what failed, how often or when. 50 rows at a time in a frame, 14 without room, 300 at most                                                                                                                                               |
+| Failures: Over time                                  | `fill`; `m` without room            | failed runs stacked by kind and day, or a grid of weekday by hour whose cells filter the page                                                                                                                                                                                                                                  |
+| Logs: Matching lines over time                       | `l`                                 | the histogram of the query, above the frame                                                                                                                                                                                                                                                                                    |
+| Logs: Fields, Lines                                  | `fill`; `grow` without room         | the same two panels in a repository and in the fleet. The fleet opens with `level:error`, names the repository of a line without its owner and puts the day before the clock when the lines span more than one                                                                                                                 |
+| Failures: What fails most                            | `fill`; `grow` without room         | at most eight bars for jobs, steps or tests; the panel's table has the rest                                                                                                                                                                                                                                                    |
+| Repositories: Followed repositories                  | `fill`; `grow` without room         | one row for each repository, 100 at a time in a frame and 20 without room, 300 at most. The number of runs has a column of its own and the bars of every row stand on the same slots (`RunBars`), so two rows can be compared; what is running is said under the bars. Under 61rem the trend goes, under 52rem a row is a card |
+| Repositories: Runs over time, Slow and fragile       | `fill`; `m` and `grow` without room | beside the list from 84rem, else in one row under it. `Slow and fragile` (`Scatter` with `named`) needs three repositories to compare; one or two show the duration over time instead. Neither is narrowed by the filters of the list                                                                                          |
 
 ## The menu and the tabs
 
@@ -385,17 +385,17 @@ A menu is read many times a day, so it is short, it names questions and it never
 
 The run page and the Logs page follow the panel contract above: every `Cell` has a size, and the list or chart inside it never sets the height of the panel.
 
-| Panel | Size | What holds the height |
-| --- | --- | --- |
-| Summary: Jobs, Top insights | `fill`; `grow` without room under the figures | a frame under the figures: each scrolls inside, Jobs under its sticky header. Without room the page scrolls: Jobs shows six rows, failed jobs first, and links to the Jobs tab; Top insights shows six rows (`LIST_ROWS`) and `seeAll` opens the Insights tab |
-| Jobs tab: the list, and Steps, Logs or Tests of the open job | `fill` | a frame of two columns, 2 to 3; the kit body of each scrolls and the headers stay |
-| Jobs tab: footprint | in the Steps panel | the chart is 200 px at any width and stands beside the steps from 64rem of the panel, above them below that |
-| Jobs tab, Timeline: the rows, and the open job beside them | `fill` | `.tl-scroll` holds the job rows and a sticky axis; the legend and the keys stay under it. The job detail is a column of 18 to 24rem whose body scrolls |
-| Failures: why it failed, and the log | `fill` | a frame of two columns, 2 to 3; an excerpt is cut at 12rem. While the page asks what failed, and when that could not be read, the panel says so |
-| A log | fills its panel | `.log-scroll` scrolls the lines under the toolbar, which stays in view |
-| Compare, Workflow file, Artifacts | `fill` | the table or the file scrolls inside |
-| Insights, Shards | `flow`, `grow` | the page scrolls and every card is whole |
-| Logs: Fields, Lines | `fill`; `grow` without room under the chart | a frame of 16rem and the rest. Without room the page scrolls and both lists are whole; on a phone Fields keeps to 22rem, so the lines stay near |
+| Panel                                                        | Size                                          | What holds the height                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Summary: Jobs, Top insights                                  | `fill`; `grow` without room under the figures | a frame under the figures: each scrolls inside, Jobs under its sticky header. Without room the page scrolls: Jobs shows six rows, failed jobs first, and links to the Jobs tab; Top insights shows six rows (`LIST_ROWS`) and `seeAll` opens the Insights tab |
+| Jobs tab: the list, and Steps, Logs or Tests of the open job | `fill`                                        | a frame of two columns, 2 to 3; the kit body of each scrolls and the headers stay                                                                                                                                                                             |
+| Jobs tab: footprint                                          | in the Steps panel                            | the chart is 200 px at any width and stands beside the steps from 64rem of the panel, above them below that                                                                                                                                                   |
+| Jobs tab, Timeline: the rows, and the open job beside them   | `fill`                                        | `.tl-scroll` holds the job rows and a sticky axis; the legend and the keys stay under it. The job detail is a column of 18 to 24rem whose body scrolls                                                                                                        |
+| Failures: why it failed, and the log                         | `fill`                                        | a frame of two columns, 2 to 3; an excerpt is cut at 12rem. While the page asks what failed, and when that could not be read, the panel says so                                                                                                               |
+| A log                                                        | fills its panel                               | `.log-scroll` scrolls the lines under the toolbar, which stays in view                                                                                                                                                                                        |
+| Compare, Workflow file, Artifacts                            | `fill`                                        | the table or the file scrolls inside                                                                                                                                                                                                                          |
+| Insights, Shards                                             | `flow`, `grow`                                | the page scrolls and every card is whole                                                                                                                                                                                                                      |
+| Logs: Fields, Lines                                          | `fill`; `grow` without room under the chart   | a frame of 16rem and the rest. Without room the page scrolls and both lists are whole; on a phone Fields keeps to 22rem, so the lines stay near                                                                                                               |
 
 - **One scroller per panel.** The kit body is the scroller. A feature adds an inner scroller only when part of the body must stay in view (the Timeline legend, the log toolbar), and then the inner scroller takes what the panel leaves it. A feature never ties a panel to the screen: a frame does that.
 - **A summary row is a brief row, not a card.** Top insights is `InsightBrief`: severity, the title cut to one line, and the saving (`saves ~12 min`), in rows of `--control-height` under a header row. The sentence of the finding is the row's kit tooltip; the full card (comparison bars, the fix, the details) lives on the Insights tab, where each group shows three cards and a `Show N more` button.
@@ -410,18 +410,18 @@ The run page and the Logs page follow the panel contract above: every `Cell` has
 
 The Tests tab of a run, the page `#/tests` and the history of one test, for a browser suite and for every other stack. The first screen answers three questions in this order: what broke, is it new, where do I look.
 
-| Panel | Size | What holds the height |
-| --- | --- | --- |
-| Run, Tests tab: What broke, Changes, Specs (or Packages, Classes, Files), All tests, each beside the open test | `fill`, 2 to 3; under 52rem of page the list is whole and the page scrolls | each side scrolls in its own body; the figures, the note and one row with the views, the search and the filters stay above them |
-| Run, Tests tab, Live: Specs so far, Machines | `fill`; on a window under 64rem by 44rem Machines is `grow`, and so is Specs so far when the window is wider than 60rem | both keep one size while results arrive. Without room the page scrolls: up to 60rem of width the specs stay a box of constant height that scrolls inside, and Machines ends the page |
-| One test: Error, Steps, Screenshots and video, Attempt details | `flow`, each with its reason | the side of the test scrolls under its head and its attempts; each panel is as tall as its content and the last one of a column takes the height that is left |
-| One test: Screenshot comparison | `flow` for one comparison, `l` for more | one comparison is never cut; several scroll in the kit body |
-| Replay of a test: Page, Steps, Details | `fill` | the page is as large as its panel allows; the lists scroll in the kit body. On a window under 80rem by 50rem Steps is a tab of Details; in a page under 52rem Page stands over Details, which is never lower than 24rem, so a phone scrolls the page |
-| `#/tests`, Overview: five charts over time and the flaky tests by band | `m`, chart body | a chart fills its body; three beside each other from 72rem of page, two from 52rem |
-| `#/tests`, Overview: suites, failing tests, errors, slowest tests | `grow` | five rows and `All N`; two beside each other from 52rem, and a last one without a neighbour has the whole width; they end the page |
-| `#/tests` and a repository: the list of a section, or the tests of one error | `fill`, list body | the kit body scrolls and `Show N more` asks for the next page of the server |
-| Test history: results, projects | `fill`; the strip `flow` | a frame under the head and the figures: the strip over the projects beside the results, which scroll. A test of one project has no projects to compare: its strip has the whole width over the results, or stands beside them on a window under 46rem of height. Under 52rem the page scrolls and both lists are whole |
-| Run, Tests tab: Changes | as the other views of the tab | each list folds behind its title and shows 25 tests at a time; one with more than 10 starts folded, except the new failures |
+| Panel                                                                                                          | Size                                                                                                                    | What holds the height                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Run, Tests tab: What broke, Changes, Specs (or Packages, Classes, Files), All tests, each beside the open test | `fill`, 2 to 3; under 52rem of page the list is whole and the page scrolls                                              | each side scrolls in its own body; the figures, the note and one row with the views, the search and the filters stay above them                                                                                                                                                                                        |
+| Run, Tests tab, Live: Specs so far, Machines                                                                   | `fill`; on a window under 64rem by 44rem Machines is `grow`, and so is Specs so far when the window is wider than 60rem | both keep one size while results arrive. Without room the page scrolls: up to 60rem of width the specs stay a box of constant height that scrolls inside, and Machines ends the page                                                                                                                                   |
+| One test: Error, Steps, Screenshots and video, Attempt details                                                 | `flow`, each with its reason                                                                                            | the side of the test scrolls under its head and its attempts; each panel is as tall as its content and the last one of a column takes the height that is left                                                                                                                                                          |
+| One test: Screenshot comparison                                                                                | `flow` for one comparison, `l` for more                                                                                 | one comparison is never cut; several scroll in the kit body                                                                                                                                                                                                                                                            |
+| Replay of a test: Page, Steps, Details                                                                         | `fill`                                                                                                                  | the page is as large as its panel allows; the lists scroll in the kit body. On a window under 80rem by 50rem Steps is a tab of Details; in a page under 52rem Page stands over Details, which is never lower than 24rem, so a phone scrolls the page                                                                   |
+| `#/tests`, Overview: five charts over time and the flaky tests by band                                         | `m`, chart body                                                                                                         | a chart fills its body; three beside each other from 72rem of page, two from 52rem                                                                                                                                                                                                                                     |
+| `#/tests`, Overview: suites, failing tests, errors, slowest tests                                              | `grow`                                                                                                                  | five rows and `All N`; two beside each other from 52rem, and a last one without a neighbour has the whole width; they end the page                                                                                                                                                                                     |
+| `#/tests` and a repository: the list of a section, or the tests of one error                                   | `fill`, list body                                                                                                       | the kit body scrolls and `Show N more` asks for the next page of the server                                                                                                                                                                                                                                            |
+| Test history: results, projects                                                                                | `fill`; the strip `flow`                                                                                                | a frame under the head and the figures: the strip over the projects beside the results, which scroll. A test of one project has no projects to compare: its strip has the whole width over the results, or stands beside them on a window under 46rem of height. Under 52rem the page scrolls and both lists are whole |
+| Run, Tests tab: Changes                                                                                        | as the other views of the tab                                                                                           | each list folds behind its title and shows 25 tests at a time; one with more than 10 starts folded, except the new failures                                                                                                                                                                                            |
 
 - **The Tests tab is always there.** A run without a report says how to add one, so the tab does not come and go while a run is read. A run with several sources (each stack, the live results, the tests as each job told them) gets one `Segmented` at the end of the tab strip of the run (`AtTabsEnd`), so it costs no row; with one source there is no switch. With several stacks the first choice is All, and the tab opens on it.
 - **Every stack has the same page, in its own words.** What holds a test is a spec only for Playwright, Cypress, WebdriverIO and RSpec: a package for Go, a class for .NET and Java, a file for pytest and Vitest. `stacks.json` has the names and the words, and a Go test holds it to the table of the server. Several stacks with different words say Groups, and the line under each test starts with its stack. A package or a class is named without the start that all of them share; a file is named whole.
@@ -475,13 +475,13 @@ The Tests tab of a run, the page `#/tests` and the history of one test, for a br
 
 Two views of the Tests tab, the map of one view of the application, the page `#/tests/interface` and a part of the pull request (`src/features/interface`). They answer two questions: which control needs a test, and which accessibility problem is new.
 
-| Panel | Size | What holds the height |
-| --- | --- | --- |
-| Run, Tests tab, Interface: Views, Controls, each beside the open view | `fill`, 2 to 5 with at least 18rem for the list; under 52rem of page the list is whole and the page scrolls | each side scrolls in its own body; the figures, the note and one row with the two lists, the search and the filters stay above them |
-| Run, Tests tab, Accessibility: Problems, Fixed, To review, each beside the open problem | `fill`, 3 to 2 with at least 24rem for the problem; as Interface under 52rem | as Interface |
-| The open view: map, controls | two parts of one pane, 4 to 3 with at least 20rem for the controls, from 46rem of the pane; under that the map stands over the controls | each part scrolls under its own bar; one above the other they share one scroll |
-| `#/tests/interface`: Controls in use, Newest runs | `m`, side by side from 52rem and at least 23rem tall, so a longer legend moves nothing; `flow` with a reason without room | the chart fills its panel and the table scrolls in the kit body. Without room the page scrolls and the table is whole |
-| `#/tests/interface`: Least covered views, Recurring problems | `fill` in a frame, in the same two columns; `grow` without room | the kit body scrolls. Without room the page scrolls and both lists are whole |
+| Panel                                                                                   | Size                                                                                                                                    | What holds the height                                                                                                               |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Run, Tests tab, Interface: Views, Controls, each beside the open view                   | `fill`, 2 to 5 with at least 18rem for the list; under 52rem of page the list is whole and the page scrolls                             | each side scrolls in its own body; the figures, the note and one row with the two lists, the search and the filters stay above them |
+| Run, Tests tab, Accessibility: Problems, Fixed, To review, each beside the open problem | `fill`, 3 to 2 with at least 24rem for the problem; as Interface under 52rem                                                            | as Interface                                                                                                                        |
+| The open view: map, controls                                                            | two parts of one pane, 4 to 3 with at least 20rem for the controls, from 46rem of the pane; under that the map stands over the controls | each part scrolls under its own bar; one above the other they share one scroll                                                      |
+| `#/tests/interface`: Controls in use, Newest runs                                       | `m`, side by side from 52rem and at least 23rem tall, so a longer legend moves nothing; `flow` with a reason without room               | the chart fills its panel and the table scrolls in the kit body. Without room the page scrolls and the table is whole               |
+| `#/tests/interface`: Least covered views, Recurring problems                            | `fill` in a frame, in the same two columns; `grow` without room                                                                         | the kit body scrolls. Without room the page scrolls and both lists are whole                                                        |
 
 - **A view and a problem open beside their list**, as a test does, with the same parts (`ListBar`, `Beside`, `ListRow` and `OpenHead` of `src/features/e2e`). From 72rem of window the first row is open from the start: the view that needs a test most, or in Controls the first control picked out on the map of its view. Under that it covers the list from the side, and Escape gives the list back as it was.
 - **A view is called by the words of its address** (`viewTitle`): `Run, tests, interface` for `#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface`. A list never shows the start that all addresses share; a parameter is told only where it ends the path and alone sets the view apart from its list (`Orders :id`). The address stands whole, in mono, under the name of the open view, in the tooltip of a row and beside a view that no test opened. A control without a name `Leads to` the view of its link.
@@ -538,12 +538,12 @@ The setup page (`#/setup?token=...`, `src/features/setup`) is the first thing a 
 
 A team server says why a person sees no repository (`empty_reason` of `GET /api/config`), and `NoFollowedRepos` is the one place that turns it into a state, so Home, Repositories, Flaky and Integrations all agree. A reason this build does not know falls back to the generic text, and a local server ignores the reason.
 
-| Reason | Title | Action |
-| --- | --- | --- |
-| `signed_out` | Sign in to see your repositories | Sign in (primary, `#/login`) |
+| Reason             | Title                                                                                                                                    | Action                                           |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `signed_out`       | Sign in to see your repositories                                                                                                         | Sign in (primary, `#/login`)                     |
 | `no_github_access` | No repository to show: your GitHub account can't read any repository of `<org>`, ask an org admin for access, and `Signed in as <login>` | Switch account (ends the session, opens sign-in) |
-| `nothing_followed` | No repository followed yet: an administrator sets `org:` in the server configuration and restarts it | Read the configuration reference |
-| `not_linked` | Link your GitHub account | Link GitHub account (primary, `/auth/link`) |
+| `nothing_followed` | No repository followed yet: an administrator sets `org:` in the server configuration and restarts it                                     | Read the configuration reference                 |
+| `not_linked`       | Link your GitHub account                                                                                                                 | Link GitHub account (primary, `/auth/link`)      |
 
 - The organization is `org` of the config, else the first owner of `repos`, else `this organization`. The login line is left out for `sso` (a company identity that is not linked) and for nobody.
 - An empty state never opens a repository for the person: it only explains, and offers the one action that fixes it.

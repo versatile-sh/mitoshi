@@ -4,6 +4,11 @@ import { Cell } from './Cell'
 import { PanelPlaceProvider, type PanelPlace } from './PanelPlace'
 import { Stat } from './Stat'
 
+vi.mock('../app/urlState', async (original) => ({
+  ...(await original<typeof import('../app/urlState')>()),
+  useSearch: () => '',
+}))
+
 vi.stubGlobal('location', { hash: '', search: '' })
 
 const onBoard = (place: Partial<PanelPlace>): string =>

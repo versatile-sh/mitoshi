@@ -3,21 +3,21 @@ import { boardParts } from '../../app/pages'
 import { HeldRepoProvider } from '../../app/route'
 import { Boundary, Cell, Empty, ErrorState, Skeleton, Stat } from '../../ui'
 import { useAllRepos } from '../workspace/org'
-import { panelOf, type PanelInfo } from './catalog'
+import { drawnAs, panelOf, type PanelInfo } from './catalog'
 
 type PanelBodyProps = { panel: string; repo: string | undefined }
 
 const Waiting = ({ panel, info }: { panel: string; info: PanelInfo }) =>
   info.shape === 'figure' ? (
-    <Stat id={panel} title={info.title} info={info.asks} value="–" sub="Loading…" />
+    <Stat id={drawnAs(panel)} title={info.title} info={info.asks} value="–" sub="Loading…" />
   ) : (
-    <Cell id={panel} title={info.title} body={info.shape}>
+    <Cell id={drawnAs(panel)} title={info.title} body={info.shape}>
       <Skeleton lines={5} />
     </Cell>
   )
 
 const Said = ({ panel, title, what, why }: { panel: string; title: string; what: string; why: string }) => (
-  <Cell id={panel} title={title}>
+  <Cell id={drawnAs(panel)} title={title}>
     <Empty title={what}>{why}</Empty>
   </Cell>
 )
@@ -49,7 +49,7 @@ export const PanelBody = memo(function PanelBody({ panel, repo }: PanelBodyProps
     <Boundary
       resetKey={`${panel} ${repo ?? ''}`}
       fallback={({ error, reset }) => (
-        <Cell id={panel} title={info.title}>
+        <Cell id={drawnAs(panel)} title={info.title}>
           <ErrorState error={error} onRetry={reset} />
         </Cell>
       )}

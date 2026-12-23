@@ -70,21 +70,12 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
           label="Home sections"
           base={BASE}
           value={tab}
-          tabs={[
-            ...tabs,
-            ...(extended || tab === 'extensions' ? [extensionsTab] : []),
-          ]}
+          tabs={[...tabs, ...(extended || tab === 'extensions' ? [extensionsTab] : [])]}
           onChange={open}
         />
       }
     >
-      <div
-        key={tab}
-        className="page-body fill-host"
-        role="tabpanel"
-        id={ids.panel}
-        aria-labelledby={ids.tab}
-      >
+      <div key={tab} className="page-body fill-host" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
         {tab === 'overview' && !first ? (
           <>
             <SetupGuide />

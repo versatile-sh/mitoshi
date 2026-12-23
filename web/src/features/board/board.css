@@ -112,9 +112,7 @@
   outline-offset: -2px;
 }
 .board-bar-title {
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
 }
 .board-bar-repo {
   overflow: hidden;
@@ -128,18 +126,26 @@
 }
 @container pane (max-width: 4rem) {
   .board-bar {
-    flex-flow: column wrap;
-    align-content: flex-start;
-    gap: var(--space-2) var(--space-10);
-    padding: var(--pad-card) calc((100% - 1.25rem) / 2);
-    overflow: hidden;
+    flex-direction: column;
+    padding: var(--pad-card) 0;
   }
   .board-bar > span {
+    flex: 0 1 auto;
+    max-inline-size: none;
+    max-block-size: 1lh;
+    min-block-size: 0;
+    overflow: hidden;
+    white-space: normal;
     writing-mode: vertical-rl;
   }
   .board-bar > .icon {
     order: -1;
     margin: 0;
+  }
+}
+@container pane (max-width: 4rem) and (max-height: 8.4rem) {
+  .board-bar > span {
+    visibility: hidden;
   }
 }
 
@@ -197,6 +203,10 @@
   min-block-size: 0;
   max-block-size: 100%;
   overflow-y: auto;
+}
+.board:not([data-column]) .board-content > .cell > .cell-body:not(:has(> .hm-fit)) {
+  --pad-end: max(0px, calc(var(--pad-card) - var(--scrollbar, 0px)));
+  scrollbar-gutter: stable;
 }
 .board:not([data-column]) .cell-head {
   flex-wrap: nowrap;

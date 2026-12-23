@@ -76,7 +76,7 @@ export const BoardPane = memo(function BoardPane({
       }}
     >
       {isFolded ? (
-        <Tooltip title={`Open ${title}`} placement="right">
+        <Tooltip title={title} placement="right" whenCut>
           {(bind) => (
             <button
               {...bind}
@@ -85,7 +85,7 @@ export const BoardPane = memo(function BoardPane({
               aria-label={`Open ${title}${repo ? ` of ${repo}` : ''}`}
               onClick={() => change((root) => folded(root, id, false))}
             >
-              <span className="board-bar-title">{title}</span>
+              <span className="board-bar-title clip">{title}</span>
               {repo ? <span className="board-bar-repo">{nameOf(repo)}</span> : null}
               <Icon name="plus" />
             </button>
