@@ -10,7 +10,7 @@ export function Shot({ id, alt }: { id: 'canvas' | 'test'; alt: string }) {
     <picture key={theme} className="shot" data-theme={theme}>
       <source media={phone} type="image/avif" srcSet={shotSrcSet(small, theme, 'avif')} sizes="100vw" width={shotFiles[small].part.width} height={shotFiles[small].part.height} />
       <source media={phone} srcSet={shotSrcSet(small, theme, 'webp')} width={shotFiles[small].part.width} height={shotFiles[small].part.height} />
-      <source type="image/avif" srcSet={shotSrcSet(id, theme, 'avif')} sizes="100vw" />
+      <source type="image/avif" srcSet={shotSrcSet(id, theme, 'avif')} sizes="min(91.2vw, 84rem)" />
       <img src={shotPath(id, theme, webpWidth(id), 'webp')} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
     </picture>
   ));

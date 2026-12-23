@@ -28,6 +28,21 @@ export function RunShape() {
   );
 }
 
+const words = 0.6359;
+
+/** The width of the drawing in rem from which the label of a job ends before the words that stand on minute 20. */
+function room(job: Job, index: number): number {
+  const above = jobs.length - index < 4;
+  return above ? 0 : (job.name.length * 0.39 + 3.1) / (words - job.end / wall);
+}
+
+function kindOf(job: Job, index: number): string | undefined {
+  if (index === slowest) return 'long';
+  if (failed(job)) return 'bad';
+  const least = room(job, index);
+  return least > 84 ? 'mute' : least > 43 ? 'wide' : undefined;
+}
+
 /** The run in full tone with the name and the duration of every job, which is also its accessible list. */
 export function RunPicture() {
   return (
@@ -43,9 +58,8 @@ export function RunPicture() {
       <ol className="run-jobs" aria-label="The jobs of this run in the order they started">
         {jobs.map((job, index) => {
           const late = job.start > wall * 0.9;
-          const kind = index === slowest ? 'long' : failed(job) ? 'bad' : job.name.length < 20 ? undefined : job.end > wall * 0.4 ? 'reach' : 'wide';
           return (
-            <li key={job.name} data-kind={kind} data-late={late || undefined} style={{ '--x': percent(late ? wall - job.start : job.end, wall), '--y': percent(index, jobs.length) } as React.CSSProperties}>
+            <li key={job.name} data-kind={kindOf(job, index)} data-late={late || undefined} style={{ '--x': percent(late ? wall - job.start : job.end, wall), '--y': percent(index, jobs.length) } as React.CSSProperties}>
               <span>{job.name}</span> <b>{clock(job.end - job.start)}</b>
               {job.result !== 'success' && <span className="sr-only"> {job.result === 'failure' ? 'failed' : 'stopped at its limit'}</span>}
             </li>

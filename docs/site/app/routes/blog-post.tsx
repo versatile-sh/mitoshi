@@ -62,7 +62,7 @@ export default function Post({ loaderData: post }: Route.ComponentProps) {
   return (
     <HomeLayout {...baseOptions()} slots={{ header: SiteHeader, container: PageShell }}>
       <main id="main" className="page-main">
-        <article>
+        <article className="post">
           <h1>{post.title}</h1>
           <p>{post.description}</p>
           <p className="post-meta">

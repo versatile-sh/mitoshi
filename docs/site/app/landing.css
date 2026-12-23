@@ -12,7 +12,6 @@
 }
 
 .hero {
-  --tuck: 0.06;
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   height: max(100svh - var(--header-h), 35rem);
@@ -36,6 +35,7 @@
 }
 .hero h1 {
   max-width: 8.4em;
+  margin-inline-start: -0.03em;
   font: 500 var(--text-hero) / 0.98 var(--font-serif);
   letter-spacing: var(--tracking-display);
   text-wrap: balance;
@@ -69,21 +69,6 @@
     height: max(100svh - var(--header-h), 47rem);
   }
 }
-@media (min-width: 62rem) {
-  .hero {
-    --tuck: 0.17;
-  }
-}
-@media (min-width: 100rem) {
-  .hero {
-    --tuck: 0.21;
-  }
-}
-@media (min-width: 116rem) {
-  .hero {
-    --tuck: 0.3;
-  }
-}
 @media (min-width: 62rem) and (max-height: 45rem) {
   .hero h1 {
     max-width: none;
@@ -96,7 +81,8 @@
 }
 
 :where(.landing main > section:not(.hero)) {
-  padding: var(--space-9) var(--gutter);
+  margin-inline: var(--gutter);
+  padding-block: var(--space-9);
   border-top: var(--hairline) solid var(--line);
 }
 .landing main > section > * {
@@ -119,9 +105,6 @@
   text-decoration-color: currentColor;
 }
 
-.start {
-  overflow: clip;
-}
 .start h2 {
   max-width: none;
   font-size: var(--text-hero);
@@ -171,7 +154,16 @@
     font-size: 0.75rem;
   }
 }
-@media (min-width: 62rem) and (max-width: 111.99rem) {
+@media (min-width: 62rem) {
+  .start ol {
+    grid-template-columns: 31.8% 31.8% minmax(0, 1fr);
+  }
+  .start li:not(:last-child) {
+    padding-inline-end: var(--space-4);
+  }
+  .start li:not(:last-child)::before {
+    margin-inline-end: calc(var(--space-4) * -1 + 2px);
+  }
   .start .copy-button {
     min-width: 0;
     width: 2.5rem;
@@ -179,20 +171,6 @@
   }
   .start .copy-button span span {
     display: none;
-  }
-}
-@media (min-width: 62rem) {
-  .start ol {
-    grid-template-columns: repeat(3, 31.8%);
-  }
-  .start li {
-    padding-inline-end: var(--space-4);
-  }
-  .start li::before {
-    margin-inline-end: calc(var(--space-4) * -1 + 2px);
-  }
-  .start li:last-child::before {
-    margin-inline-end: calc(-4.6vw - var(--gutter) - var(--space-4));
   }
 }
 
@@ -245,5 +223,8 @@
 @media (min-width: 62rem) {
   .faq {
     grid-template-columns: 47.69% minmax(0, 1fr);
+  }
+  .faq h2 {
+    max-width: 8em;
   }
 }

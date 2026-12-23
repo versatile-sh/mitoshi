@@ -1,6 +1,6 @@
 article:has(> .prose) {
   --text: 46rem;
-  --pane: var(--gutter);
+  --pane: var(--pad);
   --edge: max(var(--pane), (100cqw - var(--text)) / 2);
   container: page / inline-size;
   display: grid;
@@ -41,6 +41,11 @@ article > .prose {
   border-top: var(--hairline) solid var(--line);
   color: var(--fg-soft);
   line-height: 1.7;
+}
+@media (max-width: 47.99rem) {
+  article:has(> .prose) {
+    --pane: var(--gutter);
+  }
 }
 .prose > * {
   grid-column: text;

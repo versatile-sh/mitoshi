@@ -65,7 +65,7 @@
 .steps [data-long] b {
   display: block;
   margin: 0;
-  font: 500 clamp(2.25rem, 5vw, 5rem) / 1.1 var(--font-serif);
+  font: 500 clamp(2.25rem, var(--span) * 0.05, 5rem) / 1.1 var(--font-serif);
   letter-spacing: var(--tracking-tight);
 }
 .steps em {
@@ -119,7 +119,6 @@
 
 .findings {
   margin-top: var(--space-6);
-  margin-inline-start: calc(var(--gutter) * -1);
 }
 .findings li {
   border-top: var(--hairline) solid var(--line);
@@ -131,8 +130,9 @@
   display: grid;
   grid-template-columns: 6.75rem minmax(0, 1fr) auto;
   align-items: baseline;
-  width: 100%;
-  padding: 0.6875rem var(--space-4) 0.6875rem var(--gutter);
+  width: calc(100% + 2 * var(--out));
+  margin-inline: calc(var(--out) * -1);
+  padding: 0.6875rem var(--out);
   background: var(--canvas);
   text-align: start;
   cursor: pointer;
@@ -220,9 +220,6 @@
   flex: 1 1 18rem;
 }
 
-.landing .shot {
-  margin-inline: calc(var(--gutter) * -1);
-}
 .scene .shot {
   margin-block: var(--space-6);
 }
@@ -408,6 +405,10 @@
   .findings {
     grid-area: 2 / 1 / 4 / 2;
   }
+  .findings button {
+    width: calc(100% + var(--out));
+    margin-inline-end: 0;
+  }
   .stage {
     grid-area: 1 / 2 / 3 / 3;
   }
@@ -452,13 +453,13 @@
     z-index: 1;
     top: var(--header-h);
     order: 1;
-    margin-inline: calc(var(--gutter) * -1);
-    padding: 1.75rem var(--gutter) 0;
+    margin-inline: calc(var(--out) * -1);
+    padding: 1.75rem var(--out) 0;
     background: var(--canvas);
   }
   .findings {
     order: 2;
-    margin: 0 calc(var(--gutter) * -1);
+    margin: 0;
   }
   .advice {
     order: 3;
@@ -477,6 +478,10 @@
   }
 }
 @media (max-width: 47.99rem) {
+  .landing .shot {
+    width: calc(100% + 2 * var(--gutter));
+    margin-inline: calc(var(--gutter) * -1);
+  }
   .scale table {
     font-size: var(--text-small);
   }
@@ -495,7 +500,7 @@
     margin: 0;
   }
   .scene h2 {
-    font-size: min(var(--text-h2), 3.35vw);
+    font-size: calc(var(--span) * 0.0335);
   }
   .cause > .words {
     display: contents;
@@ -505,34 +510,38 @@
     margin: 0;
   }
   .cause .words h2 {
-    inset: 6.5% auto auto var(--gutter);
+    inset: 6.5% auto auto 0;
     max-width: 7.7em;
     background: none;
   }
-  .scene .words p {
+  .scene :is(.words, .verdict) p {
     max-width: none;
-    font-size: clamp(0.9375rem, 1.06vw, 1.25rem);
+    font-size: clamp(0.9375rem, var(--span) * 0.0106, 1.25rem);
   }
   .cause .words p {
     inset: 6.5% auto auto 71.6%;
-    width: 25%;
+    width: 28.4%;
   }
   .cause .verdict {
-    inset: 57% auto auto var(--gutter);
+    inset: 57% auto auto 0;
     width: 21%;
   }
   .cause .verdict + .verdict {
     inset: 70.5% auto auto 71.6%;
-    width: 25%;
+    width: 28.4%;
+  }
+  .cause .verdict h3 {
+    font-size: calc(var(--span) * 0.016);
   }
   .tests .words h2 {
-    font-size: min(var(--text-h2), 3vw);
+    max-width: none;
+    font-size: calc(var(--span) * 0.03);
   }
   .tests .words {
     position: absolute;
-    inset: auto auto 5.5% var(--gutter);
-    width: 37%;
-    gap: clamp(0.75rem, 1vw, 1.25rem);
+    inset: auto auto 5.5% 0;
+    width: 39%;
+    gap: clamp(0.75rem, var(--span) * 0.01, 1.25rem);
   }
 }
 @media (scripting: none) {

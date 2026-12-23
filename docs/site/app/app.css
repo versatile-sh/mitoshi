@@ -75,14 +75,18 @@
   --space-8: 4.5rem;
   --space-9: clamp(4.5rem, 3rem + 4vw, 7rem);
 
-  --frame: 76rem;
-  --layout: calc(var(--frame) + 2 * var(--gutter));
-  --gutter: clamp(1rem, 0.5rem + 1.6vw, 2rem);
+  --frame: 84rem;
+  --gutter: max(clamp(1rem, 4.4vw, 4rem), (100vw - var(--frame)) / 2);
+  --span: calc(100vw - 2 * var(--gutter));
+  --pad: clamp(1rem, 0.5rem + 1.6vw, 2rem);
+  --out: var(--gutter);
   --header-h: 3.5rem;
   --control-md: 2.75rem;
   --control-sm: 2.25rem;
   --icon: 1rem;
   --icon-glyph: 1.125rem;
+  --key: var(--control-sm);
+  --key-out: calc((var(--key) - var(--icon-glyph)) / 2);
   --icon-inline: 1.125em;
   --logo-mark: 1.25rem;
   --logo-word: 1rem;
@@ -145,10 +149,22 @@
   --scrim: rgb(1 1 1 / 0.7);
 }
 
+@media (min-width: 48rem) {
+  :root {
+    --out: 1rem;
+  }
+}
+@media (pointer: coarse) and (min-width: 22.01rem) {
+  :root {
+    --key: var(--control-md);
+  }
+}
+
 html {
   color-scheme: light;
   background: var(--canvas);
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
 }
 [id] {
   scroll-margin-top: var(--header-h);
