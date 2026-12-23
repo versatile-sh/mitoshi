@@ -3,8 +3,21 @@ package model
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"time"
 )
+
+const e2eTextRule = 3
+
+var leftOut = strings.NewReplacer("<n>", "…", "<id>", "…", "<duration>", "…", "<value>", "…", "<host>", "…", "<query>", "…", "<time>", "…")
+
+// Text returns the message of the group. The groups before rule 3 kept only its normalised form, and what that form left out reads "…".
+func (g E2EFailureGroup) Text() string {
+	if g.Rule >= e2eTextRule {
+		return g.Message
+	}
+	return leftOut.Replace(g.Message)
+}
 
 // E2ERunFailures is the short form of one stored run of one tool: its summary, the causes of its failures and the names of the tests they hit.
 type E2ERunFailures struct {

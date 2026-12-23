@@ -1,9 +1,13 @@
 package e2ereport
 
 import (
+	"cmp"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -177,26 +181,116 @@ func TestACauseKeepsWhatItCannotNameBetter(t *testing.T) {
 	}
 }
 
-func TestTheSampleDataHasTheGroupsOfThisRule(t *testing.T) {
+func broke(id string, errs ...string) model.E2ETestRecord {
+	r := model.E2ETestRecord{Test: model.E2ETest{ID: id}}
+	for _, m := range errs {
+		said := []model.E2EError{{Message: m}}
+		r.Attempts = append(r.Attempts, model.E2EAttempt{Errors: said, Fingerprint: fingerprint(causeOf(said, nil))})
+	}
+	return r
+}
+
+func TestAGroupSaysTheTextOfItsFailures(t *testing.T) {
 	t.Parallel()
-	seen := 0
-	files, _ := filepath.Glob(filepath.Join("..", "..", "web", "public", "demo", "run", "e2e", "test", "*.json"))
+	waited := func(ms string) string {
+		return "TimeoutError: locator.click: Timeout " + ms + "ms exceeded.\nCall log:\n  - waiting for getByText('Pay')"
+	}
+	told := func(ms string) string {
+		return "TimeoutError: locator.click: Timeout " + ms + "ms exceeded.\nwaiting for getByText('Pay')"
+	}
+	got := groups([]model.E2ETestRecord{
+		broke("a", waited("5000"), waited("7000")), broke("b", waited("7000")),
+		broke("c", waited("9000"), "Error: no row <id> in <n> of 12"), broke("d", "Error: twice\nError: twice\nLocator: x"),
+	})
+	want := []model.E2EFailureGroup{
+		{Count: 4, Message: told("7000"), Others: map[string]string{"c": told("9000")}, Tests: []string{"a", "b", "c"}},
+		{Count: 1, Message: "Error: no row <id> in <n> of 12", Tests: []string{"c"}},
+		{Count: 1, Message: "Error: twice\nLocator: x", Tests: []string{"d"}},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("groups = %+v", got)
+	}
+	for _, w := range want {
+		i := slices.IndexFunc(got, func(g model.E2EFailureGroup) bool { return g.Message == w.Message })
+		if i < 0 || got[i].Rule != FingerprintRule || got[i].Count != w.Count || !maps.Equal(got[i].Others, w.Others) || !slices.Equal(got[i].Tests, w.Tests) {
+			t.Errorf("groups = %+v, want %+v", got, w)
+		}
+	}
+}
+
+func TestTheOwnTextsOfAGroupHaveALimit(t *testing.T) {
+	t.Parallel()
+	records := []model.E2ETestRecord{}
+	for i := range 2 * maxOthers {
+		records = append(records, broke(strconv.Itoa(i), "Error: waited "+strconv.Itoa(i)+"ms "+strings.Repeat("é", 4*maxGroup)))
+	}
+	got := groups(records)
+	if len(got) != 1 || len(got[0].Tests) != len(records) || len(got[0].Message) > maxGroup || len(got[0].Others) != maxOthers {
+		t.Fatalf("%d groups: %+v", len(got), got)
+	}
+	if own := got[0].Others["1"]; len(own) > maxOtherText || !strings.HasPrefix(own, "Error: waited 1ms éé") {
+		t.Errorf("%d bytes: %q", len(own), own)
+	}
+}
+
+func demoE2E[T any](t *testing.T, pattern string) map[string]T {
+	t.Helper()
+	files, _ := filepath.Glob(filepath.Join("..", "..", "web", "public", "demo", "run", filepath.FromSlash(pattern)))
+	out := map[string]T{}
 	for _, f := range files {
 		raw, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var d model.E2ETestDetail
-		if err := json.Unmarshal(raw, &d); err != nil {
-			t.Fatal(err)
+		var v T
+		if err := json.Unmarshal(raw, &v); err != nil {
+			t.Fatalf("%s: %v", f, err)
 		}
+		out[strings.TrimSuffix(filepath.Base(f), ".json")] = v
+	}
+	if len(out) == 0 {
+		t.Fatalf("the sample data has no %s", pattern)
+	}
+	return out
+}
+
+func TestTheSampleDataSaysTheTextOfItsFailures(t *testing.T) {
+	t.Parallel()
+	texts, seen := map[string]string{}, 0
+	for _, d := range demoE2E[model.E2ETestDetail](t, "e2e/test/*.json") {
+		for _, a := range d.Attempts {
+			texts[d.Test.ID+a.Fingerprint] = textOf(a)
+		}
+	}
+	for name, rep := range demoE2E[model.E2ERunReport](t, "e2e*.json") {
+		for _, r := range rep.Runs {
+			for _, g := range r.FailureGroups {
+				for _, id := range g.Tests {
+					want, ok := texts[id+g.ID]
+					if got := cmp.Or(g.Others[id], g.Message); !ok || g.Rule != FingerprintRule || got != want {
+						t.Errorf("%s: group %s of rule %d says %q for test %s, its failure says %q", name, g.ID, g.Rule, got, id, want)
+					}
+					seen++
+				}
+			}
+		}
+	}
+	if seen == 0 {
+		t.Error("the sample data has no failure group")
+	}
+}
+
+func TestTheSampleDataHasTheGroupsOfThisRule(t *testing.T) {
+	t.Parallel()
+	seen := 0
+	for name, d := range demoE2E[model.E2ETestDetail](t, "e2e/test/*.json") {
 		for _, a := range d.Attempts {
 			if a.Fingerprint == "" {
 				continue
 			}
 			seen++
 			if want := fingerprint(causeOf(a.Errors, a.Media)); a.Fingerprint != want {
-				t.Errorf("%s, retry %d: group %s, the rule says %s", filepath.Base(f), a.Retry, a.Fingerprint, want)
+				t.Errorf("%s, retry %d: group %s, the rule says %s", name, a.Retry, a.Fingerprint, want)
 			}
 		}
 	}

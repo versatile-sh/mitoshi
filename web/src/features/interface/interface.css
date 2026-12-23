@@ -387,12 +387,12 @@
 .ui-view-tools > .mono {
   flex: none;
 }
-@container page (max-width: 25rem) {
+@container page (max-width: 32rem) {
   .ui-view-bar:has(> .ui-map-key) {
     flex-wrap: wrap;
   }
 }
-@container page (min-width: 46rem) {
+@container page (min-width: 44rem) {
   .ui-view {
     display: grid;
     min-block-size: 0;

@@ -2,7 +2,7 @@
  "error": {
   "repo": "versatile-sh/vtc",
   "id": "72ba9c231497804c",
-  "rule": 2,
+  "rule": 3,
   "frameworks": [
    "pytest"
   ],

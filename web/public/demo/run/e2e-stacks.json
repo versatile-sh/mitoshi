@@ -763,7 +763,7 @@
    "failure_groups": [
     {
      "id": "bb8253d5d158fe64",
-     "rule": 2,
+     "rule": 3,
      "message": "Error: expect(locator).toHaveText(expected) failed\nLocator: getByRole('status')\nExpected: \"Payment accepted\"",
      "count": 3,
      "tests": [
@@ -773,7 +773,7 @@
     },
     {
      "id": "a01b22884831e283",
-     "rule": 2,
+     "rule": 3,
      "message": "Error: expect(page).toHaveScreenshot(expected) failed\nSnapshot: home.png",
      "count": 3,
      "tests": [
@@ -783,8 +783,8 @@
     },
     {
      "id": "7eec9004b6671f83",
-     "rule": 2,
-     "message": "TimeoutError: locator.click: Timeout \u003cduration\u003e exceeded.\nwaiting for getByRole('button', { name: 'Apply' })",
+     "rule": 3,
+     "message": "TimeoutError: locator.click: Timeout 5000ms exceeded.\nwaiting for getByRole('button', { name: 'Apply' })",
      "count": 1,
      "tests": [
       "9dfa2ec86c9f9c35a6307b106fa2df0d"
@@ -1159,7 +1159,7 @@
    "failure_groups": [
     {
      "id": "65da532c34dc877d",
-     "rule": 2,
+     "rule": 3,
      "message": "open index: unexpected EOF",
      "count": 2,
      "tests": [
@@ -1170,8 +1170,8 @@
     },
     {
      "id": "29fee014d236af13",
-     "rule": 2,
-     "message": "waited \u003cduration\u003e before the second try, want at most \u003cduration\u003e",
+     "rule": 3,
+     "message": "waited 1.02s before the second try, want at most 1s",
      "count": 1,
      "tests": [
       "0703a1feaad8328fcd86dfe99e8766b6"
@@ -1180,8 +1180,8 @@
     },
     {
      "id": "f632e5c5557d65c1",
-     "rule": 2,
-     "message": "3 of 4 workers got a shard within \u003cduration\u003e",
+     "rule": 3,
+     "message": "3 of 4 workers got a shard within 2s",
      "count": 1,
      "tests": [
       "1ee89d94d941d4f20e312cccbedca934"
@@ -1407,7 +1407,7 @@
    "failure_groups": [
     {
      "id": "72ba9c231497804c",
-     "rule": 2,
+     "rule": 3,
      "message": "AssertionError: assert 11 == 12",
      "count": 1,
      "tests": [
@@ -1686,8 +1686,8 @@
    "failure_groups": [
     {
      "id": "7243b9e1dd437a2a",
-     "rule": 2,
-     "message": "AssertionError: expected \u003cvalue\u003e to be 2 // Object.is equality\nin totals.test.ts",
+     "rule": 3,
+     "message": "AssertionError: expected 3 to be 2 // Object.is equality",
      "count": 1,
      "tests": [
       "a8009495c7b5caab95a69dd022fd88e0"
