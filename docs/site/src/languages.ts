@@ -25,8 +25,20 @@ export function pathIn({ prefix }: { prefix: string }, path: string): string {
   return prefix && /^\/(#|$)/.test(plain) ? `${prefix}${plain.slice(1)}` : `${prefix}${plain}`;
 }
 
-/** Where the missing page of a language stands. */
-export const missingIn = (language: { prefix: string }): string => pathIn(language, '/404');
+/** The parts of the site whose routes draw a missing page themselves, with the addresses that each one answers. */
+const parts = [
+  { at: '/docs', answers: /^\/docs\/./ },
+  { at: '/blog', answers: /^\/blog\/[^/]+$/ },
+];
+
+/** Every missing page. Each one is drawn by the route that answers its addresses, so the browser takes it over as it is. */
+export const missingPages: string[] = languages.flatMap((language) => ['', ...parts.map(({ at }) => at)].map((at) => pathIn(language, `${at}/404`)));
+
+/** The missing page that stands for an address without a page. */
+export function missingFor(path: string): string {
+  const part = parts.find(({ answers }) => answers.test(plainPath(path)));
+  return pathIn(languageOf(path), `${part?.at ?? ''}/404`);
+}
 
 const everywhere = /^\/(#|$|(docs|blog)(\/|#|$))/;
 

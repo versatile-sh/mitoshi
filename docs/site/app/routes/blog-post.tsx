@@ -15,12 +15,13 @@ import { blogDocs, blogSource } from '@/lib/blog-source';
 import { seo } from '@/lib/seo';
 import { textOf, useText } from '@/lib/text';
 import { dayIn, languageOf, languages, pathIn } from '../../src/languages';
+import NotFound from './not-found';
 
 const [english] = languages;
 
 function postData(slug: string | undefined) {
   const page = blogSource.getPage([slug ?? '']);
-  if (!page) throw new Response('Not found', { status: 404 });
+  if (!page) return null;
   return { path: page.path, url: page.url, title: page.data.title, description: page.data.description ?? '', date: page.data.date, author: page.data.author };
 }
 
@@ -30,12 +31,12 @@ export function loader({ params }: Route.LoaderArgs) {
 
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   const data = postData(params.slug);
-  await blogDocs.getPage(data.path)!.preload();
+  if (data) await blogDocs.getPage(data.path)!.preload();
   return data;
 }
 
 export function meta({ loaderData: data, matches, location }: Route.MetaArgs) {
-  if (!data) return [{ title: 'Mitoshi' }];
+  if (!data) return [];
   const text = textOf(matches);
   const language = languageOf(location.pathname);
   return seo({
@@ -65,7 +66,7 @@ function Body({ path }: { path: string }) {
   );
 }
 
-export default function Post({ loaderData: post }: Route.ComponentProps) {
+function Article({ post }: { post: NonNullable<ReturnType<typeof postData>> }) {
   const { blog: text, docs } = useText();
   const language = languageOf(useLocation().pathname);
   return (
@@ -88,4 +89,8 @@ export default function Post({ loaderData: post }: Route.ComponentProps) {
       <SiteFooter />
     </HomeLayout>
   );
+}
+
+export default function Post({ loaderData: post }: Route.ComponentProps) {
+  return post ? <Article post={post} /> : <NotFound />;
 }

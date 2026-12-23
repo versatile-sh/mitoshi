@@ -1,7 +1,7 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { aiCrawlers } from '../src/crawlers';
-import { languageOf, languages, missingIn, pathIn, plainPath, searchFile, suffixOf } from '../src/languages';
+import { languageOf, languages, pathIn, plainPath, searchFile, suffixOf } from '../src/languages';
 import { handle } from '../src/main';
 import { groupRedirects } from '../src/nav';
 import { siteUrl } from '../src/site';
@@ -115,7 +115,7 @@ for (const name of ['favicon.svg', 'favicon.ico', 'favicon-16.png', 'favicon-32.
 }
 
 for (const language of languages) {
-  for (const place of ['/nowhere', '/docs/nowhere', '/blog/nowhere']) {
+  for (const place of ['/nowhere', '/docs/nowhere', '/blog/nowhere', '/blog/2026/nowhere']) {
     const url = address(pathIn(language, place));
     const answer = await handle(new Request(url));
     const html = await answer.text();

@@ -36,7 +36,7 @@ The build fails when one of its checks fails:
 
 Two checks need Chrome and run after a build (`BUN_CHROME_PATH=/usr/bin/chromium` names another one):
 
-- `bun scripts/check-frame.ts` measures that every page keeps to the frame and that no text lies on another.
+- `bun scripts/check-frame.ts` measures that every page keeps to the frame, that no text lies on another and that React takes each page over without an error, also the one for an address that does not exist.
 - `bun scripts/check-shift.ts` sends the pages in small pieces, lets the browser draw every piece, and fails when what is already on the screen moves more than `lighthouserc.json` allows. Lighthouse sees such a move only in the runs that draw at an unlucky moment.
 
 The look of the site and its rules are in `DESIGN.md`.
@@ -85,7 +85,7 @@ The routes, the menu of the docs, the search, the share cards, the links in the 
 
 ## Pictures of the application
 
-`app/lib/shot-files.ts` holds, for each picture, the address in Mitoshi with its sample data, the window and the part of it that is kept. One command takes them again in both themes, with ImageMagick and `avifenc` installed:
+`app/lib/shot-files.ts` holds, for each picture, the address in Mitoshi with its sample data, the window, the part of it that is kept and the words that stand there once the page is complete (`shows`). A picture waits for these words, so it is never taken of a page that still loads. One command takes them again in both themes, with ImageMagick and `avifenc` installed:
 
 ```sh
 (cd web && pnpm build) && go build ./cmd/mitoshi

@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { languages, pathIn } from '../src/languages';
+import { languages, missingPages, pathIn } from '../src/languages';
+import { docRoutes } from '../src/nav';
 import { handle } from '../src/main';
 
-type Edges = { logo: number; button: number; left: number; right: number; before: number; after: number };
+type Edges = { logo: number; button: number; left: number; right: number; before: number; after: number; ends: number };
 
 const read = (path: string) => readFileSync(join(import.meta.dir, '..', path), 'utf8');
 const { collect } = JSON.parse(read('lighthouserc.json')).ci;
@@ -11,14 +12,16 @@ const post = read('build/client/sitemap.xml').match(/\/blog\/[^<]+/)![0];
 const widths = [992, 1280, 1440, 1904, 2560];
 const menu = { left: '#nd-sidebar a svg', right: '#nd-toc, #nd-page' };
 const run = { left: '.run', right: '.run' };
+const missing = { left: '.not-found', right: '.not-found' };
 const pages: Record<string, { left: string; right: string }> = {
   ...Object.fromEntries(languages.map((language) => [pathIn(language, '/'), run])),
-  '/docs': menu,
+  ...Object.fromEntries(languages.flatMap((language) => ['/docs', docRoutes.quickStart].map((path) => [pathIn(language, path), menu]))),
   '/docs/start/troubleshooting': menu,
   '/docs/guides/detectors-and-diagnosis': menu,
   '/docs/reference/api': menu,
   '/blog': { left: '.blog-list', right: '.blog-list' },
   [post]: { left: 'article.post', right: 'article.post' },
+  ...Object.fromEntries(missingPages.map((path) => [path.replace('404', 'nowhere'), missing])),
 };
 
 const measure = (left: string, right: string) => `(() => {
@@ -28,13 +31,17 @@ const measure = (left: string, right: string) => `(() => {
     return part.getBoundingClientRect()[side] + sign * parseFloat(getComputedStyle(part)['padding-' + side]);
   };
   const pane = all('#nd-sidebar')[0]?.getBoundingClientRect().right;
+  const contents = all('#nd-toc')[0]?.getBoundingClientRect().left;
+  const next = all('#nd-page > :last-child > a.text-end')[0];
+  const after = pane === undefined ? 0 : all('#nd-page h1')[0].getBoundingClientRect().left - pane;
   return {
     logo: edge(all('.site-header a svg')[0], 'left'),
     button: all('.site-header .btn').at(-1).getBoundingClientRect().right,
     left: edge(all(${JSON.stringify(left)})[0], 'left'),
     right: all(${JSON.stringify(right)}).map((part) => edge(part, 'right')).reduce((a, b) => Math.max(a, b)),
     before: pane === undefined ? 0 : pane - all('#nd-sidebar a')[0].getBoundingClientRect().right,
-    after: pane === undefined ? 0 : all('#nd-page h1')[0].getBoundingClientRect().left - pane,
+    after,
+    ends: contents === undefined || !next ? after : contents - edge(next, 'right'),
   };
 })()`;
 
@@ -69,14 +76,18 @@ const inPage = async <T>(expression: string) => (await view.cdp<{ result: { valu
 const same = (a: number, b: number) => Math.abs(a - b) < 0.1;
 const wrong: string[] = [];
 
+const awake = `Object.keys(document.querySelector('.site-header button') ?? {}).some((key) => key.startsWith('__react'))`;
+
 async function open(url: string) {
   await view.cdp('Page.navigate', { url });
-  while (!(await inPage<boolean>(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete'`))) await Bun.sleep(50);
+  while (!(await inPage<boolean>(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete' && ${awake}`))) await Bun.sleep(50);
+  return inPage<string[]>('failures');
 }
 
 await view.navigate('about:blank');
+await view.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `const failures = []; addEventListener('error', ({ message }) => failures.push(message))` });
 for (const [path, { left, right }] of Object.entries(pages)) {
-  await open(new URL(path, server.url).href);
+  for (const failure of await open(new URL(path, server.url).href)) wrong.push(`${path}: an error while React takes the page over, ${failure}`);
   for (const width of widths) {
     for (const height of left === run.left ? [720, 900] : [900]) {
       await view.cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: false, deviceScaleFactor: 1 });
@@ -85,6 +96,7 @@ for (const [path, { left, right }] of Object.entries(pages)) {
       say('the content does not begin under the logo', at.left, at.logo);
       say('the content does not end under the last button of the header', at.right, at.button);
       say('the divider of the menu has two different gaps', at.before, at.after);
+      say('the text has two different gaps to the lines at its sides', at.after, at.ends);
       for (const pair of await inPage<string[]>(crossed)) wrong.push(`${path} at ${width} by ${height}: one lies on the other, ${pair}`);
     }
   }

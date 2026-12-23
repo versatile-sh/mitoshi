@@ -5,7 +5,7 @@ import { aiCrawlers } from '../src/crawlers';
 import { docsUrls } from '../src/docs-urls';
 import { groups, routeOf } from '../src/nav';
 import { installScript } from '../src/install';
-import { languages, missingIn, pathIn, plainPath } from '../src/languages';
+import { languages, missingPages, pathIn, plainPath } from '../src/languages';
 import { markdown, readPages } from '../src/pages';
 import { languagesOf } from '../src/translations';
 import { installCommand, rawUrl, repoBlob, repoUrl, siteUrl, skillPath, skillUrl } from '../src/site';
@@ -21,10 +21,11 @@ const posts = readPosts(join(import.meta.dir, '..'));
 if (posts.length === 0) throw new Error('content/blog has no posts');
 
 rmSync(join(out, '__spa-fallback.html'));
-for (const language of languages) {
-  const page = join(out, missingIn(language));
+for (const path of missingPages) {
+  const page = join(out, path);
   renameSync(join(page, 'index.html'), `${page}.html`);
   rmSync(page, { recursive: true });
+  rmSync(`${page}.data`, { force: true });
 }
 const drawn = globSync('**/*.html', { cwd: out });
 const prerendered = drawn.filter((file) => !file.endsWith('404.html'));

@@ -55,11 +55,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Holds the missing page that the server sent, until the router knows whether the docs or the blog have the address. */
-export function HydrateFallback() {
-  return <NotFound />;
-}
-
 export default function App() {
   return (
     <>

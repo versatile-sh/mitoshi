@@ -157,11 +157,18 @@
 #nd-page {
   --edge: var(--pane);
   --after: var(--space-2);
+  --over: var(--space-2);
   grid-template-columns:
     [full-start] var(--pane)
     [text-start] min(var(--text), 100% - 2 * var(--pane)) [text-end]
     minmax(var(--pane), 1fr) [full-end];
   min-height: calc(100dvh - var(--header-h));
+}
+@media (min-width: 80rem) {
+  #nd-notebook-layout:not(.no-contents) #nd-page {
+    --after: var(--pane);
+    --over: 0rem;
+  }
 }
 #nd-page [id] {
   scroll-margin-top: calc(var(--fd-docs-row-3) + var(--space-5));
@@ -190,7 +197,7 @@
 }
 #nd-page > :last-child > a.text-end {
   padding-inline: var(--space-5) var(--after);
-  margin-inline-end: calc(var(--space-2) * -1);
+  margin-inline-end: calc(var(--over) * -1);
 }
 #nd-page > :last-child > a + a {
   border-inline-start: var(--hairline) solid var(--line);
@@ -229,7 +236,7 @@
   align-items: center;
   gap: 0;
   min-height: 5.5rem;
-  margin-inline-end: calc(var(--space-2) * -1);
+  margin-inline-end: calc(var(--over) * -1);
   padding-block: var(--space-4);
   color: var(--fg);
   text-decoration: none;
@@ -271,9 +278,6 @@
 @media (max-width: 47.99rem) {
   #nd-page {
     --after: var(--pane);
-  }
-  .start-row,
-  #nd-page > :last-child > a.text-end {
-    margin-inline-end: 0;
+    --over: 0rem;
   }
 }

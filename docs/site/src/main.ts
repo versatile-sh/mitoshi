@@ -2,8 +2,7 @@ import { join, normalize } from 'node:path';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { contentType } from './content-type';
 import { csp, edgeCache, immutableCache, revalidateCache, securityHeaders } from './headers';
-import { languageOf, pathIn, plainPath } from './languages';
-import { languageOf, missingIn } from './languages';
+import { languageOf, missingFor, pathIn, plainPath } from './languages';
 import { groupRedirects } from './nav';
 
 const root = join(import.meta.dir, '../build/client');
@@ -57,7 +56,7 @@ async function file(path: string, status = 200, accept: string | null = null): P
   return new Response(await encode(f, key, encoding), { status, headers: { ...withPolicy, 'content-encoding': encoding } });
 }
 
-/** Serves the built site: files, directory indexes, the installer at /install and, with a 404, the missing page of the language. */
+/** Serves the built site: files, directory indexes, the installer at /install and, with a 404, the missing page of that part and language. */
 export async function handle(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const path = decodeURIComponent(url.pathname);
@@ -72,7 +71,7 @@ export async function handle(req: Request): Promise<Response> {
   if (path.startsWith('/assets/')) {
     return new Response('Not found', { status: 404, headers: { ...securityHeaders, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
   }
-  return (await file(`${path}/index.html`, 200, accept)) ?? (await file(`${missingIn(languageOf(path))}.html`, 404, accept)) ?? new Response('Not found', { status: 404 });
+  return (await file(`${path}/index.html`, 200, accept)) ?? (await file(`${missingFor(path)}.html`, 404, accept)) ?? new Response('Not found', { status: 404 });
 }
 
 if (import.meta.main) {

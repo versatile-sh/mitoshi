@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { dayIn, languageOf, languages, linkIn, missingIn, pathIn, plainPath, searchFile, wantedOf } from './languages';
+import { dayIn, languageOf, languages, linkIn, missingFor, missingPages, pathIn, plainPath, searchFile, wantedOf } from './languages';
 
 const [english, portuguese] = languages;
 
@@ -42,12 +42,22 @@ describe('what stands once for each language', () => {
     expect(languages.map(searchFile)).toEqual(['/api/search', '/api/search-pt-br']);
   });
 
-  it('is the page for an address that does not exist', () => {
-    expect(languages.map(missingIn)).toEqual(['/404', '/pt-br/404']);
-  });
-
   it('is the way a day is written', () => {
     expect(languages.map((language) => dayIn(language, '2026-12-03'))).toEqual(['December 3, 2026', '3 de dezembro de 2026']);
+  });
+});
+
+describe('the page for an address that does not exist', () => {
+  it('comes from the route that the browser finds for the address', () => {
+    expect(['/nada', '/docs/nada', '/docs/start/nada', '/blog/nada', '/blog/2026/nada'].map(missingFor)).toEqual(['/404', '/docs/404', '/docs/404', '/blog/404', '/404']);
+  });
+
+  it('is in the language of the address', () => {
+    expect(['/pt-br/nada', '/pt-br/docs/nada', '/pt-br/blog/nada'].map(missingFor)).toEqual(['/pt-br/404', '/pt-br/docs/404', '/pt-br/blog/404']);
+  });
+
+  it('is drawn in advance', () => {
+    expect(missingPages).toEqual(['/404', '/docs/404', '/blog/404', '/pt-br/404', '/pt-br/docs/404', '/pt-br/blog/404']);
   });
 });
 

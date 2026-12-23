@@ -22,6 +22,7 @@ import tree from '../../content/docs-tree.json';
 import names from '../../content/docs-names.json';
 import { treeIn } from '../../src/docs-tree';
 import { languageOf, languages, type Language } from '../../src/languages';
+import NotFound from './not-found';
 
 export const links: Route.LinksFunction = () => [{ rel: 'preload', href: monoAscii, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' }];
 
@@ -50,7 +51,7 @@ async function pageData(params: { '*'?: string }, language: Language) {
   const source = sourceIn(language);
   const slugs = (params['*'] ?? '').split('/').filter((v) => v.length > 0);
   const page = source.getPage(slugs);
-  if (!page) throw new Response('Not found', { status: 404 });
+  if (!page) return null;
   const crumbs = getBreadcrumbItems(page.url, source.getPageTree(), { includePage: true, includeRoot: true })
     .filter((c) => typeof c.name === 'string' && c.url)
     .map((c) => ({ name: c.name as string, path: c.url! }));
@@ -67,19 +68,19 @@ export function loader({ params, request }: Route.LoaderArgs) {
 
 export async function clientLoader({ serverLoader }: Route.ClientLoaderArgs) {
   const data = await serverLoader();
-  await documentOf(languageOf(data.url), data.path)?.preload();
+  if (data) await documentOf(languageOf(data.url), data.path)?.preload();
   return data;
 }
 
 export function meta({ loaderData: data, matches }: Route.MetaArgs) {
-  if (!data) return [{ title: 'Mitoshi' }];
+  if (!data) return [];
   const text = textOf(matches);
   return seo({ path: data.url, text, written: data.written, title: `${text.docs.name} · ${data.title}`, description: data.description, crumbs: data.crumbs, doc: { updated: data.updated } });
 }
 
-type Neighbours = { previous?: { name: string; url: string; description?: string }; next?: { name: string; url: string; description?: string } };
+type Found = NonNullable<Awaited<ReturnType<typeof pageData>>>;
 
-function Content({ path, language, isOwn, neighbours }: { path: string; language: Language; isOwn: boolean; neighbours: Neighbours }) {
+function Content({ path, language, isOwn, neighbours }: { path: string; language: Language; isOwn: boolean; neighbours: Found['neighbours'] }) {
   const page = documentOf(language, path);
   const text = useText().docs;
   const lang = isOwn ? undefined : english.tag;
@@ -100,17 +101,21 @@ function Content({ path, language, isOwn, neighbours }: { path: string; language
   );
 }
 
-export default function Page({ loaderData }: Route.ComponentProps) {
+function Document({ page }: { page: Found }) {
   const base = baseOptions();
-  const language = languageOf(loaderData.url);
+  const language = languageOf(page.url);
   useEffect(() => preloadAllDocsPages(language), [language]);
   return (
     <>
-      <DocsLayout {...base} nav={{ ...base.nav, mode: 'top' }} slots={{ header: DocsHeader }} tabs={false} tree={pageTreeIn(language)} containerProps={{ className: loaderData.hasContents ? undefined : 'no-contents' }}>
-        <Content path={loaderData.path} language={language} isOwn={loaderData.written.includes(language.id)} neighbours={loaderData.neighbours} />
+      <DocsLayout {...base} nav={{ ...base.nav, mode: 'top' }} slots={{ header: DocsHeader }} tabs={false} tree={pageTreeIn(language)} containerProps={{ className: page.hasContents ? undefined : 'no-contents' }}>
+        <Content path={page.path} language={language} isOwn={page.written.includes(language.id)} neighbours={page.neighbours} />
       </DocsLayout>
       <SiteFooter />
       <GlyphSprite />
     </>
   );
+}
+
+export default function Page({ loaderData: page }: Route.ComponentProps) {
+  return page ? <Document page={page} /> : <NotFound />;
 }
