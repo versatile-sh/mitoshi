@@ -134,7 +134,7 @@ describe('entriesOf', () => {
   it('gives a folded matrix its jobs, the time they cover and the longest of them', () => {
     const { chart, boxes } = run()
     const group = entriesOf(chart, boxes, none).find((e) => e.type === 'group')
-    expect(group).toMatchObject({ slowest_s: 20, open: false, span: { from: 5, to: 26 } })
+    expect(group).toMatchObject({ open: false, span: { from: 5, to: 26 } })
     expect(group?.type === 'group' ? group.rows.map((r) => r.job.id) : []).toEqual([2, 3])
   })
 

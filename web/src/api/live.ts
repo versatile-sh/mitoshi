@@ -1,3 +1,5 @@
+import { original } from '@reduxjs/toolkit'
+import { copyWithStructuralSharing } from '@reduxjs/toolkit/query'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useAppDispatch } from '../app/hooks'
 import { setLive } from '../app/uiSlice'
@@ -6,7 +8,7 @@ import { isRunSummaries, isRunView } from '../model/guards'
 import { applyEvent } from '../features/livetests/derive'
 import { readBatch, type TestBatch } from '../features/livetests/types'
 import { gather, type Gather } from '../lib/gather'
-import type { LiveEvent } from '../model/types'
+import type { LiveEvent, RunView } from '../model/types'
 import { hearNews, readAgain } from './answers'
 import { api, currentTransport, type RunKey } from './api'
 import { openStream, type LiveState } from './stream'
@@ -90,6 +92,10 @@ const useLiveTests = ({ repo, id, attempt }: RunKey): ((sent: SentTests) => void
   return (sent) => held.current?.add(sent)
 }
 
+/** A newer report of a run, with every part that says the same as before kept as it was, so that only what changed is drawn. */
+export const takeView = (held: RunView, sent: RunView): RunView =>
+  sent.rev > held.rev ? copyWithStructuralSharing(held, sent) : held
+
 export const useLiveRun = (key: RunKey): LiveState => {
   const dispatch = useAppDispatch()
   const { repo, id, attempt } = key
@@ -106,7 +112,7 @@ export const useLiveRun = (key: RunKey): LiveState => {
     if (!viewOfAttempt(view, attempt)) return
     dispatch(
       api.util.updateQueryData('run', { repo, id, attempt }, (cached) =>
-        view.rev > cached.rev ? view : cached,
+        takeView(original(cached) ?? cached, view),
       ),
     )
   })

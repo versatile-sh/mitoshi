@@ -266,13 +266,14 @@
   line-height: 1.2;
 }
 .drawer-body {
+  --pad-card: var(--space-5);
   flex: 1 1 0;
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.drawer-body > .dt-wrap > .dt {
-  --dt-edge: var(--space-5);
+.drawer-body > .dt-wrap {
+  margin: 0;
 }
 .drawer-body > :not(.dt-wrap) {
   margin: var(--space-4) var(--space-5);

@@ -34,7 +34,7 @@ import {
   type SurfaceProps,
 } from './parts'
 import { ProblemList, type TextsOf } from './ProblemList'
-import { INTERFACE } from './sources'
+import { ACCESSIBILITY, INTERFACE } from './sources'
 import {
   changeStates,
   severities,
@@ -303,6 +303,7 @@ export const RunAccess = (props: SurfaceProps) => {
       <>
         {doubts}
         <NothingLeft
+          source={ACCESSIBILITY}
           title="Accessibility"
           headline="This run left no accessibility result"
           why="Check your pages with axe or pa11y in the tests you have, and keep the JSON that these tools write. The problems of all pages are here then, with the new ones apart from those that the base branch already has."

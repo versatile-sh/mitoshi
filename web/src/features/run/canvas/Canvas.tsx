@@ -13,10 +13,11 @@ import type { RunKey } from '../../../api/api'
 import type { RunView } from '../../../model/types'
 import { useExternalStore } from '../../../lib/externalStore'
 import { focusedByKeyboard } from '../../../lib/keyboardFocus'
+import { usePrefs } from '../../../lib/prefs'
 import { Cell, Empty } from '../../../ui'
 import { ClipText } from '../../fleet/ClipText'
 import type { RunCaches } from '../../performance/cacheUses'
-import { jobs } from '../derive'
+import { drift, jobs } from '../derive'
 import { CanvasNode } from './CanvasNode'
 import { NO_GRAPH } from './graph'
 import { useRunGraphQuery } from './graphApi'
@@ -29,12 +30,14 @@ import { isMoving, keepsNotes, longestOf, nodePieces, sizeOf } from './node'
 import { PieceTips } from './PieceTips'
 import { chainOf, planOf, type Box } from './plan'
 import { createStage } from './stage'
-import { stepOfPiece } from './strip'
+import { cacheCount, stepOfPiece } from './strip'
 import { useRunCaches } from './useRunCaches'
 import { ZoomTools } from './ZoomTools'
 import './canvas.css'
 
 const TITLE = 'What each job waits for'
+
+const CROWD = 8
 
 const GAPS: Record<Flow, Gaps> = {
   across: { across: 84, down: 16, beside: 28 },
@@ -83,7 +86,6 @@ const Wires = memo(
 
 export type JobCanvasProps = {
   view: RunView
-  drift: number
   picked: number | null
   onPick: (job: number, step?: number) => void
 }
@@ -97,7 +99,7 @@ const runKey = (view: RunView): RunKey => ({
 const useCaches = (view: RunView): RunCaches | undefined => useRunCaches(runKey(view))
 
 /** The jobs of a run as a graph to move around in: what ran before what, where the time went and what the caches did. */
-export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
+export const JobCanvas = ({ view, picked, onPick }: JobCanvasProps) => {
   const all = jobs(view)
   const caches = useCaches(view)
   const { data: graph = NO_GRAPH } = useRunGraphQuery({ ...runKey(view), jobs: all.length })
@@ -106,6 +108,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
   const [at, setAt] = useState<number | null>(null)
   const near = useDeferredValue(over)
   const flow = useExternalStore(stage.flow)
+  const { cacheHits } = usePrefs()
 
   const plan = useMemo(() => planOf(view.jobs ?? [], graph), [view.jobs, graph])
   const layout = useMemo(
@@ -121,6 +124,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
   const spots = useMemo(() => spotsOf(plan.boxes, layout), [plan, layout])
   const chain = useMemo(() => (near === null ? null : chainOf(plan.links, near)), [plan, near])
   const live = useMemo(() => new Set(plan.boxes.filter(isMoving).map((b) => b.id)), [plan])
+  const running = plan.boxes.flatMap((b) => b.legs).filter((l) => l.job.status === 'in_progress').length
   const crit = useMemo(
     () => new Set(plan.boxes.filter((b) => b.legs.some((l) => l.job.critical)).map((b) => b.id)),
     [plan],
@@ -174,7 +178,8 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
   const pieceOf = (id: number, key: number) => {
     const box = plan.boxes.find((b) => b.legs.some((l) => l.job.id === id))
     const job = box?.legs.find((l) => l.job.id === id)?.job
-    return box && job ? nodePieces(box, job, caches, drift).find((p) => p.key === key) : undefined
+    if (!box || !job) return undefined
+    return nodePieces(box, job, caches, drift(view, Date.now())).find((p) => p.key === key)
   }
 
   const press = (e: MouseEvent<HTMLElement>) => {
@@ -232,6 +237,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
         {(tips) => (
           <div
             className="cv-stage"
+            data-hits={cacheHits}
             ref={stage.attach}
             onClick={press}
             onKeyDown={move}
@@ -250,6 +256,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
             <div
               className="cv-world"
               data-world
+              data-crowd={running > CROWD || undefined}
               style={{ inlineSize: layout.width, blockSize: layout.height }}
             >
               <span className="cv-dots" data-dots aria-hidden />
@@ -263,7 +270,7 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
                       box={b}
                       at={place}
                       caches={caches}
-                      drift={live.has(b.id) || b.legs.some((l) => l.job.status !== 'completed') ? drift : 0}
+                      going={b.legs.some((l) => l.job.status !== 'completed') ? view : null}
                       picked={picked !== null && b.legs.some((l) => l.job.id === picked) ? picked : null}
                       stop={stop !== null && b.legs.some((l) => l.job.id === stop) ? stop : null}
                       after={after.get(b.id) ?? ''}
@@ -277,7 +284,18 @@ export const JobCanvas = ({ view, drift, picked, onPick }: JobCanvasProps) => {
         )}
       </PieceTips>
       <footer className="pane-foot">
-        <Legend marks={marks} />
+        <Legend
+          marks={marks}
+          hits={{
+            count: caches
+              ? cacheCount(
+                  caches,
+                  all.map((j) => j.id),
+                ).hit
+              : null,
+            pending: (caches?.pending ?? 0) > 0,
+          }}
+        />
       </footer>
     </Cell>
   )

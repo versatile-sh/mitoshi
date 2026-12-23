@@ -169,9 +169,6 @@
   inline-size: 1em;
   block-size: 1em;
 }
-.cv-notes .is-hit {
-  color: var(--hit);
-}
 .cv-notes .is-wait {
   color: var(--queued);
 }
@@ -215,10 +212,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.cv-world[data-crowd] .spin {
+  animation: none;
+}
 .cv-stage[data-detail='most'] .cv-world {
   --line-size: 8px;
 }
-.cv-stage:is([data-detail='most'], [data-detail='names']) .strip-miss {
+.cv-stage:is([data-detail='most'], [data-detail='names']) .strip-cache.is-miss {
   padding-block: 0;
   line-height: 1.1;
 }
@@ -232,16 +232,16 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .cv-stage:is([data-detail='most'], [data-detail='names']) :is(.cv-leg > em, .cv-count),
-.cv-stage[data-detail='names'] :is(.cv-head > em, .cv-notes > :not(.strip-miss)),
+.cv-stage[data-detail='names'] :is(.cv-head > em, .cv-notes > :not(.strip-cache.is-miss)),
 .cv-stage[data-detail='names'] .strip-word,
 .cv-notes.is-full .strip-word,
 .cv-stage[data-detail='names'] .cv-leg > :is(.status-icon, .cv-leg-name) {
   display: none;
 }
-.cv-stage[data-detail='names'] .cv-node:has(.strip-miss) .cv-head {
+.cv-stage[data-detail='names'] .cv-node:has(.strip-cache.is-miss) .cv-head {
   padding-inline-end: calc(2.5rem * var(--text));
 }
-.cv-stage[data-detail='names'] .strip-miss {
+.cv-stage[data-detail='names'] .strip-cache.is-miss {
   position: absolute;
   inset-block-start: calc(16px - 0.55em);
   inset-inline-end: 8px;

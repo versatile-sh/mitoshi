@@ -238,6 +238,9 @@ describe('the view Interface of a run', () => {
     const out = draw(INTERFACE)
     expect(words(out)).toContain('This run left no file about the interface')
     expect(out).toContain('30-interface-and-accessibility')
+    expect(links(out)).toContainEqual(
+      expect.stringMatching(/^\?demo#\/run\/versatile-sh\/vtc\/.*tool=interface$/),
+    )
   })
 
   it('waits while the server reads, and shows what went wrong', () => {

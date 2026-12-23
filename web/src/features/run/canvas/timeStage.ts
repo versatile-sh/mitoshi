@@ -56,8 +56,6 @@ type Parts = {
   plot: HTMLElement
   names: HTMLElement
   thumb: HTMLElement | null
-  rules: SVGPathElement | null
-  now: SVGPathElement | null
   ink: TimeInk
   scroller: Element
 }
@@ -87,6 +85,8 @@ const NAME_ROOM = 26
 
 const BLOCK_NAME = 12
 
+const TWO_LINES = 44
+
 const SAME_SPOT = 2
 
 const LEAST_ROOM = 160
@@ -112,8 +112,6 @@ const partsOf = (host: HTMLElement): Parts | null => {
     plot,
     names,
     thumb: host.querySelector<HTMLElement>('[data-sight]'),
-    rules: host.querySelector<SVGPathElement>('[data-ink="rule"]'),
-    now: host.querySelector<SVGPathElement>('[data-ink="now"]'),
     ink: createTimeInk(host),
     scroller: host,
   }
@@ -233,6 +231,7 @@ export const createTimeStage = (): TimeStage => {
       const words = own === 'mark' && !stacked && block() ? 'block' : own
       said[i] = words
       if (rows[i]?.getAttribute('data-say') !== words) rows[i]?.setAttribute('data-say', words)
+      rows[i]?.toggleAttribute('data-two', words === 'all' && !stacked && high >= TWO_LINES)
     })
   }
   const ticks = (plot: Plot): void => {
@@ -243,8 +242,8 @@ export const createTimeStage = (): TimeStage => {
     const from = Math.max(0, drawn.top)
     const tall = Math.max(0, Math.min(height, drawn.bottom) - from)
     parts.ink.ticks(seen, at, at(scene.span))
-    parts.rules?.setAttribute('d', seen.map((t) => boxPath(at(t), from, 1, tall)).join(''))
-    parts.now?.setAttribute('d', scene.now === null ? '' : `M${at(scene.now) + 0.5} ${from}v${tall}`)
+    parts.ink.path('rule', seen.map((t) => boxPath(at(t), from, 1, tall)).join(''))
+    parts.ink.path('now', scene.now === null ? '' : `M${at(scene.now) + 0.5} ${from}v${tall}`)
   }
   const paint = (): void => {
     if (!parts || !scene) return

@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../../../app/store'
-import type { JobView } from '../../../model/types'
+import type { JobView, RunView } from '../../../model/types'
 import type { RunCaches } from '../../performance/cacheUses'
-import { job } from '../testViews'
+import { job, view } from '../testViews'
 import { CanvasNode } from './CanvasNode'
 import type { Box } from './plan'
 
@@ -23,7 +23,7 @@ const missed: RunCaches = {
   reason: '',
 }
 
-const draw = (jobs: Partial<JobView>[], caches?: RunCaches): string => {
+const draw = (jobs: Partial<JobView>[], caches?: RunCaches, going: RunView | null = null): string => {
   const box: Box = {
     id: 'race',
     name: 'race',
@@ -36,7 +36,7 @@ const draw = (jobs: Partial<JobView>[], caches?: RunCaches): string => {
           box={box}
           at={{ id: 'race', x: 10, y: 20, width: 264, height: 80 }}
           caches={caches}
-          drift={0}
+          going={going}
           picked={2}
           stop={1}
           after="after build"
@@ -47,10 +47,12 @@ const draw = (jobs: Partial<JobView>[], caches?: RunCaches): string => {
   )
 }
 
+const sharesIn = (out: string): number[] => [...out.matchAll(/flex-grow:(\d+)/g)].map((m) => Number(m[1]))
+
 describe('CanvasNode', () => {
   it('says under a matrix that a cache missed, and leads to the step that found nothing', () => {
     const out = draw([{}, {}], missed)
-    expect(out).toMatch(/class="strip-note strip-miss" data-job="2" data-piece="3"/)
+    expect(out).toMatch(/class="strip-note strip-cache is-miss" data-job="2" data-piece="3"/)
     expect(out).toContain('Open its log in race 1')
   })
 
@@ -63,5 +65,36 @@ describe('CanvasNode', () => {
 
   it('tells a screen reader what a job waited for', () => {
     expect(draw([{}])).toContain('<span class="visually-hidden">after build</span>')
+  })
+})
+
+describe('a node of a run that goes on', () => {
+  const at = '2026-12-18T00:01:00Z'
+  const live = { status: 'in_progress', started_at: '2026-12-18T00:00:00Z', duration_s: 60 } as const
+  const going: RunView = { ...view([]), at }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(Date.parse(at) + 12_000)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('counts its time from the report to now', () => {
+    expect(draw([live], undefined, going)).toContain('<em class="mono">1m 12s</em>')
+    expect(draw([live])).toContain('<em class="mono">1m 00s</em>')
+  })
+
+  it('fills its strip with what still runs, next to what was expected', () => {
+    const expected = { ...live, progress: { level: 'estimated', pct: 50, basis: '', eta_s: 60 } } as const
+    expect(sharesIn(draw([expected]))).toEqual([6000, 6000])
+    expect(sharesIn(draw([expected], undefined, going))).toEqual([7200, 4800])
+  })
+
+  it('leaves the jobs of a matrix that ended as they were', () => {
+    const out = draw([live, { started_at: at, duration_s: 30 }], undefined, going)
+    expect(out).toContain('<em class="mono">30s</em>')
+    expect(out.match(/<em class="mono">1m 12s<\/em>/g)).toHaveLength(2)
   })
 })
