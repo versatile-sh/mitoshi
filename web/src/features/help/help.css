@@ -108,6 +108,7 @@
   padding-inline-start: var(--space-5);
 }
 .md-h {
+  margin: 0;
   font-weight: 600;
 }
 h3.md-h {
@@ -119,6 +120,7 @@ h4.md-h {
 }
 h5.md-h,
 h6.md-h {
+  margin-block-start: var(--space-2);
   font-size: var(--text-body);
 }
 .md-link {
