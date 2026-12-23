@@ -1,0 +1,7 @@
+{
+ "branch": "feat/saved-card",
+ "commits": [
+  {"sha":"6fd242312c0e6d593fee38ebdf61c130026719da","subject":"Test the payment with a saved card","head":true,"runs":[{"provider":"github","repo":"versatile-sh/web-shop","id":50322593997,"attempt":1,"number":3406,"workflow":"ci","branch":"feat/saved-card","sha":"6fd242312c0e6d593fee38ebdf61c130026719da","event":"pull_request","ref_class":"pr","title":"Pay with a saved card","actor":"ines","url":"https://github.com/versatile-sh/web-shop/actions/runs/50322593997","status":"completed","conclusion":"failure","created_at":"2026-12-18T15:38:20Z","duration_s":944,"queue_s":6,"jobs_done":10,"jobs_total":10,"findings":7,"top_severity":"high","trend":{"n":3,"p50_s":1040,"p90_s":1047.2,"delta_s":-96,"delta_pct":-9.230769230769232,"verdict":"same"},"cost_usd":0.186}]}
+ ],
+ "more": true
+}

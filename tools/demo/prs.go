@@ -193,6 +193,43 @@ func (w *world) PullRequestFiles(_ context.Context, repo string, number int, _ s
 	return model.PRFiles{}, errUnknown
 }
 
+func (w *world) PullRequestBranch(_ context.Context, repo string, number int) (model.PRBranch, error) {
+	r := w.repo(repo)
+	if r == nil {
+		return model.PRBranch{}, errUnknown
+	}
+	for _, p := range r.pulls() {
+		if p.number != number {
+			continue
+		}
+		out := model.PRBranch{Name: p.branch, HeadSHA: r.headOf(p), Subjects: map[string]string{r.headOf(p): p.subject}}
+		for _, s := range r.runs {
+			switch {
+			case s.run.SHA == out.HeadSHA:
+				out.Runs = append(out.Runs, s.run)
+			case s.run.Branch == p.branch:
+				out.More = true
+			}
+		}
+		return out, nil
+	}
+	return model.PRBranch{}, errUnknown
+}
+
+func (w *world) CommitRuns(_ context.Context, repo, sha string) ([]model.Run, error) {
+	r := w.repo(repo)
+	if r == nil {
+		return nil, errUnknown
+	}
+	var out []model.Run
+	for _, s := range r.runs {
+		if s.run.SHA == sha {
+			out = append(out, s.run)
+		}
+	}
+	return out, nil
+}
+
 func bodyOf(p prSpec) string {
 	if p.body != "" {
 		return p.body

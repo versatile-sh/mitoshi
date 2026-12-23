@@ -30,6 +30,30 @@
       "checked_at": "2026-12-18T15:57:40Z",
       "next_check_at": "2026-12-18T15:57:55Z",
       "note": ""
+    },
+    {
+      "repo": "versatile-sh/web-shop",
+      "id": 50322593997,
+      "attempt": 1,
+      "number": 3406,
+      "workflow": "ci",
+      "title": "Pay with a saved card",
+      "branch": "feat/saved-card",
+      "status": "completed",
+      "conclusion": "failure",
+      "started_at": "2026-12-18T15:38:20Z",
+      "ended_at": "2026-12-18T15:54:04Z",
+      "jobs_done": 10,
+      "jobs_total": 10,
+      "jobs_failed": 2,
+      "expected_s": 1040,
+      "sinks": [
+        "team-slack"
+      ],
+      "followed_at": "2026-12-18T15:39:00Z",
+      "checked_at": "2026-12-18T15:54:10Z",
+      "next_check_at": "",
+      "note": ""
     }
   ]
 }

@@ -167,6 +167,43 @@ func TestTheShopRunHoldsItsTests(t *testing.T) {
 	}
 }
 
+func TestThePagesAroundTheShopRunAgreeWithIt(t *testing.T) {
+	t.Parallel()
+	g, s := shopWriter(t)
+	red := 0
+	for _, j := range s.run.Jobs {
+		if j.Conclusion == model.ConclusionFailure {
+			red++
+		}
+	}
+	jobs := float64(len(s.run.Jobs))
+	want := map[string]any{
+		"repo": shopRepo, "id": float64(s.run.ID), "attempt": 1.0, "number": float64(s.run.Number), "workflow": s.run.Workflow, "title": s.run.Title, "branch": s.run.Branch,
+		"status": string(s.run.Status), "conclusion": string(s.run.Conclusion), "jobs_done": jobs, "jobs_total": jobs, "jobs_failed": float64(red),
+		"started_at": s.run.CreatedAt.Format(time.RFC3339), "ended_at": s.run.CompletedAt.Format(time.RFC3339),
+	}
+	var followed struct{ Follows []map[string]any }
+	if err := readJSON(filepath.Join(committed, "follows.json"), &followed); err != nil {
+		t.Fatal(err)
+	}
+	at := slices.IndexFunc(followed.Follows, func(f map[string]any) bool { return f["id"] == want["id"] })
+	if at < 0 {
+		t.Fatal("nobody follows the run")
+	}
+	for key, v := range want {
+		if got := followed.Follows[at][key]; got != v {
+			t.Errorf("the followed run says %s = %v, want %v", key, got, v)
+		}
+	}
+	var pull model.PRRuns
+	if err := json.Unmarshal(g.get("pr/runs", "repo", shopRepo, "number", "2301"), &pull); err != nil || g.err != nil {
+		t.Fatal(err, g.err)
+	}
+	if len(pull.Commits) != 1 || len(pull.Commits[0].Runs) != 1 || pull.Commits[0].Runs[0].ID != s.run.ID || !pull.More {
+		t.Errorf("the pull request lists %+v", pull)
+	}
+}
+
 func TestTheShopSpeaksPlainWords(t *testing.T) {
 	t.Parallel()
 	_, s := shopWriter(t)

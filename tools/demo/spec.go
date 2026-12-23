@@ -76,6 +76,7 @@ type prSpec struct {
 	sha       string
 	labels    []string
 	exact     bool
+	subject   string
 	body      string
 	patches   []patch
 }

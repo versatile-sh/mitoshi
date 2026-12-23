@@ -368,6 +368,7 @@ func (g *writer) pulls(r *simRepo) {
 		g.json("pr/files-"+n+".json", g.get("pr/files", ask...))
 		if p.branch == savedCard && r.spec.name == shopName {
 			g.json("pr/e2e-"+n+".json", g.get("pr/e2e", ask...))
+			g.json("pr/runs-"+n+".json", g.get("pr/runs", ask...))
 		} else {
 			g.value("pr/e2e-"+n+".json", map[string]any{"repo": r.full, "number": p.number, "sha": r.headOf(p), "runs": []any{}, "reading": 0, "looking": 0, "not_read": 0})
 		}
