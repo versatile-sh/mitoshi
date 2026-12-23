@@ -2,10 +2,12 @@ import '../landing.css';
 import '../run.css';
 import '../story.css';
 import '../system.css';
+import '../works-with.css';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { PageShell } from '@/components/page-shell';
 import { Hero } from '@/components/hero';
+import { WorksWith } from '@/components/works-with';
 import { System } from '@/components/system';
 import { Premise } from '@/components/premise';
 import { SlowStep } from '@/components/slow-step';
@@ -34,6 +36,7 @@ export default function Home() {
       <SiteHeader />
       <main id="main">
         <Hero />
+        <WorksWith />
         <System />
         <Premise />
         <SlowStep />
