@@ -1,6 +1,6 @@
 import { test } from '@playwright/test'
 import { shotFiles } from '../../docs/site/app/lib/shot-files'
-import { open, seed, themes } from './open'
+import { open, seed, settle, themes } from './open'
 
 const FOLDER = process.env['CAPTURES'] ?? 'captures'
 
@@ -8,6 +8,9 @@ const FOLDER = process.env['CAPTURES'] ?? 'captures'
 const NOW = new Date('2026-12-18T15:59:00Z')
 
 const REMEMBERED = { 'mitoshi-setup': JSON.stringify({ dismissed: true, confirmed: [] }) }
+
+/** What belongs to the machine of the visitor and not to the product: the account card and the scrollbars. */
+const OUT_OF_SIGHT = '.side-card.is-foot { display: none !important } * { scrollbar-width: none !important }'
 
 for (const theme of themes)
   test.describe(theme, () => {
@@ -18,6 +21,8 @@ for (const theme of themes)
         await page.clock.setFixedTime(NOW)
         await seed(page, theme, REMEMBERED)
         await open(page, file.hash)
+        await page.addStyleTag({ content: OUT_OF_SIGHT })
+        await settle(page)
         await page.screenshot({ path: `${FOLDER}/${id}-${theme}.png`, clip: file.part })
       })
   })

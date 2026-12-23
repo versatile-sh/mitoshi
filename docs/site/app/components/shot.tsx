@@ -1,9 +1,11 @@
 import { shotFiles, shotPath, shotSrcSet, webpWidth, type ShotId } from '@/lib/shot-files';
 
+type Wide = Exclude<ShotId, `${string}-phone`>;
+
 const phone = '(max-width: 47.99rem)';
 
 /** One picture of the product in the theme of the page, with a picture of its own for a phone. */
-export function Shot({ id, alt }: { id: 'canvas' | 'test'; alt: string }) {
+export function Shot({ id, alt }: { id: Wide; alt: string }) {
   const small: ShotId = `${id}-phone`;
   const { width, height } = shotFiles[id].part;
   return (['dark', 'light'] as const).map((theme) => (
