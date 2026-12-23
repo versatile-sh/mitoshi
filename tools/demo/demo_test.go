@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -149,6 +150,29 @@ func TestEveryFailureIsDiagnosed(t *testing.T) {
 	for _, kind := range []string{model.FailTest, model.FailBuild, model.FailLint, model.FailInfra, model.FailDependency, model.FailPermission} {
 		if kinds[kind] == 0 {
 			t.Errorf("no failure of kind %s in %v", kind, kinds)
+		}
+	}
+}
+
+func TestEveryPullRequestCountsTheFilesItLists(t *testing.T) {
+	t.Parallel()
+	lists, err := filepath.Glob(filepath.Join(committed, "pr/files-*.json"))
+	if err != nil || len(lists) == 0 {
+		t.Fatalf("%d lists of files, %v", len(lists), err)
+	}
+	for _, path := range lists {
+		var list model.PRFiles
+		var counts model.PRContext
+		number := strings.TrimPrefix(filepath.Base(path), "files-")
+		if err := errors.Join(readJSON(path, &list), readJSON(filepath.Join(committed, "pr/context-"+number), &counts)); err != nil {
+			t.Fatal(err)
+		}
+		added, removed := 0, 0
+		for _, f := range list.Files {
+			added, removed = added+f.Additions, removed+f.Deletions
+		}
+		if counts.ChangedFiles != len(list.Files) || counts.Additions != added || counts.Deletions != removed {
+			t.Errorf("%s says %d files, +%d -%d and lists %d files, +%d -%d", number, counts.ChangedFiles, counts.Additions, counts.Deletions, len(list.Files), added, removed)
 		}
 	}
 }
