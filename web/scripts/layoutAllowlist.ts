@@ -145,20 +145,6 @@ export const allowlist: Allow[] = [
   },
   {
     file: 'src/features/logs/logs.css',
-    rule: 'min-height-zero',
-    selector: '.logs-pane',
-    reason:
-      'The Lines and Fields cards are capped by max-block-size; the pane must shrink so its inner list scrolls.',
-  },
-  {
-    file: 'src/features/logs/logs.css',
-    rule: 'min-height-zero',
-    selector: '.logs-scroll',
-    reason:
-      'The internal scroller of a card capped by max-block-size; it scrolls instead of growing the page.',
-  },
-  {
-    file: 'src/features/logs/logs.css',
     rule: 'contain-size',
     selector: '.lg-row',
     reason:

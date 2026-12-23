@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { readVariables } from '../../app/variables'
 import {
+  barsOf,
   bucketize,
-  bucketRange,
-  bucketSpoken,
   bucketsFromHistogram,
   bucketsOver,
-  countTick,
   extent,
   facetValues,
   filterLines,
   firstLine,
   formatCount,
+  loadedLabel,
+  moreLabel,
   narrowByVariables,
   rebin,
-  shownLabel,
-  spanLabel,
+  runOf,
   splitFacet,
+  stampOf,
   timeOfDay,
   type Bucket,
 } from './derive'
@@ -239,33 +239,52 @@ describe('timeOfDay', () => {
   })
 })
 
-describe('labels', () => {
-  it('writes the width of a bucket in words', () => {
-    expect(spanLabel(12_000)).toBe('12 s')
-    expect(spanLabel(30 * MIN)).toBe('30 min')
-    expect(spanLabel(90 * MIN)).toBe('90 min')
-    expect(spanLabel(6 * 3600_000)).toBe('6 h')
-    expect(spanLabel(86_400_000)).toBe('1 d')
+describe('stampOf', () => {
+  it('names the day and the second of the given zone', () => {
+    const ms = Date.parse('2026-12-18T01:10:05Z')
+    expect(stampOf(ms, 'UTC')).toBe('Dec 18, 01:10:05')
+    expect(stampOf(ms, 'America/Sao_Paulo')).toBe('Dec 17, 22:10:05')
+  })
+})
+
+describe('the counts of a list', () => {
+  it('say how many lines are here, and of how many when more match', () => {
+    expect(loadedLabel(93, 93)).toBe('93')
+    expect(loadedLabel(1000, 48_213)).toBe(`${formatCount(1000)} of ${formatCount(48_213)}`)
   })
 
-  it('shortens whole thousands on the axis', () => {
-    expect([0, 5, 200, 1000, 1500, 20_000].map(countTick)).toEqual(['0', '5', '200', '1k', '1.5k', '20k'])
+  it('tell one further line from several', () => {
+    expect(moreLabel(1)).toBe('+1 line')
+    expect(moreLabel(2)).toBe('+2 lines')
+  })
+})
+
+const seriesOf = (b: Bucket): string[] => barsOf([b]).series.map((s) => s.label)
+
+describe('barsOf', () => {
+  it('puts the other lines of a bucket on top of its errors and says the total of each', () => {
+    const bars = barsOf([bucket(0, MIN, 5, 2), bucket(1, MIN, 1, 0)])
+    expect(bars.axis).toEqual({ from: T0, to: T0 + 2 * MIN })
+    expect(bars.size).toBe(MIN)
+    expect(bars.series.map((s) => [s.label, s.values, s.total])).toEqual([
+      ['Errors', [2, 0], '2'],
+      ['Other lines', [3, 1], '4'],
+    ])
   })
 
-  it('reads a bucket with its range, lines and errors', () => {
-    const b = bucket(0, 30 * MIN, 12, 3)
-    expect(bucketRange(b, 'UTC')).toContain('15:00')
-    expect(bucketRange(b, 'UTC')).toContain('15:30')
-    expect(bucketSpoken(b, 'UTC')).toContain('12 lines, 3 errors')
-    expect(bucketSpoken(bucket(0, MIN, 1, 1), 'UTC')).toContain('1 line, 1 error')
-    expect(bucketRange(bucket(0, 10_000), 'UTC')).toContain('15:00:00 to 15:00:10')
+  it('leaves out what no line is', () => {
+    expect(seriesOf(bucket(0, MIN, 5, 5))).toEqual(['Errors'])
+    expect(seriesOf(bucket(0, MIN, 5, 0))).toEqual(['Other lines'])
   })
+})
 
-  it('tells how many lines are on screen, loaded and matching in all', () => {
-    expect(shownLabel(200, 1000, 1000)).toBe(`Showing 200 of ${formatCount(1000)} lines loaded`)
-    expect(shownLabel(37, 37, 12_340)).toBe(
-      `Showing 37 of 37 lines loaded, ${formatCount(12_340)} match in all`,
-    )
+describe('runOf', () => {
+  it('leads to the job that wrote the line, in its attempt', () => {
+    const to = runOf(line({ attempt: 2, job_id: 9 }))
+    expect(to).toContain('/o/vtc/')
+    expect(to).toContain('123')
+    expect(to).toContain('9')
+    expect(to).not.toBe(runOf(line({ attempt: 1, job_id: 9 })))
   })
 })
 
