@@ -2,7 +2,7 @@
 
 Start with the guide. Each page is short and task oriented.
 
-In Brazilian Portuguese: [O que é o Mitoshi](pt-br/guide/01-what-is-mitoshi.md), [Começar na sua máquina](pt-br/guide/02-quick-start-local.md), [Começar com o time](pt-br/guide/20-quick-start-team.md) and [Perguntas frequentes](pt-br/guide/24-faq.md). `docs/pt-br/` holds each translation at the path of its English page.
+In Brazilian Portuguese: [O que é o Mitoshi](pt-br/guide/01-what-is-mitoshi.md), [Começar na sua máquina](pt-br/guide/02-quick-start-local.md), [Começar com o time](pt-br/guide/20-quick-start-team.md), [Execuções locais](pt-br/guide/05-local-runs.md), [Adicionar o sampler](pt-br/guide/04-sampler-action.md), [Solução de problemas](pt-br/guide/13-troubleshooting.md), [Perguntas frequentes](pt-br/guide/24-faq.md) and [Quais repositórios aparecem](pt-br/guide/33-which-repositories-appear.md). `docs/pt-br/` holds each translation at the path of its English page.
 
 ## Guide
 
@@ -38,6 +38,7 @@ In Brazilian Portuguese: [O que é o Mitoshi](pt-br/guide/01-what-is-mitoshi.md)
 | [30 Interface and accessibility](guide/30-interface-and-accessibility.md) | Which controls the browser tests use, and which accessibility problems the tested pages have |
 | [31 Extensions](guide/31-extensions.md) | A folder that adds detectors, test readers, sinks, panels, prices or links while the server runs |
 | [32 Integrations](guide/32-integrations.md) | Every tool it reads from or sends to, with the page that sets it up |
+| [33 Which repositories appear](guide/33-which-repositories-appear.md) | Choose what a local Mitoshi shows, and know when it asks GitHub and how much of your limit it uses |
 
 ## Reference
 

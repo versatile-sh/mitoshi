@@ -1,26 +1,29 @@
 # FAQ
 
-Short answers, each with the page that holds the detail. For an error message, start with [troubleshooting](13-troubleshooting.md).
+Short answers, each with the page that says more. For an error message, start with [troubleshooting](13-troubleshooting.md).
 
 ## Using Mitoshi
 
 **Do I have to change my workflows?**
-No. Local mode reads the GitHub API with your token and shows durations, shard balance, trends and failures with nothing added to a workflow. Add the [sampler](04-sampler-action.md) only when you want CPU, memory and disk per step.
+No. Mitoshi reads the runs from GitHub with your token and shows how long everything took, what waited, how it changed over time and why a run failed. Only for the CPU, memory and disk of each step do you add the [sampler](04-sampler-action.md), a small program that measures them inside the job.
 
 **What does Mitoshi write to GitHub?**
-Nothing by default. The App manifest requests read-only permissions. The sampler relay `checkrun` writes a check run and needs `checks: write`; use relay `none` or `otlp` to avoid it. See [security and verification](12-security-and-verification.md).
+Nothing, unless you ask for it. A GitHub App says in its manifest, the file it is created from, what it may do, and the one of Mitoshi asks for reading only. The sampler writes to GitHub in one case: when you let it send its measurements through a check run (`relay: checkrun`), which needs `checks: write`. With `relay: none` or `relay: otlp` it does not. See [security and verification](12-security-and-verification.md).
 
-**Why does a repository show Idle or No Actions?**
-Idle means nothing runs, there was no push in the last 30 minutes and no browser is watching, so Mitoshi stopped polling it. No Actions means the repository defines no workflows. Both wake up by themselves; see [data sources](22-data-sources.md).
+**Why does a repository say "Nothing happens there" or "Has no workflow"?**
+In the first case nothing runs, nobody pushed in the last 30 minutes and nobody has the page open, so Mitoshi stopped asking GitHub about it. In the second the repository has no workflow. Both change by themselves with the next push; see [data sources](22-data-sources.md).
 
 **Why is there no CPU or memory for a step?**
-The sampler did not run in that job or was not stopped. The detectors that need samples list themselves as skipped instead of reporting a healthy run. See [concepts](14-concepts.md#samples).
+The sampler did not run in that job, or it was not stopped at the end. The checks that need its measurements are listed as skipped, so the run is not called healthy by mistake. See [concepts](14-concepts.md#samples).
+
+**What is a shard?**
+One part of a test suite that is split over several machines, so that the parts run at the same time. The run waits for the slowest one. Mitoshi shows it beside an even split: see [test results](27-end-to-end-tests.md).
 
 **Can I use it without GitHub Actions?**
-`mitoshi run` records commands or a workflow job on your machine as local runs and shows them in the same portal. See [local runs](05-local-runs.md).
+Yes, for what you run yourself. `mitoshi run` keeps a command, or a job of a workflow file, that runs on your machine as a run, and shows it on the same pages. See [local runs](05-local-runs.md).
 
 **Where is my history kept?**
-Local `serve` keeps it in `file:$XDG_STATE_HOME/mitoshi/store` by default. A team server uses memory, a directory or Postgres. See [quick start](02-quick-start-local.md#keep-history) and [the team server](06-team-server.md#storage).
+On your machine, in `~/.local/state/mitoshi/store`, when you use `serve`. A team server keeps it in memory, in a folder or in Postgres. See [what is kept](33-which-repositories-appear.md#what-is-kept) and [the team server](06-team-server.md#storage).
 
 **How do I see Mitoshi data in Grafana?**
 Turn on `exports.prometheus` or `exports.otlp` and import the dashboard from `deploy/grafana`. See [export](../EXPORT.md).
@@ -28,24 +31,24 @@ Turn on `exports.prometheus` or `exports.otlp` and import the dashboard from `de
 ## Agents and AI
 
 **Can an agent change anything through Mitoshi?**
-The MCP server is read-only. See [agents and MCP](15-agents.md).
+No. An agent reads through the MCP server of Mitoshi, and that one only answers questions. See [agents and MCP](15-agents.md).
 
 **Is the assistant on?**
-Not unless the operator turns it on. Without it every page works the same. See [the AI assistant](18-ai-assistant.md).
+Not unless the person who runs the server turns it on. Without it every page works the same. See [the AI assistant](18-ai-assistant.md).
 
 ## Team server and security
 
 **Who can see which repository?**
-A person sees a repository only when GitHub says they can read it with their own token and the policy allows it. The default answer is no. See [auth and access](07-auth-and-access.md) and [the authorization model](../AUTHZ.md).
+A person sees a repository only when GitHub says that this person can read it and the rules of the server allow it too. The answer is no until both say yes. See [auth and access](07-auth-and-access.md) and [the authorization model](../AUTHZ.md).
 
 **Can we sign in with Okta, Entra, Keycloak or Google?**
-Yes, through any OIDC issuer, with presets for those four. Each person also links one GitHub login. See [auth and access](07-auth-and-access.md).
+Yes. These four are prepared, and any other provider that speaks OIDC works too. Each person also connects one GitHub login. See [auth and access](07-auth-and-access.md).
 
 **How do we upgrade?**
-Back up Postgres, roll out the new image or binary (migrations run at start) and check `/healthz` and `/readyz`. See [upgrades](../DEPLOY.md#upgrades).
+Back up Postgres, start the new image or program (it changes the database by itself when it starts) and check `/healthz` and `/readyz`. See [upgrades](../DEPLOY.md#upgrades).
 
 **Is there a release I can download?**
 No release is published yet. Install from source today; see [releases](16-releases.md) and, later, [verify a release](../VERIFY.md).
 
 **What does Mitoshi cost?**
-The code is under the MIT license. Running it costs the host and database you choose.
+Nothing: the code is under the MIT license. You pay for the machine and the database that you run it on.
