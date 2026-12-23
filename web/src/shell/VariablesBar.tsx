@@ -1,3 +1,4 @@
+import { useContext } from 'react'
 import { useRunsQuery } from '../api/api'
 import type { RepoTab, Route } from '../app/route'
 import {
@@ -14,7 +15,8 @@ import { facets } from '../features/fleet/derive'
 import type { Facets } from '../features/fleet/types'
 import { useMedia } from '../lib/media'
 import { refClasses, refLabel } from '../lib/refClass'
-import { Button, Filters, MultiSelect, type FilterField } from '../ui'
+import { shortRepo } from '../lib/repo'
+import { Button, Filters, MultiSelect, OrgScope, type FilterField } from '../ui'
 import { SavedViews } from './SavedViews'
 
 /** The variable keys of one open repository: every key but the repository itself. */
@@ -47,6 +49,17 @@ export const foldVariables = (keys: VarKey[], phone: boolean): { shown: VarKey[]
 
 type Options = Record<VarKey, string[]>
 
+type Labels = Partial<Record<VarKey, Readonly<Record<string, string>>>>
+
+const labelsOf = (labels: Labels, key: VarKey) => {
+  const own = labels[key]
+  return own ? { labels: own } : {}
+}
+
+/** What the filter calls each repository: its name alone inside the organization of the reader, like every list. */
+export const repoNames = (repos: readonly string[], org: string): Record<string, string> =>
+  Object.fromEntries(repos.map((r) => [r, shortRepo(r, org)]))
+
 type BarProps = { keys: VarKey[]; disabled?: boolean }
 
 const Clear = () => (
@@ -57,8 +70,10 @@ const Clear = () => (
 
 const Chips = ({ keys, options, disabled }: BarProps & { options: Options }) => {
   const vars = useUrlVariables()
+  const org = useContext(OrgScope)
   const phone = useMedia(PHONE)
   const { shown, folded } = foldVariables(keys, phone)
+  const labels: Labels = { ref: refLabel, repo: repoNames([...options.repo, ...vars.repo], org) }
   const folds = folded.length > 0
   const set = activeCount(vars) > 0
   const chip = (k: VarKey) => (
@@ -68,7 +83,7 @@ const Chips = ({ keys, options, disabled }: BarProps & { options: Options }) => 
       options={options[k]}
       value={vars[k]}
       onChange={(v) => setVariable(k, v)}
-      {...(k === 'ref' ? { labels: refLabel } : {})}
+      {...labelsOf(labels, k)}
     />
   )
   const fields: FilterField[] = folded.map((k) => ({
@@ -76,7 +91,7 @@ const Chips = ({ keys, options, disabled }: BarProps & { options: Options }) => 
     label: variableLabel[k],
     options: options[k],
     value: vars[k],
-    ...(k === 'ref' ? { labels: refLabel } : {}),
+    ...labelsOf(labels, k),
   }))
   return (
     <div className="vars" role="group" aria-label="Filters of the page" inert={disabled === true}>

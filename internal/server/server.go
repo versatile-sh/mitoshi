@@ -257,7 +257,7 @@ func New(deps Deps, opt Options) *Server {
 	s.integrationsH = integrations.New(integrations.Config{G: s.guard, MCP: s.mcpH, Hub: deps.Hub, Identity: deps.Identity, Actions: s.configNow, Auth: opt.Auth, WebhookSecret: opt.WebhookSecret, Mode: opt.Mode, App: s.settings.App, Metrics: s.metrics, Health: s.health, HookClient: deps.HookClient, PublicURL: opt.PublicURL, Repos: s.repos})
 	s.followH = s.newFollowAPI()
 	s.streamH = s.newStream()
-	s.cards = cards.New(cards.Config{Hub: deps.Hub, Open: s.openToAll, On: s.cardsOn, Local: opt.Auth == nil, PublicURL: opt.PublicURL, TrustedProxies: opt.TrustedProxies, Log: s.log, Now: s.now})
+	s.cards = cards.New(cards.Config{Hub: deps.Hub, Open: s.openToAll, On: s.cardsOn, Pull: s.heldPull, Judge: s.judge, Local: opt.Auth == nil, PublicURL: opt.PublicURL, TrustedProxies: opt.TrustedProxies, Log: s.log, Now: s.now})
 	if deps.Export != nil {
 		deps.Export.SetRates(func() map[string]int { return s.api.CiRates(context.Background()) })
 		deps.Export.SetInFlight(func() []export.InFlight { return s.api.InFlight() })
@@ -464,6 +464,20 @@ func (s *Server) routes(mux httpx.Router) {
 
 func (s *Server) openToAll(repo string) bool {
 	return s.opt.Auth == nil && s.gate == nil && s.repos.Allows(repo)
+}
+
+func (s *Server) heldPull(ctx context.Context, repo string, number int) (model.PRSummary, []model.Check, bool) {
+	src, ok := s.deps.PRs.(interface {
+		HeldPullRequest(ctx context.Context, repo string, number int) (model.PRSummary, []model.Check, bool)
+	})
+	if !ok {
+		return model.PRSummary{}, nil, false
+	}
+	return src.HeldPullRequest(ctx, repo, number)
+}
+
+func (s *Server) judge(repo string, runs []model.RunSummary) model.RepoCard {
+	return api.BuildCard(repo, "", memo.RepoMeta{DefaultBranch: s.deps.Branches.Get(repo)}, runs, s.now())
 }
 
 func (s *Server) cardsOn() bool {
