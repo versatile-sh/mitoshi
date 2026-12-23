@@ -1,32 +1,32 @@
-import type { ReactNode } from 'react';
 import { Check, Copy } from '@/components/icons';
-import { button } from '@/lib/skin';
+import { useText } from '@/lib/text';
 import { useCopy } from '@/lib/use-copy';
 
-/** A command in a monospace box with one copy button that confirms in place. */
-export function CopyCommand({ command, label = 'Copy', prompt = true }: { command: string; label?: string; prompt?: boolean }) {
+/** A command that breaks only between its words: a flag keeps its dashes, a pipe stays with the program behind it. */
+export function Command({ text }: { text: string }) {
+  return text.split(/(?<!\|) /).flatMap((word, i) => [
+    i ? ' ' : '',
+    <span key={i} className="word">
+      {word}
+    </span>,
+  ]);
+}
+
+/** A command as plain text with a small copy key behind it, for a place where a box would ask for too much. */
+export function CopyLine({ command, label }: { command: string; label: string }) {
+  const { copied: done, copyFailed } = useText().page;
   const { state, copy } = useCopy(command);
   const copied = state === 'copied';
   return (
-    <div className="command">
+    <div className="copy-line">
       <code>
-        {prompt ? (
-          <span className="command-prompt" aria-hidden="true">
-            ${' '}
-          </span>
-        ) : null}
-        {command}
+        <Command text={command} />
       </code>
-      <button type="button" className={`${button({ variant: 'primary', size: 'sm' })} copy-button`} onClick={copy} data-copied={copied || undefined}>
-        <span className="idle">
-          <Copy aria-hidden="true" /> {label}
-        </span>
-        <span className="done" aria-hidden="true">
-          <Check aria-hidden="true" /> Copied
-        </span>
+      <button type="button" className="icon-button" aria-label={label} title={label} onClick={copy}>
+        {copied ? <Check /> : <Copy />}
       </button>
       <span className="sr-only" role="status">
-        {copied ? 'Copied' : state === 'failed' ? 'Copy failed: select the command and copy it by hand' : ''}
+        {copied ? done : state === 'failed' ? copyFailed : ''}
       </span>
     </div>
   );
@@ -46,18 +46,5 @@ export function Inline({ text }: { text: string }) {
         ),
       )}
     </>
-  );
-}
-
-/** The head of a landing section: one headline and one supporting paragraph. */
-export function SectionHead({ id, title, lead, children }: { id: string; title: string; lead: string; children?: ReactNode }) {
-  return (
-    <header className="section-head">
-      <h2 id={id}>{title}</h2>
-      <div className="section-lead">
-        <p className="lead">{lead}</p>
-        {children}
-      </div>
-    </header>
   );
 }

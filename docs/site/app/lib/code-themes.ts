@@ -1,57 +1,19 @@
-type Palette = {
-  name: string;
-  type: 'light' | 'dark';
-  fg: string;
-  quiet: string;
-  keyword: string;
-  fn: string;
-  string: string;
-  number: string;
-  property: string;
-  type_: string;
-};
+type Palette = { name: string; type: 'light' | 'dark'; fg: string; soft: string; quiet: string; command: string };
 
-const theme = (p: Palette) => ({
-  name: p.name,
-  type: p.type,
-  colors: { 'editor.background': 'transparent', 'editor.foreground': p.fg },
+const theme = ({ name, type, fg, soft, quiet, command }: Palette) => ({
+  name,
+  type,
+  colors: { 'editor.background': 'transparent', 'editor.foreground': fg },
   tokenColors: [
-    { scope: ['comment', 'punctuation.definition.comment'], settings: { foreground: p.quiet, fontStyle: 'italic' } },
-    { scope: ['keyword', 'storage', 'keyword.control', 'keyword.operator.new', 'constant.language'], settings: { foreground: p.keyword } },
-    { scope: ['entity.name.function', 'support.function', 'meta.function-call', 'entity.name.command', 'support.function.builtin.shell'], settings: { foreground: p.fn } },
-    { scope: ['string', 'string.quoted', 'string.unquoted.plain', 'markup.inline.raw'], settings: { foreground: p.string } },
-    { scope: ['constant.numeric', 'constant.character', 'constant.other', 'variable.other.constant'], settings: { foreground: p.number } },
-    { scope: ['support.type.property-name', 'entity.name.tag', 'entity.name.tag.yaml', 'variable.other.object.property', 'meta.object-literal.key'], settings: { foreground: p.property } },
-    { scope: ['entity.name.type', 'support.type', 'storage.type', 'entity.other.attribute-name'], settings: { foreground: p.type_ } },
-    { scope: ['variable.parameter', 'variable.other.normal.shell', 'punctuation.definition.variable.shell'], settings: { foreground: p.number } },
-    { scope: ['punctuation', 'meta.brace', 'keyword.operator'], settings: { foreground: p.quiet } },
+    { scope: ['comment', 'punctuation', 'meta.brace', 'keyword.operator'], settings: { foreground: quiet } },
+    { scope: ['string', 'constant', 'markup.inline.raw', 'variable.parameter', 'variable.other.normal.shell'], settings: { foreground: soft } },
+    { scope: ['support.type.property-name', 'entity.name.tag', 'meta.object-literal.key', 'keyword', 'storage', 'entity.name.type'], settings: { foreground: fg } },
+    { scope: ['entity.name.function', 'entity.name.command', 'support.function'], settings: { foreground: command } },
   ],
 });
 
-/** The code highlighting themes of the site, drawn from the site palette and AA on the code surfaces of each theme. */
+/** The code themes of the site: greys of the page, with the accent only on what is run or called. */
 export const codeThemes = {
-  light: theme({
-    name: 'mitoshi-light',
-    type: 'light',
-    fg: '#0e1116',
-    quiet: '#525a6c',
-    keyword: '#6234ce',
-    fn: '#1264ba',
-    string: '#08795b',
-    number: '#865000',
-    property: '#913183',
-    type_: '#0b6f6b',
-  }),
-  dark: theme({
-    name: 'mitoshi-dark',
-    type: 'dark',
-    fg: '#f5f5f2',
-    quiet: '#adb5c5',
-    keyword: '#baa1ff',
-    fn: '#6eb9ff',
-    string: '#49dfb0',
-    number: '#ffc569',
-    property: '#e9a0d4',
-    type_: '#6fd6d0',
-  }),
+  light: theme({ name: 'mitoshi-light', type: 'light', fg: '#151517', soft: '#4b4c54', quiet: '#62636b', command: '#6234ce' }),
+  dark: theme({ name: 'mitoshi-dark', type: 'dark', fg: '#f0f0f2', soft: '#b6b7bf', quiet: '#95969d', command: '#baa1ff' }),
 };

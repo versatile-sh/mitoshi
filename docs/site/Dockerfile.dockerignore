@@ -5,4 +5,6 @@
 **/.lighthouseci
 docs/site/content/docs
 docs/site/content/docs-tree.json
+docs/site/content/docs-names.json
+docs/site/content/translations
 docs/site/public/favicon.svg

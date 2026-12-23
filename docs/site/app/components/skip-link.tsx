@@ -1,21 +1,21 @@
-import { useLocation } from 'react-router';
+import { useText } from '@/lib/text';
 
-/** The first focusable element of every page: moves focus to the main landmark. */
+/** The first focusable element of every page: moves focus to where its own text begins. */
 export function SkipLink() {
-  const docs = /^\/docs(\/|$)/.test(useLocation().pathname);
+  const { skip } = useText().page;
   return (
     <a
       className="skip-link"
-      href={docs ? '#nd-page' : '#main'}
+      href="#main"
       onClick={(event) => {
-        const main = document.getElementById('main') ?? document.getElementById('nd-page') ?? document.querySelector('main');
+        const main = document.getElementById('main');
         if (!main) return;
         event.preventDefault();
         main.setAttribute('tabindex', '-1');
         main.focus();
       }}
     >
-      Skip to content
+      {skip}
     </a>
   );
 }

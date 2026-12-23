@@ -29,7 +29,7 @@ It does not run anything for you, change your workflows or write to GitHub unles
 
 | You want to | Read |
 |---|---|
-| See a run in five minutes | [02 Quick start](02-quick-start-local.md) |
-| Understand every page | [03 The portal](03-the-portal.md) |
-| Run it for a team | [06 Team server](06-team-server.md) |
-| Tune or extend findings | [08 Configuration](08-configuration.md), [09 Detectors](09-detectors-and-diagnosis.md) |
+| See a run in five minutes | [Quick start (local)](02-quick-start-local.md) |
+| Understand every page | [The portal](03-the-portal.md) |
+| Run it for a team | [Team server](06-team-server.md) |
+| Tune or extend findings | [Configuration](08-configuration.md), [Detectors and diagnosis](09-detectors-and-diagnosis.md) |

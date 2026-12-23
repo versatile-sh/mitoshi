@@ -1,49 +1,58 @@
 import '../landing.css';
-import '../screens.css';
-import '../gallery.css';
-import '../tour.css';
+import '../run.css';
+import '../story.css';
+import '../system.css';
+import '../works-with.css';
+import '../enterprise.css';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { PageShell } from '@/components/page-shell';
+import { DrawLater } from '@/components/draw-later';
 import { Hero } from '@/components/hero';
-import { Gallery } from '@/components/gallery';
-import { Tour } from '@/components/tour';
-import { How } from '@/components/how';
+import { WorksWith } from '@/components/works-with';
+import { System } from '@/components/system';
+import { Premise } from '@/components/premise';
+import { SlowStep } from '@/components/slow-step';
+import { FirstChange } from '@/components/first-change';
+import { Broke } from '@/components/broke';
+import { Tests } from '@/components/tests';
 import { Enterprise } from '@/components/enterprise';
-import { Stack } from '@/components/stack';
-import { Agent } from '@/components/agent';
 import { Faq } from '@/components/faq';
-import { Closing } from '@/components/closing';
-import { faq } from '@/lib/copy';
+import { Close } from '@/components/close';
 import { faqPage, seo, softwareApplication } from '@/lib/seo';
-import { meta as siteMeta } from '@/lib/shared';
+import { textOf } from '@/lib/text';
+import { languageOf, pathIn } from '../../src/languages';
+import type { Route } from './+types/home';
 
-export function meta() {
+export function meta({ matches, location }: Route.MetaArgs) {
+  const text = textOf(matches);
   return seo({
-    path: '',
-    title: siteMeta.title,
-    description: siteMeta.description,
-    ogTitle: siteMeta.ogTitle,
-    ogDescription: siteMeta.ogDescription,
-    extra: [softwareApplication(), faqPage(faq.items)],
+    path: pathIn(languageOf(location.pathname), '/'),
+    text,
+    title: text.meta.title,
+    description: text.meta.description,
+    ogTitle: text.hero.title,
+    extra: [softwareApplication(text.meta.description), faqPage(text.faq.items)],
   });
 }
 
 export default function Home() {
   return (
     <PageShell className="landing">
-      <SiteHeader home />
-      <main id="main">
+      <SiteHeader />
+      <DrawLater>
         <Hero />
-        <Stack />
-        <Tour />
-        <Gallery />
-        <How />
-        <Agent />
+        <WorksWith />
+        <System />
+        <Premise />
+        <SlowStep />
+        <FirstChange />
+        <Broke />
+        <Tests />
         <Enterprise />
         <Faq />
-        <Closing />
-      </main>
+        <Close />
+      </DrawLater>
       <SiteFooter />
     </PageShell>
   );

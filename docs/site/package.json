@@ -7,8 +7,9 @@
     "dev": "bun scripts/generate.ts && react-router dev --port 3013",
     "generate": "bun scripts/generate.ts",
     "dates": "bun scripts/dates.ts",
+    "shots": "bun scripts/shots.ts",
     "test": "bun test src",
-    "build": "bun test src && bun scripts/check-patches.ts && bun scripts/generate.ts && react-router build && bun scripts/postbuild.ts && bun scripts/check-links.ts && bun scripts/check-sidebar.ts && bun scripts/check-client.ts && bun scripts/check-weight.ts && bun scripts/check-client-loaders.ts && bun scripts/check-claims.ts && bun scripts/check-seo.ts && bun scripts/check-dates.ts",
+    "build": "bun test src && bun scripts/check-patches.ts && bun scripts/generate.ts && react-router build && bun scripts/postbuild.ts && bun scripts/check-links.ts && bun scripts/check-tables.ts && bun scripts/check-sidebar.ts && bun scripts/check-client.ts && bun scripts/check-weight.ts && bun scripts/check-client-loaders.ts && bun scripts/check-claims.ts && bun scripts/check-seo.ts && bun scripts/check-dates.ts",
     "start": "bun src/main.ts",
     "typecheck": "react-router typegen && tsc --noEmit"
   },
@@ -21,7 +22,6 @@
     "fumadocs-ui": "npm:@fumadocs/base-ui@16.19.0",
     "isbot": "5.2.5",
     "lucide-react": "1.90.0",
-    "next-themes": "0.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router": "8.5.4",

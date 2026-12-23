@@ -68,6 +68,12 @@ export function sections(text: string, level: number): Map<string, string> {
   return map;
 }
 
+/** The part of a translation that stands where a named part stands in its original. */
+export function counterpart(original: string, translation: string, level: number, name: string): string | undefined {
+  const place = [...sections(original, level).keys()].indexOf(name);
+  return place < 0 ? undefined : [...sections(translation, level).values()][place];
+}
+
 /** The first prose paragraph as plain text, shortened to a search-result description. */
 export function describe(text: string, limit = 158): string {
   const body = stripTitle(text);
@@ -90,15 +96,19 @@ export function describe(text: string, limit = 158): string {
   return '';
 }
 
+/** The description that a document carries in a comment under its title, where GitHub does not show it. */
+export const descriptionOf = (text: string): string | undefined => /^<!-- description: (.+) -->$/m.exec(text)?.[1];
+
 export type Registry = Map<string, string>;
 
 const served = 'docs/site/public/';
+const targetOf = (path: string, from: string): string => decodeURI(new URL(path, `file:///${from}`).pathname.slice(1));
 
 /** Maps a link written in a repository file to its page on the site, to a file the site serves, or to the file on GitHub. */
 export function siteLink(href: string, from: string, registry: Registry): string {
   if (/^([a-z][a-z0-9+.-]*:|#|\/)/i.test(href)) return href;
   const [path, anchor] = href.split('#') as [string, string | undefined];
-  const target = decodeURI(new URL(path, `file:///${from}`).pathname.slice(1));
+  const target = targetOf(path, from);
   const route = registry.get(target);
   if (route) return anchor ? `${route}#${anchor}` : route;
   if (target.startsWith(served)) return `/${target.slice(served.length)}`;
@@ -110,12 +120,41 @@ export function rewriteLinks(text: string, from: string, registry: Registry): st
   return outsideCode(text, (chunk) => chunk.replace(/(?<!!)\]\(([^)\s]+)\)/g, (_, href: string) => `](${siteLink(href, from, registry)})`));
 }
 
+/** Calls a link by the title of its page where the text is the name of the file, which nobody sees on the site. */
+export function nameLinks(text: string, from: string, titles: ReadonlyMap<string, string>): string {
+  return outsideFences(text, (line) =>
+    line.replace(/(?<![!`]|^#.*)\[(`?)((?:[\w.-]+\/)*[\w.-]+\.(?:md|json))\1\]\(([^)\s]+)\)/g, (all, _, name: string, href: string) => {
+      const title = titles.get(targetOf(href.split('#')[0]!, from));
+      return title ? `[${title}](${href})` : all;
+    }),
+  );
+}
+
 /** Removes images whose file does not exist yet, and the line they sat on. */
 export function dropMissingImages(text: string, from: string, exists: (repoPath: string) => boolean): string {
   return outsideFences(text, (line) => {
     const match = /^!\[[^\]]*\]\(([^)\s]+)\)\s*$/.exec(line);
     if (!match) return line;
-    const target = decodeURI(new URL(match[1]!, `file:///${from}`).pathname.slice(1));
+    const target = targetOf(match[1]!, from);
     return exists(target) ? line : '';
   });
+}
+
+const heading = /^#{2,6} (.+)$/;
+
+/** Every heading below the title, without the ones in code. */
+export function headingsOf(text: string): string[] {
+  const found: string[] = [];
+  outsideFences(text, (line) => {
+    const name = heading.exec(line)?.[1];
+    if (name) found.push(name.trim());
+    return line;
+  });
+  return found;
+}
+
+/** Gives each heading of a translation the address of the same heading in the original, so that a link to a place in a page works in every language. */
+export function withAnchors(text: string, anchors: readonly string[]): string {
+  let next = 0;
+  return outsideFences(text, (line) => (heading.test(line) ? `${line} [#${anchors[next++]}]` : line));
 }
