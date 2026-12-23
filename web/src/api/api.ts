@@ -11,6 +11,7 @@ import { redirectToLogin } from '../features/login/redirect'
 import { readRunTests, type RunTests } from '../features/livetests/types'
 import { readRunAttempts, type RunAttempts } from '../features/run/attempts'
 import { howOf, noteAsked, type ReadMode } from '../lib/reads'
+import { underWorkflow } from '../lib/workflow'
 import { quietHooks } from './quiet'
 import { API_ROOT, createTransport, type Params, type Transport } from './transport'
 
@@ -77,6 +78,8 @@ export const narrow =
     return body
   }
 
+const runsOf = narrow(isRunSummaries, 'runs', () => [])
+
 export type RunKey = { repo: string; id: number; attempt: number }
 
 /** For how many seconds a page that is opened again shows what it has without asking the server. */
@@ -95,7 +98,7 @@ export const api = createApi({
     runs: b.query<RunSummary[], { repo: string }>({
       query: ({ repo }) => ({ path: 'runs', params: { repo, limit: 50 } }),
       providesTags: ['Live'],
-      transformResponse: narrow(isRunSummaries, 'runs', () => []),
+      transformResponse: (body: unknown) => runsOf(body).map(underWorkflow),
     }),
     sync: b.query<RepoSync[], { org: string }>({
       query: ({ org }) => ({ path: 'sync', params: { org } }),
