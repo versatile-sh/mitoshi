@@ -296,7 +296,9 @@ button.segmented-item {
   padding: var(--space-1) var(--pad-card);
 }
 .cell-title {
+  align-content: center;
   min-inline-size: 0;
+  min-block-size: var(--control-height);
   overflow: hidden;
   font-size: var(--text-label);
   font-weight: 600;
@@ -519,7 +521,8 @@ button.segmented-item {
   --menu-edge: calc(var(--space-2) - (var(--control-height) - 1rem) / 2);
 }
 :is(.cell-head, .stat-head):has(> .panel-menu) {
-  padding-inline-end: calc(var(--menu-edge) + var(--control-height) + var(--space-1));
+  --menu-room: calc(var(--menu-edge) + var(--control-height) + var(--space-1));
+  padding-inline-end: var(--menu-room);
 }
 .panel-menu {
   position: absolute;
@@ -622,12 +625,15 @@ button.segmented-item {
     flex: 1 1 100%;
     justify-content: flex-start;
   }
-  .is-short > .section-tools .btn:has(> .icon + .btn-label:last-child) {
+  :is(.is-short > .section-tools, .is-short + .head-bar > .head-actions, .page-head > .page-actions)
+    .btn:has(> .icon + .btn-label:last-child) {
     inline-size: var(--control-height);
     padding: 0;
     gap: 0;
   }
-  .is-short > .section-tools .icon + .btn-label:last-child {
+  :is(.is-short > .section-tools, .is-short + .head-bar > .head-actions, .page-head > .page-actions)
+    .icon
+    + .btn-label:last-child {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;

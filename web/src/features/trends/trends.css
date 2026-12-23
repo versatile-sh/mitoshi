@@ -223,8 +223,10 @@
 
 @container page (max-width: 40rem) {
   .tr-bar > .segmented-host {
-    flex: 1 1 100%;
-    margin-inline-start: 0;
+    flex: 1 1 8rem;
+  }
+  .tr-bar > .segmented-host > .segmented-picker {
+    justify-self: end;
   }
 }
 .tr-slot {

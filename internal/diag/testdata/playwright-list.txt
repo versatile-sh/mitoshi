@@ -1,0 +1,171 @@
+
+[2mRunning [22m10[2m tests using [22m2[2m workers[22m
+
+  [32m✓[39m  [2m 2 [22m[desktop] › tests/shop.spec.ts:7:3 › shop › adds an item[2m (492ms)[22m
+  [31m✘[39m  [2m 1 [22m[31m[desktop] › tests/look.spec.ts:5:1 › keeps the look of the page @visual[39m[2m (1.3s)[22m
+  [31m✘[39m  [2m 3 [22m[31m[desktop] › tests/shop.spec.ts:13:3 › shop › shows the total[39m[2m (951ms)[22m
+  [31m✘[39m  [2m 4 [22m[31m[desktop] › tests/look.spec.ts:5:1 › keeps the look of the page @visual[39m[33m (retry #1)[39m[2m (1.0s)[22m
+  [31m✘[39m  [2m 5 [22m[31m[desktop] › tests/shop.spec.ts:13:3 › shop › shows the total[39m[33m (retry #1)[39m[2m (929ms)[22m
+  [31m✘[39m  [2m 6 [22m[31m[desktop] › tests/look.spec.ts:5:1 › keeps the look of the page @visual[39m[33m (retry #2)[39m[2m (976ms)[22m
+  [31m✘[39m  [2m 7 [22m[31m[desktop] › tests/shop.spec.ts:13:3 › shop › shows the total[39m[33m (retry #2)[39m[2m (906ms)[22m
+  [32m✓[39m  [2m 8 [22m[desktop] › tests/title.spec.ts:5:3 › shows the title, visit 1[2m (286ms)[22m
+  [32m✓[39m  [2m 9 [22m[desktop] › tests/title.spec.ts:5:3 › shows the title, visit 2[2m (300ms)[22m
+  [32m✓[39m  [2m11 [22m[desktop] › tests/title.spec.ts:5:3 › shows the title, visit 3[2m (223ms)[22m
+  [32m✓[39m  [2m12 [22m[desktop] › tests/title.spec.ts:5:3 › shows the title, visit 4[2m (268ms)[22m
+  [31m✘[39m  [2m10 [22m[31m[desktop] › tests/shop.spec.ts:24:3 › shop › finds the item on a retry[39m[2m (594ms)[22m
+  [32m✓[39m  [2m13 [22m[desktop] › tests/shop.spec.ts:24:3 › shop › finds the item on a retry[33m (retry #1)[39m[2m (249ms)[22m
+  [32m✘[39m  [2m14 [22m[desktop] › tests/shop.spec.ts:29:3 › shop › knows that the discount is wrong[2m (441ms)[22m
+  [32m-[39m  [2m15 [22m[36m[desktop] › tests/shop.spec.ts:35:8 › shop › pays with a gift card[39m
+
+
+[31m  1) [desktop] › tests/look.spec.ts:5:1 › keeps the look of the page @visual [2m───────────────────────[22m[39m
+
+    Error: [2mexpect([22m[31mpage[39m[2m).[22mtoHaveScreenshot[2m([22m[32mexpected[39m[2m)[22m failed
+
+      28800 pixels (ratio 0.04 of all image pixels) are different.
+
+      Snapshot: page.png
+
+    Call log:
+    [2m  - Expect "toHaveScreenshot(page.png)" with timeout 2000ms[22m
+    [2m    - verifying given screenshot expectation[22m
+    [2m  - taking page screenshot[22m
+    [2m    - disabled all CSS animations[22m
+    [2m  - waiting for fonts to load...[22m
+    [2m  - fonts loaded[22m
+    [2m  - 28800 pixels (ratio 0.04 of all image pixels) are different.[22m
+    [2m  - waiting 100ms before taking screenshot[22m
+    [2m  - taking page screenshot[22m
+    [2m    - disabled all CSS animations[22m
+    [2m  - waiting for fonts to load...[22m
+    [2m  - fonts loaded[22m
+    [2m  - captured a stable screenshot[22m
+    [2m  - 28800 pixels (ratio 0.04 of all image pixels) are different.[22m
+
+
+      5 | test('keeps the look of the page @visual', async ({ page }) => {
+      6 |   await page.goto(`file://${join(__dirname, '..', 'page.html')}?box=${env.BOX ?? 'seagreen'}`)
+    > 7 |   await expect(page).toHaveScreenshot('page.png', { timeout: 2000 })
+        |                      ^
+      8 | })
+      9 |
+    [2m    at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/look.spec.ts:7:22[22m
+
+[2m    attachment #1: [1mpage[2m (image/png) [2m────────────────────────────────────────────────────────────────[2m[22m
+[2m    Expected: ../../../../../blob/resources/ec27272a6222acd94321b34aea34b4888e644ab5.png[22m
+[2m    Received: ../../../../../blob/resources/0cd518f4fe9091ada518ae532427c39e52e6b140.png[22m
+[2m    Diff:     ../../../../../blob/resources/0730858275bbd4170c107e534f5fa5b5094b6a3f.png[22m
+[2m    [2m────────────────────────────────────────────────────────────────────────────────────────────────[2m[22m
+
+[2m    attachment #2: [1mscreenshot[2m (image/png) [2m──────────────────────────────────────────────────────────[2m[22m
+[2m    ../../../../../blob/resources/4d3684ff27d99815bc68b73f7ac48a4e4669b1fa.png[22m
+[2m    [2m────────────────────────────────────────────────────────────────────────────────────────────────[2m[22m
+
+[2m    attachment #3: [1mvideo[2m (video/webm) [2m──────────────────────────────────────────────────────────────[2m[22m
+[2m    ../../../../../blob/resources/3350f2c2a2f6b21cb44b92c7dc38e941abf9e149.webm[22m
+[2m    [2m────────────────────────────────────────────────────────────────────────────────────────────────[2m[22m
+
+[2m    Error Context: ../../../../../blob/resources/bd3948ae69b557443952237ddfe92572c65e9902.md[22m
+
+[2m    attachment #5: [1mtrace[2m (application/zip) [2m─────────────────────────────────────────────────────────[2m[22m
+[2m    ../../../../../blob/resources/6883614a079ab952a2b5a06c6ad7559810f454e4.zip[22m
+[2m    Usage:[22m
+
+[2m        npx playwright show-trace ../../../../../blob/resources/6883614a079ab952a2b5a06c6ad7559810f454e4.zip[22m
+
+[2m    [2m────────────────────────────────────────────────────────────────────────────────────────────────[2m[22m
+
+[31m  2) [desktop] › tests/shop.spec.ts:13:3 › shop › shows the total › read the total [2m─────────────────[22m[39m
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoHaveText[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator:  locator('#total')
+    Expected: [32m"4[7m2[27m"[39m
+    Received: [31m"4[7m1[27m"[39m
+    Timeout:  500ms
+
+    Call log:
+    [2m  - Expect "toHaveText" locator('#total') with timeout 500ms[22m
+    [2m  - waiting for locator('#total')[22m
+    [2m    6 × locator resolved to <span id="total">41</span>[22m
+    [2m      - unexpected value "41"[22m
+
+
+      18 |     })
+      19 |     await test.step('read the total', async () => {
+    > 20 |       await expect(p.locator('#total')).toHaveText('42', { timeout: 500 })
+         |                                         ^
+      21 |     })
+      22 |   })
+      23 |
+    [2m    at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/shop.spec.ts:20:41[22m
+    [2m    at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/shop.spec.ts:19:5[22m
+
+[2m    attachment #1: [1mscreenshot[2m (image/png) [2m──────────────────────────────────────────────────────────[2m[22m
+[2m    ../../../../../blob/resources/4f55c3f451f90d55fd1b78e58c6855d318004ccb.png[22m
+[2m    [2m────────────────────────────────────────────────────────────────────────────────────────────────[2m[22m
+
+[2m    attachment #2: [1mvideo[2m (video/webm) [2m──────────────────────────────────────────────────────────────[2m[22m
+[2m    ../../../../../blob/resources/5bd977b910b1d26ffc541bedd4adef61cfd68df7.webm[22m
+[2m    [2m────────────────────────────────────────────────────────────────────────────────────────────────[2m[22m
+
+[2m    Error Context: ../../../../../blob/resources/53e84928d417c8daeb1d875d987e06eb0307501c.md[22m
+
+[2m    attachment #4: [1mtrace[2m (application/zip) [2m─────────────────────────────────────────────────────────[2m[22m
+[2m    ../../../../../blob/resources/4ee60355075299ba6a1c89e2d6f3a39e596d717f.zip[22m
+[2m    Usage:[22m
+
+[2m        npx playwright show-trace ../../../../../blob/resources/4ee60355075299ba6a1c89e2d6f3a39e596d717f.zip[22m
+
+[2m    [2m────────────────────────────────────────────────────────────────────────────────────────────────[2m[22m
+
+[31m  3) [desktop] › tests/shop.spec.ts:24:3 › shop › finds the item on a retry [2m────────────────────────[22m[39m
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoHaveText[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator:  locator('#count')
+    Expected: [32m"9"[39m
+    Received: [31m"0"[39m
+    Timeout:  300ms
+
+    Call log:
+    [2m  - Expect "toHaveText" locator('#count') with timeout 300ms[22m
+    [2m  - waiting for locator('#count')[22m
+    [2m    6 × locator resolved to <span id="count">0</span>[22m
+    [2m      - unexpected value "0"[22m
+
+
+      24 |   test('finds the item on a retry', async ({ page: p }, info) => {
+      25 |     await p.goto(page)
+    > 26 |     await expect(p.locator('#count')).toHaveText(info.retry ? '0' : '9', { timeout: 300 })
+         |                                       ^
+      27 |   })
+      28 |
+      29 |   test('knows that the discount is wrong', async ({ page: p }) => {
+    [2m    at /home/runner/work/mitoshi/mitoshi/e2e/browser/tests/shop.spec.ts:26:39[22m
+
+[2m    attachment #1: [1mscreenshot[2m (image/png) [2m──────────────────────────────────────────────────────────[2m[22m
+[2m    ../../../../../blob/resources/b75307c533fff621b8e19069385b789e29380df9.png[22m
+[2m    [2m────────────────────────────────────────────────────────────────────────────────────────────────[2m[22m
+
+[2m    attachment #2: [1mvideo[2m (video/webm) [2m──────────────────────────────────────────────────────────────[2m[22m
+[2m    ../../../../../blob/resources/1889ad5f2a934f2c0853d56c4b12daa15973c294.webm[22m
+[2m    [2m────────────────────────────────────────────────────────────────────────────────────────────────[2m[22m
+
+[2m    Error Context: ../../../../../blob/resources/52bfb533c3381770c8daa469ff1588c9659d8eb3.md[22m
+
+[2m    attachment #4: [1mtrace[2m (application/zip) [2m─────────────────────────────────────────────────────────[2m[22m
+[2m    ../../../../../blob/resources/c7c2bc3e82f04c2beef7a362a0f726218cc268bb.zip[22m
+[2m    Usage:[22m
+
+[2m        npx playwright show-trace ../../../../../blob/resources/c7c2bc3e82f04c2beef7a362a0f726218cc268bb.zip[22m
+
+[2m    [2m────────────────────────────────────────────────────────────────────────────────────────────────[2m[22m
+
+[31m  2 failed[39m
+[31m    [desktop] › tests/look.spec.ts:5:1 › keeps the look of the page @visual [2m────────────────────────[22m[39m
+[31m    [desktop] › tests/shop.spec.ts:13:3 › shop › shows the total [2m───────────────────────────────────[22m[39m
+[33m  1 flaky[39m
+[33m    [desktop] › tests/shop.spec.ts:24:3 › shop › finds the item on a retry [2m─────────────────────────[22m[39m
+[33m  1 skipped[39m
+[32m  6 passed[39m[2m (8.5s)[22m

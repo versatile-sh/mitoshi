@@ -1,0 +1,86 @@
+== added src/checkout/SavedCards.tsx
+@@ -0,0 +1,22 @@
++import type { Card } from '../account/cards'
++
++type Props = {
++  cards: readonly Card[]
++  chosen: string
++  onChoose: (id: string) => void
++}
++
++export const SavedCards = ({ cards, chosen, onChoose }: Props) => (
++  <fieldset>
++    <legend>Your cards</legend>
++    {cards.map((card) => (
++      <label key={card.id}>
++        <input type="radio" name="card" checked={card.id === chosen} onChange={() => onChoose(card.id)} />
++        Card ending in {card.last4}
++        <small>
++          Valid until {card.month}/{card.year}
++        </small>
++      </label>
++    ))}
++  </fieldset>
++)
+== modified src/checkout/Checkout.tsx
+@@ -4,6 +4,7 @@ import { useBasket } from '../basket/useBasket'
+ import { useCards } from '../account/cards'
+ import { pay } from './pay'
+ import { Result } from './Result'
++import { SavedCards } from './SavedCards'
+ import { SecurityCode } from './SecurityCode'
+ 
+ export const Checkout = () => {
+@@ -21,7 +22,10 @@ export const Checkout = () => {
+   return (
+     <form onSubmit={submit}>
+       <h1>Pay for your order</h1>
+-      <CardNumber value={number} onChange={setNumber} />
++      {cards.length > 0 && <SavedCards cards={cards} chosen={chosen} onChoose={setChosen} />}
++      {(cards.length === 0 || chosen === 'new') && (
++        <CardNumber value={number} onChange={setNumber} />
++      )}
+       <SecurityCode value={code} onChange={setCode} />
+       <button disabled={paying}>{paying ? 'Paying…' : 'Pay now'}</button>
+     </form>
+== modified src/checkout/pay.ts
+@@ -7,9 +7,10 @@ type Answer = { ok: boolean; reason?: string }
+ 
+ /** Sends the order to the payment service and says whether the bank took it. */
+ export const pay = async (order: Order, card: Card): Promise<Answer> => {
++  const source = card.saved ? { saved: card.id } : { number: card.number, code: card.code }
+   const answer = await fetch('/api/pay', {
+     method: 'POST',
+-    body: JSON.stringify({ order: order.id, number: card.number, code: card.code }),
++    body: JSON.stringify({ order: order.id, ...source }),
+   })
+   return answer.ok ? { ok: true } : { ok: false, reason: await answer.text() }
+ }
+== modified api/payments/pay.ts
+@@ -18,7 +18,7 @@ export const post = async (request: Request): Promise<Response> => {
+   const body = await request.json()
+   const order = await orders.find(body.order)
+   if (!order) return new Response('no such order', { status: 404 })
+-  const card = { number: body.number, code: body.code }
++  const card = body.saved ? await cards.read(body.saved) : { number: body.number, code: body.code }
+   const paid = await bank.take(order.total, card)
+   if (!paid.ok) return new Response('declined', { status: 402 })
+   await orders.markPaid(order.id, paid.reference)
+== modified tests/checkout.spec.ts
+@@ -38,6 +38,16 @@ test.describe('Checkout', () => {
+     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Order confirmed')
+   })
+ 
++  test('pays with a saved card', async ({ page }) => {
++    await page.goto('/checkout')
++    await page.getByRole('radio', { name: 'Card ending in 4242' }).check()
++    await page.getByLabel('Security code').fill('123')
++    await page.getByRole('button', { name: 'Pay now' }).click()
++
++    await expect.soft(page.getByRole('heading', { level: 1 })).toHaveText('Order confirmed')
++    await expect(page).toHaveScreenshot('order-confirmed.png')
++  })
++
+   test('pays with a gift card', async ({ page }) => {
+     await page.goto('/checkout')
+     await page.getByLabel('Gift card').fill('GIFT-20')
