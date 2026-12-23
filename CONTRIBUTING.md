@@ -47,6 +47,19 @@ mise run ci-local -- --skip lighthouse-site
 Docker and Chromium must be installed. The layout tests record no trace while they pass; those that fail run once more
 with a trace, which changes nothing about the result.
 
+### A few jobs on GitHub
+
+To run some of the jobs without this machine, push the branch and call this from its folder:
+
+```sh
+tools/gate/on-github.sh test,web
+tools/gate/on-github.sh layout-integrity menu.e2e.ts palette.e2e.ts
+```
+
+It starts the workflow with `only`, waits for the end, and prints the address of each red job with the tests that failed
+in it. With files of `web/e2e`, `layout-integrity` runs these and no other, in every size, on two machines. Such a run has
+no `ci-ok`, so it never stands for the whole CI.
+
 ### A check that does not run again
 
 `shinsoku.yml` names the files that `test`, `cross`, `postgres`, `web`, `layout-integrity` and both Lighthouse jobs read.
