@@ -1,25 +1,7 @@
 import { useEffect } from 'react'
 
-export type ShortcutAction =
-  | 'overview'
-  | 'runs'
-  | 'prs'
-  | 'repos'
-  | 'insights'
-  | 'failures'
-  | 'logs'
-  | 'trends'
-  | 'local'
-  | 'settings'
-  | 'search'
-  | 'palette'
-  | 'sidebar'
-  | 'help'
-  | 'assistant'
-
-export type Resolved = { action: ShortcutAction | null; armed: boolean }
-
-const afterG: Record<string, ShortcutAction> = {
+/** The page each key opens after `g`. */
+export const PAGE_KEYS = {
   o: 'overview',
   r: 'runs',
   p: 'prs',
@@ -30,7 +12,19 @@ const afterG: Record<string, ShortcutAction> = {
   t: 'trends',
   m: 'local',
   s: 'settings',
-}
+} as const
+
+export type ShortcutAction =
+  | (typeof PAGE_KEYS)[keyof typeof PAGE_KEYS]
+  | 'search'
+  | 'palette'
+  | 'sidebar'
+  | 'help'
+  | 'assistant'
+
+export type Resolved = { action: ShortcutAction | null; armed: boolean }
+
+const afterG: Readonly<Record<string, ShortcutAction>> = PAGE_KEYS
 
 export const resolveKey = (armed: boolean, key: string, ai = false): Resolved => {
   if (armed) return { action: afterG[key] ?? null, armed: false }
@@ -42,8 +36,11 @@ export const resolveKey = (armed: boolean, key: string, ai = false): Resolved =>
   return { action: null, armed: false }
 }
 
-export const paletteHint: string =
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'
+/** Whether the keyboard of the reader names its keys as Apple does. */
+export const isMac: boolean =
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
+
+export const paletteHint: string = isMac ? '⌘K' : 'Ctrl K'
 
 export const isPaletteCombo = (e: { key: string; ctrlKey: boolean; metaKey: boolean }): boolean =>
   (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'
