@@ -39,6 +39,7 @@ gates:
           - web/package.json
           - web/pnpm-lock.yaml
           - web/scripts/brotli.mjs
+          - web/scripts/testFiles.ts
           - web/static/.gitkeep
           - web/tsconfig.json
           - web/vite.config.ts
