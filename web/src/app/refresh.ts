@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { QueryStatus } from '@reduxjs/toolkit/query'
-import { readAgain } from '../api/answers'
+import { readAgain, readShown } from '../api/answers'
 import { api, type RunKey } from '../api/api'
 import { useRepoList } from '../features/fleet/api'
 import { isLocalRepo } from '../features/fleet/derive'
@@ -95,7 +95,7 @@ export const syncAndRefetch = (
   calls: readonly RefreshCall[],
   asked = false,
 ): Promise<void> => {
-  const refetch = () => void dispatch(api.util.invalidateTags(['Live']))
+  const refetch = () => dispatch(readShown())
   const last = asked ? () => dispatch(readAgain('fresh')) : refetch
   if (config.sync === undefined) {
     last()
