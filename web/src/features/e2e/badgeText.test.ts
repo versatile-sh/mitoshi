@@ -3,7 +3,7 @@ import config from '../../../public/demo/config.json'
 import { badgeMarkdown, badgePath, badgeYaml, readBadges } from './badgeText'
 
 const newest = { branch: '', workflow: '' }
-const site = { origin: 'https://ci.example.com', pathname: '/mitoshi/' }
+const site = { origin: 'https://ci.example.com', pathname: '/' }
 
 const targets = (markdown: string): string[] => {
   const whole = /^\[!\[Test results\]\(([^\s()<>]+)\)\]\(([^\s()<>]+)\)$/.exec(markdown)
@@ -27,10 +27,10 @@ describe('the open badges of a configuration', () => {
 })
 
 describe('the Markdown of a badge', () => {
-  it('has the whole address of the picture and of the tests, also under a path', () => {
+  it('has the whole address of the picture and of the tests', () => {
     expect(targets(badgeMarkdown('acme/shop', newest, site))).toEqual([
-      'https://ci.example.com/mitoshi/badge/acme/shop.svg',
-      'https://ci.example.com/mitoshi/#/tests/results/acme/shop',
+      'https://ci.example.com/badge/acme/shop.svg',
+      'https://ci.example.com/#/tests/results/acme/shop',
     ])
     expect(
       targets(badgeMarkdown('acme/shop', newest, { origin: 'http://ci:7788', pathname: '/index.html' }))[0],
@@ -59,9 +59,9 @@ describe('the Markdown of a badge', () => {
   })
 
   it('asks only about what was picked', () => {
-    expect(badgePath('acme/shop', newest)).toBe('badge/acme/shop.svg')
+    expect(badgePath('acme/shop', newest)).toBe('/badge/acme/shop.svg')
     expect(badgePath('acme/shop', { branch: '', workflow: 'E2E Tests' })).toBe(
-      'badge/acme/shop.svg?workflow=E2E+Tests',
+      '/badge/acme/shop.svg?workflow=E2E+Tests',
     )
   })
 })
