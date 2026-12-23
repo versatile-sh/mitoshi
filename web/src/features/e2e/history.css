@@ -4,7 +4,7 @@
 @container page (max-width: 51.99rem) {
   .page .e2e-history .cell[data-panel-size='fill'],
   .e2e-history .cell-body-list {
-    min-block-size: 0;
+    min-block-size: auto;
   }
 }
 @container page (min-width: 52rem) {
