@@ -104,8 +104,7 @@ with_postgres() {
   docker run --detach --name "$name" --publish "127.0.0.1:$port:5432" \
     --env POSTGRES_PASSWORD=postgres --env POSTGRES_DB=mitoshi_test \
     postgres:17@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49 >/dev/null
-  local i
-  for i in $(seq 1 60); do
+  for _ in $(seq 1 60); do
     docker exec "$name" pg_isready -U postgres -d mitoshi_test >/dev/null 2>&1 && break
     sleep 1
   done
@@ -183,8 +182,8 @@ job_lighthouse_portal() {
   HOME=$home "$logdir/mitoshi-portal" serve --open=false --addr "127.0.0.1:$port" >"$logdir/portal-server.log" 2>&1 &
   pid=$!
   trap 'kill "$pid" 2>/dev/null || true; rm -rf "$home"' EXIT
-  local i ready=0
-  for i in $(seq 1 60); do
+  local ready=0
+  for _ in $(seq 1 60); do
     curl --fail --silent --output /dev/null "http://127.0.0.1:$port/readyz" && { ready=1; break; }
     sleep 1
   done
