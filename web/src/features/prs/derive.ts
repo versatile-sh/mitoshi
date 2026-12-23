@@ -26,6 +26,10 @@ const stamp = (iso: string): number => {
 
 const byRecent = (a: PrSummary, b: PrSummary): number => stamp(b.updated_at) - stamp(a.updated_at)
 
+/** Whether a pull request is going to change by itself: a run of its latest commit goes on, or a check while it is open. */
+export const goesOn = ({ pr, runs, checks }: Pick<PrDetail, 'pr' | 'runs' | 'checks'>): boolean =>
+  [...runs, ...(pr.state === 'open' ? checks : [])].some((c) => c.status !== 'completed')
+
 export const selectPrs = (prs: PrSummary[], repo: string, view: PrView): PrSummary[] =>
   prs.filter((p) => p.repo === repo && matchesView(p.state, view)).toSorted(byRecent)
 

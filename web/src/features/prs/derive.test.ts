@@ -4,6 +4,7 @@ import {
   capPassing,
   failingChecks,
   figuresOf,
+  goesOn,
   groupChecks,
   jobRank,
   joinOpenPrs,
@@ -261,6 +262,31 @@ describe('jobRank', () => {
     ['completed', 'skipped', 4],
   ] as const)('ranks %s %s as %i', (status, conclusion, expected) => {
     expect(jobRank(status, conclusion)).toBe(expected)
+  })
+})
+
+const running = { status: 'in_progress' as const }
+
+const goesOnAs = (state: PrState, extra: Partial<PrDetail>): boolean => {
+  const read = detail(extra)
+  return goesOn({ ...read, pr: { ...read.pr, state } })
+}
+
+describe('goesOn', () => {
+  it('is true while a run of the latest commit is not over, also after the merge', () => {
+    const runs = [{ ...run(1, 'ci'), ...running }]
+    expect(goesOnAs('open', { runs })).toBe(true)
+    expect(goesOnAs('merged', { runs })).toBe(true)
+  })
+
+  it('is true for a check that is not over only while the pull request is open', () => {
+    const checks = [check(1, 'deploy'), check(2, 'review', running)]
+    expect(goesOnAs('open', { checks })).toBe(true)
+    expect(goesOnAs('closed', { checks })).toBe(false)
+  })
+
+  it('is false once everything is over', () => {
+    expect(goesOnAs('open', { runs: [run(1, 'ci')], checks: [check(1, 'deploy')] })).toBe(false)
   })
 })
 
