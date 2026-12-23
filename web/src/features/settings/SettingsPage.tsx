@@ -58,21 +58,33 @@ const FromServer = ({ tab }: { tab: DocTab }) => {
   )
 }
 
-const Closed = ({ tab, who }: { tab: SettingsTab; who: SettingsReader }) => (
-  <Notice
-    tab={tab}
-    title={
-      tab === 'ai' ? 'The assistant is not set up on this server' : 'Only an administrator can open this'
-    }
-    why={
-      tab === 'ai'
-        ? 'The person who runs the server turns it on in its configuration file, under ai. Then an administrator of the organization finds its settings here.'
-        : who.isLocal
-          ? 'It belongs to a team server, where people sign in with an account. On your own machine nobody signs in.'
-          : 'Ask an administrator of this server for the admin role, or for the change you need.'
-    }
-  />
-)
+const Closed = ({ tab, who }: { tab: SettingsTab; who: SettingsReader }) => {
+  if (tab === 'ai')
+    return (
+      <Notice
+        tab={tab}
+        title="The assistant is not set up on this server"
+        why="The person who runs the server turns it on in its configuration file, under ai. Then an administrator of the organization finds its settings here."
+        guide={{ label: 'How to turn it on', slug: '18-ai-assistant', at: 'turn-it-on' }}
+      />
+    )
+  if (who.isLocal)
+    return (
+      <Notice
+        tab={tab}
+        title="Only a team server has this"
+        why="There people sign in with an account. On your own machine nobody signs in, so there is nothing to set here."
+        guide={{ label: 'What a team server is', slug: '06-team-server' }}
+      />
+    )
+  return (
+    <Notice
+      tab={tab}
+      title="Only an administrator can open this"
+      why="Ask an administrator of this server for the admin role, or for the change you need."
+    />
+  )
+}
 
 const Body = ({ tab, who }: { tab: SettingsTab; who: SettingsReader }) => {
   if (!maySeeTab(settingsTabInfo(tab), who)) return <Closed tab={tab} who={who} />

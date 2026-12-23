@@ -136,7 +136,12 @@ export const OrgsTab = () => {
       <Notice
         tab="orgs"
         title="This server follows repositories one by one"
-        why="It does not look for the repositories of an organization by itself, so there is no list to choose from. Start it with --discover to follow whole organizations."
+        why={
+          <>
+            It does not look for the repositories of an organization by itself, so there is no list to choose
+            from. Start it with <code className="mono">--discover</code> to follow whole organizations.
+          </>
+        }
       />
     )
   if (isError || !data) return <Notice tab="orgs" error={error} onRetry={() => void refetch()} />
